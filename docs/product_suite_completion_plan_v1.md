@@ -12,7 +12,7 @@ was discarded. This left a gap above the crossing and duplicated the
 interior below it. The other three cases had a finite interval of turned
 flow along the axis. The original outputs remain available in the viewer.
 
-The [derived partition](coverage/regions_partition_v1.csv) uses one
+The [derived partition](coverage/regions_partition_v1.csv) at `60cc0c52` uses one
 reflection point. The attached weak shock returns through the actual
 incoming turn and meets the inward slipline at a new terminal station.
 The fan interface is split at the existing wave intersection to give
