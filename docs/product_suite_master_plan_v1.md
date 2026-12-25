@@ -29,7 +29,7 @@ Candidate review and evidence recovery can start immediately.
 
 <!-- coverage:start -->
 
-Screening baseline `300b96df` · 2026-12-25
+Screening baseline `6dc11c80` · 2026-12-25
 
 **3,276 planning groups · 10 sampled groups · 216 operating points · 0 products externally accepted.**
 
@@ -122,7 +122,7 @@ Run the “Now” tasks in parallel. Later work depends on the source, data and 
 | **WP1** Secure comparable evidence | Now | Verify the corpus, alignment archive and provider assets. Record rights, hashes, case conditions, units, uncertainty, operators and disjoint calibration and holdout sets before fitting. |
 | **WP3-A** Extend the first cell beyond uniform flow | Partial | The axial reference and weak terminal case pass at 9, 17 and 33 samples. Resolve characteristic intersections for nonuniform postshock flow and verify the complete perimeter, jumps and cell fluxes below 1e-7 on independent cases. |
 | **WP3-B** Conserve the variable-entropy wedge | Now | Resolve the 33-sample failure by refining the four-triangle discretization. Retain the six characteristic equations, pressure lineage and 0.01 local limit. Then verify the first forward pair and the downstream boundary. |
-| **WP3-C** Couple the global field | Next | Solve the responsive front and downstream field together. Verify characteristic support, separate ambient boundaries and conservative fluxes on distinct cases under refinement. |
+| **WP3-C** Couple the global field | Next | Find a forward interface update that decreases the signed conservative residual after a fresh field solve. Verify both sides, ambient boundaries and conservative fluxes across distinct cases and meshes. |
 | **WP3-R** Conserve the reflected chain | Partial | Reconstruct the shock normals in cells 2 and 3 and close the individual mass, momentum and energy balances below 1e-7. Repeat on distinct meshes and sources, check overlap and compare held-out cell lengths. |
 | **WP3-P** Map pressure transitions | Now | Locate failures between 10 kPa and 100 Pa at fixed nozzle and gas. Resolve or explicitly reject separation, high expansion and Mach disks. Sweep both sides of the matched boundary without silent fallback. |
 | **WP3-V** Establish low-density limits | Design | Use local length and mean free path to check continuum applicability. Verify any transition to a rarefied model and test zero ambient pressure separately without dividing by zero. |
@@ -239,8 +239,8 @@ python3 -m scripts.test_lanes --check
 
 The generator owns the current coverage section, CSVs and viewer. The
 drift check reruns the study, the [flow fixtures](../scripts/coverage_first_cell.py)
-and component checks. It also verifies the referenced files. External acceptance requires a recorded, provider-specific comparison
-and review.
+and component checks. It also verifies the referenced files. External
+acceptance requires a recorded, provider-specific comparison and review.
 Keep all external fields open until that evidence is bound to the relevant
 group and product. Never infer acceptance from counts.
 
@@ -250,10 +250,12 @@ Eleven local lanes passed together on Python 3.12 (1,146 tests). The planar
 method-of-characteristics and governance lanes remain open. The eight targeted
 planar modules moved from 90 failures on the earlier checkpoint to 200 tests
 passing in focused runs on the signed solver checkpoint. Several tests now
-separate valid reference inputs from rejected geometry. The reflected-domain
-run remains partial, with a signed line search and older continuation cases
-still failing. The fan-to-reflection interface also remains open. Both whitepaper checks still need a
-reproducible source and figure set. The offline package smoke test passed.
+separate valid reference inputs from rejected geometry. Eleven more
+reflected-flow tests now pass with the correct compression direction. The
+broader reflected-domain run remains partial. The moving-interface line
+search still fails to reduce the signed conservative residual. All five
+zone tests passed on rerun. Both whitepaper checks still need a reproducible
+source and figure set. The offline package smoke test passed.
 Local product checks passed with external comparisons pending. The release
 freeze still refers to `b73cb609`. Full CI, provider assets, alignment data
 and an exact-candidate release audit are outstanding.

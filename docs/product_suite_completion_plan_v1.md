@@ -42,6 +42,18 @@ geometry. No canonical or external gate changed.
 The eight focused modules passed 200 tests across separate runs. This includes
 rejection tests for the old shock direction, omitted rays, unverified
 pressure matches, the missing terminal patch and failed conservation.
+A follow-up on `6dc11c80` carries the signed compression through fresh
+global Euler solves. Eleven additional tests using a historical synthetic
+reflected boundary passed. The mixed-attempt rejection fixture uses a
+stricter 1 mrad geometry threshold to distinguish the unskewed and skewed
+fronts. Its original 8 mrad threshold accepts all three signed trials.
+
+The two-sided moving-interface line search remains open (WP3-C).
+The sampled forward half-step increased the residual norm from
+48,317.6908 to 48,317.6917. The existing descent check correctly keeps
+the field unaccepted. Reproduce the failed positive control with
+`python3 -m pytest tests/src/models/moc/test_reflected_domain.py -k signed_conservative_residual_line_search`.
+
 The broader planar lane remains open. Rebuild the current figures with
 `python3 -m scripts.coverage_matrix` and check drift with
 `python3 -m scripts.coverage_matrix --check`.

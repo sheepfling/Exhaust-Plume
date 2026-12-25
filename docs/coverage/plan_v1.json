@@ -1,5 +1,5 @@
 {
-  "baseline": "300b96df199d1b31dc3db5a29271c02d6d71872a",
+  "baseline": "6dc11c80be0b4c84897ed592f19d62408ede32e2",
   "date": "2026-12-25",
   "flow_limits": "The uniform first cell and the weak reflected terminal solve are separate references. The four-triangle wedge misses its limit at 33 samples. Both handoffs in the reflected chain carry state, but cells 2 and 3 fail the shock jump and flux audits. The downstream mixed-regime boundary remains open.",
   "axes": {
@@ -44,7 +44,7 @@
     "WP1": ["Secure comparable evidence", "Now", "Verify the corpus, alignment archive and provider assets. Record rights, hashes, case conditions, units, uncertainty, operators and disjoint calibration and holdout sets before fitting.", "docs/validation/provider_comparison_preflight_v1.json"],
     "WP3-A": ["Extend the first cell beyond uniform flow", "Partial", "The axial reference and weak terminal case pass at 9, 17 and 33 samples. Resolve characteristic intersections for nonuniform postshock flow and verify the complete perimeter, jumps and cell fluxes below 1e-7 on independent cases.", "scripts/coverage_first_cell.py"],
     "WP3-B": ["Conserve the variable-entropy wedge", "Now", "Resolve the 33-sample failure by refining the four-triangle discretization. Retain the six characteristic equations, pressure lineage and 0.01 local limit. Then verify the first forward pair and the downstream boundary.", "tests/src/validation/test_moc_euler_entropy_characteristic_field.py"],
-    "WP3-C": ["Couple the global field", "Next", "Solve the responsive front and downstream field together. Verify characteristic support, separate ambient boundaries and conservative fluxes on distinct cases under refinement.", "tests/src/models/moc/test_global_physical_closure_state_tolerance.py"],
+    "WP3-C": ["Couple the global field", "Next", "Find a forward interface update that decreases the signed conservative residual after a fresh field solve. Verify both sides, ambient boundaries and conservative fluxes across distinct cases and meshes.", "tests/src/models/moc/test_global_physical_closure_state_tolerance.py"],
     "WP3-R": ["Conserve the reflected chain", "Partial", "Reconstruct the shock normals in cells 2 and 3 and close the individual mass, momentum and energy balances below 1e-7. Repeat on distinct meshes and sources, check overlap and compare held-out cell lengths.", "tests/src/models/moc/test_first_cell_free_boundary.py"],
     "WP3-P": ["Map pressure transitions", "Now", "Locate failures between 10 kPa and 100 Pa at fixed nozzle and gas. Resolve or explicitly reject separation, high expansion and Mach disks. Sweep both sides of the matched boundary without silent fallback.", "docs/coverage/probes_v1.csv"],
     "WP3-V": ["Establish low-density limits", "Design", "Use local length and mean free path to check continuum applicability. Verify any transition to a rarefied model and test zero ambient pressure separately without dividing by zero.", "docs/validity_envelope.md"],
