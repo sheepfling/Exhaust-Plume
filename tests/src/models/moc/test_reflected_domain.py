@@ -8352,6 +8352,7 @@ def test_global_reflected_shock_remesh_retains_bounded_profile_sweep_without_clo
   )
   result = solve_reflected_domain_global_shock_remesh(
     source,
+    compression_turn_sign=-1,
     outer_source_indices=(2,),
     target_centerline_indices=(3,),
     compression_amplitude_lower_rad=0.007,
@@ -8463,6 +8464,7 @@ def test_global_euler_shock_boundary_closes_continuous_source_frontier():
   )
   global_result = solve_reflected_domain_global_shock_remesh(
     source,
+    compression_turn_sign=-1,
     outer_source_indices=(2,),
     target_centerline_indices=(3,),
     compression_amplitude_lower_rad=0.007,
@@ -8595,6 +8597,7 @@ def test_global_physical_closure_carries_variable_entropy_and_gates_cell_promoti
 
   closure = solve_reflected_domain_global_physical_closure(
     source,
+    compression_turn_sign=-1,
     outer_source_indices=(2,),
     target_centerline_indices=(3,),
     compression_amplitude_lower_rad=0.007,
@@ -8803,6 +8806,7 @@ def test_production_shock_cell_fit_refinement_preserves_physical_length_gate():
   closures = tuple(
     solve_reflected_domain_global_physical_closure(
       source,
+      compression_turn_sign=-1,
       outer_source_indices=(2,),
       target_centerline_indices=(3,),
       compression_amplitude_lower_rad=0.007,
@@ -19888,6 +19892,7 @@ def test_global_physical_closure_rejects_evidence_for_a_different_field():
   )
   closure = solve_reflected_domain_global_physical_closure(
     source,
+    compression_turn_sign=-1,
     outer_source_indices=(2,),
     target_centerline_indices=(3,),
     compression_amplitude_lower_rad=0.007,
@@ -19939,6 +19944,7 @@ def test_production_shock_cell_fit_requires_the_exact_typed_frontier():
   )
   closure = solve_reflected_domain_global_physical_closure(
     source,
+    compression_turn_sign=-1,
     outer_source_indices=(2,),
     target_centerline_indices=(3,),
     compression_amplitude_lower_rad=0.007,
@@ -19982,6 +19988,7 @@ def test_global_euler_field_can_seed_a_research_continued_chain_reference():
   )
   global_remesh = solve_reflected_domain_global_shock_remesh(
     source,
+    compression_turn_sign=-1,
     outer_source_indices=(2,),
     target_centerline_indices=(3,),
     compression_amplitude_lower_rad=0.007,
@@ -20005,6 +20012,7 @@ def test_global_euler_field_can_seed_a_research_continued_chain_reference():
       + 6.0
     ),
     reference=MocTerminalReflectionPatchAmbientClosureChainReference(
+      compression_turn_sign=-1,
       total_cell_count=2,
     ),
     policy=MocChainContinuationPolicy(max_cells=3, require_state_carry=True),
@@ -20049,6 +20057,7 @@ def test_global_euler_fresh_source_continuation_re_solves_each_cell():
   )
   global_remesh = solve_reflected_domain_global_shock_remesh(
     source,
+    compression_turn_sign=-1,
     outer_source_indices=(2,),
     target_centerline_indices=(3,),
     compression_amplitude_lower_rad=0.007,
@@ -20072,6 +20081,7 @@ def test_global_euler_fresh_source_continuation_re_solves_each_cell():
     start_x_m=0.5,
     end_x_m=seed_end_x_m + 8.0,
     reference=MocGlobalEulerContinuedChainReference(
+      compression_turn_sign=-1,
       total_cell_count=3,
       outer_source_indices=(0,),
       target_centerline_indices=(1,),
@@ -20189,6 +20199,7 @@ def test_global_euler_continued_chain_reference_rejects_unaudited_seed():
   source = solve_reflected_domain_alternating_source(patch, ambient_pressure)
   global_remesh = solve_reflected_domain_global_shock_remesh(
     source,
+    compression_turn_sign=-1,
     outer_source_indices=(2,),
     target_centerline_indices=(3,),
     compression_amplitude_lower_rad=0.007,
@@ -20221,6 +20232,7 @@ def test_global_euler_shock_boundary_refinement_audits_resolution_ladder():
   for resolution in (5, 9, 11):
     global_result = solve_reflected_domain_global_shock_remesh(
       source,
+      compression_turn_sign=-1,
       outer_source_indices=(2,),
       target_centerline_indices=(3,),
       compression_amplitude_lower_rad=0.007,
@@ -20538,15 +20550,16 @@ def test_global_reflected_shock_remesh_retains_invalid_attempts_without_bridging
   )
   result = solve_reflected_domain_global_shock_remesh(
     source,
+    compression_turn_sign=-1,
     outer_source_indices=(2,),
     target_centerline_indices=(3,),
     compression_amplitude_lower_rad=0.007,
     compression_amplitude_upper_rad=0.03,
     compression_envelope_skews=(-0.75, 0.0, 0.75),
     sample_count=9,
-    # Keep this fixture a mixed valid/invalid attempt case with an explicit
-    # geometry gate rather than relying on platform-specific last-bit drift.
-    shock_angle_tolerance_rad=0.008,
+    # On the descending branch the unskewed front meets 1 mrad while
+    # the two skewed fronts miss it. Keep the mixed-attempt rejection.
+    shock_angle_tolerance_rad=0.001,
   )
 
   assert result.status is MocReflectedDomainGlobalShockRemeshStatus.ATTEMPT_FAILURE

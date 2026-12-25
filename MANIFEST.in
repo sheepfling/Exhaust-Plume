@@ -64,9 +64,11 @@ include tests/fixtures/physics/first_mvp_regression_v1.json
 include tests/src/models/gas/test_frozen_mixture.py
 include tests/src/models/moc/test_axisymmetric_nozzle_euler.py
 include tests/src/models/moc/test_first_cell.py
+include tests/src/models/moc/test_first_cell_free_boundary.py
 include tests/src/models/moc/test_global_physical_closure_state_tolerance.py
 include tests/src/models/moc/test_mixed_regime_entropy_transport.py
 include tests/src/models/moc/test_reflected_domain.py
+include tests/fixtures/legacy_baseline/reflected_boundary.json
 include tests/src/models/nozzle/test_contour.py
 include tests/src/models/nozzle/test_geometry.py
 include tests/src/models/nozzle/test_quasi1d_profile.py
@@ -80,3 +82,4 @@ include tests/src/providers/test_shock_cell_visual.py
 include tests/src/providers/test_straight_integral_visual.py
 include tests/src/validation/test_coverage_matrix.py
 include tests/src/validation/test_fpa_operators.py
+include tests/src/validation/test_moc_euler_entropy_characteristic_field.py

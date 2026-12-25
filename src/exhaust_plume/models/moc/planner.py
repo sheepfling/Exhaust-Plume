@@ -7572,8 +7572,12 @@ class MocGlobalEulerContinuedChainReference:
   maximum_bracket_scan_samples: int = 0
   maximum_attempts: int = 64
   model: str = 'solver-generated-global-euler-fresh-source-continued-chain-reference'
+  compression_turn_sign: int = 1
 
   def __post_init__(self) -> None:
+    if type(self.compression_turn_sign) is not int or self.compression_turn_sign not in (-1, 1):
+      raise ValueError('compression_turn_sign must be either -1 or 1')
+    ####
     for name in ('total_cell_count', 'source_sample_count', 'sample_count'):
       value = getattr(self, name)
       minimum = 3 if name in ('source_sample_count', 'sample_count') else 1
@@ -7708,6 +7712,7 @@ class MocGlobalEulerContinuedChainReference:
         self.compression_amplitude_upper_rad,
       ),
       'compression_envelope_skews': self.compression_envelope_skews,
+      'compression_turn_sign': self.compression_turn_sign,
       'closure_tolerance_m': self.closure_tolerance_m,
       'sample_count': self.sample_count,
       'branch': self.branch.value,
@@ -21100,6 +21105,7 @@ def plan_reflected_domain_global_euler_continued_chain(
         source_band,
         outer_source_indices=fixture.outer_source_indices,
         target_centerline_indices=fixture.target_centerline_indices,
+        compression_turn_sign=fixture.compression_turn_sign,
         compression_amplitude_lower_rad=fixture.compression_amplitude_lower_rad,
         compression_amplitude_upper_rad=fixture.compression_amplitude_upper_rad,
         compression_envelope_skews=fixture.compression_envelope_skews,

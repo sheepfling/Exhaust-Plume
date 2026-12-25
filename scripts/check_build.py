@@ -79,9 +79,13 @@ ROADMAP_VERIFICATION_FILES = (
   'scripts/validate_external_corpus_alignment.py',
   'scripts/verify_validation_corpus.py',
   'tests/fixtures/physics/first_mvp_regression_v1.json',
+  'tests/fixtures/legacy_baseline/reflected_boundary.json',
   'docs/solver_fidelity_matrix_v1.json',
   'docs/validation/operator_semantic_crosswalk_v1.json',
   'tests/src/validation/test_coverage_matrix.py',
+  'tests/src/validation/test_moc_euler_entropy_characteristic_field.py',
+  'tests/src/models/moc/test_first_cell_free_boundary.py',
+  'docs/coverage/first_cell_v1.csv',
 )
 PRODUCT_EXAMPLE_ASSETS = (
   'visual_asset_v1.json',
