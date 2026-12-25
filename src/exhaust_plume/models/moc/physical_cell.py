@@ -27,6 +27,8 @@ from exhaust_plume.models.moc.ambient_boundary import (
 from exhaust_plume.models.moc.ambient_shock_strip import (
   MocAmbientShockStripResult,
   MocAmbientShockStripStatus,
+  _uniform_shock_support,
+  _append_shock_cut,
 )
 from exhaust_plume.models.moc.chain import (
   MocCellClosureStatus,
@@ -607,6 +609,7 @@ class MocPhysicalPostShockFieldResult:
   post_shock_boundary_total_pressure_Pa: tuple[float, ...] = ()
   zero_strength_shock_start_allowed: bool = False
   zero_strength_shock_endpoints_allowed: bool = False
+  terminal_ambient_start_index: int = 0
   # Sampling caches depend on access order and never identify the retained field.
   _default_cell_samples_cache: Any = field(
     init=False,
@@ -631,6 +634,13 @@ class MocPhysicalPostShockFieldResult:
   )
 
   def __post_init__(self) -> None:
+    if (
+      isinstance(self.terminal_ambient_start_index, bool)
+      or not isinstance(self.terminal_ambient_start_index, int)
+      or not 0 <= self.terminal_ambient_start_index < max(1, len(self.ambient_boundary_points_m))
+    ):
+      raise ValueError('terminal ambient source index is out of range')
+    ####
     if not isinstance(self.zero_strength_shock_start_allowed, bool):
       raise TypeError('zero_strength_shock_start_allowed must be a bool')
     ####
@@ -1351,7 +1361,8 @@ class MocPhysicalPostShockFieldResult:
     terminal_states = [self.post_shock_boundary_states[-1]]
     terminal_pressures = [self.post_shock_boundary_total_pressure_Pa[-1]]
     try:
-      for boundary_index in range(expected_count - 1):
+      first_column = self.terminal_ambient_start_index
+      for boundary_index in range(first_column, expected_count - 1):
         terminal_node = node_by_index[(expected_count - 1, boundary_index)]
         if terminal_node.total_pressure_Pa is None:
           raise ValueError(
@@ -1524,6 +1535,7 @@ class MocPhysicalPostShockFieldResult:
       'zero_strength_shock_start_allowed': (
         self.zero_strength_shock_start_allowed
       ),
+      'terminal_ambient_start_index': self.terminal_ambient_start_index,
       'zero_strength_shock_endpoints_allowed': (
         self.zero_strength_shock_endpoints_allowed
       ),
@@ -2784,10 +2796,13 @@ def assemble_ambient_boundary_post_shock_field(
   ####
 
   expected_count = len(shock_samples)
+  starts = _uniform_shock_support(shock_fit, samples) if centerline_reflection else (0,) * expected_count
+  first_column = starts[-1]
+  axis_sources = samples[first_column:]
   nodes_by_index: dict[tuple[int, int], MocCharacteristicNode] = {}
   for plus_index in range(expected_count):
     plus_source = shock_samples[plus_index].state
-    for minus_index in range(plus_index + 1):
+    for minus_index in range(starts[plus_index], plus_index + 1):
       minus_source = samples[minus_index].state
       if plus_index == minus_index:
         point_result = _shock_endpoint_characteristic_point(
@@ -2857,7 +2872,7 @@ def assemble_ambient_boundary_post_shock_field(
   axis_results: tuple[CharacteristicPointResult, ...] = ()
   if centerline_reflection:
     resolved_axis_results: list[CharacteristicPointResult] = []
-    for index, sample in enumerate(samples):
+    for index, sample in enumerate(axis_sources, start=first_column):
       try:
         axis_result = centerline_characteristic_point(
           sample.state,
@@ -2884,7 +2899,7 @@ def assemble_ambient_boundary_post_shock_field(
             if result.state is not None
           ),
           axis_pressures=tuple(
-            samples[axis_index].total_pressure_Pa
+            axis_sources[axis_index].total_pressure_Pa
             for axis_index in range(len(resolved_axis_results))
           ),
           pressure_ratios=pressure_ratios,
@@ -2919,7 +2934,7 @@ def assemble_ambient_boundary_post_shock_field(
             if result.state is not None
           ),
           axis_pressures=tuple(
-            samples[axis_index].total_pressure_Pa
+            axis_sources[axis_index].total_pressure_Pa
             for axis_index in range(len(resolved_axis_results))
           ),
           pressure_ratios=pressure_ratios,
@@ -2938,7 +2953,7 @@ def assemble_ambient_boundary_post_shock_field(
       if result.point_m is not None
     )
     if (
-      len(axis_x_values) != expected_count
+      len(axis_x_values) != len(axis_sources)
       or any(
         second <= first + position_tolerance_m
         for first, second in zip(axis_x_values, axis_x_values[1:])
@@ -2954,7 +2969,7 @@ def assemble_ambient_boundary_post_shock_field(
         ambient_points=ambient_points,
         axis_points=tuple(result.point_m for result in axis_results if result.point_m is not None),
         axis_states=tuple(result.state for result in axis_results if result.state is not None),
-        axis_pressures=tuple(sample.total_pressure_Pa for sample in samples),
+        axis_pressures=tuple(sample.total_pressure_Pa for sample in axis_sources),
         pressure_ratios=pressure_ratios,
         message=(
           'ambient C- centerline reflections must form a strictly downstream '
@@ -2975,6 +2990,10 @@ def assemble_ambient_boundary_post_shock_field(
   cells_list: list[MocCharacteristicCell] = []
   try:
     for index in range(expected_count - 1):
+      if starts[index + 1]:
+        _append_shock_cut(cells_list, shock_points, nodes_by_index, starts, index, 'post-shock-shock-strip')
+        continue
+      ####
       if index == 0:
         shock_vertices = (
           shock_points[index],
@@ -3023,6 +3042,9 @@ def assemble_ambient_boundary_post_shock_field(
       )
     ####
     for index in range(expected_count - 1):
+      if starts[index + 1] > index:
+        continue
+      ####
       cells_list.append(
         MocCharacteristicCell(
           cell_index=len(cells_list),
@@ -3038,50 +3060,37 @@ def assemble_ambient_boundary_post_shock_field(
       )
     ####
     if centerline_reflection:
-      assert len(axis_results) == expected_count
+      assert len(axis_results) == len(axis_sources)
       cells_list.append(
         MocCharacteristicCell(
           cell_index=len(cells_list),
           cell_kind='post-shock-ambient-centerline-triangle',
           vertices_xr_m=(
             shock_points[-1],
-            node_point(expected_count - 1, 0),
+            node_point(expected_count - 1, first_column),
             axis_results[0].point_m,
           ),
           centerline_indices=(expected_count,),
-          boundary_indices=(0,),
+          boundary_indices=(first_column,),
         )
       )
-      for column in range(expected_count - 2):
+      for offset, column in enumerate(range(first_column, expected_count - 1)):
+        terminal = column == expected_count - 2
         cells_list.append(
           MocCharacteristicCell(
             cell_index=len(cells_list),
-            cell_kind='post-shock-ambient-centerline-strip',
+            cell_kind='post-shock-ambient-centerline-terminal' if terminal else 'post-shock-ambient-centerline-strip',
             vertices_xr_m=(
               node_point(expected_count - 1, column),
               node_point(expected_count - 1, column + 1),
-              axis_results[column + 1].point_m,
-              axis_results[column].point_m,
+              axis_results[offset + 1].point_m,
+              axis_results[offset].point_m,
             ),
             centerline_indices=(expected_count,),
             boundary_indices=(column, column + 1),
           )
         )
       ####
-      cells_list.append(
-        MocCharacteristicCell(
-          cell_index=len(cells_list),
-          cell_kind='post-shock-ambient-centerline-terminal',
-          vertices_xr_m=(
-            node_point(expected_count - 1, expected_count - 2),
-            ambient_points[-1],
-            axis_results[-1].point_m,
-            axis_results[-2].point_m,
-          ),
-          centerline_indices=(expected_count,),
-          boundary_indices=(expected_count - 2, expected_count - 1),
-        )
-      )
     elif len(ambient_points) == expected_count + 1:
       cells_list.append(
         MocCharacteristicCell(
@@ -3098,7 +3107,7 @@ def assemble_ambient_boundary_post_shock_field(
       )
     ####
     for row in range(1, expected_count - 1):
-      for column in range(row):
+      for column in range(starts[row + 1], row):
         cells_list.append(
           MocCharacteristicCell(
             cell_index=len(cells_list),
@@ -3147,7 +3156,7 @@ def assemble_ambient_boundary_post_shock_field(
   ####
 
   if centerline_reflection:
-    assert len(axis_results) == expected_count
+    assert len(axis_results) == len(axis_sources)
     axis_points_natural = [shock_points[-1]]
     axis_states_natural = [shock_samples[-1].state]
     axis_pressures_natural = [shock_samples[-1].downstream_total_pressure_Pa]
@@ -3158,7 +3167,7 @@ def assemble_ambient_boundary_post_shock_field(
       result.state for result in axis_results
     )
     axis_pressures_natural.extend(
-      sample.total_pressure_Pa for sample in samples
+      sample.total_pressure_Pa for sample in axis_sources
     )
   else:
     axis_points_natural = [shock_points[-1]]
@@ -3365,6 +3374,7 @@ def assemble_ambient_boundary_post_shock_field(
     ),
     zero_strength_shock_start_allowed=zero_strength_start,
     zero_strength_shock_endpoints_allowed=zero_strength_endpoints,
+    terminal_ambient_start_index=first_column,
   )
 ####
 
@@ -3997,6 +4007,7 @@ def solve_ambient_closed_post_shock_chain_cell_from_terminal_reflection_patch_am
   allow_zero_strength_attachment: bool = True,
   polarity_aware: bool = False,
   compression_amplitude_rad: float = 1.0e-2,
+  compression_turn_sign: int = 1,
 ) -> MocPhysicalPostShockFieldContinuationSolve | MocChainTerminationDecision:
   """Solve one next physical cell from a reflected terminal patch.
 
@@ -4150,6 +4161,13 @@ def solve_ambient_closed_post_shock_chain_cell_from_terminal_reflection_patch_am
     return decision(
       MocChainTerminationReason.INVALID_INPUT,
       'polarity_aware must be a bool',
+    )
+  ####
+  if (type(compression_turn_sign) is not int or compression_turn_sign not in (-1, 1)
+      or (compression_turn_sign == -1 and not polarity_aware)):
+    return decision(
+      MocChainTerminationReason.INVALID_INPUT,
+      'compression_turn_sign must be 1, or -1 for a polarity-aware profile',
     )
   ####
   try:
@@ -4312,6 +4330,7 @@ def solve_ambient_closed_post_shock_chain_cell_from_terminal_reflection_patch_am
     'allow_zero_strength_attachment': allow_zero_strength_attachment,
     'polarity_aware': polarity_aware,
     'compression_amplitude_rad': compression_amplitude,
+    'compression_turn_sign': compression_turn_sign,
     'incoming_handoff_sample_count': len(handoff),
     'ambient_pressure_Pa': float(ambient_pressure),
     'production_claim_allowed': False,
@@ -4415,6 +4434,7 @@ def solve_ambient_closed_post_shock_chain_cell_from_terminal_reflection_patch_am
         reflection_patch,
         float(ambient_pressure),
         compression_amplitude,
+        compression_turn_sign=compression_turn_sign,
         start_point_m=patch_start,
         target_centerline_y_m=target_y,
         target_centerline_flow_angle_rad=target_angle,

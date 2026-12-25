@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from dataclasses import replace
 
+import pytest
+
 from exhaust_plume.models.moc import (
   CharacteristicState,
   MocAmbientBoundarySample,
@@ -26,6 +28,7 @@ from exhaust_plume.validation import (
   MocFirstCellResearchChainMeasurementStatus,
   MocFirstCellResearchChainRefinementCase,
   MocFirstCellResearchChainRefinementMeasurementStatus,
+  measure_moc_physical_field_euler_audit,
   measure_first_cell_free_boundary_correction,
   measure_first_cell_free_boundary_correction_refinement,
   measure_first_cell_geometry_owned_research_chain_refinement,
@@ -40,7 +43,7 @@ def _correction_inputs(sample_count: int = 9) -> tuple[
   upstream = CharacteristicState(
     x_m=0.5,
     y_m=0.5,
-    theta_rad=-0.2,
+    theta_rad=0.2,
     mach=2.0,
     gamma=1.4,
   )
@@ -60,7 +63,8 @@ def _correction_inputs(sample_count: int = 9) -> tuple[
     source.state_at,
     source.static_pressure_at,
     (0.5, 0.5),
-    downstream_flow_angle_at=lambda _index, point: 0.05 * point[1] / 0.5,
+    downstream_flow_angle_rad=0.0,
+    allow_negative_turn=True,
     sample_count=sample_count,
   )
   assert seed.shock_fit is not None
@@ -81,7 +85,9 @@ def test_free_boundary_correction_records_explicit_no_bracket_and_audit() -> Non
   result = solve_first_cell_free_boundary_correction(
     source,
     shock_points,
-    ambient_pressure,
+    # Below the matched axial pressure, all three trials miss with the
+    # same sign. None has an admissible nonuniform characteristic field.
+    0.99 * ambient_pressure,
   )
 
   assert result.status is MocFirstCellFreeBoundaryCorrectionStatus.NO_BRACKET
@@ -104,6 +110,31 @@ def test_free_boundary_correction_records_explicit_no_bracket_and_audit() -> Non
   assert decision.physical_termination is False
 
   measurement = measure_first_cell_free_boundary_correction(result)
+  assert measurement.status is MocFirstCellFreeBoundaryCorrectionMeasurementStatus.FIELD_FAILURE
+  assert measurement.trial_residuals_verified and measurement.scalar_root_verified
+  assert not measurement.selected_field_audit_verified
+  assert not measurement.physical_closure_verified
+  assert measurement.fidelity_isolation_verified
+  planner = plan_first_cell_free_boundary_correction(result)
+  assert planner.termination == decision
+  assert not planner.resolved
+####
+
+
+def test_free_boundary_correction_audits_exact_seed_before_failed_endpoint_fields() -> None:
+  source, points, pressure = _correction_inputs()
+  result = solve_first_cell_free_boundary_correction(source, points, pressure)
+  assert result.status is MocFirstCellFreeBoundaryCorrectionStatus.CONVERGED_SCALAR_AXIS_PRESSURE
+  assert result.scalar_axis_pressure_verified
+  assert result.selected_shape_scale == 1.0
+  assert not result.physical_closure_verified
+  assert not result.production_claim_allowed
+  assert all(trial.residual is not None for trial in result.trials)
+  assert not any(trial.local_candidate_verified for trial in result.trials[:2])
+  assert result.trials[-1].local_candidate_verified
+  decision = result.as_chain_termination_decision()
+  assert not decision.physical_termination
+  measurement = measure_first_cell_free_boundary_correction(result)
 
   assert measurement.status is (
     MocFirstCellFreeBoundaryCorrectionMeasurementStatus.CONVERGED
@@ -123,7 +154,7 @@ def test_free_boundary_correction_records_explicit_no_bracket_and_audit() -> Non
   planner = plan_first_cell_free_boundary_correction(result)
   assert planner.correction is result
   assert planner.termination == decision
-  assert planner.resolved is False
+  assert planner.resolved and result.scalar_axis_pressure_verified
   assert planner.physical_termination is False
   assert planner.chain_promotion_blocked
   assert planner.production_claim_allowed is False
@@ -199,7 +230,7 @@ def test_free_boundary_correction_refinement_is_independently_audited() -> None:
   measurement = measure_first_cell_free_boundary_correction_refinement(
     corrections,
     expected_sample_counts=(5, 9, 17),
-    expected_status=MocFirstCellFreeBoundaryCorrectionStatus.NO_BRACKET,
+    expected_status=MocFirstCellFreeBoundaryCorrectionStatus.CONVERGED_SCALAR_AXIS_PRESSURE,
   )
 
   assert measurement.status is (
@@ -234,6 +265,7 @@ def test_geometry_owned_candidate_can_seed_reflected_research_chain_without_prom
     start_x_m=0.5,
     end_x_m=8.0,
     reference=MocTerminalReflectionPatchAmbientClosureChainReference(
+      compression_turn_sign=-1,
       total_cell_count=3,
     ),
     policy=MocChainContinuationPolicy(
@@ -268,6 +300,12 @@ def test_geometry_owned_candidate_can_seed_reflected_research_chain_without_prom
   assert planner.termination.reason is (
     MocChainTerminationReason.SOLVER_RETURNED_NO_NEXT_CELL
   )
+  # Connected research handoffs must not imply conservation. Check
+  # every field, including both continued ones, against the same limit.
+  audits = [measure_moc_physical_field_euler_audit(field, cell_residual_tolerance=1e-7)
+            for field in planner.physical_fields]
+  assert audits[0].local_euler_consistency_verified
+  assert all(not a.shock_jump_verified and not a.cell_euler_residuals_verified for a in audits[1:])
   report = planner.as_report()
   assert report['research_audit_accepted'] is True
   assert report['physical_field_count'] == 3
@@ -289,6 +327,7 @@ def test_geometry_owned_candidate_can_seed_alternating_research_chain_without_pr
     start_x_m=0.5,
     end_x_m=1.0,
     compression_amplitude_rad=0.01,
+    compression_turn_sign=-1,
     total_cell_count=3,
     policy=MocChainContinuationPolicy(
       max_cells=4,
@@ -343,7 +382,8 @@ def test_geometry_owned_research_chain_is_deterministic_over_resolution() -> Non
       source.state_at,
       source.static_pressure_at,
       (0.5, 0.5),
-      downstream_flow_angle_at=lambda _index, point: 0.05 * point[1] / 0.5,
+      downstream_flow_angle_rad=0.0,
+      allow_negative_turn=True,
       sample_count=sample_count,
     )
     assert seed.shock_fit is not None
@@ -359,6 +399,7 @@ def test_geometry_owned_research_chain_is_deterministic_over_resolution() -> Non
         start_x_m=0.5,
         end_x_m=8.0,
         reference=MocTerminalReflectionPatchAmbientClosureChainReference(
+          compression_turn_sign=-1,
           total_cell_count=3,
           sample_count=sample_count,
         ),
@@ -476,4 +517,26 @@ def test_geometry_owned_candidate_mock_keeps_bounded_source_stop_typed() -> None
   assert planner.chain_promotion_blocked
   assert planner.production_claim_allowed is False
   assert planner.as_report()['diagnostics']['continued_cell_callback_invoked'] is False
+####
+
+
+def test_research_chain_preserves_declared_turn_and_rejects_invalid_sign():
+  reference = MocTerminalReflectionPatchAmbientClosureChainReference(total_cell_count=3)
+  assert reference.as_report()['compression_turn_sign'] == 1
+  for invalid in (0, True, -2):
+    with pytest.raises(ValueError, match='compression_turn_sign'):
+      replace(reference, compression_turn_sign=invalid)
+    ####
+  ####
+  with pytest.raises(ValueError, match='polarity-aware'):
+    replace(reference, compression_turn_sign=-1, polarity_aware=False)
+  ####
+  candidate = solve_first_cell_geometry_owned_candidate(*_correction_inputs())
+  planner = plan_first_cell_geometry_owned_research_chain(
+    candidate, start_x_m=0.5, end_x_m=8.0, reference=reference,
+    policy=MocChainContinuationPolicy(max_cells=4, require_state_carry=True),
+  )
+  assert planner.cell_count == 1
+  assert planner.termination.reason is MocChainTerminationReason.OPEN_PHYSICAL_CLOSURE
+  assert planner.chain_promotion_blocked
 ####

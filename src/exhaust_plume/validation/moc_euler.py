@@ -667,6 +667,49 @@ def _audit_post_shock_characteristic_net(
     for plus_index in range(sample_count)
     for minus_index in range(plus_index + 1)
   }
+  # Independently reconstruct the admissible ray grid in a uniform
+  # postshock wedge. At x_shock a C- must still be above the shock.
+  # Reconstruct the axis intercepts as well, without consulting the
+  # assembler's row offsets or inferring support from the existing nodes.
+  first_axis = 0
+  if field.terminal_ambient_start_index:
+    if field.characteristic_layer_count != sample_count:
+      return failed('clipped support requires centerline reflection')
+    ####
+    origin = shock_states[0]
+    for state, pressure in zip(
+      (*shock_states, *ambient_states), (*shock_pressures, *ambient_pressures), strict=True,
+    ):
+      if (
+        abs(state.theta_rad) > 1e-10 or abs(state.mach - origin.mach) > 1e-10
+        or abs(state.gamma - origin.gamma) > 1e-10
+        or abs(pressure / shock_pressures[0] - 1.0) > 1e-10
+      ):
+        return failed('clipped characteristic support requires uniform axial flow')
+      ####
+    ####
+    x0, y0 = shock_points[0]
+    dx = shock_points[-1][0] - x0
+    dy = y0 - shock_points[-1][1]
+    if dx <= 0.0 or dy <= 0.0 or any(
+      abs((x - x0) * dy - (y0 - y) * dx) > 1e-10 * dx * dy
+      for x, y in shock_points
+    ):
+      return failed('clipped support requires a straight shock')
+    ####
+    slope = sin(origin.mu_rad) / cos(origin.mu_rad)
+    expected_pairs = {
+      (i, j) for i, j in expected_pairs
+      if i == j or ambient_points[j][1] - slope * (shock_points[i][0] - ambient_points[j][0]) > shock_points[i][1]
+    }
+    first_axis = next((
+      j for j, (x, y) in enumerate(ambient_points)
+      if x + y / slope > shock_points[-1][0]
+    ), sample_count)
+    if first_axis != field.terminal_ambient_start_index:
+      return failed('centerline source index does not match independent C- intercepts')
+    ####
+  ####
   nodes_by_pair: dict[tuple[int, int], MocCharacteristicNode] = {}
   for node in nodes:
     if not isinstance(node, MocCharacteristicNode):
@@ -806,7 +849,7 @@ def _audit_post_shock_characteristic_net(
     tuple[tuple[float, float], CharacteristicState, float]
   ] = [(shock_points[-1], shock_states[-1], shock_pressures[-1])]
   if field.characteristic_layer_count == sample_count:
-    for index, ambient_state in enumerate(ambient_states):
+    for index, ambient_state in enumerate(ambient_states[first_axis:], start=first_axis):
       axis_result = centerline_characteristic_point(
         ambient_state,
         CharacteristicFamily.MINUS,

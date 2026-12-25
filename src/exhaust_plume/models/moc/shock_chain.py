@@ -1630,7 +1630,8 @@ def assemble_terminal_shock_cell_field(
       upstream_pressures,
       shock_samples,
       downstream_angles,
-      branch=ShockBranch.WEAK,
+      branch=downstream_shock.shock_branch,
+      allow_negative_turn=downstream_shock.allow_negative_turn,
       position_tolerance_m=position_tolerance_m,
       shock_angle_tolerance_rad=shock_angle_tolerance_rad,
     )

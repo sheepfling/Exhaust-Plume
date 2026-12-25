@@ -22,6 +22,8 @@ from enum import Enum
 from math import asin, atan, atan2, cos, isfinite, pi, sin, tan
 from typing import Callable, Sequence
 
+from scipy.optimize import root
+
 from exhaust_plume.models.moc.ambient_shock_strip import (
   MocAmbientShockBoundaryMarchResult,
   march_post_shock_ambient_boundary,
@@ -41,6 +43,7 @@ from exhaust_plume.models.moc.physical_cell import (
 )
 from exhaust_plume.models.moc.post_shock import (
   MocShockBoundaryFitResult,
+  _sampled_curve_tangent_angle,
   fit_attached_shock_boundary,
 )
 from exhaust_plume.models.moc.primitives import CharacteristicState
@@ -478,18 +481,48 @@ def _sample_upstream(
 ####
 
 
-def _shock_tangent(
-  points: Sequence[tuple[float, float]],
-  index: int,
-) -> float:
-  if index == 0:
-    first, second = points[0], points[1]
-  elif index == len(points) - 1:
-    first, second = points[-2], points[-1]
-  else:
-    first, second = points[index - 1], points[index + 1]
+def _match_endpoint_tangents(
+  points: list[tuple[float, float]],
+  position_tolerance_m: float,
+) -> bool:
+  """Enforce both RH targets on the same arc-length stencil as the fit.
+
+  Segment corrections encode the desired tangents. On a curved shock the
+  segment angles differ from the derivatives, and on short meshes the two
+  stencils overlap. Solve for both movable abscissae together.
+  """
+  def chord(i: int) -> float:
+    return atan2(points[i + 1][1] - points[i][1], points[i + 1][0] - points[i][0])
   ####
-  return atan2(second[1] - first[1], second[0] - first[0])
+
+  first, last = chord(0), chord(-2)
+  trial = points.copy()
+
+  def errors(abscissae):
+    trial[1] = (float(abscissae[0]), points[1][1])
+    trial[-1] = (float(abscissae[1]), points[-1][1])
+    return (
+      _sampled_curve_tangent_angle(trial, 0) - first,
+      _sampled_curve_tangent_angle(trial, len(trial) - 1) - last,
+    )
+  ####
+
+  initial = (points[1][0], points[-1][0])
+  try:
+    if max(map(abs, errors(initial))) > 1e-12:
+      solution = root(errors, initial, tol=1e-12)
+      if not all(isfinite(v) and abs(v) < 1e-11 for v in errors(solution.x)):
+        return False
+      ####
+    ####
+  except (ValueError, ArithmeticError):
+    return False
+  ####
+  if any(b[0] <= a[0] + position_tolerance_m for a, b in zip(trial, trial[1:])):
+    return False
+  ####
+  points[:] = trial
+  return True
 ####
 
 
@@ -575,7 +608,8 @@ def _adjust_centerline_endpoint(
 ) -> tuple[bool, float | None, float | None, str]:
   """Correct the final shock point to the centerline RH target angle."""
 
-  target_turn = target_centerline_flow_angle_rad - state.theta_rad
+  # A shock below the upstream velocity turns the flow clockwise.
+  target_turn = state.theta_rad - target_centerline_flow_angle_rad
   if target_turn < -invariant_tolerance:
     return False, target_turn, None, 'centerline target requires an expansion at the shock endpoint'
   ####
@@ -641,7 +675,7 @@ def _fit_from_geometry(
 
   angles: list[float] = []
   for index, state in enumerate(states):
-    tangent = _shock_tangent(points, index)
+    tangent = _sampled_curve_tangent_angle(points, index)
     beta = state.theta_rad - tangent
     mach_angle = asin(1.0 / state.mach)
     if beta < mach_angle - shock_angle_tolerance_rad or beta > pi / 2.0 + shock_angle_tolerance_rad:
@@ -684,7 +718,7 @@ def _fit_from_geometry(
           f'candidate shock sample {index} compression failed: {compression.message}'
         )
       ####
-      downstream_angle = float(compression.downstream_flow_angle_rad) + state.theta_rad
+      downstream_angle = state.theta_rad - float(compression.downstream_flow_angle_rad)
     ####
     angles.append(float(downstream_angle))
   ####
@@ -696,6 +730,7 @@ def _fit_from_geometry(
     branch=branch,
     position_tolerance_m=position_tolerance_m,
     shock_angle_tolerance_rad=shock_angle_tolerance_rad,
+    allow_negative_turn=True,
     allow_zero_strength_start=allow_zero_strength_attachment,
     allow_zero_strength_endpoints=allow_zero_strength_endpoints,
   )
@@ -929,9 +964,44 @@ def solve_first_cell_geometry_owned_candidate(
         message=attachment_error,
       )
     ####
+    previous_end_x = points[-1][0]
+    endpoint_ok, endpoint_residual, endpoint_delta, endpoint_error = _adjust_centerline_endpoint(
+      points,
+      states[-1],
+      pressures[-1],
+      target_centerline_y_m=target_y,
+      target_centerline_flow_angle_rad=target_angle,
+      branch=branch,
+      allow_zero_strength_endpoints=allow_zero_strength_endpoints,
+      invariant_tolerance=float(invariant_tolerance),
+      position_tolerance_m=float(position_tolerance_m),
+    )
+    if endpoint_ok:
+      endpoint_ok = _match_endpoint_tangents(points, float(position_tolerance_m))
+      endpoint_delta = abs(previous_end_x - points[-1][0])
+      if not endpoint_ok:
+        endpoint_error = 'no forward shock geometry satisfied both endpoint tangents'
+      ####
+    ####
+    if not endpoint_ok:
+      return _failure(
+        MocFirstCellCandidateStatus.SHOCK_GEOMETRY_FAILURE,
+        initial_points=initial_points,
+        points=points,
+        states=states,
+        pressures=pressures,
+        attachment_residual=attachment_residual,
+        centerline_angle_residual=endpoint_residual,
+        iteration_count=iteration - 1,
+        iteration_history=history,
+        source_model=source_model,
+        shock_angle_tolerance_rad=float(shock_angle_tolerance_rad),
+        message=endpoint_error,
+      )
+    ####
     # The first point is fixed, but the corrected first segment changes the
     # second sampling point.  Re-sample before deriving any shock states.
-    if points[1] != initial_points[1]:
+    if points[1] != (states[1].x_m, states[1].y_m):
       state, pressure, error = _sample_upstream(
         _state_at,
         _pressure_at,
@@ -958,33 +1028,6 @@ def solve_first_cell_geometry_owned_candidate(
       pressures = (pressures[0], pressure, *pressures[2:])
     ####
 
-    endpoint_ok, endpoint_residual, endpoint_delta, endpoint_error = _adjust_centerline_endpoint(
-      points,
-      states[-1],
-      pressures[-1],
-      target_centerline_y_m=target_y,
-      target_centerline_flow_angle_rad=target_angle,
-      branch=branch,
-      allow_zero_strength_endpoints=allow_zero_strength_endpoints,
-      invariant_tolerance=float(invariant_tolerance),
-      position_tolerance_m=float(position_tolerance_m),
-    )
-    if not endpoint_ok:
-      return _failure(
-        MocFirstCellCandidateStatus.SHOCK_GEOMETRY_FAILURE,
-        initial_points=initial_points,
-        points=points,
-        states=states,
-        pressures=pressures,
-        attachment_residual=attachment_residual,
-        centerline_angle_residual=endpoint_residual,
-        iteration_count=iteration - 1,
-        iteration_history=history,
-        source_model=source_model,
-        shock_angle_tolerance_rad=float(shock_angle_tolerance_rad),
-        message=endpoint_error,
-      )
-    ####
     # Correcting the final point changes only its source sample in the usual
     # bounded field, but re-sample it unconditionally so no stale state can
     # enter the fit.

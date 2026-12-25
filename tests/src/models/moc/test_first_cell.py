@@ -6,10 +6,13 @@ from math import atan2, sqrt
 from exhaust_plume.models.moc import (
   CharacteristicState,
   MocFirstCellCompositeStatus,
+  MocFreeBoundaryShockStatus,
   MocFirstCellTerminalClosurePlannerResult,
   MocFirstCellTerminalClosureStatus,
   MocMixedRegimeControlSection,
   MocMixedRegimeFieldSample,
+  MocMixedRegimeBoundaryStatus,
+  validate_mixed_regime_downstream_condition,
   MocMixedRegimeDownstreamPerimeterSpec,
   MocMixedRegimeDownstreamConditionKind,
   MocMixedRegimeDownstreamConditionStatus,
@@ -48,17 +51,21 @@ def _first_cell_inputs():
     lambda point: CharacteristicState(
       x_m=point[0],
       y_m=point[1],
-      theta_rad=-0.2,
+      theta_rad=0.2,
       mach=2.0,
       gamma=1.4,
     ),
     lambda _point: 100000.0,
     (0.5, 0.5),
-    downstream_flow_angle_at=lambda _index, point: 0.05 * point[1] / 0.5,
+    downstream_flow_angle_rad=0.0,
+    allow_negative_turn=True,
     sample_count=9,
   )
-  assert shock.converged
-  assert shock.shock_fit is not None
+  # The shock alone is not a two-family Cauchy source. Its exact fit
+  # supplies one family and the pressure-matched ambient boundary the other.
+  assert shock.status is MocFreeBoundaryShockStatus.FIELD_FAILURE
+  assert 'behind_first_ray' in shock.message
+  assert shock.shock_fit is not None and shock.shock_fit.converged
   first = shock.shock_fit.boundary_states[0]
   ambient_pressure = first.downstream_total_pressure_Pa / (
     1.0 + 0.5 * (first.state.gamma - 1.0) * first.state.mach**2
@@ -73,12 +80,19 @@ def _first_cell_inputs():
     march.boundary_samples,
     ambient_pressure,
   )
+  assert strip.converged
   patch = assemble_terminal_trace_centerline_patch(
     strip,
     trace_position_tolerance_m=1.0e-3,
   )
   assert patch.converged
   return shock.shock_fit, strip, patch
+####
+
+
+def _turn_to_axis(_index, point):
+  """Explicit compression for a downstream test, with zero turn at the axis."""
+  return -0.05 * point[1] / 0.5
 ####
 
 
@@ -171,7 +185,8 @@ def test_first_cell_terminal_closure_fits_a_shock_from_the_exact_outgoing_trace(
 
   result = solve_marched_first_cell_terminal_closure(
     composite,
-    downstream_flow_angle_rad=0.0,
+    downstream_flow_angle_at=_turn_to_axis,
+    allow_negative_turn=True,
     sample_count=17,
     shock_position_tolerance_m=2.0e-4,
   )
@@ -201,7 +216,7 @@ def test_first_cell_terminal_closure_fits_a_shock_from_the_exact_outgoing_trace(
 ####
 
 
-def test_first_cell_terminal_closure_attaches_a_separate_mixed_regime_field() -> None:
+def _mixed_regime_reference_inputs():
   shock_fit, strip, patch = _first_cell_inputs()
   composite = assemble_first_cell_composite(
     shock_fit,
@@ -211,7 +226,8 @@ def test_first_cell_terminal_closure_attaches_a_separate_mixed_regime_field() ->
   )
   result = solve_marched_first_cell_terminal_closure(
     composite,
-    downstream_flow_angle_rad=0.0,
+    downstream_flow_angle_at=_turn_to_axis,
+    allow_negative_turn=True,
     sample_count=17,
     shock_position_tolerance_m=2.0e-4,
   )
@@ -238,16 +254,42 @@ def test_first_cell_terminal_closure_attaches_a_separate_mixed_regime_field() ->
     for sample_point in points
   )
 
+  return result, request, points, samples
+####
+
+
+def test_first_cell_cannot_close_an_unresolved_terminal_layer() -> None:
+  result, _request, _points, samples = _mixed_regime_reference_inputs()
   boundary = result.terminal_field.validate_mixed_regime_boundary(samples)
+  assert boundary.status is MocMixedRegimeBoundaryStatus.SUPERSONIC_PATCH_FAILURE
+  assert not result.terminal_field.terminal_supersonic_downstream_patch_converged
+  assert result.as_chain_termination_decision().reason is MocChainTerminationReason.OPEN_PHYSICAL_CLOSURE
+####
+
+
+def test_first_cell_terminal_closure_attaches_a_separate_mixed_regime_field() -> None:
+  result, request, points, samples = _mixed_regime_reference_inputs()
+  # The explicit perimeter reference tests the trace-bound solver contract
+  # separately. It does not reconstruct the missing downstream zone.
+  reference = result.solve_mixed_regime_downstream_perimeter(
+    MocMixedRegimeDownstreamPerimeterSpec(
+      perimeter_points_m=points,
+      condition_kind=MocMixedRegimeDownstreamConditionKind.PRESSURE_OUTFLOW_SECTION,
+      ambient_pressure_Pa=request.terminal_downstream_pressure_Pa,
+    ),
+    lambda _request, i, _point: samples[i],
+  )
+  assert reference.converged and reference.field is not None
+  boundary = reference.field.boundary
   assert boundary.converged
-  condition = result.terminal_field.validate_mixed_regime_downstream_condition(
-    samples,
+  condition = validate_mixed_regime_downstream_condition(
+    boundary,
     MocMixedRegimeDownstreamConditionKind.SLIP_WALL,
   )
   assert condition.status is MocMixedRegimeDownstreamConditionStatus.TANGENCY_FAILURE
   assert condition.chain_promotion_blocked
-  outflow_condition = result.terminal_field.validate_mixed_regime_downstream_condition(
-    samples,
+  outflow_condition = validate_mixed_regime_downstream_condition(
+    boundary,
     MocMixedRegimeDownstreamConditionKind.PRESSURE_OUTFLOW_SECTION,
     ambient_pressure_Pa=request.terminal_downstream_pressure_Pa,
   )
@@ -283,7 +325,8 @@ def test_first_cell_terminal_planner_mock_attaches_exact_seam_and_typed_stop() -
   )
   terminal = solve_marched_first_cell_terminal_closure(
     composite,
-    downstream_flow_angle_rad=0.0,
+    downstream_flow_angle_at=_turn_to_axis,
+    allow_negative_turn=True,
     sample_count=17,
     shock_position_tolerance_m=2.0e-4,
   )
@@ -332,7 +375,8 @@ def test_first_cell_terminal_planner_can_audit_an_explicit_entropy_source_map() 
   )
   terminal = solve_marched_first_cell_terminal_closure(
     composite,
-    downstream_flow_angle_rad=0.0,
+    downstream_flow_angle_at=_turn_to_axis,
+    allow_negative_turn=True,
     sample_count=17,
     shock_position_tolerance_m=2.0e-4,
   )
@@ -375,7 +419,8 @@ def test_first_cell_terminal_planner_preserves_open_boundary_without_solver() ->
   )
   terminal = solve_marched_first_cell_terminal_closure(
     composite,
-    downstream_flow_angle_rad=0.0,
+    downstream_flow_angle_at=_turn_to_axis,
+    allow_negative_turn=True,
     sample_count=17,
     shock_position_tolerance_m=2.0e-4,
   )
@@ -405,7 +450,8 @@ def test_first_cell_terminal_planner_keeps_solver_generated_free_boundary_separa
   )
   terminal = solve_marched_first_cell_terminal_closure(
     composite,
-    downstream_flow_angle_rad=0.0,
+    downstream_flow_angle_at=_turn_to_axis,
+    allow_negative_turn=True,
     sample_count=17,
     shock_position_tolerance_m=2.0e-4,
   )
@@ -446,7 +492,8 @@ def test_first_cell_terminal_planner_accepts_only_terminal_equivalent_control_se
   )
   terminal = solve_marched_first_cell_terminal_closure(
     composite,
-    downstream_flow_angle_rad=0.0,
+    downstream_flow_angle_at=_turn_to_axis,
+    allow_negative_turn=True,
     sample_count=17,
     shock_position_tolerance_m=2.0e-4,
   )
@@ -549,7 +596,8 @@ def test_first_cell_terminal_closure_uses_the_explicit_perimeter_solver_seam() -
   )
   result = solve_marched_first_cell_terminal_closure(
     composite,
-    downstream_flow_angle_rad=0.0,
+    downstream_flow_angle_at=_turn_to_axis,
+    allow_negative_turn=True,
     sample_count=17,
     shock_position_tolerance_m=2.0e-4,
   )
@@ -598,7 +646,8 @@ def test_first_cell_planner_records_planar_handoff_without_promoting_it() -> Non
   )
   terminal_closure = solve_marched_first_cell_terminal_closure(
     composite,
-    downstream_flow_angle_rad=0.0,
+    downstream_flow_angle_at=_turn_to_axis,
+    allow_negative_turn=True,
     sample_count=17,
     shock_position_tolerance_m=2.0e-4,
   )
@@ -701,7 +750,8 @@ def test_first_cell_planner_records_builtin_planar_potential_reference_without_p
   )
   terminal_closure = solve_marched_first_cell_terminal_closure(
     composite,
-    downstream_flow_angle_rad=0.0,
+    downstream_flow_angle_at=_turn_to_axis,
+    allow_negative_turn=True,
     sample_count=17,
     shock_position_tolerance_m=2.0e-4,
   )
@@ -775,7 +825,8 @@ def test_first_cell_planner_records_non_affine_planar_reference_without_promotio
   )
   terminal_closure = solve_marched_first_cell_terminal_closure(
     composite,
-    downstream_flow_angle_rad=0.0,
+    downstream_flow_angle_at=_turn_to_axis,
+    allow_negative_turn=True,
     sample_count=17,
     shock_position_tolerance_m=2.0e-4,
   )
@@ -880,7 +931,8 @@ def test_first_cell_terminal_closure_rejects_a_changed_outgoing_handoff() -> Non
   )
   solved = solve_marched_first_cell_terminal_closure(
     composite,
-    downstream_flow_angle_rad=0.0,
+    downstream_flow_angle_at=_turn_to_axis,
+    allow_negative_turn=True,
     sample_count=17,
     shock_position_tolerance_m=2.0e-4,
   )
@@ -905,7 +957,8 @@ def test_terminal_boundary_graph_keeps_downstream_geometry_separate_from_closure
   )
   result = solve_marched_first_cell_terminal_closure(
     composite,
-    downstream_flow_angle_rad=0.0,
+    downstream_flow_angle_at=_turn_to_axis,
+    allow_negative_turn=True,
     sample_count=17,
     shock_position_tolerance_m=2.0e-4,
   )
@@ -950,4 +1003,27 @@ def test_terminal_boundary_graph_keeps_downstream_geometry_separate_from_closure
   assert malformed.upstream_graph_closed
   assert malformed.downstream_boundary_geometry_supplied
   assert not malformed.downstream_boundary_geometry_verified
+####
+
+
+def test_wrong_direction_is_rejected_before_any_first_cell_is_fitted():
+  shock = solve_marched_attached_shock_field(
+    lambda p: CharacteristicState(x_m=p[0], y_m=p[1], theta_rad=-0.2, mach=2.0, gamma=1.4),
+    lambda _point: 100000.0, (0.5, 0.5),
+    downstream_flow_angle_at=lambda _i, p: 0.05 * p[1] / 0.5,
+    sample_count=9,
+  )
+  assert shock.status is MocFreeBoundaryShockStatus.GEOMETRY_FAILURE
+  assert 'does not travel toward the centerline' in shock.message
+  assert shock.shock_fit is None
+####
+
+
+def test_clockwise_terminal_solve_requires_explicit_opt_in():
+  composite = assemble_first_cell_composite(*_first_cell_inputs(), position_tolerance_m=1e-3)
+  result = solve_marched_first_cell_terminal_closure(
+    composite, downstream_flow_angle_at=_turn_to_axis, sample_count=17,
+  )
+  assert result.status is MocFirstCellTerminalClosureStatus.SHOCK_FAILURE
+  assert not result.physical_closure_verified
 ####

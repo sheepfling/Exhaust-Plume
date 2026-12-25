@@ -7324,6 +7324,7 @@ class MocTerminalReflectionPatchAmbientClosureChainReference:
   model: str = (
     'solver-generated-terminal-reflection-patch-ambient-closure-chain-reference'
   )
+  compression_turn_sign: int = 1
 
   def __post_init__(self) -> None:
     if (
@@ -7393,6 +7394,10 @@ class MocTerminalReflectionPatchAmbientClosureChainReference:
         raise ValueError(f'{name} must be finite and positive')
       ####
     ####
+    if (type(self.compression_turn_sign) is not int or self.compression_turn_sign not in (-1, 1)
+        or (self.compression_turn_sign == -1 and not self.polarity_aware)):
+      raise ValueError('compression_turn_sign must be 1, or -1 for a polarity-aware profile')
+    ####
     amplitude = float(self.compression_amplitude_rad)
     if not isfinite(amplitude) or amplitude <= 0.0:
       raise ValueError(
@@ -7448,6 +7453,7 @@ class MocTerminalReflectionPatchAmbientClosureChainReference:
       'allow_zero_strength_attachment': self.allow_zero_strength_attachment,
       'polarity_aware': self.polarity_aware,
       'compression_amplitude_rad': self.compression_amplitude_rad,
+      'compression_turn_sign': self.compression_turn_sign,
       'downstream_condition_model': (
         'bounded-terminal-reflection-patch-plus-ambient-attachment-and-'
         'centerline-reflection'
@@ -7519,6 +7525,7 @@ class MocTerminalReflectionPatchAmbientClosureChainReference:
       allow_zero_strength_attachment=self.allow_zero_strength_attachment,
       polarity_aware=self.polarity_aware,
       compression_amplitude_rad=self.compression_amplitude_rad,
+      compression_turn_sign=self.compression_turn_sign,
     )
   ####
 ####
@@ -18401,6 +18408,7 @@ def plan_reflected_domain_alternating_source_chain_sequence(
   outer_source_index: int = 0,
   use_outer_seed_attachment: bool = False,
   use_trace_referenced_profile: bool = False,
+  compression_turn_sign: int = 1,
   target_centerline_y_m: float = 0.0,
   target_centerline_flow_angle_rad: float = 0.0,
   attachment_angle_half_width_rad: float = 1.0e-6,
@@ -18472,6 +18480,9 @@ def plan_reflected_domain_alternating_source_chain_sequence(
   ####
   if not isinstance(use_outer_seed_attachment, bool):
     raise ValueError('use_outer_seed_attachment must be a bool')
+  ####
+  if type(compression_turn_sign) is not int or compression_turn_sign not in (-1, 1):
+    raise ValueError('compression_turn_sign must be either -1 or 1')
   ####
   if not isinstance(use_trace_referenced_profile, bool):
     raise ValueError('use_trace_referenced_profile must be a bool')
@@ -18737,6 +18748,7 @@ def plan_reflected_domain_alternating_source_chain_sequence(
         outer_source_index=outer_source_index,
         use_outer_seed_attachment=use_outer_seed_attachment,
         use_trace_referenced_profile=use_trace_referenced_profile,
+        compression_turn_sign=compression_turn_sign,
         target_centerline_y_m=target_centerline_y_m,
         target_centerline_flow_angle_rad=target_centerline_flow_angle_rad,
         attachment_angle_half_width_rad=attachment_angle_half_width_rad,
@@ -18857,6 +18869,7 @@ def plan_reflected_domain_alternating_source_chain_sequence(
     ),
     'use_outer_seed_attachment': use_outer_seed_attachment,
     'use_trace_referenced_profile': use_trace_referenced_profile,
+    'compression_turn_sign': compression_turn_sign,
     'canonical_reflected_domain_closed': False,
     'physical_closure_pending': True,
     'canonical_free_boundary_pending': True,
@@ -18875,6 +18888,7 @@ def plan_reflected_domain_alternating_source_chain_from_physical_field(
   source_sample_count: int = 6,
   outer_source_index: int = 0,
   use_trace_referenced_profile: bool = False,
+  compression_turn_sign: int = 1,
   target_centerline_y_m: float = 0.0,
   target_centerline_flow_angle_rad: float = 0.0,
   attachment_angle_half_width_rad: float = 1.0e-6,
@@ -19264,6 +19278,7 @@ def plan_reflected_domain_alternating_source_chain_from_physical_field(
     outer_source_index=outer_source_index,
     use_outer_seed_attachment=True,
     use_trace_referenced_profile=use_trace_referenced_profile,
+    compression_turn_sign=compression_turn_sign,
     target_centerline_y_m=target_centerline_y_m,
     target_centerline_flow_angle_rad=target_centerline_flow_angle_rad,
     attachment_angle_half_width_rad=attachment_angle_half_width_rad,
@@ -23854,6 +23869,7 @@ def plan_first_cell_geometry_owned_alternating_research_chain(
   source_sample_count: int = 6,
   total_cell_count: int = 3,
   use_trace_referenced_profile: bool = False,
+  compression_turn_sign: int = 1,
   target_centerline_y_m: float = 0.0,
   target_centerline_flow_angle_rad: float = 0.0,
   attachment_angle_half_width_rad: float = 1.0e-6,
@@ -23979,6 +23995,7 @@ def plan_first_cell_geometry_owned_alternating_research_chain(
       source_sample_count=source_sample_count,
       total_cell_count=total_cell_count,
       use_trace_referenced_profile=use_trace_referenced_profile,
+      compression_turn_sign=compression_turn_sign,
       target_centerline_y_m=target_centerline_y_m,
       target_centerline_flow_angle_rad=target_centerline_flow_angle_rad,
       attachment_angle_half_width_rad=attachment_angle_half_width_rad,

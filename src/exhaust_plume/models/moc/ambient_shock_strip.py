@@ -1185,6 +1185,104 @@ def _path_is_boundary(
 ####
 
 
+def _uniform_shock_support(
+  shock_fit: MocShockBoundaryFitResult,
+  ambient: Sequence[MocAmbientBoundarySample],
+) -> tuple[int, ...]:
+  """First ambient C- ray reaching each C+ without crossing the shock.
+
+  Only a straight shock with uniform, axial downstream flow admits this
+  analytic clipping. In that limit both families are straight. The C- ray
+  from the attachment itself leaves the domain immediately. At each shock
+  sample, trace the limiting C- backwards to the ambient streamline. Earlier
+  C- sources hit the shock before the current C+ and cannot supply a node.
+  Other flows retain the full compatibility and entropy requirements.
+  """
+  samples = shock_fit.boundary_states
+  full = (0,) * len(samples)
+  if not samples or len(samples) != len(ambient) or len(shock_fit.upstream_states) != len(samples):
+    return full
+  ####
+  downstream = samples[0].state
+  upstream = shock_fit.upstream_states[0]
+  if upstream.theta_rad <= 0.0 or downstream.mach <= 1.0:
+    return full
+  ####
+  x0, y0 = samples[0].point_m
+  dx = samples[-1].point_m[0] - x0
+  dy = y0 - samples[-1].point_m[1]
+  if dx <= 0.0 or dy <= 0.0:
+    return full
+  ####
+  eps = 1e-10
+  cot_mu = sqrt(downstream.mach**2 - 1.0)
+  if dx <= dy * cot_mu:
+    return full
+  ####
+  first = 0
+  starts = []
+  for i, (shock, outer, source) in enumerate(zip(samples, ambient, shock_fit.upstream_states, strict=True)):
+    x, y = shock.point_m
+    if (
+      abs((x - x0) * dy - (y0 - y) * dx) > eps * dx * dy
+      or abs(outer.point_m[1] - y0) > eps * dy
+      or abs(source.theta_rad - upstream.theta_rad) > eps
+      or abs(source.mach - upstream.mach) > eps
+      or abs(source.gamma - downstream.gamma) > eps
+      or abs(shock.upstream_total_pressure_Pa / samples[0].upstream_total_pressure_Pa - 1.0) > eps
+      or abs(shock.downstream_total_pressure_Pa / samples[0].downstream_total_pressure_Pa - 1.0) > eps
+      or abs(outer.total_pressure_Pa / samples[0].downstream_total_pressure_Pa - 1.0) > eps
+      or any(
+        abs(state.theta_rad) > eps or abs(state.mach - downstream.mach) > eps
+        or abs(state.gamma - downstream.gamma) > eps
+        for state in (shock.state, outer.state)
+      )
+    ):
+      return full
+    ####
+    limiting_x = x - (y0 - y) * cot_mu
+    while first < i and ambient[first].point_m[0] <= limiting_x:
+      first += 1
+    ####
+    starts.append(first)
+  ####
+  return tuple(starts)
+####
+
+
+def _append_shock_cut(
+  cells: list[MocCharacteristicCell],
+  points: Sequence[tuple[float, float]],
+  nodes: dict[tuple[int, int], MocCharacteristicNode],
+  starts: tuple[int, ...],
+  i: int,
+  kind: str,
+) -> None:
+  """Tile the shock-side remainder between two clipped C+ rows.
+
+  The earlier row may contain several incoming rays that terminate on
+  the shock before the later row. A fan from the next shock point keeps
+  every retained edge and ends at the first shared C- ray, if any.
+  """
+  j = starts[i + 1]
+  edge: list[tuple[tuple[float, float], int]] = []
+  if i > 0:
+    edge.append((points[i], starts[i]))
+  ####
+  edge.extend((nodes[i, k].point_m, k) for k in range(starts[i], min(i, j) + 1))
+  edge.append((nodes[i + 1, j].point_m, j))
+  for (left, a), (right, b) in zip(edge, edge[1:]):
+    cells.append(MocCharacteristicCell(
+      cell_index=len(cells),
+      cell_kind=kind,
+      vertices_xr_m=(left, points[i + 1], right),
+      centerline_indices=(i, i + 1),
+      boundary_indices=(a,) if a == b else (a, b),
+    ))
+  ####
+####
+
+
 def assemble_ambient_shock_characteristic_strip(
   shock_fit: MocShockBoundaryFitResult,
   ambient_boundary: Sequence[MocAmbientBoundarySample],
@@ -1404,10 +1502,11 @@ def assemble_ambient_shock_characteristic_strip(
   ####
 
   expected_count = len(shock_samples)
+  starts = _uniform_shock_support(shock_fit, samples)
   nodes_by_index: dict[tuple[int, int], MocCharacteristicNode] = {}
   for plus_index in range(expected_count):
     plus_source = shock_samples[plus_index].state
-    for minus_index in range(plus_index + 1):
+    for minus_index in range(starts[plus_index], plus_index + 1):
       minus_source = samples[minus_index].state
       if plus_index == minus_index:
         point_result = _shock_endpoint_characteristic_point(
@@ -1491,6 +1590,10 @@ def assemble_ambient_shock_characteristic_strip(
   cells_list: list[MocCharacteristicCell] = []
   try:
     for index in range(expected_count - 1):
+      if starts[index + 1]:
+        _append_shock_cut(cells_list, shock_points, nodes_by_index, starts, index, 'shock-ambient-shock-strip')
+        continue
+      ####
       vertices = (
         (shock_points[index], shock_points[index + 1], node_point(index + 1, 0))
         if index == 0
@@ -1512,7 +1615,7 @@ def assemble_ambient_shock_characteristic_strip(
       )
     ####
     for row in range(1, expected_count - 1):
-      for column in range(row):
+      for column in range(starts[row + 1], row):
         cells_list.append(
           MocCharacteristicCell(
             cell_index=len(cells_list),
@@ -1530,6 +1633,9 @@ def assemble_ambient_shock_characteristic_strip(
       ####
     ####
     for index in range(expected_count - 1):
+      if starts[index + 1] > index:
+        continue
+      ####
       cells_list.append(
         MocCharacteristicCell(
           cell_index=len(cells_list),
@@ -1605,7 +1711,7 @@ def assemble_ambient_shock_characteristic_strip(
   terminal_points = [shock_points[-1]]
   terminal_states = [shock_samples[-1].state]
   terminal_pressures = [shock_samples[-1].downstream_total_pressure_Pa]
-  for boundary_index in range(expected_count - 1):
+  for boundary_index in range(starts[-1], expected_count - 1):
     terminal_node = nodes_by_index[(expected_count - 1, boundary_index)]
     terminal_points.append(terminal_node.point_m)
     terminal_states.append(terminal_node.state)

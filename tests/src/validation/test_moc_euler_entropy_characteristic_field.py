@@ -3,6 +3,8 @@ from __future__ import annotations
 from dataclasses import replace
 from math import atan2
 
+import pytest
+
 from exhaust_plume.models.moc import (
   CharacteristicState,
   MocChainTerminationReason,
@@ -230,7 +232,9 @@ def test_characteristic_field_refinement_level_one_fails_euler_gate_closed() -> 
     MocEulerAmbientFirstWedgeEntropyCharacteristicFieldRefinementStatus
     .EULER_RESIDUAL_FAILURE
   )
-  assert refined.maximum_cell_euler_residual == 0.013187624753178114
+  assert refined.maximum_cell_euler_residual == pytest.approx(0.0109035744, abs=1.0e-8)
+  assert refined.maximum_cell_euler_residual > 0.01
+  assert audit.maximum_cell_euler_residual == refined.maximum_cell_euler_residual
   assert audit.status is (
     MocEulerAmbientFirstWedgeEntropyCharacteristicFieldRefinementAuditStatus
     .EULER_RESIDUAL_FAILURE
@@ -385,6 +389,86 @@ def test_internal_entropy_characteristic_field_closes_local_subcells() -> None:
 ####
 
 
+def test_conservative_split_retains_source_and_respects_a_stricter_flux_gate() -> None:
+  source, field = _internal_field()
+  assert field.states[:3] == source.states
+  assert field.total_pressure_Pa[:3] == source.total_pressure_Pa
+  assert field.total_pressure_Pa[5] == source.total_pressure_Pa[0]
+  assert field.maximum_cell_euler_residual == pytest.approx(0.009694421, abs=1.0e-8)
+  assert field.cell_euler_residuals[0] == pytest.approx(field.cell_euler_residuals[3], abs=1.0e-8)
+  assert field.maximum_entropy_compatibility_residual < 1.0e-8
+
+  strict = solve_euler_ambient_first_wedge_entropy_characteristic_field(
+    source, cell_residual_tolerance=1.0e-3,
+  )
+  audit = measure_moc_euler_ambient_first_wedge_entropy_characteristic_field(
+    strict, cell_residual_tolerance=1.0e-3,
+  )
+  assert strict.status is MocEulerAmbientFirstWedgeEntropyCharacteristicFieldStatus.EULER_RESIDUAL_FAILURE
+  assert strict.maximum_cell_euler_residual == field.maximum_cell_euler_residual
+  assert strict.variable_entropy_compatibility_verified
+  assert strict.pressure_lineage_verified
+  assert not strict.state_sampling_available
+  assert audit.status is MocEulerAmbientFirstWedgeEntropyCharacteristicFieldAuditStatus.EULER_RESIDUAL_FAILURE
+  assert audit.solver_status_consistent
+  assert not audit.cell_euler_residuals_verified
+  assert not audit.physical_closure_verified
+  assert not audit.production_claim_allowed
+####
+
+
+@pytest.mark.parametrize(
+  ('sample_count', 'expected_error'),
+  ((9, 0.009694421), (17, 0.009971697), (33, 0.010108090)),
+)
+def test_conservative_split_audits_each_shaped_shock_resolution(
+  sample_count: int,
+  expected_error: float,
+) -> None:
+  from scripts.validate_moc_primitives import _euler_ambient_physical_field_fixture
+
+  shock = _euler_ambient_physical_field_fixture(sample_count)
+  source = assemble_euler_ambient_physical_field(shock, shock.downstream_static_pressure_Pa[0])
+  remesh = solve_euler_ambient_first_wedge_characteristic_remesh(source)
+  trial = solve_euler_ambient_first_wedge_entropy_carry(remesh)
+  field = solve_euler_ambient_first_wedge_entropy_characteristic_field(trial)
+  audit = measure_moc_euler_ambient_first_wedge_entropy_characteristic_field(field)
+
+  assert audit.maximum_cell_euler_residual == pytest.approx(expected_error, abs=1.0e-8)
+  assert audit.maximum_cell_euler_residual == field.maximum_cell_euler_residual
+  assert audit.solver_status_consistent
+  assert audit.characteristic_geometry_verified
+  assert audit.variable_entropy_compatibility_verified
+  assert audit.pressure_lineage_verified
+  assert audit.converged == (expected_error <= 0.01)
+  assert field.state_sampling_available == audit.converged
+  assert audit.chain_promotion_blocked
+  assert not audit.physical_closure_verified
+  assert not audit.production_claim_allowed
+####
+
+
+def test_failed_conservative_split_preserves_the_rejected_seed(monkeypatch) -> None:
+  from exhaust_plume.models.moc import euler_entropy_characteristic_field as solver
+
+  def stop_optimization(*args, **kwargs):
+    raise ArithmeticError('failed trial')
+  ####
+
+  monkeypatch.setattr(solver, 'minimize', stop_optimization)
+  _, seed = _internal_field()
+  audit = measure_moc_euler_ambient_first_wedge_entropy_characteristic_field(seed)
+  assert seed.status is MocEulerAmbientFirstWedgeEntropyCharacteristicFieldStatus.EULER_RESIDUAL_FAILURE
+  assert seed.maximum_cell_euler_residual == pytest.approx(0.0161275712, abs=1.0e-8)
+  assert seed.variable_entropy_compatibility_verified
+  assert not seed.state_sampling_available
+  assert audit.status is MocEulerAmbientFirstWedgeEntropyCharacteristicFieldAuditStatus.EULER_RESIDUAL_FAILURE
+  assert audit.solver_status_consistent
+  assert not audit.physical_closure_verified
+  assert not audit.production_claim_allowed
+####
+
+
 def test_internal_entropy_characteristic_field_exposes_bounded_sampler() -> None:
   _, field = _internal_field()
 
@@ -529,7 +613,10 @@ def test_internal_entropy_characteristic_shock_coupling_rejects_negative_turn_by
     .SHOCK_SOLVER_FAILURE
   )
   assert coupling.shock is not None
-  assert coupling.shock.status is MocFreeBoundaryShockStatus.COMPRESSION_FAILURE
+  assert field.continuation_boundary[0].state.theta_rad > 0.19
+  assert coupling.shock.status is MocFreeBoundaryShockStatus.EXPANSION_REQUIRED
+  assert coupling.shock.failed_sample_index == 0
+  assert coupling.shock.shock_fit is None
   assert coupling.physical_closure_verified is False
   assert coupling.chain_promotion_blocked
   assert coupling.production_claim_allowed is False
@@ -1475,14 +1562,15 @@ def test_internal_entropy_characteristic_frontier_bridge_keeps_missing_support_b
   assert attempt.frontier_coverage is not None
   assert attempt.frontier_coverage.status is (
     MocEulerAmbientFirstWedgeEntropyCharacteristicRemeshFrontierCoverageStatus
-    .CONVERGED_BOUNDED_PATH
+    .FRONTIER_EXTERIOR
   )
   assert attempt.frontier_coverage.covered_points_m == (
-    attempt.frontier_coverage.requested_points_m
+    attempt.frontier_coverage.requested_points_m[:1]
   )
   assert attempt.frontier_coverage.requested_sample_count == 2
   assert attempt.frontier_coverage.covered_sample_count == 1
   assert attempt.frontier_coverage.first_exterior_sample_index == 1
+  assert attempt.frontier_coverage.first_exterior_signed_offset_m > 1.0e-8
   assert not attempt.reflected_free_boundary_verified
   assert not attempt.physical_closure_verified
   assert attempt.chain_promotion_blocked
@@ -1588,9 +1676,13 @@ def test_internal_entropy_characteristic_remesh_free_boundary_planner_frontier_b
   geometry_failure = attempt['shock']['geometry_failure']
   assert geometry_failure['sample_index'] == 1
   assert geometry_failure['upstream_mach'] > 2.0
-  assert abs(geometry_failure['upstream_theta_rad'] - 0.16316605884368066) < 1.0e-8
+  assert abs(geometry_failure['upstream_theta_rad'] - 0.16316827848815235) < 1.0e-8
   assert abs(geometry_failure['downstream_flow_angle_rad'] - 0.17089862691160207) < 1.0e-8
-  assert abs(geometry_failure['signed_turn_rad'] - 0.007732568067921414) < 1.0e-8
+  assert geometry_failure['signed_turn_rad'] == pytest.approx(
+    geometry_failure['downstream_flow_angle_rad'] - geometry_failure['upstream_theta_rad'],
+    abs=1.0e-12,
+  )
+  assert abs(geometry_failure['signed_turn_rad'] - 0.007730348423449718) < 1.0e-8
   assert geometry_failure['beta_rad'] > 0.0
   assert geometry_failure['shock_tangent_y_component'] > 0.0
   assert geometry_failure['geometry_gate'] == (
@@ -1668,7 +1760,11 @@ def test_internal_remesh_free_boundary_negative_turn_opt_in_keeps_geometry_gate(
   assert attempt['allow_negative_turn'] is True
   assert attempt['shock']['failed_sample_index'] == 1
   geometry_failure = attempt['shock']['geometry_failure']
-  assert abs(geometry_failure['signed_turn_rad'] - 0.007732568067921414) < 1.0e-8
+  assert geometry_failure['signed_turn_rad'] == pytest.approx(
+    geometry_failure['downstream_flow_angle_rad'] - geometry_failure['upstream_theta_rad'],
+    abs=1.0e-12,
+  )
+  assert abs(geometry_failure['signed_turn_rad'] - 0.007730348423449718) < 1.0e-8
   assert geometry_failure['shock_tangent_y_component'] > 0.0
   assert geometry_failure['geometry_gate'] == (
     'tangent-must-travel-toward-centerline'

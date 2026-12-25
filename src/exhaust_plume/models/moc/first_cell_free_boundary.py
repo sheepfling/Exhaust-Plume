@@ -897,6 +897,15 @@ def solve_first_cell_free_boundary_correction(
     )
   ####
 
+  # An exact seed can already solve the scalar condition. A different
+  # shape with the same pressure residual may have an inadmissible field.
+  if baseline_trial.local_candidate_verified:
+    exact_seed = converged_result(baseline_trial)
+    if exact_seed is not None:
+      return exact_seed
+    ####
+  ####
+
   for endpoint in (lower_trial, upper_trial):
     result = converged_result(endpoint)
     if result is not None:

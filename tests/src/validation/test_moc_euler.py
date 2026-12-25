@@ -147,57 +147,12 @@ def test_cell_euler_residual_is_invariant_to_common_pressure_scale() -> None:
 ####
 
 
-def _euler_companion_field_for_resolution(sample_count: int):
-  compression = solve_attached_compression_to_turn(
-    upstream_mach=2.0,
-    gamma=1.4,
-    upstream_pressure_Pa=100000.0,
-    target_turn_rad=0.2,
-  )
-  assert compression.beta_rad is not None
-  shock_angle = 0.2 - compression.beta_rad
-  points = tuple(
-    (
-      0.5 + index * (-0.5 / (sample_count - 1) / tan(shock_angle)),
-      0.5 - index * (0.5 / (sample_count - 1)),
-    )
-    for index in range(sample_count)
-  )
-  shock_boundary = fit_euler_consistent_shock_boundary(
-    tuple(
-      CharacteristicState(
-        x_m=point[0],
-        y_m=point[1],
-        theta_rad=0.2,
-        mach=2.0,
-        gamma=1.4,
-      )
-      for point in points
-    ),
-    (100000.0,) * sample_count,
-    points,
-    (0.0,) * sample_count,
-  )
-  ambient_pressure = shock_boundary.downstream_total_pressure_Pa[0] / (
-    1.0 + 0.5 * (1.4 - 1.0) * 2.0**2
-  ) ** (1.4 / (1.4 - 1.0))
-  companion = solve_euler_ambient_companion_boundary_reference(
-    shock_boundary,
-    ambient_pressure,
-    separation_m=0.8,
-  )
-  return assemble_euler_consistent_companion_characteristic_strip(
-    shock_boundary,
-    companion.samples,
-  )
-####
-
-
 def _euler_exact_ambient_fixture(
   sample_count: int = 6,
   *,
   upstream_mach: float = 2.0,
   turn_rad: float = 0.2,
+  vertical_span_m: float = 0.1,
 ):
   compression = solve_attached_compression_to_turn(
     upstream_mach=upstream_mach,
@@ -209,8 +164,8 @@ def _euler_exact_ambient_fixture(
   shock_angle = turn_rad - compression.beta_rad
   points = tuple(
     (
-      0.5 + index * (-0.1 / (sample_count - 1) / tan(shock_angle)),
-      0.5 - index * (0.1 / (sample_count - 1)),
+      0.5 + index * (-vertical_span_m / (sample_count - 1) / tan(shock_angle)),
+      0.5 - index * (vertical_span_m / (sample_count - 1)),
     )
     for index in range(sample_count)
   )
@@ -231,6 +186,24 @@ def _euler_exact_ambient_fixture(
   )
   assert shock_boundary.converged
   return shock_boundary, shock_boundary.downstream_static_pressure_Pa[0]
+####
+
+
+def _euler_companion_field_for_resolution(sample_count: int):
+  shock_boundary, ambient_pressure = _euler_exact_ambient_fixture(
+    sample_count,
+    vertical_span_m=0.5,
+  )
+  companion = solve_euler_ambient_companion_boundary_reference(
+    shock_boundary,
+    ambient_pressure,
+    separation_m=0.8,
+  )
+  assert companion.converged
+  return assemble_euler_consistent_companion_characteristic_strip(
+    shock_boundary,
+    companion.samples,
+  )
 ####
 
 
@@ -948,38 +921,7 @@ def test_exact_euler_ambient_field_requires_entropy_transport_for_variable_p0() 
 
 
 def test_solver_owned_ambient_companion_boundary_feeds_the_open_strip() -> None:
-  compression = solve_attached_compression_to_turn(
-    upstream_mach=2.0,
-    gamma=1.4,
-    upstream_pressure_Pa=100000.0,
-    target_turn_rad=0.2,
-  )
-  assert compression.beta_rad is not None
-  shock_angle = 0.2 - compression.beta_rad
-  points = tuple(
-    (0.5 + index * (-0.1 / tan(shock_angle)), 0.5 - index * 0.1)
-    for index in range(6)
-  )
-  upstream_states = tuple(
-    CharacteristicState(
-      x_m=point[0],
-      y_m=point[1],
-      theta_rad=0.2,
-      mach=2.0,
-      gamma=1.4,
-    )
-    for point in points
-  )
-  shock_boundary = fit_euler_consistent_shock_boundary(
-    upstream_states,
-    (100000.0,) * len(points),
-    points,
-    (0.0,) * len(points),
-  )
-
-  ambient_pressure = shock_boundary.downstream_total_pressure_Pa[0] / (
-    1.0 + 0.5 * (1.4 - 1.0) * 2.0**2
-  ) ** (1.4 / (1.4 - 1.0))
+  shock_boundary, ambient_pressure = _euler_exact_ambient_fixture(vertical_span_m=0.5)
   companion = solve_euler_ambient_companion_boundary_reference(
     shock_boundary,
     ambient_pressure,
@@ -990,7 +932,11 @@ def test_solver_owned_ambient_companion_boundary_feeds_the_open_strip() -> None:
   assert companion.status is MocEulerAmbientCompanionBoundaryStatus.CONVERGED_AMBIENT_COMPANION_BOUNDARY
   assert companion.converged
   assert companion.state_sampling_available
-  assert len(companion.samples) == len(points)
+  assert len(companion.samples) == len(shock_boundary.shock_points_m)
+  assert tuple(sample.state.mach for sample in companion.samples) == pytest.approx(
+    tuple(state.mach for state in shock_boundary.downstream_states),
+    abs=1.0e-10,
+  )
   assert companion.maximum_static_pressure_residual is not None
   assert companion.maximum_static_pressure_residual < 1.0e-12
   assert companion.maximum_companion_invariant_residual is not None
@@ -1023,6 +969,8 @@ def test_solver_owned_ambient_companion_boundary_feeds_the_open_strip() -> None:
   audit = measure_moc_euler_companion_field(field)
   assert audit.status is MocEulerCompanionFieldAuditStatus.CONVERGED_LOCAL_AUDIT
   assert audit.cell_euler_residuals_verified
+  assert audit.maximum_cell_euler_residual is not None
+  assert audit.maximum_cell_euler_residual < 1.0e-10
   assert field.as_chain_termination_decision().reason is (
     MocChainTerminationReason.OPEN_PHYSICAL_CLOSURE
   )
@@ -1051,48 +999,45 @@ def test_solver_owned_ambient_companion_boundary_feeds_the_open_strip() -> None:
 ####
 
 
-def test_euler_companion_strip_uses_explicit_second_characteristic_boundary() -> None:
-  compression = solve_attached_compression_to_turn(
-    upstream_mach=2.0,
-    gamma=1.4,
-    upstream_pressure_Pa=100000.0,
-    target_turn_rad=0.2,
+def test_companion_at_upstream_mach_fails_independent_cell_conservation() -> None:
+  shock, downstream_pressure = _euler_exact_ambient_fixture(vertical_span_m=0.5)
+  # Reusing the incident Mach number with the postshock total pressure
+  # preserves pressure lineage but imposes the wrong downstream state.
+  upstream = shock.upstream_states[0]
+  pressure = shock.downstream_total_pressure_Pa[0] / (
+    1.0 + 0.5 * (upstream.gamma - 1.0) * upstream.mach**2
+  ) ** (upstream.gamma / (upstream.gamma - 1.0))
+  assert pressure < downstream_pressure
+  companion = solve_euler_ambient_companion_boundary_reference(
+    shock,
+    pressure,
+    separation_m=0.8,
   )
-  assert compression.beta_rad is not None
-  shock_angle = 0.2 - compression.beta_rad
-  points = tuple(
-    (0.5 + index * (-0.1 / tan(shock_angle)), 0.5 - index * 0.1)
-    for index in range(6)
-  )
-  upstream_states = tuple(
-    CharacteristicState(
-      x_m=point[0],
-      y_m=point[1],
-      theta_rad=0.2,
-      mach=2.0,
-      gamma=1.4,
-    )
-    for point in points
-  )
-  shock_boundary = fit_euler_consistent_shock_boundary(
-    upstream_states,
-    (100000.0,) * len(points),
-    points,
-    (0.0,) * len(points),
-  )
+  assert measure_moc_ambient_companion_boundary(companion).local_boundary_consistency_verified
+  field = assemble_euler_consistent_companion_characteristic_strip(shock, companion.samples)
+  audit = measure_moc_euler_companion_field(field)
+
+  assert audit.status is MocEulerCompanionFieldAuditStatus.CELL_RESIDUAL_FAILURE
+  assert audit.shock_jump_verified and audit.pressure_lineage_verified
+  assert audit.maximum_cell_euler_residual is not None
+  assert audit.maximum_cell_euler_residual > audit.cell_residual_tolerance
+  assert not audit.local_euler_consistency_verified
+  assert audit.chain_promotion_blocked
+####
+
+
+@pytest.mark.parametrize('matched', (True, False), ids=('postshock-mach', 'incident-mach'))
+def test_euler_companion_strip_uses_explicit_second_characteristic_boundary(matched: bool) -> None:
+  shock_boundary, _ = _euler_exact_ambient_fixture(vertical_span_m=0.5)
+  points = shock_boundary.shock_points_m
   companion = tuple(
     MocChainBoundarySample(
-      CharacteristicState(
-        x_m=point[0],
-        y_m=point[1] + 0.5,
-        theta_rad=0.0,
-        mach=2.0,
-        gamma=1.4,
-      ),
+      replace(state, y_m=state.y_m + 0.5, mach=state.mach if matched else incident.mach),
       pressure,
     )
-    for point, pressure in zip(
-      points,
+    for state, incident, pressure in zip(
+      shock_boundary.downstream_states,
+      shock_boundary.upstream_states,
       shock_boundary.downstream_total_pressure_Pa,
       strict=True,
     )
@@ -1138,6 +1083,16 @@ def test_euler_companion_strip_uses_explicit_second_characteristic_boundary() ->
   assert audit.chain_promotion_blocked
   assert audit.as_report()['operator_id'] == 'op.moc.euler-companion-field-audit'
 
+  # Both explicit traces satisfy the engineering screen. Only the matched
+  # uniform solution conserves the full cell flux to the tight tolerance.
+  strict = measure_moc_euler_companion_field(field, cell_residual_tolerance=1.0e-10)
+  assert strict.status is (
+    MocEulerCompanionFieldAuditStatus.CONVERGED_LOCAL_AUDIT
+    if matched else MocEulerCompanionFieldAuditStatus.CELL_RESIDUAL_FAILURE
+  )
+  assert strict.cell_euler_residuals_verified is matched
+  assert strict.chain_promotion_blocked
+
   spoofed = replace(field, chain_promotion_blocked=False)
   spoofed_audit = measure_moc_euler_companion_field(spoofed)
   assert spoofed_audit.status is MocEulerCompanionFieldAuditStatus.FIELD_FAILURE
@@ -1159,45 +1114,7 @@ def test_euler_companion_strip_uses_explicit_second_characteristic_boundary() ->
 
 
 def test_euler_companion_field_rejects_a_nonconverged_uniform_chain_seed() -> None:
-  compression = solve_attached_compression_to_turn(
-    upstream_mach=2.0,
-    gamma=1.4,
-    upstream_pressure_Pa=100000.0,
-    target_turn_rad=0.2,
-  )
-  assert compression.beta_rad is not None
-  shock_angle = 0.2 - compression.beta_rad
-  points = tuple(
-    (0.5 + index * (-0.1 / tan(shock_angle)), 0.5 - index * 0.1)
-    for index in range(6)
-  )
-  shock_boundary = fit_euler_consistent_shock_boundary(
-    tuple(
-      CharacteristicState(
-        x_m=point[0],
-        y_m=point[1],
-        theta_rad=0.2,
-        mach=2.0,
-        gamma=1.4,
-      )
-      for point in points
-    ),
-    (100000.0,) * len(points),
-    points,
-    (0.0,) * len(points),
-  )
-  ambient_pressure = shock_boundary.downstream_total_pressure_Pa[0] / (
-    1.0 + 0.5 * (1.4 - 1.0) * 2.0**2
-  ) ** (1.4 / (1.4 - 1.0))
-  companion = solve_euler_ambient_companion_boundary_reference(
-    shock_boundary,
-    ambient_pressure,
-    separation_m=0.8,
-  )
-  field = assemble_euler_consistent_companion_characteristic_strip(
-    shock_boundary,
-    companion.samples,
-  )
+  field = _euler_companion_field_for_resolution(6)
 
   field_planner = plan_euler_companion_field_reference(field)
   assert field_planner.planner_kind is MocChainPlannerKind.UPSTREAM_COUPLED_RESEARCH
@@ -1247,45 +1164,7 @@ def test_euler_companion_field_rejects_a_nonconverged_uniform_chain_seed() -> No
 
 
 def test_euler_companion_field_chain_mock_repeats_open_frontiers_without_promotion() -> None:
-  compression = solve_attached_compression_to_turn(
-    upstream_mach=2.0,
-    gamma=1.4,
-    upstream_pressure_Pa=100000.0,
-    target_turn_rad=0.2,
-  )
-  assert compression.beta_rad is not None
-  shock_angle = 0.2 - compression.beta_rad
-  points = tuple(
-    (0.5 + index * (-0.1 / tan(shock_angle)), 0.5 - index * 0.1)
-    for index in range(6)
-  )
-  shock_boundary = fit_euler_consistent_shock_boundary(
-    tuple(
-      CharacteristicState(
-        x_m=point[0],
-        y_m=point[1],
-        theta_rad=0.2,
-        mach=2.0,
-        gamma=1.4,
-      )
-      for point in points
-    ),
-    (100000.0,) * len(points),
-    points,
-    (0.0,) * len(points),
-  )
-  ambient_pressure = shock_boundary.downstream_total_pressure_Pa[0] / (
-    1.0 + 0.5 * (1.4 - 1.0) * 2.0**2
-  ) ** (1.4 / (1.4 - 1.0))
-  companion = solve_euler_ambient_companion_boundary_reference(
-    shock_boundary,
-    ambient_pressure,
-    separation_m=0.8,
-  )
-  field = assemble_euler_consistent_companion_characteristic_strip(
-    shock_boundary,
-    companion.samples,
-  )
+  field = _euler_companion_field_for_resolution(6)
 
   planner = plan_euler_companion_field_chain_mock(
     field,
@@ -1341,6 +1220,7 @@ def test_euler_companion_field_chain_refinement_remeasures_topology_and_shape() 
   measurement = measure_moc_euler_companion_field_chain_refinement(
     cases,
     expected_resolutions=(9, 17, 33),
+    cell_residual_tolerance=1.0e-10,
   )
 
   assert measurement.status is (

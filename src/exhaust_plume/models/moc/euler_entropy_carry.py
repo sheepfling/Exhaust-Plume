@@ -213,7 +213,18 @@ def _cell_euler_residual(
   states: tuple[CharacteristicState, ...],
   pressures: tuple[float, ...],
 ) -> float:
-  """Return the worst per-equation normalized coarse-cell Euler residual.
+  """Return the worst per-equation normalized coarse-cell Euler residual."""
+
+  return max(_cell_euler_equation_residuals(vertices, states, pressures))
+####
+
+
+def _cell_euler_equation_residuals(
+  vertices: tuple[tuple[float, float], ...],
+  states: tuple[CharacteristicState, ...],
+  pressures: tuple[float, ...],
+) -> tuple[float, ...]:
+  """Return absolute normalized residuals of mass, x/y momentum and energy.
 
   The characteristic state carries no dimensional gas constant or total
   temperature. This flux reconstruction therefore uses the common ideal-gas
@@ -321,7 +332,7 @@ def _cell_euler_residual(
       equation_residuals.append(abs(value) / scale)
     ####
   ####
-  return max(equation_residuals, default=0.0)
+  return tuple(equation_residuals)
 ####
 
 

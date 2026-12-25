@@ -110,6 +110,7 @@ class MocTerminalReflectionPatchShockSolveResult:
   downstream_condition_status: str
   message: str = ''
   shock_branch: ShockBranch = ShockBranch.WEAK
+  allow_negative_turn: bool = False
 
   @property
   def converged(self) -> bool:
@@ -216,6 +217,7 @@ class MocTerminalReflectionPatchShockSolveResult:
       'physical_closure_verified': self.physical_closure_verified,
       'chain_promotion_blocked': self.chain_promotion_blocked,
       'shock_branch': self.shock_branch.value,
+      'allow_negative_turn': self.allow_negative_turn,
       'physical_terminal_verified': self.physical_terminal_verified,
       'termination_decision_available': self.physical_terminal_verified,
       'physical_termination_decision': termination_decision,
@@ -408,6 +410,9 @@ def solve_marched_attached_shock_from_terminal_reflection_patch(
   the underlying march; their defaults remain strict.
   """
 
+  if not isinstance(allow_negative_turn, bool):
+    raise ValueError('allow_negative_turn must be a bool')
+  ####
   if not isinstance(branch, ShockBranch):
     raise ValueError('branch must be a ShockBranch')
   ####
@@ -427,6 +432,7 @@ def solve_marched_attached_shock_from_terminal_reflection_patch(
       downstream_condition_status='caller-supplied',
       message=message,
       shock_branch=branch,
+      allow_negative_turn=allow_negative_turn,
     )
   ####
   if not patch.converged or len(patch.outgoing_trace_points_m) < 3:
@@ -445,6 +451,7 @@ def solve_marched_attached_shock_from_terminal_reflection_patch(
       downstream_condition_status='caller-supplied',
       message=message,
       shock_branch=branch,
+      allow_negative_turn=allow_negative_turn,
     )
   ####
   try:
@@ -465,6 +472,7 @@ def solve_marched_attached_shock_from_terminal_reflection_patch(
       downstream_condition_status='caller-supplied',
       message=message,
       shock_branch=branch,
+      allow_negative_turn=allow_negative_turn,
     )
   ####
   if not all(isfinite(value) for value in start):
@@ -531,6 +539,7 @@ def solve_marched_attached_shock_from_terminal_reflection_patch(
     downstream_condition_status='caller-supplied',
     message=message,
     shock_branch=branch,
+    allow_negative_turn=allow_negative_turn,
   )
 ####
 

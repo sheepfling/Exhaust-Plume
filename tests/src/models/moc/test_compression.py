@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+from decimal import Decimal, localcontext
+from math import sin, ulp
+
 import pytest
 
 from exhaust_plume.models.moc import (
@@ -101,6 +104,35 @@ def test_attached_turn_compression_reconstructs_supersonic_downstream_state() ->
   assert result.total_pressure_ratio == pytest.approx(
     result.downstream_total_pressure_Pa / result.upstream_total_pressure_Pa,
   )
+####
+
+
+@pytest.mark.parametrize('turn_rad', (0.0, 1.0e-7, 1.0e-5, 2.0e-5, 1.0e-4, 1.0e-3))
+def test_weak_compression_total_pressure_matches_normal_jump(turn_rad: float) -> None:
+  result = solve_attached_compression_to_turn(
+    upstream_mach=1.5857944572,
+    gamma=1.4,
+    upstream_pressure_Pa=100000.0,
+    target_turn_rad=turn_rad,
+  )
+  assert result.converged and result.beta_rad is not None
+  assert result.total_pressure_ratio is not None
+  assert result.upstream_total_pressure_Pa is not None
+  assert result.downstream_total_pressure_Pa is not None
+  # Independent density and static-pressure jumps at gamma = 7/5.
+  with localcontext() as context:
+    context.prec = 60
+    q = Decimal(result.upstream_mach * sin(result.beta_rad))**2
+    density_ratio = 6 * q / (q + 5)
+    pressure_ratio = (7 * q - 1) / 6
+    expected = float((density_ratio**7 / pressure_ratio**5).sqrt())
+  ####
+  assert abs(result.total_pressure_ratio - expected) <= ulp(1.0)
+  if expected == 1.0:
+    assert result.downstream_total_pressure_Pa == result.upstream_total_pressure_Pa
+  else:
+    assert result.downstream_total_pressure_Pa < result.upstream_total_pressure_Pa
+  ####
 ####
 
 

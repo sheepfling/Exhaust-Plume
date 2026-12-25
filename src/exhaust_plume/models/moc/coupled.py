@@ -2064,6 +2064,7 @@ def solve_marched_attached_shock_with_ambient_centerline_physical_field_from_ter
   ambient_pressure_Pa: float,
   compression_amplitude_rad: float,
   *,
+  compression_turn_sign: int = 1,
   start_point_m: tuple[float, float] | None = None,
   target_centerline_y_m: float = 0.0,
   target_centerline_flow_angle_rad: float = 0.0,
@@ -2086,7 +2087,7 @@ def solve_marched_attached_shock_with_ambient_centerline_physical_field_from_ter
   """Close a reflected patch with a polarity-aware trace profile.
 
   The exact outgoing ``C-`` trace supplies the endpoint-law baseline.  A
-  positive interior envelope then keeps the fitted shock compressive even
+  signed interior envelope then keeps the fitted shock compressive even
   when the old affine endpoint law would request an expansion.  The result is
   intentionally a bounded research continuation: it records the expansion or
   mixed-polarity evidence and does not claim to solve the canonical
@@ -2146,6 +2147,7 @@ def solve_marched_attached_shock_with_ambient_centerline_physical_field_from_ter
     profile: MocReflectedTraceCompressionProfile = build_reflected_trace_compression_profile(
       patch.outgoing_trace_samples,
       compression_amplitude_rad,
+      compression_turn_sign=compression_turn_sign,
       target_centerline_y_m=target_centerline_y_m,
       target_centerline_flow_angle_rad=target_centerline_flow_angle_rad,
     )
@@ -2190,6 +2192,7 @@ def solve_marched_attached_shock_with_ambient_centerline_physical_field_from_ter
     maximum_boundary_iterations=maximum_boundary_iterations,
     maximum_shooting_iterations=maximum_shooting_iterations,
     allow_zero_strength_attachment=True,
+    allow_negative_turn=profile.compression_turn_sign == -1,
     downstream_flow_angle_at=profile.flow_angle_at,
     continuation_law=profile.model,
     reflected_trace_polarity=polarity,

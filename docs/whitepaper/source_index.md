@@ -1153,6 +1153,7 @@ boundaries remain in the manuscript crosswalk and evidence register.
   Path-matched test: [`tests/src/models/moc/test_first_cell.py`](../../tests/src/models/moc/test_first_cell.py).
   Static test-import references:
   - [`tests/src/models/moc/test_first_cell.py`](../../tests/src/models/moc/test_first_cell.py)
+  - [`tests/src/validation/test_moc_measurements.py`](../../tests/src/validation/test_moc_measurements.py)
 - [`first_cell_candidate.py`](../../src/exhaust_plume/models/moc/first_cell_candidate.py)
   Summary: Geometry-owned first-cell candidate for the planar MOC research lane.
   Path-matched test: [`tests/src/models/moc/test_first_cell_candidate.py`](../../tests/src/models/moc/test_first_cell_candidate.py).
@@ -1164,6 +1165,7 @@ boundaries remain in the manuscript crosswalk and evidence register.
   Path-matched test: none found (may be covered by grouped tests).
   Static test-import references:
   - [`tests/src/models/moc/test_first_cell.py`](../../tests/src/models/moc/test_first_cell.py)
+  - [`tests/src/validation/test_moc_measurements.py`](../../tests/src/validation/test_moc_measurements.py)
 - [`first_cell_free_boundary.py`](../../src/exhaust_plume/models/moc/first_cell_free_boundary.py)
   Summary: Residual-driven free-boundary correction for the planar MOC first cell.
   Path-matched test: [`tests/src/models/moc/test_first_cell_free_boundary.py`](../../tests/src/models/moc/test_first_cell_free_boundary.py).
@@ -1461,6 +1463,7 @@ boundaries remain in the manuscript crosswalk and evidence register.
   Static test-import references:
   - [`tests/src/models/moc/test_caustic_upstream_remesh.py`](../../tests/src/models/moc/test_caustic_upstream_remesh.py)
   - [`tests/src/models/moc/test_reflected_domain.py`](../../tests/src/models/moc/test_reflected_domain.py)
+  - [`tests/src/validation/test_moc_euler_ambient_physical_field.py`](../../tests/src/validation/test_moc_euler_ambient_physical_field.py)
 - [`reflected_domain_mixed_regime.py`](../../src/exhaust_plume/models/moc/reflected_domain_mixed_regime.py)
   Summary: Research-only mixed-regime boundary bridge for the reflected MOC lane.
   Path-matched test: none found (may be covered by grouped tests).
@@ -1500,7 +1503,6 @@ boundaries remain in the manuscript crosswalk and evidence register.
   Static test-import references:
   - [`tests/src/models/moc/test_first_cell.py`](../../tests/src/models/moc/test_first_cell.py)
   - [`tests/src/models/moc/test_free_boundary.py`](../../tests/src/models/moc/test_free_boundary.py)
-  - [`tests/src/validation/test_moc_measurements.py`](../../tests/src/validation/test_moc_measurements.py)
 - [`source_strip.py`](../../src/exhaust_plume/models/moc/source_strip.py)
   Summary: Reusable source-boundary characteristic strips for the planar MOC lane.
   Path-matched test: [`tests/src/models/moc/test_source_strip.py`](../../tests/src/models/moc/test_source_strip.py).
@@ -1529,6 +1531,7 @@ boundaries remain in the manuscript crosswalk and evidence register.
   - [`tests/src/models/moc/test_first_cell.py`](../../tests/src/models/moc/test_first_cell.py)
   - [`tests/src/models/moc/test_physical_cell.py`](../../tests/src/models/moc/test_physical_cell.py)
   - [`tests/src/models/moc/test_reflected_domain.py`](../../tests/src/models/moc/test_reflected_domain.py)
+  - [`tests/src/validation/test_moc_measurements.py`](../../tests/src/validation/test_moc_measurements.py)
 - [`terminal_patch_solver.py`](../../src/exhaust_plume/models/moc/terminal_patch_solver.py)
   Summary: Domain-bounded shock probes driven by a terminal reflection patch.
   Path-matched test: none found (may be covered by grouped tests).
@@ -2626,6 +2629,8 @@ boundaries remain in the manuscript crosswalk and evidence register.
   Summary: Independent normalized Euler residuals for the planar MOC research lane.
   Path-matched test: [`tests/src/validation/test_moc_euler.py`](../../tests/src/validation/test_moc_euler.py).
   Static test-import references:
+  - [`tests/src/models/moc/test_first_cell_candidate.py`](../../tests/src/models/moc/test_first_cell_candidate.py)
+  - [`tests/src/models/moc/test_first_cell_free_boundary.py`](../../tests/src/models/moc/test_first_cell_free_boundary.py)
   - [`tests/src/models/moc/test_reflected_domain.py`](../../tests/src/models/moc/test_reflected_domain.py)
   - [`tests/src/validation/test_moc_euler.py`](../../tests/src/validation/test_moc_euler.py)
   - [`tests/src/validation/test_moc_euler_ambient_physical_field.py`](../../tests/src/validation/test_moc_euler_ambient_physical_field.py)

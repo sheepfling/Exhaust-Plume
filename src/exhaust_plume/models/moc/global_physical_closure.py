@@ -24,7 +24,7 @@ import json
 from dataclasses import dataclass, replace
 from enum import Enum
 from hashlib import sha256
-from math import hypot, isfinite, log
+from math import hypot, isfinite, log, sqrt, tan
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
 
@@ -2727,6 +2727,104 @@ def _closure_result(
 ####
 
 
+def _uniform_weak_source(
+  result: MocReflectedDomainGlobalEulerShockBoundaryResult,
+  invariant_tolerance: float,
+  pressure_tolerance: float,
+) -> bool:
+  """Require an axial uniform incident flow and a weak, two-tip shock."""
+
+  curve = result.shock_boundary
+  physical = result.physical_field
+  if (
+    not result.converged or curve is None or physical is None
+    or not curve.zero_strength_endpoints_allowed
+    or not physical.entropy_lineage_verified
+    or not curve.upstream_states
+  ):
+    return False
+  ####
+  reference = curve.upstream_states[0]
+  p0 = curve.upstream_total_pressure_Pa[0]
+  return all(
+    abs(state.theta_rad) <= invariant_tolerance
+    and abs(state.mach - reference.mach) <= invariant_tolerance
+    and abs(state.gamma - reference.gamma) <= invariant_tolerance
+    and _pressure_log_residual(pressure, p0) <= pressure_tolerance
+    for state, pressure in zip(
+      curve.upstream_states, curve.upstream_total_pressure_Pa, strict=True,
+    )
+  )
+####
+
+
+def _balanced_weak_shock_points(
+  result: MocReflectedDomainGlobalEulerShockBoundaryResult,
+  position_tolerance_m: float,
+) -> tuple[tuple[float, float], ...] | None:
+  """Propose a low-imbalance mesh between the two fixed Mach-wave edges.
+
+  In axial uniform flow, let d be the axial setback from the incident
+  C- ray. To leading order the strip width scales with d and the weak
+  compression turn with its slope d'. The excess transverse flux across
+  a cut therefore scales with d d'. With fixed end setback and zero flux
+  excess at both tips, the smallest possible peak |(d d')'| is obtained
+  by a triangular d d' profile. Integration gives the normalized d below.
+
+  The return to zero turn is linear in remaining distance. A weak shock's
+  entropy jump is cubic in that turn. Spacing the last cuts so this jump
+  decays quadratically in grid distance avoids crowding unresolved turns
+  at the axis. Only the full sampled jump and cell solves decide whether
+  the proposal is usable.
+  """
+
+  points = result.remeshed_shock_points_m
+  curve = result.shock_boundary
+  if curve is None or len(points) < 5:
+    return None
+  ####
+  x0, y0 = points[0]
+  ray_dx = 1.0 / tan(curve.upstream_states[0].mu_rad)
+  setback = x0 + (y0 - points[-1][1]) * ray_dx - points[-1][0]
+  span = points[1][1] - points[-2][1]
+  if min(setback, span) <= position_tolerance_m:
+    return None
+  ####
+  trial = list(points)
+  for i in range(2, len(points) - 2):
+    u = (i - 1) / (len(points) - 3)
+    z = 1.0 - (1.0 - u)**(2.0 / 3.0)
+    fraction = sqrt(2.0) * z if z <= 0.5 else sqrt(1.0 - 2.0 * (1.0 - z)**2)
+    y = points[1][1] - z * span
+    trial[i] = (x0 + (y0 - y) * ray_dx - setback * fraction, y)
+  ####
+  return tuple(trial)
+####
+
+
+def _max_field_balance(
+  result: MocReflectedDomainGlobalEulerShockBoundaryResult,
+  position_tolerance_m: float,
+) -> float:
+  """Compare all cells with the solver's own four-equation reconstruction."""
+
+  from exhaust_plume.models.moc.euler_entropy_carry import _cell_euler_residual
+
+  field = None if result.physical_field is None else result.physical_field.field
+  if field is None:
+    raise ValueError('missing physical field for conservation comparison')
+  ####
+  samples = field.cell_state_samples(position_tolerance_m=position_tolerance_m)
+  if not samples or len(samples) != len(field.cells):
+    raise ValueError('incomplete physical field for conservation comparison')
+  ####
+  return max(
+    _cell_euler_residual(vertices, states, tuple(float(p) for p in pressures))
+    for vertices, states, pressures in samples
+  )
+####
+
+
 def solve_reflected_domain_global_physical_closure(
   source_band: MocReflectedDomainAlternatingSourceResult,
   *,
@@ -2776,6 +2874,10 @@ def solve_reflected_domain_global_physical_closure(
   ``compression_turn_sign`` selects the signed compression side for the
   bounded research profile.  ``-1`` enables the reflected-shock branch;
   neither sign changes the independent global-closure or promotion gates.
+  On uniform weak reflected waves, compare a flux-balanced interior mesh
+  with the original endpoint projection. Both solves retain the same
+  source and boundary conditions. The selected field is independently
+  audited below.
 
   ``consume_ambient_pressure_target_geometry`` enables the joint research
   boundary seam.  The fresh source march must consume the declared target
@@ -3062,9 +3164,12 @@ def solve_reflected_domain_global_physical_closure(
       message=f'global shock remesh retained no selectable attempt: {global_remesh.message}',
     )
   ####
-  try:
-    global_euler = solve_reflected_domain_global_euler_shock_boundary(
+  def solve_shape(
+    points: tuple[tuple[float, float], ...] | None = None,
+  ) -> MocReflectedDomainGlobalEulerShockBoundaryResult:
+    return solve_reflected_domain_global_euler_shock_boundary(
       global_remesh,
+      candidate_shock_points_m=points,
       ambient_pressure_target=global_euler_pressure_target,
       branch=branch,
       position_tolerance_m=position_tolerance_m,
@@ -3084,6 +3189,27 @@ def solve_reflected_domain_global_physical_closure(
         ambient_pressure_target_geometry_position_tolerance_m
       ),
     )
+  ####
+  try:
+    global_euler = solve_shape()
+    if (
+      compression_turn_sign == -1 and branch is ShockBranch.WEAK
+      and not use_trace_referenced_profile and global_euler_pressure_target is None
+      and not consume_ambient_pressure_target_geometry_at_global_boundary
+      and _uniform_weak_source(global_euler, invariant_tolerance, pressure_tolerance)
+    ):
+      points = _balanced_weak_shock_points(global_euler, position_tolerance_m)
+      if points is not None:
+        trial = solve_shape(points)
+        if (
+          _uniform_weak_source(trial, invariant_tolerance, pressure_tolerance)
+          and _max_field_balance(trial, position_tolerance_m)
+          < _max_field_balance(global_euler, position_tolerance_m)
+        ):
+          global_euler = trial
+        ####
+      ####
+    ####
   except (ArithmeticError, FloatingPointError, TypeError, ValueError) as error:
     return _closure_result(
       status_type.GLOBAL_EULER_FAILURE,

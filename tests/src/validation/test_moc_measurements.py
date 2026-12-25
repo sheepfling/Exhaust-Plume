@@ -20,15 +20,16 @@ from exhaust_plume.models.moc import (
   MocShockBoundaryFitStatus,
   MocPrescribedMixedRegimeClosureMock,
   MocTerminalReflectionPatchAmbientClosureChainReference,
+  assemble_first_cell_composite,
   assemble_post_shock_characteristic_field,
+  assemble_terminal_trace_centerline_patch,
   plan_ambient_closed_post_shock_chain_terminal_reflection_patch_ambient_closure,
   plan_prescribed_post_shock_chain_mock,
   run_mixed_regime_closure_solver,
   solve_mixed_regime_compressible_potential_field,
   solve_marched_attached_shock_field,
   solve_marched_attached_shock_with_ambient_centerline_physical_field,
-  solve_marched_ambient_attachment_shock_cell_transition,
-  solve_uniform_attached_shock_field,
+  solve_marched_first_cell_terminal_closure,
   validate_mixed_regime_boundary,
   validate_mixed_regime_downstream_condition,
 )
@@ -50,13 +51,13 @@ from exhaust_plume.validation.moc_measurements import (
 )
 
 
-def _canonical_ambient_closed_physical_field():
-  """Return a solver-owned reflected field for chain measurement tests."""
+def _signed_ambient_solve(sample_count: int):
+  """Match the ambient pressure to the axial state behind a descending shock."""
 
   upstream = CharacteristicState(
     x_m=0.5,
     y_m=0.5,
-    theta_rad=-0.2,
+    theta_rad=0.2,
     mach=2.0,
     gamma=1.4,
   )
@@ -64,10 +65,11 @@ def _canonical_ambient_closed_physical_field():
     lambda point: replace(upstream, x_m=point[0], y_m=point[1]),
     lambda _point: 100000.0,
     (0.5, 0.5),
-    downstream_flow_angle_at=lambda _index, point: 0.05 * point[1] / 0.5,
-    sample_count=9,
+    downstream_flow_angle_rad=0.0,
+    allow_negative_turn=True,
+    sample_count=sample_count,
   )
-  assert shock.shock_fit is not None
+  assert shock.shock_fit is not None and shock.shock_fit.converged
   first = shock.shock_fit.boundary_states[0]
   ambient_pressure = first.downstream_total_pressure_Pa / (
     1.0 + 0.5 * (first.state.gamma - 1.0) * first.state.mach**2
@@ -77,12 +79,20 @@ def _canonical_ambient_closed_physical_field():
     lambda _point: 100000.0,
     (0.5, 0.5),
     ambient_pressure,
-    0.02,
-    0.12,
-    sample_count=9,
+    -0.05,
+    0.05,
+    allow_negative_turn=True,
+    sample_count=sample_count,
   )
+  assert result.converged, result.message
   assert result.field is not None
-  return result.field
+  assert result.field.physical_closure_verified
+  return result
+####
+
+
+def _canonical_ambient_closed_physical_field():
+  return _signed_ambient_solve(9).field
 ####
 
 
@@ -130,41 +140,26 @@ def _observation(
 
 
 def _terminal_field():
-  reference = solve_uniform_attached_shock_field(
-    CharacteristicState(
-      x_m=0.5,
-      y_m=0.5,
-      theta_rad=0.2,
-      mach=2.0,
-      gamma=1.4,
-    ),
-    100000.0,
-    (0.5, 0.5),
-    outer_downstream_flow_angle_rad=0.05,
-    sample_count=17,
+  attachment = _signed_ambient_solve(17).ambient_attachment
+  assert attachment is not None and attachment.converged
+  assert attachment.shock is not None and attachment.shock.shock_fit is not None
+  assert attachment.strip is not None
+  patch = assemble_terminal_trace_centerline_patch(attachment.strip)
+  composite = assemble_first_cell_composite(attachment.shock.shock_fit, attachment.strip, patch)
+  assert composite.converged, composite.message
+  # A uniform zero-turn trace does not initiate an oblique terminal shock.
+  # Prescribe inward compression that reaches zero turn on the axis.
+  transition = solve_marched_first_cell_terminal_closure(
+    composite,
+    downstream_flow_angle_at=lambda _index, point: -0.05 * point[1] / 0.5,
     allow_negative_turn=True,
-  )
-  assert reference.shock_fit is not None
-  first = reference.shock_fit.boundary_states[0]
-  ambient_pressure = first.downstream_total_pressure_Pa / (
-    1.0 + 0.5 * (first.state.gamma - 1.0) * first.state.mach * first.state.mach
-  ) ** (first.state.gamma / (first.state.gamma - 1.0))
-  transition = solve_marched_ambient_attachment_shock_cell_transition(
-    lambda point: CharacteristicState(
-      x_m=point[0],
-      y_m=point[1],
-      theta_rad=0.2,
-      mach=2.0,
-      gamma=1.4,
-    ),
-    lambda _point: 100000.0,
-    (0.5, 0.5),
-    ambient_pressure,
-    0.0,
-    0.1,
     sample_count=17,
   )
+  assert transition.converged, transition.message
+  assert transition.downstream_shock is not None
+  assert transition.downstream_shock.incoming_handoff == composite.continuation_boundary
   assert transition.terminal_field is not None
+  assert transition.terminal_field.terminal_shock_boundary_coverage_verified
   return transition.terminal_field
 ####
 
@@ -226,7 +221,7 @@ def _potential_terminal_closure(field):
 ####
 
 
-def _planner_fixture():
+def test_prescribed_shock_mock_stops_before_a_nonphysical_handoff() -> None:
   points = (
     (0.76, 0.165),
     (0.78, 0.110),
@@ -256,10 +251,27 @@ def _planner_fixture():
       maximum_shock_angle_residual_rad=0.0,
     )
   )
-  return plan_prescribed_post_shock_chain_mock(
+  planner = plan_prescribed_post_shock_chain_mock(
     field,
     start_x_m=0.7,
     end_x_m=1.0,
+  )
+  assert planner.chain.cell_count == 1
+  assert 'behind_first_ray' in planner.chain.diagnostics['post_shock_field_message']
+  assert not planner.production_claim_allowed
+####
+
+
+def _planner_fixture():
+  """Use the signed solver chain to supply two live handoffs to the auditor."""
+  return plan_ambient_closed_post_shock_chain_terminal_reflection_patch_ambient_closure(
+    _canonical_ambient_closed_physical_field(),
+    start_x_m=0.5,
+    end_x_m=8.0,
+    reference=MocTerminalReflectionPatchAmbientClosureChainReference(
+      total_cell_count=3, compression_turn_sign=-1,
+    ),
+    policy=MocChainContinuationPolicy(max_cells=4, require_state_carry=True),
   )
 ####
 
@@ -415,6 +427,7 @@ def test_moc_chain_measurement_rejects_reordered_indices() -> None:
 def test_physical_field_chain_measurement_audits_continued_solver_fields() -> None:
   seed = _canonical_ambient_closed_physical_field()
   reference = MocTerminalReflectionPatchAmbientClosureChainReference(
+    compression_turn_sign=-1,
     total_cell_count=3,
   )
   current = seed.as_coupled_chain_cell(
@@ -474,6 +487,7 @@ def test_physical_field_chain_measurement_audits_continued_solver_fields() -> No
 def test_physical_field_chain_measurement_rejects_changed_handoff() -> None:
   seed = _canonical_ambient_closed_physical_field()
   reference = MocTerminalReflectionPatchAmbientClosureChainReference(
+    compression_turn_sign=-1,
     total_cell_count=2,
   )
   current = seed.as_coupled_chain_cell(

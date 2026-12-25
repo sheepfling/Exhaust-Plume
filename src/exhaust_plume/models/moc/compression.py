@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from math import cos, isfinite, pi, sin, sqrt, tan
+from math import cos, exp, isfinite, log1p, pi, sin, sqrt, tan, ulp
 
 from exhaust_plume.models.moc.primitives import CharacteristicState, MocPrimitiveStatus
 from exhaust_plume.models.nozzle.contracts import AmbientState, NozzleExitState
@@ -36,6 +36,22 @@ def _isentropic_total_pressure(*, static_pressure_Pa: float, mach: float, gamma:
 
   factor = 1.0 + 0.5 * (gamma - 1.0) * mach**2
   return static_pressure_Pa * factor**(gamma / (gamma - 1.0))
+####
+
+
+def _shock_total_pressure_ratio(normal_mach: float, gamma: float) -> float:
+  """Compute p02/p01 from the normal jump at the solved shock angle.
+
+  Reconstructing p02 using the *requested* turn carries the angle solve's
+  residual into a loss that is only cubic in the strength of a weak wave.
+  The Rankine-Hugoniot ratios below share one normal Mach number. Taking
+  logs of the changes from unity preserves the small entropy difference.
+  """
+
+  excess = (normal_mach - 1.0) * (normal_mach + 1.0)
+  log_density_ratio = log1p(excess) - log1p((gamma - 1.0) * excess / (gamma + 1.0))
+  log_pressure_ratio = log1p(2.0 * gamma * excess / (gamma + 1.0))
+  return exp((gamma * log_density_ratio - log_pressure_ratio) / (gamma - 1.0))
 ####
 
 
@@ -785,6 +801,17 @@ def solve_attached_compression_to_turn(
     if isfinite(downstream_mach) and downstream_mach > 0.0
     else None
   )
+  # Switch only when subtracting the pressures would lose at least half
+  # of binary64's significant digits. An unresolvable loss may round to zero.
+  if (
+    downstream_total_pressure is not None
+    and abs(downstream_total_pressure - upstream_total_pressure)
+    <= sqrt(ulp(1.0)) * upstream_total_pressure
+  ):
+    downstream_total_pressure = upstream_total_pressure * _shock_total_pressure_ratio(
+      normal_mach_upstream, float(gamma),
+    )
+  ####
   total_pressure_ratio = (
     downstream_total_pressure / upstream_total_pressure
     if downstream_total_pressure is not None

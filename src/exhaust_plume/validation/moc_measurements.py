@@ -1051,14 +1051,32 @@ def _candidate_shock_tangent(
   points: Sequence[tuple[float, float]],
   index: int,
 ) -> float:
-  if index == 0:
-    first, second = points[0], points[1]
-  elif index == len(points) - 1:
-    first, second = points[-2], points[-1]
-  else:
-    first, second = points[index - 1], points[index + 1]
+  # Independently differentiate the interpolant in local arc length.
+  # The fitter uses barycentric weights. Here the derivative at the
+  # central knot is a weighted sum of secants through that knot.
+  count = min(len(points), 5)
+  start = min(max(0, index - count // 2), len(points) - count)
+  stencil = points[start:start + count]
+  arc = [0.0]
+  for a, b in zip(stencil, stencil[1:]):
+    arc.append(arc[-1] + hypot(b[0] - a[0], b[1] - a[1]))
   ####
-  return atan2(second[1] - first[1], second[0] - first[0])
+  center = index - start
+  dx, dy = 0.0, 0.0
+  for j, (x, y) in enumerate(stencil):
+    if j == center:
+      continue
+    ####
+    weight = 1.0 / (arc[j] - arc[center])
+    for k in range(count):
+      if k != j and k != center:
+        weight *= (arc[center] - arc[k]) / (arc[j] - arc[k])
+      ####
+    ####
+    dx += weight * (x - points[index][0])
+    dy += weight * (y - points[index][1])
+  ####
+  return atan2(dy, dx)
 ####
 
 
@@ -1194,7 +1212,8 @@ def measure_first_cell_geometry_owned_candidate(
     )
     tangent = _candidate_shock_tangent(points, index)
     beta = upstream.theta_rad - tangent
-    turn = sample.state.theta_rad - upstream.theta_rad
+    # Positive beta here measures clockwise rotation to a descending shock.
+    turn = upstream.theta_rad - sample.state.theta_rad
     try:
       residual = abs(theta_beta_mach_residual(
         theta_rad=turn,
@@ -1412,6 +1431,7 @@ class MocFirstCellFreeBoundaryCorrectionMeasurementStatus(str, Enum):
   INVALID_INPUT = 'invalid_input'
   GEOMETRY_FAILURE = 'correction_geometry_measurement_failure'
   TRIAL_FAILURE = 'correction_trial_measurement_failure'
+  FIELD_FAILURE = 'correction_field_measurement_failure'
   RESIDUAL_FAILURE = 'correction_residual_measurement_failure'
 ####
 
@@ -17674,6 +17694,7 @@ def measure_moc_reflected_domain_alternating_physical_field(
               source_band.target_centerline_flow_angle_rad
             ),
             envelope_skew=result.compression_envelope_skew,
+            compression_turn_sign=result.compression_turn_sign,
             use_interpolated_trace_baseline=(
               result.use_trace_referenced_profile
             ),
@@ -17720,7 +17741,7 @@ def measure_moc_reflected_domain_alternating_physical_field(
             envelope_verified = False
             break
           ####
-          expected_angle = state.theta_rad + float(
+          expected_angle = state.theta_rad + result.compression_turn_sign * float(
             result.compression_amplitude_rad
           ) * 4.0 * fraction * (1.0 - fraction) * (
             1.0 + result.compression_envelope_skew * (2.0 * fraction - 1.0)

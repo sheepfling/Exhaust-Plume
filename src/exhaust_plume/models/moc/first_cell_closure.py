@@ -476,6 +476,7 @@ def solve_marched_first_cell_terminal_closure(
   mesh_vertex_tolerance_m: float = 1.0e-9,
   shock_angle_tolerance_rad: float = 1.0e-2,
   maximum_segment_iterations: int = 24,
+  allow_negative_turn: bool = False,
 ) -> MocFirstCellTerminalClosureResult:
   """Fit and assemble a terminal shock directly from a first-cell composite.
 
@@ -483,7 +484,8 @@ def solve_marched_first_cell_terminal_closure(
   the closed supersonic terminal-region checkpoint.  The downstream turning
   law remains explicit caller input and is retained in the nested shock
   result; supplying a zero angle is a normal-shock reference condition, not a
-  universal physical closure.
+  universal physical closure. A descending compression from axial flow
+  requires a clockwise turn and explicit allow_negative_turn=True.
   """
 
   if not isinstance(composite, MocFirstCellCompositeResult):
@@ -520,6 +522,7 @@ def solve_marched_first_cell_terminal_closure(
       invariant_tolerance=1.0e-10,
       shock_angle_tolerance_rad=shock_angle_tolerance_rad,
       maximum_segment_iterations=maximum_segment_iterations,
+      allow_negative_turn=allow_negative_turn,
     )
   except (ArithmeticError, FloatingPointError, TypeError, ValueError) as error:
     return _result(

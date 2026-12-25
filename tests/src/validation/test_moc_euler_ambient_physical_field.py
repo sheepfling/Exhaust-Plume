@@ -41,6 +41,7 @@ from exhaust_plume.models.moc import (
   solve_euler_ambient_first_wedge_characteristic_remesh,
   solve_euler_ambient_first_wedge_entropy_carry,
   solve_euler_ambient_attachment_wedge,
+  solve_reflected_domain_global_euler_shock_boundary,
   solve_reflected_domain_global_physical_closure,
   solve_reflected_domain_global_two_sided_moving_interface,
   build_solver_owned_euler_two_sided_interface_response,
@@ -133,10 +134,10 @@ def _shaped_exact_shock():
 ####
 
 
-def _uniform_exact_shock(sample_count: int):
+def _uniform_exact_shock(sample_count: int, *, upstream_mach: float = 2.0):
   turn_rad = 0.2
   compression = solve_attached_compression_to_turn(
-    upstream_mach=2.0,
+    upstream_mach=upstream_mach,
     gamma=1.4,
     upstream_pressure_Pa=100000.0,
     target_turn_rad=turn_rad,
@@ -156,7 +157,7 @@ def _uniform_exact_shock(sample_count: int):
         x_m=point[0],
         y_m=point[1],
         theta_rad=turn_rad,
-        mach=2.0,
+        mach=upstream_mach,
         gamma=1.4,
       )
       for point in points
@@ -894,6 +895,56 @@ def test_signed_source_profile_closes_global_field_but_blocks_promotion(
   ####
   assert attempt.chain_promotion_blocked
   assert result.production_claim_allowed is False
+####
+
+
+@pytest.mark.parametrize('upstream_mach', (1.9, 2.1))
+def test_weak_front_balance_retains_incident_frontier_and_improves_cell_flux(
+  upstream_mach: float,
+) -> None:
+  shock = _uniform_exact_shock(9, upstream_mach=upstream_mach)
+  patch = assemble_euler_ambient_attachment_patch(
+    shock, march_euler_ambient_boundary(shock, shock.downstream_static_pressure_Pa[0]),
+  )
+  source = continue_euler_ambient_attachment_reflection(patch).alternating_source_band
+  assert source is not None
+  result = solve_reflected_domain_global_physical_closure(
+    source,
+    outer_source_indices=(0,),
+    target_centerline_indices=(1,),
+    compression_amplitude_lower_rad=0.0002,
+    compression_amplitude_upper_rad=0.001,
+    compression_envelope_skews=(0.0,),
+    compression_turn_sign=-1,
+    sample_count=9,
+    shock_angle_tolerance_rad=0.02,
+  )
+  assert result.converged and result.global_remesh is not None
+  assert result.global_audit.converged and result.streamline_total_pressure_transport_verified
+  assert result.global_audit.upstream_sampling_verified
+  trial = result.global_euler
+  assert trial is not None and trial.candidate_geometry_consumed
+  original = solve_reflected_domain_global_euler_shock_boundary(result.global_remesh)
+  assert original.converged and original.physical_field is not None
+  assert original.initial_shock_points_m == trial.initial_shock_points_m
+  assert original.source_frontier_state == trial.source_frontier_state
+  for i in (0, 1, -2, -1):
+    assert trial.candidate_shock_points_m[i] == original.remeshed_shock_points_m[i]
+  ####
+  baseline = measure_moc_euler_ambient_physical_field(original.physical_field)
+  assert result.field_audit.maximum_cell_euler_residual < baseline.maximum_cell_euler_residual
+  assert result.field_audit.maximum_cell_euler_residual < 1.0e-7
+  curve = trial.shock_boundary
+  assert curve is not None and curve.local_euler_verified
+  assert all(
+    0.0 < downstream < upstream
+    for upstream, downstream in zip(
+      curve.upstream_total_pressure_Pa[1:-1],
+      curve.downstream_total_pressure_Pa[1:-1],
+      strict=True,
+    )
+  )
+  assert result.chain_promotion_blocked and not result.production_claim_allowed
 ####
 
 

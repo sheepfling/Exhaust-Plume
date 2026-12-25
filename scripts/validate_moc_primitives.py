@@ -564,9 +564,8 @@ def _euler_companion_field_fixture(sample_count: int) -> Any:
     points,
     (0.0,) * sample_count,
   )
-  ambient_pressure = shock_boundary.downstream_total_pressure_Pa[0] / (
-    1.0 + 0.5 * (1.4 - 1.0) * 2.0**2
-  ) ** (1.4 / (1.4 - 1.0))
+  # The uniform companion must recover the Mach number behind the shock.
+  ambient_pressure = shock_boundary.downstream_static_pressure_Pa[0]
   companion = solve_euler_ambient_companion_boundary_reference(
     shock_boundary,
     ambient_pressure,
@@ -10962,9 +10961,6 @@ def build_moc_primitive_report() -> dict[str, Any]:
     euler_curve_points,
     (0.0,) * len(euler_curve_points),
   )
-  euler_ambient_pressure = euler_consistent_shock_boundary.downstream_total_pressure_Pa[0] / (
-    1.0 + 0.5 * (1.4 - 1.0) * 2.0**2
-  ) ** (1.4 / (1.4 - 1.0))
   euler_exact_ambient_pressure = (
     euler_consistent_shock_boundary.downstream_static_pressure_Pa[0]
   )
@@ -10999,7 +10995,7 @@ def build_moc_primitive_report() -> dict[str, Any]:
   euler_ambient_companion_boundary = (
     solve_euler_ambient_companion_boundary_reference(
       euler_consistent_shock_boundary,
-      euler_ambient_pressure,
+      euler_exact_ambient_pressure,
       separation_m=0.8,
       seed_flow_angle_rad=0.0,
     )
@@ -11962,7 +11958,7 @@ def build_moc_primitive_report() -> dict[str, Any]:
       ),
     },
     'euler_ambient_shock_field_explicit_companion': {
-      'ambient_pressure_Pa': euler_ambient_pressure,
+      'ambient_pressure_Pa': euler_exact_ambient_pressure,
       'field_candidate': euler_explicit_companion_ambient_shock_field.as_report(),
       'independent_audit': (
         euler_explicit_companion_ambient_shock_field_audit.as_report()

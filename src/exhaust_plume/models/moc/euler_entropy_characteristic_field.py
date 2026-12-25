@@ -23,7 +23,7 @@ from math import cos, exp, hypot, isfinite, log, sin, sqrt
 from typing import Any, Sequence
 
 import numpy as np
-from scipy.optimize import least_squares
+from scipy.optimize import OptimizeResult, least_squares, minimize
 
 from exhaust_plume.models.moc.chain import (
   MocChainBoundaryKind,
@@ -33,6 +33,7 @@ from exhaust_plume.models.moc.chain import (
 )
 from exhaust_plume.models.moc.euler_entropy_carry import (
   MocEulerAmbientFirstWedgeEntropyCarryResult,
+  _cell_euler_equation_residuals,
   _cell_euler_residual,
 )
 from exhaust_plume.models.moc.euler_first_wedge_remesh import (
@@ -1166,6 +1167,7 @@ _EDGE_DEFINITIONS: tuple[tuple[int, int, CharacteristicFamily], ...] = (
 # not a solved physical perimeter; keeping the indices explicit prevents a
 # future chain planner from inferring a frontier from cell order.
 _CONTINUATION_BOUNDARY_NODE_INDICES = (1, 4, 2)
+_CELL_NODE_INDICES = ((0, 3, 5), (3, 1, 4), (3, 4, 5), (5, 4, 2))
 
 _INITIAL_EDGE_FRACTION = 0.6
 _FRACTION_ANCHOR_WEIGHT = 1.0e-4
@@ -1186,7 +1188,7 @@ def _residual_vector(
     source_pressures,
   )
   if resolved is None:
-    return np.full(2 * len(_EDGE_DEFINITIONS), 1.0e6, dtype=float)
+    return np.full(len(_EDGE_DEFINITIONS) + 2, 1.0e6, dtype=float)
   ####
   vertices, states, _pressures = resolved
   compatibility_residuals: list[float] = []
@@ -1200,7 +1202,7 @@ def _residual_vector(
       gradient,
     )
     if metric is None:
-      return np.full(2 * len(_EDGE_DEFINITIONS), 1.0e6, dtype=float)
+      return np.full(len(_EDGE_DEFINITIONS) + 2, 1.0e6, dtype=float)
     ####
     compatibility_residuals.append(
       compatibility_weight * (metric.actual - metric.source)
@@ -1216,6 +1218,89 @@ def _residual_vector(
     _FRACTION_ANCHOR_WEIGHT * (float(vector[3]) - _INITIAL_EDGE_FRACTION),
   ))
   return np.asarray(compatibility_residuals, dtype=float)
+####
+
+
+def _conservative_split(
+  seed: np.ndarray,
+  bounds: tuple[np.ndarray, np.ndarray],
+  source_vertices: tuple[tuple[float, float], ...],
+  source_states: tuple[CharacteristicState, ...],
+  source_pressures: tuple[float, ...],
+  gradient: tuple[float, float],
+  *,
+  position_tolerance: float,
+  alignment_tolerance: float,
+  cell_tolerance: float,
+  maximum_iterations: int,
+) -> OptimizeResult | None:
+  """Minimize the largest flux imbalance subject to all six family equations.
+
+  The seed's edge fractions are weakly anchored for solvability. Release both
+  anchors here. A single extra variable bounds every normalized conservation
+  equation in every subcell, avoiding the kink in the maximum when the worst
+  component changes. The three source states and pressure law remain fixed.
+  """
+  source = (source_vertices, source_states, source_pressures)
+
+  def compatibility(vector: np.ndarray) -> np.ndarray:
+    residuals = _residual_vector(vector[:-1], *source, gradient, 1.0)[:len(_EDGE_DEFINITIONS)]
+    # On each split outer edge the two invariant increments telescope.
+    # Use the first segment and the whole-edge balance as independent
+    # constraints to isolate the small entropy correction during differencing.
+    residuals[1] += residuals[0]
+    residuals[3] += residuals[2]
+    return residuals
+  ####
+
+  def limits(vector: np.ndarray) -> np.ndarray:
+    resolved = _state_for_vector(vector[:-1], *source)
+    if resolved is None:
+      raise ValueError('invalid conservative split state')
+    ####
+    vertices, states, _ = resolved
+    margins: list[float] = []
+    for indices in _CELL_NODE_INDICES:
+      equations = _cell_euler_equation_residuals(
+        *(tuple(values[index] for index in indices) for values in resolved)
+      )
+      margins.extend(vector[-1] - error for error in equations)
+    ####
+    for start, end, family in _EDGE_DEFINITIONS:
+      metric = _edge_metric(vertices, states, start, end, family, gradient)
+      if metric is None:
+        raise ValueError('invalid conservative split edge')
+      ####
+      margins.extend((alignment_tolerance - metric.alignment, metric.forward_margin - position_tolerance))
+    ####
+    return np.asarray(margins)
+  ####
+
+  try:
+    equation_count = 4 * len(_CELL_NODE_INDICES)
+    initial = -min(limits(np.append(seed, 0.0))[:equation_count])
+    if initial <= cell_tolerance:
+      return None
+    ####
+    result = minimize(
+      lambda vector: vector[-1],
+      np.append(seed, initial),
+      method='SLSQP',
+      bounds=[*zip(*bounds, strict=True), (0.0, None)],
+      constraints=(
+        {'type': 'eq', 'fun': compatibility},
+        {'type': 'ineq', 'fun': limits},
+      ),
+      options={'maxiter': maximum_iterations, 'ftol': 1.0e-11},
+    )
+    if result.success and np.isfinite(result.x).all() and result.fun < initial:
+      return result
+    ####
+  except (ArithmeticError, ValueError):
+    # Retain the original field for the independent acceptance checks below.
+    return None
+  ####
+  return None
 ####
 
 
@@ -1262,15 +1347,9 @@ def _build_cells(
   tuple[MocCharacteristicCell, ...],
   tuple[MocEulerAmbientFirstWedgeCellSample, ...],
 ]:
-  cell_node_indices = (
-    (0, 3, 5),
-    (3, 1, 4),
-    (3, 4, 5),
-    (5, 4, 2),
-  )
   cells: list[MocCharacteristicCell] = []
   samples: list[MocEulerAmbientFirstWedgeCellSample] = []
-  for cell_index, indices in enumerate(cell_node_indices):
+  for cell_index, indices in enumerate(_CELL_NODE_INDICES):
     cell_vertices = tuple(vertices[index] for index in indices)
     cell_states = tuple(states[index] for index in indices)
     cell_pressures = tuple(pressures[index] for index in indices)
@@ -1310,10 +1389,10 @@ def solve_euler_ambient_first_wedge_entropy_characteristic_field(
 
   ``source_trial`` may have failed only its coarse Euler residual gate.  Its
   source characteristic and pressure-lineage gates must still be available;
-  otherwise this solver returns a typed source-gate failure.  The nonlinear
-  solve minimizes both edge alignment and generalized variable-entropy
-  compatibility, with compatibility deliberately weighted strongly.  The
-  resulting field is still not a free-boundary or chain solve.
+  otherwise this solver returns a typed source-gate failure. First solve the
+  generalized variable-entropy equations. If the resulting split fails the
+  Euler gate, solve for a conservative split subject to the family equations
+  and geometric constraints. Recheck all gates on the final raw states.
   """
 
   if not isinstance(
@@ -1539,6 +1618,34 @@ def solve_euler_ambient_first_wedge_entropy_characteristic_field(
       **common,
     )
   ####
+  vector = solved.x
+  diagnostics = {
+    'solver_iterations': int(solved.nfev),
+    'solver_success': True,
+    'solver_cost': float(solved.cost),
+    'solver_optimality': float(solved.optimality),
+  }
+  refined = _conservative_split(
+    vector, bounds, source_vertices, source_states, source_pressures, gradient,
+    position_tolerance=position_tolerance,
+    alignment_tolerance=alignment_tolerance,
+    cell_tolerance=cell_tolerance,
+    maximum_iterations=maximum_iterations,
+  )
+  if refined is not None:
+    candidate = _state_for_vector(refined.x[:-1], source_vertices, source_states, source_pressures)
+    if candidate is not None:
+      vector = refined.x[:-1]
+      resolved = candidate
+      # Report the accepted stage's objective. SLSQP does not expose the
+      # least-squares gradient optimality measure.
+      diagnostics.update(
+        solver_iterations=int(solved.nfev + refined.nfev),
+        solver_cost=float(refined.fun),
+        solver_optimality=None,
+      )
+    ####
+  ####
   vertices, states, pressures = resolved
   metrics = tuple(
     _edge_metric(
@@ -1557,10 +1664,7 @@ def solve_euler_ambient_first_wedge_entropy_characteristic_field(
       source_trial,
       'internal characteristic field produced an invalid edge metric',
       source_pressure_gradient=gradient,
-      solver_iterations=int(solved.nfev),
-      solver_success=True,
-      solver_cost=float(solved.cost),
-      solver_optimality=float(solved.optimality),
+      **diagnostics,
       **common,
     )
   ####
@@ -1587,12 +1691,12 @@ def solve_euler_ambient_first_wedge_entropy_characteristic_field(
     and abs(pressures[0] - pressures[5])
     <= lineage_tolerance * max(1.0, abs(pressures[0]), abs(pressures[5]))
     and abs(log(pressures[3]) - (
-      (1.0 - float(solved.x[0])) * log(source_pressures[0])
-      + float(solved.x[0]) * log(source_pressures[1])
+      (1.0 - float(vector[0])) * log(source_pressures[0])
+      + float(vector[0]) * log(source_pressures[1])
     )) <= lineage_tolerance
     and abs(log(pressures[4]) - (
-      (1.0 - float(solved.x[3])) * log(source_pressures[1])
-      + float(solved.x[3]) * log(source_pressures[2])
+      (1.0 - float(vector[3])) * log(source_pressures[1])
+      + float(vector[3]) * log(source_pressures[2])
     )) <= lineage_tolerance
   )
   try:
@@ -1604,10 +1708,7 @@ def solve_euler_ambient_first_wedge_entropy_characteristic_field(
       source_trial,
       f'internal characteristic subcell assembly failed: {error}',
       source_pressure_gradient=gradient,
-      solver_iterations=int(solved.nfev),
-      solver_success=True,
-      solver_cost=float(solved.cost),
-      solver_optimality=float(solved.optimality),
+      **diagnostics,
       maximum_edge_alignment_residual=maximum_alignment,
       minimum_forward_margin_m=minimum_forward,
       maximum_k_residual=maximum_k,
@@ -1634,10 +1735,7 @@ def solve_euler_ambient_first_wedge_entropy_characteristic_field(
       cell_samples=cell_samples,
       topology=topology,
       source_pressure_gradient=gradient,
-      solver_iterations=int(solved.nfev),
-      solver_success=True,
-      solver_cost=float(solved.cost),
-      solver_optimality=float(solved.optimality),
+      **diagnostics,
       maximum_edge_alignment_residual=maximum_alignment,
       minimum_forward_margin_m=minimum_forward,
       maximum_k_residual=maximum_k,
@@ -1688,10 +1786,7 @@ def solve_euler_ambient_first_wedge_entropy_characteristic_field(
       characteristic_edges=characteristic_edges,
       topology=topology,
       source_pressure_gradient=gradient,
-      solver_iterations=int(solved.nfev),
-      solver_success=True,
-      solver_cost=float(solved.cost),
-      solver_optimality=float(solved.optimality),
+      **diagnostics,
       maximum_edge_alignment_residual=maximum_alignment,
       minimum_forward_margin_m=minimum_forward,
       maximum_k_residual=maximum_k,
@@ -1738,10 +1833,7 @@ def solve_euler_ambient_first_wedge_entropy_characteristic_field(
     characteristic_edges=characteristic_edges,
     topology=topology,
     source_pressure_gradient=gradient,
-    solver_iterations=int(solved.nfev),
-    solver_success=True,
-    solver_cost=float(solved.cost),
-    solver_optimality=float(solved.optimality),
+    **diagnostics,
     maximum_edge_alignment_residual=maximum_alignment,
     minimum_forward_margin_m=minimum_forward,
     maximum_k_residual=maximum_k,
