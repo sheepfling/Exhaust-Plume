@@ -1,0 +1,150 @@
+{
+  "schema_version": "1.0.0",
+  "case_id": "nasa-cdv-wind-cp16-medium-v1",
+  "case_name": "NASA CDV nozzle, WIND B grid, exit-pressure ratio 0.16",
+  "evidence_role": "independent CFD code-to-code verification reference",
+  "not_experimental_validation": true,
+  "not_plume_validation": true,
+  "production_claim_allowed": false,
+  "conditions": {
+    "working_fluid": "air",
+    "specific_heat_ratio": 1.4,
+    "plenum_total_pressure_psi": 1.0,
+    "plenum_total_temperature_rankine": 100.0,
+    "exit_static_pressure_over_total_pressure": 0.16,
+    "flow_regime": "supersonic, isentropic",
+    "geometry": "NASA axisymmetric CDV nozzle; throat at 5 in; exit at 10 in"
+  },
+  "source": {
+    "archive": "NASA NPARC Alliance CFD Verification and Validation Archive",
+    "study_url": "https://www.grc.nasa.gov/WWW/wind/valid/cdv/cdv01/cdv01.html",
+    "case_url": "https://www.grc.nasa.gov/WWW/wind/valid/cdv/cdv.html",
+    "solution_url": "https://www.grc.nasa.gov/WWW/wind/valid/cdv/cdv01/run.Bp16.cfl",
+    "grid_url": "https://www.grc.nasa.gov/WWW/wind/valid/cdv/cdv01/run.B.cgd",
+    "retrieved_utc": "2026-11-14",
+    "solver": "NASA WIND CFD",
+    "solution_sha256": "f5d5a60ee6648edae537269e4b92f75a6849389eab9693909dc2fb5f84db9a86",
+    "solution_bytes": 159744,
+    "grid_sha256": "d7c51d7183eb38400ab630eb4f8d83dc712ab1eb68e005b9700571b1449c52c8",
+    "grid_bytes": 184320
+  },
+  "source_format": {
+    "solution": "WIND Common File Format (CFF), CGNS ADF database",
+    "grid": "NASA WIND CFF ADF coordinate arrays x/y/z; source grid y coordinate is axisymmetric radius in inches",
+    "grid_dimensions_i_j": [
+      101,
+      61
+    ],
+    "solution_values_per_field": 6161,
+    "location": "node-centered by field/grid dimensions matching 101 x 61 vertices",
+    "axisymmetric_coordinates": [
+      "x",
+      "radius"
+    ],
+    "coordinate_units": "inch",
+    "stored_arrays": {
+      "x_inches": "(101,) streamwise grid coordinates",
+      "radius_inches": "(61, 101) radial grid coordinates",
+      "density_kg_m3": "(61, 101)",
+      "momentum_x_kg_m2_s": "(61, 101)",
+      "momentum_r_kg_m2_s": "(61, 101)",
+      "momentum_theta_kg_m2_s": "(61, 101)",
+      "total_energy_density_j_m3": "(61, 101)"
+    }
+  },
+  "conversion": {
+    "reader": "CGNS 4.5.0 cgio ADF API; solution fields decoded as R4 and coordinates as R8, locally compiled reader",
+    "field_storage": "source R4 fields converted to SI using NASA CFF reference/scaling arrays",
+    "cff_formula": "V_SI = (V_file * RF + RO) * SF + SO",
+    "refarr_order": "SO, SF, RO, RF",
+    "variable_scales": {
+      "rho": {
+        "SO": 0.0,
+        "SF": 515.379,
+        "RO": 0.0,
+        "RF": 0.00082261
+      },
+      "rho*u": {
+        "SO": 0.0,
+        "SF": 157.087,
+        "RO": 0.0,
+        "RF": 0.401593
+      },
+      "rho*v": {
+        "SO": 0.0,
+        "SF": 157.087,
+        "RO": 0.0,
+        "RF": 0.401593
+      },
+      "rho*w": {
+        "SO": 0.0,
+        "SF": 157.087,
+        "RO": 0.0,
+        "RF": 0.401593
+      },
+      "rho*e0": {
+        "SO": 0.0,
+        "SF": 47.8803,
+        "RO": 0.0,
+        "RF": 196.055
+      }
+    },
+    "stored_arrays": {
+      "x_inches": "(201,) streamwise grid coordinates",
+      "radius_inches": "(121, 201) radial grid coordinates",
+      "density_kg_m3": "(121, 201)",
+      "momentum_x_kg_m2_s": "(121, 201)",
+      "momentum_r_kg_m2_s": "(121, 201)",
+      "momentum_theta_kg_m2_s": "(121, 201)",
+      "total_energy_density_j_m3": "(121, 201)"
+    },
+    "grid_variable_scales": {
+      "x": {
+        "SO": 0.0,
+        "SF": 0.0254,
+        "RO": 0.0,
+        "RF": 1.0
+      },
+      "y": {
+        "SO": 0.0,
+        "SF": 0.0254,
+        "RO": 0.0,
+        "RF": 1.0
+      },
+      "z": {
+        "SO": 0.0,
+        "SF": 0.0254,
+        "RO": 0.0,
+        "RF": 1.0
+      }
+    },
+    "grid_cff_formula": "V_SI = (V_file * RF + RO) * SF + SO"
+  },
+  "derived_reference": {
+    "pressure": "p=(gamma-1)*(rho*e0 - 0.5*(mx^2+mr^2+mtheta^2)/rho)",
+    "velocity_components": "u_i=(rho*u_i)/rho",
+    "mach": "sqrt(u^2+v^2+w^2)/sqrt(gamma*p/rho)",
+    "centerline_is_j0": "true; Plot3D radius is zero for the full j=0 row",
+    "wind_vs_published_analytic_centerline_x5_to_10_in": {
+      "pressure_rms_relative_error": 0.011048401702038248,
+      "pressure_max_relative_error": 0.02172482588823854,
+      "mach_rms_relative_error": 0.005390428584698992,
+      "mach_max_relative_error": 0.01887372329672532,
+      "interpolation": "linear in x between NASA tabulated analytic points"
+    }
+  },
+  "claim_scope": "This independently generated CFD field supports component code-to-code verification for the nozzle only. It does not validate plume physics, Signature, ray transfer, detector response, or FPA.",
+  "rights_and_attribution": {
+    "attribution": "NASA NPARC Alliance CFD Verification and Validation Archive; WIND solution by NASA Glenn Research Center.",
+    "review": "NASA use guidance generally permits factual educational/informational reuse when not marked third-party copyrighted and when NASA endorsement is not implied; preserve attribution and recheck any marked rights.",
+    "guidance_url": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "source_notice_checked": "2026-11-14; no third-party copyright notice identified on the cited study page."
+  },
+  "fixture_artifact": {
+    "filename": "nasa_cdv_wind_cp16_medium_v1.npz",
+    "sha256": "f956438f01e9f69603ce207c631fcccedbde05796123ae707b3b5e765b1c20a1",
+    "bytes": 246062,
+    "not_project_solver_comparison": true,
+    "integrity_scope": "source hash, fixture bytes, stored field dimensions, finite conservative arrays, positive reconstructed pressure, and NASA analytic centerline consistency"
+  }
+}

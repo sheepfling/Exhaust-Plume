@@ -452,6 +452,55 @@ def test_characteristic_trace_validator_accepts_a_forward_c_plus_trace() -> None
 ####
 
 
+def test_characteristic_trace_reports_geometry_error_separately_from_forward_margin() -> None:
+  base = CharacteristicState(
+    x_m=0.0,
+    y_m=0.0,
+    theta_rad=0.08,
+    mach=2.2,
+    gamma=1.4,
+  )
+  direction = base.direction(CharacteristicFamily.PLUS)
+  perpendicular = (-direction[1], direction[0])
+  samples = (
+    MocChainBoundarySample(state=base, total_pressure_Pa=1.0e6),
+    MocChainBoundarySample(
+      state=CharacteristicState(
+        x_m=direction[0] - 1.0e-6 * direction[1],
+        y_m=direction[1] + 1.0e-6 * direction[0],
+        theta_rad=base.theta_rad,
+        mach=base.mach,
+        gamma=base.gamma,
+      ),
+      total_pressure_Pa=1.0e6,
+    ),
+    MocChainBoundarySample(
+      state=CharacteristicState(
+        x_m=2.0 * direction[0] + 3.0e-6 * perpendicular[0],
+        y_m=2.0 * direction[1] + 3.0e-6 * perpendicular[1],
+        theta_rad=base.theta_rad,
+        mach=base.mach,
+        gamma=base.gamma,
+      ),
+      total_pressure_Pa=1.0e6,
+    ),
+  )
+
+  result = validate_characteristic_trace(
+    samples,
+    CharacteristicFamily.PLUS,
+    position_tolerance_m=1.0e-8,
+  )
+
+  assert result.status is MocCharacteristicTraceStatus.GEOMETRY_FAILURE
+  assert result.minimum_forward_margin_m is not None
+  assert result.minimum_forward_margin_m > 0.9
+  assert result.maximum_geometry_residual_m == pytest.approx(2.0e-6)
+  assert 'geometry residual' in result.message
+  assert 'not a forward' not in result.message
+####
+
+
 def test_characteristic_trace_can_split_short_segment_forward_and_geometry_tolerances() -> None:
   base = CharacteristicState(
     x_m=0.0,

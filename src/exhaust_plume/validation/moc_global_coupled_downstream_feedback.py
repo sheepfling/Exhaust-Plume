@@ -19,6 +19,7 @@ from typing import Any, Sequence
 
 from exhaust_plume.models.moc.coupled_euler_free_boundary import (
   PHYSICAL_FIELD_EXACT_INITIAL_STATE_SOURCE,
+  MocReflectedDomainCoupledEulerCenterlineFluxMode,
   MocReflectedDomainCoupledEulerFreeBoundaryUpdateMode,
   MocReflectedDomainCoupledEulerInletBoundaryMode,
 )
@@ -283,6 +284,8 @@ class MocReflectedDomainGlobalCoupledDownstreamFeedbackIteration:
         response.normal_velocity_residuals_m_s,
         response.coordinate_offsets_m,
         response.tangent_offsets_rad,
+        response.coupled_flow_tangent_rad,
+        response.flow_tangent_offsets_rad,
         response.pressure_offsets_Pa,
         response.normal_velocity_values_m_s,
         response.free_boundary_signed_pressure_residuals_Pa,
@@ -447,6 +450,7 @@ class MocReflectedDomainGlobalCoupledDownstreamFeedbackRun:
   pressure_correction_fraction: float
   configuration: dict[str, Any]
   configuration_fingerprint: str
+  upstream_geometry_correction_fraction: float | None = None
   transonic_interface_audit_required: bool = False
   transonic_interface_audit_verified: bool = True
   fresh_solver_invocation_verified: bool = False
@@ -515,6 +519,20 @@ class MocReflectedDomainGlobalCoupledDownstreamFeedbackRun:
     if not isfinite(fraction) or fraction <= 0.0 or fraction > 1.0:
       raise ValueError('pressure_correction_fraction must be in (0, 1]')
     ####
+    geometry_fraction = (
+      fraction
+      if self.upstream_geometry_correction_fraction is None
+      else float(self.upstream_geometry_correction_fraction)
+    )
+    if (
+      not isfinite(geometry_fraction)
+      or geometry_fraction <= 0.0
+      or geometry_fraction > 1.0
+    ):
+      raise ValueError(
+        'upstream_geometry_correction_fraction must be in (0, 1]'
+      )
+    ####
     if not isinstance(
       self.status,
       MocReflectedDomainGlobalCoupledDownstreamFeedbackStatus,
@@ -571,6 +589,11 @@ class MocReflectedDomainGlobalCoupledDownstreamFeedbackRun:
     object.__setattr__(self, 'iterations', iterations)
     object.__setattr__(self, 'pressure_update_tolerance_Pa', tolerance)
     object.__setattr__(self, 'pressure_correction_fraction', fraction)
+    object.__setattr__(
+      self,
+      'upstream_geometry_correction_fraction',
+      geometry_fraction,
+    )
     object.__setattr__(self, 'configuration', dict(self.configuration))
     object.__setattr__(self, 'message', str(self.message))
   ####
@@ -683,6 +706,9 @@ class MocReflectedDomainGlobalCoupledDownstreamFeedbackRun:
       ),
       'pressure_update_tolerance_Pa': self.pressure_update_tolerance_Pa,
       'pressure_correction_fraction': self.pressure_correction_fraction,
+      'upstream_geometry_correction_fraction': (
+        self.upstream_geometry_correction_fraction
+      ),
       'fidelity_isolation_verified': self.fidelity_isolation_verified,
       'global_coupling_verified': self.global_coupling_verified,
       'downstream_boundary_closure_verified': (
@@ -976,6 +1002,7 @@ def run_reflected_domain_global_coupled_downstream_feedback(
   reference_total_temperature_K: float,
   maximum_iterations: int = 3,
   pressure_correction_fraction: float = 0.25,
+  upstream_geometry_correction_fraction: float | None = None,
   use_signed_free_boundary_pressure_response: bool = False,
   use_signed_free_boundary_geometry_response: bool = False,
   signed_normal_response_time_s: float | None = None,
@@ -999,6 +1026,9 @@ def run_reflected_domain_global_coupled_downstream_feedback(
   free_boundary_update_mode: MocReflectedDomainCoupledEulerFreeBoundaryUpdateMode = (
     MocReflectedDomainCoupledEulerFreeBoundaryUpdateMode.PRESSURE_SLOPE_RESEARCH
   ),
+  centerline_flux_mode: MocReflectedDomainCoupledEulerCenterlineFluxMode = (
+    MocReflectedDomainCoupledEulerCenterlineFluxMode.MATERIAL_WALL
+  ),
   inlet_boundary_mode: MocReflectedDomainCoupledEulerInletBoundaryMode = (
     MocReflectedDomainCoupledEulerInletBoundaryMode.FULL_STATE_RUSANOV
   ),
@@ -1006,7 +1036,14 @@ def run_reflected_domain_global_coupled_downstream_feedback(
   physical_field_continuation_profile: Any | None = None,
   physical_field_shock_front_condition: Any | None = None,
 ) -> MocReflectedDomainGlobalCoupledDownstreamFeedbackRun:
-  """Run bounded pressure/geometry feedback without an upstream re-solve."""
+  """Run bounded pressure/geometry feedback without an upstream re-solve.
+
+  ``upstream_geometry_correction_fraction`` is an explicit, bounded geometry
+  relaxation for the deferred global proposal.  It defaults to the pressure
+  fraction for backward-compatible behavior, but is retained separately so a
+  future coupled solver can tune geometry and pressure without conflating
+  their physical units.
+  """
 
   if not isinstance(closure, MocReflectedDomainGlobalPhysicalClosureResult):
     raise TypeError(
@@ -1026,6 +1063,20 @@ def run_reflected_domain_global_coupled_downstream_feedback(
   if not isfinite(fraction) or fraction <= 0.0 or fraction > 1.0:
     raise ValueError('pressure_correction_fraction must be in (0, 1]')
   ####
+  if upstream_geometry_correction_fraction is None:
+    upstream_geometry_fraction = fraction
+  else:
+    upstream_geometry_fraction = float(upstream_geometry_correction_fraction)
+    if (
+      not isfinite(upstream_geometry_fraction)
+      or upstream_geometry_fraction <= 0.0
+      or upstream_geometry_fraction > 1.0
+    ):
+      raise ValueError(
+        'upstream_geometry_correction_fraction must be in (0, 1]'
+      )
+    ####
+  ####
   if not isinstance(use_signed_free_boundary_pressure_response, bool):
     raise TypeError('use_signed_free_boundary_pressure_response must be a bool')
   ####
@@ -1039,6 +1090,15 @@ def run_reflected_domain_global_coupled_downstream_feedback(
     raise TypeError(
       'free_boundary_update_mode must be a '
       'MocReflectedDomainCoupledEulerFreeBoundaryUpdateMode'
+    )
+  ####
+  if not isinstance(
+    centerline_flux_mode,
+    MocReflectedDomainCoupledEulerCenterlineFluxMode,
+  ):
+    raise TypeError(
+      'centerline_flux_mode must be a '
+      'MocReflectedDomainCoupledEulerCenterlineFluxMode'
     )
   ####
   kinematic_update_mode = free_boundary_update_mode is (
@@ -1105,6 +1165,7 @@ def run_reflected_domain_global_coupled_downstream_feedback(
     'reference_total_temperature_K': float(reference_total_temperature_K),
     'maximum_iterations': maximum_iterations,
     'pressure_correction_fraction': fraction,
+    'upstream_geometry_correction_fraction': upstream_geometry_fraction,
     'use_signed_free_boundary_pressure_response': (
       use_signed_free_boundary_pressure_response
     ),
@@ -1135,6 +1196,7 @@ def run_reflected_domain_global_coupled_downstream_feedback(
     'shape_relaxation': float(shape_relaxation),
     'pressure_shape_relaxation': float(pressure_shape_relaxation),
     'free_boundary_update_mode': free_boundary_update_mode.value,
+    'centerline_flux_mode': centerline_flux_mode.value,
     'geometry_update_policy': (
       'solver-owned-kinematic-tangent-no-overlay-v1'
       if kinematic_update_mode
@@ -1199,6 +1261,7 @@ def run_reflected_domain_global_coupled_downstream_feedback(
         shape_relaxation=shape_relaxation,
         pressure_shape_relaxation=pressure_shape_relaxation,
         free_boundary_update_mode=free_boundary_update_mode,
+        centerline_flux_mode=centerline_flux_mode,
         max_pseudo_iterations=max_pseudo_iterations,
         max_shape_iterations=max_shape_iterations,
         inlet_boundary_mode=inlet_boundary_mode,
@@ -1424,6 +1487,7 @@ def run_reflected_domain_global_coupled_downstream_feedback(
             closure,
             response,
             correction_fraction=fraction,
+            geometry_correction_fraction=upstream_geometry_fraction,
             position_tolerance_m=position_tolerance,
           )
         )
@@ -1665,6 +1729,7 @@ def run_reflected_domain_global_coupled_downstream_feedback(
     status=status,
     pressure_update_tolerance_Pa=update_tolerance,
     pressure_correction_fraction=fraction,
+    upstream_geometry_correction_fraction=upstream_geometry_fraction,
     configuration=configuration,
     configuration_fingerprint=configuration_fingerprint,
     transonic_interface_audit_required=transonic_interface_audit_required,
@@ -2487,6 +2552,7 @@ def run_reflected_domain_global_coupled_downstream_feedback_refinement(
   reference_total_temperature_K: float,
   maximum_iterations: int = 2,
   pressure_correction_fraction: float = 0.25,
+  upstream_geometry_correction_fraction: float | None = None,
   signed_normal_response_time_s: float = 1.0e-6,
   geometry_correction_fraction: float = 0.25,
   signed_normal_max_displacement_fraction: float = 0.25,
@@ -2548,6 +2614,11 @@ def run_reflected_domain_global_coupled_downstream_feedback_refinement(
     'reference_total_temperature_K': float(reference_total_temperature_K),
     'maximum_iterations': int(maximum_iterations),
     'pressure_correction_fraction': float(pressure_correction_fraction),
+    'upstream_geometry_correction_fraction': (
+      None
+      if upstream_geometry_correction_fraction is None
+      else float(upstream_geometry_correction_fraction)
+    ),
     'use_signed_free_boundary_pressure_response': True,
     'use_signed_free_boundary_geometry_response': True,
     'signed_normal_response_time_s': response_time,
@@ -2602,6 +2673,9 @@ def run_reflected_domain_global_coupled_downstream_feedback_refinement(
           reference_total_temperature_K=reference_total_temperature_K,
           maximum_iterations=maximum_iterations,
           pressure_correction_fraction=pressure_correction_fraction,
+          upstream_geometry_correction_fraction=(
+            upstream_geometry_correction_fraction
+          ),
           use_signed_free_boundary_pressure_response=True,
           use_signed_free_boundary_geometry_response=True,
           signed_normal_response_time_s=response_time,

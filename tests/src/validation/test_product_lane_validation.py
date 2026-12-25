@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from pathlib import Path
 import json
+from pathlib import Path
 import pytest
 
 from scripts import validate_product_lanes
@@ -243,6 +243,8 @@ def test_all_five_model_visualization_lanes_are_checked_as_one_bundle_contract()
     'washed-integral-v1': False,
     'planar-moc-primitives-v1': False,
   }
+  assert 'all five bundles are non-production' in report['claim_ceiling']
+  assert 'basic shock-cell lane is unverified' in report['claim_ceiling']
   assert report['external_comparison']['status'] == 'pending'
 ####
 
@@ -289,6 +291,15 @@ def test_optical_lane_passes_analytic_gray_transfer_without_promoting_external_c
   assert report['status'] == 'passed'
   assert report['provider_id'] == 'plume.gray-ray-transfer'
   assert report['analytic_slab_and_chord_passed'] is True
+  assert report['spatial_refinement']['passed'] is True
+  assert report['spatial_refinement']['straight_exact_chord_lengths_m'] == [
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+  ]
+  assert report['spectral_refinement']['passed'] is True
+  assert report['deterministic_serialization'] is True
   assert report['sensor_space_operators']['status'] == 'passed'
   assert report['external_comparison']['status'] == 'pending'
 ####
@@ -301,9 +312,29 @@ def test_curved_optical_lane_is_explicitly_diagnostic_only() -> None:
   assert report['provider_id'] == 'plume.curved-gray-ray-transfer'
   assert report['provider_identity_passed'] is True
   assert report['transfer_contract_passed'] is True
-  assert report['spatial_refinement']['passed'] is False
-  assert report['spatial_refinement']['status'] == 'nonmonotonic-observed-not-promoted'
+  assert report['spatial_refinement']['passed'] is True
+  assert report['spatial_refinement']['status'] == 'analytic-reference-converged'
+  assert report['spatial_refinement']['error_decreases_each_refinement'] is True
+  assert report['spatial_refinement']['final_error_within_tolerance'] is True
   assert report['external_comparison']['status'] == 'pending'
+####
+
+
+def test_main_fails_when_a_diagnostic_lane_check_fails(monkeypatch, capsys) -> None:
+  def fake_run_check(name, _function):
+    status = 'failed' if name == 'curved-optical-transfer-v1' else 'passed'
+    if name == 'focal-plane-array-v1':
+      status = 'boundary-validated-downstream'
+    ####
+    return {'lane_id': name, 'status': status}
+  ####
+
+  monkeypatch.setattr(validate_product_lanes, '_run_check', fake_run_check)
+
+  assert validate_product_lanes.main([]) == 1
+  report = json.loads(capsys.readouterr().out)
+  assert report['local_status'] == 'failed'
+  assert report['lanes']['curved_optical']['status'] == 'failed'
 ####
 
 

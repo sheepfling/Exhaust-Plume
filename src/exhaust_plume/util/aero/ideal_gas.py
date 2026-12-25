@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 r"""
-These functions calculate the total and static properties of a gas assuming isentropic expansion/compression
+Ideal-gas work, specific-property, and thermodynamic relation helpers.
 
 The Total
 - pressure, $ p_0 $ and

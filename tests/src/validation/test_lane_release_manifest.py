@@ -55,8 +55,8 @@ def test_lane_release_manifest_separates_local_release_from_external_acceptance(
     for composition in report['downstream_signature_compositions']
   )
 
-  assert lanes['shock-cell-basic-v1']['local_release_status'] == 'scoped-quick-look-only'
-  assert lanes['shock-cell-basic-v1']['local_release_ready'] is True
+  assert lanes['shock-cell-basic-v1']['local_release_status'] == 'not-released-validation-pending'
+  assert lanes['shock-cell-basic-v1']['local_release_ready'] is False
   assert lanes['shock-cell-basic-v1']['external_validation_status'] == 'pending'
   assert lanes['shock-cell-basic-v1']['claim_ceiling']
   assert lanes['signature-table-mvp-v1']['local_release_status'] == 'scoped-local-release'

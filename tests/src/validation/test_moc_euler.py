@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 from math import tan
+from types import SimpleNamespace
 
 import pytest
 
@@ -233,6 +234,34 @@ def _euler_exact_ambient_fixture(
 ####
 
 
+@pytest.mark.parametrize(
+  ('pressures', 'expected_residual'),
+  (
+    ((1.0, 2.0, 3.0, 4.0), 2.0 / (2.0 + 4.0)),
+    ((0.1, 0.2, 0.3, 0.4), 0.2 / (0.2 + 0.4)),
+  ),
+)
+def test_polygon_euler_residual_matches_pressure_balance_and_winding(
+  pressures: tuple[float, float, float, float],
+  expected_residual: float,
+) -> None:
+  vertices = ((0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0))
+  # At rest the vertical edges balance. The top and bottom pressure averages
+  # differ by 2 (or 0.2). Normalize that y-momentum imbalance by the sum of
+  # the maximum endpoint pressures on those two edges, independent of units.
+  state = SimpleNamespace(gamma=1.4, mach=0.0, theta_rad=0.0)
+  states = (state,) * 4
+
+  residual = _cell_flux_residual(vertices, states, pressures)
+  reversed_residual = _cell_flux_residual(
+    tuple(reversed(vertices)),
+    tuple(reversed(states)),
+    tuple(reversed(pressures)),
+  )
+
+  assert residual == pytest.approx(expected_residual)
+  assert reversed_residual == pytest.approx(expected_residual)
+####
 
 
 def test_uniform_reference_retains_behind_first_ray_physical_field_failure() -> None:

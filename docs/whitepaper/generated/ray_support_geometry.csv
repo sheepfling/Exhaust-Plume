@@ -1,0 +1,7 @@
+geometry_case_id,support_id,support_policy,ray_id,window_t_min_m,window_t_max_m,intersection_tolerance_m,hit,window_truncated,interval_index_1,t_enter_m,t_exit_m,path_length_m,entry_x_m,entry_y_m,exit_x_m,exit_y_m,support_segment_index_1
+exact-cylinder-and-conservative-capsule-ray-windows-v1,straight_cylinder,exact finite cylinder; constant radius,full-center-chord,0.0,6.0,1e-10,True,False,1,1.0,5.0,4.0,0.0,0.0,4.0,0.0,1
+exact-cylinder-and-conservative-capsule-ray-windows-v1,straight_cylinder,exact finite cylinder; constant radius,window-clipped,2.0,4.0,1e-10,True,True,1,2.0,4.0,2.0,1.0,0.5,3.0,0.5,1
+exact-cylinder-and-conservative-capsule-ray-windows-v1,straight_cylinder,exact finite cylinder; constant radius,outside-radius-miss,0.0,6.0,1e-10,False,False,,,,,,,,,
+exact-cylinder-and-conservative-capsule-ray-windows-v1,curved_capsule_union,conservative union of segment-maximum capsules,bend-crossing,0.0,5.0,1e-10,True,False,1,1.782874353201868,3.128236757909244,1.345362404707376,1.082874353201868,0.8,2.428236757909244,0.8,2
+exact-cylinder-and-conservative-capsule-ray-windows-v1,curved_capsule_union,conservative union of segment-maximum capsules,terminal-crossing,0.2,3.4,1e-10,True,False,1,0.9845869178816824,2.3708203932499363,1.386233475368254,2.3,0.6845869178816824,2.3,2.0708203932499365,
+exact-cylinder-and-conservative-capsule-ray-windows-v1,curved_capsule_union,conservative union of segment-maximum capsules,outside-envelope-miss,0.0,5.0,1e-10,False,False,,,,,,,,,

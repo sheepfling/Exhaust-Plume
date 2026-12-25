@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# DOCME
+"""Custom log levels and registration helpers built on Python logging."""
 from __future__ import annotations
 
 import logging

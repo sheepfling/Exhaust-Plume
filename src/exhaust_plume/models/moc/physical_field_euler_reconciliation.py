@@ -70,6 +70,9 @@ class MocPhysicalFieldEulerBoundaryPressureTarget:
   owns the boundary geometry and tangent checks.  Interpolation is allowed
   only between declared stations, and a target that does not cover every
   ambient-face midpoint is rejected before the conservative solve starts.
+  A solver-owned feedback target may explicitly append one finite support
+  interval at a known uniform ambient pressure.  The extension provenance and
+  length are retained, and no geometry or tangent is continued with it.
   """
 
   x_stations_m: tuple[float, ...]
@@ -84,6 +87,9 @@ class MocPhysicalFieldEulerBoundaryPressureTarget:
   composition_base_source_id: str | None = None
   composition_overlay_source_id: str | None = None
   composition_seam_pressure_jump_fraction: float | None = None
+  uniform_ambient_extension_pressure_Pa: float | None = None
+  uniform_ambient_extension_source_id: str | None = None
+  uniform_ambient_extension_length_m: float | None = None
 
   def __post_init__(self) -> None:
     stations = tuple(float(value) for value in self.x_stations_m)
@@ -176,6 +182,56 @@ class MocPhysicalFieldEulerBoundaryPressureTarget:
         )
       ####
     ####
+    extension_pressure = self.uniform_ambient_extension_pressure_Pa
+    extension_source = self.uniform_ambient_extension_source_id
+    extension_length = self.uniform_ambient_extension_length_m
+    extension_values = (
+      extension_pressure is not None,
+      extension_source is not None,
+      extension_length is not None,
+    )
+    if any(extension_values) and not all(extension_values):
+      raise ValueError(
+        'uniform ambient support extension requires pressure, source, and length'
+      )
+    ####
+    if all(extension_values):
+      extension_pressure = float(extension_pressure)
+      extension_length = float(extension_length)
+      extension_source = str(extension_source)
+      if (
+        not isfinite(extension_pressure)
+        or extension_pressure <= 0.0
+        or not extension_source
+        or not isfinite(extension_length)
+        or extension_length <= 0.0
+      ):
+        raise ValueError(
+          'uniform ambient support extension metadata must be finite and positive'
+        )
+      ####
+      last_spacing = stations[-1] - stations[-2]
+      extension_tolerance = max(1.0e-12, 1.0e-8 * extension_length)
+      if abs(last_spacing - extension_length) > extension_tolerance:
+        raise ValueError(
+          'uniform ambient extension length must match its final target interval'
+        )
+      ####
+      pressure_tolerance = 1.0e-8 * max(extension_pressure, 1.0)
+      if abs(pressures[-1] - extension_pressure) > pressure_tolerance:
+        raise ValueError(
+          'uniform ambient extension endpoint must equal its declared pressure'
+        )
+      ####
+      if composition_mode == 'direct' and any(
+        abs(value - extension_pressure) > pressure_tolerance
+        for value in pressures
+      ):
+        raise ValueError(
+          'direct uniform ambient extension requires a uniform base pressure profile'
+        )
+      ####
+    ####
     closure_fingerprint = self.source_closure_fingerprint
     proposal_fingerprint = self.source_proposal_fingerprint
     if (closure_fingerprint is None) != (proposal_fingerprint is None):
@@ -207,6 +263,23 @@ class MocPhysicalFieldEulerBoundaryPressureTarget:
     object.__setattr__(self, 'source_id', source_id)
     object.__setattr__(self, 'model', model)
     object.__setattr__(self, 'composition_mode', composition_mode)
+    if all(extension_values):
+      object.__setattr__(
+        self,
+        'uniform_ambient_extension_pressure_Pa',
+        extension_pressure,
+      )
+      object.__setattr__(
+        self,
+        'uniform_ambient_extension_source_id',
+        extension_source,
+      )
+      object.__setattr__(
+        self,
+        'uniform_ambient_extension_length_m',
+        extension_length,
+      )
+    ####
     if composition_mode == 'explicit-overlay':
       object.__setattr__(self, 'composition_base_source_id', str(base_source_id))
       object.__setattr__(self, 'composition_overlay_source_id', str(overlay_source_id))
@@ -293,6 +366,15 @@ class MocPhysicalFieldEulerBoundaryPressureTarget:
       'composition_overlay_source_id': self.composition_overlay_source_id,
       'composition_seam_pressure_jump_fraction': (
         self.composition_seam_pressure_jump_fraction
+      ),
+      'uniform_ambient_extension_pressure_Pa': (
+        self.uniform_ambient_extension_pressure_Pa
+      ),
+      'uniform_ambient_extension_source_id': (
+        self.uniform_ambient_extension_source_id
+      ),
+      'uniform_ambient_extension_length_m': (
+        self.uniform_ambient_extension_length_m
       ),
       'sample_count': self.sample_count,
       'minimum_pressure_Pa': self.minimum_pressure_Pa,
@@ -568,6 +650,15 @@ def compose_moc_physical_field_euler_boundary_pressure_target(
     composition_base_source_id=base_target.source_id,
     composition_overlay_source_id=overlay_target.source_id,
     composition_seam_pressure_jump_fraction=maximum_seam_jump,
+    uniform_ambient_extension_pressure_Pa=(
+      base_target.uniform_ambient_extension_pressure_Pa
+    ),
+    uniform_ambient_extension_source_id=(
+      base_target.uniform_ambient_extension_source_id
+    ),
+    uniform_ambient_extension_length_m=(
+      base_target.uniform_ambient_extension_length_m
+    ),
   )
 ####
 

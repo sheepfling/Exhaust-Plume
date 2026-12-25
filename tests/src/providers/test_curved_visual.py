@@ -7,6 +7,10 @@ from exhaust_plume.api.v1 import (
   ProviderConfigurationError,
   ProviderClosedError,
   SPECTRAL_RADIANT_INTENSITY_V1,
+  MODEL_LANE_VISUALIZATION_CAPABILITY,
+  MODEL_LANE_VISUALIZATION_V1,
+  ModelLaneVisualizationRequest,
+  SPATIAL_LOCAL_FIELD_CAPABILITY,
   VISUAL_SECTIONED_TUBE_V1,
   VisualSampling,
   VisualSectionedTubeRequest,
@@ -14,6 +18,10 @@ from exhaust_plume.api.v1 import (
 from exhaust_plume.providers import (
   CurvedIntegralVisualDefinition,
   CurvedIntegralVisualProvider,
+)
+from exhaust_plume.products.model_visualization import ModelVisualizationLane, standardize_model_visualization
+from src.providers.model_lane_assertions import (
+  assert_model_lane_matches_bundle,
 )
 
 from src.products.test_model_visualization import _curved_result
@@ -44,14 +52,34 @@ def test_curved_integral_provider_returns_standard_visual_product() -> None:
   )
 
   result = snapshot.evaluate(VISUAL_SECTIONED_TUBE_V1, _request())
+  request = _request()
+  model_lane = snapshot.evaluate(
+    MODEL_LANE_VISUALIZATION_V1,
+    ModelLaneVisualizationRequest(visual_request=request),
+  )
+  raw_bundle = standardize_model_visualization(
+    definition.result,
+    lane=ModelVisualizationLane.CURVED_INTEGRAL,
+    frame_id=definition.frame_id,
+    section_count=request.sampling.maximum_section_count,
+    maximum_axial_extent_m=request.sampling.maximum_axial_extent_m,
+  )
 
   assert provider.descriptor.provider_id == 'plume.visual.curved-integral'
+  assert MODEL_LANE_VISUALIZATION_CAPABILITY in provider.descriptor.supported_capabilities
   assert result.metadata.output_frame_id == 'source-local'
   assert result.metadata.claims.geometry.value == 'engineering_approximate'
   assert result.metadata.claims.radiation.value == 'appearance_only'
   assert result.metadata.claims.time_model.value == 'steady'
   assert result.metadata.provenance.metadata['model_lane'] == 'washed-integral-v1'
   assert len(result.sections) <= 12
+  assert model_lane.metadata.snapshot == snapshot.metadata
+  assert model_lane.sectioned_tube.metadata == result.metadata
+  assert model_lane.lane_id.value == 'washed-integral-v1'
+  assert model_lane.paths
+  assert model_lane.claims.production_claim_allowed is False
+  assert_model_lane_matches_bundle(model_lane, raw_bundle)
+  assert snapshot.supports(SPATIAL_LOCAL_FIELD_CAPABILITY) is False
   assert result.sections[0].center_m != result.sections[-1].center_m
   assert snapshot.supports(SPECTRAL_RADIANT_INTENSITY_V1.capability) is False
 

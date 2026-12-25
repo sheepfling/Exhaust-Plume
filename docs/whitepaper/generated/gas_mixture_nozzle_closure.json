@@ -1,0 +1,249 @@
+{
+  "case_id": "test-derived-frozen-mixture-and-isentropic-nozzle-closure-v1",
+  "frozen_mixture": {
+    "cp_JpkgK": 1003.4,
+    "cv_JpkgK": 717.6868533605345,
+    "density_kg_per_m3": 0.5250020930583269,
+    "enthalpy_inverse_residual_K": 2.091837814077735e-09,
+    "enthalpy_inverse_temperature_K": 1200.0000000020918,
+    "gamma_1": 1.3981028011055618,
+    "mass_fraction_sum_1": 1.0,
+    "mixture_id": "whitepaper-test-n2-o2-70-30",
+    "model_kind": "frozen-mixture",
+    "mole_fraction_sum_1": 1.0,
+    "molecular_weight_kg_per_mol": 0.029100735181237784,
+    "pressure_Pa": 180000.0,
+    "production_claim_allowed": false,
+    "reactions_enabled": false,
+    "specific_enthalpy_Jpkg": 904916.2899999999,
+    "specific_gas_constant_JpkgK": 285.7131466394654,
+    "state_validation": "normalized-composition-and-ideal-gas-identities-verified",
+    "temperature_K": 1200.0
+  },
+  "model_lane_separation": "Frozen-mixture CHEM-0 states are not passed into the calorically-perfect nozzle/MOC equations.",
+  "nozzle": {
+    "area_mach_round_trip_cases": [
+      {
+        "area_ratio_1": 2.0350652623456793,
+        "branch": "subsonic",
+        "mach_1": 0.3,
+        "mach_residual_1": 3.610389764929778e-12,
+        "recovered_mach_1": 0.3000000000036104
+      },
+      {
+        "area_ratio_1": 1.0943726785714283,
+        "branch": "subsonic",
+        "mach_1": 0.7,
+        "mach_residual_1": -1.716227160386552e-11,
+        "recovered_mach_1": 0.6999999999828377
+      },
+      {
+        "area_ratio_1": 1.1761670524691357,
+        "branch": "supersonic",
+        "mach_1": 1.5,
+        "mach_residual_1": 0.0,
+        "recovered_mach_1": 1.5
+      },
+      {
+        "area_ratio_1": 2.636718750000001,
+        "branch": "supersonic",
+        "mach_1": 2.5,
+        "mach_residual_1": 0.0,
+        "recovered_mach_1": 2.5
+      },
+      {
+        "area_ratio_1": 10.718750000000002,
+        "branch": "supersonic",
+        "mach_1": 4.0,
+        "mach_residual_1": -1.7462298274040222e-10,
+        "recovered_mach_1": 3.999999999825377
+      }
+    ],
+    "area_ratios": [
+      2.0,
+      4.0,
+      9.0,
+      25.0
+    ],
+    "branch": "supersonic",
+    "curve_sample_count": 1560,
+    "gamma_values": [
+      1.2,
+      1.4,
+      1.67
+    ],
+    "geometry_case_count": 12,
+    "geometry_cases": [
+      {
+        "area_ratio_1": 2.0,
+        "area_ratio_recovered_1": 1.9999999998934608,
+        "area_residual_1": -1.0653922188907927e-10,
+        "branch": "supersonic",
+        "choked_throat_mass_flow_kgps": 24.20907941734415,
+        "exit_mass_flow_kgps": 24.209079418633774,
+        "gamma_1": 1.2,
+        "mach_1": 2.055095501098549,
+        "relative_mass_flow_residual_1": 5.327027868476559e-11,
+        "source_kind": "derived-isentropic",
+        "static_pressure_fraction_1": 0.12077477807859789,
+        "static_temperature_fraction_1": 0.7030659113323516
+      },
+      {
+        "area_ratio_1": 4.0,
+        "area_ratio_recovered_1": 3.9999999996697237,
+        "area_residual_1": -3.3027625079284917e-10,
+        "branch": "supersonic",
+        "choked_throat_mass_flow_kgps": 24.20907941734415,
+        "exit_mass_flow_kgps": 24.20907941934308,
+        "gamma_1": 1.2,
+        "mach_1": 2.6194467766035814,
+        "relative_mass_flow_residual_1": 8.256946760360189e-11,
+        "source_kind": "derived-isentropic",
+        "static_pressure_fraction_1": 0.04351335200940399,
+        "static_temperature_fraction_1": 0.5930669964438541
+      },
+      {
+        "area_ratio_1": 9.0,
+        "area_ratio_recovered_1": 8.999999998917318,
+        "area_residual_1": -1.082682388187095e-09,
+        "branch": "supersonic",
+        "choked_throat_mass_flow_kgps": 24.20907941734415,
+        "exit_mass_flow_kgps": 24.209079420256483,
+        "gamma_1": 1.2,
+        "mach_1": 3.2046709728019778,
+        "relative_mass_flow_residual_1": 1.2029922473617664e-10,
+        "source_kind": "derived-isentropic",
+        "static_pressure_fraction_1": 0.014417444911387798,
+        "static_temperature_fraction_1": 0.49334195456619717
+      },
+      {
+        "area_ratio_1": 25.0,
+        "area_ratio_recovered_1": 25.000000004916885,
+        "area_residual_1": 4.916884677186317e-09,
+        "branch": "supersonic",
+        "choked_throat_mass_flow_kgps": 24.20907941734415,
+        "exit_mass_flow_kgps": 24.209079412582852,
+        "gamma_1": 1.2,
+        "mach_1": 3.9127685538842343,
+        "relative_mass_flow_residual_1": -1.9667402680854458e-10,
+        "source_kind": "derived-isentropic",
+        "static_pressure_fraction_1": 0.0038042764528294537,
+        "static_temperature_fraction_1": 0.39510453226382797
+      },
+      {
+        "area_ratio_1": 2.0,
+        "area_ratio_recovered_1": 2.00000000001908,
+        "area_residual_1": 1.907984881199809e-11,
+        "branch": "supersonic",
+        "choked_throat_mass_flow_kgps": 25.560403193786378,
+        "exit_mass_flow_kgps": 25.560403193542534,
+        "gamma_1": 1.4,
+        "mach_1": 2.19719812166295,
+        "relative_mass_flow_residual_1": -9.539914304537599e-12,
+        "source_kind": "derived-isentropic",
+        "static_pressure_fraction_1": 0.09393264573126257,
+        "static_temperature_fraction_1": 0.5087670956636143
+      },
+      {
+        "area_ratio_1": 4.0,
+        "area_ratio_recovered_1": 4.000000000263498,
+        "area_residual_1": 2.6349766812927555e-10,
+        "branch": "supersonic",
+        "choked_throat_mass_flow_kgps": 25.560403193786378,
+        "exit_mass_flow_kgps": 25.560403192102605,
+        "gamma_1": 1.4,
+        "mach_1": 2.940179169381736,
+        "relative_mass_flow_residual_1": -6.587427859275816e-11,
+        "source_kind": "derived-isentropic",
+        "static_pressure_fraction_1": 0.029786962579509288,
+        "static_temperature_fraction_1": 0.36644389558052226
+      },
+      {
+        "area_ratio_1": 9.0,
+        "area_ratio_recovered_1": 9.00000000017713,
+        "area_residual_1": 1.7712942224079598e-10,
+        "branch": "supersonic",
+        "choked_throat_mass_flow_kgps": 25.560403193786378,
+        "exit_mass_flow_kgps": 25.560403193283317,
+        "gamma_1": 1.4,
+        "mach_1": 3.806053913256619,
+        "relative_mass_flow_residual_1": -1.96812507373422e-11,
+        "source_kind": "derived-isentropic",
+        "static_pressure_fraction_1": 0.008557796454692075,
+        "static_temperature_fraction_1": 0.2565938672099165
+      },
+      {
+        "area_ratio_1": 25.0,
+        "area_ratio_recovered_1": 25.00000000291039,
+        "area_residual_1": 2.910390151100728e-09,
+        "branch": "supersonic",
+        "choked_throat_mass_flow_kgps": 25.560403193786378,
+        "exit_mass_flow_kgps": 25.56040319081074,
+        "gamma_1": 1.4,
+        "mach_1": 5.000000000145519,
+        "relative_mass_flow_residual_1": -1.1641597622563885e-10,
+        "source_kind": "derived-isentropic",
+        "static_pressure_fraction_1": 0.0018900383814562667,
+        "static_temperature_fraction_1": 0.1666666666585823
+      },
+      {
+        "area_ratio_1": 2.0,
+        "area_ratio_recovered_1": 2.0000000000939826,
+        "area_residual_1": 9.398259948056875e-11,
+        "branch": "supersonic",
+        "choked_throat_mass_flow_kgps": 27.125612412942075,
+        "exit_mass_flow_kgps": 27.125612411667394,
+        "gamma_1": 1.67,
+        "mach_1": 2.4038577392639127,
+        "relative_mass_flow_residual_1": -4.699181253958856e-11,
+        "source_kind": "derived-isentropic",
+        "static_pressure_fraction_1": 0.06826078776898023,
+        "static_temperature_fraction_1": 0.34062170331620567
+      },
+      {
+        "area_ratio_1": 4.0,
+        "area_ratio_recovered_1": 4.000000000087252,
+        "area_residual_1": 8.72519834160812e-11,
+        "branch": "supersonic",
+        "choked_throat_mass_flow_kgps": 27.125612412942075,
+        "exit_mass_flow_kgps": 27.125612412350375,
+        "gamma_1": 1.67,
+        "mach_1": 3.4477314582036342,
+        "relative_mass_flow_residual_1": -2.181336596139796e-11,
+        "source_kind": "derived-isentropic",
+        "static_pressure_fraction_1": 0.01826730371519066,
+        "static_temperature_fraction_1": 0.20071875420272828
+      },
+      {
+        "area_ratio_1": 9.0,
+        "area_ratio_recovered_1": 9.000000000913367,
+        "area_residual_1": 9.133671596828208e-10,
+        "branch": "supersonic",
+        "choked_throat_mass_flow_kgps": 27.125612412942075,
+        "exit_mass_flow_kgps": 27.12561241018922,
+        "gamma_1": 1.67,
+        "mach_1": 4.8511381749704015,
+        "relative_mass_flow_residual_1": -1.0148547724002439e-10,
+        "source_kind": "derived-isentropic",
+        "static_pressure_fraction_1": 0.004321056142545589,
+        "static_temperature_fraction_1": 0.112565248584438
+      },
+      {
+        "area_ratio_1": 25.0,
+        "area_ratio_recovered_1": 24.99999999867392,
+        "area_residual_1": -1.3260788023217174e-09,
+        "branch": "supersonic",
+        "choked_throat_mass_flow_kgps": 27.125612412942075,
+        "exit_mass_flow_kgps": 27.125612414380893,
+        "gamma_1": 1.67,
+        "mach_1": 7.120620295027038,
+        "relative_mass_flow_residual_1": 5.304274954561433e-11,
+        "source_kind": "derived-isentropic",
+        "static_pressure_fraction_1": 0.0007448242317543288,
+        "static_temperature_fraction_1": 0.05560008756754017
+      }
+    ],
+    "max_absolute_area_ratio_residual_1": 4.916884677186317e-09,
+    "max_absolute_relative_mass_flow_residual_1": 1.9667402680854458e-10
+  }
+}

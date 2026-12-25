@@ -26,7 +26,7 @@ optical depths and populations remain caller-owned.
 | Lane | Status | Current role | Allowed primary product | Explicit non-claims |
 | --- | --- | --- | --- | --- |
 | `planar-moc-primitives-v1` | experimental research visual provider | Standalone planar characteristic states and retained field visualization with scalar inversions, compatibility residuals, pressure- and turn-prescribed attached compression, reflected/free-boundary diagnostics, and independent shock-cell geometry/topology measurement operators | `plume.visual.sectioned-tube@1` as an illustrative research surface only; production promotion requires complete closure, refinement, and external validation | No production visual, signature, optical, detector, or FPA claim; no axisymmetric or reacting-flow claim; the elliptic reference is not a supersonic MOC chain cell |
-| `shock-cell-basic-v1` | active | Fast, steady, straight, low-order shock-cell construction | `plume.visual.sectioned-tube@1`; supporting spatial/engineering handoffs; explicit gray signature adapter | No physical/validated signature, ray transfer, detector image, mixing, chemistry, radiation, or curved/washed flow |
+| `shock-cell-basic-v1` | experimental, opt-in, non-mainline | Fast, steady, straight, low-order exploratory shock-cell construction | Renderer-neutral Visualization and explicitly qualified supporting engineering handoffs; a separate caller-owned gray adapter may produce engineering Signature estimates with its own `production_claim_allowed=false` ceiling | No production-validated geometry, physical signature, ray transfer, detector image, mixing, chemistry, radiation, or curved/washed flow |
 | `shock-cell-reduced-order-v1` | experimental | One resolved first cell plus explicitly calibrated, scaled downstream shock-train continuation | `plume.visual.sectioned-tube@1` through `plume.shock-train-reduced-order`; explicit gray signature adapter | No physical/validated downstream spectral signature, resolved downstream MOC claim, detector image, FPA, or unvalidated universal closure |
 | `signature-table-mvp-v1` | active | Independent unresolved spectral lookup | `plume.signature.spectral-radiant-intensity@1` | No solved flow, geometry reconstruction, atmosphere, optics, detector, or focal-plane array |
 | `washed-integral-v1` | active, validation-pending | Curved, rotor-washed, or crossflow integral continuation through the canonical visual provider | `plume.visual.sectioned-tube@1` for engineering visualization only | No automatic physical signature or ray-transfer claim; curved transport and external validation remain open |
@@ -566,11 +566,12 @@ and remains `not_accepted`.
 
 ## Signature boundary
 
-Fast shock-cell geometry can be useful context for a future signature
-approximation, but geometry and display channels are not a spectral source
-model. The current signature product is therefore served by an independent
-table-backed provider and must not be silently populated from shock-cell
-output.
+Fast shock-cell geometry can be useful context for a separately qualified
+Signature engineering estimate, but geometry and display channels are not a
+spectral source model. The current primary Signature workflow is served by an
+independent table-backed provider; it must not be silently populated from
+shock-cell output. Any caller-owned gray adapter remains exploratory and has
+`production_claim_allowed=false`.
 
 If a future approximation combines them, it must be a named adapter/profile
 with explicit emissivity, spectral-law, and integration assumptions. It needs

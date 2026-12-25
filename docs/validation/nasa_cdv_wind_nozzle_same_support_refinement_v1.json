@@ -1,0 +1,237 @@
+{
+  "schema_version": "1.0.0",
+  "report_id": "nasa-cdv-wind-nozzle-same-support-refinement-v1",
+  "evidence_role": "research component code-to-code comparison",
+  "case_id": "nasa-cdv-wind-cp16-fine-v1",
+  "source": {
+    "study_url": "https://www.grc.nasa.gov/WWW/wind/valid/cdv/cdv01/cdv01.html",
+    "solution_url": "https://www.grc.nasa.gov/WWW/wind/valid/cdv/cdv01/run.Cp16.cfl",
+    "solution_sha256": "693a7839d77710d84d21c16380f94d32d704a95a5f16c80c8d421045dd244919",
+    "fixture_path": "tests/fixtures/validity/nasa_cdv_wind_cp16_fine_v1.npz",
+    "fixture_sha256": "4a5c6d547b2927d10949418961b03436343e33d325221d1ea4cd84c7acc6c108",
+    "grid_dimensions_i_j": [
+      201,
+      121
+    ],
+    "claim_scope": "nozzle component comparison only; not experimental validation or plume/product acceptance"
+  },
+  "method": {
+    "script": "scripts/compare_axisymmetric_nozzle_wind_cells.py",
+    "reproduction_command": "PYTHONPATH=src python3 scripts/compare_axisymmetric_nozzle_wind_cells.py --axial-cells NX --radial-cells NR",
+    "state_location": "NASA node-centered conservative states interpolated in mapped (x, r/R_wall) coordinates, then integrated onto the local solver's annular frustum control volumes",
+    "quadrature": "Piecewise splits at source axial and mapped-radial nodes; two-point Gauss quadrature in axial and mapped-radial coordinates",
+    "geometry": "Exact local solver cell volumes for its linearly varying frustum faces; remap volume independently checked against solver volumes",
+    "reported_norm": "volume-weighted relative L2, sqrt(sum(V*(model-reference)^2)/sum(V*reference^2))",
+    "swirl_projection": "The local four-equation solver has no swirl state; NASA azimuthal momentum kinetic energy is removed before projection. Maximum removed swirl momentum fraction is 1.9143982409554453e-11.",
+    "solver_parameters": {
+      "cfl_number": 0.4,
+      "max_iterations": 20000,
+      "normalized_field_tolerance": 1e-05,
+      "global_balance_tolerance": 1e-05,
+      "gamma": 1.4,
+      "total_pressure_psi": 1.0,
+      "total_temperature_rankine": 100.0
+    }
+  },
+  "runs": [
+    {
+      "mesh_axial_radial": [
+        8,
+        4
+      ],
+      "solver_status": "converged-local-nozzle-euler",
+      "solver_iteration_count": 1724,
+      "normalized_field_residual": 3.95844199080112e-07,
+      "global_balance_relative_residual": 9.998254620253548e-06,
+      "maximum_relative_entropy_parameter_deviation": 0.029637553857574637,
+      "cell_volume_relative_max_difference": 6.325200494744283e-16,
+      "conservative_state_metrics": {
+        "density_kg_m3": {
+          "volume_weighted_relative_l2": 0.15965183899324403,
+          "volume_weighted_rmse": 0.026927289409669444,
+          "maximum_absolute_error": 0.06199733127896351
+        },
+        "axial_momentum_kg_m2_s": {
+          "volume_weighted_relative_l2": 0.05933328014832996,
+          "volume_weighted_rmse": 1.7933690257816912,
+          "maximum_absolute_error": 2.8022917072288642
+        },
+        "radial_momentum_kg_m2_s": {
+          "volume_weighted_relative_l2": 0.11629079943402448,
+          "volume_weighted_rmse": 0.06975689744097877,
+          "maximum_absolute_error": 0.1433372172797085
+        },
+        "total_energy_density_j_m3": {
+          "volume_weighted_relative_l2": 0.12713697841694982,
+          "volume_weighted_rmse": 953.4645737296278,
+          "maximum_absolute_error": 2190.58953370378
+        }
+      },
+      "derived_cell_state_metrics": {
+        "static_pressure_Pa": {
+          "volume_weighted_relative_l2": 0.2224072140485052,
+          "volume_weighted_rmse": 428.42221079244405,
+          "maximum_absolute_error": 1046.4960329979722
+        },
+        "mach": {
+          "volume_weighted_relative_l2": 0.09215536314440026,
+          "volume_weighted_rmse": 0.14694336478332945,
+          "maximum_absolute_error": 0.3194707995648052
+        }
+      },
+      "wall_frustum_relative_max_difference_from_nasa_geometry": 0.002327932849411517
+    },
+    {
+      "mesh_axial_radial": [
+        16,
+        8
+      ],
+      "solver_status": "converged-local-nozzle-euler",
+      "solver_iteration_count": 3113,
+      "normalized_field_residual": 2.3574749742268914e-07,
+      "global_balance_relative_residual": 9.974158858740713e-06,
+      "maximum_relative_entropy_parameter_deviation": 0.020307701287235243,
+      "cell_volume_relative_max_difference": 1.1184338014603963e-15,
+      "conservative_state_metrics": {
+        "density_kg_m3": {
+          "volume_weighted_relative_l2": 0.11243688472121677,
+          "volume_weighted_rmse": 0.018966126315537277,
+          "maximum_absolute_error": 0.049856678348852934
+        },
+        "axial_momentum_kg_m2_s": {
+          "volume_weighted_relative_l2": 0.035656352795390193,
+          "volume_weighted_rmse": 1.0776200023334097,
+          "maximum_absolute_error": 1.7189314107676168
+        },
+        "radial_momentum_kg_m2_s": {
+          "volume_weighted_relative_l2": 0.06768841844012252,
+          "volume_weighted_rmse": 0.04095427924235236,
+          "maximum_absolute_error": 0.08594398608064724
+        },
+        "total_energy_density_j_m3": {
+          "volume_weighted_relative_l2": 0.08913975593429338,
+          "volume_weighted_rmse": 668.5353249249815,
+          "maximum_absolute_error": 1776.8488825719796
+        }
+      },
+      "derived_cell_state_metrics": {
+        "static_pressure_Pa": {
+          "volume_weighted_relative_l2": 0.1610021224417933,
+          "volume_weighted_rmse": 310.23937739183947,
+          "maximum_absolute_error": 871.7614695962575
+        },
+        "mach": {
+          "volume_weighted_relative_l2": 0.06363903526648877,
+          "volume_weighted_rmse": 0.10156935251568165,
+          "maximum_absolute_error": 0.2468660057540859
+        }
+      },
+      "wall_frustum_relative_max_difference_from_nasa_geometry": 0.000594908062726136
+    },
+    {
+      "mesh_axial_radial": [
+        32,
+        16
+      ],
+      "solver_status": "converged-local-nozzle-euler",
+      "solver_iteration_count": 5948,
+      "normalized_field_residual": 1.2516383255168536e-07,
+      "global_balance_relative_residual": 9.981657448735725e-06,
+      "maximum_relative_entropy_parameter_deviation": 0.012767066052219533,
+      "cell_volume_relative_max_difference": 2.0497061498494094e-15,
+      "conservative_state_metrics": {
+        "density_kg_m3": {
+          "volume_weighted_relative_l2": 0.07520992423176433,
+          "volume_weighted_rmse": 0.012686961757416924,
+          "maximum_absolute_error": 0.038474565460701715
+        },
+        "axial_momentum_kg_m2_s": {
+          "volume_weighted_relative_l2": 0.020261567770595852,
+          "volume_weighted_rmse": 0.6123378706941941,
+          "maximum_absolute_error": 1.0203332724507845
+        },
+        "radial_momentum_kg_m2_s": {
+          "volume_weighted_relative_l2": 0.03766340307657775,
+          "volume_weighted_rmse": 0.022837346376986156,
+          "maximum_absolute_error": 0.04882630668493987
+        },
+        "total_energy_density_j_m3": {
+          "volume_weighted_relative_l2": 0.05975730792591709,
+          "volume_weighted_rmse": 448.17627846434016,
+          "maximum_absolute_error": 1386.5416724514544
+        }
+      },
+      "derived_cell_state_metrics": {
+        "static_pressure_Pa": {
+          "volume_weighted_relative_l2": 0.11038376938578676,
+          "volume_weighted_rmse": 212.71876813458186,
+          "maximum_absolute_error": 687.7090247936262
+        },
+        "mach": {
+          "volume_weighted_relative_l2": 0.04145871859598471,
+          "volume_weighted_rmse": 0.06618468334954443,
+          "maximum_absolute_error": 0.18378295821006674
+        }
+      },
+      "wall_frustum_relative_max_difference_from_nasa_geometry": 0.00014099071289503732
+    },
+    {
+      "mesh_axial_radial": [
+        64,
+        32
+      ],
+      "solver_status": "converged-local-nozzle-euler",
+      "solver_iteration_count": 11677,
+      "normalized_field_residual": 6.314451619547286e-08,
+      "global_balance_relative_residual": 9.998642002152525e-06,
+      "maximum_relative_entropy_parameter_deviation": 0.00748657453715928,
+      "cell_volume_relative_max_difference": 5.2636484996323306e-15,
+      "conservative_state_metrics": {
+        "density_kg_m3": {
+          "volume_weighted_relative_l2": 0.048708317695815066,
+          "volume_weighted_rmse": 0.008216541057577322,
+          "maximum_absolute_error": 0.02945424270970537
+        },
+        "axial_momentum_kg_m2_s": {
+          "volume_weighted_relative_l2": 0.011119536342661974,
+          "volume_weighted_rmse": 0.336048658702009,
+          "maximum_absolute_error": 0.5862204713622461
+        },
+        "radial_momentum_kg_m2_s": {
+          "volume_weighted_relative_l2": 0.021019098914986937,
+          "volume_weighted_rmse": 0.012752153522078605,
+          "maximum_absolute_error": 0.033435578844327574
+        },
+        "total_energy_density_j_m3": {
+          "volume_weighted_relative_l2": 0.03886541645320394,
+          "volume_weighted_rmse": 291.48929583942123,
+          "maximum_absolute_error": 1070.6992803698085
+        }
+      },
+      "derived_cell_state_metrics": {
+        "static_pressure_Pa": {
+          "volume_weighted_relative_l2": 0.07292658798649872,
+          "volume_weighted_rmse": 140.53862747432873,
+          "maximum_absolute_error": 533.6019341970873
+        },
+        "mach": {
+          "volume_weighted_relative_l2": 0.02609153944338584,
+          "volume_weighted_rmse": 0.041654979625271885,
+          "maximum_absolute_error": 0.13668966862101817
+        }
+      },
+      "maximum_swirl_momentum_fraction_removed": 1.9143982409554453e-11,
+      "wall_frustum_relative_max_difference_from_nasa_geometry": 4.526108972822729e-05
+    }
+  ],
+  "interpretation": {
+    "observed_trend": "All six reported volume-weighted relative L2 errors decrease monotonically across the 8x4, 16x8, 32x16, and 64x32 meshes.",
+    "acceptance": "No acceptance tolerance or asymptotic rate is established by this four-mesh screening ladder. The 64x32 pressure and Mach relative L2 errors remain 7.29% and 2.61%; the global-balance residual is 9.9986e-6 against the configured 1e-5 limit.",
+    "production_claim_allowed": false,
+    "global_coupling_verified": false,
+    "plume_validation": false,
+    "signature_validation": false,
+    "fpa_validation": false,
+    "next_required_evidence": "Independently assess positivity, entropy, wall behavior, source/output closure, and joint mesh/domain refinement at unchanged thresholds; then compare additional supported cases before coupling the nozzle exit to the global plume solve."
+  }
+}

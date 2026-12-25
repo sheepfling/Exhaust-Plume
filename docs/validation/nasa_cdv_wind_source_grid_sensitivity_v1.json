@@ -1,0 +1,122 @@
+{
+  "schema_version": "1.0.0",
+  "report_id": "nasa-cdv-wind-source-grid-sensitivity-v1",
+  "evidence_role": "fixed-local-mesh source-grid sensitivity; research component comparison",
+  "case_family": "NASA CDV supersonic isentropic flow, exit static pressure / plenum total pressure = 0.16",
+  "external_study_url": "https://www.grc.nasa.gov/WWW/wind/valid/cdv/cdv01/cdv01.html",
+  "geometry_and_flow_scope_url": "https://www.grc.nasa.gov/WWW/wind/valid/cdv/cdv.html",
+  "local_solver": {
+    "mesh_axial_radial": [
+      16,
+      8
+    ],
+    "status": "converged-local-nozzle-euler",
+    "iteration_count": 3113,
+    "normalized_field_residual": 2.3574749742268914e-7,
+    "global_balance_relative_residual": 9.974158858740713e-6,
+    "maximum_relative_entropy_parameter_deviation": 0.020307701287235243,
+    "cfl_number": 0.4,
+    "normalized_field_tolerance": 1e-5,
+    "global_balance_tolerance": 1e-5
+  },
+  "comparison_method": {
+    "script": "scripts/compare_axisymmetric_nozzle_wind_cells.py",
+    "support": "NASA node-centered conservative states are interpolated in mapped (x, r/R_wall) coordinates and integrated onto identical local solver frusta.",
+    "norm": "volume-weighted relative L2",
+    "same_local_solver_result_reused": false,
+    "note": "Each run repeats the deterministic 16x8 local solve with identical request parameters; the outputs report matching solver iteration/residual values."
+  },
+  "source_grid_runs": [
+    {
+      "grid": "A coarse",
+      "grid_dimensions_i_j": [
+        51,
+        31
+      ],
+      "solution_url": "https://www.grc.nasa.gov/WWW/wind/valid/cdv/cdv01/run.Ap16.cfl",
+      "solution_sha256": "4390a63f67f499ef839a1836b8a7b3cc3d34623563a18c0db44d06979a4c2e15",
+      "grid_sha256": "e166d34cfc651d693b66b86f8cb3e8c142ac916f4817213fede9774d926e06fb",
+      "fixture_sha256": "872c02ebee936b50b934ef065e9dbbd6225512c830cbe53cd996f18be2b474fd",
+      "wind_centerline_vs_analytic_relative_l2": {
+        "pressure": 0.011990929373643483,
+        "mach": 0.0073274541649178265
+      },
+      "remap_cell_volume_relative_max_difference": 1.1184338014603963e-15,
+      "wall_frustum_relative_max_difference": 0.0005473581387817491,
+      "local_solver_vs_wind_volume_weighted_relative_l2": {
+        "density": 0.1150833178574118,
+        "axial_momentum": 0.03676471740402701,
+        "radial_momentum": 0.06608166638422075,
+        "total_energy": 0.09159175800993094,
+        "pressure": 0.16495763053927104,
+        "mach": 0.06495642133002084
+      }
+    },
+    {
+      "grid": "B medium",
+      "grid_dimensions_i_j": [
+        101,
+        61
+      ],
+      "solution_url": "https://www.grc.nasa.gov/WWW/wind/valid/cdv/cdv01/run.Bp16.cfl",
+      "solution_sha256": "f5d5a60ee6648edae537269e4b92f75a6849389eab9693909dc2fb5f84db9a86",
+      "grid_sha256": "d7c51d7183eb38400ab630eb4f8d83dc712ab1eb68e005b9700571b1449c52c8",
+      "fixture_sha256": "f956438f01e9f69603ce207c631fcccedbde05796123ae707b3b5e765b1c20a1",
+      "wind_centerline_vs_analytic_relative_l2": {
+        "pressure": 0.011048401702038248,
+        "mach": 0.005390428584698992
+      },
+      "remap_cell_volume_relative_max_difference": 1.1184338014603963e-15,
+      "wall_frustum_relative_max_difference": 0.0005473581387817491,
+      "local_solver_vs_wind_volume_weighted_relative_l2": {
+        "density": 0.11304033760617303,
+        "axial_momentum": 0.035884098323156234,
+        "radial_momentum": 0.06758152913518368,
+        "total_energy": 0.08969366618730969,
+        "pressure": 0.1619126876825827,
+        "mach": 0.0639311429187577
+      }
+    },
+    {
+      "grid": "C fine",
+      "grid_dimensions_i_j": [
+        201,
+        121
+      ],
+      "solution_url": "https://www.grc.nasa.gov/WWW/wind/valid/cdv/cdv01/run.Cp16.cfl",
+      "solution_sha256": "693a7839d77710d84d21c16380f94d32d704a95a5f16c80c8d421045dd244919",
+      "grid_sha256": "1adfd0027944f632d1445d063c1019a721e8c71ac9a461b53abaa1e0754a9548",
+      "fixture_sha256": "4a5c6d547b2927d10949418961b03436343e33d325221d1ea4cd84c7acc6c108",
+      "wind_centerline_vs_analytic_relative_l2": {
+        "pressure": 0.010822376997147647,
+        "mach": 0.004830957689599153
+      },
+      "remap_cell_volume_relative_max_difference": 1.1184338014603963e-15,
+      "wall_frustum_relative_max_difference": 0.0005473581387817491,
+      "local_solver_vs_wind_volume_weighted_relative_l2": {
+        "density": 0.11243688472121677,
+        "axial_momentum": 0.035656352795390193,
+        "radial_momentum": 0.06768841844012252,
+        "total_energy": 0.08913975593429338,
+        "pressure": 0.1610021224417933,
+        "mach": 0.06363903526648877
+      }
+    }
+  ],
+  "scope_and_decisions": {
+    "observed_source_grid_trend": "NASA WIND centerline pressure/Mach differences from the analytic profile and local-solver pressure/Mach differences decrease from A to B to C. The radial-momentum relative L2 is not monotonic.",
+    "not_a_new_flow_regime": true,
+    "not_an_experimental_validation": true,
+    "not_a_formal_gci_or_asymptotic_convergence_result": true,
+    "production_claim_allowed": false,
+    "global_coupling_verified": false,
+    "plume_validation": false,
+    "signature_validation": false,
+    "fpa_validation": false,
+    "excluded_regimes": {
+      "0.89": "subsonic isentropic; the current solver starts from a sonic throat and requires a supersonic exit",
+      "0.75": "internal normal shock with subsonic outflow; the current solver has no back-pressure/shock-location boundary contract"
+    },
+    "next_required_work": "Continue nozzle source/output, wall, entropy, and joint mesh/domain assessment. Treat NASA's 0.89 and 0.75 cases as requiring a separately scoped subsonic/back-pressure-capable model before comparison."
+  }
+}

@@ -1,0 +1,88 @@
+{
+  "schema": "plume.visualization.fpa-gallery@1",
+  "view_spec": {
+    "color_map": "magma",
+    "display_layer": "expected_electrons",
+    "invalid_sample_policy": "GAP",
+    "selection": {
+      "column_index": null,
+      "row_index": null,
+      "wavelength_index": null
+    },
+    "source": {
+      "capability_id": "plume.optical.spectral-ray-transfer@1",
+      "content_sha256": "e57f7b367609dd7a019cbb2e426cfd3e304f436325b247e475aeb795f168e015",
+      "frame_id": "source-local",
+      "operator_chain": [
+        "op.sensor.fpa-pixel-detector"
+      ],
+      "provider_id": "plume.gray-ray-transfer",
+      "schema_version": "1.0.0",
+      "session_id": "0c4c8c1e5c2a6f7f894b1962",
+      "snapshot_id": "bf520d1a96ef3dbfccba1ff8",
+      "source_applicability": {
+        "reasons": [],
+        "status": "inside",
+        "supported": true
+      },
+      "source_fidelity": {
+        "consistency": "independent",
+        "derivation": "native",
+        "geometry": "not_applicable",
+        "radiation": "gray_approximate",
+        "time_model": "steady"
+      },
+      "source_kind": "ray-transfer",
+      "source_provenance": {
+        "direction_convention": "ray origin toward scene; segments composed near-to-far",
+        "model_lineage_id": "c9cb6617eaac2c7a7cebfb8cda6e4a722825b36b82bc2c09f781229f2dc4882b",
+        "optical_property_mode": "homogeneous",
+        "optical_property_section_count": "1",
+        "provider_id": "plume.gray-ray-transfer",
+        "provider_version": "1.0.0",
+        "source_function_convention": "L_out = L_in*T + S*(1-T)",
+        "support_geometry": "exact finite straight circular cylinder",
+        "wavelength_interpolation": "linear within definition domain"
+      },
+      "source_status": "inside"
+    },
+    "spec_schema": "plume.visualization.fpa-spec@1",
+    "view_kind": "fpa.overview",
+    "wavelength_display_unit": "um",
+    "x_scale": "LINEAR",
+    "y_scale": "LINEAR"
+  },
+  "view_spec_digest_sha256": "b6f130036f5866a61a7eb5242cd2163a05d5bdcfd7d742f7d71dcbbbfc96f8db",
+  "view_specs": [
+    {
+      "digest_sha256": "40fb0412d0a637826b079da3c8438ceb34e43892ed68d9a8df475a8a5295de45",
+      "display_layer": "expected_electrons",
+      "view_kind": "fpa.expected-electrons"
+    },
+    {
+      "digest_sha256": "781b5e97b852b505fdd548ae93d3d1cf3e0a415946783552ce6988634714a91a",
+      "display_layer": "dark_electrons",
+      "view_kind": "fpa.dark-electrons"
+    },
+    {
+      "digest_sha256": "d1d92da653b8739d98b994e3e3cfaf248d26b463163c22bb5538beadb594bc79",
+      "display_layer": "noise_variance_e2",
+      "view_kind": "fpa.noise-variance"
+    },
+    {
+      "digest_sha256": "e57d6a2d129fb54cf88c7f4f9e25e64b0e69d2160ca2b441b36472575958c8d3",
+      "display_layer": "digitized_counts",
+      "view_kind": "fpa.digitized-counts"
+    },
+    {
+      "digest_sha256": "40b0580753de9804870a4adfbb2fb59594274ac6110f336fff6193915f74e9a3",
+      "display_layer": "validity_mask",
+      "view_kind": "fpa.validity"
+    },
+    {
+      "digest_sha256": "b64f390a541360de4f0c287ff404b204e082171b099d71f9190b7a0b73ee6ec5",
+      "display_layer": "detector_response",
+      "view_kind": "fpa.detector-response"
+    }
+  ]
+}

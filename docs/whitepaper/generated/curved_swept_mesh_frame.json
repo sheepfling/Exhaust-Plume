@@ -1,0 +1,22 @@
+{
+  "cap_ends": false,
+  "case_id": "test-derived-curved-plume-swept-mesh-frame-v1",
+  "continuous_surface_topology_verified": false,
+  "face_indices_valid": true,
+  "fluid_field_validated": false,
+  "maximum_absolute_ring_radius_error_m": 5.551115123125783e-17,
+  "maximum_absolute_ring_tangent_projection_m": 2.1872536545741476e-16,
+  "maximum_frame_orthogonality_residual_1": 6.386242243265039e-18,
+  "maximum_frame_unit_length_residual_1": 0.0,
+  "minimum_triangle_area_m2": 0.0032479035337418644,
+  "radiometric_claim": false,
+  "ring_vertex_count": 12,
+  "sampled_mesh_geometry_checks_pass": true,
+  "solver_function_evaluations": 914,
+  "solver_termination": "DOMAIN_LIMIT",
+  "solver_termination_code": 1,
+  "station_count": 31,
+  "triangle_count": 720,
+  "verification_test": "test_generate_curved_plume_mesh_uses_station_centerline_radius_and_tangent",
+  "vertex_count": 372
+}

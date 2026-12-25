@@ -10,10 +10,11 @@ shock solve, so ``global_coupling_verified`` remains false by construction.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from enum import Enum
 from math import atan2, cos, hypot, isfinite, sin, sqrt
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from exhaust_plume.models.moc.chain import (
   MocChainTerminationDecision,
@@ -24,7 +25,11 @@ from exhaust_plume.models.moc.coupled_euler_free_boundary import (
   MocReflectedDomainCoupledEulerFreeBoundaryResult,
   MocReflectedDomainCoupledEulerFreeBoundaryStatus,
   MocReflectedDomainCoupledEulerFreeBoundaryUpdateMode,
+  MocReflectedDomainCoupledEulerFreeBoundaryFluxMode,
+  MocReflectedDomainCoupledEulerCenterlineFluxMode,
   MocReflectedDomainCoupledEulerInletBoundaryMode,
+  MocReflectedDomainCoupledEulerOutletBoundaryMode,
+  MocCoupledEulerContinuationInitialStateSeed,
   build_reflected_domain_coupled_euler_free_boundary_request,
   solve_reflected_domain_coupled_euler_free_boundary,
 )
@@ -58,6 +63,15 @@ from exhaust_plume.models.moc.transonic_interface import (
   build_moc_transonic_shock_interface_profile_from_field_placement,
 )
 
+if TYPE_CHECKING:
+  from exhaust_plume.validation.moc_coupled_euler_pressure_outlet_face_audit import (
+    MocCoupledEulerCharacteristicOutletFaceAudit,
+  )
+  from exhaust_plume.validation.moc_global_transonic_expansion_euler_inlet import (
+    MocGlobalTransonicExpansionEulerInletResult,
+  )
+####
+
 __all__ = (
   'MocReflectedDomainGlobalCoupledDownstreamStatus',
   'MocReflectedDomainGlobalCoupledDownstreamBoundaryTraceStatus',
@@ -68,9 +82,14 @@ __all__ = (
   'MocReflectedDomainGlobalCoupledDownstreamBoundaryGeometryProfile',
   'MocReflectedDomainGlobalCoupledDownstreamBoundaryResponseStatus',
   'MocReflectedDomainGlobalCoupledDownstreamBoundaryResponse',
+  'GLOBAL_COUPLED_DOWNSTREAM_FLOW_TANGENT_RESPONSE_MODEL',
   'GLOBAL_COUPLED_DOWNSTREAM_STATE_RESIDUAL_CHANNELS',
+  'GLOBAL_COUPLED_DOWNSTREAM_PHYSICAL_STATE_RESIDUAL_CHANNELS',
   'MocReflectedDomainGlobalCoupledDownstreamUpstreamFeedbackStatus',
   'MocReflectedDomainGlobalCoupledDownstreamUpstreamFeedbackProposal',
+  'GLOBAL_COUPLED_DOWNSTREAM_UPSTREAM_FEEDBACK_CONSUMER_MODEL',
+  'MocReflectedDomainGlobalCoupledDownstreamUpstreamFeedbackConsumerStatus',
+  'MocReflectedDomainGlobalCoupledDownstreamUpstreamFeedbackConsumerResult',
   'build_reflected_domain_global_coupled_downstream_boundary_pressure_profile',
   'build_reflected_domain_global_coupled_downstream_boundary_geometry_profile',
   'build_reflected_domain_global_coupled_downstream_boundary_profiles_from_pressure_target',
@@ -82,6 +101,7 @@ __all__ = (
   'build_reflected_domain_global_coupled_downstream_boundary_trace',
   'measure_reflected_domain_global_coupled_downstream_boundary_response',
   'MocReflectedDomainGlobalCoupledDownstreamResult',
+  'consume_reflected_domain_global_coupled_downstream_upstream_feedback_proposal',
   'build_reflected_domain_global_solver_owned_transonic_interface_placement',
   'build_reflected_domain_global_solver_owned_physical_field_handoff',
   'solve_reflected_domain_global_coupled_downstream',
@@ -94,11 +114,40 @@ GLOBAL_COUPLED_DOWNSTREAM_MODEL = (
 GLOBAL_COUPLED_DOWNSTREAM_BOUNDARY_RESPONSE_MODEL = (
   'research-global-coupled-downstream-boundary-response-v1'
 )
+GLOBAL_COUPLED_DOWNSTREAM_FLOW_TANGENT_RESPONSE_MODEL = (
+  'research-global-coupled-downstream-flow-tangent-response-v1'
+)
 GLOBAL_COUPLED_DOWNSTREAM_BOUNDARY_PRESSURE_PROFILE_MODEL = (
   'research-global-coupled-downstream-boundary-pressure-profile-v1'
 )
 GLOBAL_COUPLED_DOWNSTREAM_UPSTREAM_FEEDBACK_PROPOSAL_MODEL = (
   'research-global-coupled-downstream-upstream-feedback-proposal-v1'
+)
+
+
+def _select_default_inlet_boundary_mode(
+  mach_values: tuple[float, ...],
+) -> MocReflectedDomainCoupledEulerInletBoundaryMode:
+  """Choose a single inlet law only when the complete trace has one regime."""
+
+  values = tuple(float(value) for value in mach_values)
+  if not values or any(not isfinite(value) or value < 0.0 for value in values):
+    raise ValueError('automatic inlet selection requires finite nonnegative Mach values')
+  ####
+  if all(value < 1.0 for value in values):
+    return MocReflectedDomainCoupledEulerInletBoundaryMode.SUBSONIC_CHARACTERISTIC
+  ####
+  if all(value > 1.0 for value in values):
+    return MocReflectedDomainCoupledEulerInletBoundaryMode.FULL_STATE_RUSANOV
+  ####
+  raise ValueError(
+    'automatic inlet selection requires a strictly subsonic or strictly '
+    'supersonic trace; mixed or sonic traces need a dedicated characteristic '
+    'boundary map'
+  )
+####
+GLOBAL_COUPLED_DOWNSTREAM_UPSTREAM_FEEDBACK_CONSUMER_MODEL = (
+  'research-global-coupled-downstream-upstream-feedback-consumer-v1'
 )
 GLOBAL_COUPLED_DOWNSTREAM_BOUNDARY_TRACE_MODEL = (
   'research-global-coupled-euler-free-boundary-trace-v1'
@@ -112,6 +161,18 @@ GLOBAL_COUPLED_DOWNSTREAM_STATE_RESIDUAL_CHANNELS = (
   'free_boundary_pressure',
   'free_boundary_normal_velocity',
   'centerline_normal_velocity',
+  'free_boundary_shape',
+  'entropy_transport',
+)
+GLOBAL_COUPLED_DOWNSTREAM_PHYSICAL_STATE_RESIDUAL_CHANNELS = (
+  'conservative_mass',
+  'conservative_streamwise_momentum',
+  'conservative_transverse_momentum',
+  'conservative_energy',
+  'conservative_euler',
+  'free_boundary_pressure',
+  'free_boundary_normal_velocity',
+  'centerline_boundary_equation',
   'free_boundary_shape',
   'entropy_transport',
 )
@@ -163,6 +224,27 @@ class MocReflectedDomainGlobalCoupledDownstreamUpstreamFeedbackStatus(
   INVALID_INPUT = 'invalid_input'
   COVERAGE_FAILURE = 'upstream-feedback-coverage-failure'
   RESPONSE_FAILURE = 'upstream-feedback-response-failure'
+####
+
+
+class MocReflectedDomainGlobalCoupledDownstreamUpstreamFeedbackConsumerStatus(
+  str, Enum
+):
+  """Outcome of consuming one upstream proposal in the coupled solver.
+
+  Consumption here means that the downstream research solver received exact
+  pressure and geometry profiles derived from the proposal.  It does not mean
+  that the upstream global equations were re-solved or that the boundary
+  became canonical.
+  """
+
+  CONSUMED_BY_COUPLED_DOWNSTREAM = (
+    'consumed-by-global-coupled-downstream-research-solver'
+  )
+  INVALID_INPUT = 'invalid_input'
+  PROPOSAL_NOT_READY = 'upstream-feedback-proposal-not-ready'
+  PROFILE_FAILURE = 'upstream-feedback-profile-failure'
+  SOLVER_FAILURE = 'upstream-feedback-coupled-downstream-solver-failure'
 ####
 
 
@@ -941,6 +1023,86 @@ def _interpolate_downstream_boundary(
 ####
 
 
+def _reconstruct_coupled_boundary_flow_tangents(
+  coupled_field: MocReflectedDomainCoupledEulerFreeBoundaryResult,
+) -> tuple[float, ...] | None:
+  """Reconstruct solver-owned flow angles on retained boundary nodes.
+
+  The coupled field stores conservative states at cell centers.  The
+  boundary response needs a physical state tangent, not the tangent of the
+  free-boundary polyline.  Reconstruct the top-row state at the two endpoint
+  nodes and the conservative average at interior nodes, matching the
+  downstream trace contract.  This helper intentionally returns no channel
+  when the rectangular state/node frame is incomplete.
+  """
+
+  request = coupled_field.request
+  if request is None:
+    return None
+  ####
+  try:
+    axial_count = int(request.axial_cell_count)
+    transverse_count = int(request.transverse_cell_count)
+  except (TypeError, ValueError):
+    return None
+  ####
+  points = tuple(coupled_field.free_boundary_points_m)
+  states = tuple(coupled_field.conservative_states_by_cell)
+  if (
+    axial_count < 1
+    or transverse_count < 1
+    or len(points) != axial_count + 1
+    or len(states) != axial_count * transverse_count
+  ):
+    return None
+  ####
+  top_states = tuple(
+    states[column * transverse_count + transverse_count - 1]
+    for column in range(axial_count)
+  )
+
+  def averaged_state(
+    left: tuple[float, ...],
+    right: tuple[float, ...],
+  ) -> tuple[float, ...]:
+    return tuple(
+      0.5 * (float(first) + float(second))
+      for first, second in zip(left, right, strict=True)
+    )
+  ####
+
+  node_states = tuple(
+    top_states[0]
+    if node_index == 0
+    else top_states[-1]
+    if node_index == axial_count
+    else averaged_state(top_states[node_index - 1], top_states[node_index])
+    for node_index in range(axial_count + 1)
+  )
+  flow_tangents: list[float] = []
+  for conservative_state in node_states:
+    if len(conservative_state) != 4:
+      return None
+    ####
+    density = float(conservative_state[0])
+    if not isfinite(density) or density <= 0.0:
+      return None
+    ####
+    velocity_u = float(conservative_state[1]) / density
+    velocity_v = float(conservative_state[2]) / density
+    if not isfinite(velocity_u) or not isfinite(velocity_v):
+      return None
+    ####
+    flow_angle = atan2(velocity_v, velocity_u)
+    if not isfinite(flow_angle):
+      return None
+    ####
+    flow_tangents.append(flow_angle)
+  ####
+  return tuple(flow_tangents)
+####
+
+
 def build_reflected_domain_global_coupled_downstream_boundary_pressure_profile(
   closure: MocReflectedDomainGlobalPhysicalClosureResult,
   x_stations_m: tuple[float, ...],
@@ -1310,6 +1472,11 @@ class MocReflectedDomainGlobalCoupledDownstreamBoundaryResponse:
   normal_velocity_residuals_m_s: tuple[float, ...] = ()
   coordinate_offsets_m: tuple[float, ...] = ()
   tangent_offsets_rad: tuple[float, ...] = ()
+  # ``tangent_offsets_rad`` is the retained free-boundary chord diagnostic.
+  # Feedback targets use this separate solver-owned state-angle channel so a
+  # geometric polyline tangent is never silently treated as a flow tangent.
+  coupled_flow_tangent_rad: tuple[float, ...] = ()
+  flow_tangent_offsets_rad: tuple[float, ...] = ()
   pressure_offsets_Pa: tuple[float, ...] = ()
   normal_velocity_values_m_s: tuple[float, ...] = ()
   # These channels preserve the signed local free-boundary response from the
@@ -1370,6 +1537,8 @@ class MocReflectedDomainGlobalCoupledDownstreamBoundaryResponse:
     for name in (
       'coordinate_offsets_m',
       'tangent_offsets_rad',
+      'coupled_flow_tangent_rad',
+      'flow_tangent_offsets_rad',
       'pressure_offsets_Pa',
       'normal_velocity_values_m_s',
     ):
@@ -1408,6 +1577,18 @@ class MocReflectedDomainGlobalCoupledDownstreamBoundaryResponse:
     if signed_lengths != {0}:
       lengths.update(signed_lengths)
     ####
+    flow_tangent_lengths = {
+      len(self.coupled_flow_tangent_rad),
+      len(self.flow_tangent_offsets_rad),
+    }
+    if flow_tangent_lengths != {0}:
+      if len(flow_tangent_lengths) != 1:
+        raise ValueError(
+          'solver-owned flow tangent response channels must be aligned'
+        )
+      ####
+      lengths.update(flow_tangent_lengths)
+    ####
     if len(lengths) != 1:
       raise ValueError(
         'downstream boundary response channels must be aligned; signed '
@@ -1442,6 +1623,39 @@ class MocReflectedDomainGlobalCoupledDownstreamBoundaryResponse:
   @property
   def maximum_tangent_residual_rad(self) -> float:
     return max(self.tangent_residuals_rad, default=0.0)
+  ####
+
+  @property
+  def maximum_flow_tangent_offset_rad(self) -> float:
+    return max(
+      (abs(value) for value in self.flow_tangent_offsets_rad),
+      default=0.0,
+    )
+  ####
+
+  @property
+  def flow_tangent_response_verified(self) -> bool:
+    """Whether physical flow-angle response is aligned at every node."""
+
+    expected = len(self.matched_x_stations_m)
+    return bool(
+      expected >= 2
+      and len(self.coupled_flow_tangent_rad) == expected
+      and len(self.flow_tangent_offsets_rad) == expected
+      and all(
+        isfinite(value)
+        for channel in (
+          self.coupled_flow_tangent_rad,
+          self.flow_tangent_offsets_rad,
+        )
+        for value in channel
+      )
+    )
+  ####
+
+  @property
+  def flow_tangent_response_source(self) -> str:
+    return GLOBAL_COUPLED_DOWNSTREAM_FLOW_TANGENT_RESPONSE_MODEL
   ####
 
   @property
@@ -1503,6 +1717,7 @@ class MocReflectedDomainGlobalCoupledDownstreamBoundaryResponse:
       and self.overlap_coverage_verified
       and self.residuals_verified
       and self.signed_free_boundary_response_verified
+      and self.flow_tangent_response_verified
     )
   ####
 
@@ -1525,6 +1740,8 @@ class MocReflectedDomainGlobalCoupledDownstreamBoundaryResponse:
       'normal_velocity_residuals_m_s': self.normal_velocity_residuals_m_s,
       'coordinate_offsets_m': self.coordinate_offsets_m,
       'tangent_offsets_rad': self.tangent_offsets_rad,
+      'coupled_flow_tangent_rad': self.coupled_flow_tangent_rad,
+      'flow_tangent_offsets_rad': self.flow_tangent_offsets_rad,
       'pressure_offsets_Pa': self.pressure_offsets_Pa,
       'normal_velocity_values_m_s': self.normal_velocity_values_m_s,
       'free_boundary_signed_pressure_residuals_Pa': (
@@ -1535,6 +1752,7 @@ class MocReflectedDomainGlobalCoupledDownstreamBoundaryResponse:
       ),
       'maximum_coordinate_residual_m': self.maximum_coordinate_residual_m,
       'maximum_tangent_residual_rad': self.maximum_tangent_residual_rad,
+      'maximum_flow_tangent_offset_rad': self.maximum_flow_tangent_offset_rad,
       'maximum_pressure_residual_Pa': self.maximum_pressure_residual_Pa,
       'maximum_normal_velocity_residual_m_s': (
         self.maximum_normal_velocity_residual_m_s
@@ -1545,6 +1763,8 @@ class MocReflectedDomainGlobalCoupledDownstreamBoundaryResponse:
       'signed_free_boundary_response_verified': (
         self.signed_free_boundary_response_verified
       ),
+      'flow_tangent_response_verified': self.flow_tangent_response_verified,
+      'flow_tangent_response_source': self.flow_tangent_response_source,
       'coordinate_tolerance_m': self.coordinate_tolerance_m,
       'tangent_tolerance_rad': self.tangent_tolerance_rad,
       'pressure_tolerance_Pa': self.pressure_tolerance_Pa,
@@ -1568,10 +1788,10 @@ class MocReflectedDomainGlobalCoupledDownstreamUpstreamFeedbackProposal:
 
   The proposal is deliberately a handoff packet, not a global solve result.
   It carries the measured downstream correction channels at the exact retained
-  stations and applies one explicit relaxation fraction to produce candidate
-  geometry, tangent, and static-pressure targets.  No current solver consumes
-  this packet; the flags and claim ceiling make that distinction machine
-  visible.
+  stations and applies explicit, independently reported geometry and pressure
+  relaxation fractions to produce candidate targets.  No current solver
+  consumes this packet; the flags and claim ceiling make that distinction
+  machine visible.
   """
 
   status: MocReflectedDomainGlobalCoupledDownstreamUpstreamFeedbackStatus
@@ -1591,6 +1811,10 @@ class MocReflectedDomainGlobalCoupledDownstreamUpstreamFeedbackProposal:
   free_boundary_signed_pressure_residuals_Pa: tuple[float, ...]
   free_boundary_signed_normal_velocity_residuals_m_s: tuple[float, ...]
   correction_fraction: float = 0.25
+  geometry_correction_fraction: float | None = None
+  flow_tangent_response_source: str = (
+    GLOBAL_COUPLED_DOWNSTREAM_FLOW_TANGENT_RESPONSE_MODEL
+  )
   overlap_coverage_verified: bool = False
   response_channels_finite: bool = False
   response_residuals_verified: bool = False
@@ -1683,6 +1907,18 @@ class MocReflectedDomainGlobalCoupledDownstreamUpstreamFeedbackProposal:
     if not isfinite(fraction) or fraction <= 0.0 or fraction > 1.0:
       raise ValueError('correction_fraction must be in (0, 1]')
     ####
+    geometry_fraction = (
+      fraction
+      if self.geometry_correction_fraction is None
+      else float(self.geometry_correction_fraction)
+    )
+    if (
+      not isfinite(geometry_fraction)
+      or geometry_fraction <= 0.0
+      or geometry_fraction > 1.0
+    ):
+      raise ValueError('geometry_correction_fraction must be in (0, 1]')
+    ####
     for name in (
       'overlap_coverage_verified',
       'response_channels_finite',
@@ -1753,6 +1989,12 @@ class MocReflectedDomainGlobalCoupledDownstreamUpstreamFeedbackProposal:
       object.__setattr__(self, name, values)
     ####
     object.__setattr__(self, 'correction_fraction', fraction)
+    object.__setattr__(self, 'geometry_correction_fraction', geometry_fraction)
+    flow_tangent_source = str(self.flow_tangent_response_source)
+    if not flow_tangent_source:
+      raise ValueError('flow_tangent_response_source must be non-empty')
+    ####
+    object.__setattr__(self, 'flow_tangent_response_source', flow_tangent_source)
     object.__setattr__(self, 'message', str(self.message))
   ####
 
@@ -1803,6 +2045,8 @@ class MocReflectedDomainGlobalCoupledDownstreamUpstreamFeedbackProposal:
         self.free_boundary_signed_normal_velocity_residuals_m_s
       ),
       'correction_fraction': self.correction_fraction,
+      'geometry_correction_fraction': self.geometry_correction_fraction,
+      'flow_tangent_response_source': self.flow_tangent_response_source,
       'overlap_coverage_verified': self.overlap_coverage_verified,
       'response_channels_finite': self.response_channels_finite,
       'response_residuals_verified': self.response_residuals_verified,
@@ -1833,14 +2077,18 @@ def build_reflected_domain_global_coupled_downstream_upstream_feedback_proposal(
   response: MocReflectedDomainGlobalCoupledDownstreamBoundaryResponse,
   *,
   correction_fraction: float = 0.25,
+  geometry_correction_fraction: float | None = None,
   position_tolerance_m: float = 1.0e-9,
 ) -> MocReflectedDomainGlobalCoupledDownstreamUpstreamFeedbackProposal:
   """Package a covered downstream response for a future global re-solve.
 
   The global boundary is sampled again at the response stations, so the
   proposal cannot silently inherit a shifted mesh or an extrapolated endpoint.
-  The returned targets are relaxed toward the measured coupled response; they
-  remain unconsumed until a future solver explicitly accepts this contract.
+  The returned geometry/tangent and pressure targets may use separate bounded
+  relaxation fractions.  When the geometry fraction is omitted it inherits
+  ``correction_fraction`` for backward-compatible single-parameter behavior.
+  They remain unconsumed until a future solver explicitly accepts this
+  contract.
   A covered response whose overlap residual is still open is retained as a
   distinct research handoff: the next fresh global solve is allowed to try to
   reduce it, but the open response cannot be mislabeled as converged.
@@ -1869,10 +2117,12 @@ def build_reflected_domain_global_coupled_downstream_upstream_feedback_proposal(
   if not (
     response.overlap_coverage_verified
     and response.signed_free_boundary_response_verified
+    and response.flow_tangent_response_verified
   ):
     raise ValueError(
       'upstream feedback proposal requires a covered, finite signed response '
-      'whose exact overlap frame is retained'
+      'with a solver-owned flow tangent channel whose exact overlap frame is '
+      'retained'
     )
   ####
   if response.upstream_boundary != closure.downstream_boundary:
@@ -1903,6 +2153,24 @@ def build_reflected_domain_global_coupled_downstream_upstream_feedback_proposal(
       'correction_fraction must be at most one'
     )
   ####
+  if geometry_correction_fraction is None:
+    geometry_fraction = fraction
+  else:
+    try:
+      geometry_fraction = float(geometry_correction_fraction)
+    except (TypeError, ValueError) as error:
+      raise ValueError(
+        'geometry_correction_fraction must be numeric'
+      ) from error
+    ####
+    if (
+      not isfinite(geometry_fraction)
+      or geometry_fraction <= 0.0
+      or geometry_fraction > 1.0
+    ):
+      raise ValueError('geometry_correction_fraction must be in (0, 1]')
+    ####
+  ####
   boundary = closure.downstream_boundary
   if boundary is None or not boundary.samples_available:
     raise ValueError(
@@ -1913,7 +2181,10 @@ def build_reflected_domain_global_coupled_downstream_upstream_feedback_proposal(
   reference_points = tuple(response.upstream_boundary_points_m)
   coupled_points = tuple(response.coupled_boundary_points_m)
   coordinate_offsets = tuple(response.coordinate_offsets_m)
-  tangent_offsets = tuple(response.tangent_offsets_rad)
+  # The geometric chord tangent remains an overlap diagnostic.  The upstream
+  # target tangent is a physical flow-angle correction reconstructed from the
+  # coupled Euler state field.
+  tangent_offsets = tuple(response.flow_tangent_offsets_rad)
   pressure_offsets = tuple(response.pressure_offsets_Pa)
   normal_velocity_values = tuple(response.normal_velocity_values_m_s)
   free_boundary_signed_pressure_residuals = tuple(
@@ -1974,8 +2245,8 @@ def build_reflected_domain_global_coupled_downstream_upstream_feedback_proposal(
         'station frame; no regridding or translation was attempted'
       )
     ####
-    applied_coordinate = fraction * coordinate_offsets[index]
-    applied_tangent = fraction * tangent_offsets[index]
+    applied_coordinate = geometry_fraction * coordinate_offsets[index]
+    applied_tangent = geometry_fraction * tangent_offsets[index]
     applied_pressure = fraction * pressure_offsets[index]
     target_point = (x_value, reference_y + applied_coordinate)
     target_tangent = reference_theta + applied_tangent
@@ -2026,6 +2297,10 @@ def build_reflected_domain_global_coupled_downstream_upstream_feedback_proposal(
       free_boundary_signed_normal_velocity_residuals
     ),
     correction_fraction=fraction,
+    geometry_correction_fraction=geometry_fraction,
+    flow_tangent_response_source=(
+      GLOBAL_COUPLED_DOWNSTREAM_FLOW_TANGENT_RESPONSE_MODEL
+    ),
     overlap_coverage_verified=response.overlap_coverage_verified,
     response_channels_finite=True,
     response_residuals_verified=response.residuals_verified,
@@ -2800,6 +3075,19 @@ def measure_reflected_domain_global_coupled_downstream_boundary_response(
       coupled=coupled_field,
     )
   ####
+  coupled_flow_tangents = _reconstruct_coupled_boundary_flow_tangents(
+    coupled_field
+  )
+  if coupled_flow_tangents is None:
+    return failure(
+      MocReflectedDomainGlobalCoupledDownstreamBoundaryResponseStatus
+      .COUPLED_FIELD_FAILURE,
+      'coupled field retained no rectangular top-row state frame for the '
+      'solver-owned flow tangent response',
+      upstream=upstream,
+      coupled=coupled_field,
+    )
+  ####
   matched_x: list[float] = []
   upstream_points: list[tuple[float, float]] = []
   coordinate_residuals: list[float] = []
@@ -2808,6 +3096,7 @@ def measure_reflected_domain_global_coupled_downstream_boundary_response(
   normal_velocity_residuals: list[float] = []
   coordinate_offsets: list[float] = []
   tangent_offsets: list[float] = []
+  flow_tangent_offsets: list[float] = []
   pressure_offsets: list[float] = []
   normal_velocity_values: list[float] = []
   free_boundary_signed_pressure_residuals: list[float] = []
@@ -2874,6 +3163,11 @@ def measure_reflected_domain_global_coupled_downstream_boundary_response(
     tangent_offset = coupled_theta - reference_theta
     tangent_offsets.append(tangent_offset)
     tangent_residuals.append(abs(tangent_offset))
+    flow_tangent_offset = atan2(
+      sin(coupled_flow_tangents[index] - reference_theta),
+      cos(coupled_flow_tangents[index] - reference_theta),
+    )
+    flow_tangent_offsets.append(flow_tangent_offset)
     if index < len(coupled_normal_velocities):
       normal_velocity_value = float(coupled_normal_velocities[index])
     else:
@@ -2926,6 +3220,8 @@ def measure_reflected_domain_global_coupled_downstream_boundary_response(
     normal_velocity_residuals_m_s=tuple(normal_velocity_residuals),
     coordinate_offsets_m=tuple(coordinate_offsets),
     tangent_offsets_rad=tuple(tangent_offsets),
+    coupled_flow_tangent_rad=tuple(coupled_flow_tangents),
+    flow_tangent_offsets_rad=tuple(flow_tangent_offsets),
     pressure_offsets_Pa=tuple(pressure_offsets),
     normal_velocity_values_m_s=tuple(normal_velocity_values),
     free_boundary_signed_pressure_residuals_Pa=tuple(
@@ -3246,9 +3542,12 @@ class MocReflectedDomainGlobalCoupledDownstreamResult:
     The vector is derived only from the exact retained coupled request and
     field.  Its first five entries are the conservative cell residual
     channels; the remaining entries cover the free-boundary pressure,
-    free-boundary and centerline normal-velocity fractions, boundary shape,
-    and the solver's declared entropy-transport loss tolerance.  This is a
-    research comparison vector, not a canonical closure or promotion gate.
+    free-boundary and cell-centered centerline normal-velocity fractions,
+    boundary shape, and the solver's declared entropy-transport loss
+    tolerance.  The centerline entry is retained as a diagnostic comparison
+    channel for compatibility; it is not a physical boundary equation.  This
+    is a research comparison vector, not a canonical closure or promotion
+    gate.
     """
 
     request = self.coupled_request
@@ -3332,11 +3631,143 @@ class MocReflectedDomainGlobalCoupledDownstreamResult:
   ####
 
   @property
+  def normalized_physical_coupled_state_residual_vector(
+    self,
+  ) -> tuple[float, ...] | None:
+    """Return a coupled-state vector with the audited centerline equation.
+
+    This vector intentionally remains separate from the compatibility vector
+    above.  Its centerline slot is populated only when the independent audit
+    has replayed the material-wall face equation and verified its dimensional
+    mass, momentum, and energy residuals.  Research Rusanov centerline modes
+    therefore return ``None`` instead of being silently promoted into this
+    physical channel set.
+    """
+
+    vector = self.normalized_coupled_state_residual_vector
+    audit = self.coupled_field_audit
+    boundary_residual = (
+      None
+      if audit is None
+      else getattr(audit, 'maximum_centerline_boundary_normalized_residual', None)
+    )
+    if (
+      vector is None
+      or len(vector) != len(GLOBAL_COUPLED_DOWNSTREAM_STATE_RESIDUAL_CHANNELS)
+      or audit is None
+      or not self.closure_lineage_verified
+      or getattr(audit, 'candidate', None) is not self.coupled_field
+      or not getattr(audit, 'centerline_boundary_equation_ready', False)
+      or boundary_residual is None
+      or not isfinite(float(boundary_residual))
+      or float(boundary_residual) < 0.0
+    ):
+      return None
+    ####
+    physical_vector = (
+      tuple(float(value) for value in vector[:7])
+      + (float(boundary_residual),)
+      + tuple(float(value) for value in vector[8:])
+    )
+    if any(not isfinite(value) or value < 0.0 for value in physical_vector):
+      return None
+    ####
+    return physical_vector
+  ####
+
+  @property
+  def signed_coupled_state_residual_channels_by_cell(
+    self,
+  ) -> tuple[tuple[float, float, float, float, float], ...] | None:
+    """Return the independently replayed directional Euler residual map.
+
+    The map is retained as a solver-owned handoff for a future simultaneous
+    global update.  It is intentionally not collapsed into the existing
+    nonnegative ten-channel admission vector: the composite Euler entry is a
+    magnitude, while the first four entries preserve signed local mass,
+    momentum, and energy directions.  Missing or unreplayed maps fail closed.
+    """
+
+    field = self.coupled_field
+    audit = self.coupled_field_audit
+    values = () if field is None else tuple(field.signed_residual_channels_by_cell)
+    if (
+      field is None
+      or audit is None
+      or not self.closure_lineage_verified
+      or getattr(audit, 'candidate', None) is not field
+      or not getattr(audit, 'signed_residual_report_verified', False)
+      or not values
+      or any(
+        len(row) != 5
+        or any(not isfinite(float(value)) for value in row)
+        for row in values
+      )
+    ):
+      return None
+    ####
+    return tuple(tuple(float(value) for value in row) for row in values)
+  ####
+
+  @property
   def maximum_normalized_coupled_state_residual(self) -> float | None:
     """Return the maximum normalized retained coupled-state residual."""
 
     vector = self.normalized_coupled_state_residual_vector
     return None if vector is None else max(vector, default=0.0)
+  ####
+
+  @property
+  def maximum_normalized_physical_coupled_state_residual(
+    self,
+  ) -> float | None:
+    """Return the maximum normalized residual with the physical boundary slot."""
+
+    vector = self.normalized_physical_coupled_state_residual_vector
+    return None if vector is None else max(vector, default=0.0)
+  ####
+
+  @property
+  def characteristic_outlet_face_audit_required(self) -> bool:
+    request = self.coupled_request
+    return bool(
+      request is not None
+      and request.outlet_static_pressure_Pa is not None
+      and request.outlet_boundary_mode
+      is MocReflectedDomainCoupledEulerOutletBoundaryMode
+      .CHARACTERISTIC_PRESSURE_RESEARCH
+    )
+  ####
+
+  @property
+  def characteristic_outlet_face_audit(
+    self,
+  ) -> MocCoupledEulerCharacteristicOutletFaceAudit | None:
+    """Independently replay an explicitly requested characteristic outlet."""
+
+    if not self.characteristic_outlet_face_audit_required:
+      return None
+    ####
+    if self.coupled_field is None:
+      return None
+    ####
+    from exhaust_plume.validation.moc_coupled_euler_pressure_outlet_face_audit import (
+      measure_moc_coupled_euler_characteristic_outlet_face_audit,
+    )
+
+    try:
+      return measure_moc_coupled_euler_characteristic_outlet_face_audit(
+        self.coupled_field
+      )
+    except ValueError:
+      return None
+    ####
+  ####
+
+  @property
+  def characteristic_outlet_face_condition_verified(self) -> bool:
+    audit = self.characteristic_outlet_face_audit
+    return bool(audit is not None and audit.boundary_condition_verified)
   ####
 
   @property
@@ -3353,6 +3784,10 @@ class MocReflectedDomainGlobalCoupledDownstreamResult:
       and getattr(self.coupled_field_audit, 'converged', False)
       and getattr(self.coupled_field_audit, 'local_consistency_verified', False)
       and self.closure_lineage_verified
+      and (
+        not self.characteristic_outlet_face_audit_required
+        or self.characteristic_outlet_face_condition_verified
+      )
     )
   ####
 
@@ -3417,6 +3852,12 @@ class MocReflectedDomainGlobalCoupledDownstreamResult:
         'source_closure_fingerprint': self.source_closure_fingerprint,
         'closure_lineage_verified': self.closure_lineage_verified,
         'local_coupled_field_verified': self.local_coupled_field_verified,
+        'characteristic_outlet_face_audit_required': (
+          self.characteristic_outlet_face_audit_required
+        ),
+        'characteristic_outlet_face_condition_verified': (
+          self.characteristic_outlet_face_condition_verified
+        ),
         'mixed_regime_reference_verified': self.mixed_regime_reference_verified,
         'global_coupling_verified': self.global_coupling_verified,
         'downstream_boundary_closure_verified': (
@@ -3436,14 +3877,37 @@ class MocReflectedDomainGlobalCoupledDownstreamResult:
       'source_closure_fingerprint': self.source_closure_fingerprint,
       'closure_lineage_verified': self.closure_lineage_verified,
       'local_coupled_field_verified': self.local_coupled_field_verified,
+      'characteristic_outlet_face_audit_required': (
+        self.characteristic_outlet_face_audit_required
+      ),
+      'characteristic_outlet_face_condition_verified': (
+        self.characteristic_outlet_face_condition_verified
+      ),
+      'characteristic_outlet_face_audit': (
+        None
+        if self.characteristic_outlet_face_audit is None
+        else self.characteristic_outlet_face_audit.as_report()
+      ),
       'normalized_coupled_state_residual_channels': (
         GLOBAL_COUPLED_DOWNSTREAM_STATE_RESIDUAL_CHANNELS
       ),
       'normalized_coupled_state_residual_vector': (
         self.normalized_coupled_state_residual_vector
       ),
+      'normalized_physical_coupled_state_residual_channels': (
+        GLOBAL_COUPLED_DOWNSTREAM_PHYSICAL_STATE_RESIDUAL_CHANNELS
+      ),
+      'normalized_physical_coupled_state_residual_vector': (
+        self.normalized_physical_coupled_state_residual_vector
+      ),
+      'signed_coupled_state_residual_channels_by_cell': (
+        self.signed_coupled_state_residual_channels_by_cell
+      ),
       'maximum_normalized_coupled_state_residual': (
         self.maximum_normalized_coupled_state_residual
+      ),
+      'maximum_normalized_physical_coupled_state_residual': (
+        self.maximum_normalized_physical_coupled_state_residual
       ),
       'mixed_regime_reference_verified': self.mixed_regime_reference_verified,
       'global_coupling_verified': self.global_coupling_verified,
@@ -3508,6 +3972,216 @@ class MocReflectedDomainGlobalCoupledDownstreamResult:
       'chain_promotion_blocked': self.chain_promotion_blocked,
       'production_claim_allowed': self.production_claim_allowed,
       'chain_termination_decision': self.as_chain_termination_decision().as_report(),
+      'message': self.message,
+    }
+  ####
+####
+
+
+@dataclass(frozen=True, slots=True)
+class MocReflectedDomainGlobalCoupledDownstreamUpstreamFeedbackConsumerResult:
+  """Receipt for downstream-only consumption of an upstream proposal.
+
+  The receipt records exact profile conversion and downstream solver
+  consumption.  It intentionally cannot report upstream global coupling,
+  canonical free-boundary closure, chain promotion, or production validity:
+  the coupled field remains a separate research solver lane.
+  """
+
+  status: MocReflectedDomainGlobalCoupledDownstreamUpstreamFeedbackConsumerStatus
+  closure: MocReflectedDomainGlobalPhysicalClosureResult | None
+  proposal: MocReflectedDomainGlobalCoupledDownstreamUpstreamFeedbackProposal | None
+  boundary_pressure_profile: (
+    MocReflectedDomainGlobalCoupledDownstreamBoundaryPressureProfile | None
+  ) = None
+  boundary_geometry_profile: (
+    MocReflectedDomainGlobalCoupledDownstreamBoundaryGeometryProfile | None
+  ) = None
+  downstream_result: MocReflectedDomainGlobalCoupledDownstreamResult | None = None
+  pressure_profile_consumed: bool = False
+  geometry_profile_consumed: bool = False
+  source_lineage_verified: bool = False
+  independent_audit_verified: bool = False
+  message: str = ''
+
+  def __post_init__(self) -> None:
+    if not isinstance(
+      self.status,
+      MocReflectedDomainGlobalCoupledDownstreamUpstreamFeedbackConsumerStatus,
+    ):
+      raise TypeError(
+        'status must be a '
+        'MocReflectedDomainGlobalCoupledDownstreamUpstreamFeedbackConsumerStatus'
+      )
+    ####
+    if self.closure is not None and not isinstance(
+      self.closure,
+      MocReflectedDomainGlobalPhysicalClosureResult,
+    ):
+      raise TypeError(
+        'closure must be a '
+        'MocReflectedDomainGlobalPhysicalClosureResult or None'
+      )
+    ####
+    if self.proposal is not None and not isinstance(
+      self.proposal,
+      MocReflectedDomainGlobalCoupledDownstreamUpstreamFeedbackProposal,
+    ):
+      raise TypeError(
+        'proposal must be a '
+        'MocReflectedDomainGlobalCoupledDownstreamUpstreamFeedbackProposal '
+        'or None'
+      )
+    ####
+    if self.boundary_pressure_profile is not None and not isinstance(
+      self.boundary_pressure_profile,
+      MocReflectedDomainGlobalCoupledDownstreamBoundaryPressureProfile,
+    ):
+      raise TypeError(
+        'boundary_pressure_profile must be a '
+        'MocReflectedDomainGlobalCoupledDownstreamBoundaryPressureProfile '
+        'or None'
+      )
+    ####
+    if self.boundary_geometry_profile is not None and not isinstance(
+      self.boundary_geometry_profile,
+      MocReflectedDomainGlobalCoupledDownstreamBoundaryGeometryProfile,
+    ):
+      raise TypeError(
+        'boundary_geometry_profile must be a '
+        'MocReflectedDomainGlobalCoupledDownstreamBoundaryGeometryProfile '
+        'or None'
+      )
+    ####
+    if self.downstream_result is not None and not isinstance(
+      self.downstream_result,
+      MocReflectedDomainGlobalCoupledDownstreamResult,
+    ):
+      raise TypeError(
+        'downstream_result must be a '
+        'MocReflectedDomainGlobalCoupledDownstreamResult or None'
+      )
+    ####
+    for name in (
+      'pressure_profile_consumed',
+      'geometry_profile_consumed',
+      'source_lineage_verified',
+      'independent_audit_verified',
+    ):
+      if not isinstance(getattr(self, name), bool):
+        raise TypeError(f'{name} must be a bool')
+      ####
+    ####
+    if self.status is (
+      MocReflectedDomainGlobalCoupledDownstreamUpstreamFeedbackConsumerStatus
+      .CONSUMED_BY_COUPLED_DOWNSTREAM
+    ) and not (
+      self.closure is not None
+      and self.proposal is not None
+      and self.boundary_pressure_profile is not None
+      and self.boundary_geometry_profile is not None
+      and self.downstream_result is not None
+      and self.pressure_profile_consumed
+      and self.geometry_profile_consumed
+      and self.source_lineage_verified
+      and self.independent_audit_verified
+    ):
+      raise ValueError(
+        'a consumed downstream feedback result must retain both consumed '
+        'profiles, exact lineage, and an independent audit'
+      )
+    ####
+    object.__setattr__(self, 'message', str(self.message))
+  ####
+
+  @property
+  def source_closure_fingerprint(self) -> str | None:
+    if self.closure is None:
+      return None
+    ####
+    return moc_reflected_domain_global_physical_closure_fingerprint(
+      self.closure
+    )
+  ####
+
+  @property
+  def converged(self) -> bool:
+    return bool(
+      self.status
+      is MocReflectedDomainGlobalCoupledDownstreamUpstreamFeedbackConsumerStatus
+      .CONSUMED_BY_COUPLED_DOWNSTREAM
+      and self.downstream_result is not None
+      and self.downstream_result.converged
+      and self.pressure_profile_consumed
+      and self.geometry_profile_consumed
+      and self.source_lineage_verified
+      and self.independent_audit_verified
+    )
+  ####
+
+  @property
+  def global_coupling_verified(self) -> bool:
+    """A downstream profile handoff never closes the upstream global solve."""
+
+    return False
+  ####
+
+  @property
+  def downstream_boundary_closure_verified(self) -> bool:
+    """The coupled candidate remains below canonical boundary closure."""
+
+    return False
+  ####
+
+  @property
+  def chain_promotion_blocked(self) -> bool:
+    return True
+  ####
+
+  @property
+  def production_claim_allowed(self) -> bool:
+    return False
+  ####
+
+  def as_report(self) -> dict[str, Any]:
+    return {
+      'model': GLOBAL_COUPLED_DOWNSTREAM_UPSTREAM_FEEDBACK_CONSUMER_MODEL,
+      'status': self.status.value,
+      'converged': self.converged,
+      'source_closure_fingerprint': self.source_closure_fingerprint,
+      'proposal': (
+        None if self.proposal is None else self.proposal.as_report()
+      ),
+      'boundary_pressure_profile': (
+        None
+        if self.boundary_pressure_profile is None
+        else self.boundary_pressure_profile.as_report()
+      ),
+      'boundary_geometry_profile': (
+        None
+        if self.boundary_geometry_profile is None
+        else self.boundary_geometry_profile.as_report()
+      ),
+      'downstream_result': (
+        None
+        if self.downstream_result is None
+        else self.downstream_result.as_report()
+      ),
+      'pressure_profile_consumed': self.pressure_profile_consumed,
+      'geometry_profile_consumed': self.geometry_profile_consumed,
+      'source_lineage_verified': self.source_lineage_verified,
+      'independent_audit_verified': self.independent_audit_verified,
+      'global_coupling_verified': self.global_coupling_verified,
+      'downstream_boundary_closure_verified': (
+        self.downstream_boundary_closure_verified
+      ),
+      'chain_promotion_blocked': self.chain_promotion_blocked,
+      'production_claim_allowed': self.production_claim_allowed,
+      'claim_status': (
+        'research-only-downstream-feedback-consumption; upstream global '
+        're-solve, canonical boundary closure, refinement, external '
+        'validation, chain promotion, and production claims remain open'
+      ),
       'message': self.message,
     }
   ####
@@ -4101,6 +4775,7 @@ def solve_reflected_domain_global_coupled_downstream(
   closure: MocReflectedDomainGlobalPhysicalClosureResult,
   *,
   reference_total_temperature_K: float,
+  gas_constant_J_kgK: float = 287.05,
   ambient_pressure_Pa: float | None = None,
   downstream_length_m: float = 0.2,
   initial_outlet_height_m: float = 0.05,
@@ -4115,17 +4790,33 @@ def solve_reflected_domain_global_coupled_downstream(
   free_boundary_update_mode: MocReflectedDomainCoupledEulerFreeBoundaryUpdateMode = (
     MocReflectedDomainCoupledEulerFreeBoundaryUpdateMode.PRESSURE_SLOPE_RESEARCH
   ),
+  centerline_flux_mode: MocReflectedDomainCoupledEulerCenterlineFluxMode = (
+    MocReflectedDomainCoupledEulerCenterlineFluxMode.MATERIAL_WALL
+  ),
+  free_boundary_flux_mode: MocReflectedDomainCoupledEulerFreeBoundaryFluxMode = (
+    MocReflectedDomainCoupledEulerFreeBoundaryFluxMode
+    .SPECIFIED_PRESSURE_MATERIAL_STREAMLINE
+  ),
+  cfl_number: float = 0.85,
   max_pseudo_iterations: int = 1200,
   max_shape_iterations: int = 18,
-  inlet_boundary_mode: MocReflectedDomainCoupledEulerInletBoundaryMode = (
-    MocReflectedDomainCoupledEulerInletBoundaryMode.FULL_STATE_RUSANOV
-  ),
+  euler_residual_tolerance: float = 5.0e-4,
+  inlet_boundary_mode: MocReflectedDomainCoupledEulerInletBoundaryMode | None = None,
   outlet_static_pressure_Pa: float | None = None,
+  outlet_boundary_mode: MocReflectedDomainCoupledEulerOutletBoundaryMode = (
+    MocReflectedDomainCoupledEulerOutletBoundaryMode.PRESSURE_GHOST_RUSANOV
+  ),
   physical_field_continuation_profile: (
     MocPhysicalFieldContinuationProfileResult | None
   ) = None,
   physical_field_shock_front_condition: (
     MocPhysicalFieldShockFrontConditionResult | None
+  ) = None,
+  continuation_initial_state_seed: (
+    MocCoupledEulerContinuationInitialStateSeed | None
+  ) = None,
+  source_expansion_fan_inlet_result: (
+    MocGlobalTransonicExpansionEulerInletResult | None
   ) = None,
   transonic_shock_interface_field_placement: (
     MocTransonicShockInterfaceFieldPlacementResult | None
@@ -4136,8 +4827,25 @@ def solve_reflected_domain_global_coupled_downstream(
   boundary_geometry_profile: (
     MocReflectedDomainGlobalCoupledDownstreamBoundaryGeometryProfile | None
   ) = None,
+  free_boundary_conservative_state_profile: (
+    tuple[tuple[float, float, float, float], ...] | None
+  ) = None,
+  free_boundary_conservative_state_profile_x_stations_m: (
+    tuple[float, ...] | None
+  ) = None,
+  free_boundary_conservative_state_profile_source: str | None = None,
 ) -> MocReflectedDomainGlobalCoupledDownstreamResult:
-  """Run one explicitly bound downstream coupled-Euler research candidate."""
+  """Run one explicitly bound downstream coupled-Euler research candidate.
+
+  When no inlet mode is supplied, select the characteristic-count-compatible
+  operator from the complete control-section Mach trace: subsonic inflow uses
+  the characteristic boundary, and supersonic inflow uses the full state.
+  Mixed or sonic traces fail closed because this one-dimensional mode selector
+  cannot represent their boundary-characteristic count. An exact audited
+  source-expansion-fan profile can instead provide the inlet state directly;
+  that route remains a one-way research handoff and does not close the global
+  source/shock/contact feedback.
+  """
 
   if not isinstance(
     closure,
@@ -4155,6 +4863,170 @@ def solve_reflected_domain_global_coupled_downstream(
       'physical closure',
       closure=closure,
     )
+  ####
+  resolved_inlet_boundary_mode = inlet_boundary_mode
+  resolved_initial_outlet_height_m = initial_outlet_height_m
+  resolved_control_section_height_m = control_section_height_m
+  resolved_control_section_sample_count = control_section_sample_count
+  resolved_ambient_pressure_Pa = ambient_pressure_Pa
+  resolved_outlet_static_pressure_Pa = outlet_static_pressure_Pa
+  if source_expansion_fan_inlet_result is not None:
+    from exhaust_plume.validation.moc_global_transonic_expansion_euler_inlet import (
+      MocGlobalTransonicExpansionEulerInletResult,
+    )
+
+    if not isinstance(
+      source_expansion_fan_inlet_result,
+      MocGlobalTransonicExpansionEulerInletResult,
+    ):
+      return _failure(
+        MocReflectedDomainGlobalCoupledDownstreamStatus.INVALID_INPUT,
+        'source_expansion_fan_inlet_result must be an audited '
+        'MocGlobalTransonicExpansionEulerInletResult',
+        closure=closure,
+      )
+    ####
+    fan_profile = source_expansion_fan_inlet_result.profile
+    if not source_expansion_fan_inlet_result.converged or fan_profile is None:
+      return _failure(
+        MocReflectedDomainGlobalCoupledDownstreamStatus.INVALID_INPUT,
+        'source_expansion_fan_inlet_result must pass its independent audit',
+        closure=closure,
+      )
+    ####
+    fan_request = source_expansion_fan_inlet_result.request
+    fan_closure_request = (
+      None
+      if fan_request is None or fan_request.closure_result is None
+      else fan_request.closure_result.request
+    )
+    if (
+      fan_closure_request is None
+      or fan_closure_request.closure is not closure
+      or source_expansion_fan_inlet_result.source_closure_fingerprint
+      != moc_reflected_domain_global_physical_closure_fingerprint(closure)
+    ):
+      return _failure(
+        MocReflectedDomainGlobalCoupledDownstreamStatus.INVALID_INPUT,
+        'source_expansion_fan_inlet_result must retain the exact supplied '
+        'global closure identity and fingerprint',
+        closure=closure,
+      )
+    ####
+    if (
+      abs(
+        float(fan_request.reference_total_temperature_K)
+        - float(reference_total_temperature_K)
+      )
+      > 1.0e-10 * max(abs(float(reference_total_temperature_K)), 1.0)
+      or abs(float(fan_request.gas_constant_J_kgK) - float(gas_constant_J_kgK))
+      > 1.0e-10 * max(abs(float(gas_constant_J_kgK)), 1.0)
+    ):
+      return _failure(
+        MocReflectedDomainGlobalCoupledDownstreamStatus.INVALID_INPUT,
+        'source-expansion-fan thermodynamics must exactly match the global '
+        'downstream request',
+        closure=closure,
+      )
+    ####
+    fan_ambient_pressure_Pa = float(fan_closure_request.ambient_pressure_Pa)
+    if not isfinite(fan_ambient_pressure_Pa) or fan_ambient_pressure_Pa <= 0.0:
+      return _failure(
+        MocReflectedDomainGlobalCoupledDownstreamStatus.INVALID_INPUT,
+        'source-expansion-fan closure must retain a finite positive ambient '
+        'pressure target',
+        closure=closure,
+      )
+    ####
+    for name, supplied_pressure in (
+      ('ambient_pressure_Pa', ambient_pressure_Pa),
+      ('outlet_static_pressure_Pa', outlet_static_pressure_Pa),
+    ):
+      if supplied_pressure is None:
+        continue
+      ####
+      try:
+        resolved_pressure = float(supplied_pressure)
+      except (TypeError, ValueError):
+        return _failure(
+          MocReflectedDomainGlobalCoupledDownstreamStatus.INVALID_INPUT,
+          f'{name} must match the source-expansion-fan ambient target',
+          closure=closure,
+        )
+      ####
+      pressure_tolerance = 1.0e-10 * max(
+        abs(fan_ambient_pressure_Pa), abs(resolved_pressure), 1.0
+      )
+      if (
+        not isfinite(resolved_pressure)
+        or resolved_pressure <= 0.0
+        or abs(resolved_pressure - fan_ambient_pressure_Pa)
+        > pressure_tolerance
+      ):
+        return _failure(
+          MocReflectedDomainGlobalCoupledDownstreamStatus.INVALID_INPUT,
+          f'{name} must equal the exact source-expansion-fan ambient target',
+          closure=closure,
+        )
+      ####
+    ####
+    resolved_ambient_pressure_Pa = fan_ambient_pressure_Pa
+    resolved_outlet_static_pressure_Pa = fan_ambient_pressure_Pa
+    source_fan_mode = (
+      MocReflectedDomainCoupledEulerInletBoundaryMode
+      .SOLVER_OWNED_SOURCE_EXPANSION_FAN_PROFILE
+    )
+    if inlet_boundary_mode not in (None, source_fan_mode):
+      return _failure(
+        MocReflectedDomainGlobalCoupledDownstreamStatus.INVALID_INPUT,
+        'an audited source-expansion-fan inlet cannot be combined with a '
+        'different inlet boundary mode',
+        closure=closure,
+      )
+    ####
+    if len(fan_profile.samples) != transverse_cell_count:
+      return _failure(
+        MocReflectedDomainGlobalCoupledDownstreamStatus.INVALID_INPUT,
+        'transverse_cell_count must exactly match the audited fan inlet face '
+        'count; interpolation is not permitted',
+        closure=closure,
+      )
+    ####
+    if any(
+      value is not None
+      for value in (
+        boundary_pressure_profile,
+        boundary_geometry_profile,
+        physical_field_continuation_profile,
+        physical_field_shock_front_condition,
+        transonic_shock_interface_field_placement,
+        free_boundary_conservative_state_profile,
+        free_boundary_conservative_state_profile_x_stations_m,
+        free_boundary_conservative_state_profile_source,
+      )
+    ):
+      return _failure(
+        MocReflectedDomainGlobalCoupledDownstreamStatus.INVALID_INPUT,
+        'the source-expansion-fan inlet currently accepts its exact fan '
+        'profile with solver-owned boundaries; competing boundary handoffs '
+        'must be resolved by a coupled operator',
+        closure=closure,
+      )
+    ####
+    fan_height = float(fan_profile.upper_ordinate_m) - float(
+      fan_profile.lower_ordinate_m
+    )
+    if not isfinite(fan_height) or fan_height <= 0.0:
+      return _failure(
+        MocReflectedDomainGlobalCoupledDownstreamStatus.INVALID_INPUT,
+        'audited source-expansion-fan inlet has invalid cross-section height',
+        closure=closure,
+      )
+    ####
+    resolved_inlet_boundary_mode = source_fan_mode
+    resolved_initial_outlet_height_m = fan_height
+    resolved_control_section_height_m = fan_height
+    resolved_control_section_sample_count = len(fan_profile.samples)
   ####
   if boundary_pressure_profile is not None:
     if not isinstance(
@@ -4209,12 +5081,12 @@ def solve_reflected_domain_global_coupled_downstream(
   try:
     mixed_regime_request = build_reflected_domain_mixed_regime_boundary_request(
       closure,
-      ambient_pressure_Pa=ambient_pressure_Pa,
+      ambient_pressure_Pa=resolved_ambient_pressure_Pa,
       downstream_length_m=downstream_length_m,
-      initial_outlet_height_m=initial_outlet_height_m,
+      initial_outlet_height_m=resolved_initial_outlet_height_m,
       control_section_x_offset_m=control_section_x_offset_m,
-      control_section_height_m=control_section_height_m,
-      control_section_sample_count=control_section_sample_count,
+      control_section_height_m=resolved_control_section_height_m,
+      control_section_sample_count=resolved_control_section_sample_count,
       axial_station_count=axial_station_count,
     )
   except (ArithmeticError, FloatingPointError, TypeError, ValueError) as error:
@@ -4223,6 +5095,36 @@ def solve_reflected_domain_global_coupled_downstream(
       .MIXED_REGIME_REQUEST_FAILURE,
       f'global coupled downstream mixed-regime request failed: {error}',
       closure=closure,
+    )
+  ####
+  if resolved_inlet_boundary_mode is None:
+    inlet_mach = tuple(
+      float(sample.mach)
+      for sample in mixed_regime_request.control_section.samples
+    )
+    try:
+      resolved_inlet_boundary_mode = _select_default_inlet_boundary_mode(
+        inlet_mach
+      )
+    except (TypeError, ValueError) as error:
+      return _failure(
+        MocReflectedDomainGlobalCoupledDownstreamStatus.MIXED_REGIME_REQUEST_FAILURE,
+        str(error),
+        closure=closure,
+        mixed_regime_request=mixed_regime_request,
+      )
+    ####
+  elif isinstance(
+    resolved_inlet_boundary_mode,
+    MocReflectedDomainCoupledEulerInletBoundaryMode,
+  ):
+    pass
+  else:
+    return _failure(
+      MocReflectedDomainGlobalCoupledDownstreamStatus.INVALID_INPUT,
+      'inlet_boundary_mode must be a coupled-Euler inlet mode or None',
+      closure=closure,
+      mixed_regime_request=mixed_regime_request,
     )
   ####
   if boundary_geometry_profile is not None:
@@ -4260,7 +5162,7 @@ def solve_reflected_domain_global_coupled_downstream(
     try:
       mixed_regime_request = build_reflected_domain_mixed_regime_boundary_request(
         closure,
-        ambient_pressure_Pa=ambient_pressure_Pa,
+        ambient_pressure_Pa=resolved_ambient_pressure_Pa,
         downstream_length_m=downstream_length_m,
         initial_outlet_height_m=anchored_height,
         control_section_x_offset_m=control_section_x_offset_m,
@@ -4292,7 +5194,7 @@ def solve_reflected_domain_global_coupled_downstream(
   resolved_continuation_profile = physical_field_continuation_profile
   resolved_shock_front_condition = physical_field_shock_front_condition
   if (
-    inlet_boundary_mode
+    resolved_inlet_boundary_mode
     is MocReflectedDomainCoupledEulerInletBoundaryMode
     .SOLVER_OWNED_INTERIOR_SHOCK_INTERFACE_PROFILE
   ):
@@ -4317,14 +5219,12 @@ def solve_reflected_domain_global_coupled_downstream(
       ####
       exact_field = closure.global_euler.physical_field.field
       if resolved_transonic_shock_interface_field_placement is None:
+        # Ambient pressure belongs to the downstream free boundary. It is
+        # not the local post-shock pressure target for this interior profile.
         resolved_transonic_shock_interface_field_placement = (
           build_reflected_domain_global_solver_owned_transonic_interface_placement(
             closure,
-            target_downstream_static_pressure_Pa=(
-              ambient_pressure_Pa
-              if ambient_pressure_Pa is not None
-              else None
-            ),
+            sample_count=transverse_cell_count,
           )
         )
         placement_for_failure = resolved_transonic_shock_interface_field_placement
@@ -4348,31 +5248,6 @@ def solve_reflected_domain_global_coupled_downstream(
             'transonic shock-interface placement must retain the exact '
             'global closure physical field; no cross-field handoff is allowed'
           )
-        ####
-        if ambient_pressure_Pa is not None:
-          placement_target = (
-            resolved_transonic_shock_interface_field_placement.request
-            .target_downstream_static_pressure_Pa
-          )
-          target_tolerance = max(
-            1.0e-12,
-            1.0e-9
-            * max(
-              abs(float(ambient_pressure_Pa)),
-              0.0 if placement_target is None else abs(placement_target),
-              1.0,
-            ),
-          )
-          if (
-            placement_target is None
-            or abs(placement_target - float(ambient_pressure_Pa))
-            > target_tolerance
-          ):
-            raise ValueError(
-              'a solver-owned interior placement supplied with an explicit '
-              'ambient pressure must bind that exact ambient pressure target'
-            )
-          ####
         ####
         from exhaust_plume.validation.moc_transonic_interface import (
           measure_moc_transonic_shock_interface_field_placement,
@@ -4418,7 +5293,7 @@ def solve_reflected_domain_global_coupled_downstream(
     ####
   ####
   if (
-    inlet_boundary_mode in (
+    resolved_inlet_boundary_mode in (
       MocReflectedDomainCoupledEulerInletBoundaryMode
       .SOLVER_OWNED_PHYSICAL_FIELD_CONTINUATION_PROFILE,
       MocReflectedDomainCoupledEulerInletBoundaryMode
@@ -4456,17 +5331,25 @@ def solve_reflected_domain_global_coupled_downstream(
     coupled_request = build_reflected_domain_coupled_euler_free_boundary_request(
       mixed_regime_request,
       reference_total_temperature_K=reference_total_temperature_K,
+      gas_constant_J_kgK=gas_constant_J_kgK,
       axial_cell_count=axial_cell_count,
       transverse_cell_count=transverse_cell_count,
       shape_relaxation=shape_relaxation,
       pressure_shape_relaxation=pressure_shape_relaxation,
       free_boundary_update_mode=free_boundary_update_mode,
+      free_boundary_flux_mode=free_boundary_flux_mode,
+      centerline_flux_mode=centerline_flux_mode,
+      cfl_number=cfl_number,
       max_pseudo_iterations=max_pseudo_iterations,
       max_shape_iterations=max_shape_iterations,
-      inlet_boundary_mode=inlet_boundary_mode,
-      outlet_static_pressure_Pa=outlet_static_pressure_Pa,
+      euler_residual_tolerance=euler_residual_tolerance,
+      inlet_boundary_mode=resolved_inlet_boundary_mode,
+      outlet_static_pressure_Pa=resolved_outlet_static_pressure_Pa,
+      outlet_boundary_mode=outlet_boundary_mode,
       physical_field_continuation_profile=resolved_continuation_profile,
       physical_field_shock_front_condition=resolved_shock_front_condition,
+      continuation_initial_state_seed=continuation_initial_state_seed,
+      source_expansion_fan_inlet_result=source_expansion_fan_inlet_result,
       transonic_shock_interface_field_placement=(
         resolved_transonic_shock_interface_field_placement
       ),
@@ -4504,6 +5387,15 @@ def solve_reflected_domain_global_coupled_downstream(
         None
         if boundary_geometry_profile is None
         else boundary_geometry_profile.lower_ordinate_m
+      ),
+      free_boundary_conservative_state_profile=(
+        free_boundary_conservative_state_profile
+      ),
+      free_boundary_conservative_state_profile_x_stations_m=(
+        free_boundary_conservative_state_profile_x_stations_m
+      ),
+      free_boundary_conservative_state_profile_source=(
+        free_boundary_conservative_state_profile_source
       ),
     )
     coupled_field = solve_reflected_domain_coupled_euler_free_boundary(
@@ -4619,5 +5511,405 @@ def solve_reflected_domain_global_coupled_downstream(
     downstream_boundary_trace=(
       build_reflected_domain_global_coupled_downstream_boundary_trace(candidate)
     ),
+  )
+####
+
+
+_GLOBAL_COUPLED_DOWNSTREAM_FEEDBACK_CONSUMER_SOLVER_OPTIONS = frozenset({
+  'ambient_pressure_Pa',
+  'downstream_length_m',
+  'initial_outlet_height_m',
+  'control_section_x_offset_m',
+  'control_section_height_m',
+  'control_section_sample_count',
+  'axial_station_count',
+  'axial_cell_count',
+  'transverse_cell_count',
+  'shape_relaxation',
+  'pressure_shape_relaxation',
+  'free_boundary_update_mode',
+  'free_boundary_flux_mode',
+  'centerline_flux_mode',
+  'cfl_number',
+  'max_pseudo_iterations',
+  'max_shape_iterations',
+  'euler_residual_tolerance',
+  'inlet_boundary_mode',
+  'outlet_static_pressure_Pa',
+  'physical_field_continuation_profile',
+  'physical_field_shock_front_condition',
+  'transonic_shock_interface_field_placement',
+  'free_boundary_conservative_state_profile',
+  'free_boundary_conservative_state_profile_x_stations_m',
+  'free_boundary_conservative_state_profile_source',
+})
+
+
+def consume_reflected_domain_global_coupled_downstream_upstream_feedback_proposal(
+  closure: MocReflectedDomainGlobalPhysicalClosureResult,
+  proposal: MocReflectedDomainGlobalCoupledDownstreamUpstreamFeedbackProposal,
+  *,
+  lower_ordinate_m: float,
+  reference_total_temperature_K: float,
+  solver_options: Mapping[str, Any] | None = None,
+) -> MocReflectedDomainGlobalCoupledDownstreamUpstreamFeedbackConsumerResult:
+  """Consume one proposal in the downstream coupled research solver.
+
+  The proposal's node pressures are averaged onto the exact retained cell
+  centers and its proposed boundary ordinates are retained at the exact
+  proposal stations.  The caller must provide the lower ordinate because the
+  feedback packet does not infer a coordinate origin.  ``solver_options`` is
+  an allow-listed subset of the downstream solver controls; the two feedback
+  profiles and the closure are reserved and cannot be overridden.
+
+  This function closes the downstream consumer seam only.  It does not feed
+  the coupled response back into an upstream global solve, does not mutate the
+  immutable proposal, and never authorizes canonical closure or production
+  promotion.
+  """
+
+  closure_value = (
+    closure
+    if isinstance(closure, MocReflectedDomainGlobalPhysicalClosureResult)
+    else None
+  )
+  proposal_value = (
+    proposal
+    if isinstance(
+      proposal,
+      MocReflectedDomainGlobalCoupledDownstreamUpstreamFeedbackProposal,
+    )
+    else None
+  )
+  invalid_status = (
+    MocReflectedDomainGlobalCoupledDownstreamUpstreamFeedbackConsumerStatus
+    .INVALID_INPUT
+  )
+  if closure_value is None:
+    return MocReflectedDomainGlobalCoupledDownstreamUpstreamFeedbackConsumerResult(
+      status=invalid_status,
+      closure=None,
+      proposal=proposal_value,
+      message=(
+        'closure must be a '
+        'MocReflectedDomainGlobalPhysicalClosureResult'
+      ),
+    )
+  ####
+  if proposal_value is None:
+    return MocReflectedDomainGlobalCoupledDownstreamUpstreamFeedbackConsumerResult(
+      status=invalid_status,
+      closure=closure_value,
+      proposal=None,
+      message=(
+        'proposal must be a '
+        'MocReflectedDomainGlobalCoupledDownstreamUpstreamFeedbackProposal'
+      ),
+    )
+  ####
+  if not closure_value.converged or not closure_value.physical_closure_verified:
+    return MocReflectedDomainGlobalCoupledDownstreamUpstreamFeedbackConsumerResult(
+      status=invalid_status,
+      closure=closure_value,
+      proposal=proposal_value,
+      message=(
+        'downstream feedback consumption requires a locally verified global '
+        'physical closure'
+      ),
+    )
+  ####
+  if not proposal_value.ready_for_global_resolve:
+    return MocReflectedDomainGlobalCoupledDownstreamUpstreamFeedbackConsumerResult(
+      status=(
+        MocReflectedDomainGlobalCoupledDownstreamUpstreamFeedbackConsumerStatus
+        .PROPOSAL_NOT_READY
+      ),
+      closure=closure_value,
+      proposal=proposal_value,
+      message=(
+        'upstream feedback proposal is not ready for a downstream research '
+        'consumption pass'
+      ),
+    )
+  ####
+  fingerprint = moc_reflected_domain_global_physical_closure_fingerprint(
+    closure_value
+  )
+  if proposal_value.source_closure_fingerprint != fingerprint:
+    return MocReflectedDomainGlobalCoupledDownstreamUpstreamFeedbackConsumerResult(
+      status=invalid_status,
+      closure=closure_value,
+      proposal=proposal_value,
+      message=(
+        'upstream feedback proposal retains a different closure fingerprint; '
+        'no cross-closure consumption was attempted'
+      ),
+    )
+  ####
+  try:
+    lower_ordinate = float(lower_ordinate_m)
+    reference_total_temperature = float(reference_total_temperature_K)
+  except (TypeError, ValueError) as error:
+    return MocReflectedDomainGlobalCoupledDownstreamUpstreamFeedbackConsumerResult(
+      status=invalid_status,
+      closure=closure_value,
+      proposal=proposal_value,
+      message=f'feedback consumer controls must be numeric: {error}',
+    )
+  ####
+  if (
+    not isfinite(lower_ordinate)
+    or not isfinite(reference_total_temperature)
+    or reference_total_temperature <= 0.0
+  ):
+    return MocReflectedDomainGlobalCoupledDownstreamUpstreamFeedbackConsumerResult(
+      status=invalid_status,
+      closure=closure_value,
+      proposal=proposal_value,
+      message=(
+        'lower_ordinate_m must be finite and reference_total_temperature_K '
+        'must be finite and positive'
+      ),
+    )
+  ####
+  options: dict[str, Any] = {}
+  if solver_options is not None:
+    if not isinstance(solver_options, Mapping):
+      return MocReflectedDomainGlobalCoupledDownstreamUpstreamFeedbackConsumerResult(
+        status=invalid_status,
+        closure=closure_value,
+        proposal=proposal_value,
+        message='solver_options must be a mapping when supplied',
+      )
+    ####
+    options = dict(solver_options)
+    unsupported = tuple(
+      sorted(
+        str(key)
+        for key in options
+        if key not in _GLOBAL_COUPLED_DOWNSTREAM_FEEDBACK_CONSUMER_SOLVER_OPTIONS
+      )
+    )
+    if unsupported:
+      return MocReflectedDomainGlobalCoupledDownstreamUpstreamFeedbackConsumerResult(
+        status=invalid_status,
+        closure=closure_value,
+        proposal=proposal_value,
+        message=(
+          'solver_options contains unsupported or reserved keys: '
+          f'{unsupported!r}'
+        ),
+      )
+    ####
+  ####
+  x_stations = tuple(proposal_value.matched_x_stations_m)
+  proposed_points = tuple(proposal_value.proposed_boundary_points_m)
+  proposed_pressures = tuple(proposal_value.proposed_static_pressure_Pa)
+  if any(
+    reference[0] != x_value or proposed[0] != x_value
+    for x_value, reference, proposed in zip(
+      x_stations,
+      proposal_value.reference_boundary_points_m,
+      proposed_points,
+      strict=True,
+    )
+  ):
+    return MocReflectedDomainGlobalCoupledDownstreamUpstreamFeedbackConsumerResult(
+      status=(
+        MocReflectedDomainGlobalCoupledDownstreamUpstreamFeedbackConsumerStatus
+        .PROFILE_FAILURE
+      ),
+      closure=closure_value,
+      proposal=proposal_value,
+      message=(
+        'upstream feedback boundary points do not retain the exact proposal '
+        'station frame; no regridding or translation was attempted'
+      ),
+    )
+  ####
+  proposed_boundary_y = tuple(point[1] for point in proposed_points)
+  if any(value <= lower_ordinate for value in proposed_boundary_y):
+    return MocReflectedDomainGlobalCoupledDownstreamUpstreamFeedbackConsumerResult(
+      status=(
+        MocReflectedDomainGlobalCoupledDownstreamUpstreamFeedbackConsumerStatus
+        .PROFILE_FAILURE
+      ),
+      closure=closure_value,
+      proposal=proposal_value,
+      message=(
+        'proposed feedback boundary must remain above the caller-provided '
+        'lower ordinate'
+      ),
+    )
+  ####
+  expected_axial_cell_count = len(x_stations) - 1
+  requested_axial_cell_count = options.get(
+    'axial_cell_count',
+    expected_axial_cell_count,
+  )
+  try:
+    requested_axial_cell_count_value = float(requested_axial_cell_count)
+  except (TypeError, ValueError) as error:
+    return MocReflectedDomainGlobalCoupledDownstreamUpstreamFeedbackConsumerResult(
+      status=invalid_status,
+      closure=closure_value,
+      proposal=proposal_value,
+      message=f'axial_cell_count must be numeric: {error}',
+    )
+  ####
+  if (
+    not isfinite(requested_axial_cell_count_value)
+    or requested_axial_cell_count_value != expected_axial_cell_count
+  ):
+    return MocReflectedDomainGlobalCoupledDownstreamUpstreamFeedbackConsumerResult(
+      status=(
+        MocReflectedDomainGlobalCoupledDownstreamUpstreamFeedbackConsumerStatus
+        .PROFILE_FAILURE
+      ),
+      closure=closure_value,
+      proposal=proposal_value,
+      message=(
+        'axial_cell_count must equal the number of retained feedback '
+        f'cell-center intervals ({expected_axial_cell_count})'
+      ),
+    )
+  ####
+  options['axial_cell_count'] = expected_axial_cell_count
+  try:
+    pressure_profile = (
+      MocReflectedDomainGlobalCoupledDownstreamBoundaryPressureProfile(
+        source_closure_fingerprint=fingerprint,
+        x_stations_m=tuple(
+          0.5 * (first + second)
+          for first, second in zip(x_stations, x_stations[1:])
+        ),
+        pressure_Pa=tuple(
+          0.5 * (first + second)
+          for first, second in zip(
+            proposed_pressures,
+            proposed_pressures[1:],
+          )
+        ),
+        source=(
+          'research-global-coupled-downstream-upstream-feedback-proposal-'
+          'pressure-v1'
+        ),
+        source_response_status=proposal_value.source_response_status,
+        pressure_correction_fraction=proposal_value.correction_fraction,
+        coverage_verified=proposal_value.overlap_coverage_verified,
+      )
+    )
+    geometry_profile = (
+      MocReflectedDomainGlobalCoupledDownstreamBoundaryGeometryProfile(
+        source_closure_fingerprint=fingerprint,
+        x_stations_m=x_stations,
+        boundary_y_m=proposed_boundary_y,
+        lower_ordinate_m=lower_ordinate,
+        source=(
+          'research-global-coupled-downstream-upstream-feedback-proposal-'
+          'geometry-v1'
+        ),
+        coverage_verified=proposal_value.overlap_coverage_verified,
+        source_response_status=proposal_value.source_response_status,
+        geometry_correction_fraction=0.0,
+      )
+    )
+  except (ArithmeticError, FloatingPointError, TypeError, ValueError) as error:
+    return MocReflectedDomainGlobalCoupledDownstreamUpstreamFeedbackConsumerResult(
+      status=(
+        MocReflectedDomainGlobalCoupledDownstreamUpstreamFeedbackConsumerStatus
+        .PROFILE_FAILURE
+      ),
+      closure=closure_value,
+      proposal=proposal_value,
+      message=f'feedback profile construction failed: {error}',
+    )
+  ####
+  try:
+    downstream_result = solve_reflected_domain_global_coupled_downstream(
+      closure_value,
+      reference_total_temperature_K=reference_total_temperature,
+      boundary_pressure_profile=pressure_profile,
+      boundary_geometry_profile=geometry_profile,
+      **options,
+    )
+  except (ArithmeticError, FloatingPointError, TypeError, ValueError) as error:
+    return MocReflectedDomainGlobalCoupledDownstreamUpstreamFeedbackConsumerResult(
+      status=(
+        MocReflectedDomainGlobalCoupledDownstreamUpstreamFeedbackConsumerStatus
+        .SOLVER_FAILURE
+      ),
+      closure=closure_value,
+      proposal=proposal_value,
+      boundary_pressure_profile=pressure_profile,
+      boundary_geometry_profile=geometry_profile,
+      message=f'downstream coupled research solver raised: {error}',
+    )
+  ####
+  field = downstream_result.coupled_field
+  pressure_profile_consumed = bool(
+    downstream_result.boundary_pressure_profile is pressure_profile
+    and field is not None
+    and field.free_boundary_pressure_profile_consumed
+  )
+  geometry_profile_consumed = bool(
+    downstream_result.boundary_geometry_profile is geometry_profile
+    and field is not None
+    and field.free_boundary_geometry_profile_consumed
+  )
+  source_lineage_verified = bool(
+    downstream_result.closure_lineage_verified
+    and downstream_result.boundary_pressure_profile is pressure_profile
+    and downstream_result.boundary_geometry_profile is geometry_profile
+  )
+  audit = downstream_result.coupled_field_audit
+  independent_audit_verified = bool(
+    audit is not None
+    and getattr(audit, 'converged', False)
+    and getattr(audit, 'local_consistency_verified', False)
+  )
+  consumed = bool(
+    downstream_result.status
+    is MocReflectedDomainGlobalCoupledDownstreamStatus
+    .CONVERGED_LOCAL_COUPLED_FIELD
+    and downstream_result.converged
+    and pressure_profile_consumed
+    and geometry_profile_consumed
+    and source_lineage_verified
+    and independent_audit_verified
+  )
+  status = (
+    MocReflectedDomainGlobalCoupledDownstreamUpstreamFeedbackConsumerStatus
+    .CONSUMED_BY_COUPLED_DOWNSTREAM
+    if consumed
+    else (
+      MocReflectedDomainGlobalCoupledDownstreamUpstreamFeedbackConsumerStatus
+      .SOLVER_FAILURE
+    )
+  )
+  message = (
+    'upstream feedback proposal was consumed as exact pressure and geometry '
+    'profiles by the downstream coupled research solver; upstream global '
+    're-solve, canonical boundary closure, refinement, external validation, '
+    'and production promotion remain open'
+    if consumed
+    else (
+      'downstream coupled research solver retained its typed result but did '
+      'not pass the complete local consumer receipt: '
+      f'{downstream_result.message}'
+    )
+  )
+  return MocReflectedDomainGlobalCoupledDownstreamUpstreamFeedbackConsumerResult(
+    status=status,
+    closure=closure_value,
+    proposal=proposal_value,
+    boundary_pressure_profile=pressure_profile,
+    boundary_geometry_profile=geometry_profile,
+    downstream_result=downstream_result,
+    pressure_profile_consumed=pressure_profile_consumed,
+    geometry_profile_consumed=geometry_profile_consumed,
+    source_lineage_verified=source_lineage_verified,
+    independent_audit_verified=independent_audit_verified,
+    message=message,
   )
 ####

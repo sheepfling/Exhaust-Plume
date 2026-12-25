@@ -92,6 +92,7 @@ class MocEulerTwoSidedMovingInterfaceAudit:
   maximum_normal_displacement_m: float = 0.0
   maximum_mass_flux_residual_kg_m2_s: float = 0.0
   maximum_normal_momentum_residual_Pa: float = 0.0
+  maximum_tangential_momentum_residual_Pa: float = 0.0
   maximum_energy_flux_residual_W_m2: float = 0.0
   message: str = ''
   operator_id: str = MOC_EULER_TWO_SIDED_MOVING_INTERFACE_AUDIT_OPERATOR_ID
@@ -142,6 +143,7 @@ class MocEulerTwoSidedMovingInterfaceAudit:
       'maximum_normal_displacement_m',
       'maximum_mass_flux_residual_kg_m2_s',
       'maximum_normal_momentum_residual_Pa',
+      'maximum_tangential_momentum_residual_Pa',
       'maximum_energy_flux_residual_W_m2',
     ):
       value = float(getattr(self, name))
@@ -237,6 +239,9 @@ class MocEulerTwoSidedMovingInterfaceAudit:
       'maximum_normal_momentum_residual_Pa': (
         self.maximum_normal_momentum_residual_Pa
       ),
+      'maximum_tangential_momentum_residual_Pa': (
+        self.maximum_tangential_momentum_residual_Pa
+      ),
       'maximum_energy_flux_residual_W_m2': (
         self.maximum_energy_flux_residual_W_m2
       ),
@@ -270,6 +275,7 @@ def _failure(
   maximum_normal_displacement_m: float = 0.0,
   maximum_mass_flux_residual_kg_m2_s: float = 0.0,
   maximum_normal_momentum_residual_Pa: float = 0.0,
+  maximum_tangential_momentum_residual_Pa: float = 0.0,
   maximum_energy_flux_residual_W_m2: float = 0.0,
 ) -> MocEulerTwoSidedMovingInterfaceAudit:
   return MocEulerTwoSidedMovingInterfaceAudit(
@@ -298,6 +304,9 @@ def _failure(
     maximum_normal_displacement_m=maximum_normal_displacement_m,
     maximum_mass_flux_residual_kg_m2_s=maximum_mass_flux_residual_kg_m2_s,
     maximum_normal_momentum_residual_Pa=maximum_normal_momentum_residual_Pa,
+    maximum_tangential_momentum_residual_Pa=(
+      maximum_tangential_momentum_residual_Pa
+    ),
     maximum_energy_flux_residual_W_m2=maximum_energy_flux_residual_W_m2,
     message=message,
   )
@@ -346,14 +355,14 @@ def _response_measurements(
   current: MocEulerTwoSidedFieldIterationResult,
   response: MocEulerTwoSidedInterfaceResponse,
   request: MocEulerTwoSidedMovingInterfaceRequest,
-) -> tuple[bool, bool, bool, float, float, float, float]:
+) -> tuple[bool, bool, bool, float, float, float, float, float]:
   """Recompute response lineage, motion, and all declared residual channels."""
 
   if current.shock_boundary is None:
-    return False, False, False, 0.0, 0.0, 0.0, 0.0
+    return False, False, False, 0.0, 0.0, 0.0, 0.0, 0.0
   ####
   if response.prior_shock_boundary is not current.shock_boundary:
-    return False, False, False, 0.0, 0.0, 0.0, 0.0
+    return False, False, False, 0.0, 0.0, 0.0, 0.0, 0.0
   ####
   try:
     displacements = compute_moc_euler_two_sided_interface_normal_displacements(
@@ -361,7 +370,7 @@ def _response_measurements(
       response.next_shock_boundary,
     )
   except (ArithmeticError, FloatingPointError, TypeError, ValueError):
-    return False, False, False, 0.0, 0.0, 0.0, 0.0
+    return False, False, False, 0.0, 0.0, 0.0, 0.0, 0.0
   ####
   displacement_match = bool(
     len(displacements) == len(response.normal_displacements_m)
@@ -388,10 +397,17 @@ def _response_measurements(
   )
   maximum_mass = response.maximum_mass_flux_residual_kg_m2_s
   maximum_momentum = response.maximum_normal_momentum_residual_Pa
+  maximum_tangential_momentum = (
+    response.maximum_tangential_momentum_residual_Pa
+  )
   maximum_energy = response.maximum_energy_flux_residual_W_m2
   residuals_verified = bool(
-    maximum_mass <= request.mass_flux_tolerance_kg_m2_s
+    response.tangential_momentum_residuals_Pa is not None
+    and response.signed_tangential_momentum_residuals_Pa is not None
+    and maximum_mass <= request.mass_flux_tolerance_kg_m2_s
     and maximum_momentum <= request.normal_momentum_tolerance_Pa
+    and maximum_tangential_momentum
+    <= request.tangential_momentum_tolerance_Pa
     and maximum_energy <= request.energy_flux_tolerance_W_m2
   )
   return (
@@ -401,6 +417,7 @@ def _response_measurements(
     maximum_displacement,
     maximum_mass,
     maximum_momentum,
+    maximum_tangential_momentum,
     maximum_energy,
   )
 ####
@@ -491,6 +508,7 @@ def measure_moc_euler_two_sided_moving_interface(
   maximum_displacement = 0.0
   maximum_mass = 0.0
   maximum_momentum = 0.0
+  maximum_tangential_momentum = 0.0
   maximum_energy = 0.0
   conservative_flux_closure_verified = True
   entropy_transition_verified = True
@@ -519,19 +537,24 @@ def measure_moc_euler_two_sided_moving_interface(
         displacement,
         mass,
         momentum,
+        tangential_momentum,
         energy,
       ) = _response_measurements(current, response, request)
     except (ArithmeticError, FloatingPointError, TypeError, ValueError) as error:
       response_lineage = False
       moved = False
       residuals = False
-      displacement = mass = momentum = energy = 0.0
+      displacement = mass = momentum = tangential_momentum = energy = 0.0
       failure_status = MocEulerTwoSidedMovingInterfaceAuditStatus.RESPONSE_FAILURE
       failure_message = f'moving-interface response audit raised: {error}'
     ####
     maximum_displacement = max(maximum_displacement, displacement)
     maximum_mass = max(maximum_mass, mass)
     maximum_momentum = max(maximum_momentum, momentum)
+    maximum_tangential_momentum = max(
+      maximum_tangential_momentum,
+      tangential_momentum,
+    )
     maximum_energy = max(maximum_energy, energy)
     response_conservative_flux_verified = bool(
       response.conservative_flux_closure_verified and residuals
@@ -643,7 +666,8 @@ def measure_moc_euler_two_sided_moving_interface(
       )
       failure_message = (
         'strict moving-interface response did not retain independently '
-        'verified conservative mass, normal-momentum, and energy closure'
+        'verified conservative mass, normal/tangential-momentum, and energy '
+        'closure'
       )
       break
     ####
@@ -774,6 +798,7 @@ def measure_moc_euler_two_sided_moving_interface(
     maximum_normal_displacement_m=maximum_displacement,
     maximum_mass_flux_residual_kg_m2_s=maximum_mass,
     maximum_normal_momentum_residual_Pa=maximum_momentum,
+    maximum_tangential_momentum_residual_Pa=maximum_tangential_momentum,
     maximum_energy_flux_residual_W_m2=maximum_energy,
   )
 ####

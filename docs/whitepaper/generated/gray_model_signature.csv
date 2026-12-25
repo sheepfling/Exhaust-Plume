@@ -1,0 +1,7 @@
+direction_index_0,direction_x_1,direction_y_1,direction_z_1,wavelength_m,wavelength_um,radiant_intensity_W_sr_m,valid,direction_status
+0,1.0,0.0,0.0,1e-06,1.0,109789.38198916543,True,ok
+0,1.0,0.0,0.0,2e-06,2.0,157941573.1693863,True,ok
+0,1.0,0.0,0.0,3e-06,3.0,869899339.0169746,True,ok
+1,0.0,1.0,0.0,1e-06,1.0,124895.65981554762,True,ok
+1,0.0,1.0,0.0,2e-06,2.0,200757835.3697306,True,ok
+1,0.0,1.0,0.0,3e-06,3.0,1301035117.0546973,True,ok

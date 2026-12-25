@@ -1,0 +1,254 @@
+{
+  "model": "axisymmetric-nozzle-terminal-patch-newton-finite-difference-step-sensitivity-v1",
+  "source_run_file": "exhaust_plume_terminal_patch_newton_32x16.json",
+  "source_run_sha256": "db7ef11062a5dace773ec9f60ca2b714059d13ee2b00fdad8f35ef0ba72c8f3f",
+  "terminal_solution_fingerprint": "b7278f3e582ddbd0e1e5ce9386897a39b70c4bb475fde8b9e7d857c8182fcc71",
+  "terminal_state_snapshot_sha256": "bae2cf988e656d71c126b4dd9f5def2a5ccecbe6604939bab36397b8c20a8423",
+  "patch": {
+    "axial_cell_indices": [
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31
+    ],
+    "radial_cell_indices": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9
+    ]
+  },
+  "baseline_metrics": {
+    "normalized_field_residual": 0.0003205532020929628,
+    "global_balance_relative_residual": 0.0014283333921287745
+  },
+  "solver_controls": {
+    "cfl_number": 0.4,
+    "max_iterations": 20000,
+    "normalized_field_tolerance": 1e-05,
+    "global_balance_tolerance": 1e-05,
+    "pseudo_time_update": "local-explicit-pseudotime-v1",
+    "outlet_trace_policy": "reconstructed-supersonic-outlet-v1",
+    "wall_trace_policy": "reconstructed-reflected-slip-wall-gauss2-v1"
+  },
+  "step_cases": [
+    {
+      "finite_difference_relative_step": 5e-07,
+      "jacobian_dimension": 320,
+      "jacobian_numerical_rank": 320,
+      "jacobian_condition_number": 12088.354090387975,
+      "relative_correction_rms": 0.0014766982563098332,
+      "global_max_merit_descent_factor_found": true,
+      "global_l2_merit_descent_factor_found": true,
+      "strict_global_descent_factor_found": true,
+      "candidates": [
+        {
+          "factor": 1,
+          "normalized_field_residual": 0.0004363396153599196,
+          "global_balance_relative_residual": 0.0012737287498406883,
+          "global_max_merit": 127.37287498406882,
+          "global_l2_merit": 134.6394142925156,
+          "field_residual_peak": {
+            "value": 0.0004363396153599196,
+            "axial_cell_index": 27,
+            "radial_cell_index": 10,
+            "component": "density_kg_m3",
+            "signed_residual": 15.790443955977905
+          },
+          "status": "physical-candidate"
+        },
+        {
+          "factor": 0.5,
+          "normalized_field_residual": 0.0003191085184787386,
+          "global_balance_relative_residual": 0.0013510388531695157,
+          "global_max_merit": 135.10388531695156,
+          "global_l2_merit": 138.82133227063107,
+          "field_residual_peak": {
+            "value": 0.0003191085184787386,
+            "axial_cell_index": 29,
+            "radial_cell_index": 10,
+            "component": "axial_momentum_kg_m2_s",
+            "signed_residual": -3713.2282588522567
+          },
+          "status": "physical-candidate"
+        },
+        {
+          "factor": 0.25,
+          "normalized_field_residual": 0.00031563469156341295,
+          "global_balance_relative_residual": 0.0013896883737677236,
+          "global_max_merit": 138.96883737677234,
+          "global_l2_merit": 142.50821150739037,
+          "field_residual_peak": {
+            "value": 0.00031563469156341295,
+            "axial_cell_index": 29,
+            "radial_cell_index": 10,
+            "component": "axial_momentum_kg_m2_s",
+            "signed_residual": -3672.8059212417106
+          },
+          "status": "physical-candidate"
+        },
+        {
+          "factor": 0.125,
+          "normalized_field_residual": 0.0003138996510242673,
+          "global_balance_relative_residual": 0.001409011541885054,
+          "global_max_merit": 140.9011541885054,
+          "global_l2_merit": 144.35534337455104,
+          "field_residual_peak": {
+            "value": 0.0003138996510242673,
+            "axial_cell_index": 29,
+            "radial_cell_index": 10,
+            "component": "axial_momentum_kg_m2_s",
+            "signed_residual": -3652.6165461948667
+          },
+          "status": "physical-candidate"
+        },
+        {
+          "factor": 0.0625,
+          "normalized_field_residual": 0.00031279689133200354,
+          "global_balance_relative_residual": 0.0014186726463110081,
+          "global_max_merit": 141.8672646311008,
+          "global_l2_merit": 145.27470435757365,
+          "field_residual_peak": {
+            "value": 0.00031279689133200354,
+            "axial_cell_index": 29,
+            "radial_cell_index": 10,
+            "component": "axial_momentum_kg_m2_s",
+            "signed_residual": -3639.7845526412075
+          },
+          "status": "physical-candidate"
+        },
+        {
+          "factor": 0.03125,
+          "normalized_field_residual": 0.00031224583950886043,
+          "global_balance_relative_residual": 0.0014235031062645076,
+          "global_max_merit": 142.35031062645075,
+          "global_l2_merit": 145.73464096896436,
+          "field_residual_peak": {
+            "value": 0.00031224583950886043,
+            "axial_cell_index": 29,
+            "radial_cell_index": 10,
+            "component": "axial_momentum_kg_m2_s",
+            "signed_residual": -3633.372372823691
+          },
+          "status": "physical-candidate"
+        }
+      ]
+    },
+    {
+      "finite_difference_relative_step": 2e-06,
+      "jacobian_dimension": 320,
+      "jacobian_numerical_rank": 320,
+      "jacobian_condition_number": 9089.816172906787,
+      "relative_correction_rms": 0.0015327642967788,
+      "global_max_merit_descent_factor_found": true,
+      "global_l2_merit_descent_factor_found": true,
+      "strict_global_descent_factor_found": true,
+      "candidates": [
+        {
+          "factor": 1,
+          "normalized_field_residual": 0.0004739420977113609,
+          "global_balance_relative_residual": 0.001228384792719115,
+          "global_max_merit": 122.8384792719115,
+          "global_l2_merit": 131.66435778017635,
+          "field_residual_peak": {
+            "value": 0.0004739420977113609,
+            "axial_cell_index": 27,
+            "radial_cell_index": 10,
+            "component": "density_kg_m3",
+            "signed_residual": 17.151218612403067
+          },
+          "status": "physical-candidate"
+        },
+        {
+          "factor": 0.5,
+          "normalized_field_residual": 0.00032697749013002304,
+          "global_balance_relative_residual": 0.0013283640116772341,
+          "global_max_merit": 132.8364011677234,
+          "global_l2_merit": 136.80150681081565,
+          "field_residual_peak": {
+            "value": 0.00032697749013002304,
+            "axial_cell_index": 27,
+            "radial_cell_index": 10,
+            "component": "density_kg_m3",
+            "signed_residual": 11.83280076118138
+          },
+          "status": "physical-candidate"
+        },
+        {
+          "factor": 0.25,
+          "normalized_field_residual": 0.0003155658377546547,
+          "global_balance_relative_residual": 0.001378353126289499,
+          "global_max_merit": 137.83531262894988,
+          "global_l2_merit": 141.40152540583966,
+          "field_residual_peak": {
+            "value": 0.0003155658377546547,
+            "axial_cell_index": 29,
+            "radial_cell_index": 10,
+            "component": "axial_momentum_kg_m2_s",
+            "signed_residual": -3672.0047207296416
+          },
+          "status": "physical-candidate"
+        },
+        {
+          "factor": 0.125,
+          "normalized_field_residual": 0.00031386826532824627,
+          "global_balance_relative_residual": 0.0014033441872026528,
+          "global_max_merit": 140.33441872026526,
+          "global_l2_merit": 143.80153670026047,
+          "field_residual_peak": {
+            "value": 0.00031386826532824627,
+            "axial_cell_index": 29,
+            "radial_cell_index": 10,
+            "component": "axial_momentum_kg_m2_s",
+            "signed_residual": -3652.2513342163697
+          },
+          "status": "physical-candidate"
+        },
+        {
+          "factor": 0.0625,
+          "normalized_field_residual": 0.00031278558241224066,
+          "global_balance_relative_residual": 0.0014158390068566586,
+          "global_max_merit": 141.58390068566584,
+          "global_l2_merit": 144.9977556344171,
+          "field_residual_peak": {
+            "value": 0.00031278558241224066,
+            "axial_cell_index": 29,
+            "radial_cell_index": 10,
+            "component": "axial_momentum_kg_m2_s",
+            "signed_residual": -3639.652959161219
+          },
+          "status": "physical-candidate"
+        },
+        {
+          "factor": 0.03125,
+          "normalized_field_residual": 0.00031224025718038553,
+          "global_balance_relative_residual": 0.0014220862539949257,
+          "global_max_merit": 142.20862539949255,
+          "global_l2_merit": 145.59612948170678,
+          "field_residual_peak": {
+            "value": 0.00031224025718038553,
+            "axial_cell_index": 29,
+            "radial_cell_index": 10,
+            "component": "axial_momentum_kg_m2_s",
+            "signed_residual": -3633.3074154231736
+          },
+          "status": "physical-candidate"
+        }
+      ]
+    }
+  ],
+  "source_output_match_verified": false,
+  "global_coupling_verified": false,
+  "production_claim_allowed": false,
+  "claim_ceiling": "finite-difference numerical sensitivity of a local patch correction; research counterfactual only"
+}

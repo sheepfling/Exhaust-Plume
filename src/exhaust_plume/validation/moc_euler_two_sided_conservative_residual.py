@@ -273,25 +273,35 @@ def _scaled_vector(
     raise ValueError('response did not retain all signed residual channels')
   ####
   mass = response.signed_mass_flux_residuals_kg_m2_s
-  momentum = response.signed_normal_momentum_residuals_Pa
+  normal_momentum = response.signed_normal_momentum_residuals_Pa
+  tangential_momentum = response.signed_tangential_momentum_residuals_Pa
   energy = response.signed_energy_flux_residuals_W_m2
   assert mass is not None
-  assert momentum is not None
+  assert normal_momentum is not None
+  assert tangential_momentum is not None
   assert energy is not None
-  if not len(mass) == len(momentum) == len(energy) or not mass:
+  if not (
+    len(mass)
+    == len(normal_momentum)
+    == len(tangential_momentum)
+    == len(energy)
+  ) or not mass:
     raise ValueError('signed residual channels are not aligned and non-empty')
   ####
   values: list[float] = []
-  for mass_value, momentum_value, energy_value in zip(
+  for mass_value, normal_momentum_value, tangential_momentum_value, energy_value in zip(
     mass,
-    momentum,
+    normal_momentum,
+    tangential_momentum,
     energy,
     strict=True,
   ):
     values.extend(
       (
         float(mass_value) / moving.mass_flux_tolerance_kg_m2_s,
-        float(momentum_value) / moving.normal_momentum_tolerance_Pa,
+        float(normal_momentum_value) / moving.normal_momentum_tolerance_Pa,
+        float(tangential_momentum_value)
+        / moving.tangential_momentum_tolerance_Pa,
         float(energy_value) / moving.energy_flux_tolerance_W_m2,
       )
     )

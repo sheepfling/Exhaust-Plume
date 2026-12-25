@@ -29,10 +29,31 @@ from exhaust_plume.models.nozzle.geometry import (
     ThroatShape,
     derive_nozzle_exit_from_geometry,
 )
+from exhaust_plume.models.nozzle.contour import (
+  AxisymmetricNozzleContour,
+  AxisymmetricNozzleContourSample,
+)
+from exhaust_plume.models.nozzle.quasi1d_profile import (
+  AxisymmetricNozzleQuasi1DProfile,
+  AxisymmetricNozzleQuasi1DStation,
+  solve_axisymmetric_nozzle_quasi_1d,
+)
+from exhaust_plume.models.nozzle.axisymmetric_wall import (
+  AxisymmetricNozzleWallPanel,
+  AxisymmetricNozzleWallPanelResult,
+  build_axisymmetric_nozzle_wall_panels,
+  evaluate_axisymmetric_nozzle_wall_panel,
+)
 
 __all__ = (
     'AmbientInput',
     'AmbientState',
+  'AxisymmetricNozzleContour',
+  'AxisymmetricNozzleContourSample',
+  'AxisymmetricNozzleQuasi1DProfile',
+  'AxisymmetricNozzleQuasi1DStation',
+  'AxisymmetricNozzleWallPanel',
+  'AxisymmetricNozzleWallPanelResult',
     'MachBranch',
     'NozzleExitInput',
     'NozzleExitProfile',
@@ -48,9 +69,12 @@ __all__ = (
     'derive_ambient_state',
     'derive_nozzle_exit_from_geometry',
     'derive_uniform_nozzle_exit',
+  'evaluate_axisymmetric_nozzle_wall_panel',
+  'build_axisymmetric_nozzle_wall_panels',
     'calc_area_mach_ratio',
     'calc_choked_throat_area',
     'calc_mass_flow_parameter',
     'calc_mass_flow_rate',
     'solve_mach_from_area_ratio',
+  'solve_axisymmetric_nozzle_quasi_1d',
 )

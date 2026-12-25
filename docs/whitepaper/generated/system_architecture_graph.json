@@ -1,0 +1,218 @@
+{
+  "columns": [
+    "Model and data sources",
+    "Readiness-gated adapters",
+    "Versioned lifecycle and products",
+    "Consumers and evidence"
+  ],
+  "edges": [
+    {
+      "source": "flow_models",
+      "style": "dashed",
+      "target": "visual_adapter"
+    },
+    {
+      "source": "flow_models",
+      "style": "dashed",
+      "target": "signature_bridge"
+    },
+    {
+      "source": "table_asset",
+      "style": "solid",
+      "target": "table_provider"
+    },
+    {
+      "source": "optics",
+      "style": "solid",
+      "target": "signature_bridge"
+    },
+    {
+      "source": "signature_bridge",
+      "style": "solid",
+      "target": "gray_provider"
+    },
+    {
+      "source": "ray_request",
+      "style": "solid",
+      "target": "gray_provider"
+    },
+    {
+      "source": "legacy_cli",
+      "style": "solid",
+      "target": "flow_models"
+    },
+    {
+      "source": "visual_adapter",
+      "style": "solid",
+      "target": "lifecycle"
+    },
+    {
+      "source": "table_provider",
+      "style": "solid",
+      "target": "lifecycle"
+    },
+    {
+      "source": "gray_provider",
+      "style": "solid",
+      "target": "lifecycle"
+    },
+    {
+      "source": "lifecycle",
+      "style": "solid",
+      "target": "visual_result"
+    },
+    {
+      "source": "lifecycle",
+      "style": "solid",
+      "target": "signature_result"
+    },
+    {
+      "source": "lifecycle",
+      "style": "solid",
+      "target": "ray_result"
+    },
+    {
+      "source": "visual_result",
+      "style": "dashed",
+      "target": "export"
+    },
+    {
+      "source": "signature_result",
+      "style": "dashed",
+      "target": "export"
+    },
+    {
+      "source": "signature_result",
+      "style": "dashed",
+      "target": "sensor"
+    },
+    {
+      "source": "ray_result",
+      "style": "dashed",
+      "target": "sensor"
+    },
+    {
+      "source": "visual_result",
+      "style": "dashed",
+      "target": "validation"
+    },
+    {
+      "source": "signature_result",
+      "style": "dashed",
+      "target": "validation"
+    },
+    {
+      "source": "ray_result",
+      "style": "dashed",
+      "target": "validation"
+    },
+    {
+      "source": "flow_models",
+      "style": "dashed",
+      "target": "validation"
+    }
+  ],
+  "guardrails": [
+    "MOC is a research lane and not a general production provider.",
+    "Dashed edges do not imply every provider supports every lane or automatic claim promotion.",
+    "A visual envelope, table lookup, or ray result does not by itself establish a detector measurement."
+  ],
+  "nodes": [
+    {
+      "column": 0,
+      "id": "flow_models",
+      "label": "Gas / nozzle and plume lanes\nZones \u00b7 shock train \u00b7 integral \u00b7 MOC*",
+      "row": 0
+    },
+    {
+      "column": 0,
+      "id": "table_asset",
+      "label": "Signature-table asset",
+      "row": 1
+    },
+    {
+      "column": 0,
+      "id": "optics",
+      "label": "Optical profile + spatial support",
+      "row": 2
+    },
+    {
+      "column": 0,
+      "id": "ray_request",
+      "label": "Explicit ray request",
+      "row": 3
+    },
+    {
+      "column": 0,
+      "id": "legacy_cli",
+      "label": "Legacy study CLI",
+      "row": 4
+    },
+    {
+      "column": 1,
+      "id": "visual_adapter",
+      "label": "Visual provider adapters",
+      "row": 0
+    },
+    {
+      "column": 1,
+      "id": "signature_bridge",
+      "label": "Model-to-signature bridge\n+ projected-area operator",
+      "row": 1
+    },
+    {
+      "column": 1,
+      "id": "table_provider",
+      "label": "Table-lookup provider",
+      "row": 2
+    },
+    {
+      "column": 1,
+      "id": "gray_provider",
+      "label": "Gray ray-transfer provider",
+      "row": 3
+    },
+    {
+      "column": 2,
+      "id": "lifecycle",
+      "label": "Provider \u2192 session \u2192 immutable snapshot\nCapability + typed request",
+      "row": 1
+    },
+    {
+      "column": 2,
+      "id": "visual_result",
+      "label": "Visual sectioned-tube DTO",
+      "row": 2
+    },
+    {
+      "column": 2,
+      "id": "signature_result",
+      "label": "Spectral radiant-intensity DTO",
+      "row": 3
+    },
+    {
+      "column": 2,
+      "id": "ray_result",
+      "label": "Resolved ray-transfer DTO",
+      "row": 4
+    },
+    {
+      "column": 3,
+      "id": "export",
+      "label": "Serialization \u00b7 mesh \u00b7 galleries",
+      "row": 1
+    },
+    {
+      "column": 3,
+      "id": "sensor",
+      "label": "Explicit sensor / FPA operators",
+      "row": 2
+    },
+    {
+      "column": 3,
+      "id": "validation",
+      "label": "Validation / comparison reports",
+      "row": 3
+    }
+  ]
+}

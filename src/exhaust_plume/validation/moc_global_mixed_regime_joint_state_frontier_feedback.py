@@ -20,16 +20,23 @@ from math import hypot, isfinite, log
 from types import MappingProxyType
 from typing import Any
 
+from exhaust_plume.models.moc.coupled_euler_free_boundary import (
+  MocReflectedDomainCoupledEulerCenterlineFluxMode,
+)
 from exhaust_plume.models.moc.global_physical_closure import (
   MocReflectedDomainGlobalPhysicalClosureResult,
   moc_reflected_domain_global_physical_closure_fingerprint,
 )
 from exhaust_plume.models.moc.global_coupled_downstream import (
   GLOBAL_COUPLED_DOWNSTREAM_STATE_RESIDUAL_CHANNELS,
+  GLOBAL_COUPLED_DOWNSTREAM_PHYSICAL_STATE_RESIDUAL_CHANNELS,
 )
 from exhaust_plume.validation.moc_global_boundary_state_feedback import (
   MocReflectedDomainGlobalBoundaryStateFeedbackResult,
   run_reflected_domain_global_boundary_state_feedback,
+)
+from exhaust_plume.validation.moc_global_boundary_state_joint_solve import (
+  _geometry_response_scales,
 )
 from exhaust_plume.validation.moc_global_mixed_regime_joint_state_frontier_solve import (
   MocReflectedDomainGlobalMixedRegimeJointStateFrontierSolveRequest,
@@ -57,6 +64,7 @@ from exhaust_plume.validation.moc_global_mixed_regime_shock_frontier_refinement 
 __all__ = (
   'MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_JOINT_STATE_FRONTIER_FEEDBACK_OPERATOR_ID',
   'MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_JOINT_STATE_FRONTIER_RESIDUAL_CHANNELS',
+  'MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_JOINT_STATE_FRONTIER_PHYSICAL_RESIDUAL_CHANNELS',
   'MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackStatus',
   'MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackRequest',
   'MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackIteration',
@@ -78,9 +86,11 @@ MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_JOINT_STATE_FRONTIER_FEEDBACK_OPERATOR_
 MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_JOINT_STATE_FRONTIER_RESIDUAL_CHANNELS = (
   'joint_global_conservative_mass',
   'joint_global_conservative_normal_momentum',
+  'joint_global_conservative_tangential_momentum',
   'joint_global_conservative_energy',
   'boundary_handoff_mass',
   'boundary_handoff_normal_momentum',
+  'boundary_handoff_tangential_momentum',
   'boundary_handoff_energy',
   'frontier_state_equation_conservative_euler',
   'frontier_state_equation_target_entropy',
@@ -102,6 +112,15 @@ MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_JOINT_STATE_FRONTIER_RESIDUAL_CHANNELS 
 ) + tuple(
   f'downstream_coupled_{channel}'
   for channel in GLOBAL_COUPLED_DOWNSTREAM_STATE_RESIDUAL_CHANNELS
+)
+MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_JOINT_STATE_FRONTIER_PHYSICAL_RESIDUAL_CHANNELS = (
+  MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_JOINT_STATE_FRONTIER_RESIDUAL_CHANNELS[
+    :-len(GLOBAL_COUPLED_DOWNSTREAM_STATE_RESIDUAL_CHANNELS)
+  ]
+  + tuple(
+    f'downstream_coupled_{channel}'
+    for channel in GLOBAL_COUPLED_DOWNSTREAM_PHYSICAL_STATE_RESIDUAL_CHANNELS
+  )
 )
 
 
@@ -130,8 +149,14 @@ class MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackStatus(
   PRESSURE_CORRECTION_FAILURE = (
     'joint-state-frontier-feedback-characteristic-pressure-correction-failure'
   )
+  POST_CONSUMER_RECHECK_FAILURE = (
+    'joint-state-frontier-feedback-post-consumer-recheck-failure'
+  )
   AGGREGATE_RESIDUAL_FAILURE = (
     'joint-state-frontier-feedback-aggregate-residual-failure'
+  )
+  COMPLETE_STATE_CHANNELWISE_RESIDUAL_DESCENT_FAILURE = (
+    'joint-state-frontier-feedback-complete-state-channelwise-residual-descent-failure'
   )
   RESIDUAL_DESCENT_FAILURE = (
     'joint-state-frontier-feedback-residual-descent-failure'
@@ -188,7 +213,13 @@ class MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackRequest:
   downstream_feedback_iterations: int = 2
   maximum_frame_extension_m: float = 0.5
   downstream_options: Mapping[str, Any] | None = None
+  # Optional controls for the exact physical shock-frontier step.  In
+  # particular, normal_offset_m is a geometric research parameter whose
+  # sensitivity must be visible to the feedback caller; it must not be
+  # hard-coded inside the bounded cursor.
+  frontier_step_options: Mapping[str, Any] | None = None
   two_sided_request_options: Mapping[str, Any] | None = None
+  geometry_response_scales: tuple[float, ...] | None = None
   frontier_component_tolerance: float = 1.0e-5
   fixed_point_geometry_tolerance_m: float = 1.0e-3
   fixed_point_pressure_log_tolerance: float = 1.0e-3
@@ -200,8 +231,19 @@ class MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackRequest:
   frontier_residual_exchange_options: Mapping[str, Any] | None = None
   consume_characteristic_pressure_correction: bool = False
   characteristic_pressure_correction_options: Mapping[str, Any] | None = None
+  # When enabled, rebuild the exact aggregate packet from a fresh bounded
+  # feedback solve whose source is the final post-consumer closure.  The
+  # original packet is retained separately so pressure correction cannot be
+  # mistaken for a residual measurement on its selected closure.
+  recheck_after_characteristic_pressure_correction: bool = False
   require_aggregate_residual_tolerance: bool = False
   require_aggregate_residual_descent: bool = False
+  # Compare the exact ten-channel downstream coupled-state vector retained
+  # by each rebuilt boundary-state handoff.  This is separate from the
+  # aggregate frontier packet so a scalar or another seam cannot hide a
+  # worsening conservative mass, momentum, energy, or entropy channel.
+  require_complete_state_channelwise_residual_descent: bool = False
+  use_physical_centerline_boundary_equation: bool = False
 
   def __post_init__(self) -> None:
     if not isinstance(
@@ -240,6 +282,7 @@ class MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackRequest:
       'require_residual_descent',
       'require_aggregate_residual_tolerance',
       'require_aggregate_residual_descent',
+      'require_complete_state_channelwise_residual_descent',
     ):
       if not isinstance(getattr(self, name), bool):
         raise TypeError(f'{name} must be a bool')
@@ -248,9 +291,31 @@ class MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackRequest:
     if not isinstance(self.consume_frontier_residual_exchange, bool):
       raise TypeError('consume_frontier_residual_exchange must be a bool')
     ####
+    if not isinstance(self.use_physical_centerline_boundary_equation, bool):
+      raise TypeError(
+        'use_physical_centerline_boundary_equation must be a bool'
+      )
+    ####
     if not isinstance(self.consume_characteristic_pressure_correction, bool):
       raise TypeError(
         'consume_characteristic_pressure_correction must be a bool'
+      )
+    ####
+    if not isinstance(
+      self.recheck_after_characteristic_pressure_correction,
+      bool,
+    ):
+      raise TypeError(
+        'recheck_after_characteristic_pressure_correction must be a bool'
+      )
+    ####
+    if (
+      self.recheck_after_characteristic_pressure_correction
+      and not self.consume_characteristic_pressure_correction
+    ):
+      raise ValueError(
+        'recheck_after_characteristic_pressure_correction requires '
+        'consume_characteristic_pressure_correction'
       )
     ####
     object.__setattr__(
@@ -258,6 +323,41 @@ class MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackRequest:
       'downstream_options',
       _mapping(self.downstream_options, 'downstream_options'),
     )
+    centerline_flux_mode = (self.downstream_options or {}).get(
+      'centerline_flux_mode'
+    )
+    if self.use_physical_centerline_boundary_equation and centerline_flux_mode not in (
+      None,
+      MocReflectedDomainCoupledEulerCenterlineFluxMode.MATERIAL_WALL,
+      MocReflectedDomainCoupledEulerCenterlineFluxMode.MATERIAL_WALL.value,
+    ):
+      raise ValueError(
+        'physical centerline boundary equation requires the audited '
+        'material-wall centerline flux mode; research Rusanov centerline '
+        'modes must use the non-physical residual channel set'
+      )
+    ####
+    frontier_options = _mapping(
+      self.frontier_step_options,
+      'frontier_step_options',
+    )
+    frontier_collisions = tuple(
+      key
+      for key in (
+        'case_id',
+        'closure',
+        'reference_total_temperature_K',
+        'component_tolerance',
+      )
+      if key in frontier_options
+    )
+    if frontier_collisions:
+      raise ValueError(
+        'frontier_step_options cannot override positional controls: '
+        + ', '.join(frontier_collisions)
+      )
+    ####
+    object.__setattr__(self, 'frontier_step_options', frontier_options)
     resolved_two_sided = dict(
       _mapping(self.two_sided_request_options, 'two_sided_request_options')
     )
@@ -267,6 +367,11 @@ class MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackRequest:
       'two_sided_request_options',
       MappingProxyType(resolved_two_sided),
     )
+    scales = None
+    if self.geometry_response_scales is not None:
+      scales = _geometry_response_scales(self.geometry_response_scales)
+    ####
+    object.__setattr__(self, 'geometry_response_scales', scales)
     object.__setattr__(
       self,
       'frontier_residual_exchange_options',
@@ -301,6 +406,7 @@ class MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackRequest:
       'downstream_feedback_iterations': self.downstream_feedback_iterations,
       'maximum_frame_extension_m': self.maximum_frame_extension_m,
       'frontier_component_tolerance': self.frontier_component_tolerance,
+      'frontier_step_options': dict(self.frontier_step_options or {}),
       'fixed_point_geometry_tolerance_m': self.fixed_point_geometry_tolerance_m,
       'fixed_point_pressure_log_tolerance': self.fixed_point_pressure_log_tolerance,
       'fixed_point_residual_tolerance': self.fixed_point_residual_tolerance,
@@ -318,17 +424,27 @@ class MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackRequest:
       'characteristic_pressure_correction_options': dict(
         self.characteristic_pressure_correction_options or {}
       ),
+      'recheck_after_characteristic_pressure_correction': (
+        self.recheck_after_characteristic_pressure_correction
+      ),
       'require_aggregate_residual_tolerance': (
         self.require_aggregate_residual_tolerance
       ),
       'require_aggregate_residual_descent': (
         self.require_aggregate_residual_descent
       ),
+      'require_complete_state_channelwise_residual_descent': (
+        self.require_complete_state_channelwise_residual_descent
+      ),
+      'use_physical_centerline_boundary_equation': (
+        self.use_physical_centerline_boundary_equation
+      ),
       'source_closure_fingerprint': moc_reflected_domain_global_physical_closure_fingerprint(
         self.source_closure
       ),
       'downstream_options': dict(self.downstream_options or {}),
       'two_sided_request_options': dict(self.two_sided_request_options or {}),
+      'geometry_response_scales': self.geometry_response_scales,
       'research_only': True,
       'production_claim_allowed': False,
     }
@@ -365,11 +481,16 @@ class MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackIteration:
   characteristic_pressure_correction: MocReflectedDomainGlobalMixedRegimeCharacteristicFreeBoundaryPressureCorrectionResult | None = None
   characteristic_pressure_correction_audit: MocReflectedDomainGlobalMixedRegimeCharacteristicFreeBoundaryPressureCorrectionAudit | None = None
   characteristic_pressure_correction_verified: bool = False
+  post_consumer_recheck: MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackResult | None = None
+  post_consumer_recheck_verified: bool = False
   nested_consumer_lineage_verified: bool = False
   aggregate_residual_vector: tuple[float, ...] = ()
+  pre_consumer_aggregate_residual_vector: tuple[float, ...] = ()
+  aggregate_residual_vector_source: str = 'direct-feedback'
   aggregate_residual_vector_verified: bool = False
   aggregate_residual_tolerance_verified: bool = False
   aggregate_residual_descent_verified: bool = False
+  physical_centerline_boundary_equation_requested: bool = False
 
   def __post_init__(self) -> None:
     if isinstance(self.iteration_index, bool) or not isinstance(self.iteration_index, int) or self.iteration_index < 0:
@@ -396,6 +517,10 @@ class MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackIteration:
         'characteristic_pressure_correction_audit',
         MocReflectedDomainGlobalMixedRegimeCharacteristicFreeBoundaryPressureCorrectionAudit,
       ),
+      (
+        'post_consumer_recheck',
+        MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackResult,
+      ),
       ('next_closure', MocReflectedDomainGlobalPhysicalClosureResult),
     ):
       value = getattr(self, name)
@@ -410,10 +535,12 @@ class MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackIteration:
       'joint_solve_verified',
       'frontier_residual_exchange_verified',
       'characteristic_pressure_correction_verified',
+      'post_consumer_recheck_verified',
       'nested_consumer_lineage_verified',
       'aggregate_residual_vector_verified',
       'aggregate_residual_tolerance_verified',
       'aggregate_residual_descent_verified',
+      'physical_centerline_boundary_equation_requested',
       'next_closure_lineage_verified',
       'fixed_point_verified',
       'residual_descent_verified',
@@ -425,6 +552,26 @@ class MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackIteration:
       ####
     ####
     aggregate = tuple(float(value) for value in self.aggregate_residual_vector)
+    pre_consumer_aggregate = tuple(
+      float(value) for value in self.pre_consumer_aggregate_residual_vector
+    )
+    if self.aggregate_residual_vector_source not in {
+      'direct-feedback',
+      'post-consumer-recheck',
+    }:
+      raise ValueError(
+        'aggregate_residual_vector_source must identify a supported '
+        'retained packet source'
+      )
+    ####
+    if self.aggregate_residual_vector_source == 'post-consumer-recheck' and not (
+      self.post_consumer_recheck is not None
+      and self.post_consumer_recheck_verified
+    ):
+      raise ValueError(
+        'post-consumer aggregate packets require a verified retained recheck'
+      )
+    ####
     if aggregate and (
       len(aggregate)
       != len(MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_JOINT_STATE_FRONTIER_RESIDUAL_CHANNELS)
@@ -433,6 +580,21 @@ class MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackIteration:
       raise ValueError(
         'aggregate_residual_vector must contain the exact finite, nonnegative '
         'joint state/frontier residual channels'
+      )
+    ####
+    if pre_consumer_aggregate and (
+      len(pre_consumer_aggregate)
+      != len(MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_JOINT_STATE_FRONTIER_RESIDUAL_CHANNELS)
+      or any(not isfinite(value) or value < 0.0 for value in pre_consumer_aggregate)
+    ):
+      raise ValueError(
+        'pre_consumer_aggregate_residual_vector must contain the exact '
+        'finite, nonnegative joint state/frontier residual channels'
+      )
+    ####
+    if self.post_consumer_recheck_verified and self.post_consumer_recheck is None:
+      raise ValueError(
+        'post_consumer_recheck_verified requires a retained post-consumer result'
       )
     ####
     if self.aggregate_residual_vector_verified and not aggregate:
@@ -457,6 +619,11 @@ class MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackIteration:
       )
     ####
     object.__setattr__(self, 'aggregate_residual_vector', aggregate)
+    object.__setattr__(
+      self,
+      'pre_consumer_aggregate_residual_vector',
+      pre_consumer_aggregate,
+    )
     for name in (
       'geometry_delta_m',
       'pressure_log_delta',
@@ -511,6 +678,18 @@ class MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackIteration:
           and self.characteristic_pressure_correction_audit.converged
         )
       )
+      and (
+        (
+          self.post_consumer_recheck is None
+          and not self.post_consumer_recheck_verified
+        )
+        or (
+          self.post_consumer_recheck is not None
+          and self.post_consumer_recheck_verified
+          and self.post_consumer_recheck.feedback_completed
+          and self.post_consumer_recheck.aggregate_residual_chain_verified
+        )
+      )
       and self.nested_consumer_lineage_verified
       and self.next_closure_lineage_verified
       and self.next_closure is not None
@@ -523,7 +702,11 @@ class MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackIteration:
   def aggregate_residual_channels(self) -> tuple[str, ...]:
     """Return the ordered names for the retained cross-seam packet."""
 
-    return MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_JOINT_STATE_FRONTIER_RESIDUAL_CHANNELS
+    return (
+      MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_JOINT_STATE_FRONTIER_PHYSICAL_RESIDUAL_CHANNELS
+      if self.physical_centerline_boundary_equation_requested
+      else MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_JOINT_STATE_FRONTIER_RESIDUAL_CHANNELS
+    )
   ####
 
   def as_report(self) -> dict[str, Any]:
@@ -551,11 +734,19 @@ class MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackIteration:
       'characteristic_pressure_correction_verified': (
         self.characteristic_pressure_correction_verified
       ),
+      'post_consumer_recheck_verified': self.post_consumer_recheck_verified,
       'nested_consumer_lineage_verified': self.nested_consumer_lineage_verified,
       'aggregate_residual_channels': (
-        MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_JOINT_STATE_FRONTIER_RESIDUAL_CHANNELS
+        self.aggregate_residual_channels
+      ),
+      'physical_centerline_boundary_equation_requested': (
+        self.physical_centerline_boundary_equation_requested
       ),
       'aggregate_residual_vector': self.aggregate_residual_vector,
+      'pre_consumer_aggregate_residual_vector': (
+        self.pre_consumer_aggregate_residual_vector
+      ),
+      'aggregate_residual_vector_source': self.aggregate_residual_vector_source,
       'aggregate_residual_vector_verified': (
         self.aggregate_residual_vector_verified
       ),
@@ -593,6 +784,11 @@ class MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackIteration:
         if self.characteristic_pressure_correction_audit is None
         else self.characteristic_pressure_correction_audit.as_report()
       ),
+      'post_consumer_recheck': (
+        None
+        if self.post_consumer_recheck is None
+        else self.post_consumer_recheck.as_report()
+      ),
       'message': self.message,
     }
   ####
@@ -621,9 +817,11 @@ class MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackResult:
   message: str = ''
   frontier_residual_exchange_chain_verified: bool = False
   characteristic_pressure_correction_chain_verified: bool = False
+  post_consumer_recheck_chain_verified: bool = False
   aggregate_residual_chain_verified: bool = False
   aggregate_residual_tolerance_verified: bool = False
   aggregate_residual_descent_verified: bool = False
+  complete_state_channelwise_residual_descent_verified: bool = False
   nested_consumer_lineage_chain_verified: bool = False
 
   def __post_init__(self) -> None:
@@ -665,9 +863,11 @@ class MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackResult:
       'joint_solve_chain_verified',
       'frontier_residual_exchange_chain_verified',
       'characteristic_pressure_correction_chain_verified',
+      'post_consumer_recheck_chain_verified',
       'aggregate_residual_chain_verified',
       'aggregate_residual_tolerance_verified',
       'aggregate_residual_descent_verified',
+      'complete_state_channelwise_residual_descent_verified',
       'nested_consumer_lineage_chain_verified',
       'fixed_point_verified',
       'residual_descent_verified',
@@ -701,9 +901,15 @@ class MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackResult:
       and self.joint_solve_chain_verified
       and self.frontier_residual_exchange_chain_verified
       and self.characteristic_pressure_correction_chain_verified
+      and (
+        self.request is None
+        or not self.request.recheck_after_characteristic_pressure_correction
+        or self.post_consumer_recheck_chain_verified
+      )
       and self.aggregate_residual_chain_verified
       and self.aggregate_residual_tolerance_verified
       and self.aggregate_residual_descent_verified
+      and self.complete_state_channelwise_residual_descent_verified
       and self.nested_consumer_lineage_chain_verified
       and self.fixed_point_verified
       and self.residual_descent_verified
@@ -719,7 +925,12 @@ class MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackResult:
   def aggregate_residual_channels(self) -> tuple[str, ...]:
     """Return the ordered names for every iteration residual packet."""
 
-    return MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_JOINT_STATE_FRONTIER_RESIDUAL_CHANNELS
+    return (
+      MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_JOINT_STATE_FRONTIER_PHYSICAL_RESIDUAL_CHANNELS
+      if self.request is not None
+      and self.request.use_physical_centerline_boundary_equation
+      else MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_JOINT_STATE_FRONTIER_RESIDUAL_CHANNELS
+    )
   ####
 
   def as_report(self) -> dict[str, Any]:
@@ -738,8 +949,17 @@ class MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackResult:
       'characteristic_pressure_correction_chain_verified': (
         self.characteristic_pressure_correction_chain_verified
       ),
+      'post_consumer_recheck_chain_verified': (
+        self.post_consumer_recheck_chain_verified
+      ),
       'aggregate_residual_channels': (
-        MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_JOINT_STATE_FRONTIER_RESIDUAL_CHANNELS
+        self.aggregate_residual_channels
+      ),
+      'physical_centerline_boundary_equation_requested': (
+        bool(
+          self.request is not None
+          and self.request.use_physical_centerline_boundary_equation
+        )
       ),
       'aggregate_residual_chain_verified': (
         self.aggregate_residual_chain_verified
@@ -749,6 +969,9 @@ class MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackResult:
       ),
       'aggregate_residual_descent_verified': (
         self.aggregate_residual_descent_verified
+      ),
+      'complete_state_channelwise_residual_descent_verified': (
+        self.complete_state_channelwise_residual_descent_verified
       ),
       'nested_consumer_lineage_chain_verified': (
         self.nested_consumer_lineage_chain_verified
@@ -802,9 +1025,11 @@ class MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackAudit:
   message: str = ''
   residual_exchange_chain_replayed: bool = False
   characteristic_pressure_correction_chain_replayed: bool = False
+  post_consumer_recheck_chain_replayed: bool = False
   aggregate_residual_chain_replayed: bool = False
   aggregate_residual_tolerance_replayed: bool = False
   aggregate_residual_descent_replayed: bool = False
+  complete_state_channelwise_residual_descent_replayed: bool = False
   nested_consumer_lineage_chain_replayed: bool = False
 
   def __post_init__(self) -> None:
@@ -828,9 +1053,11 @@ class MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackAudit:
       'joint_chain_replayed',
       'residual_exchange_chain_replayed',
       'characteristic_pressure_correction_chain_replayed',
+      'post_consumer_recheck_chain_replayed',
       'aggregate_residual_chain_replayed',
       'aggregate_residual_tolerance_replayed',
       'aggregate_residual_descent_replayed',
+      'complete_state_channelwise_residual_descent_replayed',
       'nested_consumer_lineage_chain_replayed',
       'convergence_flags_replayed',
       'independent_joint_feedback_verified',
@@ -879,6 +1106,9 @@ class MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackAudit:
       'characteristic_pressure_correction_chain_replayed': (
         self.characteristic_pressure_correction_chain_replayed
       ),
+      'post_consumer_recheck_chain_replayed': (
+        self.post_consumer_recheck_chain_replayed
+      ),
       'aggregate_residual_chain_replayed': (
         self.aggregate_residual_chain_replayed
       ),
@@ -887,6 +1117,9 @@ class MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackAudit:
       ),
       'aggregate_residual_descent_replayed': (
         self.aggregate_residual_descent_replayed
+      ),
+      'complete_state_channelwise_residual_descent_replayed': (
+        self.complete_state_channelwise_residual_descent_replayed
       ),
       'nested_consumer_lineage_chain_replayed': (
         self.nested_consumer_lineage_chain_replayed
@@ -1066,6 +1299,8 @@ def _nested_consumer_lineage_verified(
 
 def _build_aggregate_residual_vector(
   iteration: MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackIteration,
+  *,
+  use_physical_centerline_boundary_equation: bool = False,
 ) -> tuple[float, ...] | None:
   """Assemble the exact cross-seam residual packet for one feedback step.
 
@@ -1089,7 +1324,7 @@ def _build_aggregate_residual_vector(
   global_channels = tuple(
     float(value) for value in joint_state.refreshed_dimensioned_channel_maxima
   )
-  if len(global_channels) != 3:
+  if len(global_channels) != 4:
     return None
   ####
   handoff_channels = (
@@ -1100,6 +1335,10 @@ def _build_aggregate_residual_vector(
     _normalized_maximum(
       handoff.signed_normal_momentum_residuals_Pa,
       state_request.normal_momentum_tolerance_Pa,
+    ),
+    _normalized_maximum(
+      handoff.signed_tangential_momentum_residuals_Pa,
+      state_request.tangential_momentum_tolerance_Pa,
     ),
     _normalized_maximum(
       handoff.signed_energy_flux_residuals_W_m2,
@@ -1197,7 +1436,11 @@ def _build_aggregate_residual_vector(
       downstream_response.normal_velocity_tolerance_m_s,
     ),
   )
-  coupled_channels = downstream_result.normalized_coupled_state_residual_vector
+  coupled_channels = (
+    downstream_result.normalized_physical_coupled_state_residual_vector
+    if use_physical_centerline_boundary_equation
+    else downstream_result.normalized_coupled_state_residual_vector
+  )
   if coupled_channels is None:
     return None
   ####
@@ -1293,10 +1536,97 @@ def _aggregate_residual_descent(
 ####
 
 
+def _boundary_state_channelwise_residual_vectors(
+  iterations: tuple[
+    MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackIteration,
+    ...,
+  ],
+) -> tuple[tuple[float, ...], ...]:
+  """Return one exact downstream-state vector per rebuilt handoff.
+
+  The nested boundary-state runner currently performs one fresh global solve
+  for each joint-feedback iteration.  Retain only that handoff's latest
+  downstream vector here so an inner implementation detail cannot be counted
+  as an additional outer closure update.
+  """
+
+  vectors: list[tuple[float, ...]] = []
+  for iteration in iterations:
+    run = iteration.boundary_state_feedback.boundary_feedback_run
+    if run is None:
+      return ()
+    ####
+    retained = run.downstream_normalized_coupled_state_residual_vectors
+    if not retained:
+      return ()
+    ####
+    vector = tuple(float(value) for value in retained[-1])
+    if (
+      len(vector) != len(GLOBAL_COUPLED_DOWNSTREAM_STATE_RESIDUAL_CHANNELS)
+      or any(not isfinite(value) or value < 0.0 for value in vector)
+    ):
+      return ()
+    ####
+    vectors.append(vector)
+  ####
+  return tuple(vectors)
+####
+
+
+def _boundary_state_channelwise_residual_descent(
+  vectors: tuple[tuple[float, ...], ...],
+  *,
+  strict: bool,
+) -> bool:
+  """Check non-worsening complete-state channels across fresh handoffs."""
+
+  if not vectors or not vectors[0]:
+    return False
+  ####
+  width = len(vectors[0])
+  if any(
+    len(vector) != width
+    or any(not isfinite(value) or value < 0.0 for value in vector)
+    for vector in vectors
+  ):
+    return False
+  ####
+  if len(vectors) == 1:
+    return not strict
+  ####
+  numerical_tolerance = 1.0e-12
+  for before, after in zip(vectors, vectors[1:], strict=True):
+    if not all(
+      next_value
+      <= current_value + numerical_tolerance * max(1.0, abs(current_value))
+      for current_value, next_value in zip(before, after, strict=True)
+    ):
+      return False
+    ####
+    if strict and not any(
+      next_value
+      < current_value - numerical_tolerance * max(1.0, abs(current_value))
+      for current_value, next_value in zip(before, after, strict=True)
+    ):
+      return False
+    ####
+  ####
+  return True
+####
+
+
 def run_reflected_domain_global_mixed_regime_joint_state_frontier_feedback(
   request: MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackRequest,
 ) -> MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackResult:
-  """Run bounded feedback with a fresh physical frontier at every step."""
+  """Run bounded feedback with a fresh physical frontier at every step.
+
+  ``require_complete_state_channelwise_residual_descent`` compares the exact
+  ten-channel downstream coupled-state vectors retained by successive
+  boundary-state handoffs.  It is deliberately evaluated across the outer
+  fresh-closure sequence, rather than treating the one-step nested runner as
+  evidence of descent.  A missing vector, a worsening channel, or no active
+  improvement fails closed.
+  """
 
   status_type = MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackStatus
   if not isinstance(
@@ -1326,6 +1656,9 @@ def run_reflected_domain_global_mixed_regime_joint_state_frontier_feedback(
         downstream_options=dict(request.downstream_options or {}),
         boundary_condition_options={'consume_target_geometry': True},
         two_sided_request_options=dict(request.two_sided_request_options or {}),
+        use_physical_centerline_boundary_equation=(
+          request.use_physical_centerline_boundary_equation
+        ),
       )
     except (ArithmeticError, FloatingPointError, RuntimeError, TypeError, ValueError) as error:
       return _failure(
@@ -1385,6 +1718,7 @@ def run_reflected_domain_global_mixed_regime_joint_state_frontier_feedback(
           closure=handoff_source,
           reference_total_temperature_K=request.reference_total_temperature_K,
           component_tolerance=request.frontier_component_tolerance,
+          **dict(request.frontier_step_options or {}),
         )
       )
     except (ArithmeticError, FloatingPointError, RuntimeError, TypeError, ValueError) as error:
@@ -1427,6 +1761,7 @@ def run_reflected_domain_global_mixed_regime_joint_state_frontier_feedback(
           source_frontier_step=frontier_step,
           reference_total_temperature_K=request.reference_total_temperature_K,
           component_tolerance=request.frontier_component_tolerance,
+          geometry_response_scales=request.geometry_response_scales,
         )
       )
     except (ArithmeticError, FloatingPointError, RuntimeError, TypeError, ValueError) as error:
@@ -1501,6 +1836,7 @@ def run_reflected_domain_global_mixed_regime_joint_state_frontier_feedback(
               request.reference_total_temperature_K
             ),
             component_tolerance=request.frontier_component_tolerance,
+            **dict(request.frontier_step_options or {}),
           )
         )
         characteristic_pressure_correction = (
@@ -1634,6 +1970,96 @@ def run_reflected_domain_global_mixed_regime_joint_state_frontier_feedback(
         next_closure = frontier_residual_exchange.final_closure
       ####
     ####
+    post_consumer_recheck = None
+    post_consumer_recheck_verified = False
+    if request.recheck_after_characteristic_pressure_correction:
+      try:
+        post_consumer_recheck = (
+          run_reflected_domain_global_mixed_regime_joint_state_frontier_feedback(
+            MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackRequest(
+              source_closure=next_closure,
+              reference_total_temperature_K=(
+                request.reference_total_temperature_K
+              ),
+              maximum_iterations=1,
+              downstream_feedback_iterations=request.downstream_feedback_iterations,
+              maximum_frame_extension_m=request.maximum_frame_extension_m,
+              downstream_options=dict(request.downstream_options or {}),
+              frontier_step_options=dict(request.frontier_step_options or {}),
+              two_sided_request_options=dict(
+                request.two_sided_request_options or {}
+              ),
+              geometry_response_scales=request.geometry_response_scales,
+              frontier_component_tolerance=request.frontier_component_tolerance,
+              require_fixed_point=False,
+              require_residual_descent=False,
+              consume_frontier_residual_exchange=False,
+              consume_characteristic_pressure_correction=False,
+              require_aggregate_residual_tolerance=False,
+              require_aggregate_residual_descent=False,
+              require_complete_state_channelwise_residual_descent=False,
+              use_physical_centerline_boundary_equation=(
+                request.use_physical_centerline_boundary_equation
+              ),
+              source=(
+                'research-global-mixed-regime-joint-state-frontier-'
+                'feedback-post-consumer-recheck-v1'
+              ),
+            )
+          )
+        )
+      except (
+        ArithmeticError,
+        FloatingPointError,
+        RuntimeError,
+        TypeError,
+        ValueError,
+      ) as error:
+        return _failure(
+          status_type.POST_CONSUMER_RECHECK_FAILURE,
+          f'post-consumer recheck iteration {iteration_index} raised: {error}',
+          request=request,
+          source_closure=request.source_closure,
+          final_closure=next_closure,
+          iterations=tuple(retained),
+          feedback_completed=False,
+          frontier_chain_verified=False,
+          joint_solve_chain_verified=False,
+          characteristic_pressure_correction_chain_verified=(
+            not request.consume_characteristic_pressure_correction
+          ),
+          independent_audit_verified=False,
+        )
+      ####
+      post_consumer_recheck_verified = bool(
+        post_consumer_recheck.source_closure is next_closure
+        and post_consumer_recheck.feedback_completed
+        and len(post_consumer_recheck.iterations) == 1
+        and post_consumer_recheck.iterations[0].source_closure is next_closure
+        and post_consumer_recheck.aggregate_residual_chain_verified
+        and post_consumer_recheck.iterations[0].aggregate_residual_vector_verified
+        and post_consumer_recheck.chain_promotion_blocked
+        and not post_consumer_recheck.production_claim_allowed
+      )
+      if not post_consumer_recheck_verified:
+        return _failure(
+          status_type.POST_CONSUMER_RECHECK_FAILURE,
+          'post-consumer recheck did not retain an exact final-closure source '
+          'lineage and verified aggregate residual packet',
+          request=request,
+          source_closure=request.source_closure,
+          final_closure=next_closure,
+          iterations=tuple(retained),
+          feedback_completed=False,
+          frontier_chain_verified=False,
+          joint_solve_chain_verified=False,
+          characteristic_pressure_correction_chain_verified=(
+            not request.consume_characteristic_pressure_correction
+          ),
+          independent_audit_verified=False,
+        )
+      ####
+    ####
     next_closure_lineage_verified = bool(
       next_closure is (
         frontier_residual_exchange.final_closure
@@ -1662,7 +2088,7 @@ def run_reflected_domain_global_mixed_regime_joint_state_frontier_feedback(
       characteristic_pressure_correction,
       frontier_residual_exchange,
     )
-    aggregate_vector = _build_aggregate_residual_vector(
+    pre_consumer_aggregate_vector = _build_aggregate_residual_vector(
       MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackIteration(
         iteration_index=iteration_index,
         source_closure=current,
@@ -1693,7 +2119,21 @@ def run_reflected_domain_global_mixed_regime_joint_state_frontier_feedback(
         next_closure_lineage_verified=next_closure_lineage_verified,
         chain_promotion_blocked=True,
         production_claim_allowed=False,
-      )
+      ),
+      use_physical_centerline_boundary_equation=(
+        request.use_physical_centerline_boundary_equation
+      ),
+    )
+    aggregate_vector = (
+      post_consumer_recheck.iterations[-1].aggregate_residual_vector
+      if post_consumer_recheck_verified
+      and post_consumer_recheck is not None
+      else pre_consumer_aggregate_vector
+    )
+    aggregate_vector_source = (
+      'post-consumer-recheck'
+      if post_consumer_recheck_verified
+      else 'direct-feedback'
     )
     aggregate_vector_verified = aggregate_vector is not None
     aggregate_vectors = tuple(
@@ -1758,6 +2198,8 @@ def run_reflected_domain_global_mixed_regime_joint_state_frontier_feedback(
       characteristic_pressure_correction_verified=(
         characteristic_pressure_correction_verified
       ),
+      post_consumer_recheck=post_consumer_recheck,
+      post_consumer_recheck_verified=post_consumer_recheck_verified,
       nested_consumer_lineage_verified=nested_consumer_lineage_verified,
       next_closure_lineage_verified=next_closure_lineage_verified,
       fixed_point_verified=fixed,
@@ -1776,9 +2218,16 @@ def run_reflected_domain_global_mixed_regime_joint_state_frontier_feedback(
         )
       ),
       aggregate_residual_vector=aggregate_vector or (),
+      pre_consumer_aggregate_residual_vector=(
+        pre_consumer_aggregate_vector or ()
+      ),
+      aggregate_residual_vector_source=aggregate_vector_source,
       aggregate_residual_vector_verified=aggregate_vector_verified,
       aggregate_residual_tolerance_verified=aggregate_tolerance_verified,
       aggregate_residual_descent_verified=aggregate_descent_verified,
+      physical_centerline_boundary_equation_requested=(
+        request.use_physical_centerline_boundary_equation
+      ),
     )
     retained.append(iteration)
     if not aggregate_vector_verified:
@@ -1976,11 +2425,41 @@ def run_reflected_domain_global_mixed_regime_joint_state_frontier_feedback(
       )
     )
   )
+  post_consumer_recheck_chain = bool(
+    not request.recheck_after_characteristic_pressure_correction
+    or (
+      iterations
+      and all(
+        item.post_consumer_recheck_verified
+        and item.post_consumer_recheck is not None
+        and item.post_consumer_recheck.feedback_completed
+        and item.post_consumer_recheck.aggregate_residual_chain_verified
+        for item in iterations
+      )
+    )
+  )
   nested_consumer_lineage_chain = bool(
     iterations
     and all(item.nested_consumer_lineage_verified for item in iterations)
   )
-  if request.require_aggregate_residual_tolerance and not aggregate_tolerance:
+  boundary_state_vectors = _boundary_state_channelwise_residual_vectors(iterations)
+  complete_state_channelwise_residual_descent = (
+    _boundary_state_channelwise_residual_descent(
+      boundary_state_vectors,
+      strict=request.require_complete_state_channelwise_residual_descent,
+    )
+  )
+  if (
+    request.require_complete_state_channelwise_residual_descent
+    and not complete_state_channelwise_residual_descent
+  ):
+    status = status_type.COMPLETE_STATE_CHANNELWISE_RESIDUAL_DESCENT_FAILURE
+    message = (
+      'complete downstream coupled-state channels did not satisfy the '
+      'strict non-worsening and active-descent policy across fresh '
+      'boundary-state handoffs'
+    )
+  elif request.require_aggregate_residual_tolerance and not aggregate_tolerance:
     status = status_type.AGGREGATE_RESIDUAL_FAILURE
     message = 'aggregate joint state/frontier channels remain outside their declared tolerance units'
   elif request.require_aggregate_residual_descent and not aggregate_descent:
@@ -2021,6 +2500,7 @@ def run_reflected_domain_global_mixed_regime_joint_state_frontier_feedback(
     characteristic_pressure_correction_chain_verified=(
       characteristic_pressure_correction_chain
     ),
+    post_consumer_recheck_chain_verified=post_consumer_recheck_chain,
     nested_consumer_lineage_chain_verified=nested_consumer_lineage_chain,
     fixed_point_verified=fixed,
     residual_descent_verified=residual_descent,
@@ -2032,6 +2512,9 @@ def run_reflected_domain_global_mixed_regime_joint_state_frontier_feedback(
     aggregate_residual_chain_verified=aggregate_chain,
     aggregate_residual_tolerance_verified=aggregate_tolerance,
     aggregate_residual_descent_verified=aggregate_descent,
+    complete_state_channelwise_residual_descent_verified=(
+      complete_state_channelwise_residual_descent
+    ),
     message=message,
   )
 ####
@@ -2211,6 +2694,56 @@ def audit_reflected_domain_global_mixed_regime_joint_state_frontier_feedback(
       )
     )
   )
+  post_consumer_recheck_chain = bool(
+    count_replayed
+    and all(
+      replay_item.post_consumer_recheck_verified
+      == result_item.post_consumer_recheck_verified
+      and (
+        (
+          replay_item.post_consumer_recheck is None
+          and result_item.post_consumer_recheck is None
+        )
+        or (
+          replay_item.post_consumer_recheck is not None
+          and result_item.post_consumer_recheck is not None
+          and replay_item.post_consumer_recheck.status
+          is result_item.post_consumer_recheck.status
+          and replay_item.post_consumer_recheck.source_closure is not None
+          and result_item.post_consumer_recheck.source_closure is not None
+          and moc_reflected_domain_global_physical_closure_fingerprint(
+            replay_item.post_consumer_recheck.source_closure
+          )
+          == moc_reflected_domain_global_physical_closure_fingerprint(
+            result_item.post_consumer_recheck.source_closure
+          )
+          and replay_item.post_consumer_recheck.final_closure is not None
+          and result_item.post_consumer_recheck.final_closure is not None
+          and moc_reflected_domain_global_physical_closure_fingerprint(
+            replay_item.post_consumer_recheck.final_closure
+          )
+          == moc_reflected_domain_global_physical_closure_fingerprint(
+            result_item.post_consumer_recheck.final_closure
+          )
+          and len(replay_item.post_consumer_recheck.iterations)
+          == len(result_item.post_consumer_recheck.iterations)
+          and tuple(
+            nested.aggregate_residual_vector
+            for nested in replay_item.post_consumer_recheck.iterations
+          )
+          == tuple(
+            nested.aggregate_residual_vector
+            for nested in result_item.post_consumer_recheck.iterations
+          )
+        )
+      )
+      for replay_item, result_item in zip(
+        replay.iterations,
+        result.iterations,
+        strict=True,
+      )
+    )
+  )
   nested_consumer_lineage_chain = bool(
     count_replayed
     and all(
@@ -2261,6 +2794,8 @@ def audit_reflected_domain_global_mixed_regime_joint_state_frontier_feedback(
     == result.frontier_residual_exchange_chain_verified
     and replay.characteristic_pressure_correction_chain_verified
     == result.characteristic_pressure_correction_chain_verified
+    and replay.post_consumer_recheck_chain_verified
+    == result.post_consumer_recheck_chain_verified
     and replay.nested_consumer_lineage_chain_verified
     == result.nested_consumer_lineage_chain_verified
     and replay.fixed_point_verified == result.fixed_point_verified
@@ -2272,6 +2807,8 @@ def audit_reflected_domain_global_mixed_regime_joint_state_frontier_feedback(
     == result.aggregate_residual_tolerance_verified
     and replay.aggregate_residual_descent_verified
     == result.aggregate_residual_descent_verified
+    and replay.complete_state_channelwise_residual_descent_verified
+    == result.complete_state_channelwise_residual_descent_verified
   )
   independent = bool(
     request_replayed
@@ -2281,8 +2818,11 @@ def audit_reflected_domain_global_mixed_regime_joint_state_frontier_feedback(
     and joint_chain
     and residual_exchange_chain
     and characteristic_pressure_correction_chain
+    and post_consumer_recheck_chain
     and aggregate_residual_chain
     and nested_consumer_lineage_chain
+    and replay.complete_state_channelwise_residual_descent_verified
+    == result.complete_state_channelwise_residual_descent_verified
     and convergence_flags
     and replay.independent_audit_verified
     and replay.chain_promotion_blocked
@@ -2304,6 +2844,7 @@ def audit_reflected_domain_global_mixed_regime_joint_state_frontier_feedback(
     characteristic_pressure_correction_chain_replayed=(
       characteristic_pressure_correction_chain
     ),
+    post_consumer_recheck_chain_replayed=post_consumer_recheck_chain,
     nested_consumer_lineage_chain_replayed=nested_consumer_lineage_chain,
     aggregate_residual_chain_replayed=aggregate_residual_chain,
     aggregate_residual_tolerance_replayed=(
@@ -2313,6 +2854,10 @@ def audit_reflected_domain_global_mixed_regime_joint_state_frontier_feedback(
     aggregate_residual_descent_replayed=(
       replay.aggregate_residual_descent_verified
       == result.aggregate_residual_descent_verified
+    ),
+    complete_state_channelwise_residual_descent_replayed=(
+      replay.complete_state_channelwise_residual_descent_verified
+      == result.complete_state_channelwise_residual_descent_verified
     ),
     convergence_flags_replayed=convergence_flags,
     independent_joint_feedback_verified=independent,

@@ -1,0 +1,15 @@
+{
+  "contract_id": "plume.fpa.detector-frame@1",
+  "fixture": {
+    "file": "fpa_detector_frame_v1.json",
+    "sha256": "3a34e852ba9ef1b0c897eb139b4fc2a4882ff4692e6f42e631b600d19b0ac0dc",
+    "synthetic": true
+  },
+  "generator": "scripts/generate_fpa_detector_contract_assets.py",
+  "manifest_version": "exhaust-plume-fpa-detector-frame-assets-v1",
+  "schema": {
+    "dialect": "https://json-schema.org/draft/2020-12/schema",
+    "file": "fpa_detector_frame_v1.schema.json",
+    "sha256": "19d5f39f95baf45e8333f4f12dbaac4427ea065949d5e2f3d74787b0cbf7809f"
+  }
+}

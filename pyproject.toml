@@ -46,7 +46,7 @@ version = {attr = "exhaust_plume.constants.VERSION"}
 
 [tool.pytest.ini_options]
 addopts = "-ra -p no:cacheprovider"
-pythonpath = ["src"]
+pythonpath = ["src", "."]
 testpaths = ["tests"]
 
 [tool.ruff]

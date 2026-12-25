@@ -1,6 +1,5 @@
 # -*- coding: utf-8 -*-
-"""
-"""
+"""Projected-area calculations for revolved plume sections and view aspects."""
 from __future__ import annotations
 
 import warnings

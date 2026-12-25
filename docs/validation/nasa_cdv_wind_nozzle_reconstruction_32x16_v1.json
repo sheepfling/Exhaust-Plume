@@ -1,0 +1,2456 @@
+{
+  "baseline": {
+    "interior_reconstruction": "piecewise-constant-v1 (pre-reconstruction baseline)",
+    "run": {
+      "cell_volume_relative_max_difference": 2.0497061498494094e-15,
+      "conservative_state_metrics": {
+        "axial_momentum_kg_m2_s": {
+          "maximum_absolute_error": 1.0203332724507845,
+          "volume_weighted_relative_l2": 0.020261567770595852,
+          "volume_weighted_rmse": 0.6123378706941941
+        },
+        "density_kg_m3": {
+          "maximum_absolute_error": 0.038474565460701715,
+          "volume_weighted_relative_l2": 0.07520992423176433,
+          "volume_weighted_rmse": 0.012686961757416924
+        },
+        "radial_momentum_kg_m2_s": {
+          "maximum_absolute_error": 0.04882630668493987,
+          "volume_weighted_relative_l2": 0.03766340307657775,
+          "volume_weighted_rmse": 0.022837346376986156
+        },
+        "total_energy_density_j_m3": {
+          "maximum_absolute_error": 1386.5416724514544,
+          "volume_weighted_relative_l2": 0.05975730792591709,
+          "volume_weighted_rmse": 448.17627846434016
+        }
+      },
+      "derived_cell_state_metrics": {
+        "mach": {
+          "maximum_absolute_error": 0.18378295821006674,
+          "volume_weighted_relative_l2": 0.04145871859598471,
+          "volume_weighted_rmse": 0.06618468334954443
+        },
+        "static_pressure_Pa": {
+          "maximum_absolute_error": 687.7090247936262,
+          "volume_weighted_relative_l2": 0.11038376938578676,
+          "volume_weighted_rmse": 212.71876813458186
+        }
+      },
+      "global_balance_relative_residual": 9.981657448735725e-06,
+      "maximum_relative_entropy_parameter_deviation": 0.012767066052219533,
+      "mesh_axial_radial": [
+        32,
+        16
+      ],
+      "normalized_field_residual": 1.2516383255168536e-07,
+      "solver_iteration_count": 5948,
+      "solver_status": "converged-local-nozzle-euler",
+      "wall_frustum_relative_max_difference_from_nasa_geometry": 0.00014099071289503732
+    },
+    "source_report": "nasa_cdv_wind_nozzle_same_support_refinement_v1.json",
+    "source_report_sha256": "81dbd7a9550def261a05ff5c857a0a0ccf4eff4e9633cdf6b4f14025ff9afb60"
+  },
+  "code_sha256": {
+    "cfl_probe_comparator": "53affbd0d045c2cecaa8dde7291e2abd75c749085e58006b972bd7cc2a13dc1f",
+    "comparator": "01bbc84a62f1a01d8039e927e352585428c65c0cb3a7f997ac3eb90dec4a37af",
+    "l2_backtracking_comparator": "442dd9626b6b6c27ee91c0aded17cb594224cbce6b88600a9da4b97935588286",
+    "l2_backtracking_solver": "7c03a5d48bdf2c717d832023217ec183934aeed45db8a6cf1de1e33c70ce5280",
+    "max_merit_backtracking_comparator": "442dd9626b6b6c27ee91c0aded17cb594224cbce6b88600a9da4b97935588286",
+    "max_merit_backtracking_solver": "9cf15844bae01a9ef3bc893d3337898b30bcc2db3e5d8c434731b14fe4f1401e",
+    "outlet_trace_comparator": "e337c9ff016d15add42948f2ebc0be2deb50f723ba9d0bf375ac3cfd412e4882",
+    "outlet_trace_policy_regression": "92a913f7458a8ebade3c829b0c08ca7f397558d16e11179a140192e7ad5030eb",
+    "outlet_trace_solver": "f248d2451ce710d1ced0af42aaa2a2ff61e098bd62fd1345296c432fa09ae297",
+    "residual_audit_comparator": "e337c9ff016d15add42948f2ebc0be2deb50f723ba9d0bf375ac3cfd412e4882",
+    "solver": "395ac09ab7a931147621c584152a71843c625a3fb7327107cb511373d9b98c39",
+    "wall_trace_policy_solver": "ae86bb03bcb44dd662901ab3bc41bb4ab02ce49d3561306f0c939bc7f029d6cb",
+    "wall_trace_policy_comparator": "26637333407d8728bfa2a722643a5a1b338eb04604dd863d36f92e25f90ab52d",
+    "wall_trace_policy_regression": "600522684b51e418c269a17e3070dc3ce60dc2b14a2876f62f252d8a7ae76b6e",
+    "wall_trace_policy_moc_export": "106603aa6b2f2382e9a40dc1ee8773430c15f0d615eca5ca099252cb9a35efb2",
+    "implicit_reconstructed_wall_solver_snapshot": "a8d18eec6d638135fa16085336e8e149b2a7582ffedbd18f263b8b8d71fd6056",
+    "implicit_reconstructed_wall_comparator_snapshot": "e337c9ff016d15add42948f2ebc0be2deb50f723ba9d0bf375ac3cfd412e4882",
+    "residual_decomposition_solver": "631830dcfea96311c675f01c6ee4cd0cd6ecf978eea931c9be627dc826575523",
+    "residual_decomposition_comparator": "3f022bd51fc9632644e1d32aacce94a07888db7b7082f02e320ce9c798d762ae",
+    "residual_decomposition_solver_test": "0933d55b5cea6815cf889b0510003d8788275b059ef50e7ffb268c67ac97de56",
+    "residual_decomposition_audit_test": "03c27397d0b91c10edaeeb4adbf26f061636afab5b958582b5980fa709f41f1f",
+    "face_flux_solver": "8f850eb6ddd2d1a7e8267cd35bb532f230b53aee132d7ee2382839a391a75554",
+    "face_flux_comparator": "b5de05ebcdb537aee92a591bb7fb5f9d3010c2b27397bdb39b9f391d229f1e3b",
+    "face_flux_solver_test": "4b8ff208c9a003c06c922a653c617159d2c8b7f36de9530a82606edff54bffc7",
+    "face_flux_audit_test": "bd79ec8e8dab78a8c124b8e2447998f88bfd7c3a06ca612ae183d5b4d5f127cc",
+    "physical_flux_split_comparator": "ebe97af0a1cd08b5ee5a242ae0fd16362b7e522b4e452c2aba9a20a013ef6659",
+    "physical_flux_split_audit_test": "4f4079908bc31a57f1f70384fc6c0d325a4ebbebad52c06906d98576e666fc52",
+    "local_pseudotime_response_comparator": "9301fbaca484aa22f56d387217b5ed49090962b087263c4f9e9d4d4bbc803444",
+    "local_pseudotime_response_test": "213c7bee8fce05cbbfb686b9c0af68f706b2fe9097845777dc28749bdaeba2e6",
+    "terminal_relaxation_ladder_comparator": "9301fbaca484aa22f56d387217b5ed49090962b087263c4f9e9d4d4bbc803444",
+    "terminal_relaxation_ladder_test": "213c7bee8fce05cbbfb686b9c0af68f706b2fe9097845777dc28749bdaeba2e6",
+    "terminal_patch_newton_comparator": "250d9c05ce616d298b2a1cf357e63184aa4d67acb7232d99de0a5c224cd2687f",
+    "terminal_patch_newton_test": "d6ad30ff42b483c79871a81a5f7b951d5d66d456a00a3652219e1cbc7f00b2cb",
+    "adaptive_patch_newton_driver": "2a2120d3b3f5bbf1fccff35a2c6dd67460e2f64b6e43fd0b9519f2991fa0e645"
+  },
+  "comparison_decision": {
+    "baseline_converged": true,
+    "formal_entropy_stability_claim": false,
+    "next_action": "Evaluate a controlled local-explicit relaxation-factor ladder from the exact terminal field for factors 1, 1/2, 1/4, 1/8, and 1/16. Replay each updated field and report the full residual metrics plus component-wise response at i=28..31, j=0..3. Keep boundary policies and both 1e-5 gates fixed; only then decide whether a local update/preconditioner change is justified. Source admission and production gates remain closed.",
+    "reason": "The 32x16 high-order solve remains nonconverged. The residual-history trace shows strong oscillation and the fixed-CFL 0.1 screen has mixed response. An opt-in global max-merit backtracking update decreases the joint max residual for five pseudo-time updates, then stops after nine rejected trials at iteration 5; its residual remains about 50 times above tolerance. The scaled-L2 backtracking variant stalls after three updates. Both modes fail closed and are research-only; neither establishes source eligibility or makes mapped errors admissible. An independent audit replays the reported field maximum and shows that volume-integrated cell residuals match boundary-minus-source balance to within 1.11e-13 relative; the largest normalized field residual is in the last axial/wall cell, while radial momentum is the limiting global balance. No bookkeeping defect or source eligibility is inferred. The explicit cell-average supersonic outlet policy is request-bound and does not alter the default. Frozen-state swaps move the field peak from the terminal wall cell one axial cell upstream; the 2,500-step local-explicit cell-average run has a mixed nonmonotonic response and remains nonconverged with both residual minima above 1e-5. A pressure-traction-only wall swap reduces radial global imbalance on the frozen field but retains about 0.003 wall-normal velocity fraction of sound, so it is not an admissible wall closure. No source or production eligibility changes. A reconstructed reflected-wall flux integrated at two Gauss points is now an explicit opt-in request policy; the prior cell-average wall trace remains the default. On the same 16x8 NASA WIND case, both policies reach the 20,000-iteration cap and fail field convergence. Reconstructed wall quadrature lowers the reconstructed wall-normal diagnostic from 0.00668 to 0.00373 of sound speed but raises final global balance from 2.280e-4 to 2.987e-4. At 32x16, the reconstructed-wall full-cap field/balance are 3.206e-4/1.428e-3 versus 3.195e-4/1.446e-3 for the prior cell-average wall trace: a small mixed change, with neither gate passing. The sampled field minimum remains above tolerance and global balance rebounds after a transient pass. At 8x4 both policies converge locally, but the wall-normal diagnostic remains nonzero. No source/output, global-coupling, or production flag changes. The 2026-11-15 full-cap residual decomposition confirms the dominant near-exit density/axial-momentum/energy residual at (29,1) is axial flux divergence; at the axial-momentum peak it is about 5.5 times the radial divergence. Radial momentum is instead limited by the near-wall radial-flux/geometric-source balance. This run uses the same controls as the retained reconstructed-wall probe and reproduces the field and global residuals within 3.2e-15 and 2.0e-14 absolute respectively, but its exact solution fingerprint differs and is retained as a distinct run. The new report preserves the per-cell term replay; convergence still fails and all source/global/production flags remain false. The face-flux report exactly reproduces the preceding residual-decomposition fingerprint and residual metrics. Axial momentum flux decreases across cells 28-30, then increases through cell 31; at peak cell (29,1), axial flux divergence is -1.39198e-4 versus radial divergence -2.52328e-5. This localizes the mode to an interior axial face-flux change but does not yet separate physical pressure/convective flux from numerical Rusanov dissipation. Convergence and all source/global/production gates remain closed. The 2026-11-15 physical-flux split replay has the exact same solution fingerprint as the preceding face-flux report. At peak axial-momentum cell (29,1), convection and pressure contribute -1.01037e-4 and -6.75420e-5 to axial divergence, while the Rusanov contribution is +2.93817e-5 (about a 17.4% offset). At adjacent cell (30,1), Rusanov contributes -9.34372e-5 against +6.31372e-5 convective and -5.14494e-6 pressure terms. All 20 integrated face decompositions replay to at most 4.21e-16 relative error. The spatially mixed response does not justify changing dissipation; compare the local pseudo-time update response with the split terms before selecting a flux or update change. Solver convergence and all source/global/production gates remain closed. The 2026-11-15 exact-fingerprint terminal-state response replay applies one local-explicit CFL update without changing the retained solution. With no positivity backtracks, normalized field residual rises from 3.20553202093e-4 to 3.23290831442e-4 (+0.854%), and global balance rises from 1.42833339213e-3 to 1.55794722676e-3 (+9.074%). In the near-exit, axis-adjacent j=1 column, axial-momentum normalized residual improves in (28,1) and (31,1) but worsens in (29,1) and (30,1). The local update increments replay against the split axial convective/pressure/Rusanov, radial flux, and geometric-source terms. The mixed spatial response and full-field increase motivate a controlled relaxation-factor ladder at the terminal state; they do not identify a global flux correction or promote any source or production gate.",
+    "reconstruction_converged": false,
+    "reconstruction_is_eligible_for_accuracy_acceptance": false
+  },
+  "convergence_history_summary": {
+    "balance_tolerance_passed_at_any_iteration": true,
+    "field_tolerance_passed_at_any_iteration": false,
+    "final": {
+      "combined_residual": 0.0014462850970278288,
+      "global_balance_relative_residual": 0.0014462850970278288,
+      "normalized_field_residual": 0.0003195126131753989
+    },
+    "initial": {
+      "combined_residual": 0.0008349869529985996,
+      "global_balance_relative_residual": 0.0008349869529985996,
+      "normalized_field_residual": 0.0005053664485839195
+    },
+    "joint_tolerances_passed_at_any_iteration": false,
+    "minimum": {
+      "combined_residual": {
+        "iteration": 1593,
+        "value": 0.00012036612905042546
+      },
+      "global_balance_relative_residual": {
+        "iteration": 15192,
+        "value": 7.08767328539481e-07
+      },
+      "normalized_field_residual": {
+        "iteration": 776,
+        "value": 5.213759232391451e-05
+      }
+    },
+    "sampled_nonmonotonic_steps": {
+      "combined_residual": {
+        "decreases": 34,
+        "increases": 30
+      },
+      "global_balance_relative_residual": {
+        "decreases": 34,
+        "increases": 30
+      },
+      "normalized_field_residual": {
+        "decreases": 26,
+        "increases": 38
+      }
+    },
+    "sampled_point_count": 65
+  },
+  "evidence_role": "research component code-to-code comparison; not experimental validation",
+  "outlet_trace_policy_probes": {
+    "cell_average_outlet_l2_backtracking": {
+      "combined_residual": 0.0004320108606165863,
+      "file": "nasa_cdv_wind_32x16_cell_average_outlet_l2_backtracking_v1.json",
+      "global_balance_relative_residual": 0.00043118136338220767,
+      "global_residual_backtrack_count": 9,
+      "normalized_field_residual": 0.0004320108606165863,
+      "production_claim_allowed": false,
+      "sha256": "45b113f647932f7eacef01fa3afc1f1c1d30c612b5991899844ff902c6e9d607",
+      "solution_fingerprint": "331bf69386377e3415c8fe5b486eff612c1de7836be104fcdd5c22e2be543195",
+      "solver_controls": {
+        "cfl_number": 0.4,
+        "global_balance_tolerance": 1e-05,
+        "max_iterations": 500,
+        "normalized_field_tolerance": 1e-05,
+        "outlet_trace_policy": "cell-average-supersonic-outlet-v1",
+        "pseudo_time_update": "global-l2-residual-backtracking-v1"
+      },
+      "solver_iteration_count": 3,
+      "solver_status": "global-residual-stagnation"
+    },
+    "cell_average_outlet_local_explicit_2500": {
+      "combined_residual": 0.0007628503624333336,
+      "file": "nasa_cdv_wind_32x16_cell_average_outlet_local_explicit_2500_v1.json",
+      "global_balance_relative_residual": 0.0007628503624333336,
+      "max_wall_normal_velocity_fraction": 0.003367185696890875,
+      "normalized_field_residual": 0.0002587736306296815,
+      "residual_minima": {
+        "combined_residual": {
+          "iteration": 1894,
+          "value": 9.815083356857831e-05
+        },
+        "global_balance_relative_residual": {
+          "iteration": 2286,
+          "value": 6.114951581463504e-05
+        },
+        "normalized_field_residual": {
+          "iteration": 1089,
+          "value": 2.4064376160166775e-05
+        }
+      },
+      "sha256": "04125910e6c1679521172d6ca1226366e7b02e629abad6dc0f4a8ed5c17d03f6",
+      "solution_fingerprint": "7da2cb1e1b11936e7b61b9a8cc6bdb6e6e94f89dab74bbb8fbfcfd68720f4d97",
+      "solver_controls": {
+        "cfl_number": 0.4,
+        "global_balance_tolerance": 1e-05,
+        "max_iterations": 2500,
+        "normalized_field_tolerance": 1e-05,
+        "outlet_trace_policy": "cell-average-supersonic-outlet-v1",
+        "pseudo_time_update": "local-explicit-pseudotime-v1"
+      },
+      "solver_iteration_count": 2500,
+      "solver_status": "maximum-iterations"
+    },
+    "cell_average_outlet_max_backtracking": {
+      "combined_residual": 0.0004320108606165863,
+      "file": "nasa_cdv_wind_32x16_cell_average_outlet_max_backtracking_v1.json",
+      "global_balance_relative_residual": 0.00043118136338220767,
+      "global_residual_backtrack_count": 9,
+      "normalized_field_residual": 0.0004320108606165863,
+      "production_claim_allowed": false,
+      "sha256": "592d7a3a3d2804321da46ba7e3c95a1b3c99ca504264a64f994d001a2ef448ee",
+      "solution_fingerprint": "0e0e65df8be29e2b038bc09f06390713f30ee8943cbe7ebb9216688b6f40835e",
+      "solver_controls": {
+        "cfl_number": 0.4,
+        "global_balance_tolerance": 1e-05,
+        "max_iterations": 500,
+        "normalized_field_tolerance": 1e-05,
+        "outlet_trace_policy": "cell-average-supersonic-outlet-v1",
+        "pseudo_time_update": "global-residual-backtracking-v1"
+      },
+      "solver_iteration_count": 3,
+      "solver_status": "global-residual-stagnation"
+    }
+  },
+  "paired_controls": {
+    "cfl_number": 0.4,
+    "contour": "same NASA CDV contour and target x=5..10 in domain as existing same-support report",
+    "gamma": 1.4,
+    "global_balance_tolerance": 1e-05,
+    "max_iterations": 20000,
+    "mesh_axial_radial": [
+      32,
+      16
+    ],
+    "normalized_field_tolerance": 1e-05,
+    "reference_mapping_and_norm": "NASA node-centered conservative states interpolated in mapped (x, r/R_wall) coordinates, then integrated onto the local solver's annular frustum control volumes; volume-weighted relative L2, sqrt(sum(V*(model-reference)^2)/sum(V*reference^2))",
+    "throat_flux": "unchanged exact sonic physical flux",
+    "total_pressure_psi": 1.0,
+    "total_temperature_rankine": 100.0,
+    "wall_treatment": "unchanged reflected-ghost Rusanov slip-wall law"
+  },
+  "reconstruction_run": {
+    "cell_volume_relative_max_difference": 2.0497061498494094e-15,
+    "convergence_history_recorded_in_raw_report": true,
+    "density_relative_l2": 0.0021966221436890546,
+    "file": "nasa_cdv_wind_32x16_log_entropy_parameter_minmod_v1.json",
+    "global_balance_relative_residual": 0.0014462850970278288,
+    "global_coupling_verified": false,
+    "interior_flux_scheme": "log-entropy-parameter-minmod-reconstruction-plus-scaled-rusanov-dissipation",
+    "interior_reconstruction": "log-entropy-parameter-minmod-rusanov-v1",
+    "mach_relative_l2": 0.0011921752992643249,
+    "maximum_relative_entropy_parameter_deviation": 0.00047412570040108825,
+    "normalized_field_residual": 0.0003195126131753989,
+    "positivity_limited_cell_count": 0,
+    "pressure_relative_l2": 0.0026471686282088123,
+    "production_claim_allowed": false,
+    "sha256": "a5f76ef0ffab6b9417eeb1f2e249ecf29acfde7d27f57a5a2d848933827a1e89",
+    "solver_converged_locally": false,
+    "solver_iteration_count": 20000,
+    "solver_status": "maximum-iterations",
+    "source_output_match_verified": false,
+    "total_energy_relative_l2": 0.0016681053165087088,
+    "wall_frustum_relative_max_difference_from_nasa_geometry": 0.00014099071289491673
+  },
+  "reduced_cfl_probe": {
+    "acceptance_status": "diagnostic-only; both convergence tolerances remain unmet",
+    "at_iteration_2500_cfl_0_1": {
+      "combined_residual": 0.00036665508901942445,
+      "global_balance_relative_residual": 0.0002753181271979702,
+      "normalized_field_residual": 0.00036665508901942445
+    },
+    "at_iteration_2500_cfl_0_4": {
+      "combined_residual": 0.0005819550899607833,
+      "global_balance_relative_residual": 0.0005819550899607833,
+      "iteration": 2500,
+      "normalized_field_residual": 0.00032372136644225774
+    },
+    "file": "nasa_cdv_wind_32x16_cfl01_probe_v1.json",
+    "final_residuals": {
+      "combined_residual": 0.00036665508901942445,
+      "global_balance_relative_residual": 0.0002753181271979702,
+      "normalized_field_residual": 0.00036665508901942445
+    },
+    "initial_residuals": {
+      "combined_residual": 0.0008349869529985996,
+      "global_balance_relative_residual": 0.0008349869529985996,
+      "normalized_field_residual": 0.0005053664485839195
+    },
+    "minimum_residuals": {
+      "combined_residual": {
+        "iteration": 2252,
+        "value": 0.00033128180377465626
+      },
+      "global_balance_relative_residual": {
+        "iteration": 47,
+        "value": 0.00014693593232572587
+      },
+      "normalized_field_residual": {
+        "iteration": 2121,
+        "value": 0.00014374981067809717
+      }
+    },
+    "same_mesh_source_gas_and_wall_law": true,
+    "sampled_point_count": 65,
+    "sha256": "4f26a741ba2d4d1bc876ae1a4f33e276101bec49a4a57c90867d08b7b4479c8a",
+    "solver_controls": {
+      "cfl_number": 0.1,
+      "global_balance_tolerance": 1e-05,
+      "max_iterations": 2500,
+      "normalized_field_tolerance": 1e-05
+    },
+    "solver_iteration_count": 2500,
+    "solver_status": "maximum-iterations"
+  },
+  "reference": {
+    "case_id": "nasa-cdv-wind-cp16-fine-v1",
+    "fixture_path": "tests/fixtures/validity/nasa_cdv_wind_cp16_fine_v1.npz",
+    "fixture_sha256": "4a5c6d547b2927d10949418961b03436343e33d325221d1ea4cd84c7acc6c108",
+    "solution_sha256": "693a7839d77710d84d21c16380f94d32d704a95a5f16c80c8d421045dd244919",
+    "support": "same mapped NASA WIND field volume-averaged onto local solver annular frusta"
+  },
+  "residual_backtracking_probes": {
+    "max_merit": {
+      "file": "nasa_cdv_wind_32x16_global_residual_backtracking_v1.json",
+      "final": {
+        "combined_residual": 0.0004956859298513211,
+        "global_balance_relative_residual": 0.0004956859298513211,
+        "normalized_field_residual": 0.0004954771158620139
+      },
+      "frozen_state_trace_sensitivity": {
+        "cell_average_outlet_only": {
+          "normalized_field_residual": 0.00046519811165862375,
+          "peak_cell": {
+            "axial_cell_index": 30,
+            "component": "density_kg_m3_s",
+            "radial_cell_index": 15
+          },
+          "radial_momentum_relative_global_balance": 0.00036223447658818294
+        },
+        "claim_ceiling": "diagnostic frozen-state boundary sensitivity; no re-solve or physical acceptance",
+        "pressure_traction_wall_only_radial_momentum_relative_balance": 5.276069762025686e-05,
+        "wall_trace_max_normal_velocity_fraction_of_sound": 0.003057243729839904
+      },
+      "global_residual_backtrack_count": 15,
+      "initial": {
+        "combined_residual": 0.0008349869529985996,
+        "global_balance_relative_residual": 0.0008349869529985996,
+        "normalized_field_residual": 0.0005053664485839195
+      },
+      "iteration_count": 5,
+      "minimum": {
+        "combined_residual": {
+          "iteration": 5,
+          "value": 0.0004956859298513211
+        },
+        "global_balance_relative_residual": {
+          "iteration": 5,
+          "value": 0.0004956859298513211
+        },
+        "normalized_field_residual": {
+          "iteration": 2,
+          "value": 0.00040877415039372394
+        }
+      },
+      "residual_audit": {
+        "dominant_global_balance_component": "radial_momentum_kg_m2_s2",
+        "field_metric_replayed": true,
+        "maximum_relative_cell_to_global_balance_difference": 1.1044920917380085e-13,
+        "normalized_density_peak_cell_zero_based": [
+          31,
+          15
+        ],
+        "normalized_radial_momentum_peak_cell_zero_based": [
+          31,
+          14
+        ]
+      },
+      "sampled_point_count": 6,
+      "sha256": "b3e6e207d72ffc6e9c5ba30a1ffd78e0f56ba26eac7fb5d87e5572c76b143992",
+      "solver_controls": {
+        "cfl_number": 0.4,
+        "global_balance_tolerance": 1e-05,
+        "max_iterations": 500,
+        "normalized_field_tolerance": 1e-05,
+        "pseudo_time_update": "global-residual-backtracking-v1"
+      },
+      "solver_status": "global-residual-stagnation"
+    },
+    "scaled_l2": {
+      "file": "nasa_cdv_wind_32x16_global_l2_residual_backtracking_v1.json",
+      "final": {
+        "combined_residual": 0.0005357746765340524,
+        "global_balance_relative_residual": 0.0005357746765340524,
+        "normalized_field_residual": 0.0004439800645790099
+      },
+      "frozen_state_trace_sensitivity": {
+        "cell_average_outlet_only": {
+          "normalized_field_residual": 0.0004211689759664949,
+          "peak_cell": {
+            "axial_cell_index": 30,
+            "component": "density_kg_m3_s",
+            "radial_cell_index": 15
+          },
+          "radial_momentum_relative_global_balance": 0.00040186265061893287
+        },
+        "claim_ceiling": "diagnostic frozen-state boundary sensitivity; no re-solve or physical acceptance",
+        "pressure_traction_wall_only_radial_momentum_relative_balance": 4.0595827367092074e-05,
+        "wall_trace_max_normal_velocity_fraction_of_sound": 0.0029180521332743264
+      },
+      "global_residual_backtrack_count": 9,
+      "initial": {
+        "combined_residual": 0.0008349869529985996,
+        "global_balance_relative_residual": 0.0008349869529985996,
+        "normalized_field_residual": 0.0005053664485839195
+      },
+      "iteration_count": 3,
+      "minimum": {
+        "combined_residual": {
+          "iteration": 3,
+          "value": 0.0005357746765340524
+        },
+        "global_balance_relative_residual": {
+          "iteration": 3,
+          "value": 0.0005357746765340524
+        },
+        "normalized_field_residual": {
+          "iteration": 2,
+          "value": 0.00040877415039372394
+        }
+      },
+      "residual_audit": {
+        "dominant_global_balance_component": "radial_momentum_kg_m2_s2",
+        "field_metric_replayed": true,
+        "maximum_relative_cell_to_global_balance_difference": 3.8494016252866137e-14,
+        "normalized_density_peak_cell_zero_based": [
+          31,
+          15
+        ],
+        "normalized_radial_momentum_peak_cell_zero_based": [
+          31,
+          14
+        ]
+      },
+      "sampled_point_count": 4,
+      "sha256": "98c8b0c649a59a9f22ab5526d99d049fa9eee06f2e617c68d037fec2c3da41f9",
+      "solver_controls": {
+        "cfl_number": 0.4,
+        "global_balance_tolerance": 1e-05,
+        "max_iterations": 500,
+        "normalized_field_tolerance": 1e-05,
+        "pseudo_time_update": "global-l2-residual-backtracking-v1"
+      },
+      "solver_status": "global-residual-stagnation"
+    }
+  },
+  "schema_id": "exhaust-plume.nasa-cdv-wind-nozzle-reconstruction-comparison@1",
+  "wall_trace_policy_probes": {
+    "default_policy": "cell-average-reflected-slip-wall-v1",
+    "research_policy": "reconstructed-reflected-slip-wall-gauss2-v1",
+    "decision": "Keep the pre-existing cell-average wall trace as the default; make reconstructed wall quadrature an explicit request-bound research choice. Neither policy passes the 16x8 or 32x16 field gate. Reconstructed quadrature reduces the wall-normal diagnostic at matched meshes but does not improve full convergence.",
+    "claim_ceiling": "local nozzle code-to-code method sensitivity only; no source admission, plume coupling, or production eligibility",
+    "probes": {
+      "cell_average_8x4": {
+        "file": "nasa_cdv_wind_8x4_cell_average_wall_trace_v1.json",
+        "sha256": "ba7b041cdbc0a540461f91bf5517e9e9a5e7270ed6a66aa8bc9cd562dce44ff3",
+        "solution_fingerprint": "ef891114d226b387cf8d3e55d76fd7ab1f5ba753b9295ebe22aec4c226b137ea",
+        "solver_status": "converged-local-nozzle-euler",
+        "solver_iteration_count": 1548,
+        "solver_controls": {
+          "cfl_number": 0.4,
+          "max_iterations": 20000,
+          "normalized_field_tolerance": 1e-05,
+          "global_balance_tolerance": 1e-05,
+          "pseudo_time_update": "local-explicit-pseudotime-v1",
+          "outlet_trace_policy": "reconstructed-supersonic-outlet-v1",
+          "wall_trace_policy": "cell-average-reflected-slip-wall-v1"
+        },
+        "normalized_field_residual": 5.990528207678074e-07,
+        "global_balance_relative_residual": 9.794989464092222e-06,
+        "residual_minima": {
+          "normalized_field_residual": {
+            "iteration": 1548,
+            "value": 5.990528207678074e-07
+          },
+          "global_balance_relative_residual": {
+            "iteration": 1548,
+            "value": 9.794989464092222e-06
+          },
+          "combined_residual": {
+            "iteration": 1548,
+            "value": 9.794989464092222e-06
+          }
+        },
+        "maximum_reconstructed_wall_normal_velocity_fraction_of_sound": 0.012512233557582613,
+        "maximum_normalized_residual_replays_reported_field_metric": true,
+        "cell_to_boundary_max_relative_closure": 3.80386794333807e-08,
+        "solver_code_sha256": "ae86bb03bcb44dd662901ab3bc41bb4ab02ce49d3561306f0c939bc7f029d6cb",
+        "comparator_code_sha256": "26637333407d8728bfa2a722643a5a1b338eb04604dd863d36f92e25f90ab52d",
+        "source_output_match_verified": false,
+        "global_coupling_verified": false,
+        "production_claim_allowed": false
+      },
+      "reconstructed_8x4": {
+        "file": "nasa_cdv_wind_8x4_reconstructed_wall_trace_v1.json",
+        "sha256": "6891ecdbb7c264a6e93f452684a456c9c758fa083864a6d9f95e676788712b65",
+        "solution_fingerprint": "f08d02ac38ee7b15a59ed31742698f1d11556480ea33a10a5795da20d38077b1",
+        "solver_status": "converged-local-nozzle-euler",
+        "solver_iteration_count": 1548,
+        "solver_controls": {
+          "cfl_number": 0.4,
+          "max_iterations": 20000,
+          "normalized_field_tolerance": 1e-05,
+          "global_balance_tolerance": 1e-05,
+          "pseudo_time_update": "local-explicit-pseudotime-v1",
+          "outlet_trace_policy": "reconstructed-supersonic-outlet-v1",
+          "wall_trace_policy": "reconstructed-reflected-slip-wall-gauss2-v1"
+        },
+        "normalized_field_residual": 6.109764700481344e-07,
+        "global_balance_relative_residual": 9.914904605705056e-06,
+        "residual_minima": {
+          "normalized_field_residual": {
+            "iteration": 1485,
+            "value": 6.030966809533326e-07
+          },
+          "global_balance_relative_residual": {
+            "iteration": 1548,
+            "value": 9.914904605705056e-06
+          },
+          "combined_residual": {
+            "iteration": 1548,
+            "value": 9.914904605705056e-06
+          }
+        },
+        "maximum_reconstructed_wall_normal_velocity_fraction_of_sound": 0.007230972367233793,
+        "maximum_normalized_residual_replays_reported_field_metric": true,
+        "cell_to_boundary_max_relative_closure": 3.795866558545495e-09,
+        "solver_code_sha256": "a8d18eec6d638135fa16085336e8e149b2a7582ffedbd18f263b8b8d71fd6056",
+        "comparator_code_sha256": "e337c9ff016d15add42948f2ebc0be2deb50f723ba9d0bf375ac3cfd412e4882",
+        "source_output_match_verified": false,
+        "global_coupling_verified": false,
+        "production_claim_allowed": false
+      },
+      "cell_average_16x8": {
+        "file": "nasa_cdv_wind_16x8_cell_average_wall_trace_v1.json",
+        "sha256": "6c8a6407a963be98bf9b429bb3649ac3ab5860fd21d218d428e43baf6f70896b",
+        "solution_fingerprint": "a3a6579f953deed5933872ca6ad02731a62daed692ce08ca138270b83ac19703",
+        "solver_status": "maximum-iterations",
+        "solver_iteration_count": 20000,
+        "solver_controls": {
+          "cfl_number": 0.4,
+          "max_iterations": 20000,
+          "normalized_field_tolerance": 1e-05,
+          "global_balance_tolerance": 1e-05,
+          "pseudo_time_update": "local-explicit-pseudotime-v1",
+          "outlet_trace_policy": "reconstructed-supersonic-outlet-v1",
+          "wall_trace_policy": "cell-average-reflected-slip-wall-v1"
+        },
+        "normalized_field_residual": 0.00037048944717582376,
+        "global_balance_relative_residual": 0.00022799669214753547,
+        "residual_minima": {
+          "normalized_field_residual": {
+            "iteration": 932,
+            "value": 4.79360788686182e-05
+          },
+          "global_balance_relative_residual": {
+            "iteration": 5594,
+            "value": 1.9615443306848234e-06
+          },
+          "combined_residual": {
+            "iteration": 1736,
+            "value": 8.781510603719865e-05
+          }
+        },
+        "maximum_reconstructed_wall_normal_velocity_fraction_of_sound": 0.0066787898269212755,
+        "maximum_normalized_residual_replays_reported_field_metric": true,
+        "cell_to_boundary_max_relative_closure": 1.2404248380396225e-11,
+        "solver_code_sha256": "ae86bb03bcb44dd662901ab3bc41bb4ab02ce49d3561306f0c939bc7f029d6cb",
+        "comparator_code_sha256": "26637333407d8728bfa2a722643a5a1b338eb04604dd863d36f92e25f90ab52d",
+        "source_output_match_verified": false,
+        "global_coupling_verified": false,
+        "production_claim_allowed": false
+      },
+      "reconstructed_16x8": {
+        "file": "nasa_cdv_wind_16x8_reconstructed_wall_trace_v1.json",
+        "sha256": "cd68667b28d984cdabada19e580e677d8f10cf1223ba1b6bc68c73409605868e",
+        "solution_fingerprint": "de294d86dfccdf588433b8c26f81741ed64c986188ba19d4511757cf8f58605a",
+        "solver_status": "maximum-iterations",
+        "solver_iteration_count": 20000,
+        "solver_controls": {
+          "cfl_number": 0.4,
+          "max_iterations": 20000,
+          "normalized_field_tolerance": 1e-05,
+          "global_balance_tolerance": 1e-05,
+          "pseudo_time_update": "local-explicit-pseudotime-v1",
+          "outlet_trace_policy": "reconstructed-supersonic-outlet-v1",
+          "wall_trace_policy": "reconstructed-reflected-slip-wall-gauss2-v1"
+        },
+        "normalized_field_residual": 0.0003743902704814031,
+        "global_balance_relative_residual": 0.0002987163644395998,
+        "residual_minima": {
+          "normalized_field_residual": {
+            "iteration": 933,
+            "value": 5.0216048945893855e-05
+          },
+          "global_balance_relative_residual": {
+            "iteration": 8467,
+            "value": 1.6923838673226422e-06
+          },
+          "combined_residual": {
+            "iteration": 1736,
+            "value": 8.949175687925267e-05
+          }
+        },
+        "maximum_reconstructed_wall_normal_velocity_fraction_of_sound": 0.003730561446510471,
+        "maximum_normalized_residual_replays_reported_field_metric": true,
+        "cell_to_boundary_max_relative_closure": 1.5916470854952362e-12,
+        "solver_code_sha256": "a8d18eec6d638135fa16085336e8e149b2a7582ffedbd18f263b8b8d71fd6056",
+        "comparator_code_sha256": "e337c9ff016d15add42948f2ebc0be2deb50f723ba9d0bf375ac3cfd412e4882",
+        "source_output_match_verified": false,
+        "global_coupling_verified": false,
+        "production_claim_allowed": false
+      },
+      "reconstructed_32x16_2500": {
+        "file": "nasa_cdv_wind_32x16_reconstructed_wall_trace_local_explicit_2500_v1.json",
+        "sha256": "e9b2c77e05cd2dfd061efc1c9224a461bc68fd5840bb98f5f35b4e0942987a4e",
+        "solution_fingerprint": "5d3211290562a138581226330b0e0d9d7decaf7ee4ffd85cb2c1c523d2d63c81",
+        "solver_status": "maximum-iterations",
+        "solver_iteration_count": 2500,
+        "solver_controls": {
+          "cfl_number": 0.4,
+          "max_iterations": 2500,
+          "normalized_field_tolerance": 1e-05,
+          "global_balance_tolerance": 1e-05,
+          "pseudo_time_update": "local-explicit-pseudotime-v1",
+          "outlet_trace_policy": "reconstructed-supersonic-outlet-v1",
+          "wall_trace_policy": "reconstructed-reflected-slip-wall-gauss2-v1"
+        },
+        "normalized_field_residual": 0.00031948791430639256,
+        "global_balance_relative_residual": 0.0005675171659077364,
+        "residual_minima": {
+          "normalized_field_residual": {
+            "iteration": 775,
+            "value": 5.6169019858030466e-05
+          },
+          "global_balance_relative_residual": {
+            "iteration": 2385,
+            "value": 5.725030096051211e-05
+          },
+          "combined_residual": {
+            "iteration": 1593,
+            "value": 0.0001218122305289571
+          }
+        },
+        "maximum_reconstructed_wall_normal_velocity_fraction_of_sound": 0.0018947307500280957,
+        "maximum_normalized_residual_replays_reported_field_metric": true,
+        "cell_to_boundary_max_relative_closure": 1.607565551883296e-11,
+        "solver_code_sha256": "a8d18eec6d638135fa16085336e8e149b2a7582ffedbd18f263b8b8d71fd6056",
+        "comparator_code_sha256": "e337c9ff016d15add42948f2ebc0be2deb50f723ba9d0bf375ac3cfd412e4882",
+        "source_output_match_verified": false,
+        "global_coupling_verified": false,
+        "production_claim_allowed": false
+      },
+      "reconstructed_32x16_20000": {
+        "file": "nasa_cdv_wind_32x16_reconstructed_wall_trace_local_explicit_20000_v1.json",
+        "sha256": "21fa4f9ff2c2fb504233d18d850a62664168836320a9d71d89f6562862bca907",
+        "solution_fingerprint": "11d8ac5e1e009590c8c561431eb47202827fe055c24ea9155aaf431bb61d5e52",
+        "solver_status": "maximum-iterations",
+        "solver_iteration_count": 20000,
+        "solver_controls": {
+          "cfl_number": 0.4,
+          "max_iterations": 20000,
+          "normalized_field_tolerance": 1e-05,
+          "global_balance_tolerance": 1e-05,
+          "pseudo_time_update": "local-explicit-pseudotime-v1",
+          "outlet_trace_policy": "reconstructed-supersonic-outlet-v1",
+          "wall_trace_policy": "reconstructed-reflected-slip-wall-gauss2-v1"
+        },
+        "normalized_field_residual": 0.00032055320209607295,
+        "global_balance_relative_residual": 0.001428333392148219,
+        "residual_minima": {
+          "normalized_field_residual": {
+            "iteration": 775,
+            "value": 5.6169019858030466e-05
+          },
+          "global_balance_relative_residual": {
+            "iteration": 16613,
+            "value": 1.2621469839932978e-06
+          },
+          "combined_residual": {
+            "iteration": 1593,
+            "value": 0.0001218122305289571
+          }
+        },
+        "maximum_reconstructed_wall_normal_velocity_fraction_of_sound": 0.0018923595873742737,
+        "maximum_normalized_residual_replays_reported_field_metric": true,
+        "cell_to_boundary_max_relative_closure": 6.581423325772072e-12,
+        "solver_code_sha256": "a8d18eec6d638135fa16085336e8e149b2a7582ffedbd18f263b8b8d71fd6056",
+        "comparator_code_sha256": "e337c9ff016d15add42948f2ebc0be2deb50f723ba9d0bf375ac3cfd412e4882",
+        "source_output_match_verified": false,
+        "global_coupling_verified": false,
+        "production_claim_allowed": false
+      }
+    }
+  },
+  "residual_decomposition_probe": {
+    "file": "nasa_cdv_wind_32x16_reconstructed_wall_trace_residual_decomposition_local_explicit_20000_v1.json",
+    "sha256": "722a39180f8da75f6cdd81ccfb3623b0a240ffbc352504c1fc6d562cf2a43ac8",
+    "solution_fingerprint": "b7278f3e582ddbd0e1e5ce9386897a39b70c4bb475fde8b9e7d857c8182fcc71",
+    "solver_controls": {
+      "cfl_number": 0.4,
+      "max_iterations": 20000,
+      "normalized_field_tolerance": 1e-05,
+      "global_balance_tolerance": 1e-05,
+      "pseudo_time_update": "local-explicit-pseudotime-v1",
+      "outlet_trace_policy": "reconstructed-supersonic-outlet-v1",
+      "wall_trace_policy": "reconstructed-reflected-slip-wall-gauss2-v1"
+    },
+    "solver_status": "maximum-iterations",
+    "solver_iteration_count": 20000,
+    "normalized_field_residual": 0.0003205532020929628,
+    "global_balance_relative_residual": 0.0014283333921287745,
+    "maximum_cell_to_boundary_closure_relative_difference": 1.471640151735301e-11,
+    "controls_match_retained_reconstructed_wall_probe": true,
+    "retained_probe_solution_fingerprint_matches": false,
+    "retained_probe_field_residual_absolute_difference": 3.110142351991918e-15,
+    "retained_probe_global_balance_absolute_difference": 1.944451544222403e-14,
+    "peak_cells_by_component": {
+      "density_kg_m3_s": {
+        "axial_cell_index": 29,
+        "radial_cell_index": 1,
+        "normalized_residual": 0.00031385607867787915,
+        "axial_flux_divergence_integral": -5.963754804184647e-07,
+        "radial_flux_divergence_integral": 1.0672684856566502e-07,
+        "geometric_source_integral": 0.0
+      },
+      "axial_momentum_kg_m2_s2": {
+        "axial_cell_index": 29,
+        "radial_cell_index": 1,
+        "normalized_residual": 0.0003205532020929628,
+        "axial_flux_divergence_integral": -0.00013919778534485228,
+        "radial_flux_divergence_integral": -2.523278672175637e-05,
+        "geometric_source_integral": 0.0
+      },
+      "radial_momentum_kg_m2_s2": {
+        "axial_cell_index": 17,
+        "radial_cell_index": 15,
+        "normalized_residual": 7.358498299832822e-06,
+        "axial_flux_divergence_integral": -0.00026907917054180483,
+        "radial_flux_divergence_integral": 0.038718958138174275,
+        "geometric_source_integral": 0.03849482296722192
+      },
+      "total_energy_density_w_m3": {
+        "axial_cell_index": 29,
+        "radial_cell_index": 1,
+        "normalized_residual": 0.0002378312282462754,
+        "axial_flux_divergence_integral": -0.046354168385223105,
+        "radial_flux_divergence_integral": 0.00624166431678214,
+        "geometric_source_integral": 0.0
+      }
+    },
+    "source_output_match_verified": false,
+    "global_coupling_verified": false,
+    "production_claim_allowed": false,
+    "decision": "The dominant near-exit, axis-adjacent density, axial-momentum, and energy residual is axial flux divergence; axial momentum axial divergence is about 5.5 times the radial divergence at peak cell (29,1). Radial momentum is limited near the wall by radial-flux/geometric-source balance. Inspect incoming/outgoing axial interface fluxes and the local update across cells i=28..30, j=0..3 with boundary policies and both 1e-5 gates fixed before selecting a preconditioner.",
+    "interpretation": "research-only local nozzle residual decomposition; the run remains at maximum iterations and exact fingerprint differs from the retained matched-control probe, so the run is separately identified rather than claimed bitwise identical."
+  },
+  "axial_face_flux_probe": {
+    "file": "nasa_cdv_wind_32x16_reconstructed_wall_trace_face_fluxes_local_explicit_20000_v1.json",
+    "sha256": "420c607e835fd5538c4d94266b8716cbf37590ca54d588d87d5c91a908620262",
+    "solution_fingerprint": "b7278f3e582ddbd0e1e5ce9386897a39b70c4bb475fde8b9e7d857c8182fcc71",
+    "fingerprint_matches_residual_decomposition_probe": true,
+    "solver_controls": {
+      "cfl_number": 0.4,
+      "max_iterations": 20000,
+      "normalized_field_tolerance": 1e-05,
+      "global_balance_tolerance": 1e-05,
+      "pseudo_time_update": "local-explicit-pseudotime-v1",
+      "outlet_trace_policy": "reconstructed-supersonic-outlet-v1",
+      "wall_trace_policy": "reconstructed-reflected-slip-wall-gauss2-v1"
+    },
+    "solver_status": "maximum-iterations",
+    "solver_iteration_count": 20000,
+    "normalized_field_residual": 0.0003205532020929628,
+    "global_balance_relative_residual": 0.0014283333921287745,
+    "maximum_axial_face_difference_replay_error_over_patch": 0.0,
+    "maximum_radial_face_difference_replay_error_over_patch": 0.0,
+    "peak_axial_momentum_cell_29_1": {
+      "axial_flux_in_integral": 0.07220692925979362,
+      "axial_flux_out_integral": 0.07206773147444877,
+      "axial_flux_divergence_integral": -0.00013919778534485228,
+      "radial_flux_in_integral": -7.919364904978362e-06,
+      "radial_flux_out_integral": -3.315215162673473e-05,
+      "radial_flux_divergence_integral": -2.523278672175637e-05,
+      "geometric_source_integral": 0.0,
+      "normalized_residual": 0.0003205532020929628
+    },
+    "source_output_match_verified": false,
+    "global_coupling_verified": false,
+    "production_claim_allowed": false,
+    "decision": "The face-flux report exactly reproduces the preceding decomposition solution fingerprint, residual metrics, and controls. Axial momentum flux decreases from 0.0722069293 to 0.0720677315 across axial cell 29, radial ring 1; this net axial difference is -1.39198e-4 and the radial difference is -2.52328e-5. Across cells 28-30 the axial momentum flux decreases, then increases through cell 31. Next separate physical convective/pressure flux and Rusanov dissipation at these interfaces, then compare pseudo-time update response without changing the acceptance gates.",
+    "interpretation": "research-only discrete flux diagnosis. The solve remains maximum-iterations; all source, global-coupling, and production flags remain false."
+  },
+  "axial_flux_physical_split_probe": {
+    "file": "nasa_cdv_wind_32x16_reconstructed_wall_trace_flux_physical_split_local_explicit_20000_v1.json",
+    "sha256": "37d3cb7c2f22780b684603f68e334df2e540aff8d385fb493fe57ad9df58b589",
+    "solution_fingerprint": "b7278f3e582ddbd0e1e5ce9386897a39b70c4bb475fde8b9e7d857c8182fcc71",
+    "fingerprint_matches_axial_face_flux_probe": true,
+    "solver_controls": {
+      "cfl_number": 0.4,
+      "max_iterations": 20000,
+      "normalized_field_tolerance": 1e-05,
+      "global_balance_tolerance": 1e-05,
+      "pseudo_time_update": "local-explicit-pseudotime-v1",
+      "outlet_trace_policy": "reconstructed-supersonic-outlet-v1",
+      "wall_trace_policy": "reconstructed-reflected-slip-wall-gauss2-v1"
+    },
+    "solver_status": "maximum-iterations",
+    "solver_iteration_count": 20000,
+    "normalized_field_residual": 0.0003205532020929628,
+    "global_balance_relative_residual": 0.0014283333921287745,
+    "face_record_count": 20,
+    "maximum_relative_flux_recomposition_error": 4.204224467516911e-16,
+    "maximum_absolute_flux_recomposition_error": 7.105427357601002e-15,
+    "peak_axial_momentum_cell_29_1": {
+      "face_29_integrated_flux_by_term": {
+        "physical_convective_integral_by_component": 0.05978620293865508,
+        "physical_pressure_integral_by_component": 0.012361201922667627,
+        "rusanov_dissipation_integral_by_component": 5.9524398470927506e-05
+      },
+      "face_30_integrated_flux_by_term": {
+        "physical_convective_integral_by_component": 0.05968516548975857,
+        "physical_pressure_integral_by_component": 0.01229365992256059,
+        "rusanov_dissipation_integral_by_component": 8.890606212962118e-05
+      },
+      "cell_axial_flux_divergence_by_term": {
+        "physical_convective_integral_by_component": -0.00010103744889650851,
+        "physical_pressure_integral_by_component": -6.75420001070362e-05,
+        "rusanov_dissipation_integral_by_component": 2.9381663658693676e-05
+      },
+      "total_axial_flux_divergence": -0.00013919778534485103,
+      "rusanov_offset_fraction_of_physical_decline": 0.1742897122535729
+    },
+    "adjacent_axial_momentum_cell_30_1": {
+      "cell_axial_flux_divergence_by_term": {
+        "physical_convective_integral_by_component": 6.31372379888348e-05,
+        "physical_pressure_integral_by_component": -5.144935749240576e-06,
+        "rusanov_dissipation_integral_by_component": -9.34372488531069e-05
+      },
+      "total_axial_flux_divergence": -3.544494661351267e-05
+    },
+    "source_output_match_verified": false,
+    "global_coupling_verified": false,
+    "production_claim_allowed": false,
+    "decision": "At peak cell (29,1), the axial-momentum flux decline is mainly convective (-1.01037e-4) and pressure (-6.75420e-5); the Rusanov term increases by 2.93817e-5 and offsets about 17.4% of that physical decline. In adjacent cell (30,1), the Rusanov contribution is -9.34372e-5 while convection is +6.31372e-5 and pressure is -5.14494e-6. This spatially mixed response does not justify a global dissipation change. Compare the retained local pseudo-time update response across i=28..30, j=0..3 under unchanged boundary policies and 1e-5 gates before considering an update or flux change.",
+    "interpretation": "research-only physical/numerical axial flux decomposition; the solver remains nonconverged and no source, global-coupling, or production eligibility is established."
+  },
+  "local_pseudotime_update_response_probe": {
+    "file": "nasa_cdv_wind_32x16_reconstructed_wall_trace_local_update_response_local_explicit_20000_v1.json",
+    "sha256": "a99b195d525a4dcec8ac4ac21ede675b083614f4493747217950815e4ed4a279",
+    "terminal_solution_fingerprint": "b7278f3e582ddbd0e1e5ce9386897a39b70c4bb475fde8b9e7d857c8182fcc71",
+    "fingerprint_matches_physical_flux_split_probe": true,
+    "solver_controls": {
+      "cfl_number": 0.4,
+      "max_iterations": 20000,
+      "normalized_field_tolerance": 1e-05,
+      "global_balance_tolerance": 1e-05,
+      "pseudo_time_update": "local-explicit-pseudotime-v1",
+      "outlet_trace_policy": "reconstructed-supersonic-outlet-v1",
+      "wall_trace_policy": "reconstructed-reflected-slip-wall-gauss2-v1"
+    },
+    "solver_status": "maximum-iterations",
+    "solver_iteration_count": 20000,
+    "global_metrics_before": {
+      "normalized_field_residual": 0.0003205532020929628,
+      "global_balance_relative_residual": 0.0014283333921287745
+    },
+    "global_metrics_after_one_local_step": {
+      "normalized_field_residual": 0.00032329083144225733,
+      "global_balance_relative_residual": 0.0015579472267573807
+    },
+    "relative_change_after_one_local_step": {
+      "normalized_field_residual": 0.008540327569401596,
+      "global_balance_relative_residual": 0.09074480463936441
+    },
+    "target_cells": {
+      "axial_indices": [
+        28,
+        29,
+        30,
+        31
+      ],
+      "radial_indices": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    "normalized_axial_momentum_residual_by_selected_axis_cell_j1": {
+      "28": {
+        "before": 0.00015595413060850375,
+        "after": 0.00013367359033539407
+      },
+      "29": {
+        "before": 0.0003205532020929628,
+        "after": 0.00032329083144225733
+      },
+      "30": {
+        "before": 9.128481368121164e-05,
+        "after": 0.00011022584942782115
+      },
+      "31": {
+        "before": 9.056119158018309e-05,
+        "after": 7.451565131733428e-05
+      }
+    },
+    "one_step_positivity_backtrack_count": 0,
+    "minimum_accepted_update_factor": 1.0,
+    "maximum_update_replay_absolute_difference": 4.62907490117459e-13,
+    "maximum_update_replay_relative_difference": 1.6922784943607174e-10,
+    "maximum_axial_flux_split_replay_relative_difference_over_patch": 5.968550361014876e-13,
+    "source_output_match_verified": false,
+    "global_coupling_verified": false,
+    "production_claim_allowed": false,
+    "decision": "The subsequent fixed-control relaxation ladder found no tested positive scalar factor with strict descent in either full-field residual metric. The original one-step result remains a counterfactual; see terminal_relaxation_ladder_probe for metrics. Do not infer that every possible update fails or change global dissipation. Next inspect component/cell residual directions and build a physically motivated preconditioned update with the same boundary policies and 1e-5 gates.",
+    "interpretation": "terminal-state counterfactual only; solver state and solution fingerprint are unchanged, and all source, global-coupling, and production gates remain false.",
+    "relaxation_ladder_file": "nasa_cdv_wind_32x16_reconstructed_wall_trace_relaxation_ladder_local_explicit_20000_v1.json",
+    "relaxation_ladder_sha256": "ce6d04bd18d6770bca7e74818ae206cdf6f477809489046728ae54f56181f430"
+  },
+  "terminal_relaxation_ladder_probe": {
+    "file": "nasa_cdv_wind_32x16_reconstructed_wall_trace_relaxation_ladder_local_explicit_20000_v1.json",
+    "sha256": "ce6d04bd18d6770bca7e74818ae206cdf6f477809489046728ae54f56181f430",
+    "terminal_solution_fingerprint": "b7278f3e582ddbd0e1e5ce9386897a39b70c4bb475fde8b9e7d857c8182fcc71",
+    "fingerprint_matches_local_update_response_probe": true,
+    "solver_controls": {
+      "cfl_number": 0.4,
+      "max_iterations": 20000,
+      "normalized_field_tolerance": 1e-05,
+      "global_balance_tolerance": 1e-05,
+      "pseudo_time_update": "local-explicit-pseudotime-v1",
+      "outlet_trace_policy": "reconstructed-supersonic-outlet-v1",
+      "wall_trace_policy": "reconstructed-reflected-slip-wall-gauss2-v1"
+    },
+    "solver_status": "maximum-iterations",
+    "solver_iteration_count": 20000,
+    "global_metrics_before": {
+      "normalized_field_residual": 0.0003205532020929628,
+      "global_balance_relative_residual": 0.0014283333921287745
+    },
+    "relaxation_factor_ladder": [
+      {
+        "factor": 1.0,
+        "normalized_field_residual": 0.00032329083144225733,
+        "global_balance_relative_residual": 0.0015579472267573807,
+        "relative_change_from_terminal_field": {
+          "normalized_field_residual": 0.008540327569401596,
+          "global_balance_relative_residual": 0.09074480463936441
+        }
+      },
+      {
+        "factor": 0.5,
+        "normalized_field_residual": 0.00032192215596678206,
+        "global_balance_relative_residual": 0.0014931456971456639,
+        "relative_change_from_terminal_field": {
+          "normalized_field_residual": 0.004270598031406392,
+          "global_balance_relative_residual": 0.0453761743400074
+        }
+      },
+      {
+        "factor": 0.25,
+        "normalized_field_residual": 0.0003212377138345343,
+        "global_balance_relative_residual": 0.0014607408917256762,
+        "relative_change_from_terminal_field": {
+          "normalized_field_residual": 0.0021354075925685834,
+          "global_balance_relative_residual": 0.02268903028907121
+        }
+      },
+      {
+        "factor": 0.125,
+        "normalized_field_residual": 0.0003208954666655559,
+        "global_balance_relative_residual": 0.0014445374787195565,
+        "relative_change_from_terminal_field": {
+          "normalized_field_residual": 0.001067730942502898,
+          "global_balance_relative_residual": 0.011344750938456771
+        }
+      },
+      {
+        "factor": 0.0625,
+        "normalized_field_residual": 0.0003207243365547661,
+        "global_balance_relative_residual": 0.0014364355196249121,
+        "relative_change_from_terminal_field": {
+          "normalized_field_residual": 0.000533872257977519,
+          "global_balance_relative_residual": 0.0056724344195735465
+        }
+      }
+    ],
+    "strict_global_descent_factor_found": false,
+    "one_step_positivity_backtrack_count": 0,
+    "maximum_update_replay_absolute_difference": 4.62907490117459e-13,
+    "maximum_update_replay_relative_difference": 1.6922784943607174e-10,
+    "source_output_match_verified": false,
+    "global_coupling_verified": false,
+    "production_claim_allowed": false,
+    "decision": "None of the tested positive scalar relaxation factors (1, 1/2, 1/4, 1/8, 1/16) decreases either full-field residual metric from the retained terminal field. Both metrics move toward baseline as the factor shrinks, but remain above baseline at 1/16. This is a frozen-state directional counterfactual, not a solver iteration or convergence result. Keep boundary policies and 1e-5 gates fixed; inspect component/cell residual directions and construct a physically motivated preconditioned update before another full solve.",
+    "interpretation": "uniform relaxation factors applied to one local-explicit pseudo-time update from the retained terminal field; solver state is unchanged and no source, coupling, or production gate is promoted."
+  },
+  "terminal_patch_newton_full_report": {
+    "file": "nasa_cdv_wind_32x16_reconstructed_wall_trace_patch_newton_local_explicit_20000_v1.json",
+    "sha256": "db7ef11062a5dace773ec9f60ca2b714059d13ee2b00fdad8f35ef0ba72c8f3f",
+    "solution_fingerprint": "b7278f3e582ddbd0e1e5ce9386897a39b70c4bb475fde8b9e7d857c8182fcc71",
+    "terminal_state_snapshot_sha256": "bae2cf988e656d71c126b4dd9f5def2a5ccecbe6604939bab36397b8c20a8423",
+    "solver_controls": {
+      "cfl_number": 0.4,
+      "max_iterations": 20000,
+      "normalized_field_tolerance": 1e-05,
+      "global_balance_tolerance": 1e-05,
+      "pseudo_time_update": "local-explicit-pseudotime-v1",
+      "outlet_trace_policy": "reconstructed-supersonic-outlet-v1",
+      "wall_trace_policy": "reconstructed-reflected-slip-wall-gauss2-v1"
+    },
+    "solver_status": "maximum-iterations",
+    "solver_iteration_count": 20000,
+    "global_metrics": {
+      "normalized_field_residual": 0.0003205532020929628,
+      "global_balance_relative_residual": 0.0014283333921287745
+    },
+    "patch_dimensions": [
+      4,
+      4
+    ],
+    "jacobian_dimension": 64,
+    "jacobian_numerical_rank": 64,
+    "jacobian_condition_number": 3045.031842735602,
+    "strict_global_descent_factor_found": false,
+    "source_output_match_verified": false,
+    "global_coupling_verified": false,
+    "production_claim_allowed": false,
+    "decision": "The core 4x4 patch correction lowers its selected residual but has no strict full-field-and-balance descent factor; the controlling full-field peak transfers into the halo. Research counterfactual only."
+  },
+  "terminal_patch_newton_sweep_probe": {
+    "file": "nasa_cdv_wind_32x16_reconstructed_wall_trace_patch_newton_sweep_local_explicit_20000_v1.json",
+    "sha256": "9d7c01d1997cfdbe476665ae214a4f9441e4df5bee456407c058d062b860da2f",
+    "source_run_sha256": "db7ef11062a5dace773ec9f60ca2b714059d13ee2b00fdad8f35ef0ba72c8f3f",
+    "terminal_solution_fingerprint": "b7278f3e582ddbd0e1e5ce9386897a39b70c4bb475fde8b9e7d857c8182fcc71",
+    "terminal_state_snapshot_sha256": "bae2cf988e656d71c126b4dd9f5def2a5ccecbe6604939bab36397b8c20a8423",
+    "baseline_replay_matches_source_report": true,
+    "baseline_metrics": {
+      "normalized_field_residual": 0.0003205532020929628,
+      "global_balance_relative_residual": 0.0014283333921287745
+    },
+    "patch_case_count": 7,
+    "patch_cases": [
+      {
+        "patch_id": "core_4x4",
+        "dimensions": [
+          4,
+          4
+        ],
+        "jacobian_dimension": 64,
+        "jacobian_numerical_rank": 64,
+        "jacobian_condition_number": 3045.031842735602,
+        "strict_global_descent_factors": [],
+        "best_strict_descent": null
+      },
+      {
+        "patch_id": "halo_5x5",
+        "dimensions": [
+          5,
+          5
+        ],
+        "jacobian_dimension": 100,
+        "jacobian_numerical_rank": 100,
+        "jacobian_condition_number": 4102.065762867662,
+        "strict_global_descent_factors": [
+          0.015625,
+          0.0078125
+        ],
+        "best_strict_descent": {
+          "factor": 0.015625,
+          "normalized_field_residual": 0.0003201429035696045,
+          "global_balance_relative_residual": 0.0014260591596389394,
+          "field_residual_peak": {
+            "value": 0.0003201429035696045,
+            "axial_cell_index": 29,
+            "radial_cell_index": 5,
+            "component": "axial_momentum_kg_m2_s",
+            "signed_residual": -3687.92075386667
+          }
+        }
+      },
+      {
+        "patch_id": "halo_6x6",
+        "dimensions": [
+          6,
+          6
+        ],
+        "jacobian_dimension": 144,
+        "jacobian_numerical_rank": 144,
+        "jacobian_condition_number": 5451.546119373272,
+        "strict_global_descent_factors": [
+          0.0625,
+          0.03125,
+          0.015625,
+          0.0078125
+        ],
+        "best_strict_descent": {
+          "factor": 0.0625,
+          "normalized_field_residual": 0.0003205295048246412,
+          "global_balance_relative_residual": 0.001424371770731425,
+          "field_residual_peak": {
+            "value": 0.0003205295048246412,
+            "axial_cell_index": 29,
+            "radial_cell_index": 6,
+            "component": "axial_momentum_kg_m2_s",
+            "signed_residual": -3698.74202294612
+          }
+        }
+      },
+      {
+        "patch_id": "halo_7x7",
+        "dimensions": [
+          7,
+          7
+        ],
+        "jacobian_dimension": 196,
+        "jacobian_numerical_rank": 196,
+        "jacobian_condition_number": 7353.771792781296,
+        "strict_global_descent_factors": [
+          0.125,
+          0.0625,
+          0.03125,
+          0.015625,
+          0.0078125
+        ],
+        "best_strict_descent": {
+          "factor": 0.125,
+          "normalized_field_residual": 0.0003186414640391284,
+          "global_balance_relative_residual": 0.0014230314192791968,
+          "field_residual_peak": {
+            "value": 0.0003186414640391284,
+            "axial_cell_index": 29,
+            "radial_cell_index": 7,
+            "component": "axial_momentum_kg_m2_s",
+            "signed_residual": -3683.817619446308
+          }
+        }
+      },
+      {
+        "patch_id": "halo_8x8",
+        "dimensions": [
+          8,
+          8
+        ],
+        "jacobian_dimension": 256,
+        "jacobian_numerical_rank": 256,
+        "jacobian_condition_number": 8739.63325996661,
+        "strict_global_descent_factors": [
+          0.25,
+          0.125,
+          0.0625,
+          0.03125,
+          0.015625,
+          0.0078125
+        ],
+        "best_strict_descent": {
+          "factor": 0.25,
+          "normalized_field_residual": 0.0003201372448835243,
+          "global_balance_relative_residual": 0.001397228617925583,
+          "field_residual_peak": {
+            "value": 0.0003201372448835243,
+            "axial_cell_index": 29,
+            "radial_cell_index": 8,
+            "component": "axial_momentum_kg_m2_s",
+            "signed_residual": -3708.5660489535703
+          }
+        }
+      },
+      {
+        "patch_id": "halo_8x9",
+        "dimensions": [
+          8,
+          9
+        ],
+        "jacobian_dimension": 288,
+        "jacobian_numerical_rank": 288,
+        "jacobian_condition_number": 10230.367933962234,
+        "strict_global_descent_factors": [
+          0.25,
+          0.125,
+          0.0625,
+          0.03125,
+          0.015625,
+          0.0078125
+        ],
+        "best_strict_descent": {
+          "factor": 0.25,
+          "normalized_field_residual": 0.0003165382380980583,
+          "global_balance_relative_residual": 0.001390124882872718,
+          "field_residual_peak": {
+            "value": 0.0003165382380980583,
+            "axial_cell_index": 29,
+            "radial_cell_index": 9,
+            "component": "axial_momentum_kg_m2_s",
+            "signed_residual": -3674.8141904196045
+          }
+        }
+      },
+      {
+        "patch_id": "halo_8x10",
+        "dimensions": [
+          8,
+          10
+        ],
+        "jacobian_dimension": 320,
+        "jacobian_numerical_rank": 320,
+        "jacobian_condition_number": 11608.739846051089,
+        "strict_global_descent_factors": [
+          0.25,
+          0.125,
+          0.0625,
+          0.03125,
+          0.015625,
+          0.0078125
+        ],
+        "best_strict_descent": {
+          "factor": 0.25,
+          "normalized_field_residual": 0.0003133765362236076,
+          "global_balance_relative_residual": 0.0013810946257894834,
+          "field_residual_peak": {
+            "value": 0.0003133765362236076,
+            "axial_cell_index": 29,
+            "radial_cell_index": 10,
+            "component": "axial_momentum_kg_m2_s",
+            "signed_residual": -3646.529448709367
+          }
+        }
+      }
+    ],
+    "finite_difference_relative_step": 1e-06,
+    "relaxation_factors": [
+      1.0,
+      0.5,
+      0.25,
+      0.125,
+      0.0625,
+      0.03125,
+      0.015625,
+      0.0078125
+    ],
+    "source_output_match_verified": false,
+    "global_coupling_verified": false,
+    "production_claim_allowed": false,
+    "decision": "Relaxed patch corrections show counterfactual full-field and balance descent for larger patches, while the controlling peak migrates into the patch halo. This is not solver convergence or physical acceptance."
+  },
+  "terminal_patch_newton_fd_sensitivity_probe": {
+    "file": "nasa_cdv_wind_32x16_reconstructed_wall_trace_patch_newton_fd_sensitivity_local_explicit_20000_v1.json",
+    "sha256": "78de380f582a65db810e339745df2a096b570ab63b9f12daa46b719e0085343f",
+    "source_run_sha256": "db7ef11062a5dace773ec9f60ca2b714059d13ee2b00fdad8f35ef0ba72c8f3f",
+    "terminal_solution_fingerprint": "b7278f3e582ddbd0e1e5ce9386897a39b70c4bb475fde8b9e7d857c8182fcc71",
+    "terminal_state_snapshot_sha256": "bae2cf988e656d71c126b4dd9f5def2a5ccecbe6604939bab36397b8c20a8423",
+    "patch": {
+      "axial_cell_indices": [
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31
+      ],
+      "radial_cell_indices": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    "step_cases": [
+      {
+        "finite_difference_relative_step": 5e-07,
+        "jacobian_dimension": 320,
+        "jacobian_numerical_rank": 320,
+        "jacobian_condition_number": 12088.354090387975,
+        "strict_global_descent_factor_found": true
+      },
+      {
+        "finite_difference_relative_step": 2e-06,
+        "jacobian_dimension": 320,
+        "jacobian_numerical_rank": 320,
+        "jacobian_condition_number": 9089.816172906787,
+        "strict_global_descent_factor_found": true
+      }
+    ],
+    "source_output_match_verified": false,
+    "global_coupling_verified": false,
+    "production_claim_allowed": false,
+    "decision": "At both tested finite-difference steps, relaxed 8x10 patch corrections preserve strict one-step descent in field and global-balance metrics; candidate remains counterfactual."
+  },
+  "terminal_patch_newton_iteration_counterfactual": {
+    "file": "nasa_cdv_wind_32x16_reconstructed_wall_trace_patch_newton_iterations_local_explicit_20000_v1.json",
+    "sha256": "0c1b584a15aa4d176fd65f93326416c403867c9512539634a550420c1efe5b90",
+    "source_run_sha256": "db7ef11062a5dace773ec9f60ca2b714059d13ee2b00fdad8f35ef0ba72c8f3f",
+    "terminal_solution_fingerprint": "b7278f3e582ddbd0e1e5ce9386897a39b70c4bb475fde8b9e7d857c8182fcc71",
+    "initial_terminal_state_sha256": "bae2cf988e656d71c126b4dd9f5def2a5ccecbe6604939bab36397b8c20a8423",
+    "final_counterfactual_state_sha256": "569e120f334c02f2092cf4064f3d4f8b029aa1aff4fb4a9b97caaa87a6ffdaa8",
+    "patch": {
+      "axial_cell_indices": [
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31
+      ],
+      "radial_cell_indices": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "dimensions": "8 axial by 8 radial; outlet/wall included"
+    },
+    "accepted_counterfactual_steps": 2,
+    "initial_metrics": {
+      "normalized_field_residual": 0.0003205532020929628,
+      "global_balance_relative_residual": 0.0014283333921287745
+    },
+    "final_metrics": {
+      "normalized_field_residual": 0.0004058094712558786,
+      "global_balance_relative_residual": 0.0012495224655566777,
+      "global_max_merit": 124.95224655566776
+    },
+    "source_output_match_verified": false,
+    "global_coupling_verified": false,
+    "production_claim_allowed": false,
+    "decision": "Two 8x8 max-merit counterfactual steps lower combined max merit but increase field residual and move the peak outside the patch; not a usable solver update."
+  },
+  "adaptive_patch_newton_probe": {
+    "file": "nasa_cdv_wind_32x16_reconstructed_wall_trace_adaptive_patch_newton_local_explicit_20000_v1.json",
+    "sha256": "a60fde5d56ff550c0a94cadd88194ae3d2a454ed4a6ecebc24acd2ce33e9ca53",
+    "driver": "scripts/probe_axisymmetric_nozzle_adaptive_patch_newton.py",
+    "driver_sha256": "6383e4c1a40ce4de894ab37d0f711f761744876f8cac08269535ef8db1be84b0",
+    "source_report_sha256": "db7ef11062a5dace773ec9f60ca2b714059d13ee2b00fdad8f35ef0ba72c8f3f",
+    "request_report_sha256": "9d7c01d1997cfdbe476665ae214a4f9441e4df5bee456407c058d062b860da2f",
+    "terminal_solution_fingerprint": "b7278f3e582ddbd0e1e5ce9386897a39b70c4bb475fde8b9e7d857c8182fcc71",
+    "terminal_state_snapshot_sha256": "bae2cf988e656d71c126b4dd9f5def2a5ccecbe6604939bab36397b8c20a8423",
+    "baseline_replay_matches_source_report": true,
+    "solver_controls": {
+      "cfl_number": 0.4,
+      "max_iterations": 20000,
+      "normalized_field_tolerance": 1e-05,
+      "global_balance_tolerance": 1e-05,
+      "pseudo_time_update": "local-explicit-pseudotime-v1",
+      "outlet_trace_policy": "reconstructed-supersonic-outlet-v1",
+      "wall_trace_policy": "reconstructed-reflected-slip-wall-gauss2-v1"
+    },
+    "attempts": [
+      {
+        "patch_axial_indices": [
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31
+        ],
+        "patch_radial_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ],
+        "status": "accepted-counterfactual-strict-two-metric-descent",
+        "jacobian_dimension": 320,
+        "jacobian_numerical_rank": 320,
+        "jacobian_condition_number": 11608.739846051089,
+        "accepted_relaxation_factor": 0.25,
+        "strict_descent_factor_found": true
+      },
+      {
+        "patch_axial_indices": [
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31
+        ],
+        "patch_radial_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "status": "accepted-counterfactual-strict-two-metric-descent",
+        "jacobian_dimension": 384,
+        "jacobian_numerical_rank": 384,
+        "jacobian_condition_number": 9530.21386883028,
+        "accepted_relaxation_factor": 0.125,
+        "strict_descent_factor_found": true
+      },
+      {
+        "patch_axial_indices": [
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31
+        ],
+        "patch_radial_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13
+        ],
+        "status": "expanded-patch-after-no-descent",
+        "jacobian_dimension": 448,
+        "jacobian_numerical_rank": 448,
+        "jacobian_condition_number": 790912.5841798732,
+        "accepted_relaxation_factor": null,
+        "strict_descent_factor_found": false
+      },
+      {
+        "patch_axial_indices": [
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31
+        ],
+        "patch_radial_indices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "status": "no-strict-two-metric-descent",
+        "jacobian_dimension": 512,
+        "jacobian_numerical_rank": 512,
+        "jacobian_condition_number": 417049.471747537,
+        "accepted_relaxation_factor": null,
+        "strict_descent_factor_found": false
+      }
+    ],
+    "accepted_counterfactual_steps": 2,
+    "initial_metrics": {
+      "normalized_field_residual": 0.0003205532020929628,
+      "global_balance_relative_residual": 0.0014283333921287745
+    },
+    "final_metrics": {
+      "normalized_field_residual": 0.0003129408682037851,
+      "global_balance_relative_residual": 0.0013562702471125103
+    },
+    "final_counterfactual_state_sha256": "81168f614dba67bd2467c78c4ca3c6b14f12de9a1accbd406794ca11117e6ada",
+    "final_physical_state_audit": {
+      "conservative_state_count": 512,
+      "all_states_positive_density_and_pressure": true,
+      "minimum_density_kg_m3": 0.11525773114587633,
+      "minimum_static_pressure_Pa": 1083.6578084620435,
+      "maximum_relative_entropy_parameter_deviation": 0.00046655753600859215,
+      "minimum_outlet_axial_mach": 1.8408432701499295,
+      "maximum_wall_normal_velocity_fraction": 0.0018545308217157639,
+      "positivity_limited_cell_count": 0,
+      "global_balance_by_component": [
+        -2.2418077172045705e-05,
+        -0.0074845817613143975,
+        0.00030032948073710486,
+        -1.8283389776769203
+      ]
+    },
+    "rejected_extent_audit": {
+      "pre_audit_adaptive_report_sha256": "de63d21d61da9d55fc7e700802599a64d75b67d4bebdbe56feba44833b634c7d",
+      "counterfactual_state_sha256": "81168f614dba67bd2467c78c4ca3c6b14f12de9a1accbd406794ca11117e6ada",
+      "patch_replays": [
+        {
+          "patch_id": "expanded_8x14",
+          "axial_cell_indices": [
+            24,
+            25,
+            26,
+            27,
+            28,
+            29,
+            30,
+            31
+          ],
+          "radial_cell_indices": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13
+          ],
+          "jacobian_dimension": 448,
+          "jacobian_numerical_rank": 448,
+          "jacobian_condition_number": 790912.5841798732,
+          "strict_global_descent_factor_found": false,
+          "global_metrics_before": {
+            "normalized_field_residual": 0.0003129408682037851,
+            "field_residual_peak": {
+              "value": 0.0003129408682037851,
+              "axial_cell_index": 29,
+              "radial_cell_index": 12,
+              "component": "axial_momentum_kg_m2_s",
+              "signed_residual": -3659.8590906951845
+            },
+            "global_balance_relative_residual": 0.0013562702471125103,
+            "global_max_merit": 135.627024711251,
+            "global_l2_merit": 139.19055176967896
+          },
+          "candidate_responses": [
+            {
+              "factor": 1.0,
+              "status": "physical-candidate",
+              "normalized_field_residual": 0.03794448793549969,
+              "global_balance_relative_residual": 0.009667106629719936,
+              "global_max_merit": 3794.4487935499687,
+              "global_l2_merit": 3915.657180190391,
+              "field_residual_peak": {
+                "value": 0.03794448793549969,
+                "axial_cell_index": 24,
+                "radial_cell_index": 0,
+                "component": "axial_momentum_kg_m2_s",
+                "signed_residual": -376731.8330836726
+              }
+            },
+            {
+              "factor": 0.5,
+              "status": "physical-candidate",
+              "normalized_field_residual": 0.01628962584637494,
+              "global_balance_relative_residual": 0.005542469111525152,
+              "global_max_merit": 1628.962584637494,
+              "global_l2_merit": 1720.6710146541577,
+              "field_residual_peak": {
+                "value": 0.01628962584637494,
+                "axial_cell_index": 24,
+                "radial_cell_index": 0,
+                "component": "axial_momentum_kg_m2_s",
+                "signed_residual": -180221.7338348472
+              }
+            },
+            {
+              "factor": 0.25,
+              "status": "physical-candidate",
+              "normalized_field_residual": 0.007090035055961836,
+              "global_balance_relative_residual": 0.003456841284125645,
+              "global_max_merit": 709.0035055961835,
+              "global_l2_merit": 788.7860848062875,
+              "field_residual_peak": {
+                "value": 0.007090035055961836,
+                "axial_cell_index": 24,
+                "radial_cell_index": 0,
+                "component": "axial_momentum_kg_m2_s",
+                "signed_residual": -82480.04254645293
+              }
+            },
+            {
+              "factor": 0.125,
+              "status": "physical-candidate",
+              "normalized_field_residual": 0.0033462156614482838,
+              "global_balance_relative_residual": 0.0024083336855868593,
+              "global_max_merit": 334.62156614482836,
+              "global_l2_merit": 412.2769747882382,
+              "field_residual_peak": {
+                "value": 0.0033462156614482838,
+                "axial_cell_index": 24,
+                "radial_cell_index": 0,
+                "component": "axial_momentum_kg_m2_s",
+                "signed_residual": -39881.93332054237
+              }
+            },
+            {
+              "factor": 0.0625,
+              "status": "physical-candidate",
+              "normalized_field_residual": 0.0015393836426085437,
+              "global_balance_relative_residual": 0.0018827197304193506,
+              "global_max_merit": 188.27197304193504,
+              "global_l2_merit": 243.1940702903971,
+              "field_residual_peak": {
+                "value": 0.0015393836426085437,
+                "axial_cell_index": 24,
+                "radial_cell_index": 0,
+                "component": "axial_momentum_kg_m2_s",
+                "signed_residual": -18566.919564114534
+              }
+            },
+            {
+              "factor": 0.03125,
+              "status": "physical-candidate",
+              "normalized_field_residual": 0.000664317385087102,
+              "global_balance_relative_residual": 0.0016195771718518694,
+              "global_max_merit": 161.95771718518694,
+              "global_l2_merit": 175.0527864306268,
+              "field_residual_peak": {
+                "value": 0.000664317385087102,
+                "axial_cell_index": 24,
+                "radial_cell_index": 0,
+                "component": "axial_momentum_kg_m2_s",
+                "signed_residual": -8059.943499424833
+              }
+            },
+            {
+              "factor": 0.015625,
+              "status": "physical-candidate",
+              "normalized_field_residual": 0.0004605683935086202,
+              "global_balance_relative_residual": 0.0014879431929611957,
+              "global_max_merit": 148.79431929611957,
+              "global_l2_merit": 155.75937180724213,
+              "field_residual_peak": {
+                "value": 0.0004605683935086202,
+                "axial_cell_index": 23,
+                "radial_cell_index": 0,
+                "component": "axial_momentum_kg_m2_s",
+                "signed_residual": -5743.487872396678
+              }
+            },
+            {
+              "factor": 0.0078125,
+              "status": "physical-candidate",
+              "normalized_field_residual": 0.0003615337494946248,
+              "global_balance_relative_residual": 0.0014221137346016528,
+              "global_max_merit": 142.21137346016528,
+              "global_l2_merit": 146.734935382352,
+              "field_residual_peak": {
+                "value": 0.0003615337494946248,
+                "axial_cell_index": 23,
+                "radial_cell_index": 0,
+                "component": "axial_momentum_kg_m2_s",
+                "signed_residual": -4508.482854991247
+              }
+            }
+          ],
+          "solver_state_advanced": false,
+          "source_output_match_verified": false,
+          "global_coupling_verified": false,
+          "production_claim_allowed": false
+        },
+        {
+          "patch_id": "wall_inclusive_8x16",
+          "axial_cell_indices": [
+            24,
+            25,
+            26,
+            27,
+            28,
+            29,
+            30,
+            31
+          ],
+          "radial_cell_indices": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15
+          ],
+          "jacobian_dimension": 512,
+          "jacobian_numerical_rank": 512,
+          "jacobian_condition_number": 417049.471747537,
+          "strict_global_descent_factor_found": false,
+          "global_metrics_before": {
+            "normalized_field_residual": 0.0003129408682037851,
+            "field_residual_peak": {
+              "value": 0.0003129408682037851,
+              "axial_cell_index": 29,
+              "radial_cell_index": 12,
+              "component": "axial_momentum_kg_m2_s",
+              "signed_residual": -3659.8590906951845
+            },
+            "global_balance_relative_residual": 0.0013562702471125103,
+            "global_max_merit": 135.627024711251,
+            "global_l2_merit": 139.19055176967896
+          },
+          "candidate_responses": [
+            {
+              "factor": 1.0,
+              "status": "physical-candidate",
+              "normalized_field_residual": 0.012933325959561405,
+              "global_balance_relative_residual": 0.008585989146643087,
+              "global_max_merit": 1293.3325959561405,
+              "global_l2_merit": 1552.3856801791808,
+              "field_residual_peak": {
+                "value": 0.012933325959561405,
+                "axial_cell_index": 24,
+                "radial_cell_index": 0,
+                "component": "axial_momentum_kg_m2_s",
+                "signed_residual": -145671.1480478325
+              }
+            },
+            {
+              "factor": 0.5,
+              "status": "physical-candidate",
+              "normalized_field_residual": 0.005764106548002988,
+              "global_balance_relative_residual": 0.004985266207337134,
+              "global_max_merit": 576.4106548002987,
+              "global_l2_merit": 762.0879441032281,
+              "field_residual_peak": {
+                "value": 0.005764106548002988,
+                "axial_cell_index": 24,
+                "radial_cell_index": 0,
+                "component": "axial_momentum_kg_m2_s",
+                "signed_residual": -67631.81281648313
+              }
+            },
+            {
+              "factor": 0.25,
+              "status": "physical-candidate",
+              "normalized_field_residual": 0.002725650592874331,
+              "global_balance_relative_residual": 0.0031742812512057634,
+              "global_max_merit": 317.42812512057634,
+              "global_l2_merit": 418.3925503183896,
+              "field_residual_peak": {
+                "value": 0.002725650592874331,
+                "axial_cell_index": 24,
+                "radial_cell_index": 0,
+                "component": "axial_momentum_kg_m2_s",
+                "signed_residual": -32622.17870509167
+              }
+            },
+            {
+              "factor": 0.125,
+              "status": "physical-candidate",
+              "normalized_field_residual": 0.0012252802437032991,
+              "global_balance_relative_residual": 0.0022661747041882153,
+              "global_max_merit": 226.6174704188215,
+              "global_l2_merit": 257.6210291399396,
+              "field_residual_peak": {
+                "value": 0.0012252802437032991,
+                "axial_cell_index": 24,
+                "radial_cell_index": 0,
+                "component": "axial_momentum_kg_m2_s",
+                "signed_residual": -14809.120730953226
+              }
+            },
+            {
+              "factor": 0.0625,
+              "status": "physical-candidate",
+              "normalized_field_residual": 0.0005881743497600096,
+              "global_balance_relative_residual": 0.0018114502509554654,
+              "global_max_merit": 181.14502509554652,
+              "global_l2_merit": 190.45474731290443,
+              "field_residual_peak": {
+                "value": 0.0005881743497600096,
+                "axial_cell_index": 23,
+                "radial_cell_index": 0,
+                "component": "axial_momentum_kg_m2_s",
+                "signed_residual": -7334.78956071307
+              }
+            },
+            {
+              "factor": 0.03125,
+              "status": "physical-candidate",
+              "normalized_field_residual": 0.0004252988824956187,
+              "global_balance_relative_residual": 0.0015839161734355189,
+              "global_max_merit": 158.39161734355187,
+              "global_l2_merit": 164.00212144733487,
+              "field_residual_peak": {
+                "value": 0.0004252988824956187,
+                "axial_cell_index": 23,
+                "radial_cell_index": 0,
+                "component": "axial_momentum_kg_m2_s",
+                "signed_residual": -5303.66175400989
+              }
+            },
+            {
+              "factor": 0.015625,
+              "status": "physical-candidate",
+              "normalized_field_residual": 0.00034390184268610213,
+              "global_balance_relative_residual": 0.0014701067658690642,
+              "global_max_merit": 147.0106765869064,
+              "global_l2_merit": 150.97954763665496,
+              "field_residual_peak": {
+                "value": 0.00034390184268610213,
+                "axial_cell_index": 23,
+                "radial_cell_index": 0,
+                "component": "axial_momentum_kg_m2_s",
+                "signed_residual": -4288.605320298709
+              }
+            },
+            {
+              "factor": 0.0078125,
+              "status": "physical-candidate",
+              "normalized_field_residual": 0.00031053745495721095,
+              "global_balance_relative_residual": 0.001413191526132238,
+              "global_max_merit": 141.3191526132238,
+              "global_l2_merit": 144.69083593867532,
+              "field_residual_peak": {
+                "value": 0.00031053745495721095,
+                "axial_cell_index": 29,
+                "radial_cell_index": 12,
+                "component": "axial_momentum_kg_m2_s",
+                "signed_residual": -3631.5216410154803
+              }
+            }
+          ],
+          "solver_state_advanced": false,
+          "source_output_match_verified": false,
+          "global_coupling_verified": false,
+          "production_claim_allowed": false
+        }
+      ]
+    },
+    "solver_state_advanced": false,
+    "source_output_match_verified": false,
+    "global_coupling_verified": false,
+    "production_claim_allowed": false,
+    "decision": "Two adaptive near-exit corrections strictly lower both global metrics. The 8x14 and wall-inclusive 8x16 patches then fail dual-metric descent; the full-radial Jacobian is poorly conditioned. This is not a converged solver update."
+  },
+  "adaptive_patch_newton_axial_extension_probe": {
+    "file": "nasa_cdv_wind_32x16_reconstructed_wall_trace_adaptive_patch_newton_axial_extension_12x16_v1.json",
+    "sha256": "d52b35c4fd70eba5b12ab1901bec00e3130e7aac672ff11c57f83070f8bb0e22",
+    "source_adaptive_report_sha256": "a60fde5d56ff550c0a94cadd88194ae3d2a454ed4a6ecebc24acd2ce33e9ca53",
+    "counterfactual_state_sha256": "81168f614dba67bd2467c78c4ca3c6b14f12de9a1accbd406794ca11117e6ada",
+    "patch": {
+      "axial_cell_indices": [
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31
+      ],
+      "radial_cell_indices": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "dimensions": "12 axial by 16 radial; full radial span"
+    },
+    "jacobian_dimension": 768,
+    "jacobian_numerical_rank": 768,
+    "jacobian_condition_number": 114223.86423190957,
+    "global_metrics_before": {
+      "normalized_field_residual": 0.0003129408682037851,
+      "field_residual_peak": {
+        "value": 0.0003129408682037851,
+        "axial_cell_index": 29,
+        "radial_cell_index": 12,
+        "component": "axial_momentum_kg_m2_s",
+        "signed_residual": -3659.8590906951845
+      },
+      "global_balance_relative_residual": 0.0013562702471125103,
+      "global_max_merit": 135.627024711251,
+      "global_l2_merit": 139.19055176967896
+    },
+    "strict_global_descent_factor_found": true,
+    "candidate_responses": [
+      {
+        "factor": 1.0,
+        "status": "physical-candidate",
+        "normalized_field_residual": 0.00028298261046314036,
+        "global_balance_relative_residual": 0.0005965801249638997,
+        "global_max_merit": 59.658012496389965,
+        "global_l2_merit": 66.02931192481681,
+        "field_residual_peak": {
+          "value": 0.00028298261046314036,
+          "axial_cell_index": 24,
+          "radial_cell_index": 6,
+          "component": "axial_momentum_kg_m2_s",
+          "signed_residual": 3519.382517569319
+        }
+      },
+      {
+        "factor": 0.5,
+        "status": "physical-candidate",
+        "normalized_field_residual": 0.00022575154121186694,
+        "global_balance_relative_residual": 0.0009765942691745773,
+        "global_max_merit": 97.65942691745772,
+        "global_l2_merit": 100.23473075457228,
+        "field_residual_peak": {
+          "value": 0.00022575154121186694,
+          "axial_cell_index": 17,
+          "radial_cell_index": 4,
+          "component": "density_kg_m3",
+          "signed_residual": -10.44212676858655
+        }
+      },
+      {
+        "factor": 0.25,
+        "status": "physical-candidate",
+        "normalized_field_residual": 0.00023423303095151078,
+        "global_balance_relative_residual": 0.0011664739859887129,
+        "global_max_merit": 116.64739859887128,
+        "global_l2_merit": 118.97590818216632,
+        "field_residual_peak": {
+          "value": 0.00023423303095151078,
+          "axial_cell_index": 29,
+          "radial_cell_index": 12,
+          "component": "axial_momentum_kg_m2_s",
+          "signed_residual": -2739.5554805381867
+        }
+      },
+      {
+        "factor": 0.125,
+        "status": "physical-candidate",
+        "normalized_field_residual": 0.00027358092711283035,
+        "global_balance_relative_residual": 0.0012613834658475802,
+        "global_max_merit": 126.13834658475801,
+        "global_l2_merit": 129.07109558664052,
+        "field_residual_peak": {
+          "value": 0.00027358092711283035,
+          "axial_cell_index": 29,
+          "radial_cell_index": 12,
+          "component": "axial_momentum_kg_m2_s",
+          "signed_residual": -3199.6526837513597
+        }
+      },
+      {
+        "factor": 0.0625,
+        "status": "physical-candidate",
+        "normalized_field_residual": 0.0002932697107119905,
+        "global_balance_relative_residual": 0.001308829879342747,
+        "global_max_merit": 130.88298793427467,
+        "global_l2_merit": 134.1284002842591,
+        "field_residual_peak": {
+          "value": 0.0002932697107119905,
+          "axial_cell_index": 29,
+          "radial_cell_index": 12,
+          "component": "axial_momentum_kg_m2_s",
+          "signed_residual": -3429.8629171121866
+        }
+      },
+      {
+        "factor": 0.03125,
+        "status": "physical-candidate",
+        "normalized_field_residual": 0.0003031145811389218,
+        "global_balance_relative_residual": 0.001332550695626152,
+        "global_max_merit": 133.25506956261518,
+        "global_l2_merit": 136.659057720766,
+        "field_residual_peak": {
+          "value": 0.0003031145811389218,
+          "axial_cell_index": 29,
+          "radial_cell_index": 12,
+          "component": "axial_momentum_kg_m2_s",
+          "signed_residual": -3544.970660823601
+        }
+      },
+      {
+        "factor": 0.015625,
+        "status": "physical-candidate",
+        "normalized_field_residual": 0.0003080369958537151,
+        "global_balance_relative_residual": 0.0013444106060587705,
+        "global_max_merit": 134.44106060587706,
+        "global_l2_merit": 137.92485883617545,
+        "field_residual_peak": {
+          "value": 0.0003080369958537151,
+          "axial_cell_index": 29,
+          "radial_cell_index": 12,
+          "component": "axial_momentum_kg_m2_s",
+          "signed_residual": -3602.5235502609994
+        }
+      },
+      {
+        "factor": 0.0078125,
+        "status": "physical-candidate",
+        "normalized_field_residual": 0.00031049065032641383,
+        "global_balance_relative_residual": 0.0013503404368530492,
+        "global_max_merit": 135.0340436853049,
+        "global_l2_merit": 138.55770420083476,
+        "field_residual_peak": {
+          "value": 0.00031049065032641383,
+          "axial_cell_index": 29,
+          "radial_cell_index": 12,
+          "component": "axial_momentum_kg_m2_s",
+          "signed_residual": -3631.211477755382
+        }
+      }
+    ],
+    "solver_state_advanced": false,
+    "source_output_match_verified": false,
+    "global_coupling_verified": false,
+    "production_claim_allowed": false,
+    "decision": "Expanding upstream to a 12x16 full-radial patch restores strict descent; factor 1 lowers both field and balance residuals. Candidate requires repeated-step and entropy assessment."
+  },
+  "adaptive_patch_newton_axial_continuation_probe": {
+    "file": "nasa_cdv_wind_32x16_reconstructed_wall_trace_adaptive_patch_newton_axial_continuation_20000_v1.json",
+    "sha256": "ced19e7683bd4ea2b5d1e58dbd952e5a0366818c0e37c09e06c4832ebbc90720",
+    "driver_sha256": "2a2120d3b3f5bbf1fccff35a2c6dd67460e2f64b6e43fd0b9519f2991fa0e645",
+    "continuation_parent_report_sha256": "a60fde5d56ff550c0a94cadd88194ae3d2a454ed4a6ecebc24acd2ce33e9ca53",
+    "starting_state_sha256": "81168f614dba67bd2467c78c4ca3c6b14f12de9a1accbd406794ca11117e6ada",
+    "terminal_solution_fingerprint": "b7278f3e582ddbd0e1e5ce9386897a39b70c4bb475fde8b9e7d857c8182fcc71",
+    "starting_metrics": {
+      "normalized_field_residual": 0.0003129408682037851,
+      "global_balance_relative_residual": 0.0013562702471125103
+    },
+    "final_metrics": {
+      "normalized_field_residual": 0.00028298261046314036,
+      "global_balance_relative_residual": 0.0005965801249638997
+    },
+    "steps": [
+      {
+        "status": "accepted-counterfactual-strict-two-metric-descent",
+        "patch_dimensions": [
+          12,
+          16
+        ],
+        "jacobian_dimension": 768,
+        "jacobian_numerical_rank": 768,
+        "jacobian_condition_number": 114223.86423190957,
+        "accepted_relaxation_factor": 1.0,
+        "metrics_before": {
+          "normalized_field_residual": 0.0003129408682037851,
+          "global_balance_relative_residual": 0.0013562702471125103
+        },
+        "metrics_after": {
+          "normalized_field_residual": 0.00028298261046314036,
+          "global_balance_relative_residual": 0.0005965801249638997,
+          "global_max_merit": 59.658012496389965,
+          "global_l2_merit": 66.02931192481681
+        },
+        "peak_before": {
+          "value": 0.0003129408682037851,
+          "axial_cell_index": 29,
+          "radial_cell_index": 12,
+          "component": "axial_momentum_kg_m2_s",
+          "signed_residual": -3659.8590906951845
+        },
+        "peak_after": {
+          "value": 0.00028298261046314036,
+          "axial_cell_index": 24,
+          "radial_cell_index": 6,
+          "component": "axial_momentum_kg_m2_s",
+          "signed_residual": 3519.382517569319
+        }
+      },
+      {
+        "status": "no-strict-two-metric-descent",
+        "patch_dimensions": [
+          13,
+          16
+        ],
+        "jacobian_dimension": 832,
+        "jacobian_numerical_rank": 832,
+        "jacobian_condition_number": 23338.56807863382,
+        "accepted_relaxation_factor": null,
+        "metrics_before": {
+          "normalized_field_residual": 0.00028298261046314036,
+          "global_balance_relative_residual": 0.0005965801249638997
+        },
+        "metrics_after": null,
+        "peak_before": {
+          "value": 0.00028298261046314036,
+          "axial_cell_index": 24,
+          "radial_cell_index": 6,
+          "component": "axial_momentum_kg_m2_s",
+          "signed_residual": 3519.382517569319
+        },
+        "peak_after": null
+      }
+    ],
+    "final_counterfactual_state_sha256": "6f5227e3cc46df107d84be709f93c7d37cfccdeddbd2c52459ce36f973a1d8fb",
+    "final_physical_state_audit": {
+      "conservative_state_count": 512,
+      "all_states_positive_density_and_pressure": true,
+      "minimum_density_kg_m3": 0.11520567069298501,
+      "minimum_static_pressure_Pa": 1082.9201913379738,
+      "maximum_relative_entropy_parameter_deviation": 0.0005394408581333381,
+      "minimum_outlet_axial_mach": 1.840034628142536,
+      "maximum_wall_normal_velocity_fraction": 0.0018545308217157639,
+      "positivity_limited_cell_count": 0,
+      "global_balance_by_component": [
+        -1.0240871211741472e-05,
+        -0.003281734914240266,
+        -0.00022785902078936715,
+        -0.8036168093558054
+      ]
+    },
+    "solver_state_advanced": false,
+    "source_output_match_verified": false,
+    "global_coupling_verified": false,
+    "production_claim_allowed": false,
+    "decision": "The 12x16 factor-1 correction replays and lowers both residuals; the relinearized 13x16 attempt has no strict dual-metric descent. Entropy deviation increases and all production/source flags remain false."
+  },
+  "adaptive_patch_newton_axial_continuation_2_probe": {
+    "file": "nasa_cdv_wind_32x16_reconstructed_wall_trace_adaptive_patch_newton_axial_continuation_2_20000_v1.json",
+    "sha256": "88428f38cda0c9c138519356c6e58558a9beb07ec759bab50f87da35aab0aca3",
+    "driver_sha256": "2a2120d3b3f5bbf1fccff35a2c6dd67460e2f64b6e43fd0b9519f2991fa0e645",
+    "continuation_parent_report_sha256": "ced19e7683bd4ea2b5d1e58dbd952e5a0366818c0e37c09e06c4832ebbc90720",
+    "starting_state_sha256": "6f5227e3cc46df107d84be709f93c7d37cfccdeddbd2c52459ce36f973a1d8fb",
+    "terminal_solution_fingerprint": "b7278f3e582ddbd0e1e5ce9386897a39b70c4bb475fde8b9e7d857c8182fcc71",
+    "starting_metrics": {
+      "normalized_field_residual": 0.00028298261046314036,
+      "global_balance_relative_residual": 0.0005965801249638997
+    },
+    "final_metrics": {
+      "normalized_field_residual": 0.00017288478160901042,
+      "global_balance_relative_residual": 0.00014627901751683745
+    },
+    "steps": [
+      {
+        "status": "no-strict-two-metric-descent",
+        "patch_dimensions": [
+          17,
+          16
+        ],
+        "jacobian_dimension": 1088,
+        "jacobian_numerical_rank": 1088,
+        "jacobian_condition_number": 27019.640063392908,
+        "accepted_relaxation_factor": null,
+        "metrics_before": {
+          "normalized_field_residual": 0.00028298261046314036,
+          "global_balance_relative_residual": 0.0005965801249638997
+        },
+        "metrics_after": null,
+        "peak_before": {
+          "value": 0.00028298261046314036,
+          "axial_cell_index": 24,
+          "radial_cell_index": 6,
+          "component": "axial_momentum_kg_m2_s",
+          "signed_residual": 3519.382517569319
+        },
+        "peak_after": null
+      },
+      {
+        "status": "accepted-counterfactual-strict-two-metric-descent",
+        "patch_dimensions": [
+          21,
+          16
+        ],
+        "jacobian_dimension": 1344,
+        "jacobian_numerical_rank": 1344,
+        "jacobian_condition_number": 28531.67198457119,
+        "accepted_relaxation_factor": 1.0,
+        "metrics_before": {
+          "normalized_field_residual": 0.00028298261046314036,
+          "global_balance_relative_residual": 0.0005965801249638997
+        },
+        "metrics_after": {
+          "normalized_field_residual": 0.00017288478160901042,
+          "global_balance_relative_residual": 0.00014627901751683745,
+          "global_max_merit": 17.28847816090104,
+          "global_l2_merit": 22.64656677681773
+        },
+        "peak_before": {
+          "value": 0.00028298261046314036,
+          "axial_cell_index": 24,
+          "radial_cell_index": 6,
+          "component": "axial_momentum_kg_m2_s",
+          "signed_residual": 3519.382517569319
+        },
+        "peak_after": {
+          "value": 0.00017288478160901042,
+          "axial_cell_index": 16,
+          "radial_cell_index": 1,
+          "component": "density_kg_m3",
+          "signed_residual": -8.254582397550132
+        }
+      }
+    ],
+    "final_counterfactual_state_sha256": "d39326b0ae0b8a562f2aa28378b49bb190e0976bde905c549d49496298574b8d",
+    "final_physical_state_audit": {
+      "conservative_state_count": 512,
+      "all_states_positive_density_and_pressure": true,
+      "minimum_density_kg_m3": 0.11530112853267024,
+      "minimum_static_pressure_Pa": 1084.326508621095,
+      "maximum_relative_entropy_parameter_deviation": 0.0005722783903187477,
+      "minimum_outlet_axial_mach": 1.8411130007619994,
+      "maximum_wall_normal_velocity_fraction": 0.0018608100898028065,
+      "positivity_limited_cell_count": 0,
+      "global_balance_by_component": [
+        -2.4266829162920183e-06,
+        -0.0005908990449264364,
+        -1.4286685726005999e-05,
+        -0.1969548276097406
+      ]
+    },
+    "solver_state_advanced": false,
+    "source_output_match_verified": false,
+    "global_coupling_verified": false,
+    "production_claim_allowed": false,
+    "decision": "The 17x16 full-radial patch found no strict dual-metric descent; a 21x16 full-radial factor-1 correction strictly lowered both metrics and replayed with positive states and supersonic outlet. It still misses the fixed gates and increases entropy deviation; research counterfactual only."
+  },
+  "adaptive_patch_newton_axial_continuation_3_probe": {
+    "file": "exhaust_plume_adaptive_patch_axial_continuation_3_32x16.json",
+    "sha256": "0f27d2bb8e2a967ce73bc6b0a17a87b21bb91ffdd28fb59980bfa91d23f1f61b",
+    "driver_sha256": "2a2120d3b3f5bbf1fccff35a2c6dd67460e2f64b6e43fd0b9519f2991fa0e645",
+    "continuation_parent_report_sha256": "88428f38cda0c9c138519356c6e58558a9beb07ec759bab50f87da35aab0aca3",
+    "starting_state_sha256": "d39326b0ae0b8a562f2aa28378b49bb190e0976bde905c549d49496298574b8d",
+    "final_counterfactual_state_sha256": "215bc372baf102cf85fc0738a39601d85cd843907511b0b0dc1700a13e1bfb36",
+    "patch_dimensions": [25, 16],
+    "jacobian_dimension": 1600,
+    "jacobian_numerical_rank": 1600,
+    "jacobian_condition_number": 28501.811062171677,
+    "accepted_relaxation_factor": 1.0,
+    "initial_metrics": {
+      "normalized_field_residual": 0.00017288478160901042,
+      "global_balance_relative_residual": 0.00014627901751683745
+    },
+    "final_metrics": {
+      "normalized_field_residual": 5.0259338973403635e-05,
+      "global_balance_relative_residual": 4.905837911733296e-05
+    },
+    "final_physical_state_audit": {
+      "all_states_positive_density_and_pressure": true,
+      "minimum_density_kg_m3": 0.11529225855635776,
+      "minimum_static_pressure_Pa": 1084.1712248314573,
+      "maximum_relative_entropy_parameter_deviation": 0.0005016402914335354,
+      "minimum_outlet_axial_mach": 1.841187927400829,
+      "positivity_limited_cell_count": 0
+    },
+    "solver_state_advanced": false,
+    "source_output_match_verified": false,
+    "global_coupling_verified": false,
+    "production_claim_allowed": false,
+    "decision": "A full-radial 25x16 counterfactual strictly lowers both residuals, but both remain above the fixed 1e-5 gates; research only."
+  },
+  "adaptive_patch_newton_axial_continuation_4_probe": {
+    "file": "exhaust_plume_adaptive_patch_axial_continuation_4_32x16.json",
+    "sha256": "8af454999b528178d870367370fb9f786c95ef0fd6266246e9e0cceb5ce3549c",
+    "driver_sha256": "2a2120d3b3f5bbf1fccff35a2c6dd67460e2f64b6e43fd0b9519f2991fa0e645",
+    "continuation_parent_report_sha256": "0f27d2bb8e2a967ce73bc6b0a17a87b21bb91ffdd28fb59980bfa91d23f1f61b",
+    "starting_state_sha256": "215bc372baf102cf85fc0738a39601d85cd843907511b0b0dc1700a13e1bfb36",
+    "final_counterfactual_state_sha256": "99b2cd52e964fd039679809a8b03c6815a5a6a19c41d15fbff294f349a263154",
+    "patch_dimensions": [29, 16],
+    "jacobian_dimension": 1856,
+    "jacobian_numerical_rank": 1856,
+    "jacobian_condition_number": 28419.41728968726,
+    "accepted_relaxation_factor": 0.5,
+    "initial_metrics": {
+      "normalized_field_residual": 5.0259338973403635e-05,
+      "global_balance_relative_residual": 4.905837911733296e-05
+    },
+    "final_metrics": {
+      "normalized_field_residual": 2.400171792304689e-05,
+      "global_balance_relative_residual": 3.646971395707766e-05
+    },
+    "final_physical_state_audit": {
+      "all_states_positive_density_and_pressure": true,
+      "minimum_density_kg_m3": 0.11530013172552199,
+      "minimum_static_pressure_Pa": 1084.2577962921207,
+      "maximum_relative_entropy_parameter_deviation": 0.0004816028968078094,
+      "minimum_outlet_axial_mach": 1.8412739572123769,
+      "positivity_limited_cell_count": 0
+    },
+    "solver_state_advanced": false,
+    "source_output_match_verified": false,
+    "global_coupling_verified": false,
+    "production_claim_allowed": false,
+    "decision": "A full-radial 29x16 factor-1/2 counterfactual strictly lowers both residuals, but both remain above the fixed 1e-5 gates; research only."
+  },
+  "adaptive_patch_newton_axial_continuation_5_probe": {
+    "file": "exhaust_plume_adaptive_patch_axial_continuation_5_32x16.json",
+    "sha256": "06b3bcea82f22b02cc3fd2d8f74f357f9c0bc0e0c871f9147e1343df949358c7",
+    "driver_sha256": "2a2120d3b3f5bbf1fccff35a2c6dd67460e2f64b6e43fd0b9519f2991fa0e645",
+    "continuation_parent_report_sha256": "8af454999b528178d870367370fb9f786c95ef0fd6266246e9e0cceb5ce3549c",
+    "starting_state_sha256": "99b2cd52e964fd039679809a8b03c6815a5a6a19c41d15fbff294f349a263154",
+    "final_counterfactual_state_sha256": "6b426f8ec72023fa6ac05698db588dd547d524852f99b4282cf5ddbb234a2995",
+    "patch_dimensions": [32, 16],
+    "jacobian_dimension": 2048,
+    "jacobian_numerical_rank": 2048,
+    "jacobian_condition_number": 27082.537855803876,
+    "accepted_relaxation_factor": 0.5,
+    "initial_metrics": {
+      "normalized_field_residual": 2.400171792304689e-05,
+      "global_balance_relative_residual": 3.646971395707766e-05
+    },
+    "final_metrics": {
+      "normalized_field_residual": 1.3318757878872702e-05,
+      "global_balance_relative_residual": 1.823590345456579e-05
+    },
+    "final_physical_state_audit": {
+      "all_states_positive_density_and_pressure": true,
+      "minimum_density_kg_m3": 0.11529856662268996,
+      "minimum_static_pressure_Pa": 1084.2301246519542,
+      "maximum_relative_entropy_parameter_deviation": 0.00047418692335542183,
+      "minimum_outlet_axial_mach": 1.8413353866787856,
+      "positivity_limited_cell_count": 0
+    },
+    "solver_state_advanced": false,
+    "source_output_match_verified": false,
+    "global_coupling_verified": false,
+    "production_claim_allowed": false,
+    "decision": "A full-radial 32x16 factor-1/2 counterfactual strictly lowers both residuals, but the field metric remains above the fixed 1e-5 gate; research only."
+  },
+  "adaptive_patch_newton_axial_continuation_6_probe": {
+    "file": "exhaust_plume_adaptive_patch_axial_continuation_6_32x16.json",
+    "sha256": "82e40a85cd819a9b390cadd0ebb24ecda64811b6964dd11baf21c7c55a7cfe64",
+    "driver_sha256": "2a2120d3b3f5bbf1fccff35a2c6dd67460e2f64b6e43fd0b9519f2991fa0e645",
+    "continuation_parent_report_sha256": "06b3bcea82f22b02cc3fd2d8f74f357f9c0bc0e0c871f9147e1343df949358c7",
+    "starting_state_sha256": "6b426f8ec72023fa6ac05698db588dd547d524852f99b4282cf5ddbb234a2995",
+    "final_counterfactual_state_sha256": "5ab5108a36df4ca059ac791335e17c3bf207b6f4f9116782e340ce82e8fc5a40",
+    "patch_dimensions": [32, 16],
+    "jacobian_dimension": 2048,
+    "jacobian_numerical_rank": 2048,
+    "jacobian_condition_number": 29825.505790418127,
+    "accepted_relaxation_factor": 1.0,
+    "initial_metrics": {
+      "normalized_field_residual": 1.3318757878872702e-05,
+      "global_balance_relative_residual": 1.823590345456579e-05
+    },
+    "final_metrics": {
+      "normalized_field_residual": 8.173200807244042e-06,
+      "global_balance_relative_residual": 1.1554223651758993e-08
+    },
+    "final_physical_state_audit": {
+      "all_states_positive_density_and_pressure": true,
+      "minimum_density_kg_m3": 0.11530114383707145,
+      "minimum_static_pressure_Pa": 1084.2539910592295,
+      "maximum_relative_entropy_parameter_deviation": 0.00046490144226824995,
+      "minimum_outlet_axial_mach": 1.8413733143275286,
+      "positivity_limited_cell_count": 0
+    },
+    "solver_state_advanced": false,
+    "source_output_match_verified": false,
+    "global_coupling_verified": false,
+    "production_claim_allowed": false,
+    "decision": "The frozen 32x16 counterfactual passes both unchanged local residual gates on full replay. It is not an iterated canonical result, source-output match, global coupling, or production evidence."
+  },
+  "canonical_explicit_seed_replay_probe": {
+    "file": "nasa_cdv_wind_32x16_canonical_explicit_seed_replay_v1.json",
+    "sha256": "7f15e27ca1f7f88b45d426801d56bf9d7e16f4a32d37c57a9e61b3ea2c4acf01",
+    "source_candidate_report_sha256": "82e40a85cd819a9b390cadd0ebb24ecda64811b6964dd11baf21c7c55a7cfe64",
+    "seed_state_sha256": "5ab5108a36df4ca059ac791335e17c3bf207b6f4f9116782e340ce82e8fc5a40",
+    "canonical_solver_module_sha256": "8f850eb6ddd2d1a7e8267cd35bb532f230b53aee132d7ee2382839a391a75554",
+    "status": "converged-local-nozzle-euler",
+    "iteration_count": 0,
+    "normalized_field_residual": 8.173200807244042e-06,
+    "global_balance_relative_residual": 1.1554223651758993e-08,
+    "minimum_outlet_axial_mach": 1.8413733143275286,
+    "solution_fingerprint": "570865ac834946c17e04f847aa2bfd234f63e2ea0362418d1909aa01c4d6580b",
+    "final_state_sha256": "5ab5108a36df4ca059ac791335e17c3bf207b6f4f9116782e340ce82e8fc5a40",
+    "source_output_match_verified": false,
+    "global_coupling_verified": false,
+    "production_claim_allowed": false,
+    "decision": "Canonical explicit-seed evaluation matches the frozen candidate at iteration zero and meets the local numerical gates. No claim that the solver iterated to the state, matches NASA output, or closes the global plume is made."
+  },
+  "counterfactual_nasa_code_comparison_probe": {
+    "file": "nasa_cdv_wind_32x16_counterfactual_code_comparison_v1.json",
+    "sha256": "0df4e7609aa28c6b94efce8b3b75808ba7b6f9682efe9e4d29c357f6e27dd6cd",
+    "reference_solution_sha256": "693a7839d77710d84d21c16380f94d32d704a95a5f16c80c8d421045dd244919",
+    "reference_fixture_sha256": "4a5c6d547b2927d10949418961b03436343e33d325221d1ea4cd84c7acc6c108",
+    "reference_metadata_sha256": "610c03460a2338713b6ed35cb55153eb780ac3ee3ee38616502aa2c9ec263243",
+    "source_report_sha256": "db7ef11062a5dace773ec9f60ca2b714059d13ee2b00fdad8f35ef0ba72c8f3f",
+    "counterfactual_report_sha256": "82e40a85cd819a9b390cadd0ebb24ecda64811b6964dd11baf21c7c55a7cfe64",
+    "cell_volume_relative_max_difference": 2.0497061498494094e-15,
+    "baseline_metrics_reproduce_retained_terminal_report": true,
+    "baseline_state_sha256": "bae2cf988e656d71c126b4dd9f5def2a5ccecbe6604939bab36397b8c20a8423",
+    "counterfactual_state_sha256": "5ab5108a36df4ca059ac791335e17c3bf207b6f4f9116782e340ce82e8fc5a40",
+    "baseline_normalized_field_residual": 0.0003205532020929628,
+    "baseline_global_balance_relative_residual": 0.0014283333921287745,
+    "counterfactual_normalized_field_residual": 8.173200807244042e-06,
+    "counterfactual_global_balance_relative_residual": 1.1554223651758993e-08,
+    "counterfactual_volume_weighted_relative_l2": {
+      "density_kg_m3": 0.0021499088983644374,
+      "axial_momentum_kg_m2_s": 0.0008989282425373063,
+      "radial_momentum_kg_m2_s": 0.002956480393326966,
+      "total_energy_density_j_m3": 0.0014619534187828081,
+      "static_pressure_Pa": 0.002600734912075045,
+      "mach": 0.0011277417726596444
+    },
+    "relative_l2_change_percent_from_baseline": {
+      "density_kg_m3": -1.2091883628352784,
+      "axial_momentum_kg_m2_s": -25.12120768185362,
+      "radial_momentum_kg_m2_s": -4.385601501087999,
+      "total_energy_density_j_m3": -10.996007093626814,
+      "static_pressure_Pa": -0.8750044609733831,
+      "mach": -4.639730393948149
+    },
+    "accuracy_acceptance_thresholds_declared": false,
+    "source_output_match_verified": false,
+    "global_coupling_verified": false,
+    "production_claim_allowed": false,
+    "decision": "All six volume-weighted relative-L2 errors decrease on this same-support code-to-code comparison, while maximum absolute errors are mixed. No accuracy threshold is declared; this remains a frozen counterfactual diagnostic, not source-output or production acceptance."
+  }
+}

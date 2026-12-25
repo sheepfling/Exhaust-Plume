@@ -479,15 +479,63 @@ def run_reflected_domain_global_mixed_regime_upstream_state_equation_free_bounda
       target_frame_verified=False,
     )
   ####
-  if base_request.inlet_boundary_mode is not (
-    MocReflectedDomainCoupledEulerInletBoundaryMode.FULL_STATE_RUSANOV
-  ) or base_request.free_boundary_update_mode is not (
+  physical_field_continuation_verified = False
+  if base_request.inlet_boundary_mode is (
+    MocReflectedDomainCoupledEulerInletBoundaryMode
+    .SOLVER_OWNED_PHYSICAL_FIELD_CONTINUATION_PROFILE
+  ):
+    handoff = downstream.physical_field_handoff
+    global_euler = closure.global_euler
+    physical_field = (
+      None
+      if global_euler is None or global_euler.physical_field is None
+      else global_euler.physical_field.field
+    )
+    continuation = base_request.physical_field_continuation_profile
+    shock_front = base_request.physical_field_shock_front_condition
+    if (
+      handoff is not None
+      and physical_field is not None
+      and continuation is handoff.continuation_profile
+      and shock_front is handoff.shock_front_condition
+      and handoff.placement.field is physical_field
+      and continuation.field is physical_field
+      and shock_front.field is physical_field
+    ):
+      try:
+        from exhaust_plume.validation.moc_global_physical_field_handoff import (
+          measure_moc_reflected_domain_global_physical_field_handoff,
+        )
+
+        handoff_audit = measure_moc_reflected_domain_global_physical_field_handoff(
+          handoff
+        )
+        physical_field_continuation_verified = bool(
+          handoff.converged
+          and handoff_audit.converged
+          and shock_front.coupled_inlet_profile is not None
+          and shock_front.coupled_inlet_profile_verified
+        )
+      except (ArithmeticError, FloatingPointError, TypeError, ValueError):
+        physical_field_continuation_verified = False
+      ####
+    ####
+  ####
+  inlet_mode_supported = bool(
+    base_request.inlet_boundary_mode in (
+      MocReflectedDomainCoupledEulerInletBoundaryMode.FULL_STATE_RUSANOV,
+      MocReflectedDomainCoupledEulerInletBoundaryMode.SUBSONIC_CHARACTERISTIC,
+    )
+    or physical_field_continuation_verified
+  )
+  if not inlet_mode_supported or base_request.free_boundary_update_mode is not (
     MocReflectedDomainCoupledEulerFreeBoundaryUpdateMode.PRESSURE_SLOPE_RESEARCH
   ):
     return _result(
       status_type.REQUEST_FAILURE,
-      'the exact upstream state-equation consumer currently requires the '
-      'full-state inlet and pressure-slope research update modes',
+      'the exact upstream state-equation consumer requires a supported inlet '
+      'mode, a replayed exact physical-field handoff when selected, and the '
+      'pressure-slope research update mode',
       source_closure=closure,
       source_downstream=downstream,
       upstream_state_equation=upstream_state_equation,

@@ -35,6 +35,9 @@ def _layer_payload(
     }),
   )
   return {
+    'quantity': projection.layer_quantity,
+    'unit': projection.layer_unit,
+    'axes': list(projection.layer_axes),
     'values': [list(row) for row in projection.layer_values],
     'validity_mask': [list(row) for row in projection.validity_mask],
   }
@@ -109,6 +112,40 @@ def write_interactive_fpa_gallery(
     'source_semantics': inputs.image.source_semantics,
     'detector_response_id': inputs.image.detector_response_id,
     'full_well_capacity_e': inputs.image.full_well_capacity_e,
+    'point_spread_operator_id': inputs.image.point_spread_operator_id,
+    'camera_optics': None if inputs.camera_optics is None else {
+      'camera_id': inputs.camera_optics.camera_id,
+      'focal_length_m': inputs.camera_optics.focal_length_m,
+      'pixel_pitch_m': list(inputs.camera_optics.pixel_pitch_m),
+      'principal_point_px': list(inputs.camera_optics.principal_point_px),
+      'aperture_area_m2': inputs.camera_optics.aperture_area_m2,
+      'mapping_model_id': inputs.camera_optics.mapping_model_id,
+      'angular_projection_model_id': inputs.camera_optics.angular_projection_model_id,
+      'on_axis_pixel_ifov_rad': (
+        None
+        if inputs.camera_optics.on_axis_pixel_ifov_rad is None
+        else list(inputs.camera_optics.on_axis_pixel_ifov_rad)
+      ),
+      'field_of_view_rad': inputs.camera_optics.field_of_view_rad(
+        width_px=inputs.image.width_px,
+        height_px=inputs.image.height_px,
+      ),
+      'point_spread_function': (
+        None
+        if inputs.camera_optics.point_spread_function is None
+        else {
+          'operator_id': inputs.image.point_spread_operator_id,
+          'model_id': inputs.camera_optics.point_spread_function.model_id,
+          'digest_sha256': inputs.camera_optics.point_spread_function.digest_sha256,
+          'kernel_weights': [
+            list(row)
+            for row in inputs.camera_optics.point_spread_function.kernel_weights
+          ],
+          'spectral_scope': inputs.camera_optics.point_spread_function.spectral_scope,
+          'edge_policy': inputs.camera_optics.point_spread_function.edge_policy,
+        }
+      ),
+    },
     'atmospheric_path_operator_id': inputs.image.atmospheric_path_operator_id,
     'atmospheric_path_layer_digest': inputs.image.atmospheric_path_layer_digest,
     'atmospheric_path_layer_ids': list(inputs.image.atmospheric_path_layer_ids),
@@ -189,10 +226,10 @@ function esc(value) {{ return String(value).replace(/[&<>"']/g, char => ({{'&':'
 function current() {{ return DATA.layers[state.layer]; }}
 function color(value, min, max, valid) {{ if (!valid) return '#29313b'; const fraction = max===min ? 0.5 : (value-min)/(max-min); const hue = 215-215*Math.max(0,Math.min(1,fraction)); return 'hsl('+hue+' 85% 58%)'; }}
 function draw() {{
-  const matrix=current().values, mask=current().validity_mask, rows=DATA.height_px, cols=DATA.width_px;
+  const layerData=current(), matrix=layerData.values, mask=layerData.validity_mask, rows=DATA.height_px, cols=DATA.width_px;
   const values=matrix.flat().filter((value,index)=>mask.flat()[index]).map(Number), min=Math.min(...values), max=Math.max(...values);
   const left=70, top=46, width=620, height=420, cellW=width/cols, cellH=height/rows, parts=[];
-  parts.push('<text x="'+left+'" y="24" fill="#edf2f7" font-size="16">'+esc(state.layer)+' | valid pixels masked</text>');
+  parts.push('<text x="'+left+'" y="24" fill="#edf2f7" font-size="16">'+esc(layerData.quantity)+' ['+esc(layerData.unit)+'] | valid pixels masked</text>');
   for (let row=0; row<rows; row++) for (let column=0; column<cols; column++) {{
     const valid=Boolean(mask[row][column]), value=matrix[row][column];
     const selected=row===state.row && column===state.column;

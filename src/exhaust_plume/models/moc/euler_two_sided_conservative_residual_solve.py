@@ -2,7 +2,8 @@
 
 The existing moving-interface law derives a physically scaled normal update
 from the mass Rankine--Hugoniot equation and retains the signed mass,
-momentum, and energy residuals.  This module consumes that complete vector as
+normal/tangential momentum, and energy residuals.  This module consumes that
+complete vector as
 the acceptance criterion for a bounded nonlinear front/field iteration:
 
 ``exact field -> signed residual response -> trial front -> exact field
@@ -292,28 +293,38 @@ def _scaled_residual_vector(
     raise ValueError('response did not retain the complete signed residual vector')
   ####
   signed_mass = response.signed_mass_flux_residuals_kg_m2_s
-  signed_momentum = response.signed_normal_momentum_residuals_Pa
+  signed_normal_momentum = response.signed_normal_momentum_residuals_Pa
+  signed_tangential_momentum = response.signed_tangential_momentum_residuals_Pa
   signed_energy = response.signed_energy_flux_residuals_W_m2
   assert signed_mass is not None
-  assert signed_momentum is not None
+  assert signed_normal_momentum is not None
+  assert signed_tangential_momentum is not None
   assert signed_energy is not None
-  if not (len(signed_mass) == len(signed_momentum) == len(signed_energy)):
+  if not (
+    len(signed_mass)
+    == len(signed_normal_momentum)
+    == len(signed_tangential_momentum)
+    == len(signed_energy)
+  ):
     raise ValueError('signed residual channels are not aligned')
   ####
   if not signed_mass:
     raise ValueError('signed residual vector is empty')
   ####
   terms: list[float] = []
-  for mass, momentum, energy in zip(
+  for mass, normal_momentum, tangential_momentum, energy in zip(
     signed_mass,
-    signed_momentum,
+    signed_normal_momentum,
+    signed_tangential_momentum,
     signed_energy,
     strict=True,
   ):
     terms.extend(
       (
         float(mass) / request.mass_flux_tolerance_kg_m2_s,
-        float(momentum) / request.normal_momentum_tolerance_Pa,
+        float(normal_momentum) / request.normal_momentum_tolerance_Pa,
+        float(tangential_momentum)
+        / request.tangential_momentum_tolerance_Pa,
         float(energy) / request.energy_flux_tolerance_W_m2,
       )
     )
@@ -349,6 +360,8 @@ def _residuals_verified(
     <= request.mass_flux_tolerance_kg_m2_s
     and response.maximum_normal_momentum_residual_Pa
     <= request.normal_momentum_tolerance_Pa
+    and response.maximum_tangential_momentum_residual_Pa
+    <= request.tangential_momentum_tolerance_Pa
     and response.maximum_energy_flux_residual_W_m2
     <= request.energy_flux_tolerance_W_m2
   )
@@ -358,8 +371,8 @@ def _residuals_verified(
 def _dimensioned_channel_maxima(
   response: MocEulerTwoSidedInterfaceResponse,
   request: MocEulerTwoSidedMovingInterfaceRequest,
-) -> tuple[float, float, float] | None:
-  """Return normalized mass, momentum, and energy residual maxima."""
+) -> tuple[float, float, float, float] | None:
+  """Return normalized mass, normal/tangential momentum, and energy maxima."""
 
   if not response.signed_residuals_available:
     return None
@@ -367,18 +380,25 @@ def _dimensioned_channel_maxima(
   channels = (
     response.signed_mass_flux_residuals_kg_m2_s,
     response.signed_normal_momentum_residuals_Pa,
+    response.signed_tangential_momentum_residuals_Pa,
     response.signed_energy_flux_residuals_W_m2,
   )
   tolerances = (
     request.mass_flux_tolerance_kg_m2_s,
     request.normal_momentum_tolerance_Pa,
+    request.tangential_momentum_tolerance_Pa,
     request.energy_flux_tolerance_W_m2,
   )
   if any(channel is None for channel in channels):
     return None
   ####
   assert all(channel is not None for channel in channels)
-  if not (len(channels[0]) == len(channels[1]) == len(channels[2])):
+  if not (
+    len(channels[0])
+    == len(channels[1])
+    == len(channels[2])
+    == len(channels[3])
+  ):
     return None
   ####
   maxima = tuple(
@@ -396,8 +416,8 @@ def _dimensioned_channel_maxima(
 
 
 def _dimensioned_channel_descent(
-  before: tuple[float, float, float] | None,
-  after: tuple[float, float, float] | None,
+  before: tuple[float, ...] | None,
+  after: tuple[float, ...] | None,
 ) -> bool:
   """Require active-channel descent while retaining closed channels.
 
@@ -1344,7 +1364,7 @@ def solve_euler_two_sided_conservative_residual(
         chain_promotion_blocked=True,
         production_claim_allowed=False,
         message=(
-          'signed mass, normal-momentum, and energy residuals passed the '
+          'signed mass, normal/tangential-momentum, and energy residuals passed the '
           'declared research tolerances after exact field re-solves; '
           'canonical mixed-regime/free-boundary closure remains blocked'
         ),
@@ -1768,11 +1788,71 @@ def solve_euler_two_sided_conservative_residual(
     assert accepted_after is not None
     current_norm = accepted_after
     field_re_solve_verified = field_re_solve_verified and True
+    # The accepted trial is already an exact field re-solve.  Check its
+    # terminal state before consuming another iteration: otherwise a closed
+    # front accepted on the final budgeted step is incorrectly reported as an
+    # iteration limit simply because the loop only checked closure at the
+    # beginning of an iteration.  This matters in particular for the explicit
+    # front-limit lane, where the last shape/directional correction can land
+    # inside all dimensional tolerances while its aggregate norm is near
+    # floating-point resolution.
+    accepted_motion = accepted_measurement.maximum_normal_displacement_m > (
+      request.moving_request.position_tolerance_m
+    )
+    motion_seen = motion_seen or accepted_motion
+    accepted_terminal_zero = accepted_measurement.maximum_normal_displacement_m <= (
+      request.moving_request.position_tolerance_m
+    )
+    accepted_stationary_allowed = bool(
+      accepted_terminal_zero
+      and request.moving_request.allow_stationary_equilibrium
+      and accepted_measurement.stationary_equilibrium_candidate
+    )
+    if _residuals_verified(
+      accepted_measurement,
+      request.moving_request,
+    ) and (
+      not request.moving_request.require_terminal_fixed_point
+      or accepted_terminal_zero
+    ) and (
+      motion_seen
+      or accepted_stationary_allowed
+      or not request.moving_request.require_interface_motion
+    ):
+      return MocEulerTwoSidedConservativeResidualSolveResult(
+        status=(
+          MocEulerTwoSidedConservativeResidualSolveStatus
+          .CONVERGED_RESEARCH_RESIDUAL
+        ),
+        request=request,
+        initial_field_iteration=initial,
+        final_field_iteration=current,
+        records=tuple(records),
+        final_response=current_response,
+        initial_residual_norm=initial_norm,
+        final_residual_norm=current_norm,
+        residual_vector_verified=accepted_measurement.signed_residuals_available,
+        conservative_flux_closure_verified=(
+          accepted_measurement.conservative_flux_closure_verified
+        ),
+        field_re_solve_verified=field_re_solve_verified,
+        terminal_fixed_point_verified=accepted_terminal_zero,
+        directional_residual_correction_verified=directional_correction_seen,
+        shape_jacobian_correction_verified=shape_correction_seen,
+        chain_promotion_blocked=True,
+        production_claim_allowed=False,
+        message=(
+          'signed mass, normal/tangential-momentum, and energy residuals passed the '
+          'declared research tolerances on the final exact field re-solve; '
+          'canonical mixed-regime/free-boundary closure remains blocked'
+        ),
+      )
+    ####
   ####
   return _failure(
     MocEulerTwoSidedConservativeResidualSolveStatus.ITERATION_LIMIT,
     'conservative residual line-search iteration limit reached before the '
-    'declared mass, normal-momentum, and energy tolerances closed',
+    'declared mass, normal/tangential-momentum, and energy tolerances closed',
     request=request,
     initial_field=initial,
     final_field=current,

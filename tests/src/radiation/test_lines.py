@@ -327,3 +327,45 @@ def test_line_profile_rejects_empty_or_invalid_lines() -> None:
     )
   ####
 ####
+
+
+def test_lte_line_contract_rejects_boolean_numeric_inputs() -> None:
+  with pytest.raises(ValueError, match='center_wavelength_m must be numeric'):
+    SpectralLine(
+      center_wavelength_m=True,
+      integrated_optical_depth_m=1.0e-7,
+      doppler_sigma_m=2.0e-8,
+    )
+  ####
+  with pytest.raises(ValueError, match='integrated_optical_depth_m must be numeric'):
+    SpectralLine(
+      center_wavelength_m=2.0e-6,
+      integrated_optical_depth_m=True,
+      doppler_sigma_m=2.0e-8,
+    )
+  ####
+  with pytest.raises(ValueError, match='lorentz_half_width_m must be numeric'):
+    SpectralLine(
+      center_wavelength_m=2.0e-6,
+      integrated_optical_depth_m=1.0e-7,
+      doppler_sigma_m=2.0e-8,
+      lorentz_half_width_m=True,
+    )
+  ####
+  line = SpectralLine(
+    center_wavelength_m=2.0e-6,
+    integrated_optical_depth_m=1.0e-7,
+    doppler_sigma_m=2.0e-8,
+  )
+  with pytest.raises(ValueError, match='source_temperature_K must be numeric'):
+    LineRadiationProfile(
+      wavelengths_m=(1.0e-6, 2.0e-6),
+      lines=(line,),
+      source_temperature_K=True,
+      path_length_m=1.0,
+    )
+  ####
+  with pytest.raises(ValueError, match='wavelength_m must be numeric'):
+    voigt_line_shape_per_m(True, line)
+  ####
+####

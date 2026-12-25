@@ -22,10 +22,13 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import Enum
 from math import hypot, isfinite, log, sqrt
-from typing import Any
+from typing import Any, Literal
 
 import numpy as np
 
+from exhaust_plume.models.moc.euler_thermodynamics import (
+  dimensionalize_characteristic_state,
+)
 from exhaust_plume.models.moc.global_physical_closure import (
   MocReflectedDomainGlobalPhysicalClosureResult,
   moc_reflected_domain_global_physical_closure_fingerprint,
@@ -35,6 +38,7 @@ __all__ = (
   'MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_UPSTREAM_STATE_EQUATION_OPERATOR_ID',
   'MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_UPSTREAM_STATE_EQUATION_MODEL',
   'MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_UPSTREAM_STATE_EQUATION_GLOBAL_SHOCK_FRONTIER_SOURCE',
+  'MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_UPSTREAM_STATE_EQUATION_DOWNSTREAM_SHOCK_FRONTIER_SOURCE',
   'MocReflectedDomainGlobalMixedRegimeUpstreamStateEquationStatus',
   'MocReflectedDomainGlobalMixedRegimeUpstreamStateEquationRequest',
   'MocReflectedDomainGlobalMixedRegimeUpstreamStateEquationResult',
@@ -54,6 +58,9 @@ MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_UPSTREAM_STATE_EQUATION_MODEL = (
 )
 MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_UPSTREAM_STATE_EQUATION_GLOBAL_SHOCK_FRONTIER_SOURCE = (
   'research-global-mixed-regime-upstream-state-equation-global-shock-frontier-v1'
+)
+MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_UPSTREAM_STATE_EQUATION_DOWNSTREAM_SHOCK_FRONTIER_SOURCE = (
+  'research-global-mixed-regime-upstream-state-equation-downstream-shock-frontier-v1'
 )
 _FLUX_SCHEME = 'entropy-compatible-rusanov-v1'
 _STATE_COMPONENT_NAMES = (
@@ -292,22 +299,46 @@ def _conservative_from_characteristic(
   total_temperature_K: float,
   gas_constant_J_kgK: float,
 ) -> np.ndarray:
-  gamma = float(state.gamma)
-  mach = float(state.mach)
-  factor = 1.0 + 0.5 * (gamma - 1.0) * mach * mach
-  static_pressure = total_pressure_Pa / factor ** (gamma / (gamma - 1.0))
-  static_temperature = total_temperature_K / factor
-  density = static_pressure / (gas_constant_J_kgK * static_temperature)
-  sound_speed = sqrt(gamma * gas_constant_J_kgK * static_temperature)
-  speed = mach * sound_speed
+  dimensionalized = dimensionalize_characteristic_state(
+    state,
+    total_pressure_Pa,
+    total_temperature_K,
+    gas_constant_J_kgK,
+  )
   return np.asarray(
-    (
-      density,
-      density * speed * np.cos(float(state.theta_rad)),
-      density * speed * np.sin(float(state.theta_rad)),
-      static_pressure / (gamma - 1.0) + 0.5 * density * speed * speed,
-    ),
+    dimensionalized.conservative_state_rho_rhou_rhov_E,
     dtype=float,
+  )
+####
+
+
+def _mesh_node_envelope_context(
+  field: Any,
+  point_m: tuple[float, float],
+) -> str:
+  """Describe the retained node envelope without claiming cell coverage."""
+
+  points = tuple(
+    node.point_m
+    for node in field.nodes
+    if isinstance(getattr(node, 'point_m', None), tuple)
+    and len(node.point_m) == 2
+    and all(isfinite(float(value)) for value in node.point_m)
+  )
+  if not points:
+    return '; retained mesh-node envelope is unavailable'
+  ####
+  x_min = min(float(point[0]) for point in points)
+  x_max = max(float(point[0]) for point in points)
+  y_min = min(float(point[1]) for point in points)
+  y_max = max(float(point[1]) for point in points)
+  gap_x = max(x_min - point_m[0], 0.0, point_m[0] - x_max)
+  gap_y = max(y_min - point_m[1], 0.0, point_m[1] - y_max)
+  return (
+    f'; retained mesh-node envelope x=[{x_min:.9g}, {x_max:.9g}] m, '
+    f'y=[{y_min:.9g}, {y_max:.9g}] m; axis-aligned envelope gaps '
+    f'dx={gap_x:.9g} m, dy={gap_y:.9g} m '
+    '(the envelope is diagnostic and does not establish exact cell coverage)'
   )
 ####
 
@@ -656,17 +687,23 @@ def _residuals(
         left_second,
         signed_area,
       )
+      # ``side_normal`` is the outward normal of the previous cell's right
+      # face.  The previous cell is therefore the left state and the current
+      # cell is the right state for the numerical flux.  Keep the residual
+      # signs aligned with that same orientation: the flux leaves the
+      # previous cell and enters the current cell.  Reversing either ordering
+      # breaks conservation even for a uniform state.
       side_flux, side_wave, side_defect = _entropy_compatible_rusanov_flux(
-        states[index],
         states[index - 1],
+        states[index],
         side_normal_x,
         side_normal_y,
         side_length,
         gamma,
         gas_constant_J_kgK,
       )
-      residual[index] += side_flux
-      residual[index - 1] -= side_flux
+      residual[index - 1] += side_flux
+      residual[index] -= side_flux
       wave_sums[index] += side_wave * side_length
       wave_sums[index - 1] += side_wave * side_length
       entropy_defects.append(max(0.0, side_defect))
@@ -739,6 +776,7 @@ class MocReflectedDomainGlobalMixedRegimeUpstreamStateEquationRequest:
   source: str = (
     MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_UPSTREAM_STATE_EQUATION_MODEL
   )
+  target_side: Literal['upstream', 'downstream'] = 'upstream'
 
   def __post_init__(self) -> None:
     if not isinstance(
@@ -809,6 +847,11 @@ class MocReflectedDomainGlobalMixedRegimeUpstreamStateEquationRequest:
     if not self.source:
       raise ValueError('source must be non-empty')
     ####
+    target_side = str(self.target_side)
+    if target_side not in {'upstream', 'downstream'}:
+      raise ValueError("target_side must be either 'upstream' or 'downstream'")
+    ####
+    object.__setattr__(self, 'target_side', target_side)
   ####
 
   def as_report(self) -> dict[str, Any]:
@@ -838,6 +881,7 @@ class MocReflectedDomainGlobalMixedRegimeUpstreamStateEquationRequest:
       'relaxation': self.relaxation,
       'position_tolerance_m': self.position_tolerance_m,
       'source': self.source,
+      'target_side': self.target_side,
       'research_only': True,
       'production_claim_allowed': False,
     }
@@ -855,15 +899,18 @@ def build_reflected_domain_global_mixed_regime_upstream_state_equation_request_f
   offset_side: float = 1.0,
   max_pseudo_iterations: int = 400,
   target_entropy_consistency_tolerance: float = 1.0e-4,
+  target_side: Literal['upstream', 'downstream'] = 'upstream',
 ) -> MocReflectedDomainGlobalMixedRegimeUpstreamStateEquationRequest:
   """Bind the exact global shock frontier to a conservative target frame.
 
   The coupled downstream free-boundary trace is not guaranteed to be
-  supersonic.  This builder instead consumes the solver-owned upstream states
-  and total pressures retained by the verified global Euler shock curve.  The
-  first shock sample is excluded by default because it is the attachment
-  singularity; the retained downstream shock span is the exact field-backed
-  frontier used for the research interface-strip handoff.
+  supersonic.  By default this builder consumes the solver-owned upstream
+  states and total pressures retained by the verified global Euler shock
+  curve.  ``target_side='downstream'`` is an explicit smooth-side research
+  probe for the post-shock field; it must not be confused with the upstream
+  shock-jump contract.  The first shock sample is excluded by default because
+  it is the attachment singularity; the retained downstream shock span is the
+  exact field-backed frontier used for the research interface-strip handoff.
 
   Thermodynamic dimensionalization is explicit through the supplied total
   temperature and gas constant.  The returned request remains a research
@@ -875,6 +922,9 @@ def build_reflected_domain_global_mixed_regime_upstream_state_equation_request_f
     raise TypeError(
       'closure must be a MocReflectedDomainGlobalPhysicalClosureResult'
     )
+  ####
+  if target_side not in {'upstream', 'downstream'}:
+    raise ValueError("target_side must be either 'upstream' or 'downstream'")
   ####
   if not closure.converged or not closure.physical_closure_verified:
     raise ValueError(
@@ -899,16 +949,26 @@ def build_reflected_domain_global_mixed_regime_upstream_state_equation_request_f
   ####
   shock = closure.global_euler.shock_boundary
   points = tuple(shock.shock_points_m[sample_start_index:])
-  states = tuple(shock.upstream_states[sample_start_index:])
+  states = tuple(
+    (
+      shock.upstream_states
+      if target_side == 'upstream'
+      else shock.downstream_states
+    )[sample_start_index:]
+  )
   total_pressures = tuple(
     float(value)
-    for value in shock.upstream_total_pressure_Pa[sample_start_index:]
+    for value in (
+      shock.upstream_total_pressure_Pa
+      if target_side == 'upstream'
+      else shock.downstream_total_pressure_Pa
+    )[sample_start_index:]
   )
   if len(points) < 2 or not (
     len(points) == len(states) == len(total_pressures)
   ):
     raise ValueError(
-      'global shock frontier must retain at least two aligned upstream '
+      'global shock frontier must retain at least two aligned target-side '
       'states, points, and total pressures after the attachment sample'
     )
   ####
@@ -958,7 +1018,10 @@ def build_reflected_domain_global_mixed_regime_upstream_state_equation_request_f
     ),
     source=(
       MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_UPSTREAM_STATE_EQUATION_GLOBAL_SHOCK_FRONTIER_SOURCE
+      if target_side == 'upstream'
+      else MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_UPSTREAM_STATE_EQUATION_DOWNSTREAM_SHOCK_FRONTIER_SOURCE
     ),
+    target_side=target_side,
   )
 ####
 
@@ -981,10 +1044,12 @@ class MocReflectedDomainGlobalMixedRegimeUpstreamStateEquationResult:
   target_boundary_fluxes: tuple[tuple[float, float, float, float], ...] = ()
   source_boundary_fluxes: tuple[tuple[float, float, float, float], ...] = ()
   target_boundary_entropy_log_residuals: tuple[float, ...] = ()
+  target_cell_entropy_log_residuals: tuple[float, ...] = ()
   entropy_flux_defects: tuple[float, ...] = ()
   pseudo_iteration_count: int = 0
   maximum_conservative_euler_residual: float | None = None
   maximum_target_boundary_entropy_log_residual: float | None = None
+  maximum_target_cell_entropy_log_residual: float | None = None
   maximum_entropy_flux_defect: float | None = None
   target_frame_verified: bool = False
   source_field_lineage_verified: bool = False
@@ -1074,6 +1139,7 @@ class MocReflectedDomainGlobalMixedRegimeUpstreamStateEquationResult:
     for name in (
       'entropy_consistency_log_residuals',
       'target_boundary_entropy_log_residuals',
+      'target_cell_entropy_log_residuals',
     ):
       values = tuple(float(value) for value in getattr(self, name))
       if any(not isfinite(value) for value in values):
@@ -1118,6 +1184,7 @@ class MocReflectedDomainGlobalMixedRegimeUpstreamStateEquationResult:
     for name in (
       'maximum_conservative_euler_residual',
       'maximum_target_boundary_entropy_log_residual',
+      'maximum_target_cell_entropy_log_residual',
       'maximum_entropy_flux_defect',
     ):
       value = getattr(self, name)
@@ -1220,6 +1287,9 @@ class MocReflectedDomainGlobalMixedRegimeUpstreamStateEquationResult:
       'target_boundary_entropy_log_residuals': (
         self.target_boundary_entropy_log_residuals
       ),
+      'target_cell_entropy_log_residuals': (
+        self.target_cell_entropy_log_residuals
+      ),
       'entropy_flux_defects': self.entropy_flux_defects,
       'flux_scheme': _FLUX_SCHEME,
       'pseudo_iteration_count': self.pseudo_iteration_count,
@@ -1228,6 +1298,9 @@ class MocReflectedDomainGlobalMixedRegimeUpstreamStateEquationResult:
       ),
       'maximum_target_boundary_entropy_log_residual': (
         self.maximum_target_boundary_entropy_log_residual
+      ),
+      'maximum_target_cell_entropy_log_residual': (
+        self.maximum_target_cell_entropy_log_residual
       ),
       'maximum_entropy_flux_defect': self.maximum_entropy_flux_defect,
       'target_frame_verified': self.target_frame_verified,
@@ -1342,6 +1415,7 @@ def _sample_source_field(
     if characteristic is None or total_pressure is None:
       raise ValueError(
         f'exact global physical field does not cover offset point {point!r}'
+        f'{_mesh_node_envelope_context(field, point)}'
       )
     ####
     if abs(float(characteristic.gamma) - request.target_gamma) > request.target_state_tolerance:
@@ -1628,7 +1702,7 @@ def solve_reflected_domain_global_mixed_regime_upstream_state_equation(
       upstream_state_equation_consumed=True,
     )
   ####
-  target_entropy_logs = tuple(
+  target_cell_entropy_logs = tuple(
     log(
       _entropy_proxy(
         states[index],
@@ -1640,8 +1714,12 @@ def solve_reflected_domain_global_mixed_regime_upstream_state_equation(
     for index in range(len(cells))
   )
   maximum_residual = float(np.max(final_normalised[:, 4]))
-  maximum_target_entropy = max(
-    (abs(value) for value in target_entropy_logs),
+  maximum_target_boundary_entropy = max(
+    (abs(value) for value in consistency_logs),
+    default=0.0,
+  )
+  maximum_target_cell_entropy = max(
+    (abs(value) for value in target_cell_entropy_logs),
     default=0.0,
   )
   maximum_entropy_defect = max(
@@ -1712,11 +1790,15 @@ def solve_reflected_domain_global_mixed_regime_upstream_state_equation(
     residual_history=tuple(residual_history),
     target_boundary_fluxes=final_target_fluxes,
     source_boundary_fluxes=final_source_fluxes,
-    target_boundary_entropy_log_residuals=target_entropy_logs,
+    target_boundary_entropy_log_residuals=consistency_logs,
+    target_cell_entropy_log_residuals=target_cell_entropy_logs,
     entropy_flux_defects=final_entropy_defects,
     pseudo_iteration_count=pseudo_iteration_count,
     maximum_conservative_euler_residual=maximum_residual,
-    maximum_target_boundary_entropy_log_residual=maximum_target_entropy,
+    maximum_target_boundary_entropy_log_residual=(
+      maximum_target_boundary_entropy
+    ),
+    maximum_target_cell_entropy_log_residual=maximum_target_cell_entropy,
     maximum_entropy_flux_defect=maximum_entropy_defect,
     target_frame_verified=True,
     source_field_lineage_verified=True,
@@ -1745,6 +1827,7 @@ class MocReflectedDomainGlobalMixedRegimeUpstreamStateEquationAudit:
   entropy_target_replayed: bool = False
   residual_report_verified: bool = False
   target_boundary_entropy_replayed: bool = False
+  target_cell_entropy_replayed: bool = False
   independent_research_equation_verified: bool = False
   canonical_free_boundary_verified: bool = False
   global_coupling_verified: bool = False
@@ -1788,6 +1871,7 @@ class MocReflectedDomainGlobalMixedRegimeUpstreamStateEquationAudit:
       'entropy_target_replayed',
       'residual_report_verified',
       'target_boundary_entropy_replayed',
+      'target_cell_entropy_replayed',
       'independent_research_equation_verified',
       'canonical_free_boundary_verified',
       'global_coupling_verified',
@@ -1833,6 +1917,7 @@ class MocReflectedDomainGlobalMixedRegimeUpstreamStateEquationAudit:
       'entropy_target_replayed': self.entropy_target_replayed,
       'residual_report_verified': self.residual_report_verified,
       'target_boundary_entropy_replayed': self.target_boundary_entropy_replayed,
+      'target_cell_entropy_replayed': self.target_cell_entropy_replayed,
       'independent_research_equation_verified': (
         self.independent_research_equation_verified
       ),
@@ -1935,7 +2020,7 @@ def audit_reflected_domain_global_mixed_regime_upstream_state_equation(
         )
       )
     )
-    recomputed_target_entropy_logs = tuple(
+    recomputed_target_cell_entropy_logs = tuple(
       log(
         _entropy_proxy(
           states[index],
@@ -1948,17 +2033,34 @@ def audit_reflected_domain_global_mixed_regime_upstream_state_equation(
     )
     target_boundary_entropy_replayed = bool(
       len(result.target_boundary_entropy_log_residuals)
-      == len(recomputed_target_entropy_logs)
+      == len(segment_entropy_logs)
       and all(
         actual == expected
         for actual, expected in zip(
           result.target_boundary_entropy_log_residuals,
-          recomputed_target_entropy_logs,
+          segment_entropy_logs,
           strict=True,
         )
       )
       and result.maximum_target_boundary_entropy_log_residual
-      == max((abs(value) for value in recomputed_target_entropy_logs), default=0.0)
+      == max((abs(value) for value in segment_entropy_logs), default=0.0)
+    )
+    target_cell_entropy_replayed = bool(
+      len(result.target_cell_entropy_log_residuals)
+      == len(recomputed_target_cell_entropy_logs)
+      and all(
+        actual == expected
+        for actual, expected in zip(
+          result.target_cell_entropy_log_residuals,
+          recomputed_target_cell_entropy_logs,
+          strict=True,
+        )
+      )
+      and result.maximum_target_cell_entropy_log_residual
+      == max(
+        (abs(value) for value in recomputed_target_cell_entropy_logs),
+        default=0.0,
+      )
     )
     residual_report_verified = bool(
       len(recomputed_rows) == len(result.residual_channels_by_cell)
@@ -1977,6 +2079,7 @@ def audit_reflected_domain_global_mixed_regime_upstream_state_equation(
       and source_replayed
       and entropy_replayed
       and target_boundary_entropy_replayed
+      and target_cell_entropy_replayed
       and residual_report_verified
       and result.target_conservative_state_consumed
       and result.entropy_target_consumed
@@ -1999,6 +2102,7 @@ def audit_reflected_domain_global_mixed_regime_upstream_state_equation(
       entropy_target_replayed=entropy_replayed,
       residual_report_verified=residual_report_verified,
       target_boundary_entropy_replayed=target_boundary_entropy_replayed,
+      target_cell_entropy_replayed=target_cell_entropy_replayed,
       independent_research_equation_verified=independent,
       message=(
         'independent replay reproduced the exact target/source entropy-compatible '

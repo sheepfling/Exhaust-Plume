@@ -22,7 +22,11 @@ from exhaust_plume.models.moc.global_mixed_regime_normal_closure import (
   MocReflectedDomainGlobalMixedRegimeNormalClosureAudit,
   MocReflectedDomainGlobalMixedRegimeNormalClosureRequest,
   MocReflectedDomainGlobalMixedRegimeNormalClosureResult,
+  MocReflectedDomainGlobalMixedRegimeNormalClosureSignedResidualPacket,
+  MocReflectedDomainGlobalMixedRegimeNormalClosureSignedResidualPacketAudit,
   audit_reflected_domain_global_mixed_regime_normal_closure,
+  audit_reflected_domain_global_mixed_regime_normal_closure_signed_residual_packet,
+  build_reflected_domain_global_mixed_regime_normal_closure_signed_residual_packet,
   solve_reflected_domain_global_mixed_regime_normal_closure,
 )
 from exhaust_plume.models.moc.global_mixed_regime_characteristic_free_boundary import (
@@ -587,6 +591,12 @@ class MocReflectedDomainGlobalMixedRegimeShockFrontierRefinementStep:
   normal_closure_request: MocReflectedDomainGlobalMixedRegimeNormalClosureRequest
   normal_closure: MocReflectedDomainGlobalMixedRegimeNormalClosureResult
   normal_closure_audit: MocReflectedDomainGlobalMixedRegimeNormalClosureAudit
+  normal_closure_signed_residual_packet: (
+    MocReflectedDomainGlobalMixedRegimeNormalClosureSignedResidualPacket
+  )
+  normal_closure_signed_residual_packet_audit: (
+    MocReflectedDomainGlobalMixedRegimeNormalClosureSignedResidualPacketAudit
+  )
 
   def __post_init__(self) -> None:
     case_id = str(self.case_id)
@@ -684,6 +694,14 @@ class MocReflectedDomainGlobalMixedRegimeShockFrontierRefinementStep:
       (
         'normal_closure_audit',
         MocReflectedDomainGlobalMixedRegimeNormalClosureAudit,
+      ),
+      (
+        'normal_closure_signed_residual_packet',
+        MocReflectedDomainGlobalMixedRegimeNormalClosureSignedResidualPacket,
+      ),
+      (
+        'normal_closure_signed_residual_packet_audit',
+        MocReflectedDomainGlobalMixedRegimeNormalClosureSignedResidualPacketAudit,
       ),
     )
     for name, expected in typed:
@@ -789,6 +807,12 @@ class MocReflectedDomainGlobalMixedRegimeShockFrontierRefinementStep:
       and self.free_boundary_audit.candidate is self.free_boundary
       and self.normal_closure_audit.converged
       and self.normal_closure_audit.candidate is self.normal_closure
+      and self.normal_closure_signed_residual_packet.converged
+      and self.normal_closure_signed_residual_packet.source_result
+      is self.normal_closure
+      and self.normal_closure_signed_residual_packet_audit.converged
+      and self.normal_closure_signed_residual_packet_audit.candidate
+      is self.normal_closure_signed_residual_packet
     )
   ####
 
@@ -811,6 +835,7 @@ class MocReflectedDomainGlobalMixedRegimeShockFrontierRefinementStep:
       and self.free_boundary.equation_consumption_verified
       and self.normal_closure.converged
       and self.normal_closure.normal_closure_verified
+      and self.normal_closure_signed_residual_packet.converged
     )
   ####
 
@@ -910,6 +935,12 @@ class MocReflectedDomainGlobalMixedRegimeShockFrontierRefinementStep:
       'free_boundary_audit': self.free_boundary_audit.as_report(),
       'normal_closure': self.normal_closure.as_report(),
       'normal_closure_audit': self.normal_closure_audit.as_report(),
+      'normal_closure_signed_residual_packet': (
+        self.normal_closure_signed_residual_packet.as_report()
+      ),
+      'normal_closure_signed_residual_packet_audit': (
+        self.normal_closure_signed_residual_packet_audit.as_report()
+      ),
     }
   ####
 ####
@@ -1400,6 +1431,27 @@ def _run_case(
       f'normal closure audit did not converge: {normal_closure_audit.message}'
     )
   ####
+  normal_closure_signed_residual_packet = (
+    build_reflected_domain_global_mixed_regime_normal_closure_signed_residual_packet(
+      normal_closure
+    )
+  )
+  normal_closure_signed_residual_packet_audit = (
+    audit_reflected_domain_global_mixed_regime_normal_closure_signed_residual_packet(
+      normal_closure_signed_residual_packet
+    )
+  )
+  if (
+    not normal_closure_signed_residual_packet.converged
+    or not normal_closure_signed_residual_packet_audit.converged
+  ):
+    raise ValueError(
+      'normal closure signed residual packet did not pass its independent '
+      'lineage audit: '
+      f'{normal_closure_signed_residual_packet.message}; '
+      f'{normal_closure_signed_residual_packet_audit.message}'
+    )
+  ####
   return MocReflectedDomainGlobalMixedRegimeShockFrontierRefinementStep(
     case_id=case.case_id,
     sample_start_index=case.sample_start_index,
@@ -1423,6 +1475,10 @@ def _run_case(
     normal_closure_request=normal_request,
     normal_closure=normal_closure,
     normal_closure_audit=normal_closure_audit,
+    normal_closure_signed_residual_packet=normal_closure_signed_residual_packet,
+    normal_closure_signed_residual_packet_audit=(
+      normal_closure_signed_residual_packet_audit
+    ),
   )
 ####
 

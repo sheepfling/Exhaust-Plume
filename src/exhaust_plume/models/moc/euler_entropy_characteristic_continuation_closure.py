@@ -74,6 +74,7 @@ class MocEulerAmbientFirstWedgeEntropyCharacteristicContinuationClosureStatus(
   EULER_RESIDUAL_FAILURE = (
     'entropy_characteristic_continuation_closure_euler_residual_failure'
   )
+  EXPANSION_REQUIRED = 'entropy_characteristic_continuation_closure_expansion_required'
   CLOSURE_FAILURE = 'entropy_characteristic_continuation_closure_field_failure'
 ####
 
@@ -136,6 +137,7 @@ class MocEulerAmbientFirstWedgeEntropyCharacteristicContinuationClosureResult:
   use_outgoing_frontier_bridge: bool = True
   allow_zero_strength_attachment: bool = True
   allow_zero_strength_endpoints: bool = True
+  allow_negative_turn: bool = False
   message: str = ''
 
   def __post_init__(self) -> None:
@@ -211,6 +213,7 @@ class MocEulerAmbientFirstWedgeEntropyCharacteristicContinuationClosureResult:
       'use_outgoing_frontier_bridge',
       'allow_zero_strength_attachment',
       'allow_zero_strength_endpoints',
+      'allow_negative_turn',
     ):
       if not isinstance(getattr(self, name), bool):
         raise TypeError(f'{name} must be a bool')
@@ -334,6 +337,15 @@ class MocEulerAmbientFirstWedgeEntropyCharacteristicContinuationClosureResult:
   ####
 
   @property
+  def expansion_required(self) -> bool:
+    return bool(
+      self.status
+      is MocEulerAmbientFirstWedgeEntropyCharacteristicContinuationClosureStatus
+      .EXPANSION_REQUIRED
+    )
+  ####
+
+  @property
   def local_closure_verified(self) -> bool:
     """Whether the composed candidate closes locally at the requested band."""
 
@@ -440,6 +452,7 @@ class MocEulerAmbientFirstWedgeEntropyCharacteristicContinuationClosureResult:
         'local_reflected_free_boundary_verified': (
           self.local_reflected_free_boundary_verified
         ),
+        'expansion_required': self.expansion_required,
         'local_closure_verified': self.local_closure_verified,
         'physical_chain_cell_count': 0,
         'physical_closure_verified': False,
@@ -475,6 +488,7 @@ class MocEulerAmbientFirstWedgeEntropyCharacteristicContinuationClosureResult:
       'local_reflected_free_boundary_verified': (
         self.local_reflected_free_boundary_verified
       ),
+      'expansion_required': self.expansion_required,
       'local_closure_verified': self.local_closure_verified,
       'physical_chain_cell_count': 0,
       'physical_closure_verified': False,
@@ -490,6 +504,7 @@ class MocEulerAmbientFirstWedgeEntropyCharacteristicContinuationClosureResult:
       'use_outgoing_frontier_bridge': self.use_outgoing_frontier_bridge,
       'allow_zero_strength_attachment': self.allow_zero_strength_attachment,
       'allow_zero_strength_endpoints': self.allow_zero_strength_endpoints,
+      'allow_negative_turn': self.allow_negative_turn,
       'continuation': (
         None if self.continuation is None else self.continuation.as_report()
       ),
@@ -519,6 +534,7 @@ def _result(
   use_outgoing_frontier_bridge: bool = True,
   allow_zero_strength_attachment: bool = True,
   allow_zero_strength_endpoints: bool = True,
+  allow_negative_turn: bool = False,
   message: str,
 ) -> MocEulerAmbientFirstWedgeEntropyCharacteristicContinuationClosureResult:
   return MocEulerAmbientFirstWedgeEntropyCharacteristicContinuationClosureResult(
@@ -537,6 +553,7 @@ def _result(
     use_outgoing_frontier_bridge=use_outgoing_frontier_bridge,
     allow_zero_strength_attachment=allow_zero_strength_attachment,
     allow_zero_strength_endpoints=allow_zero_strength_endpoints,
+    allow_negative_turn=allow_negative_turn,
     message=message,
   )
 ####
@@ -566,8 +583,14 @@ def solve_euler_ambient_first_wedge_entropy_characteristic_continuation_closure(
   allow_zero_strength_attachment: bool = True,
   allow_zero_strength_endpoints: bool = True,
   use_outgoing_frontier_bridge: bool = True,
+  allow_negative_turn: bool = False,
 ) -> MocEulerAmbientFirstWedgeEntropyCharacteristicContinuationClosureResult:
-  """Build one bounded local closure candidate from an exact source frontier."""
+  """Build one bounded local closure candidate from an exact source frontier.
+
+  ``allow_negative_turn`` opts into the reflected descending-shock convention
+  for a negative signed turn. It is disabled by default and does not replace a
+  separately derived expansion-wave boundary map.
+  """
 
   status_type = (
     MocEulerAmbientFirstWedgeEntropyCharacteristicContinuationClosureStatus
@@ -630,6 +653,9 @@ def solve_euler_ambient_first_wedge_entropy_characteristic_continuation_closure(
       message='ambient pressure must be positive and angle bracket ordered',
     )
   ####
+  if not isinstance(allow_negative_turn, bool):
+    raise ValueError('allow_negative_turn must be a bool')
+  ####
   if handoff != source_field.continuation_boundary or len(handoff) < 2:
     return _result(
       status_type.HANDOFF_FAILURE,
@@ -660,6 +686,7 @@ def solve_euler_ambient_first_wedge_entropy_characteristic_continuation_closure(
     'use_outgoing_frontier_bridge': use_outgoing_frontier_bridge,
     'allow_zero_strength_attachment': allow_zero_strength_attachment,
     'allow_zero_strength_endpoints': allow_zero_strength_endpoints,
+    'allow_negative_turn': allow_negative_turn,
   }
   try:
     continuation = solve_euler_ambient_first_wedge_entropy_characteristic_continuation(
@@ -809,6 +836,7 @@ def solve_euler_ambient_first_wedge_entropy_characteristic_continuation_closure(
       maximum_shooting_iterations=maximum_shooting_iterations,
       allow_zero_strength_attachment=allow_zero_strength_attachment,
       allow_zero_strength_endpoints=allow_zero_strength_endpoints,
+      allow_negative_turn=allow_negative_turn,
       use_outgoing_frontier_bridge=use_outgoing_frontier_bridge,
     )
   except (ArithmeticError, FloatingPointError, TypeError, ValueError) as error:
@@ -824,7 +852,11 @@ def solve_euler_ambient_first_wedge_entropy_characteristic_continuation_closure(
   ####
   if not closure.converged or not closure.reflected_free_boundary_verified:
     return _result(
-      status_type.CLOSURE_FAILURE,
+      (
+        status_type.EXPANSION_REQUIRED
+        if closure.expansion_required
+        else status_type.CLOSURE_FAILURE
+      ),
       source_field,
       handoff,
       continuation=continuation,

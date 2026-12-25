@@ -26,9 +26,16 @@ from exhaust_plume.models.moc.global_coupled_downstream import (
   MocReflectedDomainGlobalCoupledDownstreamResult,
   solve_reflected_domain_global_coupled_downstream,
 )
+from exhaust_plume.models.moc.coupled_euler_free_boundary import (
+  MocReflectedDomainCoupledEulerFreeBoundaryFluxMode,
+)
 from exhaust_plume.models.moc.global_mixed_regime_state_consumer import (
   MocReflectedDomainGlobalMixedRegimeStateConsumerResult,
+  apply_reflected_domain_global_mixed_regime_conservative_boundary_state_profile_offset,
   consume_reflected_domain_global_mixed_regime_state,
+)
+from exhaust_plume.models.moc.global_mixed_regime_upstream_state_equation import (
+  MocReflectedDomainGlobalMixedRegimeUpstreamStateEquationResult,
 )
 from exhaust_plume.models.moc.global_physical_closure import (
   MocReflectedDomainGlobalPhysicalClosureResult,
@@ -49,6 +56,12 @@ from exhaust_plume.models.moc.euler_two_sided_moving_interface import (
 from exhaust_plume.validation.moc_global_mixed_regime_state_coupled_step import (
   MocReflectedDomainGlobalMixedRegimeStateCoupledStepResult,
   run_reflected_domain_global_mixed_regime_state_coupled_step,
+)
+from exhaust_plume.validation.moc_global_mixed_regime_post_geometry_refresh import (
+  MocReflectedDomainGlobalMixedRegimePostGeometryRefreshCandidate,
+  MocReflectedDomainGlobalMixedRegimePostGeometryRefreshResult,
+  audit_reflected_domain_global_mixed_regime_post_geometry_refresh_candidate,
+  build_reflected_domain_global_mixed_regime_post_geometry_refresh,
 )
 
 __all__ = (
@@ -156,11 +169,17 @@ def _componentwise_descent(
 
 def _vector(
   downstream: MocReflectedDomainGlobalCoupledDownstreamResult | None,
+  *,
+  use_physical_centerline_boundary_equation: bool = False,
 ) -> tuple[float, ...]:
   if downstream is None:
     return ()
   ####
-  value = downstream.normalized_coupled_state_residual_vector
+  value = (
+    downstream.normalized_physical_coupled_state_residual_vector
+    if use_physical_centerline_boundary_equation
+    else downstream.normalized_coupled_state_residual_vector
+  )
   return () if value is None else tuple(float(item) for item in value)
 ####
 
@@ -213,8 +232,27 @@ class MocReflectedDomainGlobalMixedRegimeMovingStateCoupledStepResult:
   moving_global_physical_field_consumed: bool = False
   moving_geometry_reconciliation_verified: bool = False
   final_trace_audit_verified: bool = False
+  post_geometry_state_profile_refresh_attempted: bool = False
+  post_geometry_state_profile_frame_verified: bool = False
+  post_geometry_state_profile_refresh_consumed: bool = False
+  post_geometry_state_profile_offset_scale: float | None = None
+  post_geometry_state_profile_trial_diagnostics: tuple[
+    tuple[float, bool, bool, bool, str], ...
+  ] = ()
+  post_geometry_mixed_field_refresh: (
+    MocReflectedDomainGlobalMixedRegimePostGeometryRefreshResult | None
+  ) = None
+  post_geometry_mixed_field_candidate: (
+    MocReflectedDomainGlobalMixedRegimePostGeometryRefreshCandidate | None
+  ) = None
   componentwise_residual_descent_verified: bool = False
   require_componentwise_residual_descent: bool = True
+  physical_centerline_boundary_equation_requested: bool = False
+  upstream_state_equation: (
+    MocReflectedDomainGlobalMixedRegimeUpstreamStateEquationResult | None
+  ) = None
+  upstream_state_equation_target_frame_verified: bool = False
+  upstream_state_equation_downstream_consumed: bool = False
   upstream_state_equation_consumed: bool = False
   global_coupling_verified: bool = False
   canonical_free_boundary_verified: bool = False
@@ -248,6 +286,18 @@ class MocReflectedDomainGlobalMixedRegimeMovingStateCoupledStepResult:
         'final_state_consumer',
         MocReflectedDomainGlobalMixedRegimeStateConsumerResult,
       ),
+      (
+        'upstream_state_equation',
+        MocReflectedDomainGlobalMixedRegimeUpstreamStateEquationResult,
+      ),
+      (
+        'post_geometry_mixed_field_refresh',
+        MocReflectedDomainGlobalMixedRegimePostGeometryRefreshResult,
+      ),
+      (
+        'post_geometry_mixed_field_candidate',
+        MocReflectedDomainGlobalMixedRegimePostGeometryRefreshCandidate,
+      ),
     ):
       value = getattr(self, name)
       if value is not None and not isinstance(value, expected):
@@ -269,8 +319,14 @@ class MocReflectedDomainGlobalMixedRegimeMovingStateCoupledStepResult:
       'moving_global_physical_field_consumed',
       'moving_geometry_reconciliation_verified',
       'final_trace_audit_verified',
+      'post_geometry_state_profile_refresh_attempted',
+      'post_geometry_state_profile_frame_verified',
+      'post_geometry_state_profile_refresh_consumed',
       'componentwise_residual_descent_verified',
       'require_componentwise_residual_descent',
+      'physical_centerline_boundary_equation_requested',
+      'upstream_state_equation_target_frame_verified',
+      'upstream_state_equation_downstream_consumed',
       'upstream_state_equation_consumed',
       'global_coupling_verified',
       'canonical_free_boundary_verified',
@@ -281,9 +337,85 @@ class MocReflectedDomainGlobalMixedRegimeMovingStateCoupledStepResult:
         raise TypeError(f'{name} must be a bool')
       ####
     ####
+    profile_scale = self.post_geometry_state_profile_offset_scale
+    if profile_scale is not None:
+      profile_scale = float(profile_scale)
+      if not isfinite(profile_scale) or not 0.0 < profile_scale <= 1.0:
+        raise ValueError(
+          'post_geometry_state_profile_offset_scale must be finite and in (0, 1]'
+        )
+      ####
+      object.__setattr__(
+        self,
+        'post_geometry_state_profile_offset_scale',
+        profile_scale,
+      )
+    ####
+    if self.post_geometry_state_profile_refresh_consumed and not (
+      self.post_geometry_state_profile_refresh_attempted
+      and self.post_geometry_state_profile_frame_verified
+      and profile_scale is not None
+    ):
+      raise ValueError(
+        'consumed post-geometry profile requires an attempted, frame-verified '
+        'refresh and retained offset scale'
+      )
+    ####
+    trial_diagnostics = tuple(
+      (
+        float(scale),
+        bool(downstream_converged),
+        bool(consumer_verified),
+        bool(profile_consumed),
+        str(message),
+      )
+      for (
+        scale,
+        downstream_converged,
+        consumer_verified,
+        profile_consumed,
+        message,
+      ) in self.post_geometry_state_profile_trial_diagnostics
+    )
+    if any(
+      not isfinite(scale)
+      or not 0.0 < scale <= 1.0
+      or not message
+      for scale, _, _, _, message in trial_diagnostics
+    ):
+      raise ValueError(
+        'post-geometry trial diagnostics require bounded scales and messages'
+      )
+    ####
+    if self.post_geometry_state_profile_refresh_consumed and not any(
+      scale == profile_scale
+      and downstream_converged
+      and consumer_verified
+      and profile_consumed
+      for scale, downstream_converged, consumer_verified, profile_consumed, _
+      in trial_diagnostics
+    ):
+      raise ValueError(
+        'consumed post-geometry profile must match a fully verified trial'
+      )
+    ####
+    object.__setattr__(
+      self,
+      'post_geometry_state_profile_trial_diagnostics',
+      trial_diagnostics,
+    )
     if self.upstream_state_equation_consumed or self.global_coupling_verified:
       raise ValueError(
         'moving/global research composition cannot claim upstream global coupling'
+      )
+    ####
+    if self.upstream_state_equation_downstream_consumed and not (
+      self.upstream_state_equation is not None
+      and self.upstream_state_equation_target_frame_verified
+    ):
+      raise ValueError(
+        'moving/global equation handoff requires the exact typed equation and '
+        'verified target frame'
       )
     ####
     if self.canonical_free_boundary_verified:
@@ -373,11 +505,45 @@ class MocReflectedDomainGlobalMixedRegimeMovingStateCoupledStepResult:
         self.moving_geometry_reconciliation_verified
       ),
       'final_trace_audit_verified': self.final_trace_audit_verified,
+      'post_geometry_state_profile_refresh_attempted': (
+        self.post_geometry_state_profile_refresh_attempted
+      ),
+      'post_geometry_state_profile_frame_verified': (
+        self.post_geometry_state_profile_frame_verified
+      ),
+      'post_geometry_state_profile_refresh_consumed': (
+        self.post_geometry_state_profile_refresh_consumed
+      ),
+      'post_geometry_state_profile_offset_scale': (
+        self.post_geometry_state_profile_offset_scale
+      ),
+      'post_geometry_state_profile_trial_diagnostics': (
+        self.post_geometry_state_profile_trial_diagnostics
+      ),
+      'post_geometry_mixed_field_refresh': (
+        None
+        if self.post_geometry_mixed_field_refresh is None
+        else self.post_geometry_mixed_field_refresh.as_report()
+      ),
+      'post_geometry_mixed_field_candidate': (
+        None
+        if self.post_geometry_mixed_field_candidate is None
+        else self.post_geometry_mixed_field_candidate.as_report()
+      ),
       'componentwise_residual_descent_verified': (
         self.componentwise_residual_descent_verified
       ),
       'require_componentwise_residual_descent': (
         self.require_componentwise_residual_descent
+      ),
+      'physical_centerline_boundary_equation_requested': (
+        self.physical_centerline_boundary_equation_requested
+      ),
+      'upstream_state_equation_target_frame_verified': (
+        self.upstream_state_equation_target_frame_verified
+      ),
+      'upstream_state_equation_downstream_consumed': (
+        self.upstream_state_equation_downstream_consumed
       ),
       'upstream_state_equation_consumed': False,
       'global_coupling_verified': False,
@@ -391,6 +557,11 @@ class MocReflectedDomainGlobalMixedRegimeMovingStateCoupledStepResult:
         None
         if self.source_downstream is None
         else self.source_downstream.as_report()
+      ),
+      'upstream_state_equation': (
+        None
+        if self.upstream_state_equation is None
+        else self.upstream_state_equation.as_report()
       ),
       'state_step': None if self.state_step is None else self.state_step.as_report(),
       'moving_interface': (
@@ -441,6 +612,7 @@ def _failure(
   source_closure: MocReflectedDomainGlobalPhysicalClosureResult | None = None,
   source_downstream: MocReflectedDomainGlobalCoupledDownstreamResult | None = None,
   require_componentwise_residual_descent: bool = True,
+  physical_centerline_boundary_equation_requested: bool = False,
   **kwargs: Any,
 ) -> MocReflectedDomainGlobalMixedRegimeMovingStateCoupledStepResult:
   return MocReflectedDomainGlobalMixedRegimeMovingStateCoupledStepResult(
@@ -448,6 +620,9 @@ def _failure(
     source_closure=source_closure,
     source_downstream=source_downstream,
     require_componentwise_residual_descent=require_componentwise_residual_descent,
+    physical_centerline_boundary_equation_requested=(
+      physical_centerline_boundary_equation_requested
+    ),
     message=message,
     **kwargs,
   )
@@ -465,11 +640,16 @@ def run_reflected_domain_global_mixed_regime_moving_state_coupled_step(
     'research-global-mixed-regime-moving-state-coupled-step-v1'
   ),
   require_componentwise_residual_descent: bool = True,
+  use_physical_centerline_boundary_equation: bool = False,
+  upstream_state_equation: (
+    MocReflectedDomainGlobalMixedRegimeUpstreamStateEquationResult | None
+  ) = None,
   state_resolve_options: Mapping[str, Any] | None = None,
   state_boundary_condition_options: Mapping[str, Any] | None = None,
   moving_interface_options: Mapping[str, Any] | None = None,
   downstream_options: Mapping[str, Any] | None = None,
   geometry_response_options: Mapping[str, Any] | None = None,
+  refresh_state_profile_after_geometry: bool = True,
 ) -> MocReflectedDomainGlobalMixedRegimeMovingStateCoupledStepResult:
   """Run one state-consuming moving-front/global-geometry research step.
 
@@ -477,7 +657,9 @@ def run_reflected_domain_global_mixed_regime_moving_state_coupled_step(
   the conservative residual line search, conservative flux closure, entropy
   transition, and solver-owned global physical-field consumption are all
   mandatory.  Typed handoff profiles are rejected for the final downstream
-  refresh so a stale field cannot cross the updated shock-geometry frame.
+  refresh so a stale field cannot cross the updated shock-geometry frame.  The
+  physical centerline option is an explicit research-only residual contract;
+  the legacy cell-centered diagnostic remains the default.
   """
 
   if not isinstance(closure, MocReflectedDomainGlobalPhysicalClosureResult):
@@ -499,6 +681,42 @@ def run_reflected_domain_global_mixed_regime_moving_state_coupled_step(
       'require_componentwise_residual_descent must be a bool',
       source_closure=closure,
       source_downstream=downstream,
+    )
+  ####
+  if not isinstance(use_physical_centerline_boundary_equation, bool):
+    return _failure(
+      MocReflectedDomainGlobalMixedRegimeMovingStateCoupledStepStatus.INVALID_INPUT,
+      'use_physical_centerline_boundary_equation must be a bool',
+      source_closure=closure,
+      source_downstream=downstream,
+      require_componentwise_residual_descent=require_componentwise_residual_descent,
+    )
+  ####
+  if upstream_state_equation is not None and not isinstance(
+    upstream_state_equation,
+    MocReflectedDomainGlobalMixedRegimeUpstreamStateEquationResult,
+  ):
+    return _failure(
+      MocReflectedDomainGlobalMixedRegimeMovingStateCoupledStepStatus.INVALID_INPUT,
+      'upstream_state_equation must be a typed upstream state-equation result',
+      source_closure=closure,
+      source_downstream=downstream,
+      require_componentwise_residual_descent=require_componentwise_residual_descent,
+      physical_centerline_boundary_equation_requested=(
+        use_physical_centerline_boundary_equation
+      ),
+    )
+  ####
+  if not isinstance(refresh_state_profile_after_geometry, bool):
+    return _failure(
+      MocReflectedDomainGlobalMixedRegimeMovingStateCoupledStepStatus.INVALID_INPUT,
+      'refresh_state_profile_after_geometry must be a bool',
+      source_closure=closure,
+      source_downstream=downstream,
+      require_componentwise_residual_descent=require_componentwise_residual_descent,
+      physical_centerline_boundary_equation_requested=(
+        use_physical_centerline_boundary_equation
+      ),
     )
   ####
   try:
@@ -530,6 +748,10 @@ def run_reflected_domain_global_mixed_regime_moving_state_coupled_step(
         'transonic_shock_interface_field_placement',
         'boundary_pressure_profile',
         'boundary_geometry_profile',
+        'free_boundary_flux_mode',
+        'free_boundary_conservative_state_profile',
+        'free_boundary_conservative_state_profile_x_stations_m',
+        'free_boundary_conservative_state_profile_source',
       ),
     )
     geometry_options = _options(
@@ -582,6 +804,7 @@ def run_reflected_domain_global_mixed_regime_moving_state_coupled_step(
       correction_fraction=correction_fraction,
       consumer_id=f'{resolved_consumer_id}:state',
       require_componentwise_residual_descent=False,
+      upstream_state_equation=upstream_state_equation,
       state_resolve_options=state_resolve_options,
       boundary_condition_options=state_boundary_condition_options,
     )
@@ -598,12 +821,27 @@ def run_reflected_domain_global_mixed_regime_moving_state_coupled_step(
     source_closure=closure,
     source_downstream=downstream,
     state_step=state_step,
-    initial_residual_vector=_vector(downstream),
+    initial_residual_vector=_vector(
+      downstream,
+      use_physical_centerline_boundary_equation=(
+        use_physical_centerline_boundary_equation
+      ),
+    ),
     state_target_consumed_by_downstream_equations=bool(
       state_step.state_target_consumed_by_downstream_equations
       and state_step.state_target_frame_verified
     ),
+    upstream_state_equation=upstream_state_equation,
+    upstream_state_equation_target_frame_verified=(
+      state_step.upstream_state_equation_target_frame_verified
+    ),
+    upstream_state_equation_downstream_consumed=(
+      state_step.upstream_state_equation_downstream_consumed
+    ),
     require_componentwise_residual_descent=require_componentwise_residual_descent,
+    physical_centerline_boundary_equation_requested=(
+      use_physical_centerline_boundary_equation
+    ),
   )
   moving_closure = state_step.refreshed_closure
   if moving_closure is None or not (
@@ -750,13 +988,262 @@ def run_reflected_domain_global_mixed_regime_moving_state_coupled_step(
       **common_geometry,
     )
   ####
+  final_downstream_options = dict(downstream_options_resolved)
+  post_geometry_state_profile_refresh_attempted = False
+  post_geometry_state_profile_frame_verified = False
+  post_geometry_state_profile_refresh_consumed = False
+  post_geometry_state_profile_offset_scale = None
+  post_geometry_mixed_field_refresh = None
+  post_geometry_mixed_field_candidate = None
+  post_geometry_state_profile_trial_diagnostics: list[
+    tuple[float, bool, bool, bool, str]
+  ] = []
+  if refresh_state_profile_after_geometry:
+    state_profile_resolve = state_step.state_resolve
+    if (
+      state_profile_resolve is not None
+      and state_profile_resolve.signed_state_profile_direction_consumed
+    ):
+      if not (
+        state_profile_resolve.conservative_state_profile
+        and state_profile_resolve.conservative_state_profile_x_stations_m
+        and state_profile_resolve.request is not None
+        and state_profile_resolve.request
+        .free_boundary_conservative_state_profile_source
+      ):
+        return _failure(
+          MocReflectedDomainGlobalMixedRegimeMovingStateCoupledStepStatus
+          .DOWNSTREAM_REFRESH_FAILURE,
+          'signed state-profile direction was consumed locally but its exact '
+          'profile frame was not retained for the post-geometry refresh',
+          **common_geometry,
+        )
+      ####
+      post_geometry_state_profile_refresh_attempted = True
+    ####
+  ####
   try:
     final_downstream = solve_reflected_domain_global_coupled_downstream(
       geometry_closure,
       reference_total_temperature_K=temperature,
       ambient_pressure_Pa=resolved_ambient,
-      **downstream_options_resolved,
+      **final_downstream_options,
     )
+    if post_geometry_state_profile_refresh_attempted:
+      seed_refresh = build_reflected_domain_global_mixed_regime_post_geometry_refresh(
+        geometry_closure,
+        final_downstream,
+        reference_total_temperature_K=temperature,
+      )
+      post_geometry_mixed_field_refresh = seed_refresh
+      post_geometry_state_profile_frame_verified = seed_refresh.exact_frame_verified
+      if seed_refresh.converged and seed_refresh.direction is not None:
+        if seed_refresh.boundary_geometry_profile is None:
+          raise ValueError(
+            'fresh-frame direction retained no exact boundary geometry profile'
+          )
+        ####
+        baseline_profile_source = (
+          'research-post-geometry-exact-frame-state-profile-v1'
+        )
+        paired_baseline_options = dict(final_downstream_options)
+        paired_baseline_options.update({
+          'free_boundary_flux_mode': (
+            MocReflectedDomainCoupledEulerFreeBoundaryFluxMode
+            .CONSERVATIVE_STATE_TRACE_ENTROPY_COMPATIBLE_RUSANOV
+          ),
+          'free_boundary_conservative_state_profile': (
+            seed_refresh.conservative_profile
+          ),
+          'free_boundary_conservative_state_profile_x_stations_m': tuple(
+            point[0] for point in seed_refresh.profile_points_m
+          ),
+          'free_boundary_conservative_state_profile_source': (
+            baseline_profile_source
+          ),
+          'boundary_geometry_profile': seed_refresh.boundary_geometry_profile,
+        })
+        paired_baseline_budget = (
+          'work budget pseudo='
+          f'{paired_baseline_options.get("max_pseudo_iterations", 400)}; '
+          'shape='
+          f'{paired_baseline_options.get("max_shape_iterations", 12)}'
+        )
+        try:
+          paired_baseline = solve_reflected_domain_global_coupled_downstream(
+            geometry_closure,
+            reference_total_temperature_K=temperature,
+            ambient_pressure_Pa=resolved_ambient,
+            **paired_baseline_options,
+          )
+        except (ArithmeticError, FloatingPointError, TypeError, ValueError) as error:
+          paired_baseline = None
+          paired_baseline_message = str(error) or type(error).__name__
+        else:
+          paired_baseline_message = paired_baseline.message
+        ####
+        if paired_baseline is None or not paired_baseline.converged:
+          post_geometry_state_profile_trial_diagnostics.append((
+            1.0,
+            False,
+            False,
+            False,
+            f'{paired_baseline_budget}; matched-operator unperturbed baseline '
+            f'failed: {paired_baseline_message}',
+          ))
+        else:
+          refresh = build_reflected_domain_global_mixed_regime_post_geometry_refresh(
+            geometry_closure,
+            paired_baseline,
+            reference_total_temperature_K=temperature,
+            boundary_geometry_profile=seed_refresh.boundary_geometry_profile,
+          )
+          post_geometry_mixed_field_refresh = refresh
+          post_geometry_state_profile_frame_verified = refresh.exact_frame_verified
+          if refresh.converged and refresh.direction is not None:
+            # Residual deltas are meaningful only when the zero-offset and
+            # perturbed profiles use the same numerical boundary operator.
+            # Retain the paired baseline as the final state unless a locally
+            # verified trial replaces it.
+            final_downstream = paired_baseline
+            final_downstream_options = paired_baseline_options
+            profile_x = tuple(point[0] for point in refresh.profile_points_m)
+            profile_source = baseline_profile_source
+            for offset_scale in (1.0, 0.5):
+              scaled_offsets = tuple(
+                tuple(offset_scale * value for value in offset)
+                for offset in refresh.direction.offset_by_segment
+              )
+              trial_profile = (
+                apply_reflected_domain_global_mixed_regime_conservative_boundary_state_profile_offset(
+                  refresh.conservative_profile,
+                  scaled_offsets,
+                )
+              )
+              trial_options = dict(paired_baseline_options)
+              trial_options.update({
+                'free_boundary_conservative_state_profile': trial_profile,
+                'free_boundary_conservative_state_profile_x_stations_m': profile_x,
+                'free_boundary_conservative_state_profile_source': profile_source,
+              })
+              trial_work_budget_summary = (
+                'work budget pseudo='
+                f'{trial_options.get("max_pseudo_iterations", 400)}; shape='
+                f'{trial_options.get("max_shape_iterations", 12)}'
+              )
+              try:
+                trial_downstream = solve_reflected_domain_global_coupled_downstream(
+                  geometry_closure,
+                  reference_total_temperature_K=temperature,
+                  ambient_pressure_Pa=resolved_ambient,
+                  **trial_options,
+                )
+                trial_consumer = consume_reflected_domain_global_mixed_regime_state(
+                  geometry_closure,
+                  trial_downstream,
+                )
+                candidate = (
+                  audit_reflected_domain_global_mixed_regime_post_geometry_refresh_candidate(
+                    refresh,
+                    trial_downstream,
+                  )
+                  if trial_downstream.converged
+                  else None
+                )
+                if candidate is not None:
+                  post_geometry_mixed_field_candidate = candidate
+                ####
+              except (ArithmeticError, FloatingPointError, TypeError, ValueError) as error:
+                post_geometry_state_profile_trial_diagnostics.append(
+                  (
+                    offset_scale,
+                    False,
+                    False,
+                    False,
+                    f'{trial_work_budget_summary}; '
+                    f'{str(error) or type(error).__name__}',
+                  )
+                )
+                continue
+              ####
+              trial_consumer_verified = bool(
+                trial_consumer.consumed_local_research_state
+              )
+              trial_profile_consumed = bool(
+                trial_downstream.coupled_field is not None
+                and trial_downstream.coupled_field
+                .free_boundary_conservative_state_profile_consumed
+              )
+              candidate_locally_verified = bool(
+                candidate is not None and candidate.locally_verified
+              )
+              trial_field = trial_downstream.coupled_field
+              trial_field_summary = ''
+              if trial_field is not None:
+                trial_residuals = (
+                  trial_field.maximum_conservative_mass_residual,
+                  trial_field.maximum_conservative_streamwise_momentum_residual,
+                  trial_field.maximum_conservative_transverse_momentum_residual,
+                  trial_field.maximum_conservative_energy_residual,
+                  trial_field.maximum_conservative_euler_residual,
+                )
+                trial_field_summary = (
+                  f'; coupled field status={trial_field.status.value}; '
+                  f'max conservative residuals={trial_residuals}'
+                )
+              ####
+              admission_summary = (
+                'candidate admitted across all 21 channels'
+                if candidate is not None and candidate.admitted
+                else (
+                  'candidate locally verified; 21-channel admission remains open: '
+                  + (candidate.message if candidate is not None else 'solver did not converge')
+                  if candidate_locally_verified
+                  else (
+                    'candidate not locally verified: '
+                    + (candidate.message if candidate is not None else 'solver did not converge')
+                  )
+                )
+              )
+              post_geometry_state_profile_trial_diagnostics.append(
+                (
+                  offset_scale,
+                  bool(trial_downstream.converged),
+                  trial_consumer_verified,
+                  trial_profile_consumed,
+                  f'{trial_work_budget_summary}; {admission_summary}; '
+                  + str(trial_downstream.message) + trial_field_summary,
+                )
+              )
+              if not candidate_locally_verified:
+                continue
+              ####
+              final_downstream = trial_downstream
+              final_downstream_options = trial_options
+              post_geometry_state_profile_refresh_consumed = True
+              post_geometry_state_profile_offset_scale = offset_scale
+              break
+            ####
+          else:
+            post_geometry_state_profile_trial_diagnostics.append(
+              (
+                1.0,
+                False,
+                bool(
+                  refresh.baseline_consumer
+                  and refresh.baseline_consumer.consumed_local_research_state
+                ),
+                False,
+                'matched-operator fresh-frame direction not admitted: '
+                + refresh.message,
+              )
+            )
+          ####
+        ####
+      ####
+      # An unbuildable or rejected correction leaves a fresh baseline intact.
+      # No old-frame offsets or cross-operator residual deltas are reused.
+    ####
   except (ArithmeticError, FloatingPointError, TypeError, ValueError) as error:
     return _failure(
       MocReflectedDomainGlobalMixedRegimeMovingStateCoupledStepStatus.DOWNSTREAM_REFRESH_FAILURE,
@@ -776,7 +1263,29 @@ def run_reflected_domain_global_mixed_regime_moving_state_coupled_step(
   common_downstream = dict(
     **common_geometry,
     final_downstream=final_downstream,
-    final_residual_vector=_vector(final_downstream),
+    post_geometry_state_profile_refresh_attempted=(
+      post_geometry_state_profile_refresh_attempted
+    ),
+    post_geometry_state_profile_frame_verified=(
+      post_geometry_state_profile_frame_verified
+    ),
+    post_geometry_state_profile_refresh_consumed=(
+      post_geometry_state_profile_refresh_consumed
+    ),
+    post_geometry_state_profile_offset_scale=(
+      post_geometry_state_profile_offset_scale
+    ),
+    post_geometry_state_profile_trial_diagnostics=tuple(
+      post_geometry_state_profile_trial_diagnostics
+    ),
+    post_geometry_mixed_field_refresh=post_geometry_mixed_field_refresh,
+    post_geometry_mixed_field_candidate=post_geometry_mixed_field_candidate,
+    final_residual_vector=_vector(
+      final_downstream,
+      use_physical_centerline_boundary_equation=(
+        use_physical_centerline_boundary_equation
+      ),
+    ),
   )
   if not final_downstream_verified:
     return _failure(
@@ -817,8 +1326,18 @@ def run_reflected_domain_global_mixed_regime_moving_state_coupled_step(
       **common_final,
     )
   ####
-  initial_vector = _vector(downstream)
-  final_vector = _vector(final_downstream)
+  initial_vector = _vector(
+    downstream,
+    use_physical_centerline_boundary_equation=(
+      use_physical_centerline_boundary_equation
+    ),
+  )
+  final_vector = _vector(
+    final_downstream,
+    use_physical_centerline_boundary_equation=(
+      use_physical_centerline_boundary_equation
+    ),
+  )
   descent_verified = _componentwise_descent(initial_vector, final_vector)
   common_complete = dict(
     **common_final,

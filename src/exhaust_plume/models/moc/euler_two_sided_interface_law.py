@@ -258,12 +258,13 @@ class MocEulerTwoSidedInterfaceLawRequest:
   residual_tolerance: float = 1.0e-8
   # Interior cell probes are a research response.  A caller that wants to
   # admit the response to a conservative interface solve must opt in and
-  # satisfy all three dimensional Rankine--Hugoniot channels independently.
+  # satisfy all four dimensional Rankine--Hugoniot channels independently.
   require_conservative_flux_closure: bool = False
   mass_flux_tolerance_kg_m2_s: float = 1.0e-3
   normal_momentum_tolerance_Pa: float = 1.0e-2
+  tangential_momentum_tolerance_Pa: float = 1.0e-2
   energy_flux_tolerance_W_m2: float = 1.0e-1
-  # Entropy is an inequality channel, not a fourth equality residual.  The
+  # Entropy is an inequality channel, not a fifth equality residual.  The
   # retained log ratio is log((p/rho**gamma)_down/(p/rho**gamma)_up); a
   # physically admissible front may produce entropy, but may not lose it.
   entropy_transition_tolerance: float = 1.0e-8
@@ -313,6 +314,7 @@ class MocEulerTwoSidedInterfaceLawRequest:
       'residual_tolerance',
       'mass_flux_tolerance_kg_m2_s',
       'normal_momentum_tolerance_Pa',
+      'tangential_momentum_tolerance_Pa',
       'energy_flux_tolerance_W_m2',
       'entropy_transition_tolerance',
     ):
@@ -415,6 +417,9 @@ class MocEulerTwoSidedInterfaceLawRequest:
       'require_conservative_flux_closure': self.require_conservative_flux_closure,
       'mass_flux_tolerance_kg_m2_s': self.mass_flux_tolerance_kg_m2_s,
       'normal_momentum_tolerance_Pa': self.normal_momentum_tolerance_Pa,
+      'tangential_momentum_tolerance_Pa': (
+        self.tangential_momentum_tolerance_Pa
+      ),
       'energy_flux_tolerance_W_m2': self.energy_flux_tolerance_W_m2,
       'entropy_transition_tolerance': self.entropy_transition_tolerance,
       'require_entropy_transition': self.require_entropy_transition,
@@ -1092,10 +1097,12 @@ def build_solver_owned_euler_two_sided_interface_response(
   speeds: list[float] = []
   mass_residuals: list[float] = []
   momentum_residuals: list[float] = []
+  tangential_momentum_residuals: list[float] = []
   energy_residuals: list[float] = []
   entropy_transition_log_ratios: list[float] = []
   signed_mass_residuals: list[float] = []
   signed_momentum_residuals: list[float] = []
+  signed_tangential_momentum_residuals: list[float] = []
   signed_energy_residuals: list[float] = []
   try:
     for index, (point, probe) in enumerate(zip(shock.shock_points_m, probes, strict=True)):
@@ -1123,6 +1130,17 @@ def build_solver_owned_euler_two_sided_interface_response(
       )
       downstream_normal_velocity = (
         downstream_u * probe.normal_x + downstream_v * probe.normal_y
+      )
+      # The probe normal is oriented toward the downstream cell.  Recover the
+      # downstream-ordered unit tangent so tangential momentum retains its
+      # signed direction instead of being folded into the normal channel.
+      tangent_x = probe.normal_y
+      tangent_y = -probe.normal_x
+      upstream_tangential_velocity = (
+        upstream_u * tangent_x + upstream_v * tangent_y
+      )
+      downstream_tangential_velocity = (
+        downstream_u * tangent_x + downstream_v * tangent_y
       )
       density_jump = downstream_density - upstream_density
       if abs(density_jump) <= 1.0e-12 * max(upstream_density, downstream_density, 1.0):
@@ -1172,6 +1190,14 @@ def build_solver_owned_euler_two_sided_interface_response(
         * upstream_relative_velocity
         - upstream_pressure_static
       )
+      signed_tangential_momentum_residual = (
+        downstream_density
+        * downstream_tangential_velocity
+        * downstream_relative_velocity
+        - upstream_density
+        * upstream_tangential_velocity
+        * upstream_relative_velocity
+      )
       signed_energy_residual = (
         downstream_h * downstream_normal_velocity
         - speed * (downstream_h - downstream_pressure_static)
@@ -1191,9 +1217,15 @@ def build_solver_owned_euler_two_sided_interface_response(
       )
       signed_mass_residuals.append(signed_mass_residual)
       signed_momentum_residuals.append(signed_momentum_residual)
+      signed_tangential_momentum_residuals.append(
+        signed_tangential_momentum_residual
+      )
       signed_energy_residuals.append(signed_energy_residual)
       mass_residuals.append(abs(signed_mass_residual))
       momentum_residuals.append(abs(signed_momentum_residual))
+      tangential_momentum_residuals.append(
+        abs(signed_tangential_momentum_residual)
+      )
       energy_residuals.append(abs(signed_energy_residual))
       speeds.append(speed)
       if index < request.anchor_endpoint_samples or index >= len(probes) - request.anchor_endpoint_samples:
@@ -1246,6 +1278,8 @@ def build_solver_owned_euler_two_sided_interface_response(
     <= request.mass_flux_tolerance_kg_m2_s
     and max(momentum_residuals, default=float('inf'))
     <= request.normal_momentum_tolerance_Pa
+    and max(tangential_momentum_residuals, default=float('inf'))
+    <= request.tangential_momentum_tolerance_Pa
     and max(energy_residuals, default=float('inf'))
     <= request.energy_flux_tolerance_W_m2
   )
@@ -1287,7 +1321,8 @@ def build_solver_owned_euler_two_sided_interface_response(
     return _failure(
       MocEulerTwoSidedInterfaceLawStatus.CONSERVATIVE_FLUX_FAILURE,
       'solver-owned interface response did not satisfy all declared '
-      'mass, normal-momentum, and energy Rankine--Hugoniot tolerances; '
+      'mass, normal/tangential-momentum, and energy Rankine--Hugoniot '
+      'tolerances; '
       'no geometry update was admitted',
       request=request,
       current_field_iteration=current_field_iteration,
@@ -1554,8 +1589,12 @@ def build_solver_owned_euler_two_sided_interface_response(
     mass_flux_residuals_kg_m2_s=tuple(mass_residuals),
     normal_momentum_residuals_Pa=tuple(momentum_residuals),
     energy_flux_residuals_W_m2=tuple(energy_residuals),
+    tangential_momentum_residuals_Pa=tuple(tangential_momentum_residuals),
     signed_mass_flux_residuals_kg_m2_s=tuple(signed_mass_residuals),
     signed_normal_momentum_residuals_Pa=tuple(signed_momentum_residuals),
+    signed_tangential_momentum_residuals_Pa=tuple(
+      signed_tangential_momentum_residuals
+    ),
     signed_energy_flux_residuals_W_m2=tuple(signed_energy_residuals),
     entropy_transition_log_ratios=tuple(entropy_transition_log_ratios),
     entropy_transition_verified=entropy_transition_verified,

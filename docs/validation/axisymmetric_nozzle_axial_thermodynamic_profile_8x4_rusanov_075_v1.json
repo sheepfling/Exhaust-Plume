@@ -1,0 +1,2124 @@
+{
+  "schema_id": "exhaust-plume.axisymmetric-nozzle-axial-thermodynamic-profile-audit@3",
+  "request": {
+    "radial_cells": 8,
+    "radial_spacing": "contact-clustered",
+    "nozzle_axial_cells": 4,
+    "x_edges_m": [
+      0.0,
+      0.005,
+      0.01,
+      0.015,
+      0.02
+    ],
+    "radial_face_fractions": [
+      0.0,
+      0.234375,
+      0.4375,
+      0.609375,
+      0.75,
+      0.859375,
+      0.9375,
+      0.984375,
+      1.0
+    ],
+    "contour": {
+      "model": "axisymmetric-nozzle-contour-pchip-v1",
+      "geometry_id": "axisymmetric-nozzle-plume-contact-diagnostic-v1",
+      "geometry_fingerprint": "676e81830baf63a865a1e5f08b4b91c2fa984137e624198b8b77c68dbf21b739",
+      "x_stations_m": [
+        0.0,
+        0.01,
+        0.02
+      ],
+      "wall_radii_m": [
+        0.01,
+        0.0105,
+        0.011
+      ],
+      "throat_radius_m": 0.01,
+      "exit_radius_m": 0.011,
+      "exit_area_ratio": 1.2099999999999997,
+      "exit_lip_tangent_angle_rad": 0.04995839572194254,
+      "flow_solution_available": false,
+      "production_claim_allowed": false
+    },
+    "contour_fingerprint": "676e81830baf63a865a1e5f08b4b91c2fa984137e624198b8b77c68dbf21b739",
+    "gas": {
+      "gamma": 1.4,
+      "molar_mass_kg_per_mol": 0.0289647,
+      "species_mass_fractions": [
+        {
+          "species": "dry-air",
+          "mass_fraction": 1.0
+        }
+      ],
+      "model_kind": "calorically-perfect"
+    },
+    "total_pressure_Pa": 1000000.0,
+    "total_temperature_K": 900.0,
+    "cfl_number": 0.1,
+    "interior_rusanov_dissipation_scale": 0.75,
+    "interior_flux_scheme": "central-flux-plus-scaled-rusanov-dissipation",
+    "max_iterations": 120000,
+    "normalized_field_tolerance": 1e-06,
+    "global_balance_tolerance": 1e-06
+  },
+  "seed": {
+    "quasi1d_profile_fingerprint": "df9a2d5ce058883d035462fea068092cb9695dca9f8eef344e6de1a70ed961a2",
+    "axial_profiles": [
+      {
+        "axial_cell_index": 0,
+        "x_center_m": 0.0025,
+        "relative_span_percent": {
+          "total_pressure": 0.1832086760737841,
+          "total_temperature": 0.05234729394754673,
+          "entropy_parameter": 1.9357952863133862e-14
+        },
+        "wall_normal_velocity_fraction_of_sound_speed": -0.00045961435597047603,
+        "annuli": [
+          {
+            "radial_cell_index": 0,
+            "density_kg_m3": 2.0921038480803658,
+            "static_pressure_Pa": 422578.3639333357,
+            "static_temperature_K": 703.653526696157,
+            "axial_velocity_m_s": 628.1207603330223,
+            "radial_velocity_m_s": 4.907193440101742,
+            "mach": 1.1812188627970948,
+            "total_pressure_Pa": 1000046.6053666817,
+            "total_temperature_K": 900.0119840376772,
+            "entropy_parameter_Pa_m3kg_gamma": 150345.6003974486
+          },
+          {
+            "radial_cell_index": 1,
+            "density_kg_m3": 2.0921038480803658,
+            "static_pressure_Pa": 422578.3639333358,
+            "static_temperature_K": 703.6535266961571,
+            "axial_velocity_m_s": 628.1207603330223,
+            "radial_velocity_m_s": 10.871906086675024,
+            "mach": 1.1813597376322775,
+            "total_pressure_Pa": 1000228.7753403002,
+            "total_temperature_K": 900.0588231387115,
+            "entropy_parameter_Pa_m3kg_gamma": 150345.60039744864
+          },
+          {
+            "radial_cell_index": 2,
+            "density_kg_m3": 2.0921038480803658,
+            "static_pressure_Pa": 422578.3639333358,
+            "static_temperature_K": 703.6535266961571,
+            "axial_velocity_m_s": 628.1207603330223,
+            "radial_velocity_m_s": 16.586802105498126,
+            "mach": 1.18159458248935,
+            "total_pressure_Pa": 1000532.5621003648,
+            "total_temperature_K": 900.1369185010634,
+            "entropy_parameter_Pa_m3kg_gamma": 150345.60039744864
+          },
+          {
+            "radial_cell_index": 3,
+            "density_kg_m3": 2.0921038480803658,
+            "static_pressure_Pa": 422578.3639333358,
+            "static_temperature_K": 703.6535266961571,
+            "axial_velocity_m_s": 628.1207603330223,
+            "radial_velocity_m_s": 21.422437569547608,
+            "mach": 1.1818695881659487,
+            "total_pressure_Pa": 1000888.4599856859,
+            "total_temperature_K": 900.2283886836078,
+            "entropy_parameter_Pa_m3kg_gamma": 150345.60039744864
+          },
+          {
+            "radial_cell_index": 4,
+            "density_kg_m3": 2.0921038480803658,
+            "static_pressure_Pa": 422578.3639333357,
+            "static_temperature_K": 703.653526696157,
+            "axial_velocity_m_s": 628.1207603330223,
+            "radial_velocity_m_s": 25.31095438457656,
+            "mach": 1.1821414258957537,
+            "total_pressure_Pa": 1001240.4283685106,
+            "total_temperature_K": 900.3188260890921,
+            "entropy_parameter_Pa_m3kg_gamma": 150345.6003974486
+          },
+          {
+            "radial_cell_index": 5,
+            "density_kg_m3": 2.0921038480803658,
+            "static_pressure_Pa": 422578.3639333357,
+            "static_temperature_K": 703.653526696157,
+            "axial_velocity_m_s": 628.1207603330223,
+            "radial_velocity_m_s": 28.2341419669622,
+            "mach": 1.1823755153800084,
+            "total_pressure_Pa": 1001543.6570362244,
+            "total_temperature_K": 900.3967217379271,
+            "entropy_parameter_Pa_m3kg_gamma": 150345.6003974486
+          },
+          {
+            "radial_cell_index": 6,
+            "density_kg_m3": 2.0921038480803658,
+            "static_pressure_Pa": 422578.3639333358,
+            "static_temperature_K": 703.6535266961571,
+            "axial_velocity_m_s": 628.1207603330223,
+            "radial_velocity_m_s": 30.185224038869748,
+            "mach": 1.1825459522694177,
+            "total_pressure_Pa": 1001764.5121255517,
+            "total_temperature_K": 900.4534460434353,
+            "entropy_parameter_Pa_m3kg_gamma": 150345.60039744864
+          },
+          {
+            "radial_cell_index": 7,
+            "density_kg_m3": 2.0921038480803658,
+            "static_pressure_Pa": 422578.3639333358,
+            "static_temperature_K": 703.6535266961571,
+            "axial_velocity_m_s": 628.1207603330223,
+            "radial_velocity_m_s": 31.161322333286492,
+            "mach": 1.1826354819749616,
+            "total_pressure_Pa": 1001880.5529672455,
+            "total_temperature_K": 900.4832463328429,
+            "entropy_parameter_Pa_m3kg_gamma": 150345.60039744864
+          }
+        ]
+      },
+      {
+        "axial_cell_index": 1,
+        "x_center_m": 0.0075,
+        "relative_span_percent": {
+          "total_pressure": 0.21775758785650426,
+          "total_temperature": 0.062219221242350325,
+          "entropy_parameter": 3.871590572626773e-14
+        },
+        "wall_normal_velocity_fraction_of_sound_speed": -0.0005148293164144967,
+        "annuli": [
+          {
+            "radial_cell_index": 0,
+            "density_kg_m3": 1.8275532742428546,
+            "static_pressure_Pa": 349710.59314745845,
+            "static_temperature_K": 666.6127127176433,
+            "axial_velocity_m_s": 684.8101572425913,
+            "radial_velocity_m_s": 5.350079353457734,
+            "mach": 1.323122508620172,
+            "total_pressure_Pa": 1000055.3976553464,
+            "total_temperature_K": 900.0142448295461,
+            "entropy_parameter_Pa_m3kg_gamma": 150345.60039744864
+          },
+          {
+            "radial_cell_index": 1,
+            "density_kg_m3": 1.8275532742428546,
+            "static_pressure_Pa": 349710.59314745845,
+            "static_temperature_K": 666.6127127176433,
+            "axial_velocity_m_s": 684.8101572425913,
+            "radial_velocity_m_s": 11.853121544327292,
+            "mach": 1.323280307205345,
+            "total_pressure_Pa": 1000271.9380597295,
+            "total_temperature_K": 900.0699201393452,
+            "entropy_parameter_Pa_m3kg_gamma": 150345.60039744864
+          },
+          {
+            "radial_cell_index": 2,
+            "density_kg_m3": 1.8275532742428546,
+            "static_pressure_Pa": 349710.59314745845,
+            "static_temperature_K": 666.6127127176433,
+            "axial_velocity_m_s": 684.8101572425913,
+            "radial_velocity_m_s": 18.08380056089147,
+            "mach": 1.3235433647353358,
+            "total_pressure_Pa": 1000633.0527902335,
+            "total_temperature_K": 900.1627482124037,
+            "entropy_parameter_Pa_m3kg_gamma": 150345.60039744864
+          },
+          {
+            "radial_cell_index": 3,
+            "density_kg_m3": 1.8275532742428546,
+            "static_pressure_Pa": 349710.59314745833,
+            "static_temperature_K": 666.612712717643,
+            "axial_velocity_m_s": 684.8101572425913,
+            "radial_velocity_m_s": 23.355863660267214,
+            "mach": 1.3238514077341117,
+            "total_pressure_Pa": 1001056.1313901076,
+            "total_temperature_K": 900.2714742690117,
+            "entropy_parameter_Pa_m3kg_gamma": 150345.60039744858
+          },
+          {
+            "radial_cell_index": 4,
+            "density_kg_m3": 1.8275532742428546,
+            "static_pressure_Pa": 349710.59314745845,
+            "static_temperature_K": 666.6127127176433,
+            "axial_velocity_m_s": 684.8101572425913,
+            "radial_velocity_m_s": 27.595328393336363,
+            "mach": 1.3241559022103893,
+            "total_pressure_Pa": 1001474.5586705086,
+            "total_temperature_K": 900.3789727148954,
+            "entropy_parameter_Pa_m3kg_gamma": 150345.60039744864
+          },
+          {
+            "radial_cell_index": 5,
+            "density_kg_m3": 1.8275532742428546,
+            "static_pressure_Pa": 349710.5931474584,
+            "static_temperature_K": 666.6127127176431,
+            "axial_velocity_m_s": 684.8101572425913,
+            "radial_velocity_m_s": 30.78234062786551,
+            "mach": 1.3244181136221809,
+            "total_pressure_Pa": 1001835.0590587811,
+            "total_temperature_K": 900.4715633984293,
+            "entropy_parameter_Pa_m3kg_gamma": 150345.6003974486
+          },
+          {
+            "radial_cell_index": 6,
+            "density_kg_m3": 1.8275532742428546,
+            "static_pressure_Pa": 349710.59314745833,
+            "static_temperature_K": 666.612712717643,
+            "axial_velocity_m_s": 684.8101572425913,
+            "radial_velocity_m_s": 32.90951251078148,
+            "mach": 1.3246090256468526,
+            "total_pressure_Pa": 1002097.6369731334,
+            "total_temperature_K": 900.5389887591332,
+            "entropy_parameter_Pa_m3kg_gamma": 150345.60039744858
+          },
+          {
+            "radial_cell_index": 7,
+            "density_kg_m3": 1.8275532742428546,
+            "static_pressure_Pa": 349710.59314745833,
+            "static_temperature_K": 666.612712717643,
+            "axial_velocity_m_s": 684.8101572425913,
+            "radial_velocity_m_s": 33.97370600460798,
+            "mach": 1.3247093108457484,
+            "total_pressure_Pa": 1002235.602787311,
+            "total_temperature_K": 900.574410880998,
+            "entropy_parameter_Pa_m3kg_gamma": 150345.60039744858
+          }
+        ]
+      },
+      {
+        "axial_cell_index": 2,
+        "x_center_m": 0.0125,
+        "relative_span_percent": {
+          "total_pressure": 0.24246432421551012,
+          "total_temperature": 0.06927895381504424,
+          "entropy_parameter": 3.8715905726267724e-14
+        },
+        "wall_normal_velocity_fraction_of_sound_speed": -0.000554390585102583,
+        "annuli": [
+          {
+            "radial_cell_index": 0,
+            "density_kg_m3": 1.6513590445622417,
+            "static_pressure_Pa": 303437.21030187455,
+            "static_temperature_K": 640.1211505152232,
+            "axial_velocity_m_s": 722.6317896425783,
+            "radial_velocity_m_s": 5.64556085658263,
+            "mach": 1.4247958271392422,
+            "total_pressure_Pa": 1000061.6859274304,
+            "total_temperature_K": 900.0158617461842,
+            "entropy_parameter_Pa_m3kg_gamma": 150345.6003974486
+          },
+          {
+            "radial_cell_index": 1,
+            "density_kg_m3": 1.6513590445622417,
+            "static_pressure_Pa": 303437.2103018746,
+            "static_temperature_K": 640.1211505152233,
+            "axial_velocity_m_s": 722.6317896425783,
+            "radial_velocity_m_s": 12.507761959777643,
+            "mach": 1.424965751514512,
+            "total_pressure_Pa": 1000302.8088201009,
+            "total_temperature_K": 900.0778567058231,
+            "entropy_parameter_Pa_m3kg_gamma": 150345.60039744864
+          },
+          {
+            "radial_cell_index": 2,
+            "density_kg_m3": 1.6513590445622417,
+            "static_pressure_Pa": 303437.2103018746,
+            "static_temperature_K": 640.1211505152233,
+            "axial_velocity_m_s": 722.6317896425783,
+            "radial_velocity_m_s": 19.0825574425982,
+            "mach": 1.425249023296669,
+            "total_pressure_Pa": 1000704.9280774922,
+            "total_temperature_K": 900.1812216024603,
+            "entropy_parameter_Pa_m3kg_gamma": 150345.60039744864
+          },
+          {
+            "radial_cell_index": 3,
+            "density_kg_m3": 1.6513590445622417,
+            "static_pressure_Pa": 303437.2103018747,
+            "static_temperature_K": 640.1211505152235,
+            "axial_velocity_m_s": 722.6317896425783,
+            "radial_velocity_m_s": 24.645793256667623,
+            "mach": 1.4255807373869178,
+            "total_pressure_Pa": 1001176.0621573061,
+            "total_temperature_K": 900.3022890471759,
+            "entropy_parameter_Pa_m3kg_gamma": 150345.60039744867
+          },
+          {
+            "radial_cell_index": 4,
+            "density_kg_m3": 1.6513590445622417,
+            "static_pressure_Pa": 303437.2103018746,
+            "static_temperature_K": 640.1211505152233,
+            "axial_velocity_m_s": 722.6317896425783,
+            "radial_velocity_m_s": 29.119400948936555,
+            "mach": 1.4259086302739037,
+            "total_pressure_Pa": 1001642.0324701129,
+            "total_temperature_K": 900.4219895362766,
+            "entropy_parameter_Pa_m3kg_gamma": 150345.60039744864
+          },
+          {
+            "radial_cell_index": 5,
+            "density_kg_m3": 1.6513590445622417,
+            "static_pressure_Pa": 303437.2103018746,
+            "static_temperature_K": 640.1211505152233,
+            "axial_velocity_m_s": 722.6317896425783,
+            "radial_velocity_m_s": 32.48242985598991,
+            "mach": 1.4261909909192065,
+            "total_pressure_Pa": 1002043.5067067321,
+            "total_temperature_K": 900.5250900975368,
+            "entropy_parameter_Pa_m3kg_gamma": 150345.60039744864
+          },
+          {
+            "radial_cell_index": 6,
+            "density_kg_m3": 1.6513590445622417,
+            "static_pressure_Pa": 303437.2103018747,
+            "static_temperature_K": 640.1211505152235,
+            "axial_velocity_m_s": 722.6317896425783,
+            "radial_velocity_m_s": 34.72708409829608,
+            "mach": 1.4263965732854127,
+            "total_pressure_Pa": 1002335.936139872,
+            "total_temperature_K": 900.600168844841,
+            "entropy_parameter_Pa_m3kg_gamma": 150345.60039744867
+          },
+          {
+            "radial_cell_index": 7,
+            "density_kg_m3": 1.6513590445622417,
+            "static_pressure_Pa": 303437.2103018747,
+            "static_temperature_K": 640.1211505152235,
+            "axial_velocity_m_s": 722.6317896425783,
+            "radial_velocity_m_s": 35.85005232655122,
+            "mach": 1.4265045647465056,
+            "total_pressure_Pa": 1002489.5892689879,
+            "total_temperature_K": 900.6396116970363,
+            "entropy_parameter_Pa_m3kg_gamma": 150345.60039744867
+          }
+        ]
+      },
+      {
+        "axial_cell_index": 3,
+        "x_center_m": 0.0175,
+        "relative_span_percent": {
+          "total_pressure": 0.2628622052652305,
+          "total_temperature": 0.07510752303309223,
+          "entropy_parameter": 1.9357952863133868e-14
+        },
+        "wall_normal_velocity_fraction_of_sound_speed": -0.0005873725745797903,
+        "annuli": [
+          {
+            "radial_cell_index": 0,
+            "density_kg_m3": 1.5138846398735561,
+            "static_pressure_Pa": 268670.893334711,
+            "static_temperature_K": 618.2479520021205,
+            "axial_velocity_m_s": 752.4283247481629,
+            "radial_velocity_m_s": 5.878346287094983,
+            "mach": 1.5095602553977854,
+            "total_pressure_Pa": 1000066.8779650483,
+            "total_temperature_K": 900.0171967802733,
+            "entropy_parameter_Pa_m3kg_gamma": 150345.60039744858
+          },
+          {
+            "radial_cell_index": 1,
+            "density_kg_m3": 1.5138846398735561,
+            "static_pressure_Pa": 268670.8933347111,
+            "static_temperature_K": 618.2479520021207,
+            "axial_velocity_m_s": 752.4283247481629,
+            "radial_velocity_m_s": 13.02349898334687,
+            "mach": 1.5097402889706275,
+            "total_pressure_Pa": 1000328.2982892558,
+            "total_temperature_K": 900.0844096638089,
+            "entropy_parameter_Pa_m3kg_gamma": 150345.6003974486
+          },
+          {
+            "radial_cell_index": 2,
+            "density_kg_m3": 1.5138846398735561,
+            "static_pressure_Pa": 268670.8933347111,
+            "static_temperature_K": 618.2479520021207,
+            "axial_velocity_m_s": 752.4283247481629,
+            "radial_velocity_m_s": 19.869395360459357,
+            "mach": 1.5100404132520682,
+            "total_pressure_Pa": 1000764.2758820358,
+            "total_temperature_K": 900.1964744639123,
+            "entropy_parameter_Pa_m3kg_gamma": 150345.6003974486
+          },
+          {
+            "radial_cell_index": 3,
+            "density_kg_m3": 1.5138846398735561,
+            "static_pressure_Pa": 268670.893334711,
+            "static_temperature_K": 618.2479520021205,
+            "axial_velocity_m_s": 752.4283247481629,
+            "radial_velocity_m_s": 25.662022067111206,
+            "mach": 1.5103918617875407,
+            "total_pressure_Pa": 1001275.0927229009,
+            "total_temperature_K": 900.3277317807814,
+            "entropy_parameter_Pa_m3kg_gamma": 150345.60039744858
+          },
+          {
+            "radial_cell_index": 4,
+            "density_kg_m3": 1.5138846398735561,
+            "static_pressure_Pa": 268670.893334711,
+            "static_temperature_K": 618.2479520021205,
+            "axial_velocity_m_s": 752.4283247481629,
+            "radial_velocity_m_s": 30.320091625799304,
+            "mach": 1.5107392617874518,
+            "total_pressure_Pa": 1001780.325071943,
+            "total_temperature_K": 900.4575070896124,
+            "entropy_parameter_Pa_m3kg_gamma": 150345.60039744858
+          },
+          {
+            "radial_cell_index": 5,
+            "density_kg_m3": 1.5138846398735561,
+            "static_pressure_Pa": 268670.8933347111,
+            "static_temperature_K": 618.2479520021207,
+            "axial_velocity_m_s": 752.4283247481629,
+            "radial_velocity_m_s": 33.82178950690881,
+            "mach": 1.5110384207263807,
+            "total_pressure_Pa": 1002215.6383181696,
+            "total_temperature_K": 900.5692853060483,
+            "entropy_parameter_Pa_m3kg_gamma": 150345.6003974486
+          },
+          {
+            "radial_cell_index": 6,
+            "density_kg_m3": 1.5138846398735561,
+            "static_pressure_Pa": 268670.8933347111,
+            "static_temperature_K": 618.2479520021207,
+            "axial_velocity_m_s": 752.4283247481629,
+            "radial_velocity_m_s": 36.158998380618414,
+            "mach": 1.5112562336672417,
+            "total_pressure_Pa": 1002532.7223114456,
+            "total_temperature_K": 900.6506831991666,
+            "entropy_parameter_Pa_m3kg_gamma": 150345.6003974486
+          },
+          {
+            "radial_cell_index": 7,
+            "density_kg_m3": 1.5138846398735561,
+            "static_pressure_Pa": 268670.893334711,
+            "static_temperature_K": 618.2479520021205,
+            "axial_velocity_m_s": 752.4283247481629,
+            "radial_velocity_m_s": 37.32827035957376,
+            "mach": 1.5113706497923336,
+            "total_pressure_Pa": 1002699.3320763679,
+            "total_temperature_K": 900.693445834167,
+            "entropy_parameter_Pa_m3kg_gamma": 150345.60039744858
+          }
+        ]
+      }
+    ],
+    "axial_residual_profile": [
+      {
+        "axial_cell_index": 0,
+        "x_center_m": 0.0025,
+        "maximum_normalized_cell_residual": 0.03276621468269272,
+        "maximum_normalized_cell_residual_by_component": {
+          "mass": 0.03276621468269272,
+          "axial_momentum": 0.006974920031845338,
+          "radial_momentum": 0.0030024290975701035,
+          "energy": 0.01537938880029982
+        },
+        "maximum_absolute_cell_residual_by_component": {
+          "mass": 35890.86537303873,
+          "axial_momentum": 9838561.903171772,
+          "radial_momentum": 10711954.907126743,
+          "energy": 23715250130.3212
+        },
+        "integrated_cell_residual_by_component": {
+          "mass": 0.05268463698972016,
+          "axial_momentum": 12.496733794742235,
+          "radial_momentum": 9.582711210245524,
+          "energy": 33288.97991534543
+        },
+        "relative_integrated_mass_and_energy_defect": {
+          "mass": 0.12448518513267189,
+          "energy": 0.08698782267448187
+        }
+      },
+      {
+        "axial_cell_index": 1,
+        "x_center_m": 0.0075,
+        "maximum_normalized_cell_residual": 0.008804322796640496,
+        "maximum_normalized_cell_residual_by_component": {
+          "mass": 0.008804322796640496,
+          "axial_momentum": 0.0005659838339260049,
+          "radial_momentum": 0.002218701822638143,
+          "energy": 0.00362634051311164
+        },
+        "maximum_absolute_cell_residual_by_component": {
+          "mass": 9220.30658664377,
+          "axial_momentum": 2126612.8792244294,
+          "radial_momentum": 2432325.6813331996,
+          "energy": 5630044358.906189
+        },
+        "integrated_cell_residual_by_component": {
+          "mass": -0.014978398843748313,
+          "axial_momentum": 0.04992355950644801,
+          "radial_momentum": 0.5873426446834042,
+          "energy": -8919.686172269268
+        },
+        "relative_integrated_mass_and_energy_defect": {
+          "mass": -0.035391508029538596,
+          "energy": -0.02330813623723308
+        }
+      },
+      {
+        "axial_cell_index": 2,
+        "x_center_m": 0.0125,
+        "maximum_normalized_cell_residual": 0.0041029159728349675,
+        "maximum_normalized_cell_residual_by_component": {
+          "mass": 0.0041029159728349675,
+          "axial_momentum": 0.0005463535449679134,
+          "radial_momentum": 0.0022136368883509615,
+          "energy": 0.0016608067116696181
+        },
+        "maximum_absolute_cell_residual_by_component": {
+          "mass": 3900.151602113853,
+          "axial_momentum": 2027282.3209396459,
+          "radial_momentum": 2240660.001657579,
+          "energy": 2436617193.47328
+        },
+        "integrated_cell_residual_by_component": {
+          "mass": -0.006318603300532587,
+          "axial_momentum": -0.04920996266462385,
+          "radial_momentum": 0.3971027948940484,
+          "energy": -3738.0176290277473
+        },
+        "relative_integrated_mass_and_energy_defect": {
+          "mass": -0.014929826731086464,
+          "energy": -0.009767857576136204
+        }
+      },
+      {
+        "axial_cell_index": 3,
+        "x_center_m": 0.0175,
+        "maximum_normalized_cell_residual": 0.014569668639001412,
+        "maximum_normalized_cell_residual_by_component": {
+          "mass": 0.014569668639001412,
+          "axial_momentum": 0.0026439318854996393,
+          "radial_momentum": 0.0022441113019437547,
+          "energy": 0.00475360707535553
+        },
+        "maximum_absolute_cell_residual_by_component": {
+          "mass": 11942.424157821393,
+          "axial_momentum": 2894556.8222425533,
+          "radial_momentum": 2105251.808517772,
+          "energy": 6565236221.302427
+        },
+        "integrated_cell_residual_by_component": {
+          "mass": -0.021602521373732777,
+          "axial_momentum": -4.934266614353634,
+          "radial_momentum": -0.02971765525378056,
+          "energy": -11630.634828390457
+        },
+        "relative_integrated_mass_and_energy_defect": {
+          "mass": -0.051043226758235846,
+          "energy": -0.030392147870451906
+        }
+      }
+    ],
+    "face_flux_budget": [
+      {
+        "axial_cell_index": 0,
+        "axial_in_flux_by_component": [
+          0.42322013606334563,
+          398.3150839962137,
+          0.0,
+          382685.5172581627
+        ],
+        "axial_out_flux_by_component": [
+          0.4759047730530657,
+          417.52831169865766,
+          9.669202780729478,
+          415974.49717350816
+        ],
+        "axial_in_rusanov_dissipative_flux_by_component": [
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "axial_out_rusanov_dissipative_flux_by_component": [
+          0.05249576501376281,
+          12.415368267015857,
+          0.4138456089005549,
+          33004.557044377994
+        ],
+        "net_radial_flux_by_component": [
+          0.0,
+          -6.7164939077017864,
+          134.3298781540359,
+          5.684341886080802e-14
+        ],
+        "geometric_source_by_component": [
+          0.0,
+          0.0,
+          134.41636972451988,
+          0.0
+        ],
+        "reconstructed_integrated_residual_by_component": [
+          0.05268463698972009,
+          12.496733794742202,
+          9.582711210245492,
+          33288.97991534544
+        ],
+        "integrated_cell_residual_by_component": [
+          0.05268463698972016,
+          12.496733794742237,
+          9.582711210245524,
+          33288.97991534543
+        ],
+        "flux_reconstruction_error_by_component": [
+          -6.938893903907228e-17,
+          -3.552713678800501e-14,
+          -3.197442310920451e-14,
+          7.275957614183426e-12
+        ],
+        "flux_reconstruction_error_fraction_by_component": [
+          7.717385908845773e-17,
+          4.3190942370372874e-17,
+          1.148442840851302e-16,
+          9.110206449187295e-18
+        ],
+        "interior_axial_rusanov_dissipation_l1_by_component": [
+          0.052495765013762824,
+          12.415368267015856,
+          0.4138456089005548,
+          33004.557044377994
+        ],
+        "interior_radial_rusanov_dissipation_l1_by_component": [
+          0.0,
+          0.0,
+          2.6779764076078196,
+          56.81059148048313
+        ],
+        "inlet_face_is_exact_throat_flux": true,
+        "outlet_face_is_physical_outflow": false
+      },
+      {
+        "axial_cell_index": 1,
+        "axial_in_flux_by_component": [
+          0.4759047730530657,
+          417.52831169865766,
+          9.669202780729478,
+          415974.49717350816
+        ],
+        "axial_out_flux_by_component": [
+          0.46092637420931737,
+          423.27336516441596,
+          10.338701195514231,
+          407054.81100123894
+        ],
+        "axial_in_rusanov_dissipative_flux_by_component": [
+          0.05249576501376281,
+          12.415368267015857,
+          0.4138456089005549,
+          33004.557044377994
+        ],
+        "axial_out_rusanov_dissipative_flux_by_component": [
+          0.037526255101733144,
+          12.396103968296366,
+          0.41320346560988,
+          24076.002810817514
+        ],
+        "net_radial_flux_by_component": [
+          0.0,
+          -5.695129906251849,
+          113.9025981250368,
+          -5.684341886080802e-14
+        ],
+        "geometric_source_by_component": [
+          0.0,
+          0.0,
+          113.98475389513814,
+          0.0
+        ],
+        "reconstructed_integrated_residual_by_component": [
+          -0.014978398843748353,
+          0.04992355950645422,
+          0.5873426446834173,
+          -8919.686172269227
+        ],
+        "integrated_cell_residual_by_component": [
+          -0.014978398843748311,
+          0.04992355950644801,
+          0.5873426446834042,
+          -8919.68617226927
+        ],
+        "flux_reconstruction_error_by_component": [
+          -4.163336342344337e-17,
+          6.2103100439969694e-15,
+          1.3100631690576847e-14,
+          4.3655745685100555e-11
+        ],
+        "flux_reconstruction_error_fraction_by_component": [
+          4.4440626835588015e-17,
+          7.33648372248297e-18,
+          5.28474481607914e-17,
+          5.3042759536616027e-17
+        ],
+        "interior_axial_rusanov_dissipation_l1_by_component": [
+          0.09002202011549593,
+          24.81147223531222,
+          0.8270490745104349,
+          57080.55985519551
+        ],
+        "interior_radial_rusanov_dissipation_l1_by_component": [
+          0.0,
+          0.0,
+          2.544981029326273,
+          58.85879829601154
+        ],
+        "inlet_face_is_exact_throat_flux": false,
+        "outlet_face_is_physical_outflow": false
+      },
+      {
+        "axial_cell_index": 2,
+        "axial_in_flux_by_component": [
+          0.46092637420931737,
+          423.27336516441596,
+          10.338701195514231,
+          407054.81100123894
+        ],
+        "axial_out_flux_by_component": [
+          0.45460777090878485,
+          428.2845039155995,
+          10.814416476399408,
+          403316.7933722112
+        ],
+        "axial_in_rusanov_dissipative_flux_by_component": [
+          0.037526255101733144,
+          12.396103968296366,
+          0.41320346560988,
+          24076.002810817514
+        ],
+        "axial_out_rusanov_dissipative_flux_by_component": [
+          0.03121592762337419,
+          12.314957204798336,
+          0.4104985734933163,
+          20332.622400473818
+        ],
+        "net_radial_flux_by_component": [
+          0.0,
+          -5.060348713848118,
+          101.20697427696234,
+          0.0
+        ],
+        "geometric_source_by_component": [
+          0.0,
+          0.0,
+          101.28558676295346,
+          0.0
+        ],
+        "reconstructed_integrated_residual_by_component": [
+          -0.0063186033005325215,
+          -0.04920996266459454,
+          0.3971027948940673,
+          -3738.017629027716
+        ],
+        "integrated_cell_residual_by_component": [
+          -0.006318603300532587,
+          -0.049209962664623866,
+          0.3971027948940484,
+          -3738.017629027747
+        ],
+        "flux_reconstruction_error_by_component": [
+          6.591949208711867e-17,
+          2.932376563791195e-14,
+          1.887379141862766e-14,
+          3.092281986027956e-11
+        ],
+        "flux_reconstruction_error_fraction_by_component": [
+          7.200112900061764e-17,
+          3.42320126151793e-17,
+          8.439148713866636e-17,
+          3.8158814664030536e-17
+        ],
+        "interior_axial_rusanov_dissipation_l1_by_component": [
+          0.06874218272510733,
+          24.711061173094702,
+          0.8237020391031964,
+          44408.62521129132
+        ],
+        "interior_radial_rusanov_dissipation_l1_by_component": [
+          0.0,
+          0.0,
+          2.436076524189386,
+          59.44951796258952
+        ],
+        "inlet_face_is_exact_throat_flux": false,
+        "outlet_face_is_physical_outflow": false
+      },
+      {
+        "axial_cell_index": 3,
+        "axial_in_flux_by_component": [
+          0.45460777090878485,
+          428.2845039155995,
+          10.814416476399408,
+          403316.7933722112
+        ],
+        "axial_out_flux_by_component": [
+          0.43300524953505204,
+          427.9360095876014,
+          10.860180483827243,
+          391686.1585438207
+        ],
+        "axial_in_rusanov_dissipative_flux_by_component": [
+          0.03121592762337419,
+          12.314957204798336,
+          0.4104985734933163,
+          20332.622400473818
+        ],
+        "axial_out_rusanov_dissipative_flux_by_component": [
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "net_radial_flux_by_component": [
+          2.710505431213761e-20,
+          -4.585772286355571,
+          91.71544572711208,
+          -2.842170943040401e-14
+        ],
+        "geometric_source_by_component": [
+          0.0,
+          0.0,
+          91.79092738979371,
+          0.0
+        ],
+        "reconstructed_integrated_residual_by_component": [
+          -0.021602521373732808,
+          -4.934266614353653,
+          -0.029717655253790554,
+          -11630.634828390495
+        ],
+        "integrated_cell_residual_by_component": [
+          -0.021602521373732777,
+          -4.934266614353634,
+          -0.02971765525378056,
+          -11630.634828390457
+        ],
+        "flux_reconstruction_error_by_component": [
+          -3.122502256758253e-17,
+          -1.9539925233402755e-14,
+          -9.992007221626409e-15,
+          -3.8198777474462986e-11
+        ],
+        "flux_reconstruction_error_fraction_by_component": [
+          3.517864412575759e-17,
+          2.269956151107815e-17,
+          4.86985085306409e-17,
+          4.804859828809482e-17
+        ],
+        "interior_axial_rusanov_dissipation_l1_by_component": [
+          0.03121592762337419,
+          12.314957204798336,
+          0.41049857349331625,
+          20332.622400473818
+        ],
+        "interior_radial_rusanov_dissipation_l1_by_component": [
+          0.0,
+          0.0,
+          2.3397437716278144,
+          59.45114217448213
+        ],
+        "inlet_face_is_exact_throat_flux": false,
+        "outlet_face_is_physical_outflow": true
+      }
+    ]
+  },
+  "solution": {
+    "status": "converged-local-nozzle-euler",
+    "solution_fingerprint": "a2b6117ec598b0dcf3931d9494e872ed901773102daa44ad85effd0e10ae451c",
+    "iteration_count": 8510,
+    "normalized_field_residual": 6.099391703748923e-08,
+    "global_balance_relative_residual": 9.988706732490132e-07,
+    "maximum_relative_entropy_parameter_deviation": 0.011564592822205228,
+    "maximum_wall_normal_velocity_fraction": 0.0020475887912335907,
+    "integrated_wall_numerical_flux_by_component": [
+      0.0,
+      -19.162282792173173,
+      383.24565584346385,
+      0.0
+    ],
+    "wall_flux_sensitivity": {
+      "comparison": "fixed converged field; no re-solve with alternate wall flux",
+      "reflected_rusanov_integrated_flux_by_component": [
+        0.0,
+        -19.162282792173173,
+        383.2456558434639,
+        0.0
+      ],
+      "exact_pressure_traction_integrated_flux_by_component": [
+        0.0,
+        -19.181021403581983,
+        383.62042807163994,
+        0.0
+      ],
+      "difference_integrated_by_component": [
+        0.0,
+        0.018738611408810613,
+        -0.3747722281760275,
+        0.0
+      ],
+      "maximum_relative_normal_momentum_difference": 0.002866624307726991,
+      "panels": [
+        {
+          "axial_cell_index": 0,
+          "wall_normal_velocity_fraction_of_sound_speed": -0.0020475887912335907,
+          "reflected_rusanov_flux_by_component": [
+            0.0,
+            -5.107412124637671,
+            102.14824249275335,
+            0.0
+          ],
+          "exact_pressure_traction_flux_by_component": [
+            0.0,
+            -5.122095247380305,
+            102.44190494760602,
+            0.0
+          ],
+          "difference_by_component": [
+            0.0,
+            0.014683122742634502,
+            -0.2936624548526652,
+            0.0
+          ],
+          "relative_normal_momentum_difference": -0.002866624307726991
+        },
+        {
+          "axial_cell_index": 1,
+          "wall_normal_velocity_fraction_of_sound_speed": -9.881367665970767e-05,
+          "reflected_rusanov_flux_by_component": [
+            0.0,
+            -4.874578972224627,
+            97.49157944449249,
+            0.0
+          ],
+          "exact_pressure_traction_flux_by_component": [
+            0.0,
+            -4.875253410624441,
+            97.50506821248874,
+            0.0
+          ],
+          "difference_by_component": [
+            0.0,
+            0.0006744383998142922,
+            -0.013488767996250317,
+            0.0
+          ],
+          "relative_normal_momentum_difference": -0.00013833914732365397
+        },
+        {
+          "axial_cell_index": 2,
+          "wall_normal_velocity_fraction_of_sound_speed": -0.00022698840238630891,
+          "reflected_rusanov_flux_by_component": [
+            0.0,
+            -4.663025376184033,
+            93.26050752368076,
+            0.0
+          ],
+          "exact_pressure_traction_flux_by_component": [
+            0.0,
+            -4.66450768098904,
+            93.29015361978071,
+            0.0
+          ],
+          "difference_by_component": [
+            0.0,
+            0.0014823048050072174,
+            -0.0296460960999525,
+            0.0
+          ],
+          "relative_normal_momentum_difference": -0.0003177837633409899
+        },
+        {
+          "axial_cell_index": 3,
+          "wall_normal_velocity_fraction_of_sound_speed": -0.0003001100288951718,
+          "reflected_rusanov_flux_by_component": [
+            0.0,
+            -4.517266319126842,
+            90.34532638253728,
+            0.0
+          ],
+          "exact_pressure_traction_flux_by_component": [
+            0.0,
+            -4.519165064588198,
+            90.38330129176451,
+            0.0
+          ],
+          "difference_by_component": [
+            0.0,
+            0.001898745461356377,
+            -0.03797490922723057,
+            0.0
+          ],
+          "relative_normal_momentum_difference": -0.00042015404045316155
+        }
+      ]
+    },
+    "axial_profiles": [
+      {
+        "axial_cell_index": 0,
+        "x_center_m": 0.0025,
+        "relative_span_percent": {
+          "total_pressure": 3.3253704355890914,
+          "total_temperature": 0.8067921101513389,
+          "entropy_parameter": 0.21690511650051397
+        },
+        "wall_normal_velocity_fraction_of_sound_speed": -0.0020475887912335907,
+        "annuli": [
+          {
+            "radial_cell_index": 0,
+            "density_kg_m3": 1.812355658346008,
+            "static_pressure_Pa": 347935.2690567124,
+            "static_temperature_K": 668.7901613940825,
+            "axial_velocity_m_s": 700.2241655668242,
+            "radial_velocity_m_s": 3.7297841324175036,
+            "mach": 1.3506776848838444,
+            "total_pressure_Pa": 1033507.3124696845,
+            "total_temperature_K": 912.8089803022456,
+            "entropy_parameter_Pa_m3kg_gamma": 151341.36779097913
+          },
+          {
+            "radial_cell_index": 1,
+            "density_kg_m3": 1.8118743768781984,
+            "static_pressure_Pa": 347846.8106591968,
+            "static_temperature_K": 668.7977325463364,
+            "axial_velocity_m_s": 700.5350337355906,
+            "radial_velocity_m_s": 6.499828690532356,
+            "mach": 1.3513086699931285,
+            "total_pressure_Pa": 1034148.307020847,
+            "total_temperature_K": 913.0473623213595,
+            "entropy_parameter_Pa_m3kg_gamma": 151359.160075763
+          },
+          {
+            "radial_cell_index": 2,
+            "density_kg_m3": 1.8007424269862031,
+            "static_pressure_Pa": 344961.3255896519,
+            "static_temperature_K": 667.3499935937565,
+            "axial_velocity_m_s": 702.0206120445744,
+            "radial_velocity_m_s": 10.567210506036197,
+            "mach": 1.355737584238173,
+            "total_pressure_Pa": 1031888.2181036527,
+            "total_temperature_K": 912.6711075485509,
+            "entropy_parameter_Pa_m3kg_gamma": 151404.28694911595
+          },
+          {
+            "radial_cell_index": 3,
+            "density_kg_m3": 1.7845710914735733,
+            "static_pressure_Pa": 340775.84066980844,
+            "static_temperature_K": 665.2268867395251,
+            "axial_velocity_m_s": 704.0108541484091,
+            "radial_velocity_m_s": 15.172524694023814,
+            "mach": 1.3619109125860456,
+            "total_pressure_Pa": 1028148.4772648149,
+            "total_temperature_K": 911.9996301031315,
+            "entropy_parameter_Pa_m3kg_gamma": 151468.17855274086
+          },
+          {
+            "radial_cell_index": 4,
+            "density_kg_m3": 1.7650438825415506,
+            "static_pressure_Pa": 335728.03140086634,
+            "static_temperature_K": 662.6236710691406,
+            "axial_velocity_m_s": 706.0068848059196,
+            "radial_velocity_m_s": 20.309351787700592,
+            "mach": 1.36870069467653,
+            "total_pressure_Pa": 1022540.0729269561,
+            "total_temperature_K": 910.8877675887027,
+            "entropy_parameter_Pa_m3kg_gamma": 151540.91099324237
+          },
+          {
+            "radial_cell_index": 5,
+            "density_kg_m3": 1.7443341705545528,
+            "static_pressure_Pa": 330373.4687571092,
+            "static_temperature_K": 659.796981541954,
+            "axial_velocity_m_s": 707.582767709264,
+            "radial_velocity_m_s": 25.698196660765927,
+            "mach": 1.3750285793764514,
+            "total_pressure_Pa": 1015155.6580702204,
+            "total_temperature_K": 909.2930864177614,
+            "entropy_parameter_Pa_m3kg_gamma": 151608.5169269617
+          },
+          {
+            "radial_cell_index": 6,
+            "density_kg_m3": 1.7254735299546327,
+            "static_pressure_Pa": 325481.8705611201,
+            "static_temperature_K": 657.1331125473433,
+            "axial_velocity_m_s": 708.4601905984787,
+            "radial_velocity_m_s": 30.707520721086922,
+            "mach": 1.3799068028586732,
+            "total_pressure_Pa": 1006968.6819214845,
+            "total_temperature_K": 907.3881674998951,
+            "entropy_parameter_Pa_m3kg_gamma": 151654.458068819
+          },
+          {
+            "radial_cell_index": 7,
+            "density_kg_m3": 1.7123599265989282,
+            "static_pressure_Pa": 322056.9985612165,
+            "static_temperature_K": 655.1979577431367,
+            "axial_velocity_m_s": 708.6441645977898,
+            "radial_velocity_m_s": 34.380203252285895,
+            "mach": 1.3826296456157614,
+            "total_pressure_Pa": 1000177.427690303,
+            "total_temperature_K": 905.7017240490874,
+            "entropy_parameter_Pa_m3kg_gamma": 151669.99175070642
+          }
+        ]
+      },
+      {
+        "axial_cell_index": 1,
+        "x_center_m": 0.0075,
+        "relative_span_percent": {
+          "total_pressure": 2.7181155736485794,
+          "total_temperature": 0.7207173537202336,
+          "entropy_parameter": 0.08814586004222627
+        },
+        "wall_normal_velocity_fraction_of_sound_speed": -9.881367665970767e-05,
+        "annuli": [
+          {
+            "radial_cell_index": 0,
+            "density_kg_m3": 1.675895547629646,
+            "static_pressure_Pa": 312603.61641863495,
+            "static_temperature_K": 649.8032817815474,
+            "axial_velocity_m_s": 724.557086708045,
+            "radial_velocity_m_s": 6.894071254058899,
+            "mach": 1.4179297784563436,
+            "total_pressure_Pa": 1020295.2151758106,
+            "total_temperature_K": 911.0924117702804,
+            "entropy_parameter_Pa_m3kg_gamma": 151721.89972165704
+          },
+          {
+            "radial_cell_index": 1,
+            "density_kg_m3": 1.6796675003526174,
+            "static_pressure_Pa": 313619.3501041447,
+            "static_temperature_K": 650.4506933195403,
+            "axial_velocity_m_s": 724.4663938803297,
+            "radial_velocity_m_s": 11.710655507507559,
+            "mach": 1.417167527108391,
+            "total_pressure_Pa": 1022506.4761009293,
+            "total_temperature_K": 911.7190185348702,
+            "entropy_parameter_Pa_m3kg_gamma": 151736.54939310843
+          },
+          {
+            "radial_cell_index": 2,
+            "density_kg_m3": 1.669251809082869,
+            "static_pressure_Pa": 310964.3436796446,
+            "static_temperature_K": 648.9684564092996,
+            "axial_velocity_m_s": 725.0711607332736,
+            "radial_velocity_m_s": 18.127278664796854,
+            "mach": 1.4202275294814095,
+            "total_pressure_Pa": 1018253.1500850862,
+            "total_temperature_K": 910.7683328006178,
+            "entropy_parameter_Pa_m3kg_gamma": 151767.92494666943
+          },
+          {
+            "radial_cell_index": 3,
+            "density_kg_m3": 1.6555459999777427,
+            "static_pressure_Pa": 307469.6060056112,
+            "static_temperature_K": 646.9873489724462,
+            "axial_velocity_m_s": 725.801424585902,
+            "radial_velocity_m_s": 24.168866341773796,
+            "mach": 1.4241770451100348,
+            "total_pressure_Pa": 1012462.4476667781,
+            "total_temperature_K": 909.44168210946,
+            "entropy_parameter_Pa_m3kg_gamma": 151804.42744202664
+          },
+          {
+            "radial_cell_index": 4,
+            "density_kg_m3": 1.6419347779051003,
+            "static_pressure_Pa": 303996.02430401364,
+            "static_temperature_K": 644.9808967244256,
+            "axial_velocity_m_s": 726.2857343021504,
+            "radial_velocity_m_s": 29.405305782125776,
+            "mach": 1.4277203668541651,
+            "total_pressure_Pa": 1006070.8173444711,
+            "total_temperature_K": 907.9248312816403,
+            "entropy_parameter_Pa_m3kg_gamma": 151834.212539722
+          },
+          {
+            "radial_cell_index": 5,
+            "density_kg_m3": 1.6313137641915942,
+            "static_pressure_Pa": 301279.63346990314,
+            "static_temperature_K": 643.3793585512144,
+            "axial_velocity_m_s": 726.3964854189337,
+            "radial_velocity_m_s": 33.27663902403333,
+            "mach": 1.4300420536415746,
+            "total_pressure_Pa": 1000374.5274987732,
+            "total_temperature_K": 906.5241251255607,
+            "entropy_parameter_Pa_m3kg_gamma": 151850.8661794361
+          },
+          {
+            "radial_cell_index": 6,
+            "density_kg_m3": 1.6251929522138413,
+            "static_pressure_Pa": 299707.7848081331,
+            "static_temperature_K": 642.4331504592545,
+            "axial_velocity_m_s": 726.269894580976,
+            "radial_velocity_m_s": 35.483055502939955,
+            "mach": 1.4310512345137274,
+            "total_pressure_Pa": 996583.5684882355,
+            "total_temperature_K": 905.5619013229854,
+            "entropy_parameter_Pa_m3kg_gamma": 151855.70812601512
+          },
+          {
+            "radial_cell_index": 7,
+            "density_kg_m3": 1.6230337693848043,
+            "static_pressure_Pa": 299150.1413499763,
+            "static_temperature_K": 642.090886784974,
+            "axial_velocity_m_s": 726.1644940457851,
+            "radial_velocity_m_s": 36.257966830336294,
+            "mach": 1.4313006110893731,
+            "total_pressure_Pa": 995081.953357484,
+            "total_temperature_K": 905.1711181149615,
+            "entropy_parameter_Pa_m3kg_gamma": 151855.53772602245
+          }
+        ]
+      },
+      {
+        "axial_cell_index": 2,
+        "x_center_m": 0.0125,
+        "relative_span_percent": {
+          "total_pressure": 1.9067230452084074,
+          "total_temperature": 0.5403500784686648,
+          "entropy_parameter": 0.013445576306425466
+        },
+        "wall_normal_velocity_fraction_of_sound_speed": -0.00022698840238630891,
+        "annuli": [
+          {
+            "radial_cell_index": 0,
+            "density_kg_m3": 1.5601864021254006,
+            "static_pressure_Pa": 283274.8850381689,
+            "static_temperature_K": 632.5085974933285,
+            "axial_velocity_m_s": 743.0800172028138,
+            "radial_velocity_m_s": 8.688991773746324,
+            "mach": 1.4739591982455327,
+            "total_pressure_Pa": 1001548.1059967792,
+            "total_temperature_K": 907.3406315387024,
+            "entropy_parameter_Pa_m3kg_gamma": 151971.09339139579
+          },
+          {
+            "radial_cell_index": 1,
+            "density_kg_m3": 1.569171585014827,
+            "static_pressure_Pa": 285573.93875443964,
+            "static_temperature_K": 633.9908440746406,
+            "axial_velocity_m_s": 742.537476422961,
+            "radial_velocity_m_s": 14.57310832890373,
+            "mach": 1.4713429651280183,
+            "total_pressure_Pa": 1005885.2533778952,
+            "total_temperature_K": 908.4898751802367,
+            "entropy_parameter_Pa_m3kg_gamma": 151977.73309180533
+          },
+          {
+            "radial_cell_index": 2,
+            "density_kg_m3": 1.5637556820594605,
+            "static_pressure_Pa": 284207.93184139184,
+            "static_temperature_K": 633.1434861558063,
+            "axial_velocity_m_s": 742.1770880633056,
+            "radial_velocity_m_s": 21.799821070475673,
+            "mach": 1.471963848723022,
+            "total_pressure_Pa": 1001967.6739312517,
+            "total_temperature_K": 907.5070444114926,
+            "entropy_parameter_Pa_m3kg_gamma": 151984.65194060394
+          },
+          {
+            "radial_cell_index": 3,
+            "density_kg_m3": 1.5569562756239512,
+            "static_pressure_Pa": 282489.8015666302,
+            "static_temperature_K": 632.0642206222644,
+            "axial_velocity_m_s": 741.7717421823671,
+            "radial_velocity_m_s": 27.67880864033173,
+            "mach": 1.4728049227571276,
+            "total_pressure_Pa": 997115.6069577743,
+            "total_temperature_K": 906.2731901494715,
+            "entropy_parameter_Pa_m3kg_gamma": 151990.27146473055
+          },
+          {
+            "radial_cell_index": 4,
+            "density_kg_m3": 1.5512825491804498,
+            "static_pressure_Pa": 281051.9822257234,
+            "static_temperature_K": 631.1471061213956,
+            "axial_velocity_m_s": 741.2681592304508,
+            "radial_velocity_m_s": 32.009834869808195,
+            "mach": 1.4732213331801207,
+            "total_pressure_Pa": 992634.743855209,
+            "total_temperature_K": 905.1130557733788,
+            "entropy_parameter_Pa_m3kg_gamma": 151991.52862142367
+          },
+          {
+            "radial_cell_index": 5,
+            "density_kg_m3": 1.5478049662691877,
+            "static_pressure_Pa": 280166.56424113136,
+            "static_temperature_K": 630.5723422684193,
+            "axial_velocity_m_s": 740.7823284959801,
+            "radial_velocity_m_s": 34.766235437901905,
+            "mach": 1.473174939625353,
+            "total_pressure_Pa": 989441.555053509,
+            "total_temperature_K": 904.2715615345775,
+            "entropy_parameter_Pa_m3kg_gamma": 151989.49575231646
+          },
+          {
+            "radial_cell_index": 6,
+            "density_kg_m3": 1.5461054254047681,
+            "static_pressure_Pa": 279731.66692786437,
+            "static_temperature_K": 630.2855909765213,
+            "axial_velocity_m_s": 740.4704819103213,
+            "radial_velocity_m_s": 36.26461220110512,
+            "mach": 1.4730337080928406,
+            "total_pressure_Pa": 987705.0254310761,
+            "total_temperature_K": 903.8078941058288,
+            "entropy_parameter_Pa_m3kg_gamma": 151987.1556509954
+          },
+          {
+            "radial_cell_index": 7,
+            "density_kg_m3": 1.5451335901255336,
+            "static_pressure_Pa": 279484.02993675985,
+            "static_temperature_K": 630.123697211125,
+            "axial_velocity_m_s": 740.3702016275764,
+            "radial_velocity_m_s": 36.90414186237675,
+            "mach": 1.4730866085185272,
+            "total_pressure_Pa": 986905.7233958989,
+            "total_temperature_K": 903.59538508956,
+            "entropy_parameter_Pa_m3kg_gamma": 151986.33738679337
+          }
+        ]
+      },
+      {
+        "axial_cell_index": 3,
+        "x_center_m": 0.0175,
+        "relative_span_percent": {
+          "total_pressure": 1.0983565288584214,
+          "total_temperature": 0.32901390388645246,
+          "entropy_parameter": 0.021539965870151685
+        },
+        "wall_normal_velocity_fraction_of_sound_speed": -0.0003001100288951718,
+        "annuli": [
+          {
+            "radial_cell_index": 0,
+            "density_kg_m3": 1.4785930713531645,
+            "static_pressure_Pa": 262943.78914128075,
+            "static_temperature_K": 619.511110955531,
+            "axial_velocity_m_s": 750.3416816989215,
+            "radial_velocity_m_s": 9.134371769551048,
+            "mach": 1.5039039759846489,
+            "total_pressure_Pa": 970750.5599521293,
+            "total_temperature_K": 899.7441331824542,
+            "entropy_parameter_Pa_m3kg_gamma": 152080.93836730925
+          },
+          {
+            "radial_cell_index": 1,
+            "density_kg_m3": 1.49123328778254,
+            "static_pressure_Pa": 266102.01842316345,
+            "static_temperature_K": 621.6378200436654,
+            "axial_velocity_m_s": 749.6950301665439,
+            "radial_velocity_m_s": 15.330774078821122,
+            "mach": 1.5002378256365294,
+            "total_pressure_Pa": 977205.1975205467,
+            "total_temperature_K": 901.4635509415559,
+            "entropy_parameter_Pa_m3kg_gamma": 152084.28604865508
+          },
+          {
+            "radial_cell_index": 2,
+            "density_kg_m3": 1.4905453064912193,
+            "static_pressure_Pa": 265919.03276410006,
+            "static_temperature_K": 621.497077396728,
+            "axial_velocity_m_s": 748.9554161901722,
+            "radial_velocity_m_s": 22.58431409748517,
+            "mach": 1.499295326582342,
+            "total_pressure_Pa": 975201.241582643,
+            "total_temperature_K": 900.908052466192,
+            "entropy_parameter_Pa_m3kg_gamma": 152077.92160382282
+          },
+          {
+            "radial_cell_index": 3,
+            "density_kg_m3": 1.4890448091289885,
+            "static_pressure_Pa": 265530.32128119527,
+            "static_temperature_K": 621.213955577872,
+            "axial_velocity_m_s": 748.1639813775589,
+            "radial_velocity_m_s": 28.0948157583834,
+            "mach": 1.498427004754667,
+            "total_pressure_Pa": 972552.2568699601,
+            "total_temperature_K": 900.1742430445219,
+            "entropy_parameter_Pa_m3kg_gamma": 152069.8953904777
+          },
+          {
+            "radial_cell_index": 4,
+            "density_kg_m3": 1.487848861804926,
+            "static_pressure_Pa": 265217.77891477686,
+            "static_temperature_K": 620.981505969528,
+            "axial_velocity_m_s": 747.4221248516836,
+            "radial_velocity_m_s": 32.03641321155234,
+            "mach": 1.4975405803026116,
+            "total_pressure_Pa": 970161.8705254074,
+            "total_temperature_K": 899.507582399105,
+            "entropy_parameter_Pa_m3kg_gamma": 152061.8569793886
+          },
+          {
+            "radial_cell_index": 5,
+            "density_kg_m3": 1.4870602840328984,
+            "static_pressure_Pa": 265010.25392915035,
+            "static_temperature_K": 620.8246510236737,
+            "axial_velocity_m_s": 746.8687254872247,
+            "radial_velocity_m_s": 34.67879219006754,
+            "mach": 1.4968588862680179,
+            "total_pressure_Pa": 968446.8260980202,
+            "total_temperature_K": 899.0269205675755,
+            "entropy_parameter_Pa_m3kg_gamma": 152055.68903839082
+          },
+          {
+            "radial_cell_index": 6,
+            "density_kg_m3": 1.4862731985890358,
+            "static_pressure_Pa": 264808.2082574814,
+            "static_temperature_K": 620.6798493141293,
+            "axial_velocity_m_s": 746.5693285746368,
+            "radial_velocity_m_s": 36.348360668316076,
+            "mach": 1.4965934963209213,
+            "total_pressure_Pa": 967336.9093491979,
+            "total_temperature_K": 898.7186130983342,
+            "entropy_parameter_Pa_m3kg_gamma": 152052.42044533865
+          },
+          {
+            "radial_cell_index": 7,
+            "density_kg_m3": 1.4852472620456194,
+            "static_pressure_Pa": 264550.78939859144,
+            "static_temperature_K": 620.5048079148507,
+            "axial_velocity_m_s": 746.4743938573262,
+            "radial_velocity_m_s": 37.17366766542808,
+            "mach": 1.4966959779433542,
+            "total_pressure_Pa": 966539.8882439692,
+            "total_temperature_K": 898.5032292893807,
+            "entropy_parameter_Pa_m3kg_gamma": 152051.53090809856
+          }
+        ]
+      }
+    ],
+    "axial_residual_profile": [
+      {
+        "axial_cell_index": 0,
+        "x_center_m": 0.0025,
+        "maximum_normalized_cell_residual": 2.3821830682339972e-08,
+        "maximum_normalized_cell_residual_by_component": {
+          "mass": 2.3821830682339972e-08,
+          "axial_momentum": 4.5226415302045316e-09,
+          "radial_momentum": 2.9890644668325184e-10,
+          "energy": 8.832485991529393e-09
+        },
+        "maximum_absolute_cell_residual_by_component": {
+          "mass": 0.197192022915329,
+          "axial_momentum": 39.32841970657472,
+          "radial_momentum": 0.9493782622079274,
+          "energy": 99162.21884326004
+        },
+        "integrated_cell_residual_by_component": {
+          "mass": 6.726768587110707e-08,
+          "axial_momentum": 1.5006842307485613e-05,
+          "radial_momentum": -7.350498654190574e-07,
+          "energy": 0.03578803282653098
+        },
+        "relative_integrated_mass_and_energy_defect": {
+          "mass": 1.5894254582688088e-07,
+          "energy": 9.3518127058851e-08
+        }
+      },
+      {
+        "axial_cell_index": 1,
+        "x_center_m": 0.0075,
+        "maximum_normalized_cell_residual": 3.568453203274079e-08,
+        "maximum_normalized_cell_residual_by_component": {
+          "mass": 3.568453203274079e-08,
+          "axial_momentum": 8.240099434545742e-09,
+          "radial_momentum": 5.609340835634045e-10,
+          "energy": 1.2964704267048492e-08
+        },
+        "maximum_absolute_cell_residual_by_component": {
+          "mass": 0.2554345756334743,
+          "axial_momentum": 47.23407403611867,
+          "radial_momentum": 1.1300701345865918,
+          "energy": 119092.5438671217
+        },
+        "integrated_cell_residual_by_component": {
+          "mass": 9.380840868680805e-08,
+          "axial_momentum": 2.2852639134818276e-05,
+          "radial_momentum": -1.3833939997986988e-06,
+          "energy": 0.048566337516575686
+        },
+        "relative_integrated_mass_and_energy_defect": {
+          "mass": 2.2165393537127745e-07,
+          "energy": 1.2690926446482804e-07
+        }
+      },
+      {
+        "axial_cell_index": 2,
+        "x_center_m": 0.0125,
+        "maximum_normalized_cell_residual": 4.9090792698706446e-08,
+        "maximum_normalized_cell_residual_by_component": {
+          "mass": 4.9090792698706446e-08,
+          "axial_momentum": 1.286997192817822e-08,
+          "radial_momentum": 7.752579095227115e-10,
+          "energy": 1.7675396536127563e-08
+        },
+        "maximum_absolute_cell_residual_by_component": {
+          "mass": 0.3067546965155402,
+          "axial_momentum": 55.099757559634014,
+          "radial_momentum": 1.396159203010635,
+          "energy": 135389.13586640524
+        },
+        "integrated_cell_residual_by_component": {
+          "mass": 1.206797948013344e-07,
+          "axial_momentum": 3.1144330971955014e-05,
+          "radial_momentum": -1.8397081593679587e-06,
+          "energy": 0.06119893226598094
+        },
+        "relative_integrated_mass_and_energy_defect": {
+          "mass": 2.8514662823904867e-07,
+          "energy": 1.5991964552109155e-07
+        }
+      },
+      {
+        "axial_cell_index": 3,
+        "x_center_m": 0.0175,
+        "maximum_normalized_cell_residual": 6.099391703748923e-08,
+        "maximum_normalized_cell_residual_by_component": {
+          "mass": 6.099391703748923e-08,
+          "axial_momentum": 1.742780323320829e-08,
+          "radial_momentum": 8.900496527695569e-10,
+          "energy": 2.2214795287424496e-08
+        },
+        "maximum_absolute_cell_residual_by_component": {
+          "mass": 0.33587797168082273,
+          "axial_momentum": 55.883924224084105,
+          "radial_momentum": 1.3966603775198385,
+          "energy": 140296.78300849636
+        },
+        "integrated_cell_residual_by_component": {
+          "mass": 1.409867151480192e-07,
+          "axial_momentum": 3.6866195619822406e-05,
+          "radial_momentum": -1.9934928159326404e-06,
+          "energy": 0.07001308219875568
+        },
+        "relative_integrated_mass_and_energy_defect": {
+          "mass": 3.331285615552966e-07,
+          "energy": 1.8295200377683561e-07
+        }
+      }
+    ],
+    "face_flux_budget": [
+      {
+        "axial_cell_index": 0,
+        "axial_in_flux_by_component": [
+          0.42322013606334563,
+          398.3150839962137,
+          0.0,
+          382685.5172581627
+        ],
+        "axial_out_flux_by_component": [
+          0.42322020333103144,
+          403.4225111276936,
+          6.712110508602579,
+          382685.55304619553
+        ],
+        "axial_in_rusanov_dissipative_flux_by_component": [
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "axial_out_rusanov_dissipative_flux_by_component": [
+          0.018839341367682897,
+          7.882157725212839,
+          -1.4943066476947093,
+          12944.033306042764
+        ],
+        "net_radial_flux_by_component": [
+          -5.421010862427522e-20,
+          -5.10741212463767,
+          102.14824249275333,
+          4.547473508864641e-13
+        ],
+        "geometric_source_by_component": [
+          0.0,
+          0.0,
+          108.86035373640581,
+          0.0
+        ],
+        "reconstructed_integrated_residual_by_component": [
+          6.726768581039174e-08,
+          1.5006842267517584e-05,
+          -7.350499089397999e-07,
+          0.03578803280879583
+        ],
+        "integrated_cell_residual_by_component": [
+          6.726768587110707e-08,
+          1.5006842307485613e-05,
+          -7.350498654190574e-07,
+          0.03578803282653098
+        ],
+        "flux_reconstruction_error_by_component": [
+          -6.071532165918825e-17,
+          -3.9968028886505635e-14,
+          -4.3520742565306136e-14,
+          -1.77351466845721e-11
+        ],
+        "flux_reconstruction_error_fraction_by_component": [
+          7.17301844364243e-17,
+          4.953619161975388e-17,
+          1.9989252844804337e-16,
+          2.3171958508334426e-17
+        ],
+        "interior_axial_rusanov_dissipation_l1_by_component": [
+          0.018839341367682897,
+          7.88215772521284,
+          1.4945280950490722,
+          12944.033306042764
+        ],
+        "interior_radial_rusanov_dissipation_l1_by_component": [
+          0.004878113413632917,
+          2.807129240116599,
+          2.317415524556762,
+          3873.4583288071017
+        ],
+        "inlet_face_is_exact_throat_flux": true,
+        "outlet_face_is_physical_outflow": false
+      },
+      {
+        "axial_cell_index": 1,
+        "axial_in_flux_by_component": [
+          0.42322020333103144,
+          403.4225111276936,
+          6.712110508602579,
+          382685.55304619553
+        ],
+        "axial_out_flux_by_component": [
+          0.4232202971394402,
+          408.2971129525574,
+          9.989964845383664,
+          382685.6016125331
+        ],
+        "axial_in_rusanov_dissipative_flux_by_component": [
+          0.018839341367682897,
+          7.882157725212839,
+          -1.4943066476947093,
+          12944.033306042764
+        ],
+        "axial_out_rusanov_dissipative_flux_by_component": [
+          0.015611465671117316,
+          7.29844018144302,
+          -0.29144304795726256,
+          11029.206824898125
+        ],
+        "net_radial_flux_by_component": [
+          8.131516293641283e-20,
+          -4.874578972224628,
+          97.49157944449244,
+          -2.842170943040401e-14
+        ],
+        "geometric_source_by_component": [
+          0.0,
+          0.0,
+          100.76943516466757,
+          0.0
+        ],
+        "reconstructed_integrated_residual_by_component": [
+          9.38084087632443e-08,
+          2.285263918810898e-05,
+          -1.3833940357699248e-06,
+          0.04856633755841244
+        ],
+        "integrated_cell_residual_by_component": [
+          9.380840868680805e-08,
+          2.2852639134818276e-05,
+          -1.3833939997986988e-06,
+          0.048566337516575686
+        ],
+        "flux_reconstruction_error_by_component": [
+          7.643625316022806e-17,
+          5.3290705182007514e-14,
+          -3.597122599785507e-14,
+          4.18367562815547e-11
+        ],
+        "flux_reconstruction_error_fraction_by_component": [
+          9.030316143632422e-17,
+          6.525971526959636e-17,
+          1.673367553658726e-16,
+          5.4662049943872384e-17
+        ],
+        "interior_axial_rusanov_dissipation_l1_by_component": [
+          0.03445080703880021,
+          15.180597906655862,
+          1.8722449399223786,
+          23973.240130940892
+        ],
+        "interior_radial_rusanov_dissipation_l1_by_component": [
+          0.0025694140330231843,
+          1.7635388643301424,
+          1.7672172135008677,
+          2205.219119217937
+        ],
+        "inlet_face_is_exact_throat_flux": false,
+        "outlet_face_is_physical_outflow": false
+      },
+      {
+        "axial_cell_index": 2,
+        "axial_in_flux_by_component": [
+          0.4232202971394402,
+          408.2971129525574,
+          9.989964845383664,
+          382685.6016125331
+        ],
+        "axial_out_flux_by_component": [
+          0.42322041781923486,
+          412.9601694730725,
+          11.22010916677442,
+          382685.6628114653
+        ],
+        "axial_in_rusanov_dissipative_flux_by_component": [
+          0.015611465671117316,
+          7.29844018144302,
+          -0.29144304795726256,
+          11029.206824898125
+        ],
+        "axial_out_rusanov_dissipative_flux_by_component": [
+          0.01158856360831983,
+          6.953638703447762,
+          0.20826151020644249,
+          9199.628897250279
+        ],
+        "net_radial_flux_by_component": [
+          1.6263032587282567e-19,
+          -4.6630253761840335,
+          93.26050752368076,
+          -1.8474111129762605e-13
+        ],
+        "geometric_source_by_component": [
+          0.0,
+          0.0,
+          94.49065368477964,
+          0.0
+        ],
+        "reconstructed_integrated_residual_by_component": [
+          1.2067979465751498e-07,
+          3.1144331022581184e-05,
+          -1.83970813338874e-06,
+          0.061198932234944436
+        ],
+        "integrated_cell_residual_by_component": [
+          1.206797948013344e-07,
+          3.1144330971955014e-05,
+          -1.8397081593679587e-06,
+          0.06119893226598094
+        ],
+        "flux_reconstruction_error_by_component": [
+          -1.4381941818020216e-16,
+          5.062616992290714e-14,
+          2.5979218776228663e-14,
+          -3.1036506698001176e-11
+        ],
+        "flux_reconstruction_error_fraction_by_component": [
+          1.6991079899461562e-16,
+          6.129667650096731e-17,
+          1.2432554176280663e-16,
+          4.0550917104731606e-17
+        ],
+        "interior_axial_rusanov_dissipation_l1_by_component": [
+          0.027200029279437144,
+          14.252078884890784,
+          0.5859783550797487,
+          20228.8357221484
+        ],
+        "interior_radial_rusanov_dissipation_l1_by_component": [
+          0.001171515539822426,
+          1.0131172955924435,
+          1.5354936232189156,
+          1135.6123758070332
+        ],
+        "inlet_face_is_exact_throat_flux": false,
+        "outlet_face_is_physical_outflow": false
+      },
+      {
+        "axial_cell_index": 3,
+        "axial_in_flux_by_component": [
+          0.42322041781923486,
+          412.9601694730725,
+          11.22010916677442,
+          382685.6628114653
+        ],
+        "axial_out_flux_by_component": [
+          0.4232205588059501,
+          417.47747265839484,
+          11.4057698910736,
+          382685.73282454757
+        ],
+        "axial_in_rusanov_dissipative_flux_by_component": [
+          0.01158856360831983,
+          6.953638703447762,
+          0.20826151020644249,
+          9199.628897250279
+        ],
+        "axial_out_rusanov_dissipative_flux_by_component": [
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "net_radial_flux_by_component": [
+          -2.981555974335137e-19,
+          -4.517266319126841,
+          90.34532638253725,
+          -2.5579538487363607e-13
+        ],
+        "geometric_source_by_component": [
+          0.0,
+          0.0,
+          90.53098910032931,
+          0.0
+        ],
+        "reconstructed_integrated_residual_by_component": [
+          1.4098671524657319e-07,
+          3.68661955212346e-05,
+          -1.993492872998104e-06,
+          0.07001308223672709
+        ],
+        "integrated_cell_residual_by_component": [
+          1.409867151480192e-07,
+          3.6866195619822406e-05,
+          -1.9934928159326404e-06,
+          0.07001308219875568
+        ],
+        "flux_reconstruction_error_by_component": [
+          9.855397747893235e-17,
+          -9.85878045867139e-14,
+          -5.706546346573305e-14,
+          3.7971403799019754e-11
+        ],
+        "flux_reconstruction_error_fraction_by_component": [
+          1.1643337243888338e-16,
+          1.1807560335163598e-16,
+          2.804169438787845e-16,
+          4.9611736230965423e-17
+        ],
+        "interior_axial_rusanov_dissipation_l1_by_component": [
+          0.011588563608319832,
+          6.953638703447762,
+          0.20826151020644249,
+          9199.62889725028
+        ],
+        "interior_radial_rusanov_dissipation_l1_by_component": [
+          0.000484590931086748,
+          0.5606143686616791,
+          1.4920911058973587,
+          556.5582823093621
+        ],
+        "inlet_face_is_exact_throat_flux": false,
+        "outlet_face_is_physical_outflow": true
+      }
+    ],
+    "exit_source_audit": {
+      "model": "axisymmetric-characteristic-source-profile-audit-v1",
+      "status": "radially-nonuniform-stagnation-or-entropy-state",
+      "source_solver_id": "axisymmetric-nozzle-euler-cell-average-exit-v1",
+      "source_profile_fingerprint": "a2b6117ec598b0dcf3931d9494e872ed901773102daa44ad85effd0e10ae451c",
+      "source_flux_replay_verified": true,
+      "uniform_thermodynamics_admitted": false,
+      "characteristic_source_admitted": false,
+      "uniformity_tolerance": 2e-12,
+      "relative_span_total_pressure": 0.010983565288584815,
+      "relative_span_total_temperature": 0.0032901390388646507,
+      "relative_span_entropy_parameter": 0.00021539965870151682,
+      "relative_span_gamma": 0.0,
+      "relative_span_gas_constant": 0.0,
+      "cells": [
+        {
+          "cell_index": 0,
+          "radial_bounds_m": [
+            0.0,
+            0.0025781249999999997
+          ],
+          "area_centroid_radius_m": 0.00171875,
+          "conservative_state": [
+            1.4785930713531645,
+            1109.450011707507,
+            13.506018809622125,
+            1073654.4511244183
+          ],
+          "gamma": 1.4,
+          "gas_constant_J_kgK": 287.05502277438535,
+          "density_kg_m3": 1.4785930713531645,
+          "static_pressure_Pa": 262943.78914128075,
+          "static_temperature_K": 619.511110955531,
+          "mach": 1.5039039759846489,
+          "flow_angle_rad": 0.012173015046098029,
+          "total_pressure_Pa": 970750.5599521293,
+          "total_temperature_K": 899.7441331824542,
+          "entropy_parameter_Pa_m3kg_gamma": 152080.93836730925
+        },
+        {
+          "cell_index": 1,
+          "radial_bounds_m": [
+            0.0025781249999999997,
+            0.0048125
+          ],
+          "area_centroid_radius_m": 0.003807897286821704,
+          "conservative_state": [
+            1.49123328778254,
+            1117.970184669486,
+            22.861760633811762,
+            1084498.6359621128
+          ],
+          "gamma": 1.4,
+          "gas_constant_J_kgK": 287.05502277438535,
+          "density_kg_m3": 1.49123328778254,
+          "static_pressure_Pa": 266102.01842316345,
+          "static_temperature_K": 621.6378200436654,
+          "mach": 1.5002378256365294,
+          "flow_angle_rad": 0.020446497591377823,
+          "total_pressure_Pa": 977205.1975205467,
+          "total_temperature_K": 901.4635509415559,
+          "entropy_parameter_Pa_m3kg_gamma": 152084.28604865508
+        },
+        {
+          "cell_index": 2,
+          "radial_bounds_m": [
+            0.0048125,
+            0.006703125
+          ],
+          "area_centroid_radius_m": 0.0058095460199004976,
+          "conservative_state": [
+            1.4905453064912193,
+            1116.351980373439,
+            33.66294337833,
+            1083226.6401912572
+          ],
+          "gamma": 1.4,
+          "gas_constant_J_kgK": 287.05502277438535,
+          "density_kg_m3": 1.4905453064912193,
+          "static_pressure_Pa": 265919.03276410006,
+          "static_temperature_K": 621.497077396728,
+          "mach": 1.499295326582342,
+          "flow_angle_rad": 0.030145282509079874,
+          "total_pressure_Pa": 975201.241582643,
+          "total_temperature_K": 900.908052466192,
+          "entropy_parameter_Pa_m3kg_gamma": 152077.92160382282
+        },
+        {
+          "cell_index": 3,
+          "radial_bounds_m": [
+            0.006703125,
+            0.00825
+          ],
+          "area_centroid_radius_m": 0.007503232758620689,
+          "conservative_state": [
+            1.4890448091289885,
+            1114.0496928475313,
+            41.83443956845611,
+            1081159.3954656317
+          ],
+          "gamma": 1.4,
+          "gas_constant_J_kgK": 287.05502277438535,
+          "density_kg_m3": 1.4890448091289885,
+          "static_pressure_Pa": 265530.32128119527,
+          "static_temperature_K": 621.213955577872,
+          "mach": 1.498427004754667,
+          "flow_angle_rad": 0.03753404581021878,
+          "total_pressure_Pa": 972552.2568699601,
+          "total_temperature_K": 900.1742430445219,
+          "entropy_parameter_Pa_m3kg_gamma": 152069.8953904777
+        },
+        {
+          "cell_index": 4,
+          "radial_bounds_m": [
+            0.00825,
+            0.009453125
+          ],
+          "area_centroid_radius_m": 0.00886519012944984,
+          "conservative_state": [
+            1.487848861804926,
+            1112.0511577483967,
+            47.66534093312045,
+            1079393.7801999846
+          ],
+          "gamma": 1.4,
+          "gas_constant_J_kgK": 287.05502277438535,
+          "density_kg_m3": 1.487848861804926,
+          "static_pressure_Pa": 265217.77891477686,
+          "static_temperature_K": 620.981505969528,
+          "mach": 1.4975405803026116,
+          "flow_angle_rad": 0.04283632323834914,
+          "total_pressure_Pa": 970161.8705254074,
+          "total_temperature_K": 899.507582399105,
+          "entropy_parameter_Pa_m3kg_gamma": 152061.8569793886
+        },
+        {
+          "cell_index": 5,
+          "radial_bounds_m": [
+            0.009453125,
+            0.010312499999999999
+          ],
+          "area_centroid_radius_m": 0.009889039855072468,
+          "conservative_state": [
+            1.4870602840328984,
+            1110.6388190583211,
+            51.56945456407969,
+            1078170.5176553298
+          ],
+          "gamma": 1.4,
+          "gas_constant_J_kgK": 287.05502277438535,
+          "density_kg_m3": 1.4870602840328984,
+          "static_pressure_Pa": 265010.25392915035,
+          "static_temperature_K": 620.8246510236737,
+          "mach": 1.4968588862680179,
+          "flow_angle_rad": 0.046398920241877514,
+          "total_pressure_Pa": 968446.8260980202,
+          "total_temperature_K": 899.0269205675755,
+          "entropy_parameter_Pa_m3kg_gamma": 152055.68903839082
+        },
+        {
+          "cell_index": 6,
+          "radial_bounds_m": [
+            0.010312499999999999,
+            0.010828125
+          ],
+          "area_centroid_radius_m": 0.010572408536585363,
+          "conservative_state": [
+            1.4862731985890358,
+            1109.6059839490943,
+            54.02359427396603,
+            1077201.2523979752
+          ],
+          "gamma": 1.4,
+          "gas_constant_J_kgK": 287.05502277438535,
+          "density_kg_m3": 1.4862731985890358,
+          "static_pressure_Pa": 264808.2082574814,
+          "static_temperature_K": 620.6798493141293,
+          "mach": 1.4965934963209213,
+          "flow_angle_rad": 0.048648771781478084,
+          "total_pressure_Pa": 967336.9093491979,
+          "total_temperature_K": 898.7186130983342,
+          "entropy_parameter_Pa_m3kg_gamma": 152052.42044533865
+        },
+        {
+          "cell_index": 7,
+          "radial_bounds_m": [
+            0.010828125,
+            0.011
+          ],
+          "area_centroid_radius_m": 0.01091428805774277,
+          "conservative_state": [
+            1.4852472620456194,
+            1108.699049663757,
+            55.21208812027082,
+            1076210.9169379007
+          ],
+          "gamma": 1.4,
+          "gas_constant_J_kgK": 287.05502277438535,
+          "density_kg_m3": 1.4852472620456194,
+          "static_pressure_Pa": 264550.78939859144,
+          "static_temperature_K": 620.5048079148507,
+          "mach": 1.496695977943354,
+          "flow_angle_rad": 0.04975788069729555,
+          "total_pressure_Pa": 966539.8882439686,
+          "total_temperature_K": 898.5032292893806,
+          "entropy_parameter_Pa_m3kg_gamma": 152051.53090809856
+        }
+      ],
+      "irrotational_flow_verified": false,
+      "global_coupling_verified": false,
+      "production_claim_allowed": false
+    },
+    "global_coupling_verified": false,
+    "production_claim_allowed": false
+  },
+  "interpretation": "compares seed and locally converged cell-centered thermodynamics; does not identify physical versus numerical entropy production or establish nozzle, plume, or product acceptance"
+}

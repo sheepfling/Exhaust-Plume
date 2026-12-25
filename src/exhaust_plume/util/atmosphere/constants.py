@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 
-""" References:
+"""Dry-air reference constants used by the atmosphere helpers.
+
+References:
 - Adiabatic Index: https://en.wikipedia.org/wiki/Heat_capacity_ratio
 -- Archive: https://web.archive.org/web/20220918081956/https://en.wikipedia.org/wiki/Heat_capacity_ratio
 -- Archive:

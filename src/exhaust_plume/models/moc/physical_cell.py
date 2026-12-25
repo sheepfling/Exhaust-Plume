@@ -607,23 +607,27 @@ class MocPhysicalPostShockFieldResult:
   post_shock_boundary_total_pressure_Pa: tuple[float, ...] = ()
   zero_strength_shock_start_allowed: bool = False
   zero_strength_shock_endpoints_allowed: bool = False
+  # Sampling caches depend on access order and never identify the retained field.
   _default_cell_samples_cache: Any = field(
     init=False,
     default=None,
     repr=False,
     compare=False,
+    metadata={'canonical': False},
   )
   _cell_samples_tolerance_cache: dict[float, Any] = field(
     init=False,
     default_factory=dict,
     repr=False,
     compare=False,
+    metadata={'canonical': False},
   )
   _state_sampling_available_cache: bool | None = field(
     init=False,
     default=None,
     repr=False,
     compare=False,
+    metadata={'canonical': False},
   )
 
   def __post_init__(self) -> None:

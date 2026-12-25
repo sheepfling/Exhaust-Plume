@@ -1,0 +1,344 @@
+{
+  "case_id": "planar-forward-intersections-parabola-and-polygon-validity-v1",
+  "claim_ceiling": "Deterministic planar-geometry kernel examples exercised against repository implementations and unit-test cases. Intersection residuals are diagnostics rather than additional acceptance gates; the condition and polygon tolerances follow implementation policies and are not unit-coherent geometric error bounds. No flow-field, mesh-manifold, or physical-validation claim is implied.",
+  "parabola": {
+    "coefficients": [
+      1.0,
+      0.0,
+      0.0
+    ],
+    "equation": "y=a*x^2+b*x+c",
+    "parameter_tolerance_m": 1e-10,
+    "results": [
+      {
+        "case_id": "two-forward-roots-smallest-selected",
+        "direction_input": [
+          1.0,
+          0.0
+        ],
+        "direction_unit": [
+          1.0,
+          0.0
+        ],
+        "message": "",
+        "normalized_residual_1": 0.0,
+        "origin_input_m": [
+          -3.0,
+          4.0
+        ],
+        "returned_point_m": [
+          -2.0,
+          4.0
+        ],
+        "root_points_m": [
+          [
+            -2.0,
+            4.0
+          ],
+          [
+            2.0,
+            4.0
+          ]
+        ],
+        "roots_m": [
+          1.0,
+          5.0
+        ],
+        "selected_parameter_m": 1.0,
+        "status": "success"
+      },
+      {
+        "case_id": "all-parabola-roots-behind-ray",
+        "direction_input": [
+          1.0,
+          0.0
+        ],
+        "direction_unit": [
+          1.0,
+          0.0
+        ],
+        "message": "All parabola intersections are behind the ray",
+        "normalized_residual_1": null,
+        "origin_input_m": [
+          3.0,
+          4.0
+        ],
+        "returned_point_m": null,
+        "root_points_m": [
+          [
+            -2.0,
+            4.0
+          ],
+          [
+            2.0,
+            4.0
+          ]
+        ],
+        "roots_m": [
+          -5.0,
+          -1.0
+        ],
+        "selected_parameter_m": null,
+        "status": "no_forward_root"
+      }
+    ],
+    "smallest_forward_root_selected": true
+  },
+  "polygons": {
+    "results": [
+      {
+        "case_id": "valid-counterclockwise-square",
+        "message": "",
+        "signed_area_m2": 1.0,
+        "status": "valid",
+        "tolerance_numeric": 1e-12,
+        "vertices_m": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            0.0
+          ],
+          [
+            1.0,
+            1.0
+          ],
+          [
+            0.0,
+            1.0
+          ]
+        ],
+        "winding": "counterclockwise"
+      },
+      {
+        "case_id": "valid-clockwise-square",
+        "message": "",
+        "signed_area_m2": -1.0,
+        "status": "valid",
+        "tolerance_numeric": 1e-12,
+        "vertices_m": [
+          [
+            0.0,
+            1.0
+          ],
+          [
+            1.0,
+            1.0
+          ],
+          [
+            1.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0
+          ]
+        ],
+        "winding": "clockwise"
+      },
+      {
+        "case_id": "self-intersecting-bowtie",
+        "message": "Polygon edges self-intersect",
+        "signed_area_m2": 0.0,
+        "status": "self_intersection",
+        "tolerance_numeric": 1e-12,
+        "vertices_m": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            1.0
+          ],
+          [
+            0.0,
+            1.0
+          ],
+          [
+            1.0,
+            0.0
+          ]
+        ],
+        "winding": "zero"
+      },
+      {
+        "case_id": "duplicate-adjacent-vertex",
+        "message": "Polygon contains a duplicate adjacent vertex",
+        "signed_area_m2": 0.0,
+        "status": "duplicate_vertex",
+        "tolerance_numeric": 1e-12,
+        "vertices_m": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            0.0
+          ],
+          [
+            1.0,
+            0.0
+          ],
+          [
+            0.0,
+            1.0
+          ]
+        ],
+        "winding": "zero"
+      },
+      {
+        "case_id": "zero-area-collinear",
+        "message": "Polygon has zero signed area",
+        "signed_area_m2": 0.0,
+        "status": "zero_area",
+        "tolerance_numeric": 1e-12,
+        "vertices_m": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.0,
+            0.0
+          ],
+          [
+            2.0,
+            0.0
+          ]
+        ],
+        "winding": "zero"
+      }
+    ],
+    "tolerance_note": "The same numeric threshold is reused for distances, orientation cross-products, and signed area; it is not a dimensionally coherent error bound.",
+    "tolerance_numeric": 1e-12
+  },
+  "ray_intersections": {
+    "condition_limit_1": 10000000000.0,
+    "parameter_tolerance_m": 1e-10,
+    "parameter_tolerance_note": "Distance units follow normalized ray directions.",
+    "results": [
+      {
+        "case_id": "orthogonal-forward-crossing",
+        "condition_number_1": 1.0,
+        "determinant_1": -1.0,
+        "message": "",
+        "normalized_residual_1": 0.0,
+        "parameter_a_m": 2.0,
+        "parameter_b_m": 1.0,
+        "ray_a_direction_input": [
+          1.0,
+          0.0
+        ],
+        "ray_a_direction_unit": [
+          1.0,
+          0.0
+        ],
+        "ray_a_origin_input": [
+          0.0,
+          0.0
+        ],
+        "ray_b_direction_input": [
+          0.0,
+          1.0
+        ],
+        "ray_b_direction_unit": [
+          0.0,
+          1.0
+        ],
+        "ray_b_origin_input": [
+          2.0,
+          -1.0
+        ],
+        "returned_point_m": [
+          2.0,
+          0.0
+        ],
+        "status": "success",
+        "supporting_line_crossing_for_display_only_m": [
+          2.0,
+          0.0
+        ]
+      },
+      {
+        "case_id": "intersection-behind-first-ray",
+        "condition_number_1": 1.0,
+        "determinant_1": 1.0,
+        "message": "Intersection is behind the first ray",
+        "normalized_residual_1": 0.0,
+        "parameter_a_m": -1.0,
+        "parameter_b_m": 1.0,
+        "ray_a_direction_input": [
+          1.0,
+          0.0
+        ],
+        "ray_a_direction_unit": [
+          1.0,
+          0.0
+        ],
+        "ray_a_origin_input": [
+          0.0,
+          0.0
+        ],
+        "ray_b_direction_input": [
+          0.0,
+          -1.0
+        ],
+        "ray_b_direction_unit": [
+          0.0,
+          -1.0
+        ],
+        "ray_b_origin_input": [
+          -1.0,
+          1.0
+        ],
+        "returned_point_m": null,
+        "status": "behind_first_ray",
+        "supporting_line_crossing_for_display_only_m": [
+          -1.0,
+          0.0
+        ]
+      },
+      {
+        "case_id": "near-parallel-condition-rejection",
+        "condition_number_1": 1999999999999.9998,
+        "determinant_1": -1.000000000000001e-12,
+        "message": "Ray intersection is ill-conditioned",
+        "normalized_residual_1": null,
+        "parameter_a_m": null,
+        "parameter_b_m": null,
+        "ray_a_direction_input": [
+          1.0,
+          0.0
+        ],
+        "ray_a_direction_unit": [
+          1.0,
+          0.0
+        ],
+        "ray_a_origin_input": [
+          0.0,
+          0.0
+        ],
+        "ray_b_direction_input": [
+          1.0,
+          1e-12
+        ],
+        "ray_b_direction_unit": [
+          1.0,
+          1e-12
+        ],
+        "ray_b_origin_input": [
+          0.0,
+          1.0
+        ],
+        "returned_point_m": null,
+        "status": "ill_conditioned",
+        "supporting_line_crossing_for_display_only_m": null
+      }
+    ]
+  },
+  "schema": "exhaust-plume.whitepaper.planar-geometry-diagnostics@1"
+}

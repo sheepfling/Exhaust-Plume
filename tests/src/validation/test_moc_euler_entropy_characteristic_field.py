@@ -1475,7 +1475,10 @@ def test_internal_entropy_characteristic_frontier_bridge_keeps_missing_support_b
   assert attempt.frontier_coverage is not None
   assert attempt.frontier_coverage.status is (
     MocEulerAmbientFirstWedgeEntropyCharacteristicRemeshFrontierCoverageStatus
-    .FRONTIER_EXTERIOR
+    .CONVERGED_BOUNDED_PATH
+  )
+  assert attempt.frontier_coverage.covered_points_m == (
+    attempt.frontier_coverage.requested_points_m
   )
   assert attempt.frontier_coverage.requested_sample_count == 2
   assert attempt.frontier_coverage.covered_sample_count == 1

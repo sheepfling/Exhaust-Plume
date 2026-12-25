@@ -35,12 +35,20 @@ from exhaust_plume.models.moc.global_coupled_downstream import (
 from exhaust_plume.models.moc.global_mixed_regime_state_consumer import (
   MocReflectedDomainGlobalMixedRegimeStateConsumerResult,
   MocReflectedDomainGlobalMixedRegimeStateResolveResult,
+  MocReflectedDomainGlobalMixedRegimeStateResolveStatus,
   consume_reflected_domain_global_mixed_regime_state,
   solve_reflected_domain_global_mixed_regime_state_consumer,
+)
+from exhaust_plume.models.moc.global_mixed_regime_upstream_state_equation import (
+  MocReflectedDomainGlobalMixedRegimeUpstreamStateEquationResult,
 )
 from exhaust_plume.models.moc.global_physical_closure import (
   MocReflectedDomainGlobalPhysicalClosureResult,
   moc_reflected_domain_global_physical_closure_fingerprint,
+)
+from exhaust_plume.validation.moc_global_mixed_regime_upstream_state_equation_free_boundary import (
+  MocReflectedDomainGlobalMixedRegimeUpstreamStateEquationFreeBoundaryConsumerResult,
+  run_reflected_domain_global_mixed_regime_upstream_state_equation_free_boundary_consumer,
 )
 from exhaust_plume.validation.moc_global_mixed_regime_state_feedback import (
   MocReflectedDomainGlobalMixedRegimeStateFeedbackRun,
@@ -246,6 +254,15 @@ class MocReflectedDomainGlobalMixedRegimeStateCoupledStepResult:
   refreshed_residual_vector: tuple[float, ...] = ()
   state_target_frame_verified: bool = False
   state_target_consumed_by_downstream_equations: bool = False
+  upstream_state_equation: (
+    MocReflectedDomainGlobalMixedRegimeUpstreamStateEquationResult | None
+  ) = None
+  upstream_state_equation_free_boundary_consumer: (
+    MocReflectedDomainGlobalMixedRegimeUpstreamStateEquationFreeBoundaryConsumerResult
+    | None
+  ) = None
+  upstream_state_equation_target_frame_verified: bool = False
+  upstream_state_equation_downstream_consumed: bool = False
   refreshed_trace_audit_verified: bool = False
   global_pressure_geometry_projection_verified: bool = False
   componentwise_residual_descent_verified: bool = False
@@ -276,6 +293,14 @@ class MocReflectedDomainGlobalMixedRegimeStateCoupledStepResult:
         MocReflectedDomainGlobalMixedRegimeStateResolveResult,
       ),
       (
+        'upstream_state_equation',
+        MocReflectedDomainGlobalMixedRegimeUpstreamStateEquationResult,
+      ),
+      (
+        'upstream_state_equation_free_boundary_consumer',
+        MocReflectedDomainGlobalMixedRegimeUpstreamStateEquationFreeBoundaryConsumerResult,
+      ),
+      (
         'refreshed_state_consumer',
         MocReflectedDomainGlobalMixedRegimeStateConsumerResult,
       ),
@@ -301,6 +326,8 @@ class MocReflectedDomainGlobalMixedRegimeStateCoupledStepResult:
     for name in (
       'state_target_frame_verified',
       'state_target_consumed_by_downstream_equations',
+      'upstream_state_equation_target_frame_verified',
+      'upstream_state_equation_downstream_consumed',
       'refreshed_trace_audit_verified',
       'global_pressure_geometry_projection_verified',
       'componentwise_residual_descent_verified',
@@ -318,6 +345,16 @@ class MocReflectedDomainGlobalMixedRegimeStateCoupledStepResult:
     if self.upstream_state_equation_consumed or self.global_coupling_verified:
       raise ValueError(
         'state-coupled research step cannot claim upstream global coupling'
+      )
+    ####
+    if self.upstream_state_equation_downstream_consumed and not (
+      self.upstream_state_equation is not None
+      and self.upstream_state_equation_free_boundary_consumer is not None
+      and self.upstream_state_equation_target_frame_verified
+    ):
+      raise ValueError(
+        'upstream equation downstream consumption requires the exact typed '
+        'equation consumer and verified target frame'
       )
     ####
     if self.canonical_free_boundary_verified:
@@ -386,6 +423,12 @@ class MocReflectedDomainGlobalMixedRegimeStateCoupledStepResult:
       'state_target_consumed_by_downstream_equations': (
         self.state_target_consumed_by_downstream_equations
       ),
+      'upstream_state_equation_target_frame_verified': (
+        self.upstream_state_equation_target_frame_verified
+      ),
+      'upstream_state_equation_downstream_consumed': (
+        self.upstream_state_equation_downstream_consumed
+      ),
       'refreshed_trace_audit_verified': self.refreshed_trace_audit_verified,
       'global_pressure_geometry_projection_verified': (
         self.global_pressure_geometry_projection_verified
@@ -414,6 +457,16 @@ class MocReflectedDomainGlobalMixedRegimeStateCoupledStepResult:
       ),
       'state_resolve': (
         None if self.state_resolve is None else self.state_resolve.as_report()
+      ),
+      'upstream_state_equation': (
+        None
+        if self.upstream_state_equation is None
+        else self.upstream_state_equation.as_report()
+      ),
+      'upstream_state_equation_free_boundary_consumer': (
+        None
+        if self.upstream_state_equation_free_boundary_consumer is None
+        else self.upstream_state_equation_free_boundary_consumer.as_report()
       ),
       'refreshed_state_consumer': (
         None
@@ -473,15 +526,20 @@ def run_reflected_domain_global_mixed_regime_state_coupled_step(
   correction_fraction: float = 0.005,
   consumer_id: str = 'research-global-mixed-regime-state-coupled-step-v1',
   require_componentwise_residual_descent: bool = True,
+  upstream_state_equation: (
+    MocReflectedDomainGlobalMixedRegimeUpstreamStateEquationResult | None
+  ) = None,
   state_resolve_options: Mapping[str, Any] | None = None,
   boundary_condition_options: Mapping[str, Any] | None = None,
 ) -> MocReflectedDomainGlobalMixedRegimeStateCoupledStepResult:
   """Consume one full state target, then route its response to a fresh global solve.
 
-  The entropy-compatible live trace law is mandatory for this operator.  The
-  global part intentionally remains the existing pressure/geometry response
-  consumer; the result makes that limitation explicit instead of claiming
-  that the characteristic upstream equations consumed the state vector.
+  The entropy-compatible live trace law is mandatory for this operator.  When
+  ``upstream_state_equation`` is supplied, its exact target is consumed by the
+  existing local coupled-Euler free-boundary consumer before the response is
+  routed to the global pressure/geometry consumer.  That downstream handoff
+  is tracked separately from upstream/global equation closure; this operator
+  still cannot claim a global fixed point or production validity.
   """
 
   if not isinstance(closure, MocReflectedDomainGlobalPhysicalClosureResult):
@@ -503,6 +561,18 @@ def run_reflected_domain_global_mixed_regime_state_coupled_step(
       'require_componentwise_residual_descent must be a bool',
       source_closure=closure,
       source_downstream=downstream,
+    )
+  ####
+  if upstream_state_equation is not None and not isinstance(
+    upstream_state_equation,
+    MocReflectedDomainGlobalMixedRegimeUpstreamStateEquationResult,
+  ):
+    return _failure(
+      MocReflectedDomainGlobalMixedRegimeStateCoupledStepStatus.INVALID_INPUT,
+      'upstream_state_equation must be a typed upstream state-equation result',
+      source_closure=closure,
+      source_downstream=downstream,
+      require_componentwise_residual_descent=require_componentwise_residual_descent,
     )
   ####
   try:
@@ -573,6 +643,25 @@ def run_reflected_domain_global_mixed_regime_state_coupled_step(
       require_componentwise_residual_descent=require_componentwise_residual_descent,
     )
   ####
+  if upstream_state_equation is not None:
+    unsupported_state_options = tuple(
+      key
+      for key in state_options
+      if key != 'apply_entropy_compatible_flux'
+    )
+    if unsupported_state_options:
+      return _failure(
+        MocReflectedDomainGlobalMixedRegimeStateCoupledStepStatus.INVALID_INPUT,
+        'state_resolve_options cannot override the exact upstream '
+        'state-equation target: '
+        + ', '.join(sorted(unsupported_state_options)),
+        source_closure=closure,
+        source_downstream=downstream,
+        upstream_state_equation=upstream_state_equation,
+        require_componentwise_residual_descent=require_componentwise_residual_descent,
+      )
+    ####
+  ####
   state_options['apply_entropy_compatible_flux'] = True
   try:
     state_consumer = consume_reflected_domain_global_mixed_regime_state(
@@ -599,20 +688,172 @@ def run_reflected_domain_global_mixed_regime_state_coupled_step(
       require_componentwise_residual_descent=require_componentwise_residual_descent,
     )
   ####
-  try:
-    state_resolve = solve_reflected_domain_global_mixed_regime_state_consumer(
-      state_consumer,
-      **state_options,
+  upstream_state_equation_free_boundary_consumer = None
+  upstream_state_equation_target_frame_verified = False
+  if upstream_state_equation is None:
+    try:
+      state_resolve = solve_reflected_domain_global_mixed_regime_state_consumer(
+        state_consumer,
+        **state_options,
+      )
+    except (ArithmeticError, FloatingPointError, TypeError, ValueError) as error:
+      return _failure(
+        MocReflectedDomainGlobalMixedRegimeStateCoupledStepStatus.STATE_RESOLVE_FAILURE,
+        f'full-state entropy-compatible resolve raised: {error}',
+        source_closure=closure,
+        source_downstream=downstream,
+        state_consumer=state_consumer,
+        require_componentwise_residual_descent=require_componentwise_residual_descent,
+      )
+    ####
+  else:
+    try:
+      upstream_state_equation_free_boundary_consumer = (
+        run_reflected_domain_global_mixed_regime_upstream_state_equation_free_boundary_consumer(
+          closure,
+          downstream,
+          upstream_state_equation,
+        )
+      )
+    except (
+      ArithmeticError,
+      FloatingPointError,
+      RuntimeError,
+      TypeError,
+      ValueError,
+    ) as error:
+      return _failure(
+        MocReflectedDomainGlobalMixedRegimeStateCoupledStepStatus.STATE_RESOLVE_FAILURE,
+        f'exact upstream state-equation free-boundary consumer raised: {error}',
+        source_closure=closure,
+        source_downstream=downstream,
+        state_consumer=state_consumer,
+        upstream_state_equation=upstream_state_equation,
+        require_componentwise_residual_descent=require_componentwise_residual_descent,
+      )
+    ####
+    upstream_request = upstream_state_equation_free_boundary_consumer.coupled_request
+    upstream_field = upstream_state_equation_free_boundary_consumer.coupled_field
+    equation_request = upstream_state_equation.request
+    if upstream_request is None or upstream_field is None or equation_request is None:
+      return _failure(
+        MocReflectedDomainGlobalMixedRegimeStateCoupledStepStatus.STATE_RESOLVE_FAILURE,
+        'exact upstream state-equation consumer did not retain its typed '
+        'request, field, and equation request; no fallback resolve was used',
+        source_closure=closure,
+        source_downstream=downstream,
+        state_consumer=state_consumer,
+        upstream_state_equation=upstream_state_equation,
+        upstream_state_equation_free_boundary_consumer=(
+          upstream_state_equation_free_boundary_consumer
+        ),
+        require_componentwise_residual_descent=require_componentwise_residual_descent,
+      )
+    ####
+    target_points = tuple(equation_request.target_points_m)
+    target_states = tuple(upstream_state_equation.entropy_closed_target_profile)
+    target_entropy_nodes = tuple(
+      float(value) for value in equation_request.target_entropy_proxy_profile
     )
-  except (ArithmeticError, FloatingPointError, TypeError, ValueError) as error:
-    return _failure(
-      MocReflectedDomainGlobalMixedRegimeStateCoupledStepStatus.STATE_RESOLVE_FAILURE,
-      f'full-state entropy-compatible resolve raised: {error}',
-      source_closure=closure,
-      source_downstream=downstream,
-      state_consumer=state_consumer,
-      require_componentwise_residual_descent=require_componentwise_residual_descent,
+    target_profile_x = tuple(
+      0.5 * (first[0] + second[0])
+      for first, second in zip(target_points, target_points[1:])
     )
+    target_profile_points = tuple(
+      (
+        0.5 * (first[0] + second[0]),
+        0.5 * (first[1] + second[1]),
+      )
+      for first, second in zip(target_points, target_points[1:])
+    )
+    target_entropy_profile = tuple(
+      0.5 * (first + second)
+      for first, second in zip(
+        target_entropy_nodes,
+        target_entropy_nodes[1:],
+      )
+    )
+    upstream_state_equation_target_frame_verified = bool(
+      upstream_state_equation_free_boundary_consumer.target_frame_verified
+      and upstream_state_equation_free_boundary_consumer.request_frame_verified
+      and len(target_states) == len(target_profile_x)
+      and len(target_states) == len(target_entropy_profile)
+    )
+    fresh_field_lineage_verified = bool(
+      upstream_field.request is upstream_request
+      and upstream_request.upstream_state_equation is upstream_state_equation
+      and upstream_field.upstream_state_equation_consumed
+      and upstream_field.upstream_state_equation_target_frame_verified
+    )
+    consumer_lineage_verified = bool(
+      state_consumer.consumed_local_research_state
+      and upstream_state_equation_free_boundary_consumer.source_lineage_verified
+    )
+    independent_audit_verified = bool(
+      upstream_state_equation_free_boundary_consumer.independent_audit_verified
+    )
+    local_equation_resolve_verified = bool(
+      upstream_state_equation_free_boundary_consumer.converged
+      and upstream_state_equation_target_frame_verified
+      and fresh_field_lineage_verified
+      and independent_audit_verified
+    )
+    state_resolve_status = (
+      MocReflectedDomainGlobalMixedRegimeStateResolveStatus
+      .CONVERGED_LOCAL_RESEARCH_STATE_RESOLVE
+      if local_equation_resolve_verified
+      else (
+        MocReflectedDomainGlobalMixedRegimeStateResolveStatus
+        .INDEPENDENT_AUDIT_FAILURE
+        if upstream_field.converged
+        else MocReflectedDomainGlobalMixedRegimeStateResolveStatus
+        .FRESH_SOLVER_FAILURE
+      )
+    )
+    try:
+      state_resolve = MocReflectedDomainGlobalMixedRegimeStateResolveResult(
+        status=state_resolve_status,
+        consumer=state_consumer,
+        request=upstream_request,
+        field=upstream_field,
+        field_audit=upstream_state_equation_free_boundary_consumer.coupled_field_audit,
+        conservative_state_profile=target_states,
+        conservative_state_profile_x_stations_m=target_profile_x,
+        conservative_state_profile_points_m=target_profile_points,
+        entropy_proxy_profile=target_entropy_profile,
+        consumer_lineage_verified=consumer_lineage_verified,
+        profile_frame_verified=upstream_state_equation_target_frame_verified,
+        fresh_solver_invoked=True,
+        fresh_field_lineage_verified=fresh_field_lineage_verified,
+        independent_audit_verified=independent_audit_verified,
+        message=(
+          'exact upstream state-equation target was consumed by the local '
+          'entropy-compatible free-boundary field; global pressure/geometry '
+          'feedback remains a separate research response'
+          if local_equation_resolve_verified
+          else (
+            'exact upstream state-equation target was installed, but its '
+            'local field solve or independent audit remains open'
+          )
+        ),
+      )
+    except (TypeError, ValueError) as error:
+      return _failure(
+        MocReflectedDomainGlobalMixedRegimeStateCoupledStepStatus.STATE_RESOLVE_FAILURE,
+        f'exact upstream state-equation resolve record was invalid: {error}',
+        source_closure=closure,
+        source_downstream=downstream,
+        state_consumer=state_consumer,
+        upstream_state_equation=upstream_state_equation,
+        upstream_state_equation_free_boundary_consumer=(
+          upstream_state_equation_free_boundary_consumer
+        ),
+        upstream_state_equation_target_frame_verified=(
+          upstream_state_equation_target_frame_verified
+        ),
+        require_componentwise_residual_descent=require_componentwise_residual_descent,
+      )
+    ####
   ####
   state_target_frame_verified = bool(
     state_resolve.consumer_lineage_verified
@@ -633,6 +874,27 @@ def run_reflected_domain_global_mixed_regime_state_coupled_step(
     and state_resolve.request.free_boundary_flux_mode.value
     == 'conservative-state-trace-entropy-compatible-rusanov-v1'
   )
+  upstream_state_equation_downstream_consumed = bool(
+    upstream_state_equation is not None
+    and upstream_state_equation_free_boundary_consumer is not None
+    and upstream_state_equation_target_frame_verified
+    and state_target_consumed
+    and state_resolve.request is not None
+    and state_resolve.field is not None
+    and state_resolve.request.upstream_state_equation is upstream_state_equation
+  )
+  equation_handoff = dict(
+    upstream_state_equation=upstream_state_equation,
+    upstream_state_equation_free_boundary_consumer=(
+      upstream_state_equation_free_boundary_consumer
+    ),
+    upstream_state_equation_target_frame_verified=(
+      upstream_state_equation_target_frame_verified
+    ),
+    upstream_state_equation_downstream_consumed=(
+      upstream_state_equation_downstream_consumed
+    ),
+  )
   if not state_target_consumed:
     return _failure(
       MocReflectedDomainGlobalMixedRegimeStateCoupledStepStatus.STATE_RESOLVE_FAILURE,
@@ -644,6 +906,7 @@ def run_reflected_domain_global_mixed_regime_state_coupled_step(
       state_resolve=state_resolve,
       initial_residual_vector=_vector(downstream),
       state_target_frame_verified=state_target_frame_verified,
+      **equation_handoff,
       require_componentwise_residual_descent=require_componentwise_residual_descent,
     )
   ####
@@ -662,6 +925,7 @@ def run_reflected_domain_global_mixed_regime_state_coupled_step(
       initial_residual_vector=_vector(downstream),
       state_target_frame_verified=state_target_frame_verified,
       state_target_consumed_by_downstream_equations=state_target_consumed,
+      **equation_handoff,
       require_componentwise_residual_descent=require_componentwise_residual_descent,
     )
   ####
@@ -683,6 +947,7 @@ def run_reflected_domain_global_mixed_regime_state_coupled_step(
       refreshed_residual_vector=_vector(refreshed_downstream),
       state_target_frame_verified=state_target_frame_verified,
       state_target_consumed_by_downstream_equations=state_target_consumed,
+      **equation_handoff,
       require_componentwise_residual_descent=require_componentwise_residual_descent,
     )
   ####
@@ -706,6 +971,7 @@ def run_reflected_domain_global_mixed_regime_state_coupled_step(
       refreshed_residual_vector=_vector(refreshed_downstream),
       state_target_frame_verified=state_target_frame_verified,
       state_target_consumed_by_downstream_equations=state_target_consumed,
+      **equation_handoff,
       require_componentwise_residual_descent=require_componentwise_residual_descent,
     )
   ####
@@ -740,6 +1006,7 @@ def run_reflected_domain_global_mixed_regime_state_coupled_step(
       state_target_consumed_by_downstream_equations=state_target_consumed,
       refreshed_trace_audit_verified=refreshed_trace_verified,
       componentwise_residual_descent_verified=componentwise_descent,
+      **equation_handoff,
       require_componentwise_residual_descent=require_componentwise_residual_descent,
     )
   ####
@@ -771,6 +1038,7 @@ def run_reflected_domain_global_mixed_regime_state_coupled_step(
     global_pressure_geometry_projection_verified=global_projection_verified,
     componentwise_residual_descent_verified=componentwise_descent,
     require_componentwise_residual_descent=require_componentwise_residual_descent,
+    **equation_handoff,
   )
   if not global_projection_verified:
     return _failure(

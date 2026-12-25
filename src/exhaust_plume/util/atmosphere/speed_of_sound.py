@@ -1,5 +1,7 @@
 # -*- coding: utf-8 -*-
 """
+Dry-air speed of sound using the configured adiabatic index.
+
 References:
   - Speed of Sounds: https://en.wikipedia.org/wiki/Speed_of_sound
   -- Archive: https://web.archive.org/web/20230117125145/https://en.wikipedia.org/wiki/Speed_of_sound

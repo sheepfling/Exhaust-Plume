@@ -1,0 +1,240 @@
+{
+  "schema_id": "nasa-wasp-mission-plot-digitization-candidate-v1",
+  "status": "plot_digitized_candidate",
+  "claim_status": "not_accepted",
+  "source": {
+    "title": "Description and Flight Performance Results of the WASP Sounding Rocket",
+    "authors": [
+      "J. F. De Pauw",
+      "L. E. Steffens",
+      "J. A. Yuska"
+    ],
+    "publication": "NASA-TM-X-1518 (1968)",
+    "record_url": "https://ntrs.nasa.gov/citations/19680007625",
+    "pdf_url": "https://ntrs.nasa.gov/api/citations/19680007625/downloads/19680007625.pdf",
+    "pdf_sha256": "fe2f4515588d13b1c4420fc8446e9d4be18310026e0df9d68684fabb3b1012fa",
+    "pdf_supplied_and_digest_verified_this_run": true,
+    "rights": "NASA NTRS record identifies the report as Work of the US Government; Public Use Permitted. The figures are attributed to the report; review source credits before redistribution.",
+    "figures": [
+      15,
+      17
+    ]
+  },
+  "measurement_scope": {
+    "vehicle": "Two-stage WASP sounding rocket with two Recruit motors on the first stage",
+    "launch_date": "1966-06-07",
+    "launch_elevation_deg": 77.7,
+    "launch_azimuth_deg": 85.0,
+    "radar": [
+      "FPQ-6",
+      "FPS-16"
+    ],
+    "reported_telemetry_accuracy": "The report states transmitted telemetry data are considered accurate within 3 percent. This is not applied as the uncertainty of the radar-derived curves digitized here.",
+    "radar_curve_uncertainty": "Not reported in the inspected figures or accompanying text; digitization bounds are separate."
+  },
+  "digitization": {
+    "source_render_tool": "Poppler pdftoppm",
+    "render_dpi": 300,
+    "pdf_pages_one_based": [
+      23,
+      24
+    ],
+    "method": "largest 8-connected dark trace inside each declared plot ROI; per-column median line center; actual Flight curve identified by the solid line style",
+    "gray_threshold_below": 130,
+    "centerline_pixel_bound": 2.5,
+    "near_nominal_flag_threshold_px": 5.0,
+    "figures": [
+      {
+        "figure": 15,
+        "source_crop": "source_excerpts/figure_15_altitude_range.png",
+        "source_crop_sha256": "1ac6f44c631497e8667e44c565cce73d275c2c204ac320d874c09ac88f12374a",
+        "overlay": "figure_15_flight_trace_overlay.png",
+        "overlay_sha256": "19bdaa640d69bf9a498aabbc8eef81ec053ceb1db6017fe5097757ef71e8f7de",
+        "solid_component_area_px": 7339,
+        "solid_component_bbox_xywh": [
+          284,
+          143,
+          878,
+          397
+        ],
+        "trace_pixel_domain": [
+          284,
+          1159
+        ],
+        "gray_threshold_below": 130,
+        "method": "largest 8-connected dark trace inside the declared plot ROI; per-column median line center",
+        "measurement": "FPQ-6/FPS-16 radar-derived flight altitude versus range",
+        "axis_calibration": {
+          "x_name": "range_nmi",
+          "x_unit": "nautical_mile",
+          "x_tick_pixels": [
+            280,
+            400,
+            519,
+            639,
+            758,
+            877,
+            996,
+            1116,
+            1235
+          ],
+          "x_tick_values": [
+            0,
+            40,
+            80,
+            120,
+            160,
+            200,
+            240,
+            280,
+            320
+          ],
+          "x_value_per_pixel": 0.33519518201139986,
+          "x_value_intercept": -94.00346014641629,
+          "x_tick_fit_rmse_px": 0.31426984399999686,
+          "y_name": "altitude_nmi",
+          "y_unit": "nautical_mile",
+          "y_tick_pixels": [
+            543,
+            423,
+            304,
+            184,
+            66
+          ],
+          "y_tick_values": [
+            0,
+            40,
+            80,
+            120,
+            160
+          ],
+          "y_value_per_pixel": -0.3352865955623004,
+          "y_value_intercept": 181.9271250509393,
+          "y_tick_fit_rmse_px": 0.4690433885419835
+        },
+        "sample_domain": [
+          2,
+          294,
+          2
+        ],
+        "sample_count": 147,
+        "digitization_uncertainty": {
+          "centerline_pixel_bound": 2.5,
+          "x_bound_in_plot_units": 0.8379879550284997,
+          "y_bound_in_plot_units": 0.838216488905751,
+          "radar_measurement_uncertainty": "not reported; not inferred from the report's separate 3 percent telemetry statement"
+        }
+      },
+      {
+        "figure": 17,
+        "source_crop": "source_excerpts/figure_17_velocity_time.png",
+        "source_crop_sha256": "4c96f6935ecb9330c2335e7a085a6ee43533ad2533f91a26d39947d6efdfbbc1",
+        "overlay": "figure_17_flight_trace_overlay.png",
+        "overlay_sha256": "faeec4b62b0f16afe9e3007a97135dac07b38c638b28a50fc67234faf5f2cd7c",
+        "solid_component_area_px": 8865,
+        "solid_component_bbox_xywh": [
+          375,
+          173,
+          1138,
+          862
+        ],
+        "trace_pixel_domain": [
+          375,
+          1512
+        ],
+        "gray_threshold_below": 130,
+        "method": "largest 8-connected dark trace inside the declared plot ROI; per-column median line center",
+        "measurement": "FPQ-6 radar-derived flight velocity versus time",
+        "axis_calibration": {
+          "x_name": "flight_time_s",
+          "x_unit": "second",
+          "x_tick_pixels": [
+            373,
+            495,
+            613,
+            733,
+            852,
+            972,
+            1092,
+            1211,
+            1331,
+            1450,
+            1569
+          ],
+          "x_tick_values": [
+            0,
+            10,
+            20,
+            30,
+            40,
+            50,
+            60,
+            70,
+            80,
+            90,
+            100
+          ],
+          "x_value_per_pixel": 0.0836499675925048,
+          "x_value_intercept": -31.300163957406273,
+          "x_tick_fit_rmse_px": 0.616576273102836,
+          "y_name": "velocity_ft_s",
+          "y_unit": "foot_per_second",
+          "y_tick_pixels": [
+            1036,
+            917,
+            797,
+            678,
+            558,
+            438,
+            318,
+            198,
+            77
+          ],
+          "y_tick_values": [
+            0,
+            1000,
+            2000,
+            3000,
+            4000,
+            5000,
+            6000,
+            7000,
+            8000
+          ],
+          "y_value_per_pixel": -8.343735230316168,
+          "y_value_intercept": 8651.168850055134,
+          "y_tick_fit_rmse_px": 0.5649219999606542
+        },
+        "sample_domain": [
+          1,
+          95,
+          1
+        ],
+        "sample_count": 95,
+        "digitization_uncertainty": {
+          "centerline_pixel_bound": 2.5,
+          "x_bound_in_plot_units": 0.209124918981262,
+          "y_bound_in_plot_units": 20.859338075790422,
+          "radar_measurement_uncertainty": "not reported; not inferred from the report's separate 3 percent telemetry statement"
+        }
+      }
+    ],
+    "script_sha256": "a3c4dbba9e95ce0275d18682d8f1bf0fbe4246cd454e0e106a047f6430ba7fcd",
+    "outputs": {
+      "altitude_range_candidate.csv": "d2e8aa9090f3a03b62f58f47e4a4e5425b8cb2032050e10a6c9f8362fd8e9361",
+      "velocity_time_candidate.csv": "a1e3da0923b442d8a4e5d63139e87147597c7375eb9679f143a017e52a437d84"
+    }
+  },
+  "limitations": [
+    "The report provides plotted curves, not raw indexed radar samples.",
+    "Digitized values are candidate observations and must not be represented as raw measurements.",
+    "Figure 15 contains altitude versus range but no paired time coordinate; it is kept separate from Figure 17 velocity versus time.",
+    "The report's 3 percent statement applies to telemetered data and does not establish uncertainty for these radar-derived curves.",
+    "Flight and nominal curves overlap in parts of both figures; flagged rows retain a line-separation diagnostic.",
+    "One two-stage, inclined flight cannot validate the current vertical single-stage propagator or establish general mission-model validity.",
+    "No calibration/holdout split or provider comparison has been accepted."
+  ],
+  "provider_comparison_created": false,
+  "physical_validation_verified": false,
+  "production_claim_allowed": false
+}

@@ -112,6 +112,7 @@ class MocFreeBoundaryShockStatus(str, Enum):
   INVALID_INPUT = 'invalid_input'
   UPSTREAM_FIELD_FAILURE = 'upstream_field_failure'
   INVARIANT_BOUNDARY_FAILURE = 'invariant_boundary_failure'
+  EXPANSION_REQUIRED = 'expansion_required'
   COMPRESSION_FAILURE = 'compression_failure'
   SUBSONIC_TERMINAL_REQUIRED = 'subsonic_terminal_required'
   GEOMETRY_FAILURE = 'geometry_failure'
@@ -297,6 +298,13 @@ class MocFreeBoundaryShockResult:
   ####
 
   @property
+  def expansion_required(self) -> bool:
+    """Whether an expansion law is needed instead of an attached shock."""
+
+    return self.status is MocFreeBoundaryShockStatus.EXPANSION_REQUIRED
+  ####
+
+  @property
   def sample_count(self) -> int:
     return len(self.shock_points_m)
   ####
@@ -330,6 +338,7 @@ class MocFreeBoundaryShockResult:
       'converged': self.converged,
       'physical_closure_verified': self.physical_closure_verified,
       'subsonic_terminal_required': self.subsonic_terminal_required,
+      'expansion_required': self.expansion_required,
       'sample_count': self.sample_count,
       'endpoint_m': self.endpoint_m,
       'maximum_shock_angle_residual_rad': self.maximum_shock_angle_residual_rad,
@@ -1164,10 +1173,13 @@ def solve_marched_attached_shock_field(
     if allow_negative_turn and signed_turn < 0.0:
       turn = -signed_turn
     ####
-    if (
-      (turn < 0.0 or turn == 0.0)
-      and not (zero_strength_start or zero_strength_end)
-    ):
+    if turn < 0.0:
+      return None, (
+        f'sample {index} requires an expansion law; the attached-compression '
+        'march cannot represent a negative flow turn'
+      ), MocFreeBoundaryShockStatus.EXPANSION_REQUIRED
+    ####
+    if turn == 0.0 and not (zero_strength_start or zero_strength_end):
       if (
         abs(turn) <= position_tolerance_m
         and (

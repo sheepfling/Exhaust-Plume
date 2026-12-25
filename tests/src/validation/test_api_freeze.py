@@ -18,6 +18,8 @@ def test_frozen_manifest_matches_canonical_registry_and_assets() -> None:
   source = _json(ROOT / 'schemas' / 'public_contract_manifest_v1.json')
   assert freeze['freeze_status'] == 'accepted'
   assert freeze['schema_dialect'] == source['schema_dialect']
+  source_manifest_bytes = (ROOT / freeze['source_manifest']).read_bytes()
+  assert hashlib.sha256(source_manifest_bytes).hexdigest() == freeze['source_manifest_sha256']
   assert [item['wire_id'] for item in freeze['capabilities']] == [
     item['wire_id'] for item in source['capabilities']
   ]

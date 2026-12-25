@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import Enum
-from math import exp, hypot, isfinite, log
+from math import exp, hypot, isfinite, log, sqrt
 from typing import Any, Sequence
 
 from scipy.optimize import least_squares
@@ -1621,62 +1621,144 @@ def _solve_edge(
     0.5,
   )
 
-  def residual(vector: Sequence[float]) -> tuple[float, float, float, float]:
+  chord_x = end.x_m - start.x_m
+  chord_y = end.y_m - start.y_m
+  chord_length = hypot(chord_x, chord_y)
+  if not isfinite(chord_length) or chord_length <= 0.0:
+    raise ValueError('characteristic edge endpoints must be distinct')
+  ####
+  tangent_x = chord_x / chord_length
+  tangent_y = chord_y / chord_length
+  normal_x = -tangent_y
+  normal_y = tangent_x
+  theta_scale = max(abs(end.theta_rad - start.theta_rad), 0.05)
+  mach_scale = max(abs(end.mach - start.mach), 0.05)
+  zero_pressure_gradient = gradient[0] == 0.0 and gradient[1] == 0.0
+
+  def state_from_local(vector: Sequence[float]) -> CharacteristicState:
+    if zero_pressure_gradient:
+      axial_fraction = 0.5
+      normal_fraction = float(vector[0])
+      theta_index = 1
+      mach_index = 2
+    else:
+      axial_fraction = float(vector[0])
+      normal_fraction = float(vector[1])
+      theta_index = 2
+      mach_index = 3
+    ####
     candidate = CharacteristicState(
-      x_m=float(vector[0]),
-      y_m=float(vector[1]),
-      theta_rad=float(vector[2]),
-      mach=float(vector[3]),
+      x_m=start.x_m
+      + chord_length * (axial_fraction * tangent_x + normal_fraction * normal_x),
+      y_m=start.y_m
+      + chord_length * (axial_fraction * tangent_y + normal_fraction * normal_y),
+      theta_rad=start.theta_rad + theta_scale * float(vector[theta_index]),
+      mach=start.mach + mach_scale * float(vector[mach_index]),
       gamma=start.gamma,
     )
-    return (
+    return candidate
+  ####
+
+  def residual(vector: Sequence[float]) -> tuple[float, ...]:
+    candidate = state_from_local(vector)
+    geometry = (
       _characteristic_geometry_residual(start, candidate, family),
       _characteristic_geometry_residual(candidate, end, family),
-      compatibility(start, candidate),
+    )
+    first_compatibility = compatibility(start, candidate)
+    if zero_pressure_gradient:
+      # With no source gradient, the characteristic invariant is constant
+      # along the edge, so the two compatibility equations are dependent.
+      # Fixing the split at half chord projection selects a stable mesh point
+      # from that solution family; both segment equations remain acceptance
+      # gates below.
+      return (
+        *geometry,
+        first_compatibility - 0.5 * compatibility(start, end),
+      )
+    ####
+    return (
+      *geometry,
+      first_compatibility,
       compatibility(candidate, end),
+    )
+  ####
+
+  guess_x = midpoint_guess.x_m - start.x_m
+  guess_y = midpoint_guess.y_m - start.y_m
+  full_local_guess = (
+    (guess_x * tangent_x + guess_y * tangent_y) / chord_length,
+    (guess_x * normal_x + guess_y * normal_y) / chord_length,
+    (midpoint_guess.theta_rad - start.theta_rad) / theta_scale,
+    (midpoint_guess.mach - start.mach) / mach_scale,
+  )
+  local_guess = (
+    (full_local_guess[1], full_local_guess[2], full_local_guess[3])
+    if zero_pressure_gradient
+    else full_local_guess
+  )
+  local_position_bound = sqrt(2.0) * 100.0 / chord_length
+  theta_bounds = (
+    (-3.0 - start.theta_rad) / theta_scale,
+    (3.0 - start.theta_rad) / theta_scale,
+  )
+  mach_bounds = (
+    (1.0001 - start.mach) / mach_scale,
+    (64.0 - start.mach) / mach_scale,
+  )
+  if zero_pressure_gradient:
+    lower_bounds = (
+      -local_position_bound,
+      theta_bounds[0],
+      mach_bounds[0],
+    )
+    upper_bounds = (local_position_bound, theta_bounds[1], mach_bounds[1])
+  else:
+    lower_bounds = (
+      -local_position_bound,
+      -local_position_bound,
+      theta_bounds[0],
+      mach_bounds[0],
+    )
+    upper_bounds = (
+      local_position_bound,
+      local_position_bound,
+      theta_bounds[1],
+      mach_bounds[1],
     )
   ####
 
   try:
     solved = least_squares(
       residual,
-      (
-        midpoint_guess.x_m,
-        midpoint_guess.y_m,
-        midpoint_guess.theta_rad,
-        midpoint_guess.mach,
-      ),
-      bounds=(
-        (
-          min(start.x_m, end.x_m) - 100.0,
-          min(start.y_m, end.y_m) - 100.0,
-          -3.0,
-          1.0001,
-        ),
-        (
-          max(start.x_m, end.x_m) + 100.0,
-          max(start.y_m, end.y_m) + 100.0,
-          3.0,
-          64.0,
-        ),
-      ),
+      local_guess,
+      bounds=(lower_bounds, upper_bounds),
       max_nfev=max(128, maximum_iterations * 32),
       xtol=1.0e-13,
       ftol=1.0e-13,
       gtol=1.0e-13,
-      x_scale='jac',
+      x_scale=1.0,
     )
   except (ArithmeticError, FloatingPointError, TypeError, ValueError) as error:
     raise ValueError(f'characteristic edge solve failed: {error}') from error
   ####
-  candidate = CharacteristicState(
-    x_m=float(solved.x[0]),
-    y_m=float(solved.x[1]),
-    theta_rad=float(solved.x[2]),
-    mach=float(solved.x[3]),
-    gamma=start.gamma,
+  candidate = state_from_local(solved.x)
+  if not (
+    min(start.x_m, end.x_m) - 100.0
+    <= candidate.x_m
+    <= max(start.x_m, end.x_m) + 100.0
+    and min(start.y_m, end.y_m) - 100.0
+    <= candidate.y_m
+    <= max(start.y_m, end.y_m) + 100.0
+  ):
+    raise ValueError('characteristic edge candidate exceeded position bounds')
+  ####
+  residuals = (
+    _characteristic_geometry_residual(start, candidate, family),
+    _characteristic_geometry_residual(candidate, end, family),
+    compatibility(start, candidate),
+    compatibility(candidate, end),
   )
-  residuals = residual(solved.x)
   geometry_residuals = (
     abs(residuals[0]),
     abs(residuals[1]),

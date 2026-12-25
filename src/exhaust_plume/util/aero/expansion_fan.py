@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Equations from Chapter 4: Oblique Shock & Expansion Waves
+Prandtl–Meyer expansion-fan state and isentropic property relations.
 
 Modern Compressible Flow: With Historical Perspective 3rd Edition
 - https://archive.org/details/5f-36b-7c-4ded-79bb-3e-90754d-0f-81682f-7a-68014be

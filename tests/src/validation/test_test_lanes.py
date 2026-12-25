@@ -6,6 +6,7 @@ from scripts.test_lanes import (
     TEST_LANE_SCHEMA,
     TEST_LANES,
     assert_lane_partition,
+    lane_pytest_commands,
     lane_partition_report,
     pytest_command,
 )
@@ -58,7 +59,8 @@ def test_focused_solver_lanes_have_explicit_commands_and_claim_boundaries() -> N
     assert mission_command[-1] == "tests/src/products/test_mission_timeline.py"
     assert "tests/src/models/moc/test_primitives.py" in planar_command
     assert "tests/src/models/moc/test_axisymmetric_rotational_characteristics.py" not in planar_command
-    assert axisymmetric_command[-1] == "tests/src/models/moc/test_axisymmetric_rotational_characteristics.py"
+    assert "tests/src/models/moc/test_axisymmetric_rotational_characteristics.py" in axisymmetric_command
+    assert "tests/src/validation/test_nasa_cdv_wind_cell_averaging.py" in axisymmetric_command
     assert chem0_command[-1] == "tests/src/models/gas/test_frozen_mixture.py"
 ####
 
@@ -90,4 +92,22 @@ def test_information_modes_reject_execution_options(mode: str) -> None:
         main((mode, '--lane', 'mission-time-v1'))
     ####
     assert error.value.code == 2
+####
+
+
+def test_all_lane_commands_are_isolated_and_strip_pytest_separator() -> None:
+    commands = lane_pytest_commands(
+        (
+            "mission-time-v1",
+            "thermochemistry-chem0-v1",
+        ),
+        python="python",
+        extra_pytest_args=("--", "--maxfail=1"),
+    )
+
+    assert len(commands) == 2
+    assert commands[0][:5] == ("python", "-m", "pytest", "-q", "--maxfail=1")
+    assert commands[0][-1] == "tests/src/products/test_mission_timeline.py"
+    assert commands[1][-1] == "tests/src/models/gas/test_frozen_mixture.py"
+    assert set(commands[0][5:]).isdisjoint(commands[1][5:])
 ####

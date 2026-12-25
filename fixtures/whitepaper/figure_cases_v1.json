@@ -1,0 +1,258 @@
+{
+  "schema": "exhaust-plume.whitepaper.figure-cases@1",
+  "straight_integral": {
+    "case_id": "pressure-matched-straight-entrainment",
+    "evidence_class": "deterministic-model-demonstration",
+    "gamma": 1.4,
+    "mach": 3.0,
+    "ambient_pressure_Pa": 100000.0,
+    "ambient_temperature_K": 300.0,
+    "total_temperature_K": 800.0,
+    "exit_radius_m": 1.0,
+    "max_axial_distance_m": 10.0,
+    "step_m": 0.5,
+    "entrainment_coefficient": 0.02,
+    "claim_ceiling": "Frozen calorically-perfect, pressure-matched top-hat continuation; finite domain limit is not a physical plume endpoint."
+  },
+  "curved_integral": {
+    "case_id": "constant-ambient-curved-entrainment",
+    "evidence_class": "deterministic-synthetic-closure-case",
+    "source": {
+      "position_m": [0.0, 0.0, 0.0],
+      "velocity_mps": [20.0, 3.0, 12.0],
+      "mass_flow_kgps": 1.8,
+      "temperature_K": 700.0,
+      "static_pressure_Pa": 101325.0,
+      "specific_heat_JpkgK": 1160.0,
+      "gas_constant_JpkgK": 300.0,
+      "exhaust_mass_fraction": 0.85
+    },
+    "ambient": {
+      "velocity_mps": [6.0, -2.0, 1.0],
+      "pressure_Pa": 101325.0,
+      "temperature_K": 290.0,
+      "specific_heat_JpkgK": 1005.0,
+      "gas_constant_JpkgK": 287.05
+    },
+    "entrainment_kgpspm": 0.3,
+    "max_arc_length_m": 8.0,
+    "number_of_stations": 81,
+    "relative_tolerance": 1e-8,
+    "absolute_tolerance": 1e-10,
+    "max_step_m": 0.025,
+    "claim_ceiling": "Synthetic constant-ambient and constant-entrainment solver case; no external curved-plume validation."
+  },
+  "curved_swept_mesh": {
+    "case_id": "test-derived-curved-plume-swept-mesh-frame-v1",
+    "evidence_class": "deterministic-synthetic-mesh-geometry-diagnostic",
+    "verification_test": "test_generate_curved_plume_mesh_uses_station_centerline_radius_and_tangent",
+    "source": {
+      "position_m": [0.0, 0.0, 0.0],
+      "velocity_mps": [25.0, 0.0, 0.0],
+      "mass_flow_kgps": 1.5,
+      "temperature_K": 500.0,
+      "static_pressure_Pa": 101325.0
+    },
+    "ambient": {
+      "velocity_mps": [0.0, 0.0, -8.0],
+      "pressure_Pa": 101325.0,
+      "temperature_K": 300.0,
+      "density_kgpm3": 1.2
+    },
+    "constant_density_kgpm3": 1.2,
+    "entrainment_kgpspm": 0.2,
+    "max_arc_length_m": 3.0,
+    "number_of_stations": 31,
+    "relative_tolerance": 1e-10,
+    "absolute_tolerance": 1e-12,
+    "max_step_m": 0.02,
+    "number_of_ring_vertices": 12,
+    "initial_normal": [0.0, 1.0, 0.0],
+    "cap_ends": false,
+    "claim_ceiling": "Synthetic solver/test geometry only. This render shows the sampled centerline/radii and discrete rotation-minimizing frame mesh; it does not certify a manifold or self-intersection-free continuous surface, bound interpolation error, validate fluid physics, or support radiometric claims."
+  },
+  "gray_optics": {
+    "case_id": "explicit-gray-continuum-on-curved-integral-envelope",
+    "evidence_class": "synthetic-caller-supplied-optics",
+    "wavelengths_m": [1e-6, 2e-6, 3e-6],
+    "source_temperature_K": 700.0,
+    "emissivity": 0.8,
+    "absorption_coefficient_per_m": [0.5, 1.0, 2.0],
+    "profile_id": "whitepaper-gray-continuum-v1",
+    "support": {
+      "frame_id": "source-local",
+      "centers_m": [[0.0, 0.0, 0.0], [2.0, 0.0, 0.0]],
+      "radii_m": [1.0, 1.0]
+    },
+    "sampling": {
+      "directions": [
+        [1.0, 0.0, 0.0],
+        [0.0, 1.0, 0.0]
+      ],
+      "transverse_sample_count": 17,
+      "plane_margin_fraction": 0.1
+    },
+    "rays": [
+      {"ray_id": "axial-center", "origin_m": [-2.0, 0.0, 0.0], "direction": [1.0, 0.0, 0.0]},
+      {"ray_id": "crossflow-center", "origin_m": [1.0, -2.0, 0.0], "direction": [0.0, 1.0, 0.0]},
+      {"ray_id": "crossflow-offset", "origin_m": [1.0, -2.0, 0.5], "direction": [0.0, 1.0, 0.0]},
+      {"ray_id": "crossflow-miss", "origin_m": [1.0, -2.0, 1.5], "direction": [0.0, 1.0, 0.0]}
+    ],
+    "ray_t_min_m": 0.0,
+    "ray_t_max_m": 10.0,
+    "claim_ceiling": "Blackbody gray source and absorption are explicit demonstration inputs; no chemistry, line-by-line model, atmosphere inference, or external spectral validation."
+  },
+  "ray_support_geometry": {
+    "case_id": "exact-cylinder-and-conservative-capsule-ray-windows-v1",
+    "evidence_class": "deterministic-geometry-kernel-diagnostic",
+    "intersection_tolerance_m": 1e-10,
+    "straight_cylinder": {
+      "frame_id": "whitepaper-exact-cylinder",
+      "centers_m": [[0.0, 0.0, 0.0], [4.0, 0.0, 0.0]],
+      "radii_m": [0.75, 0.75],
+      "rays": [
+        {"ray_id": "full-center-chord", "origin_m": [-1.0, 0.0, 0.0], "direction": [1.0, 0.0, 0.0], "t_min_m": 0.0, "t_max_m": 6.0},
+        {"ray_id": "window-clipped", "origin_m": [-1.0, 0.5, 0.0], "direction": [1.0, 0.0, 0.0], "t_min_m": 2.0, "t_max_m": 4.0},
+        {"ray_id": "outside-radius-miss", "origin_m": [-1.0, 0.9, 0.0], "direction": [1.0, 0.0, 0.0], "t_min_m": 0.0, "t_max_m": 6.0}
+      ]
+    },
+    "curved_capsule_union": {
+      "frame_id": "whitepaper-curved-capsules",
+      "centers_m": [[0.0, 0.0, 0.0], [1.2, 0.3, 0.0], [2.2, 1.2, 0.0], [2.8, 2.4, 0.0]],
+      "radii_m": [0.25, 0.45, 0.3, 0.2],
+      "rays": [
+        {"ray_id": "bend-crossing", "origin_m": [-0.7, 0.8, 0.0], "direction": [1.0, 0.0, 0.0], "t_min_m": 0.0, "t_max_m": 5.0},
+        {"ray_id": "terminal-crossing", "origin_m": [2.3, -0.3, 0.0], "direction": [0.0, 1.0, 0.0], "t_min_m": 0.2, "t_max_m": 3.4},
+        {"ray_id": "outside-envelope-miss", "origin_m": [-0.7, 2.8, 0.0], "direction": [1.0, 0.0, 0.0], "t_min_m": 0.0, "t_max_m": 5.0}
+      ]
+    },
+    "claim_ceiling": "Geometry-kernel illustration only: straight constant-radius support uses an exact finite cylinder; other sectioned supports use a segment-maximum capsule union. Ray windows and the implementation tolerance are shown, but the tolerance is not a unit-coherent geometric error bound, a flow solution, or physical validation."
+  },
+  "moc_residual_history": {
+    "case_id": "test-derived-two-sided-conservative-residual-single-update-v1",
+    "case_builder": "tests.src.models.moc.test_reflected_domain._global_physical_closure_for_mixed_regime",
+    "sample_count": 9,
+    "reference_total_temperature_K": 1500.0,
+    "maximum_field_iterations": 3,
+    "maximum_interface_iterations": 1,
+    "use_conservative_residual_line_search": true,
+    "maximum_residual_backtracks": 2,
+    "normal_momentum_tolerance_Pa": 0.01,
+    "expected_residual_record_count": 1,
+    "claim_ceiling": "One deterministic test-derived MOC research case with one accepted exact-field re-solve. The signed-residual RMS descends slightly, but the residual solver reaches its iteration limit, the independent audit does not establish local consistency, global physical/shock closure remains false, and promotion/production are blocked. This is solver-path evidence, not a general convergence result or physical validation."
+  },
+  "moc_entropy_continuation_refinement": {
+    "case_id": "test-derived-variable-entropy-continuation-projection-ladder-v1",
+    "case_builder": "tests.src.validation.test_moc_euler_entropy_characteristic_field._internal_field",
+    "cycle_count": 4,
+    "subdivision_side_counts": [1, 4, 12, 16],
+    "expected_cell_counts": [7, 112, 1008, 1792],
+    "cell_residual_tolerance": 0.01,
+    "claim_ceiling": "One deterministic test-derived continuation band with barycentric state/pressure projection at four subdivision levels. The scalar cell residual mixes unlike Euler flux components and is not a unit-coherent physical error norm. The trend is not an observed convergence order or a newly solved characteristic net; characteristic re-closure, physical closure, external validation, and promotion remain false."
+  },
+  "planar_geometry": {
+    "case_id": "planar-forward-intersections-parabola-and-polygon-validity-v1",
+    "evidence_class": "deterministic-geometry-kernel-diagnostic",
+    "intersection_parameter_tolerance": 1e-10,
+    "intersection_condition_limit": 10000000000.0,
+    "ray_intersections": [
+      {
+        "case_id": "orthogonal-forward-crossing",
+        "ray_a": {"origin": [0.0, 0.0], "direction": [1.0, 0.0]},
+        "ray_b": {"origin": [2.0, -1.0], "direction": [0.0, 1.0]}
+      },
+      {
+        "case_id": "intersection-behind-first-ray",
+        "ray_a": {"origin": [0.0, 0.0], "direction": [1.0, 0.0]},
+        "ray_b": {"origin": [-1.0, 1.0], "direction": [0.0, -1.0]}
+      },
+      {
+        "case_id": "near-parallel-condition-rejection",
+        "ray_a": {"origin": [0.0, 0.0], "direction": [1.0, 0.0]},
+        "ray_b": {"origin": [0.0, 1.0], "direction": [1.0, 1e-12]}
+      }
+    ],
+    "parabola_coefficients": [1.0, 0.0, 0.0],
+    "parabola_rays": [
+      {"case_id": "two-forward-roots-smallest-selected", "origin": [-3.0, 4.0], "direction": [1.0, 0.0]},
+      {"case_id": "all-parabola-roots-behind-ray", "origin": [3.0, 4.0], "direction": [1.0, 0.0]}
+    ],
+    "polygon_tolerance_numeric": 1e-12,
+    "polygons": [
+      {"case_id": "valid-counterclockwise-square", "vertices": [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]]},
+      {"case_id": "valid-clockwise-square", "vertices": [[0.0, 1.0], [1.0, 1.0], [1.0, 0.0], [0.0, 0.0]]},
+      {"case_id": "self-intersecting-bowtie", "vertices": [[0.0, 0.0], [1.0, 1.0], [0.0, 1.0], [1.0, 0.0]]},
+      {"case_id": "duplicate-adjacent-vertex", "vertices": [[0.0, 0.0], [1.0, 0.0], [1.0, 0.0], [0.0, 1.0]]},
+      {"case_id": "zero-area-collinear", "vertices": [[0.0, 0.0], [1.0, 0.0], [2.0, 0.0]]}
+    ],
+    "claim_ceiling": "Deterministic planar-geometry kernel examples exercised against repository implementations and unit-test cases. Intersection residuals are diagnostics rather than additional acceptance gates; the condition and polygon tolerances follow implementation policies and are not unit-coherent geometric error bounds. No flow-field, mesh-manifold, or physical-validation claim is implied."
+  },
+  "fpa": {
+    "case_id": "two-pixel-gray-ray-operator-demo",
+    "evidence_class": "synthetic-downstream-operator",
+    "width_px": 2,
+    "height_px": 1,
+    "ray_pixel_indices_row_col": [[0, 0], [0, 0], [0, 1], [0, 1]],
+    "ray_collection_weights_m2_sr": [1e-6, 1e-6, 2e-6, 2e-6],
+    "exposure_s": 0.01,
+    "quantum_efficiency": [0.4, 0.5, 0.6],
+    "optical_throughput": [0.8, 0.85, 0.9],
+    "detector_response_id": "whitepaper-synthetic-detector-v1",
+    "electrons_per_count": 200.0,
+    "bit_depth": 12,
+    "claim_ceiling": "Deterministic expected electrons and ADC counts for a synthetic ray/detector operator case; not measured imagery, a noise realization, a detection result, or external validation."
+  },
+  "gas_nozzle_closure": {
+    "case_id": "test-derived-frozen-mixture-and-isentropic-nozzle-closure-v1",
+    "evidence_class": "deterministic-unit-test-derived-property-and-nozzle-closure",
+    "frozen_mixture": {
+      "mixture_id": "whitepaper-test-n2-o2-70-30",
+      "species": [
+        {"species": "nitrogen", "molecular_weight_kg_per_mol": 0.0280134, "cp_JpkgK": 1040.0},
+        {"species": "oxygen", "molecular_weight_kg_per_mol": 0.0319988, "cp_JpkgK": 918.0}
+      ],
+      "mass_fractions": [0.7, 0.3],
+      "valid_temperature_range_K": [250.0, 2000.0],
+      "state_temperature_K": 1200.0,
+      "state_pressure_Pa": 180000.0
+    },
+    "nozzle": {
+      "gamma_values": [1.2, 1.4, 1.67],
+      "area_ratios": [2.0, 4.0, 9.0, 25.0],
+      "throat_area_m2": 0.01,
+      "total_pressure_Pa": 2000000.0,
+      "total_temperature_K": 1000.0,
+      "branch": "supersonic",
+      "plot_gamma": 1.4,
+      "round_trip_mach_values": [0.3, 0.7, 1.5, 2.5, 4.0]
+    },
+    "claim_ceiling": "Test-derived local closure diagnostics only. Frozen-composition CHEM-0 properties and the calorically-perfect quasi-one-dimensional nozzle are separate model lanes; the mixture is not coupled into nozzle/MOC equations. No reaction, wall-loss, separation, noncircular, or external-validation claim is made."
+  },
+  "moc_caustic_shock_remesh": {
+    "case_id": "test-derived-source-strip-caustic-weak-shock-open-terminal-v1",
+    "evidence_class": "deterministic-moc-research-test-trace",
+    "case_builder": "tests.src.models.moc.test_caustic_terminal._fixture",
+    "verification_test": "test_solver_owned_simple_wave_reaches_open_typed_terminal",
+    "source_nozzle": {
+      "mach": 2.0,
+      "total_pressure_Pa": 2000000.0,
+      "total_temperature_K": 900.0,
+      "exit_radius_m": 0.05,
+      "characteristic_count": 8,
+      "additional_sample_count": 1
+    },
+    "selected_upstream_edge_state_slot": 0,
+    "downstream_invariant_family": "C+",
+    "attached_shock_branch": "weak",
+    "reference_handoff": {
+      "model": "separate test-constructed uniform attached-shock field",
+      "characteristic_state": {"x_m": 0.5, "y_m": 0.5, "theta_rad": -0.2, "mach": 2.0, "gamma": 1.4},
+      "total_pressure_Pa": 100000.0,
+      "outer_downstream_flow_angle_rad": 0.05,
+      "sample_count": 9,
+      "coupled_cell_start_x_m": 0.2,
+      "coupled_cell_end_x_m": 0.5
+    },
+    "claim_ceiling": "One deterministic test-derived research path. The detected bounded crossing is not a continuum fold proof; the upstream simple-wave trace is a prescribed one-dimensional constant-invariant boundary, and the incoming downstream handoff is a separate test-constructed reference field. Local shock/zone/terminal gates pass, but physical cell closure is false and chain promotion remains blocked. No external validation is claimed."
+  }
+}

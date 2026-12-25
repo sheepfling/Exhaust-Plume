@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+"""Package identity and version metadata."""
 from __future__ import annotations
 
 __all__ = (

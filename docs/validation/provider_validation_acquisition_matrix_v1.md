@@ -808,6 +808,47 @@ matching provider/operator is available.
 
 [NASA-TM-103135: Digital Filtering of Plume Emission Spectra](https://ntrs.nasa.gov/api/citations/19900016754/downloads/19900016754.pdf)
 
+## Additional public-source acquisition leads (not ingested or accepted)
+
+These NASA Technical Reports Server records identify potentially useful
+measurement programs. The reports and summaries do not by themselves provide
+the raw, calibrated, source-bound arrays needed by the comparison gates.
+
+- [Experimental determination of plume properties in full-scale
+  hydrogen-oxygen rockets (1989)](https://ntrs.nasa.gov/citations/19890059540)
+  describes an H2O-band measurement near 3.0 µm using a 1×256 platinum-silicide
+  detector array and emission/absorption methods. NTRS lists no downloadable
+  files. Request the raw radiance/absorption samples, calibration, detector
+  response, geometry, and engine-condition mapping; until obtained, this is a
+  lead for Signature/FPA evidence only.
+- [Space Shuttle Main Engine plume spectral monitoring preliminary results
+  (1987)](https://ntrs.nasa.gov/citations/19870057932) reports multi-instrument
+  observations from 220 nm to 15 µm, including spectral features and shock
+  structure images. NTRS lists no downloadable files. Seek the original data,
+  calibration records, instrument geometry, and operating-state logs from the
+  NASA Marshall source; the report abstract is not a comparison dataset.
+- [Infrared Imagery of Solid Rocket Exhaust Plumes
+  (2011)](https://ntrs.nasa.gov/citations/20120002972) describes IR imaging in
+  18 firings of a 5%-scale Ares I solid-motor acoustic test, with plume size
+  and shape considered alongside water-suppression conditions. The paper is
+  downloadable, but calibrated raw image arrays, camera response, and full
+  case metadata still need to be established. Treat extracted figures as
+  qualitative visualization evidence unless source data and measurement
+  operators are recovered.
+- [Study of Dual-Channel Infrared Spectroradiometer Systems, R-9183
+  (1973)](https://ntrs.nasa.gov/api/citations/19730012660/downloads/19730012660.pdf?attachment=true)
+  includes measurements for several propellant/test conditions. Its own
+  abstract reports that the data-reduction results were inconsistent and
+  yielded physically unrealistic plume properties because measurement
+  accuracy did not meet the narrow requirements. Use it to guide acquisition
+  and uncertainty analysis; do not treat its derived plume properties as an
+  accepted validation target without a fresh quality assessment.
+
+For every lead, record retrieval location, rights, exact files and hashes,
+instrument calibration, source conditions, frames, units, uncertainty, and the
+product-specific measurement operator before adding it to a calibration or
+validation split. These leads do not change any blocked comparison or claim.
+
 ## Gate matrix
 
 | Product gate | Provider/corpus evidence already present | Required provider-bound output or input | Why the current lane cannot close it | Acceptance condition for a future lane |

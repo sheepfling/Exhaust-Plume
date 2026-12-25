@@ -237,3 +237,7 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Local whitepaper review builds and render checks
+/output/pdf/whitepaper-review-*.pdf
+/tmp/pdfs/

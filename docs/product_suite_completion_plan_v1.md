@@ -20877,3 +20877,13241 @@ tests passed. The diagnostic manifest was regenerated without accepting data.
 The release gate requires the canonical intake manifest identity and
 alignment filename. All 39 release tests passed, including missing-identity
 regressions. The diagnostic manifest was regenerated.
+
+
+## November local solver investigation history
+
+### P3.43ak upstream state-equation normal-offset refinement checkpoint — 2026-09-12 (superseded by P3.43aq)
+
+The upstream conservative/entropy interface-strip lane now has an explicit
+normal-offset refinement operator:
+`op.moc.reflected-domain.global-mixed-regime-upstream-state-equation-offset-refinement-v1`.
+It rebuilds the exact global shock-frontier target at each strictly decreasing
+positive normal offset, retains exact closure/request/result/audit identity,
+and independently replays every equation.  Coverage requires monotone
+coarse-to-fine descent of the target-boundary entropy-log residual for each
+named source closure; it does not treat a narrow strip or a zero-width limit as
+a canonical free boundary.
+
+The pre-repair run for two disjoint local source closures passed the research
+trend gate at offsets `(1.0e-3, 5.0e-4, 1.0e-4, 5.0e-5)` with eight locally
+verified steps, reporting target-entropy residuals from `3.4985e-3` to
+`5.6682e-5` and from `4.7165e-3` to `8.9333e-5`.  P3.43aq found that this
+trend was measured through a non-conservative internal-face orientation and
+therefore withdrew it as acceptance evidence.  The interface-layer
+sensitivity hypothesis and simultaneous global entropy/free-boundary
+formulation remain open.
+
+The pre-repair focused regression, Ruff, Pyright, compilation, whitespace, and
+the existing promotion guards passed.  The offset operator remains exported
+through the validation package, while its strict trend gate is now correctly
+open after the conservation repair.  Canonical/global closure,
+provider/archive validation, physical shock-cell acceptance, and release
+readiness remain blocked.  No freeze rewrite, push, or tag was made.
+
+### P3.43al exact frontier-control propagation checkpoint — 2026-09-12 (working tree)
+
+The global joint state/frontier recheck now reconstructs its post-joint
+physical frontier with the exact source step's normal offset, offset side,
+compatibility and geometry tolerances, target-entropy tolerance, component
+tolerance, and characteristic family.  This removes a silent default-control
+substitution: the source frontier, the frontier-derived global solve, and the
+refreshed frontier now share the declared interface geometry and local
+fidelity settings.  The typed joint-solve request also rejects mismatched
+reference temperature or normal-closure component tolerance instead of
+allowing the recheck to run under a different physical contract.
+
+The explicit `5.0e-5 m` feedback regression passes for both source and
+refreshed frontier lineage; the offset-refinement regression, Ruff, Pyright,
+compilation, and lane-partition checks remain green.  The fine-offset
+diagnostic still passes aggregate per-channel tolerance while leaving the
+joint residual/fixed-point gate open (approximately `2.177e-1`), so this is
+contract hardening and research evidence, not canonical or production
+promotion.  Provider/archive evidence, accepted physical shock-cell
+comparisons, canonical/global closure, and the release freeze remain open;
+no push or tag was made.
+
+### P3.43am explicit moving near-front research-lane checkpoint — 2026-09-12 (working tree)
+
+The joint-feedback solver now has a bounded, explicitly named moving
+near-front research configuration: downstream probe fraction `5.0e-6`,
+`pseudo_time_step_s=2.0e-5`, `minimum_residual_descent_fraction=1.0e-8`, and
+frontier normal offset `1.0e-5 m`, with the existing `100 Pa` normal-momentum
+tolerance.  The smaller probe avoids treating an interior downstream cell as
+the shock-limit state; the larger pseudo-time step preserves measurable
+interface motion.  These are caller-declared research controls and are not
+defaults.
+
+A representative nine-sample mixed-regime closure now passes the exact
+checked-in fixed-point regression with the research status, aggregate
+per-channel tolerance, nested frontier-exchange replay, and independent audit
+verified.  Its joint RMS residual is approximately `1.0840e-4`, below the
+`1.0e-3` research threshold.  A separate exploratory replay also exercised the
+same controls across two source skews and the `(9, 11)` frontier resolutions;
+the automated test intentionally keeps the full-field fixed-point assertion
+representative because retaining all four coupled-field results in one worker
+exceeded the available memory.  The existing four-case refinement regression
+continues to own the cross-case ladder and closure-identity gate.
+
+The new regression passes; Ruff, Pyright, compilation, lane partitioning, and
+whitespace checks are green.  This closes a bounded research fixed-point seam
+only: canonical/global free-boundary closure, accepted physical shock-cell
+comparison, provider/archive validation, and release readiness remain open.
+All promotion flags remain false; no commit, push, or tag was made.
+
+### P3.43an mission Visualization playback timeline checkpoint — 2026-09-12 (working tree)
+
+Mission-time Visualization now has a typed `MissionVisualizationTimeline`
+parallel to the existing Signature and FPA timelines.  The evaluator freshly
+resolves each requested mission time and returns exact canonical visual
+snapshots with source trajectory positions, shared output frame, one model
+lane/model identity, stable section count, and stable visual-channel schemas.
+The timeline rejects mixed lanes, changed frames, changed schemas, duplicate
+or decreasing times, and arbitrary-time lookup; it never interpolates visual
+geometry, fields, or feature values.  The new type is exported through the
+public products namespace, completing the local renderer-facing playback seam
+for the five standardized model lanes.
+
+The focused mission/product regression passes (`49 passed` across mission,
+Signature-timeline, and model-Visualization tests); Ruff, Pyright, Python
+compilation, lane partitioning, and whitespace checks pass.  This is local
+composition evidence only: provider-bound Visualization comparisons,
+canonical/global closure, accepted physical shock-cell comparison,
+validation archives, and release readiness remain open.  The worktree is
+intentionally uncommitted; no push or tag was performed.
+
+### P3.43ao explicit frontier no-op convergence checkpoint — 2026-09-12 (working tree)
+
+The research frontier-residual exchange now has an explicit opt-in no-op
+policy for a source packet whose normalized residual norm is already at or
+below one.  It retains the exact source packet and target closure, records a
+typed `already-within-component-tolerance` admission reason, performs no
+geometry trial, and independently replays the no-op outcome.  The default
+exchange behavior remains unchanged: callers that do not opt in still need a
+real bounded geometry update with strict component descent.
+
+The direct no-op regression and the existing strict-update regression pass;
+Ruff, Pyright, compilation, and whitespace checks are clean.  A
+representative two-step joint state/frontier feedback run with the option
+enabled now completes both nested exchanges and independently verifies the
+frontier-residual chain.  Its aggregate residual chain remains open because
+aggregate descent/fixed-point evidence is still false; this policy repair is
+not a global or canonical closure claim.  Provider/archive validation,
+accepted physical shock-cell comparison, canonical/global closure, and the
+release freeze remain open.  No commit, push, or tag was made.
+
+### P3.43ap canonical v1 renderer-neutral adapter checkpoint — 2026-09-12 (working tree)
+
+The canonical public v1 contracts now have a direct renderer-neutral
+visualization seam in `exhaust_plume.contracts.visualization`, exported by
+both `exhaust_plume.contracts` and `exhaust_plume.api.v1`.  It adapts the
+sectioned-tube Visualization result, the request-bound Signature intensity
+grid, and the request-bound spectral ray-transfer bundle.  It also exposes
+finite axisymmetric zone polygons, conservative spatial support, and
+projected-area metadata as separate spatial views.  Metadata, frame IDs,
+snapshot/result/provenance identity, validity masks, sample statuses,
+uncertainty, ray intervals, hit/miss state, optical depth, and optional plume
+intersection intervals remain attached to the adapted data.
+
+Signature and ray-transfer adapters require the exact request/result pair
+because the result contracts intentionally omit the direction/ray geometry
+axes.  Frame and shape mismatches fail closed before indexing.  Spatial
+support and projected area remain metadata-only views, and zone data remains a
+finite polygon field; no continuous medium, mesh, measurement operator,
+resolved radiance, or higher-fidelity source is inferred.  The canonical
+dispatcher accepts a single zone only by wrapping that exact zone in a
+one-zone field view, preserving the supporting capability boundary.
+
+The canonical/API contract tests pass (`26 passed`), and the existing
+standard-visualization, legacy visualization, gallery, and zone-adapter
+regressions pass (`40 passed, 1 legacy deprecation warning`).  Ruff, Pyright,
+Python compilation, lane partitioning (`141` modules across `12` lanes), and
+whitespace checks are clean.  This closes the local renderer-facing canonical
+adapter seam but does not add provider-bound comparisons, raw validation
+archives, physical/global closure, accepted shock-cell lengths, or release
+readiness.  The worktree remains intentionally uncommitted; no push or tag
+was performed.
+
+### P3.43aq upstream strip internal-face conservation repair — 2026-09-12 (working tree)
+
+The research-only upstream interface-strip finite-volume residual had a real
+internal-face orientation defect: the numerical flux was evaluated with the
+cell states reversed relative to the shared-face normal, and the residual
+update applied the opposite cell signs.  A uniform-state conservation
+invariant now passes for both offset orientations after correcting the state
+ordering and residual accumulation.  The regression retains the physical
+meaning of the check rather than accepting a scalar residual norm alone.
+
+Because the old offset-refinement trend was measured through that defective
+internal-face assembly, the previous strict coarse-to-fine entropy trend is no
+longer accepted as evidence.  The two disjoint offset ladders now correctly
+return the typed `TREND_FAILURE` with finite, independently replayable
+equation results; the measured post-repair target-entropy residuals are
+approximately `3.32e-5 -> 5.67e-5` for the seven-sample source and
+`2.49e-5 -> 4.38e-5` for the nine-sample source.  The open trend is retained
+as a blocker for the interface-layer hypothesis and is not promoted to global
+closure.  The focused upstream-equation slice passes (`6 passed`); canonical
+closure, accepted physical shock-cell lengths, provider/archive evidence, and
+release readiness remain open.  No push or tag was performed.
+
+### P3.43ar frontier-to-global coupling boundary audit — 2026-09-12 (working tree)
+
+The post-repair audit also makes the remaining global-coupling gap explicit.
+The mixed-regime frontier step is lineage-checked and its exact sample
+resolution is consumed by the joint global solve, but the frontier's physical
+state-equation, compatibility, free-boundary, and normal-closure residuals are
+not yet part of the global state-update equations.  They are refreshed and
+reported in the aggregate packet after the global update; they do not drive the
+global boundary solve itself.  This is why changing the interface-strip offset
+leaves the representative joint residual at approximately `2.177e-1` while
+the frontier diagnostics change, and why the result remains research evidence
+rather than a globally coupled fixed point.
+
+The next canonical-closure slice must introduce an explicit typed residual
+consumer (or a solver-owned coupled equation) that maps the frontier residual
+vector into the global update with units, frame, and discretization identity
+preserved, then independently replays both sides.  A post-hoc aggregate norm
+or resolution-only handoff is insufficient.  Until that seam exists and passes
+disjoint refinement plus physical validation, the canonical free-boundary,
+production shock-cell, Signature, FPA, provider/archive, and release gates
+remain closed.  No push or tag was performed.
+
+### P3.43as ordered frontier-residual preconditioner checkpoint — 2026-09-12 (working tree)
+
+The next research seam is now explicit in
+`op.moc.reflected-domain.global-mixed-regime-frontier-residual-preconditioned-joint-state-v1`.
+It consumes the locally verified frontier residual packet through the bounded
+geometry exchange first, then uses the exact resulting closure as the source
+of fresh global boundary/state feedback, rebuilds the physical frontier with
+the source step's unchanged offset/tolerance/family contract, and only then
+invokes the mixed-regime joint state/frontier solve.  The typed result records
+the order, source/final closure identities, post-exchange frontier lineage,
+and joint-solve lineage; the public audit replays the complete ordered chain.
+
+The representative mixed-regime integration regression passes, including the
+explicit assertion that the residual-exchange closure is the exact source of
+the fresh global feedback and rebuilt frontier.  Ruff, Pyright, compilation,
+and whitespace checks are clean.  This closes the previous sequencing gap as
+research evidence, but it is still a sequential geometry preconditioner, not
+a simultaneous global/free-boundary residual equation.  Global coupling,
+canonical free-boundary closure, the open upstream entropy trend, accepted
+physical shock-cell lengths, provider/archive validation, Signature/FPA
+promotion, and release readiness remain blocked.  No commit, push, or tag was
+performed.
+
+### P3.43at optional profile-plus-frontier residual preconditioner checkpoint — 2026-09-12 (working tree)
+
+The ordered frontier consumer now has an explicit opt-in two-block research
+configuration.  When `consume_profile_residual_update=true`, it first creates
+a fresh solver-owned boundary/state handoff, consumes the dimensioned
+compression-profile response, rebuilds the frontier from the selected fresh
+closure, and only then runs the existing frontier residual geometry exchange,
+fresh global handoff, and joint state/frontier solve.  The typed result retains
+the profile closure, profile frontier, residual-exchange source frontier, and
+all exact closure fingerprints; the independent audit replays both blocks and
+checks the same lineage.  The default remains the prior frontier-only path.
+
+The mixed-regime regression passes for both the unchanged default path and the
+explicit two-block path (`2 passed` in the focused slice).  The two-block
+fixture deliberately declares a `-0.5` compression-envelope skew and a
+`1.0e-12` positive research descent floor: the profile-only residual minimum
+does not pass the subsequent frontier gate, while the declared candidate does.
+This is retained as an explicit control, not hidden as a new default.  Ruff,
+Pyright, compilation, and whitespace checks remain clean.
+
+This closes a stronger sequential residual-preconditioning seam, but it does
+not provide the missing simultaneous global/free-boundary equation or physical
+validation.  The upstream entropy trend remains open after the conservation
+repair; accepted physical shock-cell lengths, provider/archive evidence,
+Signature/FPA promotion, and release readiness remain blocked.  No push or tag
+was performed.
+
+### P3.43au dimensioned frontier residual equation-contract checkpoint — 2026-09-13 (working tree)
+
+The frontier residual packet now carries explicit solver-owned identity for its
+Cartesian point frame, two-sided normal-closure discretization,
+shock-front-point geometry parameterization, and all five channel units.  Those
+fields participate in the packet fingerprint and serialized report, so a
+later consumer cannot silently reinterpret a residual vector from another
+frame, stencil, or measurement convention.
+
+The new validation-only contract
+`op.moc.reflected-domain.global-mixed-regime-frontier-residual-equation-contract-v1`
+retains the complete five-channel packet and consumes only the declared
+normal-momentum channel to form a bounded, dimensioned interior normal
+displacement proposal.  The mass, tangential-momentum, energy, and
+entropy-proxy channels remain explicit acceptance gates; endpoint guards,
+positive residual sign convention, source packet fingerprint, and replay are
+all typed and independently checked.  The focused contract and existing
+frontier exchange regressions pass (`3 passed` in the selected slice), with
+Ruff and compilation clean.
+
+This closes the metadata/partial-consumer seam requested by the canonical
+closure plan, but it is not the missing simultaneous global/free-boundary
+equation: `global_coupling_verified`, `canonical_free_boundary_verified`, and
+production promotion remain false.  The next physical step must replace this
+bounded research control with a solver-owned coupled equation that consumes
+the full residual vector in declared units, then pass disjoint case/refinement
+and external validation gates.  The upstream entropy trend, accepted physical
+shock-cell lengths, provider/archive evidence, Signature/FPA promotion, and
+release readiness remain blocked.  No commit, push, or tag was performed.
+
+### P3.43av typed dimensioned-control handoff into the real frontier exchange — 2026-09-13 (working tree)
+
+The ordered frontier preconditioner now has an explicit opt-in handoff from the
+dimensioned residual-equation contract into the bounded geometry exchange.  The
+preconditioner builds the packet from the exact source frontier, derives the
+geometry-point count from the retained Euler shock boundary, independently
+replays the contract, and passes only the exact proposal displacements,
+source-packet fingerprint, and frame identity into the exchange.  The exchange
+rejects partial or stale handoffs, applies its existing line search to the typed
+proposal, and disables attachment-tangent updates for this interior-normal
+contract.  The default and profile-plus-frontier paths remain unchanged.
+
+The real mixed-regime opt-in fixture (using a non-attachment sample band)
+converges through the residual exchange, fresh global feedback, rebuilt frontier,
+and joint state/frontier solve; its independent audit also reproduces the
+dimensioned-control handoff.  The focused contract/preconditioner slice passes
+(`3 passed`), the existing default/profile preconditioner slice passes
+(`3 passed`), and Ruff, Pyright, compilation, and whitespace checks are clean.
+The momentum scale is an explicit research control rather than a calibrated
+physical Jacobian, so this remains promotion-blocked and does not claim a
+simultaneous global closure.
+
+This closes one executable research handoff in the plan.  It does not close the
+full-vector solver-owned coupled equation, disjoint calibration/validation
+split, external provider/archive evidence, accepted physical shock-cell
+lengths, Signature/FPA promotion, or release readiness.  No commit, push, or
+tag was performed.
+
+### P3.43aw full residual-vector admission checkpoint — 2026-09-13 (working tree)
+
+The new research-only operator
+`op.moc.reflected-domain.global-mixed-regime-full-residual-vector-closure-v1`
+now runs a fresh coupled boundary-state, physical-frontier, and joint-state
+field solve for each frontier geometry candidate.  It retains the ordered
+33-channel aggregate residual vector from both the baseline and candidate
+fields, and admits a candidate only when every normalized channel is
+non-worsening with at least one strict improvement.  Its independent replay
+also checks the candidate/source closure fingerprints, nested exchange and
+feedback audits, vectors, admission flags, and promotion ceiling.
+
+The representative mixed-regime case demonstrates the required fail-closed
+behavior: the frontier-only candidate improves its local packet but worsens
+several downstream/overlap channels by a small amount, so the full-vector
+operator returns `RESIDUAL_ADMISSION_FAILURE` rather than accepting the
+candidate.  The focused replay regression passes (`1 passed`), and Ruff,
+Pyright, compilation, and whitespace checks are clean.
+
+This is executable full-vector admission evidence, not the missing simultaneous
+global/free-boundary equation: the geometry proposal still comes from the
+sequential frontier research exchange, and the operator remains
+promotion-blocked.  Canonical closure, physical shock-cell lengths,
+provider/archive validation, Signature/FPA promotion, and release readiness
+remain open.  No commit, push, or tag was performed.
+
+### P3.43ax one-sided shock-interface diagnosis — 2026-09-13 (working tree)
+
+The repaired upstream interface-strip ladder was replayed against the exact
+global field with the physical side assignment made explicit.  The positive
+normal side is the bounded post-shock field; the target profile supplied by the
+current upstream-state builder is the upstream shock state.  The strip is
+therefore a shock-crossing interface, not a smooth same-state zero-width
+limit.  The negative side is outside the retained bounded field and fails
+closed through the existing source-sampling lineage gate.
+
+The post-repair metrics support that interpretation: entropy-flux defects are
+zero and conservative residuals remain finite, while the current
+target-boundary entropy metric rises across both fine-offset ladders
+(`3.32e-5 -> 5.67e-5` for the seven-sample source and
+`2.49e-5 -> 4.38e-5` for the nine-sample source).  The typed
+`TREND_FAILURE` is consequently retained; the entropy gate is not relaxed and
+the result is not promoted as global closure.
+
+The next physical seam is an explicit one-sided shock consumer: retain and
+audit upstream/downstream shock states and total-pressure traces, measure the
+Rankine–Hugoniot mass/momentum/energy residuals and entropy production across
+the jump, and use a downstream-target offset ladder for smooth-side
+refinement.  That evidence must then be consumed by the full coupled global
+update, not appended as a post-hoc aggregate.  Until then, simultaneous
+global/free-boundary closure, accepted shock-cell lengths, provider/archive
+validation, Signature/FPA promotion, and release readiness remain blocked.
+No push or tag was performed.
+
+### P3.43ay explicit downstream shock-side target seam — 2026-09-13 (working tree)
+
+The upstream interface-strip request now carries an explicit typed
+`target_side` contract (`upstream` or `downstream`).  The global shock-frontier
+builder retains the existing upstream/shock-crossing path by default, while an
+explicit downstream selection consumes the solver-owned post-shock states and
+post-shock total-pressure trace under a distinct source identity.  The request
+report and replay therefore expose which physical side was used; a downstream
+smooth-side probe cannot be mistaken for upstream Rankine–Hugoniot evidence.
+
+The new downstream-target solve and independent audit pass on the mixed-regime
+fixture, alongside the existing upstream equation and open offset-trend
+regressions.  Ruff, Pyright, compilation, and whitespace checks are clean.
+This is a bounded research seam only: the downstream target is not yet an
+independent zero-width refinement ladder, the full shock-jump/entropy
+consumer is not yet part of the global update, and canonical/global/production
+flags remain false.  The next step is to build the disjoint downstream-side
+ladder around this target and compare its Rankine–Hugoniot and entropy-
+production channels before attempting simultaneous global coupling.  No push
+or tag was performed.
+
+### P3.43az downstream-side refinement and shock-jump evidence — 2026-09-13 (working tree)
+
+The offset-refinement runner now accepts the explicit target-side contract.
+For `target_side='downstream'`, it executes fresh coarse-to-fine offset
+requests on the bounded post-shock side, measures the conservative
+source/target mismatch in a scale-safe state norm, and requires strict
+coarse-to-fine descent.  The runner also retains the exact closure-owned
+shock-curve Rankine–Hugoniot maximum and checks one-sided entropy production
+from the upstream/downstream total-pressure traces before admitting the
+research result.
+
+Two distinct mixed-regime closures with five offsets each pass the new
+cross-case research ladder and independent replays.  The smooth-side mismatch
+decreases on every ladder; the RH residuals remain at the closure tolerance
+(`~1e-14` on the representative cases), and the entropy-production channel is
+finite and nonnegative.  The upstream/shock-crossing ladder still reports its
+intentional `TREND_FAILURE`, so no gate was weakened or relabeled.
+
+The focused upstream/full-vector slice passes (`7 passed`), with Ruff,
+Pyright, compilation, lane partitioning, and whitespace checks clean.  This
+is still not a simultaneous global/free-boundary equation or a production
+shock-cell claim: the side evidence is not yet consumed by the global state
+update, external validation archives remain absent, and Signature/FPA release
+gates remain open.  No push or tag was performed.
+
+### P3.43ba lagged full-vector control handoff — 2026-09-13 (working tree)
+
+The full-vector research operator now creates a typed control from the exact
+independently audited baseline 33-channel residual vector.  The control retains
+channel order, normalized residual values, source-closure fingerprint, and a
+replayable fingerprint; every channel contributes to a bounded RMS damping
+factor.  The local five-channel frontier residual exchange consumes that
+control through its solver-owned effective relaxation, so the complete vector
+now participates in the geometry update rather than existing only as a
+post-hoc admission packet.
+
+The candidate iteration and nested exchange report retain the control object,
+and the independent full-vector replay checks its fingerprint and exact vector
+identity.  The representative frontier-only candidate still worsens other
+retained channels and is rejected, so the new handoff does not weaken the
+componentwise admission gate.  The focused regression passes (`1 passed`),
+with Ruff, Pyright, compilation, and whitespace checks clean.
+
+This is deliberately a lagged damping controller, not a calibrated Jacobian
+or a simultaneous global/free-boundary equation: the local frontier channel
+still supplies the trial direction, and the control is not a production
+physics claim.  Global/canonical coupling, disjoint calibration/validation,
+accepted physical shock-cell lengths, provider/archive evidence,
+Signature/FPA promotion, and release readiness remain blocked.  No commit,
+push, or tag was performed.
+
+### P3.43bb full-vector probe-scale audit — 2026-09-13 (working tree)
+
+The full-vector candidate was replayed with a tenfold smaller geometry probe
+(``1e-6 m``) in addition to the representative ``1e-5 m`` probe.  Both
+replays independently retain the exact 33-channel baseline/candidate vectors,
+the typed lagged control, the nested frontier exchange audit, and the
+promotion-blocked result.  The smaller probe reduces the local frontier
+defects, but downstream overlap and coupled-state channels still increase;
+the component-wise full-vector admission gate therefore remains
+``RESIDUAL_ADMISSION_FAILURE``.  This is a physical-response failure of the
+current sequential trial, not evidence for a numerical tolerance relaxation.
+
+The result narrows the next canonical-closure task: add an explicitly
+recorded full-vector step/line-search response that selects geometry from the
+complete coupled residual (or solves its coupled Jacobian), while retaining
+the lagged-control source fingerprint and independently replaying the target
+closure lineage.  Until that update consumes the full vector as an equation
+rather than a damping/admission wrapper, simultaneous global/free-boundary
+closure, accepted shock-cell lengths, provider/archive validation,
+Signature/FPA promotion, and release readiness remain blocked.  No commit,
+push, or tag was performed.
+
+### P3.43bc bounded full-vector step-search checkpoint — 2026-09-13 (working tree)
+
+The research full-vector operator now accepts an explicit descending tuple of
+bounded geometry-step scales.  Each declared scale runs a fresh frontier
+exchange, nested coupled feedback, independent exchange audit, and complete
+33-channel baseline/candidate comparison.  The operator retains the first
+candidate that satisfies component-wise non-worsening plus strict descent; if
+none is admitted, it retains the lowest-norm audited candidate (or the last
+failed exchange) so the independent replay still preserves fail-closed
+evidence.  The selected candidate closure is retained as typed lineage even
+when admission is rejected.  Attempted and selected scales are typed in the
+request, iteration, report, and replay fingerprints.
+
+The default remains ``(1.0,)`` for reproducibility.  An opt-in mixed-regime
+fixture exercised ``(1.0, 0.5)``; both candidates were independently replayed,
+the selected scale remained ``1.0``, and the result remained
+``RESIDUAL_ADMISSION_FAILURE`` because downstream/coupled channels still
+worsened.  Ruff, Pyright, compilation, whitespace, and the focused full-vector
+regression pass.  This is a bounded relaxation-scale search, not a calibrated
+simultaneous Jacobian or a production-physics claim; no tolerance was relaxed.
+
+The next canonical task is still to derive the geometry direction from the
+complete coupled residual/Jacobian and consume the accepted shock-side evidence
+inside that global update.  Physical shock-cell lengths, disjoint
+calibration/validation, provider/archive evidence, Signature/FPA promotion,
+and release readiness remain blocked.  No commit, push, or tag was performed.
+
+### P3.43bd typed complete-vector step response — 2026-09-13 (working tree)
+
+Each locally audited full-vector geometry candidate now contributes a typed
+step-response record: the exact baseline vector, ordered attempted scales,
+candidate 33-channel vectors, residual deltas, finite-difference directional
+slopes, and selected scale.  The selected candidate closure and this response
+are retained together in the iteration, and independent replay compares the
+complete response report rather than only the final admission flags.  The
+response explicitly records the current frontier-residual direction and its
+bounded step family; it is evidence for the next coupled solve, not a claim of
+a simultaneous Jacobian.
+
+The two-scale mixed-regime regression passes with replayed response data
+(`1 passed`); Ruff, Pyright, compilation, and whitespace checks remain clean.
+The candidate still fails closed on the worsening downstream/coupled channels.
+The next canonical step is to replace or augment this one-direction response
+with independently probed geometry directions and a solver-owned coupled
+Jacobian/line search.  External validation archives, accepted physical
+shock-cell lengths, Signature/FPA promotion, and release provenance remain
+open.  No commit, push, or tag was performed.
+
+### P3.43be explicit non-admitted geometry probe seam — 2026-09-13 (working tree)
+
+The frontier residual exchange now has an opt-in
+`retain_non_admitted_trial` mode.  Ordinary exchange behavior is unchanged and
+still returns `RESIDUAL_REJECTION`; the opt-in returns the distinct
+`COMPLETED_RESEARCH_FRONTIER_RESIDUAL_EXCHANGE_WITH_OPEN_RESIDUAL` status,
+retains the exact trial packet/closure, marks that geometry was not consumed
+into the solver chain, and exposes `probe_completed`.  Its independent replay
+checks the retained trial response.  The full-vector request can explicitly
+enable this seam so a coupled response study can retain a locally non-admitted
+field without treating it as a solved update or relaxing any gate.
+
+The direct retained-probe regression and the full-vector integration regression
+pass (`2 passed`), with Ruff, Pyright, compilation, and whitespace checks clean.
+This is the prerequisite seam for independently probing geometry directions and
+assembling a coupled Jacobian; it is not itself a physical closure or a
+promotion path.  External validation data, accepted shock-cell lengths,
+Signature/FPA promotion, and release provenance remain open.  No commit, push,
+or tag was performed.
+
+### P3.43bf independent dimensioned geometry-response columns — 2026-09-13 (working tree)
+
+The full-vector closure module now exposes an explicit geometry-response probe
+operator.  A caller supplies one or more dimensioned displacement vectors in
+the frontier packet frame; each vector is passed through the exact Euler
+frontier exchange, fresh coupled feedback, nested exchange/feedback audits,
+and the complete ordered 33-channel residual vector.  Locally non-admitted
+trials may be retained only through the explicit probe seam, and no probe is
+consumed as the current solver state.  The result retains the response columns,
+source lineage, and an independent replay audit for the entire probe matrix.
+
+One interior-direction mixed-regime probe completed end-to-end with a verified
+response column and replay (`1 passed`).  This is the concrete input needed for
+a future solver-owned coupled Jacobian/line search; it remains research-only
+and does not imply physical closure, production shock-cell fitting, or product
+promotion.  External validation archives, accepted physical shock-cell lengths,
+Signature/FPA promotion, and release provenance remain open.  No commit, push,
+or tag was performed.
+
+### P3.43bg bounded response-space geometry proposal — 2026-09-13 (working tree)
+
+The retained response columns can now be consumed by a typed regularized
+normal-equation proposal.  The proposal solves only in the span of the
+caller-supplied dimensioned directions, bounds every coefficient, retains the
+combined displacement in the frontier frame, and reports the predicted complete
+33-channel residual, residual non-negativity, componentwise non-worsening,
+strict descent, and linear-system residual.  Singular or unsupported response
+data fail closed; no predicted vector is silently clipped or promoted.
+
+The interior mixed-regime response replay now builds and validates this
+proposal end-to-end (`1 passed`), with Ruff, Pyright, compilation, and
+whitespace checks clean.  This is the solver-owned input to the next bounded
+candidate line search, not yet an accepted coupled update or a physical
+Jacobian claim.  External validation archives, accepted physical shock-cell
+lengths, Signature/FPA promotion, and release provenance remain open.  No
+commit, push, or tag was performed.
+
+### P3.43bh proposal-driven complete-vector line search — 2026-09-13 (working tree)
+
+The response-space proposal now feeds an explicit bounded line search.  Each
+requested scale is converted into a dimensioned displacement and evaluated by
+the same exact frontier exchange, fresh coupled feedback, and full 33-channel
+response operator.  The line search admits a scale only when every retained
+channel is non-worsening and at least one strictly descends; otherwise it keeps
+the best complete candidate as diagnostic evidence and returns
+`RESIDUAL_ADMISSION_FAILURE`.  The proposal, all candidate response columns,
+selected scale, admission flags, and replay are typed; no candidate is
+consumed into production state.
+
+The single-scale mixed-regime line-search regression runs through baseline,
+candidate, and independent replay (`1 passed`, 187.72 seconds).  It correctly
+rejects the proposal because at least one coupled channel worsens; the replay
+audit remains verified.  Ruff, Pyright, compilation, and whitespace checks
+remain clean.  This is the first solver-owned complete-vector line-search
+consumer, not canonical closure or a production claim.  External validation
+archives, accepted physical shock-cell lengths, Signature/FPA promotion, and
+release provenance remain open.  No commit, push, or tag was performed.
+
+### P3.43bi response-rank and coverage gate — 2026-09-13 (working tree)
+
+Geometry-response proposals now report scale-aware residual-response rank and
+dimensioned geometry-direction rank.  A line-search request may require a
+minimum residual-response rank before candidate evaluation; insufficient or
+singular coverage fails in the proposal stage.  This prevents a regularized
+single-direction fit from being mistaken for a multi-directional coupled
+Jacobian.  The two-direction mixed-regime smoke still returns the same
+componentwise `RESIDUAL_ADMISSION_FAILURE`, so the admission gate and fidelity
+ceiling are unchanged.
+
+The updated interior probe/proposal/lineage regression passes (`1 passed`), and
+Ruff, Pyright, compilation, and whitespace checks remain clean.  Independent
+physical validation, accepted shock-cell lengths, Signature/FPA promotion, and
+release provenance remain open.  No commit, push, or tag was performed.
+
+### P3.43bj declared uncertainty coverage for standardized model views — 2026-09-13 (working tree)
+
+The five-lane renderer-neutral model bundle now accepts optional, source-
+declared absolute uncertainty alongside section channels and polygon-field
+channels.  The values retain per-sample missingness, same-unit semantics, and
+nonnegative finite-domain checks; JSON bundle serialization preserves them
+without assigning a confidence level or inventing uncertainty where a provider
+did not supply it.  The model-channel gallery renders available uncertainty as
+a masked band and leaves unavailable samples unfilled.
+
+The focused model-visualization and gallery regression passes (`28 passed`),
+with Ruff and Python compilation clean.  This closes a local Visualization
+evaluation gap only.  It does not turn diagnostic geometry into physical
+validation, and provider-bound comparisons, canonical closure, physical
+shock-cell lengths, Signature/FPA promotion, and release provenance remain
+open.  No commit, push, or tag was performed.
+
+### P3.43bk centered complete-vector geometry response — 2026-09-13 (working tree)
+
+The response-space geometry operator now supports an explicit, opt-in
+`centered-difference` mode.  A caller supplies equal-and-opposite dimensioned
+probe displacements; the operator retains deterministic pair lineage, forms
+one central residual-response column per pair, aligns proposal coefficients to
+that reduced basis, and carries the mode through the bounded line-search
+request and replay report.  Malformed or overlapping pair metadata fails
+closed, including non-integer indices, non-opposite displacements, and
+non-canonical plus/minus ordering.  The existing forward-difference mode
+retains its original one-coefficient-per-probe contract.
+
+The centered single-pair line-search regression passes (`1 passed`, 33.24
+seconds) and rejects the candidate through the complete-vector admission gate.
+A four-direction signed mixed-regime probe also completed with independent
+replay: residual-response rank `4`, geometry-direction rank `4`, baseline
+residual norm `2.1691026780`, predicted norm `2.1689651727`, and worsening
+channels `11, 21, 22, 26, 28, 29, 30`.  The proposal therefore remains
+research-only and is correctly not admitted.  No physical shock-cell closure,
+external validation comparison, Signature/FPA promotion, or release claim is
+implied.  External validation archives, accepted physical shock-cell lengths,
+provider comparisons, and release provenance remain open.  No commit, push, or
+tag was performed.
+
+### P3.43bl bounded response-span feasibility diagnostic — 2026-09-13 (working tree)
+
+The four central response columns were also evaluated over a bounded
+nine-level coefficient lattice (`9^4 = 6561` predicted candidates).  No
+nonzero lattice point produced complete-vector strict component-wise
+non-worsening; the zero vector was the only point tied for the best maximum
+normalized increase, and no strictly feasible point was found.  This is a
+coarse response-space diagnostic rather than a proof about the continuous
+span and it does not replace fresh field solves.  It does, however, separate
+the current failure from merely choosing an unfortunate regularized
+least-squares direction: the sampled local span has no obvious all-channel
+descent direction at this scale.
+
+Scope-marker hygiene now passes across the repository (`530` files), and the
+working-tree diff is whitespace-clean.  The next physical step is therefore
+to add or correct a solver-owned equation/geometry degree of freedom and
+repeat the complete-vector probe, not to relax the admission gate or promote
+the current response fit.  External validation archives, provider-bound
+comparisons, physical shock-cell acceptance, and release provenance remain
+open.  No commit, push, or tag was performed.
+
+### P3.43bm expanded signed geometry-span probe — 2026-09-13 (working tree)
+
+The centered response probe was expanded from four to seven valid interior
+geometry coordinates (fourteen signed trials).  The retained geometry rank
+rose to `7`, while the complete residual-response rank reached only `5`; the
+regularized proposal reduced the predicted residual norm from
+`2.1691026780` to `2.1688827253` but worsened channels `10, 11, 21, 22, 25,
+28, 29, 30`.  This broadens local spatial coverage without producing a
+component-wise admissible direction.  It is response-space evidence only;
+the trial was not consumed into a field or product lane, and no continuous
+feasibility claim is made.  The next solver work must address the missing
+equation/closure degree of freedom rather than promote a higher-dimensional
+least-squares fit.  External validation archives, provider comparisons,
+physical shock-cell acceptance, and release provenance remain open.  No
+commit, push, or tag was performed.
+
+### P3.43bn typed attachment-tangent complete-vector response — 2026-09-13 (working tree)
+
+The complete-vector response seam now exposes the existing solver-owned
+attachment-tangent update as a separate typed control.  Normal probes retain
+the packet-length signed normal displacement vector; attachment-tangent probes
+retain one signed scalar displacement bound to the same frontier packet/frame
+fingerprint.  The exchange validates the controls as mutually exclusive,
+replays the selected mode, and the proposal refuses to mix normal and tangent
+bases.  Candidate line-search requests rebind their mode tuple to the single
+proposed candidate, preserving replay for multi-probe responses.
+
+The centered normal and centered attachment-tangent regressions pass (`2
+passed`, 64.29 seconds), and the original forward normal response regression
+still passes (`1 passed`, 185.56 seconds).  The tangent response line search
+remains `RESIDUAL_ADMISSION_FAILURE` with an independently verified replay.
+In a direct complete-vector tangent composition, the residual norm moved from
+`2.1691026780` to `2.1690916322`, but channels `20, 23, 24, 25, 26, 27`
+worsened and the candidate feedback did not converge, despite its nested
+audit replaying.  This identifies a real coupled-closure defect; it does not
+authorize a relaxed gate or a production update.  External validation,
+physical shock-cell acceptance, Signature/FPA promotion, and release
+provenance remain open.  No commit, push, or tag was performed.
+
+### P3.43bo reduced-order indexed calibration/validation contract — 2026-09-13 (working tree)
+
+The reduced-order shock-train lane now has its own external-observation
+contract, separate from the planar-MOC measurement types.  It accepts only
+owner-supplied indexed cell features (length, start/end position, or effective
+core diameter), requires explicit metres/axial-transverse metadata, and
+rejects missing or duplicate cell indices without interpolation.  A typed
+review requires disjoint calibration and validation case identities, exact
+physical-domain coverage, owner-supplied residual tolerances, and physically
+terminated model results.  Pressure-extrema spacing remains diagnostic-only
+and cannot satisfy this contract.
+
+The contract/review tests pass (`11 passed`), along with repository-wide Ruff,
+Pyright, compilation, and scope-marker checks.  A passing indexed review still
+does not fit closure coefficients or authorize a reduced-order production
+claim; with no real indexed shock-cell archive supplied, the component
+validator remains explicitly blocked on external data.  Canonical first-cell
+closure, provider-bound Signature/FPA evidence, and release provenance remain
+open.  No commit, push, or tag was performed.
+
+### P3.43bp explicit physical first-cell acceptance boundary — 2026-09-13 (working tree)
+
+The planar-MOC lane now has an explicit non-promoting acceptance operator for
+the physical first-cell length.  It composes the exact highest-resolution P3
+refinement lineage with local physical closure, canonical reflected free-
+boundary evidence, canonical Euler evidence, solver-owned downstream-boundary
+closure, resolution-stable first-cell length, and the indexed external review.
+The external side must include ``cell_index=1`` axial length in both disjoint
+calibration/validation comparisons and retain an explicit uncertainty; no
+uncertainty or feature is inferred.
+
+The operator reports each gate independently and keeps chain promotion and
+product claims false even if a future physical-length acceptance passes.  The
+real refinement regression passes (`1 passed`); its current result is the
+expected typed ``blocked-canonical-reflected-closure`` state, with the test
+fixture’s external residual review passing but its uncertainty intentionally
+absent.  This closes the acceptance-schema gap without claiming canonical
+physics or external product validation.  Provider/archive inputs,
+canonical/global closure, continued-chain acceptance, Signature/FPA evidence,
+and release provenance remain open.  No commit, push, or tag was performed.
+
+### P3.43bq source-bound model station inspector — 2026-09-13 (working tree)
+
+The five-lane model visualization gallery now emits a deterministic
+``model.station-inspector`` JSON artifact for the selected section station.
+The artifact retains the exact section pose and radii, every declared station
+channel value and source uncertainty, selected path identities, source/view
+digests, and the lane claim ceiling.  It gives downstream renderers a typed
+station readout without requiring physical parameters to be recovered from a
+PNG, and it does not infer masked field values or widen any fidelity claim.
+
+The focused gallery regressions cover the artifact in plotted and JSON-only
+modes; provider-bound visual comparisons, canonical/global closure, physical
+shock-cell acceptance, Signature/FPA promotion, and release provenance remain
+open.  No commit, push, or tag was performed.
+
+### P3.43br nested joint-state replay binding — 2026-09-13 (working tree)
+
+The mixed-regime joint state/frontier audit now compares the independent fresh
+replay with the retained source frontier, refreshed frontier, nested global
+joint-state result, residual metrics, and state request/result payloads.  It
+no longer treats a replay of the request alone as proof that the retained
+nested evidence was unchanged.  A regression mutating the retained refreshed
+residual norm is rejected by the audit, while the genuine research solve and
+its promotion-blocking flags remain unchanged.
+
+The focused solver regression passes (`1 passed`), with Ruff, compilation, and
+whitespace checks clean.  This hardens the solver/contract boundary only; it
+does not close canonical mixed-regime/free-boundary physics, physical
+shock-cell acceptance, provider-bound Signature/FPA evidence, or release
+provenance.  No commit, push, or tag was performed.
+
+### P3.43bs canonical engineering-flux visualization adapter — 2026-09-13 (working tree)
+
+The canonical v1 renderer-neutral visualization dispatch now covers the
+supporting ``PlumeFluxSection`` handoff used by the standard API.  The adapter
+retains the exact section geometry, conservative scalars, momentum-flux
+vector, species rates, and provider metadata; it exposes only the derived
+vector magnitude and does not infer a frame, mesh, plume boundary, physical
+state, or validation claim.  This brings the canonical handoff in line with
+the legacy standard visualization families without changing their fidelity
+ceilings.
+
+The focused contract test passes (`10 passed`), the standard visualization
+and mission-time regressions pass (`54 passed`), Pyright reports zero errors,
+and Ruff, compilation, and whitespace checks are clean.  External provider
+comparisons, canonical/global closure, physical shock-cell acceptance,
+validation archives, and release provenance remain open.  No commit, push, or
+tag was performed.
+
+### P3.43bt repository-wide regression after canonical flux adapter — 2026-09-13 (working tree)
+
+The complete repository regression was rerun after the canonical engineering-
+flux visualization adapter and its public exports were added.  The full suite
+completed with ``1385 passed`` in ``1625.57s`` and ``18`` existing warnings;
+there were no failures.  The warnings are limited to known legacy solver-name
+deprecations and an existing projected-area runtime warning.  This verifies
+that the adapter did not disturb the Visualization, Signature, ray-transfer,
+FPA, mission-time, or research MOC lanes.
+
+This is local regression evidence only.  Canonical/global closure, physical
+shock-cell acceptance, provider-bound comparisons, missing validation
+archives, and release provenance remain open.  No commit, push, or tag was
+performed.
+
+### P3.43bu package and lane-partition re-audit — 2026-09-13 (working tree)
+
+The current worktree also passes the local packaging and test-routing gates.
+``python3 scripts/check_build.py --offline`` built the wheel, installed it in
+a fresh system-site-packages environment without index access, and completed
+the installed smoke test.  ``python3 scripts/test_lanes.py --check`` confirms
+that all 12 declared lanes partition all 142 test modules, and Pyright reports
+zero diagnostics.  The product-lane validator remains locally passed while
+retaining ``external_status=comparison-pending`` and ``release_ready=false``;
+the curved optical lane is still diagnostic-only because its capsule-path
+refinement is nonmonotonic, and the FPA remains a deterministic downstream
+boundary rather than an accepted camera observation.
+
+This closes the remaining local package/routing evidence without changing any
+claim ceiling.  Canonical/global closure, physical shock-cell acceptance,
+owner validation/alignment archives, provider-bound comparisons, and exact
+release provenance remain open.  No commit, push, or tag was performed.
+
+### P3.43bv downstream consumption of global feedback proposal — 2026-09-13 (working tree)
+
+The previously unconsumed upstream-feedback packet now has a typed,
+research-only downstream consumer.  The consumer requires a locally verified
+source closure and an exact proposal fingerprint, refuses proposals that are
+not ready or whose node frame has been shifted, averages proposal node
+pressures only onto the retained cell-center intervals, and carries proposed
+boundary ordinates at the exact retained stations.  The lower ordinate remains
+an explicit caller input; it is never inferred from the proposal.  Solver
+controls are allow-listed, and the two feedback profiles are reserved so a
+caller cannot silently override the proposal-derived handoff.
+
+The focused feedback regression set passes (`5 passed`), including the new
+consumer case and the existing unconsumed-proposal, pressure-profile, and
+composed-profile cases.  The receipt records exact profile consumption,
+closure lineage, and independent coupled-field audit status, while retaining
+`global_coupling_verified=false`, canonical downstream closure false, and the
+chain/production claim ceiling.  This closes the downstream research-consumer
+seam only; an upstream global re-solve, complete-vector closure, physical
+shock-cell acceptance, provider-bound Signature/FPA evidence, validation
+archives, and release provenance remain open.  No commit, push, or tag was
+performed.
+
+### P3.43bw actual downstream proposal pressure replay — 2026-09-13 (working tree)
+
+The actual proposal emitted by the coupled downstream field now has an
+end-to-end regression through the existing global target-guided resolver.  The
+test first consumes the proposal in the downstream research solver, then
+passes the same immutable proposal through the exact global-frontier request
+and enables pressure-target consumption in a fresh global closure.  The
+selected candidate consumes the exact pressure target, retains complete
+finite coverage, and matches the target within the declared bounded research
+tolerances.  Geometry-target consumption is deliberately disabled and remains
+false in every receipt; upstream/global coupling and canonical downstream
+closure remain false.
+
+The new regression passes (`1 passed`).  A separate diagnostic sweep of the
+geometry-enabled fresh resolver at correction fractions `0.01`, `0.05`,
+`0.10`, and `0.25` returned the same typed global-Euler failure at ambient
+boundary sample 1: the proposed geometry/tangent target is not reachable by
+the current characteristic march.  This isolates the next physics task to a
+solver-owned geometry/equation degree of freedom; it does not justify relaxing
+the tangent or complete-vector gates.  Physical shock-cell acceptance,
+provider-bound Signature/FPA evidence, validation archives, and release
+provenance remain open.  No commit, push, or tag was performed.
+
+### P3.43bx outer frontier feedback pressure-consumption assertion — 2026-09-13 (working tree)
+
+The higher-level global/downstream frontier feedback runner now has a
+regression configuration that requests true solver-owned pressure-target
+consumption in the fresh global candidate while explicitly leaving geometry
+consumption disabled.  Its audit still passes the exact proposal lineage,
+fresh-solve, target-match, and promotion-isolation gates, and the selected
+candidate reports ``global_target_consumption_verified=true`` and
+``global_target_geometry_consumed=false``.  This proves the pressure-only
+feedback route through the outer iteration rather than only through a direct
+helper call.
+
+The strengthened regression passes (`1 passed`).  The result remains
+research-only: canonical mixed-regime/free-boundary coupling, geometry-target
+closure, refinement, physical shock-cell acceptance, external validation, and
+release provenance are still open.  No commit, push, or tag was performed.
+
+### P3.43by pressure-correction continuation boundary — 2026-09-13 (working tree)
+
+The existing characteristic free-boundary pressure-correction consumer was
+replayed through the higher-level mixed-regime feedback runner with two global
+iterations.  The first iteration independently consumes the typed pressure
+correction and retains its selected closure.  The second iteration fails
+closed at the solver-owned ambient-frame boundary because that accepted local
+overlay changes the retained terminal target pressure away from the declared
+source ambient pressure.  The result is therefore not a reusable global fixed
+point: the failure is a typed boundary-state failure, not a reason to add an
+endpoint hold, profile extrapolation, geometry injection, or relaxed ambient
+tolerance.
+
+This isolates the next physics task to an equation-consistent continuation
+contract for accepted pressure corrections (or an explicit one-step research
+scope), with the terminal ambient condition preserved by the solver-owned
+physics.  The pressure-only outer replay, complete-vector admission, canonical
+mixed-regime/free-boundary closure, physical shock-cell acceptance,
+provider-bound Signature/FPA evidence, validation archives, and release
+provenance remain open.  No commit, push, or tag was performed.
+
+### P3.43bz global-frontier geometry seam routing — 2026-09-13 (working tree)
+
+The target-guided global resolver now routes a downstream frontier's geometry
+and tangent target to the solver-owned exact-Euler ambient-boundary seam.  The
+alternating source-band geometry remains solver-owned, matching the existing
+fresh-resolve contract; pressure target consumption and geometry target
+consumption are audited as separate channels.  The previous path incorrectly
+sent this downstream geometry target into the source-band geometry solver,
+which could fail before the global Euler boundary was exercised.
+
+The two target-guided regressions pass (`2 passed`).  The actual downstream
+proposal now reaches a typed `GLOBAL_EULER_FAILURE` at ambient-boundary sample
+1, with pressure consumption retained and source-band geometry consumption
+false; the characteristic/tangent gate still rejects the unreachable target.
+This is a real solver-wiring correction, not a tolerance relaxation or a
+promotion.  Complete geometry/tangent closure, downstream fixed-point
+iteration, full-vector admission, physical shock-cell acceptance,
+provider-bound Signature/FPA evidence, validation archives, and release
+provenance remain open.  No commit, push, or tag was performed.
+
+### P3.43ca bounded global geometry-family sweep — 2026-09-13 (working tree)
+
+The corrected global-boundary geometry path was replayed over the existing
+bounded compression-envelope family ``(-0.75, 0.0, 0.75)`` using the actual
+downstream proposal.  All three candidates consumed the exact pressure target
+but failed at the same typed exact-Euler ambient-boundary sample-1
+characteristic/tangent gate; none consumed geometry or was selected.  This
+shows the defect is not confined to the current zero-skew candidate, while
+preserving the no-extrapolation and no-tolerance-relaxation rules.
+
+The next solver work therefore needs a physically coupled geometry/equation
+degree of freedom or a corrected downstream proposal law, followed by the
+complete-vector and fixed-point gates.  Canonical closure, physical shock-cell
+acceptance, external validation archives/provider comparisons, Signature/FPA
+promotion, and release provenance remain open.  No commit, push, or tag was
+performed.
+
+### P3.43cb outer complete-state channelwise descent gate — 2026-09-13 (working tree)
+
+The mixed-regime joint state/frontier feedback request now exposes an explicit
+``require_complete_state_channelwise_residual_descent`` contract.  It retains
+one exact ten-channel downstream coupled-state residual vector from each fresh
+boundary-state handoff and compares those vectors across the outer fresh-
+closure sequence.  The check is deliberately separate from the aggregate
+frontier packet: scalar norms or improvements in one seam cannot hide a
+worsening conservative mass, streamwise/transverse momentum, energy, shape, or
+entropy-transport channel.  Missing vectors, width mismatches, non-finite
+values, channel worsening, and a lack of active improvement all fail closed.
+
+The ordinary two-iteration joint-feedback regression remains green.  The
+strict real-case replay retains both handoffs but fails with typed
+``COMPLETE_STATE_CHANNELWISE_RESIDUAL_DESCENT_FAILURE`` because the second
+handoff worsens the coupled-state mass and energy channels (among others).
+The independent replay of the failure and its request/result lineage passes,
+while the chain remains promotion-blocked.  This is evidence that the higher-
+fidelity path needs a physically coupled residual-reducing update law before
+it can be promoted; it is not permission to smooth, hide, or scalarize the
+worsening channels.  Canonical closure, physical shock-cell acceptance,
+external validation archives/provider comparisons, Signature/FPA promotion,
+and release provenance remain open.  No commit, push, or tag was performed.
+
+### P3.43cc independent pressure/geometry relaxation contract — 2026-09-13 (working tree)
+
+The deferred upstream-feedback proposal now retains separate bounded
+``correction_fraction`` (pressure) and ``geometry_correction_fraction``
+(ordinate/tangent) values.  Omitting the geometry value preserves the prior
+single-fraction behavior; supplying it is explicit in the proposal, feedback
+run configuration, and serialized reports.  The downstream feedback and
+disjoint refinement entry points carry the value through without changing
+the exact station frame, profile lineage, or promotion ceiling.
+
+A bounded diagnostic sweep over pressure fractions ``0.05``, ``0.10``,
+``0.25``, and ``0.50`` still found no scalar step whose next outer handoff
+was component-wise non-worsening: each improved some channels while worsening
+at least one coupled conservative channel.  The new split-fraction contract
+therefore exposes the next physically meaningful parameter space, but no
+fraction is promoted or labeled converged until a fresh global solve proves
+the complete vector gate.  Canonical closure, physical shock-cell
+acceptance, external validation archives/provider comparisons, Signature/FPA
+promotion, and release provenance remain open.  No commit, push, or tag was
+performed.
+
+### P3.43cd two-parameter coupled-state relaxation sweep — 2026-09-13 (working tree)
+
+The independent geometry-relaxation control was replayed through the same
+two-iteration mixed-regime joint state/frontier case while holding pressure
+relaxation at ``0.25`` and sweeping geometry relaxation over ``0.05``,
+``0.10``, ``0.25``, and ``0.50``.  Every candidate completed the ordinary
+research path and retained two exact downstream coupled-state handoffs, but
+none satisfied component-wise non-worsening (or strict) descent.  The
+complete-state gate therefore remains correctly false for all candidates.
+
+This rules out the current bounded scalar pressure/geometry pair as a
+sufficient residual-reduction policy for the case.  The next implementation
+slice must introduce a solver-owned coupled line search or another physically
+justified equation degree of freedom, with exact boundary conditions and
+complete-vector acceptance retained.  No candidate is promoted or labeled
+converged.  Canonical closure, physical shock-cell acceptance, external
+validation archives/provider comparisons, Signature/FPA promotion, and release
+provenance remain open.  No commit, push, or tag was performed.
+
+### P3.43ce typed coupled pressure/geometry line-search contract — 2026-09-13 (working tree)
+
+The joint state/frontier validation lane now exposes a research-only coupled
+relaxation line search.  A typed request carries a declared set of bounded
+``(pressure_correction_fraction, upstream_geometry_correction_fraction)``
+pairs; every pair is applied to a fresh solve from the exact same source
+closure.  Candidate admission uses the retained ten-channel downstream
+coupled-state vectors, requiring component-wise non-worsening and at least one
+strict improvement for every outer handoff.  If no pair is admitted, the
+lowest-norm complete candidate is retained as diagnostic evidence without
+being consumed as solver state.
+
+The real mixed-regime regression exercises two pairs, independently checks the
+candidate chains, and replays the entire line-search decision.  It passes
+(``1 passed`` in ``59.92s``); both candidates remain open on the complete
+channelwise gate, as expected from the prior pressure/geometry sweep.  Ruff,
+Pyright, compilation, lane partition, and whitespace checks are clean.  The
+product-lane audit still reports ``local_status=passed`` and
+``release_ready=false``; the release audit retains the missing external
+provider assets, validation archives, physical first-cell acceptance, stale
+freeze provenance, and dirty-worktree blockers.  No commit, push, or tag was
+performed.
+
+### P3.43cf full bounded pressure/geometry pair-grid disposition — 2026-09-13 (working tree)
+
+The new coupled line-search contract was exercised over all 16 pairs in
+``{0.05, 0.10, 0.25, 0.50} x {0.05, 0.10, 0.25, 0.50}``, with the first
+coordinate controlling pressure relaxation and the second controlling
+upstream geometry relaxation.  Every fresh candidate retained the complete
+two-handoff ten-channel vector sequence, but every candidate failed
+component-wise non-worsening with strict descent.  The lowest-norm diagnostic
+candidate was ``(0.10, 0.05)``; it remains explicitly unadmitted and was not
+consumed into solver state.
+
+This closes the bounded scalar-pair search for the representative case.  The
+next physical implementation must derive a coupled update from independently
+measured pressure/geometry response columns or solve the compatible global
+boundary equations directly.  No relaxation pair is promoted, no tolerance is
+relaxed, and the canonical/free-boundary, physical shock-cell, external
+validation, Signature/FPA, and release-provenance gates remain open.  No
+commit, push, or tag was performed.
+
+### P3.43cg exact ambient-frame target mapping — 2026-09-13 (working tree)
+
+The global frontier target resolver now has an explicit opt-in mapping for a
+downstream proposal whose station grid differs from the retained exact-Euler
+ambient boundary.  The mapping verifies that the proposal's reference
+ordinate, tangent, and pressure channels agree with the source ambient frame,
+retains the source boundary's exact station grid, and applies only declared
+corrections inside the covered interval.  It rejects out-of-frame or
+misaligned references and never silently promotes a sparse chordal
+interpolation to solver-owned geometry.  The default sparse-target behavior
+is unchanged and remains fail-closed.
+
+The focused regression passes (`1 passed`): a sparse zero-correction proposal
+maps onto the exact ambient frame, consumes both pressure and geometry through
+the solver-owned global seam, and remains research-only/promotion-blocked.
+The actual downstream proposal has nonzero pressure/tangent corrections; after
+mapping, the fresh solve still fails at exact-Euler ambient sample 6's
+characteristic/tangent gate.  This separates the representation defect from
+the unresolved physical continuation law.  The next physics slice must make
+the coupled correction equation-consistent and re-run the complete-vector
+admission gate; no correction is promoted.  Canonical closure, physical
+shock-cell acceptance, external validation archives/provider comparisons,
+Signature/FPA promotion, and release provenance remain open.  No commit, push,
+or tag was performed.
+
+### P3.43ch solver-owned coupled-flow tangent response frame — 2026-09-13 (working tree)
+
+The downstream global/coupled overlap response now retains two explicitly
+different tangent channels.  ``tangent_offsets_rad`` remains the geometric
+free-boundary chord diagnostic used by the local overlap audit.  A new
+solver-owned ``coupled_flow_tangent_rad`` and
+``flow_tangent_offsets_rad`` channel reconstructs the top-row conservative
+Euler states at the retained boundary nodes (endpoint state, interior
+conservative average), matching the existing physical boundary-trace
+contract.  Upstream feedback proposals require this channel and apply its
+flow-angle correction to the global state tangent; incomplete/legacy packets
+fail closed instead of silently treating a polyline chord as a physical flow
+tangent.
+
+The focused overlap, proposal-consumption, and target-guided regressions pass
+(``4 passed`` across the focused runs).  The proposal now reports the physical
+tangent response source separately, while the candidate remains a research
+handoff: ``global_coupling_verified`` and canonical downstream closure remain
+false.  This corrects a real response-frame defect but does not close the
+remaining pressure/frontier compatibility problem: bounded nonzero pressure
+corrections still need an equation-consistent global-frontier update and
+complete-vector descent before promotion.  Physical shock-cell acceptance,
+external validation archives/provider comparisons, Signature/FPA promotion,
+and release provenance remain open.  No commit, push, or tag was performed.
+
+### P3.43ci coupled-flow tangent seam in standardized visualization — 2026-09-13 (working tree)
+
+The standardized planar-MOC visualization now exposes the coupled downstream
+overlap response and solver-owned physical boundary trace as distinct paths.
+Its diagnostics retain coverage, overlap status, geometric chord residual,
+physical flow-tangent response verification, maximum flow-angle offset,
+pressure/normal residuals, trace status, and the response source identity.
+The renderer-facing bundle therefore shows the physical seam without
+collapsing it into the centerline or presenting it as a canonical MOC boundary.
+
+The coupled-Euler visualization regression passes, including deterministic
+serialization and the explicit research-only warning.  This is a
+Visualization-product completeness improvement only: global/free-boundary
+coupling, accepted physical shock-cell length, external validation, and
+production claims remain closed.  No commit, push, or tag was performed.
+
+### P3.43cj complete-vector norm-descent continuation — 2026-09-13 (working tree)
+
+The full mixed-regime residual-vector closure operator now has an explicit
+opt-in norm-descent continuation policy.  The existing component-wise
+non-worsening plus strict-descent policy remains the default.  A caller that
+explicitly retains non-admitted frontier trials may instead continue only when
+the freshly re-solved complete 33-channel residual norm strictly decreases;
+the candidate remains research lineage and every normalized channel must still
+be at or below one before the result can report research convergence.
+
+The representative high-fidelity case completes three fresh coupled
+iterations with norms ``2.1691026780 -> 2.1690916322 -> 2.1690805874 ->
+2.1690695443``.  Several channels worsen during the steps, so this path is
+not a component-wise admission loophole; the final candidate independently
+replays and satisfies the all-channel normalized tolerance gate while
+``global_coupling_verified`` and ``canonical_free_boundary_verified`` remain
+false.  The focused continuation regression passes (`1 passed`, 77.13 s),
+with Ruff, compilation, Pyright, lane partition, and whitespace checks clean.
+Canonical solver promotion, physical shock-cell acceptance, provider/archive
+validation, Signature/FPA promotion, and release provenance remain open.  No
+commit, push, or tag was performed.
+
+### P3.43ck response-space norm-descent continuation — 2026-09-13 (working tree)
+
+The multidimensional full-residual-vector geometry line search now exposes an
+explicit ``allow_norm_descent`` research control.  Its default remains the
+component-wise non-worsening plus strict-descent gate.  When the caller
+explicitly opts in, the selected response-space geometry proposal may be
+retained only when the complete 33-channel residual norm strictly decreases;
+the result records that the component-wise gate is still open and remains
+promotion-blocked.
+
+The representative one-direction proposal reduces the complete residual norm
+from ``2.1691026780`` to ``2.1691026004`` while seven channels worsen.  The
+new focused regression passes (``1 passed``, 139.83 s), including independent
+request/response/proposal/candidate replay.  The default line-search tests
+continue to reject this candidate without the explicit opt-in.  Canonical
+global/free-boundary closure, physical shock-cell acceptance, external
+validation archives/provider comparisons, Signature/FPA promotion, and
+release provenance remain open.  No commit, push, or tag was performed.
+
+### P3.43cl response-space cross-iteration rebase diagnostic — 2026-09-13 (working tree)
+
+A fresh two-step probe shows why the response-space norm-descent control is
+not a canonical fixed-point solver.  The first independently replayed
+proposal decreases its local complete-vector norm from
+``2.1691026780`` to ``2.1691026004``.  Re-baselining a fresh response solve
+from that candidate then starts at ``2.2713404136`` and decreases locally to
+``2.2713403255``.  The second local step therefore does not preserve
+cross-iteration descent relative to the prior admitted candidate.
+
+This is retained as typed research evidence, not convergence: a future
+canonical continuation must carry a consistent global target/source frame and
+reject any rebase that increases the independently remeasured complete
+residual.  Canonical global/free-boundary closure, physical shock-cell
+acceptance, external validation archives/provider comparisons, Signature/FPA
+promotion, and release provenance remain open.  No commit, push, or tag was
+performed.
+
+### P3.43cm cross-iteration geometry continuation gate — 2026-09-13 (working tree)
+
+The response-space geometry work now has a reusable continuation contract that
+re-solves the complete residual vector from each candidate and requires the
+fresh rebase norm to be no worse than the prior admitted candidate.  It keeps
+the last accepted research closure as the final state when a later rebase
+worsens, retains the rejected candidate only for diagnosis, and independently
+replays every nested geometry line search.
+
+The representative two-step sequence accepts the first local norm-descent
+candidate, then returns the typed
+``COMPLETED_RESEARCH_GEOMETRY_CONTINUATION_WITH_OPEN_REBASE`` status when the
+next fresh baseline rises from ``2.1691026004`` to ``2.2713404136``.  The
+continuation regression passes (``1 passed``, 796.47 s), including full nested
+replay; production, canonical/global, shock-cell, provider, Signature, FPA,
+and release claims remain closed.  No commit, push, or tag was performed.
+
+### P3.43cn strict downstream feedback contract — 2026-09-13 (working tree)
+
+The full residual-vector closure now has an explicit opt-in strict feedback
+mode.  In that mode every fresh baseline and candidate uses the solver's
+fixed-point/aggregate-tolerance downstream feedback contract with frontier
+exchange enabled; the existing weaker research feedback remains the default.
+The request and replay reports retain the mode so a response result cannot be
+mistaken for evidence from a different downstream fidelity.
+
+The representative strict lane lowers the baseline complete-vector norm to
+``2.1124810691`` and admits a candidate at ``2.1124696454`` under the explicit
+norm-descent policy.  The focused regression passes (``1 passed``, 28.23 s),
+while downstream conservative closure, canonical/global promotion, physical
+shock-cell acceptance, external validation, Signature/FPA promotion, and
+release provenance remain open.  No commit, push, or tag was performed.
+
+### P3.43co strict-feedback three-step continuation — 2026-09-13 (working tree)
+
+The strict downstream-feedback lane now has multi-step regression coverage.
+Three fresh complete-vector trials descend monotonically:
+``2.1124810691 -> 2.1124696454 -> 2.1124582228 -> 2.1124468023``.  Each
+baseline and candidate uses the fixed-point/aggregate-tolerance feedback
+contract, and every normalized candidate channel remains within tolerance.
+
+The focused three-step regression passes (``1 passed``, 80.09 s).  The
+remaining maximum channel is approximately ``0.9286741`` in the downstream
+coupled residual family; this is local research descent, not simultaneous
+canonical closure or a production source.  External validation archives,
+physical shock-cell acceptance, Signature/FPA promotion, and release
+provenance remain open.  No commit, push, or tag was performed.
+
+### P3.43cp final-trial conservative closure bookkeeping — 2026-09-13 (working tree)
+
+The signed conservative residual solver now checks an accepted exact
+field-resolved trial immediately after it is committed.  Previously, a trial
+that entered every declared dimensional tolerance on the final iteration was
+reported as ``ITERATION_LIMIT`` because the closure test ran only at the
+start of the next iteration.  The new terminal check preserves the measured
+response, field lineage, fixed-point policy, correction provenance, and
+promotion ceiling while returning the typed research convergence result.
+
+A focused regression constructs a strict one-iteration case whose initial
+normal-momentum response is just outside its declared band and whose accepted
+exact re-solve is just inside it; the solver now reports one accepted record
+and ``CONVERGED_RESEARCH_RESIDUAL``.  The front-limit, explicit stationary
+mode, dimensioned-corrector, and new final-trial regressions pass (``4
+passed``, 9.20 s), with Ruff, compilation, and whitespace checks clean.
+
+This fixes termination accounting only.  The default moving interior-probe
+corrector still retains an open normal-momentum channel, while the exact
+zero-offset front-limit remains a separate stationary research lane.  No
+stationary result is substituted for moving global closure; canonical
+free-boundary coupling, physical shock-cell acceptance, external validation
+archives/provider comparisons, Signature/FPA promotion, and release
+provenance remain open.  No commit, push, or tag was performed.
+
+### P3.43cq explicit open-target boundary handoff — 2026-09-13 (working tree)
+
+The coupled downstream/global boundary-feedback contract now separates a
+covered but open tangent target from an exact target match.  Callers must
+explicitly set ``allow_open_target_mismatch=True`` to retain a research step
+when coordinate and pressure residuals are finite and within their declared
+bands but the tangent channel remains open.  The result and standardized
+Visualization diagnostics expose the opt-in and acceptance separately;
+``target_match_verified`` remains false, and chain promotion and production
+claims remain blocked.  The default path is unchanged and still fails closed
+on a target mismatch.
+
+The four affected descent-gate regressions pass (``4 passed``, 21.07 s):
+two-step open-response descent, one-step response-descent failure,
+component-wise complete-state failure, and one-step complete-state failure.
+Ruff, compilation, and whitespace checks are clean.  This is a research
+handoff contract, not canonical coupled closure; physical shock-cell
+acceptance, external validation archives/provider comparisons, Signature/FPA
+promotion, and release provenance remain open.  No commit, push, or tag was
+performed.
+
+### P3.43cr continuation-audit serialization boundary — 2026-09-13 (working tree)
+
+The full-suite attempt reached 727 passing tests before stopping in the
+cross-iteration geometry-continuation audit.  The solver had completed its
+research result; the audit was repeatedly materializing full nested MOC
+``as_report`` payloads and re-evaluating large physical-closure gates while
+comparing replay objects.  The continuation audit now relies on the nested
+line-search audit's detailed replay flags, compares the retained scalar
+continuation decisions, preserves request identity, and uses typed closure
+equality for source/next/final closure lineage.  No solver equations,
+residual tolerances, or admission gates were relaxed.
+
+The focused worsening-rebase regression now completes and passes (``1
+passed``, 490.33 s), including the independent replay audit.  A subsequent
+full repository run also completes cleanly with ``1394 passed, 18 warnings``
+in ``41:23``; the earlier 727-test result is superseded by that full result.
+Canonical/global closure, physical shock-cell acceptance, provider/archive
+validation, Signature/FPA promotion, and release provenance remain open.  No
+commit, push, or tag was performed.
+
+### P3.43cs full repository regression after boundary/audit repairs — 2026-09-13 (working tree)
+
+The complete repository regression now passes after the explicit open-target
+handoff and continuation-audit serialization repairs: ``1394 passed, 18
+warnings`` in ``41:23``.  This includes the formerly failing global boundary
+feedback descent family and the formerly stalled full-vector continuation
+audit.  The warnings are the existing legacy compatibility deprecations and
+projected-area invalid-value diagnostics; no new failure was introduced.
+
+This establishes local regression evidence only.  Product-lane validation
+still reports ``local_status=passed`` with external comparison pending, while
+the release audit remains false because moving physical/global closure,
+accepted physical shock-cell evidence, provider/archive comparisons, and
+candidate provenance are still open.  No commit, push, or tag was performed.
+
+### P3.43ct execution-plan lock for physical closure and product release — 2026-09-13 (working tree)
+
+The next work is now explicitly dependency-gated rather than a general
+physics catch-all:
+
+1. **Canonical moving closure.** Replace the research-only global response
+   continuation with a solver-owned simultaneous update of the global frame,
+   free boundary, downstream state, and incoming characteristic data.  Keep
+   signed mass, normal/tangential momentum, energy, entropy, ambient,
+   centerline, topology, and frame coverage as separate admission channels.
+   The current moving interior-probe lane has a finite but open normal-
+   momentum channel; the exact zero-offset front-limit is stationary research
+   evidence and is not an acceptable substitute.
+2. **Physical shock-cell acceptance.** Re-run the first/continued-cell fit
+   only from a passing canonical field, then require solver-owned lengths,
+   termination semantics, uncertainty, exact lineage, an increasing
+   resolution ladder, and owner-supplied indexed physical observations with
+   disjoint calibration/validation roles.  Pressure-extrema spacing and the
+   current reduced-order train remain diagnostic-only.
+3. **Product measurement-space acceptance.** Keep the five standardized
+   Visualization bundles, Signature/ray operators, and downstream FPA
+   composition usable at their declared ceilings, while adding provider-bound
+   comparisons only when the corresponding source/operator/frame assets are
+   present.  A local table, gray/LTE result, or deterministic FPA fixture does
+   not inherit a physical or external claim.
+4. **Validation intake and release.** Recover and verify the raw Version 8
+   archive and separately named MVP alignment archive by their manifest
+   digests, bind provider outputs and uncertainty in the declared measurement
+   spaces, then re-run the exact candidate freeze.  The recorded V8
+   provenance/evidence is useful intake history, but an unavailable raw file
+   is still a release blocker and must not be reconstructed from derived
+   files.
+
+The complete local regression is green (``1394 passed, 18 warnings``), and
+static, lane-partition, wheel, and installed-wheel checks are green.  The
+product-lane report therefore remains a local pass with external comparison
+pending; the release audit remains ``release_ready=false`` until the four
+gates above close and the candidate is cleanly frozen.  This checkpoint is the
+working plan boundary for the next turn; no commit, push, or tag was
+performed.
+
+### P3.43cu moving-handoff replay evidence and remaining physical gate — 2026-09-13 (working tree)
+
+The moving-interface handoff was exercised with an explicitly near-front
+downstream probe (``downstream_probe_fraction=1e-6``) and a compensating
+pseudo-time step (``pseudo_time_step_s=1e-4``).  The joint consumer retained
+those exact request controls and the original strict normal-momentum budget;
+the replay therefore has verified control lineage rather than an accidental
+default rebuild.
+
+The fresh global geometry response still fails the research joint admission
+on the actual physics comparison: normalized mass and energy channels remain
+non-worsening, but normal momentum changes from approximately ``0.41209668``
+to ``0.41209836``.  This is a typed residual-audit failure.  It confirms the
+next implementation target is simultaneous physical closure of the moving
+frame/free-boundary/downstream-state/incoming-characteristic system, not more
+request plumbing or a relaxed tolerance.  Stationary/front-limit evidence,
+the loose reduced-order probe, and this near-front replay remain segregated
+from canonical production acceptance.
+
+No commit, push, or tag was performed.
+
+### P3.43ga product-suite completion board and full-state coupling seam — 2026-10-18 (working tree)
+
+The current source audit identifies the exact remaining physics boundary.  The
+coupled downstream candidate already reconstructs a solver-owned boundary
+trace with conservative states, static and total pressure, flow angle,
+temperature, Mach, entropy proxy, and signed pressure/normal-flux residuals
+(``src/exhaust_plume/models/moc/global_coupled_downstream.py``).  That trace is
+useful local research evidence and remains promotion-blocked.  The upstream
+feedback proposal and frontier reconciliation request, however, reduce the
+response to bounded geometry, tangent, and static-pressure targets.  The
+conservative state, total-pressure, energy, and entropy response is not an
+input to ``solve_reflected_domain_global_physical_closure``.  The downstream
+consumer's optional conservative-state profile only changes its local
+coupled-Euler research field; it does not close the upstream global solve.
+
+This is why the global-coupling and downstream-boundary-closure flags remain
+false.  It is a contract gap, not a tolerance problem.  The existing
+pressure-only target must not be relabeled as a full-state boundary condition,
+and the 17-channel solver-owned packet must not be silently merged with the
+35-channel physical geometry/full-residual packet.
+
+The completion board is now:
+
+| Order | Work package | Entry condition | Exit evidence |
+| --- | --- | --- | --- |
+| 1 | Full-state boundary target contract | Existing trace and exact station frame | A typed, content-addressed target carries conservative/primitive state, gas properties, total-pressure/entropy semantics, orientation, and source closure fingerprint; pressure-only targets remain a separate contract |
+| 2 | Solver-owned global characteristic consumer | Target contract and a fresh physical closure | The global ambient/frontier march consumes the state target through a physically defined characteristic/flux projection, with no caller geometry overlay or hidden endpoint extrapolation |
+| 3 | Coupled response admission | Fresh global-to-downstream-to-global iteration | Independent replay shows finite named residuals, exact object lineage, entropy compatibility, componentwise non-worsening, and at least one strict improvement; any worsening remains a typed research stop |
+| 4 | Disjoint physics ladder | One accepted nonzero-motion case | Distinct cases and increasing resolutions pass the same full-state contract and response gate; no scalar aggregate or mesh coincidence substitutes for the ladder |
+| 5 | Physical shock-cell fitting | Accepted globally coupled field | First and continued cells use solver-owned axial length, uncertainty, and termination from the accepted field; reduced-order pressure-extrema spacing remains diagnostic-only |
+| 6 | Product acceptance | Accepted source field and cell evidence | Visualization exposes all five standardized bundles; Signature is evaluated in its declared spectral measurement space; FPA consumes only the typed Signature/ray-transfer contract |
+| 7 | External validation and release | Recovered archives and provider/operator assets | V8 and MVP archives verify by digest, provider mappings and uncertainty are reproducible, wheel/install smoke passes, the freeze matches a clean candidate, and the release audit reports ``release_ready=true`` |
+
+Until work packages 1–4 close, Visualization remains a labeled local
+evaluation surface, Signature remains limited to its declared engineering
+measurement-space contract, and FPA remains a downstream adapter boundary.
+The product APIs can continue to evolve and be tested, but no product claim
+may inherit capability from the open global physical closure.
+
+The next implementation slice is therefore the new full-state target and its
+solver-owned global consumer, followed by the focused physical residual
+replay.  The archive/provider work can proceed in parallel only when the
+owner-supplied files and operator mappings are available; the missing raw
+archives cannot be reconstructed from the repository's digest manifests or
+historical reports.
+
+No commit, push, or tag was performed.
+
+### P3.43gb contract-to-equation state consumer seam — 2026-10-18 (working tree)
+
+The first executable slice of work package 2 is now present in
+``src/exhaust_plume/validation/moc_global_mixed_regime_upstream_state_equation_consumer.py``.
+It does not duplicate the existing full-state contract.  Instead it consumes
+that contract only after verifying its closure fingerprint, all five channel
+admission flags, and the deterministic segment projection back to the exact
+downstream trace.  The solver request then carries the trace's full
+four-component conservative states and entropy proxy directly into the
+existing entropy-compatible Rusanov interface-strip equation.  No pressure,
+geometry, or ``CharacteristicState`` cast is used in this path.
+
+The new consumer independently replays the target/source flux equations and
+records separate gates for contract lineage, target-frame identity, solver
+consumption, local conservative residual closure, and independent replay.
+It is exported through the public validation package.  Its promotion flags
+are hard-coded closed: a successful result is research evidence for the next
+global solver, not a moving global fixed point or a product claim.  The
+existing pressure/geometry feedback path remains unchanged and continues to
+report the five state channels as unconsumed by global equations.
+
+Focused evidence:
+
+- the existing mixed-regime full-state feedback test now exercises the new
+  contract-to-equation bridge with a one-step pseudo-time budget;
+- the bridge consumes the exact state and entropy channels and its independent
+  replay passes;
+- the local residual may remain open at that bounded budget, and the result is
+  retained as an explicit open-residual research status rather than being
+  promoted;
+- ``ruff check`` and ``git diff --check`` pass for the touched source and test
+  files;
+- the lane registry still partitions all 148 test modules across 12 lanes;
+- the post-change release audit remains ``release_ready=false`` with the same
+  archive, provider, disjoint-ladder, physical shock-cell, clean-freeze, and
+  provenance blockers.
+
+The next physics slice is to replace this interface-strip consumer with the
+solver-owned moving/global characteristic and free-boundary consumer.  The
+existing strip result is the admission and replay witness for that work; it
+does not satisfy the global coupling gate, the 35-channel physical residual
+gate, the disjoint ladder, or any release gate.
+
+No commit, push, or tag was performed.
+
+### P3.43gc global-consumer seam audit — 2026-10-18 (working tree)
+
+The next-slice source audit separates three paths that were easy to conflate:
+
+1. ``moc_global_mixed_regime_upstream_state_equation_free_boundary.py`` already
+   consumes the exact entropy-closed four-component target into a fresh
+   coupled-Euler free-boundary field.  It verifies node/cell frame identity,
+   retains the state-equation object by identity, uses the entropy-compatible
+   conservative trace flux, and independently replays the field.  This is a
+   valid local downstream-field research consumer and should not be
+   reimplemented under another name.
+2. ``global_two_sided_moving_interface.py`` can consume the closure-owned
+   physical field for downstream probes and can solve a signed conservative
+   moving-interface residual.  That path does not yet consume an upstream
+   full-state/entropy target in the global equations.
+3. ``moc_global_boundary_state_joint_solve.py`` consumes a fresh pressure and
+   geometry target into a new global closure, then replays the conservative
+   state response separately.  Its own contract explicitly keeps those
+   conservative channels out of the pressure/geometry target.  It therefore
+   remains a pressure/geometry global consumer with a conservative research
+   response, not a full-state global consumer.
+
+The global mixed-regime solver-owned coupled-state update is the correct next
+integration seam: it already owns the exact moving-frame, downstream trace,
+entropy target, and incoming-characteristic handoff, but its retained
+17-channel research packet still feeds a moving upstream corrector rather than
+one simultaneous global characteristic/free-boundary equation.  The next
+implementation package is therefore:
+
+- define a typed global state-target handoff that carries the exact
+  conservative/primitive state, total-pressure and entropy semantics,
+  orientation/frame, and source-closure fingerprint;
+- extend the solver-owned global characteristic/free-boundary consumer to
+  consume that handoff in its equations, with no pressure-only projection,
+  endpoint hold, or regridding fallback;
+- preserve the existing local coupled-Euler consumer as a prerequisite witness
+  and preserve the current pressure/geometry global consumer as a separate
+  diagnostic lane;
+- add independent replay, frame-mismatch rejection, channel-lineage checks,
+  component-wise residual admission, and disjoint case/resolution coverage;
+- keep ``canonical_free_boundary_verified``, ``global_coupling_verified``, and
+  every product-promotion flag false until the complete physical vector closes.
+
+This audit changes no solver fidelity or claim ceiling.  It prevents a local
+equation-to-field pass from being misreported as global closure and makes the
+next long-running slice an implementation task with a precise consumer seam.
+
+No commit, push, or tag was performed.
+
+### P3.43fz current recovery audit and execution order — 2026-10-18 (working tree)
+
+The current release audit was re-run at candidate ``73ff486`` and remains
+``release_ready=false``.  The local implementation evidence is strong but
+the candidate is not a frozen release: the worktree is dirty, the recorded
+freeze is ``b73cb609``, the follow-on changes are not documentation-only, and
+the release provenance does not yet identify the current candidate.
+
+The raw validation-input recovery path was also exhausted without changing
+the repository.  Neither ``plume_validation_data_v8.zip`` nor
+``plume_mvp_validation_alignment_v1.zip`` is present in the current
+workspace, ``/tmp``/``/private/tmp``, reachable Git history, or unreachable
+Git objects.  The repository retains only the expected SHA-256 manifests,
+historical intake reports, and the embedded alignment overlay.  Those records
+are evidence about the missing inputs, not substitutes for the
+content-addressed archives; no synthetic archive was created.
+
+The verified local baseline is now:
+
+- all 12 declared fidelity/product lanes pass (``1,445`` tests across
+  ``148`` partitioned test modules);
+- the current geometry/full-residual contract is explicitly 35 channels,
+  while the solver-owned coupled-state packet remains 17 channels;
+- the componentwise geometry-rebase gate and its independent replay pass;
+- a local no-isolation wheel build and fresh installed-package smoke pass;
+- the standardized five-bundle Visualization, mission-time composition, and
+  deterministic downstream FPA boundaries pass their local checks;
+- the latest wheel diagnostic is
+  ``8a327a3d7dbb972e6399871548672f1c9682b4e0bf00920c92f4fc31b421e2bf`` and
+  must not enter the release manifest until a clean candidate is frozen.
+
+The remaining work is therefore ordered by dependency rather than by product
+surface:
+
+1. **Canonical physical closure.**  Finish the solver-owned moving/global
+   mixed-regime solve: one exact state/geometry/frame lineage, complete
+   componentwise residual admission, independent replay, and disjoint
+   case/resolution ladders.  Keep all research flags and product promotion
+   false until the physical gate passes.
+2. **Physical shock-cell acceptance.**  Fit the first and continued cells
+   only from that accepted field, with an owner-supplied axial-length feature,
+   uncertainty, and disjoint calibration/validation observations.  Reduced
+   pressure-extrema spacing and planner chains remain diagnostic-only.
+3. **Validation intake and product comparisons.**  Recover both exact archives,
+   then bind VIS, Signature, ray-transfer, and FPA cases to their actual
+   measurement operators, source/provider asset digests, coordinate frames,
+   and uncertainty.  A missing provider output remains a typed blocker.
+4. **Release candidate freeze.**  After steps 1–3, run the full lane matrix,
+   static/public-contract checks, archive/provider preflight, wheel build and
+   installed smoke from one clean candidate commit; regenerate the manifest
+   and freeze only when its ``HEAD`` and provenance match and
+   ``release_ready=true``.
+5. **Master integration.**  Merge or tag only after the frozen candidate is
+   reviewable.  Until then, continue on ``work/washed-integral-visual`` so
+   active research changes cannot be mistaken for the mainline product.
+
+This order preserves the three product boundaries: Visualization can remain
+useful as a labeled local evaluation surface, Signature can expose only its
+declared table/LTE engineering measurement space, and FPA can consume only
+typed downstream expectations.  None of those local surfaces may be used to
+paper over the open physical, provider, archive, or provenance gates.
+
+No commit, push, or tag was performed.
+
+### P3.43du centerline diagnostic versus canonical boundary closure — 2026-10-18 (working tree)
+
+The latest closure investigation separates the remaining open channel from a
+missing scalar tuning opportunity.  The tenth downstream residual is derived
+from the maximum cell-centered centerline normal-velocity diagnostic, while
+the solver's material-wall branch already applies the zero-mass/zero-energy
+inviscid wall flux at the actual centerline face.  The reflective and
+characteristic-symmetry Rusanov modes are explicit research alternatives, but
+neither changes the global result into a canonical boundary solve.
+
+The mesh experiment is not a convergence proof: for the representative case
+the material-wall maximum centerline fraction is approximately
+``0.01136, 0.01205, 0.01169`` on ``8x4, 10x5, 12x6`` meshes; the characteristic
+symmetry mode is approximately ``0.00645, 0.00686, 0.00664``.  The sequence is
+non-monotonic.  The characteristic mode's local independent audit passes, but
+the moving/global 17-channel replay still opens exactly
+``downstream_centerline_normal_velocity`` by approximately
+``5.02e-12`` and admits only nine strict-descent channels.  Changing the
+correction fraction or switching to the kinematic streamline update does not
+close the physical seam; the latter fails earlier in the moving-interface
+lineage.
+
+Disposition: retain the existing cell-centered centerline quantity as a
+research diagnostic and do not relabel it as a normal-momentum equation.  The
+next canonical-closure slice must either add a solver-owned face/characteristic
+boundary equation with a remeasured fresh field, or explicitly remove this
+diagnostic from the canonical residual vector and replace it with a physically
+defined boundary residual.  Any replacement must preserve exact frame/source
+lineage, independent replay, and the disjoint case/resolution gate.  No
+tolerance, residual comparison floor, or promotion flag was changed.
+
+Evidence: the focused characteristic-centerline regression passes; the public
+contract/schema, product-lane, Ruff, Pyright, byte-compilation, and diff checks
+remain green.  A long reflected-domain rerun was intentionally interrupted in
+the known expensive geometry-continuation test after 253 passing tests, so it
+is not recorded as a full-module pass.  Canonical/global closure, physical
+shock-cell acceptance, provider-bound Signature/FPA validation, raw validation
+intake, and release provenance remain open.
+
+No commit, push, or tag was performed.
+
+### P3.43dv independently replayed centerline face-flux equation — 2026-10-18 (working tree)
+
+The coupled-Euler independent audit now reconstructs the actual centerline
+face flux in the retained mesh frame and records four dimensional channels:
+mass flux, normal-momentum residual relative to the local pressure impulse,
+tangential-momentum flux, and energy flux.  The audit exposes a separate
+``centerline_boundary_equation_ready`` gate.  It is true only when the
+material-wall law is selected and all four face residuals satisfy their
+scale-aware physical checks; it is false for the opt-in reflective and
+characteristic Rusanov research modes even though those numerical fluxes are
+replayed successfully.
+
+This is the first physically defined centerline boundary equation in the
+closure evidence, but it is not yet wired into the 17-channel global update.
+The existing cell-centered ``downstream_centerline_normal_velocity`` channel
+therefore remains a diagnostic comparison channel and remains open in the
+moving/global replay.  The next slice must consume this face-equation packet
+in a fresh global/free-boundary re-solve, or replace the diagnostic channel
+with an explicitly typed physical residual; either route still requires exact
+frame/source lineage, independent replay, and disjoint case/resolution
+admission.
+
+Evidence: the coupled-Euler boundary regression passes (6 tests), including
+positive material-wall face-equation evidence and negative research-mode
+promotion evidence; the public contract/manifest checks pass (13 tests), and
+Ruff, Pyright, byte compilation, and ``git diff --check`` are clean.  No
+canonical/global or production flag was changed.
+
+No commit, push, or tag was performed.
+
+### P3.43dw separate physical downstream residual vector — 2026-10-18 (working tree)
+
+The global coupled-downstream result now exposes a second, explicitly named
+``normalized_physical_coupled_state_residual_vector`` beside the compatibility
+vector.  The original vector remains available as a research diagnostic and
+retains its cell-centered ``centerline_normal_velocity`` slot; it was not
+silently relabeled.  The new vector uses the independently replayed
+``centerline_boundary_equation`` slot and is available only when the
+material-wall face law, dimensional mass/normal-momentum/tangential-momentum/
+energy checks, and exact retained audit lineage all pass.  Reflective and
+characteristic Rusanov research modes return no physical vector rather than
+being promoted into that channel set.
+
+This creates the typed seam for the next solver-owned fresh global/free-
+boundary re-solve.  The existing downstream feedback and moving corrector
+consumers still use the compatibility vector until their residual-channel
+contracts are migrated together; therefore this change does not claim global
+closure or change any admission threshold.  The required migration remains a
+separate task: carry the physical channel names through the 17-channel
+corrector, frontier feedback, line search, visualization diagnostics, and
+disjoint case/resolution acceptance before any canonical or production claim.
+
+Evidence: the focused moving-corrector and centerline-mode regression subset
+passes (7 tests), module compilation and Ruff pass, and the material-wall vector is
+present while the research-mode vector is absent.  No canonical/global,
+Signature/FPA, validation-archive, or release flag was changed.  No commit,
+push, or tag was performed.
+
+### P3.43dx opt-in physical residual through moving/global corrector — 2026-10-18 (working tree)
+
+The moving upstream-state corrector now has an explicit
+``use_physical_centerline_boundary_equation`` research control.  When enabled,
+its 17-channel combined comparison consumes the independently audited physical
+downstream vector and reports the channel as
+``downstream_centerline_boundary_equation``.  The legacy cell-centered
+``downstream_centerline_normal_velocity`` path remains the default compatibility
+contract, so the two fidelities are still directly comparable and cannot be
+confused by a renamed field.
+
+On the representative mixed-regime fixture, the opt-in physical replay
+converged at the research-corrector level with zero component-wise worsening,
+strict descent on channels ``(5, 7, 8, 9, 10, 11, 12, 13, 15)``, and maximum
+worsening ``0.0`` within ``1e-12``.  The physical centerline slot is zero in
+both retained downstream vectors because it is the material-wall face-equation
+residual, while the compatibility path still records the cell-centered
+diagnostic and its earlier open-channel behavior.
+
+This is meaningful progress toward physical closure, not a canonical/global
+acceptance.  The moving-state step, frontier feedback, line-search, and
+full-residual-vector consumers still need the same explicit channel migration,
+followed by disjoint case/resolution replay and the simultaneous free-boundary
+closure gate.  No tolerance, comparison floor, or production flag changed.
+
+Evidence: the focused opt-in corrector integration test passes; the physical
+channel names and opt-in flag are serialized; module compilation, Ruff, and
+the existing contract checks remain green.  No commit, push, or tag was
+performed.
+
+### P3.43dy physical residual propagation through moving state step — 2026-10-18 (working tree)
+
+The explicit physical-centerline residual control now propagates through the
+moving/global state-coupled step as well as the outer upstream-state corrector.
+Its initial and fresh post-geometry downstream vectors, descent gate, report,
+and retained result all carry the physical channel contract when the option is
+enabled; the default remains the legacy cell-centered diagnostic contract.
+This prevents the outer corrector from comparing a physical initial vector to
+a diagnostic final vector after the fresh global/free-boundary rebuild.
+
+The representative opt-in replay still passes the strict research descent
+gate, with the physical flag retained on the nested moving-state result.  This
+is a channel-lineage correction, not canonical closure: the state-coupled
+step's internal state consumer, frontier feedback, line search, and full
+case/resolution migration still need explicit physical-channel support before
+the result can be used as a global production equation.
+
+Evidence: the focused moving-corrector integration test passes after the
+propagation change; compilation, Ruff, Pyright, public contract tests, and
+``git diff --check`` remain green.  No tolerance, promotion flag, commit,
+push, or tag was changed.
+
+### P3.43dz physical residual through frontier feedback and line search — 2026-10-18 (working tree)
+
+The opt-in physical centerline contract now propagates through the downstream
+boundary-condition feedback run, boundary-state handoff, joint state/frontier
+feedback, and coupled pressure/geometry line-search reports.  The aggregate
+packet and complete-state channelwise checks retain the explicit
+``downstream_coupled_centerline_boundary_equation`` name; the default path
+continues to expose ``downstream_coupled_centerline_normal_velocity`` as a
+legacy diagnostic.  Research Rusanov modes still fail closed when the physical
+vector is unavailable.
+
+On the representative two-iteration joint frontier replay, both retained
+iterations carry the physical-channel flag, aggregate slot 32 (the physical
+centerline boundary equation) is zero to ``1e-8``, and the independent replay
+audit reproduces the aggregate chain and complete-state channelwise gate.  The
+bounded joint run remains open on its other fixed-point and global-coupling
+gates, so this is a measurement-contract migration and local research
+evidence, not canonical closure or a production claim.
+
+Evidence: the default frontier/boundary-state regressions and the opt-in joint
+frontier regression pass; compilation, Ruff, Pyright, public contracts, and
+``git diff --check`` remain green.  No tolerance, low-fidelity promotion,
+commit, push, or tag was changed.
+
+### P3.43ea physical channel through full residual-vector closure — 2026-10-18 (working tree)
+
+The opt-in physical centerline boundary equation now reaches the full
+residual-vector closure and geometry-probe entry points.  Full-vector requests
+retain the physical-channel option, joint-feedback aggregate packets select
+the corresponding physical channel names, and serialized control packets and
+reports remain internally consistent.  The default path remains byte-for-byte
+compatible with the legacy diagnostic channel, and no canonical or production
+promotion flag changes.
+
+The focused full-residual regression passes 9 tests, covering the existing
+frontier-only rejection, explicit norm-descent, strict feedback, geometry
+probe, geometry line-search, continuation, and typed response-pair paths.
+This establishes physical-channel propagation across the complete research
+consumer boundary, but it does not close the remaining global fixed-point,
+physical shock-cell, provider comparison, validation-intake, or release-freeze
+gates.
+
+Evidence: 9 focused full-residual tests pass in 574.36 seconds; module
+compilation, Ruff, Pyright, and ``git diff --check`` are green.  No tolerance,
+low-fidelity promotion, commit, push, or tag was changed.
+
+### P3.43eb physical channel through simultaneous/state-update consumers — 2026-10-18 (working tree)
+
+The opt-in physical centerline boundary-equation contract now propagates
+through the simultaneous response-matrix request, bounded proposal, result,
+physical recheck, and solver-owned coupled-state continuation.  The physical
+selector is inherited from the retained full-vector geometry request, checked
+against the source state and update request, and rejected on a lineage
+mismatch.  The simultaneous physical recheck now rebuilds joint feedback with
+the same physical channel contract, so an open downstream centerline
+diagnostic cannot be silently substituted for the material boundary equation.
+The default diagnostic lane remains unchanged, and all simultaneous/state
+results remain research-only and promotion-blocked.
+
+Evidence: the simultaneous contract suite passes 9 tests; the existing
+moving/state-update subset passes 4 tests; the physical corrector-to-state
+update handoff passes; and the simultaneous physical-resolve integration
+regression passes.  Ruff, Pyright, byte-compilation, and ``git diff --check``
+are clean.  The full physical 33-channel closure remains open on the
+downstream overlap and coupled conservative mass/momentum/energy channels,
+so this is contract-lineage progress rather than canonical closure or release
+evidence.
+
+No tolerance, low-fidelity promotion, commit, push, or tag was changed.
+
+### P3.43eu full-suite execution plan after physical-channel propagation — 2026-10-18 (working tree)
+
+The next work is now explicitly staged as a dependency-ordered product-suite
+plan.  The current research consumers can carry the physical centerline
+equation through the full-vector, simultaneous, and solver-owned state-update
+contracts, but the complete physical residual still worsens in the downstream
+overlap and coupled conservative mass/momentum/energy channels after the
+geometry response.  That is the current physics fact to solve, not a reason to
+relax admission or relabel the model.
+
+The active sequence is:
+
+1. **State-response seam.**  Reuse the existing equation-backed
+   `moc_global_boundary_state_profile_update` only as a solver-owned research
+   response/preconditioner.  Bind its exact handoff, fresh closure fingerprint,
+   signed conservative audit, physical-channel selector, and replay result into
+   the full-vector experiment.  The response must be evaluated from a fresh
+   physical closure and may not overwrite the geometry-only response columns.
+2. **Canonical closure ladder.**  Run the combined geometry/state response on
+   the declared nonzero-motion cases and increasing shock resolutions.  Retain
+   the complete named physical vector at every attempt; require finite values,
+   exact object lineage, independent replay, component-wise non-worsening, and
+   a strict improvement.  If a downstream channel worsens, preserve the failed
+   candidate and repair the governing response rather than weakening the gate.
+3. **Shock-cell acceptance.**  Once the canonical field is closed, fit the
+   first and continued cells from that field/frontier, with solver-owned length,
+   uncertainty, termination, and source fingerprints.  Pressure-extrema spacing
+   remains a diagnostic until a disjoint physical solver-length comparison is
+   accepted.
+4. **Product acceptance.**  Keep the five Visualization bundles as the common
+   inspection surface, then bind Signature to its named spectral/radiance
+   measurement space and FPA to the Signature ray-transfer/camera/detector
+   contract.  Every result must carry source lane, fidelity, units/frame,
+   operator, time/position, and uncertainty provenance.
+5. **Validation intake.**  Recover the raw Version 8 and separately named MVP
+   alignment archives, verify manifest digests, and add provider-bound outputs,
+   operators, transforms, and disjoint calibration/validation roles.  Missing
+   archives or provider assets stay typed blockers; derived local reports do not
+   substitute for them.
+6. **Release freeze.**  Only after the preceding gates pass: commit the
+   reviewed candidate, run the complete regression/static/public-contract/
+   wheel-install suite, generate a fresh freeze from the exact `HEAD`, require
+   a clean worktree and `release_ready=true`, then request the separate
+   push/tag/merge handoff.
+
+The branch policy is unchanged: continue on `work/washed-integral-visual`,
+keep `main` untouched, preserve the current dirty research tranche, and do not
+commit, push, tag, or merge without explicit checkpoint authorization.  This
+plan is the active long-running goal; local passes are evidence for a gate, not
+completion of the suite.
+
+Evidence: the physical-channel propagation tests and targeted static checks
+are green; the release audit remains correctly blocked by the open downstream
+physical vector, shock-cell, provider/archive, provenance, and clean-freeze
+gates.  No tolerance, fidelity claim, promotion flag, commit, push, or tag was
+changed.
+
+### P3.43ev full-vector state-profile response bridge — 2026-10-18 (working tree)
+
+The full residual-vector research closure now has an explicit opt-in
+`consume_profile_residual_update` path.  It runs the existing equation-backed
+boundary-state profile response as a separate, fresh preconditioner before the
+ordinary geometry line search, retains the typed preconditioned joint-state
+result and independent replay audit on every iteration, and then remeasures the
+complete vector from the resulting fresh closure.  The profile response is not
+inserted into or mislabeled as a geometry response column.
+
+The preconditioner now carries the physical centerline-boundary selector and
+checks that the profile and post-profile global feedback runs retain the same
+selector.  This prevents the physical full-vector experiment from silently
+falling back to the legacy centerline-normal-velocity diagnostic.  The default
+path remains unchanged and the entire operator remains research-only and
+promotion-blocked.
+
+Evidence: the existing profile-preconditioner regression passes; the default
+full-vector rejection, norm-descent, and strict-feedback regressions pass
+(`3 passed`); the new default profile replay and physical-channel profile
+replay regressions each pass; Ruff, Pyright, byte compilation, and
+`git diff --check` are green.  The complete physical residual is not yet
+closed; downstream overlap and conservative channel admission remain the next
+physics gate.  No tolerance, fidelity claim, promotion flag, commit, push, or
+tag was changed.
+
+### P3.43ew disjoint full-vector case/resolution ladder — 2026-10-18 (working tree)
+
+A dedicated full-vector refinement harness now binds each case to its selected
+physical-field sample count, requires distinct source-closure fingerprints and
+strictly increasing resolutions, enforces one shared solver policy, and
+retains per-case full-vector results plus independent replay audits.  Its local
+gate requires fresh candidate closures, the exact physical or legacy channel
+contract selected by the request, strict component-wise descent on every
+iteration, finite lineage, and fidelity isolation.  Norm-only descent and
+geometry-only improvement remain insufficient.
+
+The harness was exercised on independent mixed-regime source closures at
+sample counts `9` and `11` with the profile/state response enabled and the
+physical centerline equation selected.  Both cases replayed with exact source
+lineage and promotion guards, but the measurement correctly returned
+`COMPLETED_RESEARCH_REFINEMENT_WITH_OPEN_GATE`; the physical vector still has
+an open downstream overlap/conservative admission gate.  This is the required
+cross-case evidence of the open physics, not a release failure or a reason to
+relax the criterion.
+
+Evidence: the two-case run passes in 288.81 seconds, the two new binding/
+invalid-input regressions pass, the public contract smoke passes (`10 passed`),
+and Ruff, Pyright, byte compilation, and `git diff --check` are green.  The
+refinement operator remains research-only; no tolerance, fidelity claim,
+promotion flag, commit, push, or tag was changed.
+
+### P3.43ex solver-owned state response through full-vector boundary gate — 2026-10-18 (working tree)
+
+The full residual-vector request now has a separate opt-in
+`consume_solver_owned_coupled_state_update` path.  It freshly solves the
+coupled downstream field, consumes the moving upstream state/entropy response,
+assembles the exact solver-owned 17-channel packet with the selected physical
+centerline equation, independently audits the selected state, and retains that
+state result beside the full-vector iteration.  The state response is never
+inserted into the geometry response or treated as a simultaneous Jacobian.
+
+When the selected state closure is sent through the complete 33-channel
+feedback remeasurement, the current solver reaches the explicit
+solver-owned-boundary-frame-extension gate and stops: no pressure
+extrapolation, endpoint hold, or geometry injection is inferred.  The full
+vector result now preserves the independently audited 17-channel state update
+and returns a typed open candidate outcome; the independent full-vector audit
+replays that same state evidence.  This makes the frame-extension seam
+machine-readable without hiding it behind a scalar norm or a successful local
+state update.
+
+Evidence: the physical full-vector state-preconditioner regression passes
+(`1 passed in 32.48s`), including physical channel naming, selected-state
+audit, promotion blocking, and full-vector replay.  Ruff, byte compilation,
+and `git diff --check` remain green.  The state preconditioner, canonical
+global/free-boundary closure, physical shock-cell acceptance, provider/archive
+validation, Signature/FPA promotion, and release freeze remain open.  No
+tolerance, fidelity claim, promotion flag, commit, push, or tag was changed.
+
+The exact release-lane audit still reports standardized Visualization,
+mission-time composition, and the FPA downstream guard as passing, but
+`release_ready=false`: provider-bound comparisons and raw validation archives
+are missing, the canonical/physical shock-cell gates remain open, the freeze
+does not match the current candidate `HEAD`, and the worktree is dirty.
+
+### P3.43ey solver-owned frame-extension law alignment — 2026-10-18 (working tree)
+
+The frame audit found that the solver-owned base target was sampling the
+previous field's static-pressure values even though its contract was the
+uniform source-ambient frame.  After an explicit downstream overlay, those
+samples can carry a small terminal residual and incorrectly fail the ambient
+extension law.  The base-target builder now retains the exact solver-owned
+stations, boundary states, and tangents while assigning the declared
+`source_band.ambient_pressure_Pa` at every base station.  The downstream
+proposal remains an explicit bounded overlay; no endpoint hold, pressure
+extrapolation, or geometry injection was added.
+
+The selected solver-owned state response now remeasures through the complete
+33-channel feedback path, generates the typed ambient frame extension, and
+reaches the genuine full-vector residual-admission gate.  Its result is
+`RESIDUAL_ADMISSION_FAILURE` because the retained candidate does not yet prove
+strict full-vector descent; it is no longer a boundary-frame failure.  The
+independently audited 17-channel state packet and exact replay remain
+promotion-blocked research evidence.
+
+The uniform ambient law remains intentionally narrow and still rejects a lower
+frame, endpoint holding, profile extrapolation, or caller-supplied geometry.
+If a future case has an overlay that reaches the terminal boundary, it will
+need a separate solver-owned non-uniform continuation contract; this fix does
+not silently extend such an overlay.
+
+Evidence: the physical state-preconditioner regression passes (`1 passed in
+52.26s`), the moving-frame feedback regression passes (`1 passed in 3.41s`),
+the profile regressions pass (`2 passed in 77.98s`), the frame-extension unit
+suite passes (`4 passed`), and Ruff, Pyright, byte compilation, and
+`git diff --check` are green.  The next physics gate is disjoint full-vector
+component-wise residual admission across cases and resolutions.  No solver
+fidelity, tolerance, promotion flag, commit, push, or tag was changed.
+
+### P3.43ez solver-owned state/geometry composition lineage — 2026-10-18 (working tree)
+
+The simultaneous physical-resolve consumer previously validated a fresh
+solver-owned coupled-state update but replayed its combined geometry controls
+from the response matrix's older frontier/closure pair.  That was a stale-field
+composition seam: a state response could be reported as consumed while the
+physical geometry trial was still based on the pre-state field.  The consumer
+now rebuilds the exact shock-frontier step from the selected solver-owned state
+closure, verifies that its packet has the same response-control sampling
+contract, replaces the physical request target with that selected closure, and
+refreshes the dimensioned packet fingerprint and frame identity.  The physical
+request and regression now retain this lineage explicitly.
+
+The direct composed diagnostic passes the refreshed frontier exchange and its
+independent replay.  The required fresh complete-vector remeasurement remains
+open: on the current case the normalized 33-channel norm increased from about
+`2.184` to `2.233`, with worsening channels including downstream overlap,
+conservative coupling, and free-boundary pressure/normal-velocity terms.  The
+strict component-wise gate therefore remains closed; this change repairs
+lineage correctness and does not promote the research consumer.
+
+Evidence: Ruff, Pyright, byte compilation, and the existing focused test
+assertion source are clean.  A full focused simultaneous physical-resolve
+run was stopped after roughly 22 minutes and about 3 GiB resident memory,
+before a test verdict, because the continuation loop retained every nested
+trial result even though only the ranked best candidate is returned.  The
+resolver now retains only the current best candidate and typed rejection
+summaries while preserving the same ranking and admission tuple; this bounds
+the search's result graph without weakening the gate.  The direct composed
+diagnostic remains the available runtime evidence until the focused regression
+can be rerun within a bounded resource envelope.  The next physics slice is
+to obtain a genuinely coupled response direction that passes the fresh
+complete-vector recheck across disjoint cases and resolutions, or retain the
+exact failing channel evidence and continue the solver repair.  No tolerance,
+fidelity claim, promotion flag, commit, push, or tag was changed.
+
+### P3.43fa bounded full-vector continuation retention — 2026-10-18 (working tree)
+
+The full-vector closure loop had the same result-graph retention hazard as the
+simultaneous physical consumer: every successful line-search scale retained
+its complete frontier exchange, coupled feedback, audit, and closure graph,
+although the returned iteration selects only the first admitted trial or the
+lowest-norm rejected trial.  The loop now retains all candidate scales and
+small residual vectors for the evidence contract, while retaining only the
+selected nested trial graph plus concise failure summaries.  The admission
+predicate and lowest-norm fallback are unchanged; no residual tolerance or
+promotion policy was relaxed.
+
+Evidence: the disjoint coarse/fine full-vector ladder passes after the change
+(`1 passed, 304 deselected` in `292.72s`), retaining distinct source closures,
+increasing resolutions, independent audits, and an intentionally open strict
+gate.  The two-scale frontier-only rejection regression also passes after the
+change (`1 passed, 304 deselected` in `25.36s`), including candidate-scale
+ordering, selected-scale identity, residual-vector retention, and replay.
+Ruff, Pyright, byte compilation, and `git diff --check` are clean for the
+changed closure and simultaneous-consumer surfaces.  This is a bounded
+research-evidence improvement, not canonical closure or release evidence.
+
+The next physics slice remains the coupled response repair: use the retained
+coarse/fine residual vectors and exact failing channel names to change the
+governing state/geometry response, then repeat the disjoint ladder without
+changing its strict component-wise admission rule.
+
+### P3.43fb coupled-response channel sweep and state-candidate boundary — 2026-10-18 (working tree)
+
+The retained full-vector diagnostics now distinguish a continuation-scale
+problem from a governing-response problem.  On the representative physical
+fixture, the default complete-vector response was replayed at scales
+``(1, 0.5, 0.25, 0.125, 0.0625, 0.03125)``.  No scale passed component-wise
+admission.  The downstream overlap tangent and coupled conservative mass,
+streamwise-momentum, transverse-momentum, energy, and Euler channels worsen
+through the ladder; the frontier pressure/tangent/geometry channels trade
+depending on scale.  The aggregate norm also grows toward the smaller scales,
+so this is not evidence of a simple full-step overshoot that a finer
+backtrack would solve.
+
+The state-profile/physical-centerline variant remains open on the same
+downstream family and additionally exposes overlap pressure/normal-velocity,
+free-boundary pressure, and centerline-equation channels.  The solver-owned
+state update at the previously audited ``0.005`` correction fraction lowers
+the aggregate norm slightly, but its fresh candidate still worsens the
+downstream overlap/conservative channels and does not pass strict
+component-wise admission.  A direct replay confirms that an open line-search
+candidate is retained as research evidence with exact closure lineage; it is
+not treated as an accepted state response.  The selected-attempt flag remains
+false when no candidate passes the admission predicate, and the downstream
+consumer remains promotion-blocked.
+
+This closes the diagnostic question for the next repair: do not spend the
+next slice only adding continuation scales.  Repair the physical response
+that couples the moving state, downstream conservative field, overlap, and
+free-boundary/centerline equations, then remeasure the complete named vector
+on disjoint nonzero-motion cases and increasing resolutions.  The strict
+component-wise gate, tolerances, fidelity isolation, and promotion guards
+were unchanged.  No canonical/global or production claim is made.
+
+Evidence: the post-retention disjoint full-vector ladder passes
+(``1 passed, 304 deselected`` in ``292.72s``), the two-scale rejection
+regression passes (``1 passed, 304 deselected`` in ``25.36s``), and the
+targeted channel/state replays complete with finite vectors and independent
+audits.  Ruff, Pyright, byte compilation, and ``git diff --check`` remain
+green.  Canonical closure, physical shock-cell acceptance, provider/archive
+validation, Signature/FPA promotion, and release freeze remain open.
+
+### P3.43fc centerline-control pass-through and typed response boundary — 2026-10-18 (working tree)
+
+The downstream feedback wrapper advertised ``centerline_flux_mode`` as a
+solver-owned option, and the coupled-downstream consumer listed it in its
+accepted option set, but the typed feedback function dropped it before the
+fresh coupled solve.  The wrapper now validates, fingerprints, forwards, and
+retains the selected centerline flux mode.  A regression confirms that the
+retained configuration and every coupled request carry the same explicit
+research mode; promotion and production guards remain closed.
+
+The physical joint-feedback request now also rejects a research Rusanov
+centerline mode when the physical centerline boundary-equation channel is
+requested.  The compatibility-vector lane remains available for those modes,
+but the physical vector cannot silently substitute a numerical research flux
+for the audited material-wall boundary equation.
+
+The representative physical full-vector sweep then exercised material-wall,
+reflective-Rusanov, and characteristic-symmetry centerline modes together
+with pressure-slope and kinematic free-boundary updates.  The material-wall /
+pressure-slope baseline still returns the audited 35-channel physical packet
+with norm about ``2.176471354``.  The reflective and characteristic variants
+reach the research joint solve but fail closed when the exact aggregate packet
+cannot be assembled under the physical centerline equation; kinematic
+variants do not return a ready fresh handoff on this fixture.  These are typed
+solver-response boundaries, not evidence for changing tolerances or promoting
+a boundary mode.
+
+The same pressure-slope controls were also measured against the non-physical
+compatibility vector to separate contract exclusion from response quality.
+Material-wall, reflective-Rusanov, and characteristic-symmetry norms were
+approximately ``2.183991183``, ``2.237979060``, and ``2.238089110``
+respectively; the latter two worsen the dominant downstream conservative-mass
+and coupled-Euler channels.  Kinematic variants still fail before a complete
+packet is available.  The result is a bounded negative response finding: the
+research alternatives do not presently provide a better coupled direction,
+and the material-wall mode remains the only mode eligible for the physical
+centerline channel.
+
+Next repair: if the research centerline controls remain useful, give them a
+separate explicitly named non-physical aggregate packet; never route them
+through the physical channel.  For the canonical path, remeasure the named
+downstream overlap, conservative, free-boundary, and centerline channels on
+disjoint nonzero-motion cases.  Keep the strict component-wise gate, fidelity
+lanes, validation archive requirement, Signature/FPA boundaries, and release
+freeze unchanged.
+
+### P3.43fd state-column composition diagnostic — 2026-10-18 (working tree)
+
+The next response hypothesis was tested directly: measure the selected
+solver-owned state candidate as a complete-vector response column, combine it
+with the independently replayed normal and attachment-tangent geometry
+columns, and solve the bounded linear prediction before changing the physical
+consumer.  On the representative fixture, the source complete-vector norm was
+about ``2.183991183`` and the fresh state-candidate remeasurement increased it
+to ``2.208691942``.  The bounded geometry correction saturated at the retained
+limits (raw least-squares coefficients were approximately ``-1.24e7`` and
+``-3.75e3``; bounded coefficients ``(-100, -1)``) and still predicted norm
+about ``2.208654006`` with worsening downstream overlap, conservative mass,
+energy/Euler, free-boundary normal-velocity, and centerline channels.
+
+This rules out a simple missing linear combination of the currently exposed
+state and geometry controls on this case.  The next solver change must alter
+the governing coupled state/downstream/free-boundary response or add a new
+physically justified control with its own complete-vector response evidence;
+more response scales, coefficient clipping, or tolerance changes are not a
+valid repair.  The physical request guard and the strict admission policy
+remain in force, and no solver or production claim was promoted.
+
+An outlet-static-pressure sweep was also kept separate from numerical
+relaxation parameters.  Factors ``0.90`` through ``1.10`` of the solver-owned
+control-section pressure did not produce a complete-vector response: fresh
+boundary-state feedback stopped at its conditioned global/frontier target
+handoff before an independently audited packet was available.  Outlet
+pressure therefore cannot be treated as a free response coefficient in the
+current continuation; it needs an explicit global outlet/ambient equation and
+frame contract first.
+
+### P3.43fe bounded first-cell lineage fingerprint and slow-lane isolation — 2026-10-18 (working tree)
+
+The full fidelity-scoped matrix was intentionally not treated as green: the
+combined ``scripts/test_lanes.py --all`` invocation was interrupted at about
+65% after becoming quiet, with no pytest failure summary.  A targeted planar
+MOC slice then completed 607 tests in ``783.14s`` before reaching the same
+long two-case full-residual-vector refinement test.  Its traceback identified
+the expensive path: the closure fingerprint was serializing full physical
+field arrays for every retained first-cell trial while nested reports replayed
+the fingerprint.
+
+The lineage fingerprint now keeps the complete primitive signature for the
+selected first-cell attempt and bounded identity summaries for non-selected
+attempts: status, control, residual, field counts, convergence/closure flags,
+and message.  It still hashes solver-owned state/pressure traces, selected
+geometry, residual channels, audit flags, and local gate inputs; no promotion
+flag or fidelity ceiling was weakened.  The previously stalled two-case test
+now passes in ``298.47s``.  The new centerline-mode pass-through and physical
+research-mode rejection tests plus exact-resolution binding pass ``3 passed``
+in ``1.60s``; byte compilation, Ruff, and ``git diff --check`` remain green.
+
+This closes a test/report scalability defect, not a physical closure gate.  A
+complete all-lane pass remains outstanding, and canonical moving/global
+closure, physical shock-cell acceptance, provider/archive validation,
+Signature/FPA promotion, and release freeze remain open.  The next test pass
+should run the bounded slow MOC cases as explicit slices before attempting a
+full matrix again; no local runtime stall may be mistaken for release
+evidence.
+
+No commit, push, or tag was performed.
+
+### P3.43ff lane-isolated full-matrix routing — 2026-10-18 (working tree)
+
+The focused-lane runner now executes ``--all`` as one pytest process per
+declared lane, prints the exact lane command, continues to independent lanes,
+and reports failures by lane.  It also strips the argparse ``--`` separator
+before forwarding pytest options.  This preserves the non-overlapping test
+partition and prevents a slow research solver from hiding unrelated product
+evidence behind one aggregate process.  The runner contract test now covers
+command isolation and separator handling.
+
+The new matrix produced clean results for shared contracts (``211``), frozen
+thermochemistry (``6``), basic shock cells (``54``), reduced-order shock
+train (``27``), straight integral (``3``), and washed integral (``27``).
+The planar-MOC child then entered its long coupled-state tail and was
+interrupted after no failure output; that lane is explicitly inconclusive,
+not green.  Independent reruns preserved the product evidence: Visualization
+``69``, Signature ``89``, mission-time ``23``, FPA ``26``, and governance /
+validation ``62`` tests passed.  The prior bounded full-residual-vector
+refinement test remains green in its isolated ``298.47s`` run.
+
+This improves release verification routing but does not close the canonical
+physical gate.  The next MOC pass should use verbose/bounded slow-test slices
+to identify the remaining coupled-state tail, then complete the planar lane
+without weakening its physical residual or replay requirements.  External
+provider/archive evidence, physical shock-cell acceptance, and release
+provenance remain open; no commit, push, or tag was performed.
+
+### P3.43fg selected-state frontier request rebasing — 2026-10-18 (working tree)
+
+The simultaneous physical-resolve path now clears the response probe's stale
+dimensioned normal/tangent controls and packet fingerprint when rebasing its
+frontier request onto the freshly selected solver-owned coupled-state closure.
+The combined physical controls are then attached to the selected frontier
+packet and frame.  This preserves the request constructor's exact packet
+lineage check; it does not bypass or relax the physical replay gate.
+
+The direct simultaneous physical-resolve integration now passes in
+``24.51s``.  The neighboring full-vector regressions also pass: the bounded
+two-case refinement ladder in ``304.40s`` and geometry-continuation worsening
+rejection in ``233.81s``.  The dedicated simultaneous-update validation module
+passes ``9`` tests, and the downstream reflected-domain frontier/state slice
+passes ``49`` tests in ``232.63s``.  Ruff, byte compilation, and
+``git diff --check`` are clean.  The test assertion now reports the typed
+failure message without recursively rendering the retained closure graph.
+The reflected-domain sweep previously reached ``263`` passing tests before
+the stale-fingerprint assertion; this fix addresses that typed request
+rebasing failure, but a complete planar-MOC lane pass is still outstanding.
+
+The physical path remains research-only: canonical moving/global closure,
+physical shock-cell acceptance, provider/archive validation, raw validation
+archives, Signature/FPA promotion, and release provenance remain open.  No
+commit, push, or tag was performed.
+
+### P3.43fh planar-MOC lane green after selected-frontier rebase — 2026-10-18 (working tree)
+
+The complete ``planar-moc-primitives-v1`` lane now passes with the selected
+frontier request-rebase fix in place: ``829 passed`` in ``2467.94s``
+(``41:07``), with the lane runner reporting ``all 1 selected test lanes
+passed``.  This includes the simultaneous physical-resolve integration,
+full-residual-vector refinement/geometry continuation, frontier feedback,
+state-update, MOC entropy, and refinement-report validation modules.  The
+slowest cases are retained as explicit runtime evidence: the validation report
+case takes ``423.31s``, the two-case full-vector ladder ``290.91s``, and the
+geometry-continuation rejection ``229.42s``.
+
+This closes the previously inconclusive planar-MOC lane gate and confirms that
+the stale dimensioned packet fingerprint did not recur in the aggregate run.
+It does not close canonical moving/global physical closure or promote the
+research MOC path.  The complete multi-lane matrix still needs a fresh pass;
+provider/archive validation, physical shock-cell acceptance, raw validation
+archives, Signature/FPA promotion, release freeze, and provenance remain open.
+No commit, push, or tag was performed.
+
+### P3.43fi complete isolated local matrix green — 2026-10-18 (working tree)
+
+The updated lane runner completed the full manifest as twelve independent
+pytest processes with no lane failure: ``1426`` tests passed across shared
+contracts (``211``), frozen thermochemistry (``6``), basic shock cells
+(``54``), reduced-order shock train (``27``), straight integral (``3``),
+washed integral (``27``), planar MOC (``829``), Visualization (``69``),
+Signature (``89``), mission-time (``23``), FPA (``26``), and governance /
+validation (``62``).  The planar child passed again in aggregate at
+``2469.91s``; the runner ended with ``all 12 selected test lanes passed``.
+
+This closes the local contract/product/regression matrix gate and verifies
+that slow research lanes no longer hide independent product evidence.  It
+does not convert local tests into external validation: canonical moving/global
+physical closure, physical shock-cell acceptance, provider-bound Signature and
+FPA data, raw validation archives, release freeze, and provenance still keep
+``release_ready=false``.  No commit, push, or tag was performed.
+
+### P3.43fj signed coupled-Euler residual handoff — 2026-10-18 (working tree)
+
+The coupled-Euler field now retains the signed, locally scaled conservative
+residual map beside the existing nonnegative admission map.  The first four
+entries preserve signed mass, streamwise momentum, transverse momentum, and
+energy directions; the composite Euler entry remains an absolute magnitude
+because it is not a single signed physical equation.  The independent field
+audit remeasures and compares both maps, and a tampered signed direction fails
+closed as a residual audit failure.
+
+The exact audited map is now exposed through the global coupled-downstream
+result as a solver-owned handoff.  Missing lineage or missing independent
+replay returns no map, so this does not alter the compatibility or physical
+ten-channel admission vectors, the centerline-equation migration, or any
+canonical/global/production flag.
+
+Evidence: the coupled-Euler regression slice passed ``14`` tests, including
+the compatible local field, explicit research centerline modes, and global
+boundary feedback; Ruff, byte compilation, and ``git diff --check`` are
+clean.  The next closure slice must consume these directional channels in a
+bounded simultaneous characteristic/free-boundary update and replay them
+across disjoint cases/resolutions.  The signed map is research evidence, not
+canonical moving/global closure, physical shock-cell acceptance, Signature/FPA
+validation, or release evidence.  No commit, push, or tag was performed.
+
+### P3.43fk signed residual map carried by the coupled-state packet — 2026-10-18 (working tree)
+
+The solver-owned mixed-regime state packet now retains the exact signed
+downstream cell residual map from its final coupled field and requires the
+independent signed-map replay as part of packet availability.  Its audit
+rechecks object/closure lineage and value equality against the downstream
+result, exposing a separate ``signed_downstream_residuals_replayed`` check.
+This prevents the next simultaneous update from receiving only the 17-channel
+absolute admission vector while the directional field data is discarded.
+
+Evidence: the direct moving-corrector/state packet test passed, and the
+physical full-vector solver-owned-state preconditioner passed with the new
+handoff; the broader coupled-Euler slice remains green.  The packet remains
+research-only with canonical/global and production flags false.  The next
+implementation is a bounded directional/trust-region consumer of this map,
+with signed residuals used for update direction but absolute normalized
+channels retained for fail-closed admission.  No commit, push, or tag was
+performed.
+
+### P3.43fl full isolated matrix after signed-map handoff — 2026-10-18 (working tree)
+
+The exact current working tree passed all twelve isolated test lanes after the
+signed coupled-Euler residual handoff and solver-owned packet changes: ``1426``
+tests in total.  The lane counts are shared contracts ``211``, thermochemistry
+``6``, basic shock-cell ``54``, reduced-order shock-cell ``27``, straight
+integral ``3``, washed integral ``27``, planar-MOC ``829``, Visualization
+``69``, Signature ``89``, mission-time ``23``, FPA ``26``, and governance /
+validation ``62``.  The planar-MOC lane completed in ``2487.74`` seconds and
+the full runner reported ``all 12 selected test lanes passed``.
+
+This is current-tree regression evidence, not external acceptance.  It proves
+that the product contracts, mission-time composition, FPA downstream boundary,
+and research closure plumbing remain internally consistent; it does not close
+the canonical moving/global residual, physical shock-cell, provider/raw-data,
+Signature measurement-space, FPA observation, provenance, or release-freeze
+gates.  ``release_ready`` remains false.  The next implementation slice is
+still the bounded directional/trust-region consumer of the signed map, with
+independent replay and disjoint case/resolution coverage.  No commit, push, or
+tag was performed.
+
+### P3.43fm bounded signed-residual direction consumer — 2026-10-18 (working tree)
+
+The solver-owned coupled-state update now consumes the exact retained signed
+cell-residual map through a typed research contract.  It weights and scales the
+four signed physical channels (mass, streamwise momentum, transverse momentum,
+and energy), forms a negative-residual direction, and bounds every cell by an
+explicit trust radius.  The fifth retained channel remains the unsigned
+composite admission magnitude; it is not used as a direction because it has no
+sign.  The packet records that this direction is not a geometry displacement,
+and an independent replay recomputes the direction, source-map identity, and
+trust-region bound before the update can report success.
+
+Evidence: the five pure signed-direction contract tests passed; the moving
+corrector integration passed; the solver-owned local refinement-ladder case
+passed; and the full residual-vector state-preconditioner replay passed.
+Static compilation, Ruff, and ``git diff --check`` are clean.  The direction
+consumer remains research-only, canonical/global promotion-blocked, and
+production-claim false; it does not yet apply the direction through a physical
+characteristic/free-boundary re-solve or close shock-cell, Signature, FPA,
+provider, provenance, or release gates.  The next slice must apply this bounded
+direction in a solver-owned physical update, then retain absolute normalized
+channels for fail-closed admission across disjoint cases and resolutions.  No
+commit, push, or tag was performed.
+
+### P3.43fn physical signed-direction admission seam — 2026-10-18 (working tree)
+
+The retained signed field direction now has a separate physical-consumption
+contract.  After a fresh solver-owned coupled-state re-solve, the candidate
+signed cell map is required to preserve the source cell topology, move the
+weighted four-channel residual field toward zero with strict norm descent, and
+keep the fifth unsigned composite magnitude non-worsening.  The admission
+packet and its independent replay retain all three decisions explicitly; it
+does not reinterpret residual direction as geometry displacement and it keeps
+canonical/global and production flags closed.
+
+The solver-owned state update now retains this admission evidence alongside the
+direction packet.  The simultaneous physical-resolve API exposes an explicit
+``require_signed_residual_direction_admission`` switch: the default preserves
+open research evidence for existing lanes, while strict callers fail closed if
+the fresh physical candidate does not pass the signed-map gate.  This is
+intentional because the current research physical case did not pass that
+strict directional-admission gate; no physical closure or product promotion
+was inferred from the open candidate.
+
+Evidence: the combined pure direction/admission contract suite passed ``9``
+tests; the moving solver-owned state integration passed; compilation, Ruff,
+and ``git diff --check`` are clean.  The strict physical re-solve remains an
+open measurement and needs a candidate that passes the directional gate across
+disjoint cases/resolutions before it can support stronger closure evidence.
+The existing local refinement ladder now carries the admission replay and
+optional strict-gate result per step, so ordinary research ladders retain the
+evidence without silently promoting an open physical candidate.  The focused
+direction/admission, state-integration, and local-ladder run passed ``11``
+tests after that wiring; the shared-resolution and disjoint auditable ladder
+tests also passed ``2`` cases.  The strict physical re-solve remains open and
+the expensive physical-resolve regression has not been rerun after restoring
+the optional (rather than default-strict) gate.  No commit, push, or tag was
+performed.
+
+### P3.43fy wheel packaging and installed-smoke checkpoint — 2026-10-18 (working tree)
+
+A fresh wheel was built from the current worktree with the local build
+environment (``python -m build --wheel --no-isolation``), producing
+``exhaust_plume-0.1.0a2.dev0-py3-none-any.whl``.  Installing that wheel into
+a fresh system-site-packages virtual environment and running
+``tests/installed_smoke.py`` passed.  The smoke covered package resources,
+distribution metadata, console entry points, the Visualization and Signature
+APIs, validity evaluation, and legacy compatibility.  The wheel SHA-256 for
+this uncommitted diagnostic artifact is
+``8a327a3d7dbb972e6399871548672f1c9682b4e0bf00920c92f4fc31b421e2bf``.
+
+The isolated build variant could not bootstrap ``setuptools>=68`` because
+network access is unavailable; the local no-isolation build succeeded, so the
+remaining issue is environment bootstrap rather than package assembly.  The
+wheel hash is intentionally not written into the release manifest yet because
+the candidate is dirty and the freeze does not match the current HEAD.
+
+Next: preserve this packaging evidence, then refresh the wheel and manifest
+only after the physical, external-validation, documentation, and freeze gates
+are closed.
+
+No commit, push, or tag was performed.
+
+### P3.43fw current residual-channel contract normalization — 2026-10-18 (working tree)
+
+The current residual-channel audit is now explicit across the coupled lanes:
+the solver-owned state packet remains a 17-channel contract, while the
+geometry/full-residual and simultaneous physical-resolve contracts use the
+current 35-channel ordered vector.  The simultaneous physical-resolve module
+had three stale live references to its historical 33-channel schema; those
+references are corrected to 35 without changing numerical behavior or
+promotion flags.  Compilation, Ruff, and ``git diff --check`` pass.
+
+Historical plan entries that say 33 channels describe the earlier schema and
+remain useful as provenance; current reports and new gates must use the
+35-channel constant.  This normalization does not close the physical
+componentwise gate, canonical global/free-boundary closure, shock-cell
+acceptance, Signature/FPA external validation, or release freeze.
+
+Next: keep the 17/35 boundary visible in the composed state/geometry evidence
+and use the full-lane regression as the pre-freeze baseline.
+
+No commit, push, or tag was performed.
+
+### P3.43fv full fidelity-scoped lane regression — 2026-10-18 (working tree)
+
+The repository lane runner completed all 12 declared fidelity/product lanes:
+``1,445 passed`` with no lane failures.  The run covered shared contracts
+(``211``), thermochemistry (``6``), basic shock-cell (``54``), reduced-order
+shock train (``27``), straight integral (``3``), washed/curved integral
+(``27``), the complete planar-MOC lane (``848``), Visualization (``69``),
+Signature/radiation/ray transfer (``89``), mission-time (``23``), FPA
+(``26``), and governance/validation (``62``).  The lane partition check also
+passes: 12 lanes cover 148 test modules without overlap.
+
+This is the strongest current local regression evidence, but it is not a
+release claim.  The release verifier still correctly reports ``release_ready=false``
+until provider-bound outputs and scenario assets, raw validation archives,
+accepted physical shock-cell comparisons, a clean candidate worktree, and a
+matching release freeze exist.  The lane pass proves that the declared local
+contracts and promotion guards hold; it does not substitute for those
+external or physical acceptance gates.
+
+Next: preserve this lane result as the pre-freeze baseline, complete the
+canonical physical closure and accepted shock-cell evidence, then regenerate
+the product and release manifests from the exact candidate commit.
+
+No commit, push, or tag was performed.
+
+### P3.43fu product-contract lane regression — 2026-10-18 (working tree)
+
+The fast product-contract slice remains green across the currently implemented
+local boundaries: lane-release manifest behavior, standardized Visualization,
+mission-time composition, Signature, planar gray ray transfer, and the
+downstream FPA adapter.  The focused run passed ``68`` tests in ``1.68s``.
+The release verifier also confirms that all active lanes have local evidence,
+the five standardized Visualization bundles serialize deterministically,
+mission-time composition passes, the FPA provider guard passes, and no
+low-fidelity promotion is detected.
+
+This does not imply external validation or a release candidate.  The same
+verifier still reports ``release_ready=false`` because provider-bound
+measurement outputs/assets and accepted mappings are absent, the raw MVP
+alignment archive is unverified, reduced-order and planar physical shock-cell
+acceptance remain open, and the candidate worktree/freeze provenance do not
+match.  The 17-channel solver-owned state contract and the 35-channel
+geometry/full-residual contract remain intentionally separate.
+
+Next: preserve this green product-contract baseline while completing the
+35-channel geometry continuation regression and the canonical physical
+closure; then repeat the product slice from the exact frozen candidate before
+any release action.
+
+No commit, push, or tag was performed.
+
+### P3.43ft componentwise geometry-rebase gate — 2026-10-18 (working tree)
+
+The geometry continuation boundary no longer summarizes a fresh rebase with
+only an aggregate L2 norm.  Each continuation iteration now retains the
+complete ordered 35-channel source and candidate residual vectors, exposes
+them in its report, and includes them in independent replay identity.  The
+cross-iteration gate compares the next source vector against the previously
+admitted candidate channel-by-channel using the request tolerance; a single
+worsened channel leaves the candidate as research evidence and stops the
+chain.  The local geometry line-search gate and the continuation gate now
+therefore use the same complete-vector admission semantics.
+
+The edited module and its regression test compile, Ruff passes, and
+``git diff --check`` is clean.  The new long-running geometry continuation
+regression now passes with the explicit vector assertions (``1 passed in
+156.02s``), including the coupled solve, componentwise rebase rejection, and
+independent replay.  The fast componentwise contract test also passes,
+including a 35-channel single-channel-worsening case and the configured
+tolerance boundary, within a 9-test focused slice.  The
+previous state-preconditioner plus geometry-continuation integration run
+remains evidence for the underlying coupled path (``2 passed in 284.68s``),
+and the fresh vector assertions now close this continuation seam.
+
+This is a research-only safety and provenance improvement.  It does not close
+canonical moving/global closure, physical shock-cell acceptance,
+Signature/FPA validation, provider comparisons, or release readiness.
+
+Next: complete the fresh regression, then route this hardened continuation
+through the full state/geometry orchestrator and run the disjoint resolution
+ladder only on candidates that pass the complete componentwise gate.
+
+No commit, push, or tag was performed.
+
+### P3.43fs full-vector response probe and release-gate audit — 2026-10-18 (working tree)
+
+The proposed downstream profile response was tested against the actual
+moving/global re-solve rather than only the five-channel downstream field.
+Central finite differences through the exact ``8x4`` line-search consumer
+retain the full 17-channel response, including the upstream, downstream,
+physical-centerline, shape, and entropy channels.  The zero-profile
+moving/global candidate already worsens downstream channels ``(7, 8, 9, 10,
+11)``; the four uniform conservative controls do not produce a bounded
+componentwise-non-worsening 17-channel proposal.  A larger positive-density
+trial can lower several downstream channels, but it creates a nonzero
+``downstream_entropy`` channel from the source zero, so it cannot be admitted.
+Entropy-compatible density/velocity parameterizations preserve that zero
+channel but still leave a downstream momentum/energy conflict.  This confirms
+that the remaining closure needs geometry/axial/global controls, not a larger
+profile coefficient or a relaxed tolerance.
+
+The regression now records that exact admission shape: channel ``7`` improves,
+channels ``(8, 9, 10)`` worsen, and the ``downstream_entropy`` channel remains
+unchanged.  The state-update adapter also classifies a rejected downstream
+response as ``DOWNSTREAM_STATE_PROFILE_RESPONSE_FAILURE`` instead of hiding it
+under the generic signed-direction failure.
+
+The release-manifest check also provides an authoritative product-suite
+snapshot: standardized Visualization bundle shape/serialization and
+mission-time composition pass locally, the FPA guard remains correctly
+downstream-only, and low-fidelity promotion is not detected.  The umbrella
+release remains ``release_ready=false`` because provider-bound measurement
+outputs and scenario assets, the MVP alignment archive, accepted physical
+shock-cell evidence, a clean candidate worktree, and a matching freeze are
+still missing.
+
+Next: route the full-vector response through the existing geometry/axial
+response continuation, retain entropy and zero-channel constraints, and rerun
+the disjoint resolution ladder only on candidates that pass the complete
+component gate.  Keep the five-product visualization and downstream FPA
+boundaries unchanged; do not turn the local manifest pass into an external
+validation claim.
+
+No commit, push, or tag was performed.
+
+### P3.43fr complete downstream state-profile response — 2026-10-18 (working tree)
+
+The downstream residual partition now has an opt-in, research-only response
+operator rather than relying on the local four-by-four state Jacobian.  It
+uses four bounded uniform conservative-profile controls, measures each column
+with central finite differences through the exact entropy-compatible state
+consumer, solves a regularized response system, checks positive thermodynamic
+states, and independently replays all probes and the proposed profile.  The
+operator is exported through the validation package and is consumed only when
+the solver-owned state-update request explicitly enables it.
+
+On the representative ``8x4`` physical-centerline case, the response
+candidate proposes coefficients ``(-0.001, -0.001, 0.001, -0.001)`` and
+predicts strict descent for all five downstream response channels (density,
+the two momentum components, energy, and Euler).  Its independent audit
+replays all four response columns and the proposal successfully.  The
+focused end-to-end update consumes that audited response before admission,
+but the selected full 17-channel state still worsens downstream channels
+``(8, 9, 10)`` even while channels ``(7, 11)`` improve.  The update therefore
+returns ``COMPLETED_RESEARCH_COUPLED_STATE_UPDATE_WITH_OPEN_RESIDUAL`` with
+``converged=false``; chain promotion, canonical/global closure, and production
+claims remain blocked.
+
+Evidence: the new end-to-end replay test passes (``1 passed in 10.87s``), the
+Jacobian, downstream-response, and shared-resolution refinement regressions
+pass together (``3 passed in 27.30s``), and byte compilation, Ruff, and
+``git diff --check`` are clean.  This establishes a complete local response
+measurement and replay seam, not a production closure result.
+
+Next: extend the response basis to the remaining geometry/axial degrees of
+freedom or implement a coupled response matrix that controls the worsening
+full-vector channels, then rerun a bounded disjoint resolution ladder.  Keep
+the complete-vector gate fail-closed and preserve the separate solver-fidelity
+and product contracts.
+
+No commit, push, or tag was performed.
+
+### P3.43fq downstream residual partition and physical-centerline lane — 2026-10-18 (working tree)
+
+The single-resolution audited Jacobian replay now has a named channel
+diagnostic rather than only a composite admission result.  On the representative
+``8x4`` case, the dimensioned state response strictly decreases channels
+``(0, 1, 2, 3, 4, 5, 12, 13, 15)`` and worsens downstream channels
+``(7, 8, 9, 10, 11, 14)`` under the legacy centerline diagnostic.  Replaying the
+same lane with ``use_physical_centerline_boundary_equation=True`` changes
+channel ``14`` to ``downstream_centerline_boundary_equation`` and drives that
+channel to zero in the trial; the remaining downstream density, both momentum
+components, energy, and Euler channels ``(7, 8, 9, 10, 11)`` still worsen.
+
+The focused physical-centerline integration test passes (``1 passed, 308
+deselected in 9.37s``) and verifies that the audited Jacobian is consumed before
+the signed-direction gate.  This is a contract/lane result, not closure: the
+state update still returns ``SIGNED_DIRECTION_ADMISSION_FAILURE`` and remains
+blocked from promotion.  A direct ``10x5`` live refresh also retains the typed
+``global-coupled-downstream-solver-failure`` after geometry composition; reducing
+Jacobian damping from ``1e-6`` to ``1e-7`` does not change that outcome.  The
+two-resolution refinement probe therefore remains diagnostic only and supplies
+no ladder evidence.
+
+Next: add a solver-owned state response for the remaining downstream density,
+momentum, energy, and Euler channels, then rerun a bounded disjoint resolution
+ladder with the physical-centerline contract explicit.  Preserve the exact
+channel partition and fail closed on any worsening or downstream refresh
+failure; do not promote the local Jacobian or infer canonical closure from this
+lane.
+
+No commit, push, or tag was performed.
+
+### P3.43fp dimensioned entropy-compatible state-profile Jacobian — 2026-10-18 (working tree)
+
+The opt-in mixed-regime state consumer now has a separate, research-only
+state-space response operator.  It selects the exact top cell in each axial
+column, converts the retained signed normalized residual back to its
+dimensioned finite-volume units, and solves the analytic normal-Euler flux
+Jacobian of the live entropy-compatible Rusanov trace law for a conservative
+state correction.  The request records damping, diagonal regularization, and
+a relative state trust bound; a correction outside that bound or with
+non-positive thermodynamics fails closed.  The operator retains the exact cell
+indices, physical residuals, four-by-four Jacobians, proposed profile, and an
+independent replay of all of those values.  It is explicitly not a canonical
+global/free-boundary Jacobian and cannot change a production claim ceiling.
+
+The integration found and repaired two real response-contract defects before
+acceptance: the solver state packet retains nodal trace states, so the
+Jacobian target is built from exact adjacent-node segment averages; and the
+Rusanov target-state derivative is ``0.5 * (A - wave * I)`` because the live
+dissipation is ``-0.5 * wave * (right - left)``.  The maximum-wave-speed
+eigenvalue can make that frozen derivative singular, so the response uses an
+explicit, reported diagonal regularization rather than an unreported inverse
+or a clipped correction.
+
+Evidence: the analytic frozen-wave Jacobian and regularized four-by-four solve
+tests pass (``2 passed``); the full mixed-regime integration proves the
+dimensioned Jacobian response and its independent replay are consumed before
+the expected ``SIGNED_DIRECTION_ADMISSION_FAILURE`` (``1 passed in 8.64s``);
+the prior state-profile consumer regression still passes (``1 passed in
+8.06s``); the unchanged default physical resolve passes (``1 passed in
+23.53s``); byte compilation, Ruff, and ``git diff --check`` are clean.  A
+corrected live damping sweep from ``1e-7`` through ``1e-5`` retains the same
+audited path but leaves the weighted candidate norm above the source and the
+unsigned composite channel false.  The physical 17-channel admission,
+canonical closure, shock-cell, Signature, FPA, provider, archive, and release
+gates therefore remain open.
+
+The refinement runner now accepts an explicit opt-in Jacobian response and
+records per-resolution replay evidence without changing ordinary research
+lanes.  A two-resolution ``8x4`` to ``10x5`` runner probe was CPU-bound for
+more than six minutes and was stopped before a result, so it does not advance
+the refinement gate.  Next: make that ladder bounded and diagnosable, bind the
+dimensioned response to disjoint nonzero-motion cases and increasing
+resolutions, then add the missing centerline/characteristic state response
+needed for the open downstream channel.  Keep every worsened channel and the
+composite channel fail-closed; do not promote the Jacobian because its local
+algebra and replay are correct.
+
+No commit, push, or tag was performed.
+
+### P3.43fo signed state-profile direction consumer seam — 2026-10-18 (working tree)
+
+The retained four-channel signed residual direction now has an explicit,
+research-only state-target consumer seam.  When the new
+``consume_signed_residual_state_profile_direction`` request flag is enabled
+(or a caller requests strict signed-direction admission), the state update
+derives one bounded four-component conservative-state offset per retained
+trace segment and passes it through the live entropy-compatible Rusanov
+free-boundary request.  The offset is applied on the exact segment frame with
+no interpolation, clipping, or geometry interpretation.  The default gain is
+small and explicit; ordinary callers retain the prior open direction-only
+behavior.
+
+The state-resolve result now retains the applied offset frame, a signed-state
+consumption flag, and a research-only profile source.  The state-update result
+also reports whether the selected fresh candidate reached that live resolver.
+All thermodynamic positivity, absolute 17-channel residual, independent
+replay, canonical/global, and production gates remain fail-closed.  This is a
+physical handoff seam, not evidence that the current mixed-regime candidate
+has improved.
+
+Evidence: the exact-frame/finite-offset and four-component signed-direction
+unit contract passes (``4 passed``); the unchanged default expensive physical
+resolve regression passes (``1 passed in 23.48s``); byte compilation, Ruff,
+and ``git diff --check`` are clean.  The first strict diagnostic correctly
+failed closed because the signed map is flattened over axial × transverse
+Euler cells while the state target is axial-only.  The seam now reduces the
+solver-owned axial-major cells by the exact source transverse count; the
+bounded strict regression passes and proves a local state resolve consumed the
+offset frame with the explicit research source.  The final post-geometry
+refresh now carries that same profile into the live entropy-compatible
+Rusanov solve.  In the full-resolution strict diagnostic the 17-channel
+candidate changes materially (maximum absolute channel change about
+``0.95717``), but the weighted residual norm worsens from
+``0.0032816854`` to ``0.0036596782`` and the composite admission is false;
+the result correctly remains ``SIGNED_DIRECTION_ADMISSION_FAILURE``.  No
+canonical closure, shock-cell, Signature, FPA, provider, provenance, or
+release gate was advanced.
+
+An isolated gain sweep over ``1e-6`` through ``1e-2`` preserved the same
+end-to-end consumption and candidate topology, while the weighted candidate
+norm remained approximately ``0.00365968`` for every gain and the composite
+gate remained false.  This makes simple gain tuning an insufficient next step:
+the state-space response is not yet aligned with the retained signed residual
+direction.  Next, replace or augment the research update with an independently
+audited state-space/Jacobian response, then seek strict component-wise descent
+across disjoint cases and resolutions.  Retain every worsened component and
+the composite channel as typed failures.  Do not weaken the gate or infer
+physical improvement from state consumption or a changed geometry fingerprint
+alone.
+
+No commit, push, or tag was performed.
+
+### P3.43ds equation-backed local normal-shock state profile — 2026-10-18 (working tree)
+
+The mixed-regime normal-closure seam now has a separate typed local operator
+that constructs a downstream primitive profile from the exact ideal-gas
+Rankine--Hugoniot normal-shock relations.  It consumes the audited interface
+normal, moving-interface speed, upstream density/velocity/pressure/temperature,
+gamma, and gas-law lineage; it does not infer a state from ambient pressure.
+The result retains density/pressure/temperature ratios, upstream and
+downstream relative normal velocities, per-channel mass/momentum/energy
+residuals, entropy jump, and an independent replay audit.  It remains
+research-only and promotion-blocked.
+
+The integration test records two important boundaries.  The curved
+shock-frontier normals correctly return a typed non-supersonic-normal-component
+failure at locations where total flow is supersonic but the local normal
+component is not.  An axial-normal control case succeeds with a replayed
+Rankine--Hugoniot profile and sub-``1e-10`` local flux residuals.  This is
+evidence that the equation consumption is real and that the solver must not
+coerce oblique/subsonic samples into a normal-shock branch.
+
+The next required physics slice is still the solver-owned simultaneous
+global/free-boundary closure: this local profile is an input/evidence lane,
+not the canonical mixed-regime solution.  Physical shock-cell acceptance,
+provider-bound Signature/FPA validation, missing raw validation archives, and
+release provenance remain open.
+
+Evidence: the focused frontier-chain test passes; module compilation, Ruff,
+and public MOC imports pass.  No commit, push, or tag was performed.
+
+### P3.43dt named 17-channel admission diagnostics — 2026-10-18 (working tree)
+
+The solver-owned moving upstream-state corrector and its coupled-state update
+consumer now serialize the exact component-wise admission diagnostics in the
+declared 17-channel order: worsening indices and names, strict-descent
+indices, and the maximum positive residual increase.  This is an audit and
+contract improvement only; the comparison floor and the component-wise
+non-worsening/strict-descent rules are unchanged.
+
+On the representative mixed-regime fixture, the bounded correction ladder
+still rejects the larger trials at the moving/global gate.  The smaller
+trials complete the fresh state/global/downstream replay but leave exactly
+``downstream_centerline_normal_velocity`` open; its increase is approximately
+``7.49e-12`` in normalized residual units while the other retained channels
+improve.  Repeating the trial with 400, 800, and 1600 pseudo-iterations gives
+the same result, so the next physics work is a solver-owned centerline/
+characteristic response in the simultaneous closure, not a relaxed tolerance.
+
+Evidence: the focused mixed-regime corrector/state-update regression passes;
+Ruff and byte-compilation pass.  The new fields make the blocker
+machine-readable while canonical/global promotion, physical shock-cell
+acceptance, provider/archive validation, Signature/FPA promotion, and release
+freeze remain closed.  No commit, push, or tag was performed.
+
+### P3.43dr compact closure fingerprint and geometry-continuation reliability — 2026-10-18 (working tree)
+
+The global physical-closure lineage fingerprint no longer calls nested
+``as_report`` methods for source bands, remesh attempts, exact-Euler fields,
+downstream boundaries, or independent audits.  Those reports recursively
+walk every retained physical cell and recompute expensive closure gates; doing
+that inside geometry continuation made the strict rejection case effectively
+unbounded.  The fingerprint now hashes deterministic primitive signatures for
+the solver-owned state/pressure traces, shock and boundary geometry, residual
+channels, topology counts, audit flags, and result messages while retaining
+the existing exclusion of top-level promotion metadata and the top-level
+human-readable message.
+
+Evidence:
+
+- the previously interrupted strict full-residual-vector geometry-continuation
+  rejection test now completes and passes in 230.68 seconds;
+- the different-field evidence-binding test and promoted-gate constructor test
+  pass (`2 passed in 0.38s`), including the message-tamper rejection;
+- variable-entropy physical-closure coverage plus local, disjoint, and shared
+  solver-owned state-update ladders pass (`4 passed in 39.98s`);
+- the complete reflected-domain module now passes (`297 passed in 1144.64s`);
+- the contract, Visualization, Signature, mission-time, gallery, provider,
+  simultaneous-update, FPA-boundary, and shock-train smoke set passes
+  (`96 passed in 27.64s`);
+- Pyright reports zero diagnostics, Ruff is clean, ``py_compile`` passes, and
+  ``git diff --check`` is clean.
+
+This is a performance and lineage-integrity checkpoint, not physical
+promotion evidence.  The canonical complete-vector admission gate, near-front
+normal-momentum mismatch, physical shock-cell acceptance, Signature/FPA
+provider comparisons, raw validation archives, and release freeze remain
+open.  The reflected-domain module pass is strong regression evidence for this
+lane, but it is not a full repository/product-suite pass; the next test
+expansion should preserve the now-bounded continuation case as its control.
+
+No commit, push, or tag was performed.
+
+### P3.43dn bounded exact geometry/state replay — 2026-09-13 (working tree)
+
+The reflected-domain global boundary/state joint solver now has a bounded
+three-stage exact continuation inside each requested geometry-response scale.
+After the first solver-owned geometry response, each subsequent stage consumes
+the prior moving-interface response and its next shock boundary as the next
+typed geometry/state input.  Every stage rechecks source-band, global-remesh,
+source-pressure, request, residual-audit, moving-state, and dimensioned
+channel lineage.  The result records the attempted scales, trial norms, and
+replay count; the existing component-wise dimensioned gate and strict scalar
+residual-descent gate are unchanged, and no tolerance was relaxed.
+
+The focused strict-frontier/full-vector regressions now pass for the frontier
+ordering and dimensioned-control paths, explicit norm-descent continuation,
+strict feedback, geometry line search, worsening-rebase rejection, and typed
+centered response pairs.  Under the explicit norm-descent policy, the first
+baseline consumes the strict frontier exchange; the outer exact exchange then
+owns the candidate geometry, so subsequent baselines and candidate feedback
+perform fresh downstream/state aggregate remeasurement without applying a
+duplicate local geometry correction.  The request reports retain that
+distinction, and the complete-vector tolerance, norm, lineage, and independent
+replay gates remain active.  A previously failing candidate-feedback seam now
+passes without disabling the outer or baseline frontier gates.  The larger
+multi-test batch was resource-killed, so it is not counted as a broad-suite
+pass.
+
+The state-consumer/public-contract smoke (17 tests) and Signature/mission
+smoke (39 tests) pass.  The product-lane re-audit reports
+``local_status=passed`` across seven lanes, standardized Visualization
+``passed``, Signature ``passed``, and FPA ``boundary-validated-downstream``;
+``external_status=comparison-pending`` and ``release_ready=false`` remain
+unchanged.
+
+The strict-feedback, frontier-only-rejection, and response-space norm-descent
+regressions pass together with the 56-test residual/contract/product smoke;
+the response-space line-search regression also passes independently.  Ruff,
+Pyright, byte-compilation, and ``git diff --check`` remain clean.
+
+This closes the bounded replay mechanism needed for the next moving/nonzero
+motion and resolution-ladder work, but it does not close canonical/global
+coupling, physical shock-cell acceptance, provider/archive validation,
+Signature/FPA promotion, or release provenance.  No commit, push, or tag was
+performed.
+
+### P3.43do moving/nonzero-motion ladder evidence after strict replay repair — 2026-09-13 (working tree)
+
+The repaired strict feedback path was exercised through the existing moving
+state-coupled-step refinement and the moving upstream state-equation corrector
+refinement.  Both disjoint two-case/two-resolution ladders pass (``2 passed``
+in ``35.16s``), including fresh source bindings, moving-interface lineage,
+geometry reconciliation, final trace audits, finite residual vectors, and
+fidelity-isolation gates.  These are still research consumers: the tests do
+not claim canonical free-boundary/global closure or production validity.
+
+The solver-owned coupled-state update remains the required physical consumer
+for the full 17-channel handoff.  Its focused integration retains exact source
+lineage, fresh candidate packets, independent replay, and promotion blocking;
+the strict full-vector frontier/feedback cases now pass without relaxing a
+component gate.  Product-lane validation remains a local pass with
+``external_status=comparison-pending`` and ``release_ready=false``.  The
+release audit still requires canonical moving/global closure, accepted
+physical shock-cell evidence, provider/raw validation archives, clean
+candidate provenance, and the release freeze.
+
+Next: run the full coupled-state update over an unmodified nonzero-motion
+case/resolution ladder and bind its retained 17-channel vectors to the global
+frontier reconciliation corpus.  If any channel worsens, retain the typed open
+state and repair the physical equations; do not substitute a scalar norm,
+stationary front-limit, or synthetic response fixture.
+
+No commit, push, or tag was performed.
+
+### P3.43dp solver-owned coupled-state update refinement ladder — 2026-09-13 (working tree)
+
+The solver-owned 17-channel state update now has an executable refinement
+harness.  Each declared case/resolution pair freshly solves the downstream
+field and moving upstream corrector, assembles the exact state packet, consumes
+it through the bounded state-aware update, independently audits the selected
+packet, and records source/selected residual vectors, component-wise
+non-worsening, strict descent, and fidelity isolation.  The harness does not
+turn an open candidate into coverage: a missing independently audited selected
+packet is a typed failure.
+
+Evidence: the local ``(8,4) -> (10,5)`` ladder passes with two finite
+17-channel vectors and promotion blocking.  A disjoint two-case ladder passes
+when each source retains its own auditable resolution path: source 7 uses
+``(8,4) -> (10,5)`` and source 9 uses ``(8,4) -> (12,6)``.  The formerly
+open shared-resolution case now also retains independently audited state
+updates for both sources at ``(8,4) -> (10,5)``.  The live entropy-compatible
+trace now treats only an ulp-scale seam defect as numerical roundoff; physical
+non-finite states, non-positive convexity outside that roundoff scale, and
+all later residual/audit gates still fail closed.  The three focused ladder
+tests pass after this repair, with Ruff, Pyright, byte-compilation, and
+whitespace checks clean.
+
+The next physical task is therefore complete-vector admission and canonical
+moving/global replay, not a tolerance change: the retained 17-channel
+candidate remains research-only because component-wise residual admission is
+open.  Canonical/global promotion, physical shock-cell acceptance, external
+Signature/FPA validation, raw archive intake, and release provenance remain
+closed.
+
+No commit, push, or tag was performed.
+
+### P3.43dq entropy-compatible trace seam repair and shared-ladder recheck — 2026-10-18 (working tree)
+
+The live entropy-compatible Rusanov boundary law now uses a scale-aware
+roundoff guard for the central entropy defect.  This covers the exact
+identical-state trace seam where independently evaluated entropy variables
+can produce an ulp-scale positive defect and non-positive computed convexity.
+The guard does not sanitize states, lower a physical residual tolerance, or
+accept a finite-state/negative-convexity violation outside that roundoff
+scale.  The failure-result path also retains positive diagnostic pressure
+targets when a pseudo-time positivity failure occurs, so the typed failure
+record cannot fail during its own construction.
+
+Evidence: the local, source-specific disjoint, and shared-resolution
+solver-owned 17-channel ladders pass (``3 passed in 69.74s``).  The adjacent
+state-consumer/entropy suite passes (``7 passed, 290 deselected in 80.23s``),
+and Ruff, Pyright, byte-compilation, and ``git diff --check`` are clean.  The
+shared-resolution result remains
+``completed-cross-case-research-solver-owned-coupled-state-update-coverage-with-open-residual``:
+independent replay and fidelity isolation pass, but component-wise admission,
+canonical/global closure, external validation, and production promotion stay
+closed.
+
+Next: bind the retained 17-channel candidate to the complete-vector physical
+replay and canonical moving/global closure ladder.  Do not replace the open
+component with a scalar norm or promote the improved research coverage.
+
+No commit, push, or tag was performed.
+
+### P3.43dc simultaneous complete-vector update contract — 2026-09-13 (working tree)
+
+The next physical-closure seam now has a typed simultaneous response-matrix
+operator.  It accepts independently replayed complete residual response
+columns, retains the exact source-closure fingerprint and control identity,
+solves all retained normalized channels in one bounded regularized update, and
+checks nonnegativity, component-wise non-worsening, strict descent, and the
+optional explicitly requested norm-descent policy without clipping or repairing
+bad predictions.
+
+The operator also consumes the declared frontier direction contract.  In
+``signed-frontier`` mode it requires the exact five signed mass, normal and
+tangential momentum, energy, and entropy-proxy channels plus caller-declared
+positive scales and nonnegative weights; it records the units and direction
+residuals in the request/replay report.  Normal-momentum mode remains explicit
+and backward-compatible.  Mixed normal and attachment-tangent response columns
+can be solved together, but the result is still an update proposal rather than
+a physical field.
+
+Evidence: three focused simultaneous-update tests pass, including all-five
+channel direction accounting, deterministic replay, and fail-closed direction
+configuration; the existing signed/default frontier exchange regressions pass
+(``2 passed``); Ruff, Pyright, byte-compilation, and whitespace checks are
+clean.  The result hard-codes ``global_coupling_verified=false``,
+``canonical_free_boundary_verified=false``, and ``production_claim_allowed=false``.
+The next gate is an actual moving/nonzero-motion/resolution-ladder physical
+re-solve that consumes this proposal and remeasures the full field; no algebraic
+prediction is being promoted as closure.
+
+No commit, push, or tag was performed.
+
+### P3.43dd simultaneous physical consumer — 2026-09-13 (working tree)
+
+The simultaneous response proposal now has an explicit, opt-in physical
+consumer.  It combines the bounded normal and attachment-tangent coefficients
+into one dimensioned geometry control, then sends that control through the
+solver-owned shock refit, global physical closure rebuild, and frontier
+replay.  The exchange records ``selected_update_mode='simultaneous'`` and
+keeps the historical normal-only and attachment-only modes unchanged for
+existing callers.
+
+The consumer is typed and fail-closed: it requires an independently converged
+response matrix and admitted proposal, one exact frontier/closure lineage, a
+bounded nonzero attachment control, and an independently replayed physical
+exchange.  Even a successful physical trial still reports
+``global_coupling_verified=false``, ``canonical_free_boundary_verified=false``,
+and ``production_claim_allowed=false`` because the complete 33-channel
+post-recheck and canonical moving-frame closure are separate gates.
+
+Evidence: the focused simultaneous algebraic tests pass; the focused physical
+integration regression passes; the existing signed/default exchange
+regressions pass; Ruff, Pyright, byte-compilation, and ``git diff --check`` are
+clean.  The integration path uses real solver-generated geometry probes but a
+controlled response-space admission fixture, so it validates the consumer
+plumbing and physical re-solve—not a production physical improvement claim.
+
+Next: feed an unmodified measured 33-channel response matrix from moving,
+nonzero-motion, and resolution-ladder cases into this consumer, then perform a
+fresh complete-vector feedback recheck and independent replay.  Do not relax
+the component-wise gates or promote the algebraic prediction.
+
+No commit, push, or tag was performed.
+
+### P3.43de complete-vector physical recheck boundary — 2026-09-13 (working tree)
+
+The simultaneous physical result now retains a separate post-resolve
+complete-vector measurement boundary.  When the combined physical trial is
+actually admitted, it rebuilds joint-state/frontier feedback from the resulting
+closure, retains the exact 33-channel aggregate vector, compares it against
+the proposal baseline with component-wise and norm gates, and independently
+replays the feedback audit.  Non-admitted physical probes intentionally do not
+trigger this expensive second coupled solve; they remain explicit open
+research evidence.
+
+The current real geometry-response case remains open at the algebraic
+admission gate, so the physical consumer correctly stops before claiming a
+complete-vector improvement.  The new recheck metadata and flags remain
+promotion-blocked, and the accepted-trial path still needs a bounded
+moving/nonzero-motion case with an unmodified response matrix.
+
+No commit, push, or tag was performed.
+
+### P3.43df bounded response-space feasibility search — 2026-09-13 (working tree)
+
+The simultaneous response operator now has a deterministic, bounded fallback
+for two through four retained controls.  When the regularized least-squares
+proposal does not satisfy the default component-wise gate, the operator
+enumerates the vertices formed by the coefficient box and active complete-
+channel response constraints.  A vertex is admitted only when every retained
+residual remains nonnegative, no component worsens, and at least one component
+strictly descends; norm-only descent and clipping remain non-promoting.  The
+selected proposal records the number of evaluated candidates and whether the
+search was used, and the replay audit checks those fields.  It also exposes
+the exact worsening channel indices/names and maximum component excess for an
+open proposal, so the next physical correction is traceable to a declared
+residual rather than an aggregate norm.
+
+Evidence: the focused simultaneous-update suite now has five passing tests,
+including synthetic fixtures where the least-squares point is open but a
+bounded component-wise-admitted vertex is selected for two and three controls.
+The actual two-column normal/attachment response was rerun with the new
+search: 34 candidates were evaluated, but no vertex passed the complete
+component-wise gate.  A fresh three-control response using two normal
+geometry directions and one attachment-tangent direction evaluated 248
+active-set candidates and also remained open; its blockers include frontier
+free-boundary tangent, downstream overlap tangent, downstream coupled
+transverse momentum, and centerline normal velocity.  The physical consumer
+and frontier regressions still pass; Ruff, Pyright, byte-compilation, and
+``git diff --check`` are clean.  This is useful research-space search
+evidence, not a physical closure or production claim.
+
+Next: obtain an admitted result from an unmodified moving/nonzero-motion
+response matrix, route that result through the physical consumer, and retain
+the fresh complete-vector recheck plus independent replay.  Do not tune the
+search to force the current failing matrix through admission.
+
+No commit, push, or tag was performed.
+
+### P3.43dg characteristic pressure-correction propagation — 2026-09-13 (working tree)
+
+The full-vector closure, geometry-probe, and complete-vector recheck requests
+now carry an explicit opt-in characteristic free-boundary pressure-correction
+operator and its typed option mapping.  The shared feedback request consumes
+that correction before the aggregate vector is measured, while the default
+remains unchanged and the correction cannot be enabled implicitly by a caller
+overlay.  Request reports and replay lineage retain the opt-in and options.
+
+Evidence: the existing solver-owned characteristic pressure-correction
+regression and the new full-vector request-contract test pass.  An explicit
+two-control normal/attachment probe with the correction enabled produced an independently audited full response; its
+response-space update evaluated 32 bounded candidates but remained open on
+the same free-boundary tangent, downstream overlap, and coupled transverse
+momentum channels.  Thus the correction is now available at the correct seam,
+but it does not create a canonical or production closure claim.  The longer
+full-vector geometry replay was not counted as passing evidence after it
+exceeded the bounded test window.
+
+Next: keep this correction opt-in while adding a bounded physical-response
+fixture that exercises it once, then continue solving the remaining coupled
+free-boundary/downstream channels.  Do not convert the open response into a
+promotion by changing tolerances.
+
+No commit, push, or tag was performed.
+
+### P3.43dh post-consumer pressure-correction recheck — 2026-09-13 (working tree)
+
+The joint state/frontier feedback contract now exposes an explicit
+``recheck_after_characteristic_pressure_correction`` control.  When enabled,
+the cursor retains a typed post-consumer feedback result, its exact source
+closure lineage, the effective aggregate residual vector, and the original
+pre-consumer vector for comparison.  Replay audits compare the nested source
+and residual fingerprints.  Full-vector closure and geometry-probe requests
+fail closed unless pressure correction is paired with this recheck control,
+so a corrected closure cannot silently inherit a residual packet measured
+before correction.
+
+Evidence: byte-compilation, Ruff, and Pyright pass; the five-test simultaneous
+response suite passes; the existing pressure-correction and pressure-plus-
+frontier-exchange regressions pass; and the corrected-closure regression
+completes the fresh post-consumer recheck and its independent replay audit.
+The new solver-owned terminal anchor preserves the declared ambient endpoint
+while leaving the characteristic trace interior and geometry-segregated.
+The resulting bounded packet is still research-only: the local product
+validator reports ``local_status=passed`` with external comparison pending,
+and ``release_ready=false`` remains unchanged.
+
+Next: carry this post-consumer packet through the strict moving/nonzero-motion
+response-admission fixture and multi-case ladder, then close the remaining
+target-entropy, coupled free-boundary, external-validation, and production
+gates.  Keep the pre-consumer packet diagnostic-only and do not route either
+research packet into Signature, FPA, or production claims without their own
+measurement-space acceptance.
+
+No commit, push, or tag was performed.
+
+P3.43di tightens the simultaneous physical-resolve admission seam.  A
+frontier re-solve may produce a locally converged research trial, but it may
+not expose the physical-resolve ``converged`` result unless the fresh
+complete-vector recheck is independently replayed, component-wise
+non-worsening, and strictly descending in at least one required channel.  An
+open, missing, or worsened recheck now receives a typed
+``COMPLETE_VECTOR_RECHECK_FAILURE`` status while retaining the trial for
+diagnosis.  This prevents a locally successful frontier update from being
+mistaken for a globally acceptable physical update.
+
+Evidence: the simultaneous residual unit suite passes six tests; the
+pressure-correction/post-consumer and simultaneous physical-resolve
+regressions pass; byte-compilation, Ruff, and ``git diff --check`` pass.  The
+four-channel moving-interface/tangential-momentum propagation is already
+present through its local law, residual consumer, global handoff, mixed-regime
+packet, and independent audits.  The new gate remains research-only and does
+not open canonical/global closure, physical shock-cell acceptance, Signature,
+FPA, provider, archive, or release gates.
+
+Next: exercise the typed open-recheck path with a real strict moving/nonzero
+fixture, then continue the solver-owned physical residual/update operator and
+the target-entropy/coupled free-boundary closure work.  Do not widen
+tolerances or route an open trial into downstream products.
+
+No commit, push, or tag was performed.
+
+### P3.43dj complete-vector physical continuation checkpoint — 2026-09-13 (working tree)
+
+The simultaneous physical consumer now performs an explicit bounded
+continuation over the combined normal and attachment-tangent controls.  Each
+scale is sent through a fresh solver-owned exact-Euler/global/frontier
+re-solve, and an independently audited complete residual vector is rebuilt
+before the trial can be admitted.  The first scale that is component-wise
+non-worsening with strict descent is selected; if no scale passes, the best
+open physical trial is retained with typed rejection details and no promotion.
+Local frontier convergence therefore cannot hide a worsening complete-vector
+channel, and the selected scale plus attempted scales remain in the result
+lineage.
+
+Evidence: the seven-test simultaneous residual suite passes; the real
+simultaneous physical-resolve integration regression passes with the
+continuation metadata assertions; byte-compilation, Ruff, Pyright, and
+``git diff --check`` are clean.  The continuation remains research-only:
+``global_coupling_verified``, ``canonical_free_boundary_verified``, and
+``production_claim_allowed`` remain false, and no Signature/FPA or physical
+shock-cell claim is opened.  The product-lane re-audit remains
+``local_status=passed`` with ``release_ready=false`` because external/provider
+comparisons, canonical closure, physical shock-cell evidence, raw validation
+archives, and candidate provenance are still open.
+
+Next: exercise the continuation against an unmodified strict moving,
+nonzero-motion, and resolution-ladder response set, then implement the
+solver-owned target-entropy/free-boundary state update rather than relying on
+geometry-only response columns.  Do not relax component gates or promote an
+open continuation trial.
+
+No commit, push, or tag was performed.
+
+### P3.43dk solver-owned coupled-state handoff — 2026-09-13 (working tree)
+
+The moving upstream state-equation corrector now has a typed solver-owned
+coupled-state handoff.  It binds the exact final moving/global closure, the
+four-channel signed moving-interface response and entropy transition, the
+audited downstream conservative/free-boundary trace, the entropy-closed
+upstream target frame, and the verified incoming characteristic handoff into
+one immutable state packet.  The packet carries the complete 17-channel
+upstream/downstream residual vector and refuses stale closure identities or
+caller-supplied overlays.  Its independent audit replays the final upstream
+equation, downstream field audit, and moving-frame lineage separately.
+
+Evidence: the real mixed-regime moving-corrector integration passes with the
+new state packet and a deliberately stale-final-closure negative case; the
+seven-test simultaneous residual suite passes; Ruff, Pyright, byte-compilation,
+and ``git diff --check`` are clean.  The handoff is still research-only:
+``canonical_free_boundary_verified``, ``global_coupling_verified``, and
+``production_claim_allowed`` remain false, and it does not promote any
+Signature/FPA or shock-cell result.
+
+Next: make the simultaneous physical residual/update operator consume this
+state packet as its state vector, not only geometry-response columns.  It
+must solve the signed mass, normal/tangential momentum, energy, entropy,
+ambient, centerline, topology, frame, and coverage channels on one exact
+moving/free-boundary frame, with bounded continuation and independent replay.
+Do not relax a channel or promote an open state handoff.
+
+No commit, push, or tag was performed.
+
+### P3.43dl solver-owned coupled-state update consumer — 2026-09-13 (working tree)
+
+The research continuation now consumes the exact solver-owned coupled-state
+packet rather than treating the handoff as descriptive metadata.  It passes the
+packet's final closure and audited downstream identities into a fresh bounded
+moving upstream state-equation line search, requires the line-search baseline
+to match the packet's complete 17-channel residual vector, rebuilds a fresh
+solver-owned packet for every attempted correction, and independently audits
+the selected packet before admission.  Admission requires exact source
+lineage, candidate-vector consistency, component-wise residual non-worsening
+with strict descent, and a converged independent replay; otherwise the best
+open research state is retained with typed rejection details.
+
+Evidence: the real mixed-regime moving-corrector integration passes with the
+state-aware continuation and stale-lineage negative path; the simultaneous
+residual and public-contract suites pass (17 tests), the Signature/mission
+product suite passes (39 tests), the product-lane re-audit remains
+``local_status=passed`` with ``release_ready=false``, and Ruff, Pyright,
+byte-compilation, and ``git diff --check`` are clean.  The continuation remains
+research-only: ``canonical_free_boundary_verified``,
+``global_coupling_verified``, and ``production_claim_allowed`` remain false,
+and no Signature/FPA or physical shock-cell claim is opened.
+
+Next: wire this state consumer into the simultaneous physical
+residual/update operator so the complete geometry response path cannot be the
+only physical consumer, then exercise strict moving, nonzero-motion, and
+resolution-ladder cases.  Preserve the separate fidelity lanes and keep
+external/provider comparisons, canonical closure, physical shock-cell
+evidence, raw validation archives, and candidate provenance as release gates.
+Do not relax component gates or promote an open state update.
+
+No commit, push, or tag was performed.
+
+### P3.43dm simultaneous physical resolve consumes coupled state — 2026-09-13 (working tree)
+
+The simultaneous physical residual/update operator now requires an exact
+solver-owned coupled-state packet whose source closure is the geometry-response
+source.  Before any dimensioned normal/attachment-tangent physical trial is
+admitted, it runs the bounded state-aware moving/global continuation, retains
+the typed update and independent audit in the physical result, and requires
+that state consumer to have exact lineage, a consistent 17-channel state
+vector, a fresh available candidate, and an independently converged replay.
+The geometry-only invocation fails closed, so a complete response matrix can no
+longer be treated as the sole physical consumer.
+
+Evidence: the real simultaneous physical-resolve integration passes with the
+state-aware source packet and the negative geometry-only path; the residual and
+public-contract suite passes (17 tests), the Signature/mission suite passes
+(39 tests), product-lane validation remains ``local_status=passed`` with
+``release_ready=false`` and ``external_status=comparison-pending``, and Ruff,
+Pyright, byte-compilation, and ``git diff --check`` are clean.  Canonical
+free-boundary/global coupling and all production flags remain closed.  The
+complete reflected-domain module sweep is not yet green: 285 tests pass and 9
+older strict frontier/full-vector cases fail during baseline replay or
+admission, with no tolerance relaxation or promotion applied.
+
+Next: repair those strict frontier/full-vector baseline gates without weakening
+their descent or lineage requirements; then exercise this coupled physical
+path over unmodified strict moving, nonzero-motion, and resolution-ladder
+cases and bind the retained state vector into the broader global frontier
+reconciliation and validation corpus.  Keep provider/external data, physical
+shock-cell evidence, raw validation archives, provenance, and release
+packaging as explicit gates.
+
+No commit, push, or tag was performed.
+
+### P3.43db FPA owner-measurement comparison boundary — 2026-09-13 (working tree)
+
+The downstream FPA lane now has a strict, non-promoting external comparison
+contract.  An owner-supplied detector frame must declare its exact
+measurement space (expected electrons or digitized counts), units, dimensions,
+row-major pixel indexing, camera mapping identity, source capability, source
+snapshot/frame, source-result SHA-256, provenance, split role, and optional
+per-pixel uncertainty.  Comparisons require exact shape and pixel-grid
+identity; they do not resample, interpolate, denoise, fit, or infer missing
+pixels.
+
+The comparison and review reports retain explicit blocked states for missing
+deterministic model output, invalid model pixels, stale or mismatched source
+lineage, missing camera-grid identity, wrong measurement space, incomplete
+coverage, missing tolerance, and residual failure.  The split audit requires
+disjoint calibration and validation case identities.  Even when a controlled
+synthetic fixture compares exactly, the review reports external evidence as
+non-accepting and keeps ``production_claim_allowed=false``; this is validation
+infrastructure, not external detector evidence.
+
+Evidence: nine focused FPA comparison/visualization tests pass; Ruff,
+Pyright, byte-compilation, and the existing deterministic FPA visualization
+tests are clean.  The FPA validation gate remains open because the owner/raw
+detector data, provider-bound scenario assets, and independent measurement
+evidence are still unavailable.  The V8/MVP archive is not fabricated or
+replaced by the fixture.
+
+No commit, push, or tag was performed.
+
+### P3.43da declared multi-channel frontier geometry direction — 2026-09-13 (working tree)
+
+The global mixed-regime frontier residual exchange now has an explicit
+``geometry_direction_mode`` contract.  The historical ``normal-momentum``
+direction remains the default and is behaviorally unchanged.  The opt-in
+``signed-frontier`` research direction combines the signed mass, normal and
+tangential momentum, energy, and entropy-proxy channels only after each is
+divided by a caller-declared physical scale and multiplied by a declared
+nonnegative weight.  The request report records the channel order, units,
+weights, scales, and direction mode so unit-bearing channels are not silently
+added together.
+
+Dimensioned geometry-response probes reject this policy override because they
+own their displacement vector explicitly.  The complete-residual-vector lane
+now describes its direction source as the declared frontier direction while
+retaining its separate lagged damping and component-wise admission gates.
+
+Evidence: the signed-direction replay test passes, the existing bounded,
+explicit-no-op, and normal-only exchange tests pass (4 focused tests in
+2.57s); Pyright reports zero diagnostics, Ruff is clean, and ``git diff
+--check`` is clean.  The direction is still a bounded research control:
+independent replay passes, but canonical moving/global closure, physical
+shock-cell acceptance, downstream Signature/FPA promotion, and production
+claims remain closed.
+
+Next: use this declared direction only as an input to the simultaneous
+physical residual/update operator, then test the full five-channel mode on
+moving, nonzero-motion, and resolution-ladder cases without relaxing any
+channel gate.
+
+No commit, push, or tag was performed.
+
+### P3.43cz strict geometry-response replay and entropy-channel split — 2026-09-13 (working tree)
+
+The moving/global research handoff now distinguishes the prescribed
+target-boundary entropy consistency channel from the interior target-cell
+entropy diagnostic.  The former remains the boundary-closure gate; the latter
+is retained for local equation diagnostics and is surfaced separately by the
+standardized Visualization field contract.  Independent audit replay checks
+both channels, so a cell diagnostic cannot be mistaken for boundary closure.
+
+The exact joint boundary-state consumer now attempts the full solver-owned
+geometry response first and, when strict scalar descent is missed despite
+channel-wise non-worsening, tries a bounded response-scale line search
+(``1.0, 0.1`` by default; callers can request a finer descending tuple).
+Every trial is re-solved through exact global geometry and two-sided moving
+state closure; only a trial satisfying
+the existing signed-channel, independent-audit, moving, lineage,
+dimensioned-channel, and strict-descent gates can be admitted.  The selected
+scale and all trial norms are serialized and compared during independent
+frontier replay.  This is a solver-owned numerical continuation aid, not a
+tolerance relaxation or a production-closure promotion.
+
+Research-only mixed-regime fixtures that intentionally use the near-front
+probe lane now declare their existing ``1e-8`` minimum descent floor
+explicitly.  The default strict floor and the outer complete-state failure
+tests remain unchanged, and no scalar aggregate can hide a worsening signed
+channel.
+
+Evidence: the complete joint/frontier slice passes (13 tests in 3:21), the
+upstream equation tranche passes (5 tests), the complete standardized
+Visualization suite passes (18 tests), Ruff, Pyright, and Python compilation
+pass, and ``git diff --check`` is clean.  An earlier unbounded five-scale
+research run was interrupted after 10 passes because its repeated exact
+replays were not operationally bounded; the default is now full-step plus one
+exact backtrack, with finer scales explicit in the typed research request.
+Canonical moving/global closure, physical shock-cell acceptance,
+provider/archive validation, Signature/FPA promotion, and release freeze
+remain open.
+
+No commit, push, or tag was performed.
+
+### P3.43cy four-channel moving-interface propagation — 2026-09-13 (working tree)
+
+The solver-owned two-sided moving-interface contract now carries signed and
+dimensional tangential momentum alongside mass, normal momentum, and energy.
+The channel is computed in the moving interface frame, admitted with its own
+tolerance, included in normalized and dimensioned residual vectors, and
+propagated through the global boundary handoff, joint solve, dimensioned
+corrector, mixed-regime aggregate vector, fixed-point audit, and independent
+audit.  Typed result invariants now require four dimensioned channels, and
+the research fixtures make their small-but-valid descent floor explicit rather
+than weakening channelwise non-worsening checks.
+
+Evidence: the focused local model/solver lane passed 4 tests; the global
+feedback/joint/dimensioned-corrector/mixed-regime lane passed 5 tests; the
+dimensioned-corrector typed failure test passed independently; the affected
+public-contract/product/provider lane passed 80 tests; Pyright reports zero
+diagnostics, Ruff is clean, the stale three-channel search is empty, and
+``git diff --check`` is clean.  This is still research-only evidence: the
+canonical moving/global physical closure remains open, as do physical
+shock-cell acceptance, external Signature/FPA validation, raw V8/MVP intake,
+provider comparisons, and release freeze/provenance.
+
+No commit, push, or tag was performed.
+
+### P3.43cx moving-interface channel completeness gate — 2026-09-13 (working tree)
+
+The contract audit found a fidelity boundary that must remain explicit.  At
+the time of this historical checkpoint, the global mixed-regime
+normal-closure packet already retained signed mass, normal/tangential
+momentum, total-energy, and entropy channels, while the older two-sided
+moving-interface research adapter and its conservative line-search consumer
+retained only signed mass, normal momentum, and total-energy channels.  Its
+``signed_residuals_available`` flag therefore described a three-channel
+research vector, not a complete physical Euler/free-boundary closure.
+
+The subsequent P3.43cy working-tree slice closes that specific plumbing gap
+for the research adapter; the canonical/global closure gate below remains
+open even when all four local conservative channels are present.
+
+This is a release and promotion gate, not a reason to relax the current
+solver.  The P3.43cy implementation now carries the signed tangential-
+momentum channel with its own dimensional tolerance through the local law,
+residual solver, global state handoffs, independent audits, and channelwise
+descent tests.  The adapter remains research-only with canonical,
+global-coupling, shock-cell, Signature, FPA, and release flags closed; the
+existing aggregate norm must not be used to hide any future missing channel.
+
+No commit, push, or tag was performed.
+
+### P3.43cv full-suite control board and definition of done — 2026-09-13 (working tree)
+
+This is the operating plan for the remaining long-running work.  The
+evidence ledger above remains authoritative for historical results; this
+control board is the short dependency map used to decide what may be worked
+next and what may be released.
+
+#### Workstream A — fidelity and contract boundaries
+
+- Keep the basic shock-cell/plume solver as a fast, diagnostic Visualization
+  lane.  It may serve Signature only where its measurement-space contract
+  says so; it must never be silently upgraded by later research work.
+- Keep washed/curved, globally coupled, radiation, and downstream detector
+  methods in separately named lanes with separate model identifiers,
+  uncertainty, validation fixtures, and promotion flags.
+- Keep every approximate, synthetic, gray/LTE, deterministic, stationary, or
+  research result explicitly below the production ceiling until its own
+  evidence gates pass.
+
+Exit evidence: API contracts, model identifiers, reports, visual bundles,
+and tests agree on the same fidelity and promotion state for all five plume
+models and all three products.
+
+#### Workstream B — canonical moving/global physical closure (current focus)
+
+1. Define one solver-owned coupled state containing the moving global frame,
+   free-boundary geometry, downstream primitive/conservative state, and
+   incoming characteristic data.  Do not infer any of these from a caller
+   supplied overlay.
+2. Implement the simultaneous residual operator with separate signed mass,
+   normal and tangential momentum, energy, entropy/admissibility, ambient,
+   centerline, topology, coordinate, tangent, and frame-coverage channels.
+3. Use a bounded continuation/trust-region update with exact request and
+   closure lineage replay.  Reject a trial when any required channel worsens;
+   never hide a failing channel behind an aggregate norm or relaxed tolerance.
+4. Add independent re-solve audits for stationary/front-limit, near-front
+   moving, nonzero-motion, and resolution-ladder cases, plus negative tests
+   for mismatched frames, open tangent targets, and stale source fields.
+5. Only after those audits pass may a result expose
+   `canonical_free_boundary_verified`, `canonical_euler_verified`, or
+   `global_coupling_verified`.  Until then the existing research flags stay
+   false.
+
+Current evidence: exact request controls are preserved, and the bounded
+physical residual/update consumer now consumes a solver-owned 17-channel
+state packet.  Local, disjoint cross-case, and shared-resolution ladders now
+retain independently audited candidates; the full component-wise admission
+gate remains open, as does the near-front normal-momentum mismatch
+(``0.41209668 -> 0.41209836``).  The next implementation is the canonical
+coupled physical replay/characteristic closure and complete-vector admission,
+not a tolerance change or a promotion of the stationary/front-limit result.
+
+#### Workstream C — physical shock-cell fitting
+
+- Re-run first-cell and continued-cell fitting only from a passing canonical
+  field.
+- Bind cell length, termination, uncertainty, indexed observations, and
+  source fingerprints to the solver-owned field.
+- Require an increasing resolution ladder and disjoint calibration versus
+  validation observations.  Reduced-order pressure-extrema spacing remains
+  diagnostic-only until owner-supplied physical length evidence exists.
+
+Exit evidence: an independently audited physical first-cell comparison and
+continued shock-cell chain with no calibration leakage and an explicit
+uncertainty budget.
+
+#### Workstream D — standardized Visualization
+
+- Maintain the five standardized bundles: basic shock-cell, washed/curved,
+  global-coupled, radiation/Signature-bound, and downstream/FPA-bound.
+- Require consistent slices, axial/radial/planar views, angular maps,
+  shock-diamond/region annotations, physical parameter overlays, fidelity
+  labels, and machine-readable diagnostics.
+- Keep visualization useful for research even when upstream physical or
+  external-release gates are closed; never let a rendered image imply a
+  validated model.
+
+Exit evidence: every standard API has deterministic local visual fixtures,
+consistent metadata, and a negative test proving that blocked upstream gates
+remain visible in the bundle.
+
+#### Workstream E — Signature and mission-time evolution
+
+- Complete the measurement-space contract for radiance/spectral radiance,
+  observer/path/source geometry, wavelength support, atmosphere, chemistry,
+  detector response, units, and uncertainty.
+- Keep table/LTE/gray outputs explicitly engineering-only until reactions,
+  non-LTE/atmosphere assumptions, instrument operators, and provider-bound
+  comparisons are present.
+- Make time/position advancement explicit through immutable step requests or
+  a trajectory/timeline driver; record altitude, burn state, source state,
+  and model revision at every sample.  No static snapshot may masquerade as
+  an evolving booster.
+
+Exit evidence: a replayable time series can query a declared observable at a
+  time/position, and every Signature sample carries source, observer,
+  atmosphere, detector, fidelity, and uncertainty provenance.
+
+#### Workstream F — Focal-Plane Array composition
+
+- Consume only the Signature measurement-space contract and explicit ray
+  transfer/PSF/IFOV/pointing/temporal integration controls.
+- Add detector count, gain/offset, saturation, read/noise, background,
+  integration time, and frame metadata; keep deterministic expected-electron
+  fixtures separate from validated image claims.
+- Validate angular heat maps and time-series image products against the same
+  trajectory/time provenance used by Signature.
+
+Exit evidence: an end-to-end, replayable Signature-to-FPA case produces a
+  typed detector frame with uncertainty and a provider/owner validation path;
+  otherwise the result remains downstream-only and non-production.
+
+#### Workstream G — validation intake and provider comparisons
+
+- Recover the raw Version 8 archive and separately named MVP alignment archive
+  using their manifest SHA-256 values.  Derived reports or historical
+  evidence cannot substitute for unavailable raw files.
+- Bind each comparison to its declared measurement space, coordinate/frame
+  transform, source/operator mapping, uncertainty, and disjoint role
+  (calibration or validation).
+- Run provider-specific preflight only when the required provider output and
+  scenario assets are actually present; missing assets are a typed blocker,
+  not a pass.
+
+Exit evidence: raw inputs, manifests, transforms, comparison outputs, and
+uncertainty records are reproducible from the frozen candidate checkout.
+
+#### Workstream H — release freeze and branch policy
+
+- Continue on the current `work/washed-integral-visual` branch while the
+  worktree contains active research and product changes.  Do not merge to
+  `master` merely because local tests pass.
+- At each milestone, run focused physics tests, full regression, static/lane
+  checks, wheel/install smoke, product-lane validation, and the release audit.
+- A release candidate requires a clean worktree, a fresh freeze matching the
+  candidate HEAD, complete provenance, documentation-only follow-ons after
+  freeze, and `release_ready=true`.
+- Commit, push, and tag only at an explicit user-authorized checkpoint.  Until
+  then, keep the evidence ledger and working tree changes reviewable.
+
+#### Current gate table
+
+| Gate | State | Required next evidence |
+| --- | --- | --- |
+| Local regression/static/build | Passing | Preserve while changing closure |
+| Five standardized Visualization bundles | Local pass | Keep metadata and blocked-state tests aligned |
+| Moving/global canonical closure | Open | Simultaneous physical residual/update solve |
+| Physical shock-cell acceptance | Open | Canonical field plus disjoint physical observations |
+| Signature external measurement space | Open | Provider/operator/assets and uncertainty |
+| FPA validation | Open | Detector/image validation beyond deterministic fixture |
+| V8/MVP raw validation intake | Open | Recover both archives and verify digests |
+| Release provenance/freeze/clean tree | Open | Freeze current candidate only after all above |
+
+#### Definition of complete product suite
+
+The goal is complete only when all three products are usable through their
+standard APIs, every solver fidelity is segregated and labeled, the canonical
+moving/global closure and physical shock-cell gates pass, Signature and FPA
+claims are made in their actual measurement spaces, validation inputs and
+provider comparisons are reproducible, and the release audit reports
+`release_ready=true` from a clean frozen candidate.  Until then, a passing
+local regression is a development checkpoint rather than product completion.
+
+No commit, push, or tag was performed.
+
+### P3.43cw signed local flux residual handoff — 2026-09-13 (working tree)
+
+The local two-sided normal-closure lane now exposes a typed signed-residual
+packet in addition to its existing nonnegative relative admission metrics.
+For each exact interface sample it retains dimensional mass, normal and
+tangential momentum, total-energy, entropy-proxy, signed entropy-log, and
+entropy-inequality channels, together with the original normalized component
+values.  The packet is independently replayable from the exact source result
+and preserves object/sample lineage.
+
+This closes a real information-loss boundary for the next simultaneous
+solver: a dimensional residual direction is no longer reconstructed from an
+absolute magnitude or an aggregate norm.  A deliberately mismatched ambient
+profile still produces an available-but-open packet; its packet audit passes,
+but ``converged`` remains false and canonical/global/promotion flags remain
+closed.
+
+The packet and its independent audit are now carried by each exact shock
+frontier refinement step, so the frontier-to-joint-state handoff retains the
+signed local channels instead of discarding them after the local admission
+check.
+
+Evidence: the exact supersonic frontier-chain test and the exact open-source
+all-subsonic test pass; Pyright reports zero diagnostics, Ruff is clean, and
+``git diff --check`` is clean.  A broader mixed-regime slice completed 45
+tests before entering the known long geometry-continuation case and was
+interrupted; it is not treated as a full-slice pass.  The signed packet is a
+local research handoff, not canonical moving/global closure, physical
+shock-cell acceptance, Signature/FPA promotion, or release evidence.
+
+No commit, push, or tag was performed.
+
+### P3.43gd exact upstream-equation downstream handoff — 2026-10-18 (working tree)
+
+The state-coupled research composition now accepts an optional typed
+``MocReflectedDomainGlobalMixedRegimeUpstreamStateEquationResult``.  When
+present, the existing exact equation-to-field consumer is used directly: it
+replays the equation, verifies the source closure and node/cell frame, installs
+the entropy-closed conservative target into a fresh entropy-compatible
+coupled-Euler free-boundary request, and independently audits the produced
+field.  The outer state-coupled step then rebinds that field, replays the
+produced downstream trace, and routes the result through the existing separate
+pressure/geometry global response consumer.
+
+The moving/global composition propagates the same typed handoff through its
+strict moving-interface and fresh post-geometry downstream refresh.  Both
+result contracts expose separate ``upstream_state_equation_downstream_consumed``
+and target-frame flags.  The pre-existing
+``upstream_state_equation_consumed``, ``global_coupling_verified``, canonical,
+and production flags remain false: local equation-to-field consumption is not
+being counted as global characteristic closure.
+
+Focused evidence:
+
+- the existing state-coupled research step regression passes without the new
+  handoff;
+- the new exact-equation state-coupled regression passes;
+- the moving/global solver-owned-geometry regression passes with the exact
+  equation handoff;
+- ``py_compile``, Ruff, and ``git diff --check`` pass for the touched source
+  and test files.
+
+The next implementation slice remains the solver-owned global characteristic /
+free-boundary consumer: consume this exact handoff in the global equations,
+retain independent replay and componentwise admission, and keep all promotion
+flags closed until the global fixed point and disjoint validation ladders are
+actually demonstrated.  No commit, push, or tag was performed.
+
+### P3.43ge exact state-to-global-characteristic consumer — 2026-10-18 (working tree)
+
+The next seam is now executable as
+``moc_global_mixed_regime_upstream_state_equation_global_characteristic_consumer``.
+It consumes the converged, independently replayed conservative/entropy state
+equation through the existing typed chain:
+
+``conservative state + entropy -> primitive frame -> transonic flux frame ->
+incoming characteristic handoff -> characteristic compatibility -> local
+free-boundary equation``.
+
+The consumer retains each nested result and audit, exposes componentwise state
+and entropy consumption, and records that no pressure-only projection was used.
+Its ambient-pressure profile is an explicitly separate boundary condition for
+the characteristic march; it is not substituted for the full-state target.
+
+The path is deliberately all-supersonic-only until a real mixed-regime
+upstream equation exists.  An all-subsonic or mixed primitive frame returns
+``MIXED_REGIME_CHARACTERISTIC_REQUIRED`` before the interface equation is
+attempted, preserving the exact primitive data without manufacturing a
+``CharacteristicState``.  The outer result is research-only: global fixed
+point, canonical free-boundary, physical shock-cell, Signature, FPA,
+external-validation, and production flags remain closed.
+
+Focused evidence:
+
+- the all-supersonic global-shock-frontier regression consumes the exact state
+  target through the new characteristic path and passes the independent full
+  nested replay;
+- the all-subsonic regression stops at the typed mixed-regime gate and proves
+  the state/entropy channels remain retained without pressure projection;
+- the new public validation exports import successfully; py_compile, Ruff,
+  and the focused tests pass.
+
+The next dependency is the true mixed-regime/global moving fixed-point solve:
+it must consume subsonic boundary data, incoming and outgoing families, the
+second characteristic family, centerline/ambient closure, and signed
+component residuals in one solver-owned update before any canonical or
+production flag can open.  No commit, push, or tag was performed.
+
+### P3.43gf global fixed-point composition binds the exact characteristic consumer — 2026-10-18 (working tree)
+
+The research global fixed-point composition now explicitly consumes the
+P3.43ge state-to-global-characteristic path before admitting its existing
+canonical research-consumer boundary.  A frontier-derived request retains the
+frontier's exact state-equation object, interface normals and speed, ambient
+pressure profile, characteristic families, solver tolerances, and iteration
+limits.  The builder rejects missing request identity or broken state,
+characteristic-frame, interface, compatibility, and free-boundary lineage
+instead of silently rebuilding a different target.
+
+The global fixed-point result now carries the nested characteristic consumer,
+its independent audit, and separate consumption/lineage/audit flags.  Research
+convergence requires all three nested gates.  The composition remains
+explicitly promotion-blocked: canonical global closure, canonical free
+boundary, physical shock-cell acceptance, Signature, FPA, external validation,
+and production flags are unchanged and remain closed.  Mixed or subsonic
+frontier data therefore fails through the typed characteristic-consumer gate
+rather than being coerced into a high-fidelity global claim.
+
+Focused evidence:
+
+- the fixed-point frontier/recheck regression passes with nested characteristic
+  consumption, exact frontier lineage, and independent audit assertions;
+- the related upstream-characteristic, global-frontier, and joint fixed-point
+  regressions pass;
+- the public-contract and lane-release checks pass (16 tests);
+- py_compile, Ruff, and the public validation import path pass.
+
+The remaining dependency is still a true mixed-regime/global moving fixed
+point: the current composition binds the exact all-supersonic research path,
+but does not claim a simultaneous subsonic/incoming/outgoing-family closure or
+any external physical validation.  No commit, push, or tag was performed.
+
+### P3.43gg exact mixed-regime primitive/characteristic boundary handoff — 2026-10-18 (working tree)
+
+The mixed-regime boundary prerequisite is now explicit in
+``moc_global_mixed_regime_mixed_characteristic_boundary``.  It consumes the
+audited transonic interface, the characteristic-family handoff, and the local
+component/entropy normal closure as one exact object graph.  Subsonic samples
+remain primitive boundary conditions; genuinely supersonic samples retain the
+declared incoming/outgoing partition and both characteristic-family direction
+projections.  The request also checks the normal sign, characteristic
+alignment tolerance, compatibility handoff, and normal-closure audit lineage.
+
+The result is a local research handoff, not a global PDE solve.  It explicitly
+rejects all-subsonic/all-supersonic inputs for this mixed contract, never casts
+subsonic samples to ``CharacteristicState``, and keeps global coupling,
+canonical free-boundary, external-validation, Signature, FPA, and production
+flags closed.  An independent replay compares the regime partition, family
+projections, nested normal closure, and promotion flags.
+
+Focused evidence:
+
+- the mixed transonic-interface regression now consumes and audits the exact
+  mixed primitive/characteristic handoff;
+- the handoff retains the subsonic boundary sample, incoming family, outgoing
+  family, second-family projections, and normal-closure gates;
+- public contract/lane checks remain green (16 tests), and Ruff, compilation,
+  and diff checks pass.
+
+The next dependency is the solver-owned simultaneous mixed-regime update: use
+this handoff as boundary data for the elliptic/subsonic and hyperbolic/
+supersonic regions in one moving/global residual solve.  This slice does not
+open canonical/global or production claims.  No commit, push, or tag was
+performed.
+
+### P3.43gh simultaneous residual updates require the mixed boundary handoff — 2026-10-18 (working tree)
+
+The existing research simultaneous response update now accepts an optional,
+typed mixed-characteristic boundary result plus its independent audit.  When
+that boundary is supplied, the update fails closed unless the exact local
+handoff is converged and its replay audit identifies the same candidate.  An
+admitted update records separate boundary-consumed and boundary-audit gates,
+and those gates remain part of ``converged``; the physical simultaneous
+re-solve therefore cannot inherit an algebraic proposal that bypassed the
+mixed primitive/characteristic contract.
+
+The request report retains boundary and audit fingerprints for replay without
+copying or reconstructing the nested object graph.  Existing all-supersonic
+research callers remain compatible when the optional handoff is absent.  No
+global elliptic solve, moving fixed point, canonical promotion, external
+validation, Signature, FPA, or production flag was opened.
+
+Focused evidence:
+
+- the mixed boundary regression now feeds an independently audited handoff
+  into a two-control simultaneous response update and verifies replay;
+- the simultaneous-response and mixed-boundary regressions pass (2 tests);
+- public-contract and lane-release checks remain green (16 tests); and
+- py_compile and Ruff pass for the updated simultaneous-update source and
+  MOC regression.
+
+The next dependency is still a solver-owned simultaneous mixed-region field
+update: it must use the retained primitive subsonic data and both supersonic
+family directions while rebuilding the physical residual vector, rather than
+only gating the response-space proposal.  No commit, push, or tag was
+performed.
+
+### P3.43gi exact mixed-boundary propagation through the solver-owned state re-solve — 2026-10-18 (working tree)
+
+The exact mixed primitive/characteristic handoff now propagates beyond the
+response-space proposal.  The solver-owned coupled-state update request and
+result retain the same boundary result and independent audit by object
+identity, fail closed when either nested gate is missing, and expose separate
+boundary-consumed and boundary-audit flags.  The physical simultaneous
+resolver rejects caller overrides and passes the exact handoff into its fresh
+state re-solve before rebuilding the selected physical frontier.  A later
+candidate, open residual, or state-update failure therefore cannot silently
+drop the mixed boundary between algebraic admission and field reconstruction.
+
+Focused evidence:
+
+- the mixed-interface regression feeds the audited mixed boundary into a fresh
+  solver-owned state update and verifies exact request/result lineage;
+- the simultaneous physical-resolve regression remains green, proving the
+  no-boundary legacy path is unchanged;
+- 3 focused MOC tests and 16 public/lane checks pass; and
+- compilation and Ruff pass for the state-update and simultaneous-resolve
+  surfaces.
+
+This is still a research propagation contract, not the missing simultaneous
+elliptic/hyperbolic field solve.  The next physics slice must make the fresh
+field equations consume the retained primitive subsonic samples and both
+supersonic characteristic directions in their residual assembly, then prove
+independent multi-case/multi-resolution descent.  Canonical/global,
+shock-cell, Signature, FPA, external-validation, and production flags remain
+closed.  No commit, push, or tag was performed.
+
+### P3.43gj exact mixed-boundary residual assembly — 2026-10-18 (working tree)
+
+The next physics seam is now represented by
+``moc_global_mixed_regime_mixed_boundary_residual``.  It assembles a
+dimensioned local residual on one exact shared interface frame: signed
+primitive density/pressure/normal-velocity/tangential-velocity differences,
+incoming and outgoing characteristic-family projection differences at
+supersonic samples, and the five independently measured normal mass,
+normal-momentum, tangential-momentum, total-energy, and entropy-proxy closure
+channels.  The target mixed boundary, candidate transonic interface,
+candidate normal closure, and all independent nested audits are retained and
+checked by identity; sample geometry and regime partitions must align without
+interpolation or a subsonic characteristic cast.
+
+The result is intentionally a local residual assembly rather than the missing
+elliptic/hyperbolic field solve.  Its vector is dimensioned and replayable,
+but canonical free-boundary, global coupling, chain-promotion, production,
+external-validation, Signature, and FPA claims remain closed.  A negative
+candidate-audit regression proves that the residual cannot be admitted when
+the independent lineage is removed.
+
+Focused evidence:
+
+- the mixed transonic-interface regression assembles and independently audits
+  the complete primitive/characteristic/normal residual vector;
+- the same regression verifies the shared subsonic/supersonic and incoming/
+  outgoing sample partitions plus zero residuals for the exact candidate;
+- the public validation import path, py_compile, Ruff, and the focused MOC
+  test pass.
+
+The next dependency is to consume this residual in an actual solver-owned
+mixed-region field update, then demonstrate componentwise descent and
+independent multi-case/multi-resolution replay.  No commit, push, or tag was
+performed.
+
+### P3.43gk solver-owned state update consumes the mixed-boundary residual — 2026-10-18 (working tree)
+
+The solver-owned coupled-state update now accepts the exact mixed-boundary
+residual assembly and its independent replay audit alongside the existing
+primitive/characteristic boundary handoff.  The request requires the residual
+to retain the same boundary and boundary-audit identities; the update fails
+closed for a missing residual audit or detached residual lineage.  The result
+retains both nested objects by identity and includes separate residual
+consumed/audit-verified gates in ``converged`` and in the replay report.
+
+This is the first integration of the 11-channel mixed residual into a
+solver-owned re-solve path.  It does not claim that the current bounded state
+line search is the missing simultaneous elliptic/hyperbolic field equation:
+canonical/global closure, physical shock-cell acceptance, Signature, FPA,
+external validation, and production flags remain closed.
+
+Focused evidence:
+
+- the mixed-regime integration feeds the residual and audit into the fresh
+  solver-owned state update and verifies exact request/result lineage;
+- the same integration rejects a residual audit whose candidate was removed;
+- the prior state-profile, simultaneous-response, and mixed-boundary MOC gates
+  pass together (3 focused tests); and
+- py_compile and Ruff pass for the updated state-update and regression files.
+
+The next dependency is to use the retained residual channels inside the
+solver's actual mixed-region field equations, followed by componentwise
+descent over disjoint cases and resolutions.  No commit, push, or tag was
+performed.
+
+### P3.43gl simultaneous response and physical-resolve residual propagation — 2026-10-18 (working tree)
+
+The exact mixed-boundary residual is now carried through the simultaneous
+response-space update as well as the direct state re-solve.  Its request
+requires the same boundary/audit identity, its result exposes separate
+residual-consumed and residual-audit gates in ``converged``, and replay
+compares those decisions.  The simultaneous physical-resolve path rejects
+caller overrides and forwards the exact residual and audit into the
+solver-owned state update, so the algebraic proposal cannot bypass the local
+primitive/characteristic/normal residual contract during field reconstruction.
+
+Focused evidence:
+
+- the mixed-regime integration feeds the audited residual through the
+  simultaneous response update and verifies both gates;
+- removing the residual audit fails the simultaneous update before proposal
+  admission;
+- the simultaneous physical-resolve regression remains green, and the three
+  focused MOC tests plus 20 public/lane tests pass; and
+- py_compile, Ruff, and diff checks pass for the propagation surfaces.
+
+This remains a propagation and admission seam, not the actual simultaneous
+elliptic/hyperbolic mixed-region field equation.  The next implementation must
+assemble and solve the retained primitive, family, and normal-closure channels
+against a fresh mixed field, then demonstrate componentwise descent across
+disjoint cases and resolutions.  No commit, push, or tag was performed.
+
+### P3.43gm fresh field-state frame gate — 2026-10-18 (working tree)
+
+The conservative-to-characteristic frame now has an explicit opt-in
+``use_final_field_state_profile`` mode.  The normal path continues to consume
+the exact nodal target frame.  The opt-in path consumes the actual
+cell-centered conservative states and quadrilateral geometry returned by the
+entropy-compatible strip solve, reduces them to ordered cell centers, and
+retains the target entropy as an independently checked cell-average channel.
+It does not manufacture a characteristic state for a subsonic cell and does
+not reuse the nodal target as if it were the fresh field.
+
+The first fresh-field regression reaches this new frame with real solver cell
+states, then stops at the typed entropy gate because the updated field does not
+close the retained target entropy channel within the declared tolerance.  The
+failure is preserved as a typed open-field-entropy status with promotion flags
+closed; the test does not widen the tolerance or substitute the field's own
+entropy as its target.  This is the first concrete blocker for the next
+mixed-field chain, and it identifies the next physics task: solve/reconcile
+entropy and the primitive/family/normal residuals together before rederiving a
+candidate interface.
+
+Focused evidence:
+
+- the fresh cell-state frame regression passes with the explicit open entropy
+  result and no promotion claim;
+- the prior mixed-boundary, state-profile, and simultaneous-resolve regressions
+  pass together (4 focused MOC tests);
+- byte compilation and Ruff pass for the frame model and MOC regression; and
+- no release flag, canonical/global claim, Signature/FPA claim, commit, push,
+  or tag was changed.
+
+### P3.43gn diagnostic field-to-interface seam and explicit entropy promotion gate — 2026-10-18 (working tree)
+
+The fresh-field path now distinguishes a physically dimensionalized primitive
+frame from a converged boundary frame.  ``primitive_frame_available`` permits
+the retained cell-centered states to feed local flux diagnostics while strict
+``converged`` and ``characteristic_equation_ready`` remain closed until the
+field-to-target entropy residual is closed.  The transonic interface carries
+that entropy gate into its result and independent replay, so a real field can
+be inspected without being mistaken for a validated upstream boundary.
+
+The upstream characteristic-equation handoff now fails with the typed
+``FIELD_ENTROPY_TARGET_REQUIRED`` status when supplied with that open diagnostic
+interface.  The mixed-boundary residual contract was also corrected to retain
+both C+ and C- channels for every supersonic sample; the incoming handoff still
+controls incoming coverage, while the second-family channel is not silently
+dropped when its projection has the opposite sign.
+
+Evidence:
+
+- the fresh-field regression independently replays the open field frame and
+  diagnostic interface, then verifies the typed upstream-equation stop;
+- the full reflected-domain MOC regression passes (313 tests), including the
+  mixed-family residual chain;
+- byte compilation, Ruff, and diff checks pass for the touched contracts; and
+- no canonical/global, Signature, FPA, production, commit, push, or tag claim
+  was opened.
+
+The next physics dependency remains the solver-owned mixed-region field update:
+reconcile the field entropy channel with the primitive, C+/C-, and normal
+residuals, demonstrate componentwise descent over disjoint cases and
+resolutions, then feed only the closed result into the higher-fidelity shock,
+Signature, and FPA lanes.
+
+### P3.43go fresh mixed-field reconciliation packet — 2026-10-18 (working tree)
+
+The fresh interface-strip output now has a typed reconciliation packet that
+consumes the actual cell-centered conservative states, quadrilateral cell
+geometry, retained Euler residual channels, target-cell entropy profile, and
+the independently audited 11-channel mixed-boundary residual together.  It
+reconstructs dimensionless density, static-pressure, normal-velocity, and
+tangential-velocity residuals per cell; retains signed field-to-target entropy
+log residuals; reduces the five Euler channels independently; and appends the
+mixed primitive/characteristic/normal vector without scalarizing or hiding an
+open component.
+
+The packet requires exact typed object identity and independent replay for both
+the field equation and the mixed-boundary residual.  Its result has separate
+field, boundary, primitive, entropy, Euler, componentwise, and replay gates;
+the audit reassembles the vectors from the retained request.  A locally closed
+packet is still explicitly below canonical free-boundary/global closure,
+shock-cell promotion, Signature, FPA, external-validation, and production
+claims.  No correction, entropy projection, characteristic cast, or implicit
+solver promotion was added.
+
+Evidence:
+
+- the mixed-regime characteristic-equation regression now assembles and
+  independently replays the fresh mixed-field packet;
+- that scenario plus the four prior mixed-regime frame/interface/frontier
+  regressions pass (5 focused tests); and
+- the new module, public validation export, test, and plan pass byte
+  compilation, Ruff, and diff checks.
+
+The next implementation slice is to make the solver-owned state update consume
+this packet during a bounded mixed-field iteration, expose componentwise
+descent rather than only admission, and run it over disjoint cases and mesh
+resolutions.  Only after that evidence closes should the shock-cell, Signature,
+and FPA lanes consume the result.  No commit, push, or tag was performed.
+
+### P3.43gp solver-owned mixed-field packet consumption and descent gate — 2026-10-18 (working tree)
+
+The bounded solver-owned coupled-state update now has an explicit
+``consume_mixed_field_reconciliation`` opt-in.  When enabled, it independently
+replays the exact retained upstream field equation for the source state and
+for the selected fresh candidate, combines each with the exact audited mixed
+boundary residual, and compares the resulting 21-channel vectors
+componentwise.  The source and selected packets, their audits, consumption
+flags, and non-worsening/strict-descent decisions remain attached to the
+state-update result and report.
+
+An open local mixed-field channel is now visible at the update boundary: it
+can produce an independently replayed research result with the update's
+promotion flags closed, but it cannot satisfy the strict state-update
+``converged`` gate.  Legacy callers remain unchanged because the new
+consumption is opt-in, and the solver still performs no entropy projection,
+characteristic cast, canonical free-boundary solve, or production promotion.
+
+Evidence:
+
+- the mixed-regime integration enables the opt-in on a real bounded state
+  update and verifies source/selected packet identity, independent replay,
+  and the 21-channel vector; removing the boundary residual fails closed with
+  the typed reconciliation-required status;
+- the five focused MOC frame/interface/frontier/state-update regressions pass;
+  and
+- byte compilation, Ruff, and diff checks pass for the reconciliation module,
+  state-update consumer, public export, and regression.
+
+The next dependency is a case matrix for this gate: disjoint flow conditions,
+mesh resolutions, and correction fractions must show which channels descend,
+which remain open, and whether the open entropy/field channel is resolution-
+consistent.  Only a closed, independently replayed matrix can feed higher-
+fidelity shock-cell fitting and then the Signature/FPA product lanes.  No
+commit, push, or tag was performed.
+
+### P3.43gq mixed-field case-matrix coverage contract — 2026-10-18 (working tree)
+
+The existing disjoint-case/increasing-resolution solver-owned refinement runner
+now carries the mixed-field opt-in instead of treating the new packet as an
+isolated single-case diagnostic.  A case can bind the exact mixed-characteristic
+boundary and residual objects plus reconciliation options; every step then
+retains source/selected 21-channel vectors, independent replay flags, and the
+selected open-channel names.  The matrix separately reports field-packet
+replay, finite-vector coverage, per-case resolution-mask consistency, and
+strict mixed-field componentwise admission.  An open channel therefore remains
+valid research coverage while preventing a converged matrix claim.
+
+The legacy 17-channel refinement cases remain unchanged when the opt-in is
+false.  The mixed-field case contract rejects incomplete boundary/residual
+lineage at construction, and the runner forwards the exact objects into every
+solver-owned update rather than rebuilding them from geometry or a scalar
+norm.
+
+Evidence:
+
+- the existing three state-update refinement ladders still pass (3 tests);
+- the real opt-in mixed-field state-update regression now wraps as a refinement
+  step and verifies replay, finite 21-channel vectors, and a nonempty open
+  channel mask;
+- the five focused mixed-regime tests pass; and
+- byte compilation, Ruff, and diff checks pass for the refinement and MOC
+  regression surfaces.
+
+The next execution slice is to run this opt-in matrix over at least two
+distinct source closures and increasing resolutions with per-resolution mixed
+boundary residuals.  That run must report channel-by-channel descent and
+resolution consistency before any shock-cell fitting or downstream product
+promotion is allowed.  No commit, push, or tag was performed.
+
+### P3.43gr per-resolution mixed-field handoff contract — 2026-10-18 (working tree)
+
+The refinement case now supports a typed mixed-field handoff map keyed by the
+declared ``(axial, transverse)`` resolution.  Each mapped entry retains the
+exact mixed-characteristic boundary, boundary audit, mixed-boundary residual,
+and residual audit for that resolution.  The case rejects mixed static objects
+alongside a handoff map, requires complete key coverage for every declared
+resolution, and fails closed when opt-in consumption has no exact inputs.  The
+runner selects the matching handoff at each resolution instead of silently
+reusing one static residual bundle across a ladder.
+
+Evidence:
+
+- the existing three refinement ladders pass after the contract change;
+- the opt-in mixed-field integration and missing-input guard pass, with the
+  open 21-channel field mask still visible and promotion flags closed; and
+- byte compilation, Ruff, and diff checks pass for the refinement, mixed-field
+  reconciliation, state-update consumer, public export, and regression
+  surfaces.
+
+This is still a research coverage contract.  The next required evidence is an
+actual two-closure matrix with independently constructed per-resolution
+handoffs, channel-by-channel source/selected comparisons, and an explicit
+resolution-consistency result.  It must remain below canonical/global,
+shock-cell, Signature, FPA, external-validation, and production claims until
+the entropy and other open physical channels close.
+
+### P3.43gs executed per-resolution mixed-field matrix — 2026-10-18 (working tree)
+
+The per-resolution handoff contract is now exercised by a real disjoint matrix:
+two source closures (7- and 9-sample cases) × two increasing mesh resolutions
+(``(8, 4)`` and ``(10, 5)``).  Each of the four entries is independently
+constructed through the mixed transonic interface, characteristic handoff,
+compatibility, normal closure, mixed boundary, boundary residual, and nested
+audit chain.  The refinement runner consumes the handoff selected by the
+exact resolution key; the regression asserts that each state-update request
+retains the exact mapped boundary and residual identities.
+
+The matrix reports finite/replayed 21-channel source and selected vectors and
+an explicitly resolution-consistent open-channel mask.  It remains
+``COMPLETED_CROSS_CASE_RESEARCH_COVERAGE_WITH_OPEN_RESIDUAL`` with
+``mixed_field_componentwise_admission_verified=False``.  This is useful
+evidence that the lineage and matrix machinery work, not evidence of a closed
+canonical field or a production source.
+
+Evidence:
+
+- the real per-resolution matrix regression passes;
+- all five coupled-state refinement regressions pass together;
+- the typed handoff is exported through ``exhaust_plume.validation``; and
+- byte compilation, Ruff, and diff checks pass for the changed validation and
+  regression surfaces.
+
+The next physical task is to close or reduce the named entropy/primitive,
+characteristic, normal, Euler, and downstream channels through a fresh
+solver-owned mixed-field update, then repeat this same disjoint matrix.  No
+shock-cell or downstream product promotion is allowed from the current open
+matrix.  No commit, push, or tag was performed.
+
+### P3.43gt bounded mixed-field correction direction — 2026-10-19 (working tree)
+
+The mixed-field lane now has a separately named, research-only target-space
+correction direction.  It consumes the exact reconciled field packet, forms
+finite-difference sensitivity for density, static pressure, normal velocity,
+tangential velocity, and entropy, solves a regularized local response, and
+applies explicit damping, positivity, and relative-offset bounds.  The
+direction and its independently replayed audit are retained as typed objects;
+they cannot project the field, claim canonical closure, or open a production
+gate.  The solver-owned state update and refinement runner consume the
+direction only through an explicit opt-in and pass only the retained offsets
+into a fresh state solve.
+
+Evidence:
+
+- the real mixed-regime integration passes with the direction consumed,
+  independently replayed, and retained alongside the fresh state update;
+- the complete four-entry matrix (two source closures × `(8, 4)` and
+  `(10, 5)` resolutions) now passes with direction opt-in enabled, including
+  exact per-resolution packet identity, finite 21-channel vectors, and
+  independently replayed direction offsets; and
+- the full reflected-domain MOC regression passes with 315 tests, including
+  the legacy state-profile lanes and the new mixed-field direction path; and
+- the direction module, solver consumer, refinement runner, public export, and
+  regression pass byte compilation and Ruff checks.
+
+The cause of the previous `(10, 5)` failure was a stale pre-geometry
+state-profile handoff being reused during the post-geometry downstream
+refresh.  The moving/global step now keeps the bounded direction in the
+pre-geometry state resolve and forces the refreshed geometry to solve its own
+downstream frame.  Direction remains a research preconditioner with canonical,
+global, external-validation, and production gates closed.  The next physical
+slice is to reduce the named entropy/primitive, characteristic, normal, Euler,
+and downstream residual channels through this now-complete direction matrix,
+then repeat it before shock-cell or downstream-product promotion.  No commit,
+push, or tag was performed.
+
+### P3.43gu channel-level mixed-field response accounting — 2026-10-19 (working tree)
+
+The solver-owned mixed-field state-update result now exposes the exact 21
+channel names, selected-minus-source residual deltas, per-channel
+non-worsening and strict-descent decisions, and the corresponding named
+worsening/descent subsets.  This makes the matrix admission evidence
+componentwise and machine-readable rather than relying on the aggregate
+booleans alone.
+
+Evidence:
+
+- the real two-closure/two-resolution mixed-field matrix regression passes;
+- the direction is consumed and independently replayed at both `(8, 4)` and
+  `(10, 5)` resolutions;
+- the selected mixed-field vectors are unchanged within a `1e-14` roundoff
+  bound from the source at both resolutions, so there is no strict mixed-
+  field descent despite the bounded offsets being applied to the intermediate
+  profile;
+- the consistently open channels are `field_density_log_residual`,
+  `field_static_pressure_log_residual`, `field_normal_velocity_residual`,
+  `field_tangential_velocity_residual`, and `field_entropy_log_residual`; and
+- the matrix remains research-only with componentwise admission, canonical
+  closure, shock-cell promotion, Signature/FPA promotion, and production
+  claims closed.
+
+The next physical slice is therefore not to enlarge the current offset or
+reuse it across the refreshed geometry.  It is to add a frame-valid outer
+iteration that recomputes the mixed-field reconciliation and direction on the
+fresh post-geometry field, then applies that new direction through a fresh
+state solve.  The iteration must retain source/selected vectors and exact
+lineage at every pass, reject stale-frame reuse, and repeat the disjoint
+case/resolution matrix before any downstream promotion.  No commit, push, or
+tag was performed.
+
+### P3.43gv frame-valid mixed-field outer iteration — 2026-10-19 (working tree)
+
+The mixed-field lane now has a typed outer-iteration boundary modeled on the
+existing full-vector continuation pattern.  Each iteration requires its own
+independently replayable mixed-characteristic boundary and mixed-boundary
+residual handoff, plus the source state's exact final-closure fingerprint.
+The runner consumes the selected state from one iteration as the source of the
+next, rebuilds the state-update request with the next handoff, and retains
+channel vectors, deltas, direction audits, and next-frame lineage.  A stale or
+misbound fingerprint fails closed before the next update.
+
+Evidence:
+
+- the two-iteration regression constructs the second handoff from the first
+  selected closure and passes the exact identity checks;
+- the outer result independently replays both state updates and the retained
+  mixed-field vectors;
+- a deliberately repeated source fingerprint is rejected with the typed
+  `LINEAGE_FAILURE` status; and
+- the outer-iteration regression plus the existing two-closure/two-resolution
+  mixed-field matrix both pass (`2 passed`, 314 deselected).
+
+The result remains `COMPLETED_RESEARCH_OUTER_ITERATION_WITH_OPEN_RESPONSE`:
+the handoffs are now frame-valid, but the physical field response is still
+not admitted componentwise.  The next slice is to generate the same fresh
+handoff chain over both source closures and both resolutions, then use the
+per-channel deltas to determine whether any of the five open field channels
+actually descend.  No shock-cell or downstream-product promotion is allowed
+until that matrix closes.  No commit, push, or tag was performed.
+
+### P3.43gw two-closure/two-resolution outer-iteration matrix — 2026-10-19 (working tree)
+
+The frame-valid continuation is now exercised as a real disjoint matrix rather
+than a single-chain probe.  For each of two source closures and each of the
+`(8, 4)` and `(10, 5)` resolutions, the regression constructs a solver-owned
+source state, an independently audited first mixed-field handoff, a first
+state update, a second handoff rebuilt from that update's selected closure,
+and a two-iteration outer result with an independent replay audit.  The four
+chains retain exact handoff identity, source closure fingerprints, selected
+state lineage, 21-channel vectors, and claim ceilings.
+
+Evidence:
+
+- the four-case outer matrix passes;
+- the matrix passes together with the existing per-resolution mixed-field
+  handoff matrix and single-frame stale-lineage regression (`3 passed`, 314
+  deselected);
+- every case retains independently replayed reconciliation and direction
+  audits, exact two-step handoff lineage, and the same 21 named channels; and
+- Ruff, byte compilation, and `git diff --check` pass for the changed test and
+  outer-iteration surfaces.
+
+The four cases remain
+`COMPLETED_RESEARCH_OUTER_ITERATION_WITH_OPEN_RESPONSE`: selected mixed-field
+vectors are non-worsening but do not strictly descend componentwise.  This is
+stronger frame and cross-case evidence, not canonical physical closure.  The
+next physical task is to inspect the retained channel deltas and change the
+solver-owned update so that a fresh field response can strictly reduce the
+open primitive/entropy channels without stale-frame reuse or tolerance
+relaxation.  Shock-cell, Signature, FPA, external-validation, and production
+gates remain closed.  No commit, push, or tag was performed.
+
+### P3.43gx closure-derived mixed-frame sensitivity check — 2026-10-19 (working tree)
+
+The outer-matrix handoff fixture no longer injects one constant supersonic
+state patch.  Its mixed-frame samples now derive Mach number, flow angle,
+total pressure, and thermodynamically consistent conservative states from the
+closure's retained Euler upstream shock-boundary states and are mapped onto
+the exact frame samples.  This keeps the fixture research-only, but removes a
+known source of false equality between source and selected packets.
+
+Evidence:
+
+- the closure-derived two-closure/two-resolution outer matrix passes;
+- the matrix, per-resolution handoff regression, and single-frame lineage
+  regression still pass together (`3 passed`, 314 deselected); and
+- every case remains non-worsening but without strict mixed-field channel
+  descent, so the physical gate is still open after replacing the constant
+  patch with closure-specific upstream data.
+
+This isolates the next physical seam to the solver-owned post-geometry field
+response and fresh mixed-boundary rebind.  Increasing direction gain,
+projecting the packet, or relaxing tolerances would not establish that seam
+and remains disallowed.  No downstream product or production claim is opened;
+no commit, push, or tag was performed.
+
+### P3.43gy signed local response and suite-plan handoff — 2026-10-19 (working tree)
+
+The local least-squares update now uses the descent sign for the retained
+actual-minus-target residual convention (`-J^T r`).  A numerical check shows
+the predicted linearized squared residual decreases from
+`0.019628648465701594` to `0.018446719618145004`, and the focused all-subsonic
+mixed-regime regression passes after the correction.  This validates the
+local direction only; a direct end-to-end outer probe shows 21-channel
+selected mixed-field packets unchanged within roundoff, with no strict
+response.
+
+The active plan has been refreshed to make the response-loss diagnosis the
+next physical checkpoint and to state the suite-wide completion sequence,
+claim ceilings, external-data dependency, and release handoff boundary in one
+place.  The four-case pytest rerun was interrupted during pathological
+assertion formatting and yielded no result; its status is not counted as a
+pass.  A compact direct test-body invocation identified the stale exact-zero
+assertion, now replaced by a tight roundoff bound.  Rerun the focused matrix
+before treating it as green.
+Canonical closure, physical shock cells, provider-bound Signature/FPA/
+Visualization acceptance, validation intake, and release readiness remain
+open.  No commit, push, merge, or tag was performed.
+
+### P3.43gz response-stage diagnostics and matrix recheck — 2026-10-19 (working tree)
+
+The frame-valid outer-iteration step now reports two replay-bound physical
+diagnostics: maximum absolute conservative-state change in the fresh
+downstream field relative to its exact source field, and maximum absolute
+conservative-state change in the selected upstream equation relative to its
+source equation.  The independent outer replay includes both values in its
+step key.  The four-case regression also verifies nonzero mixed-field offsets
+are retained exactly by the state resolve and that the resolved boundary
+profile is present on the fresh free-boundary request.
+
+Evidence:
+
+- the two-closure × two-resolution outer matrix passes with independent
+  replay (`1 passed`, 316 deselected);
+- each fresh downstream field changes materially (about `4.86e4–6.05e4` in
+  the sampled dimensional conservative-state components);
+- the selected final downstream field is unchanged from the source within
+  `1e-12`, while the retained segment frames match within `1e-12` in the
+  four-case matrix;
+- the selected upstream equation remains within `2.33e-10` absolute state
+  difference from its source and the mixed-field residual vector remains
+  within `1.1e-16`, so no material feedback or strict channel descent is
+  observed; and
+- Ruff, byte compilation, and `git diff --check` pass for the diagnostic,
+  regression, and plan surfaces.
+
+This isolates the open coupling seam: a strong downstream response is solved
+and retained, but it is not rebound as a fresh upstream-equation target.
+Next, implement an explicit frame/entropy/conservation-audited downstream-to-
+upstream handoff and fresh equation resolve.  Do not force-project fields,
+reuse stale profiles, or promote the current research result.  Canonical
+closure, physical shock cells, external product acceptance, validation intake,
+and release readiness remain open.  No commit, push, merge, or tag was
+performed.
+
+### P3.43ha post-geometry profile rebind guard — 2026-10-19 (superseded working-tree checkpoint)
+
+The guarded post-geometry refresh now solves the selected geometry's baseline
+downstream field first, rebuilds its audited state trace, and compares the
+complete 2-D segment-midpoint frame before reusing a retained profile.  A
+frame mismatch fails closed with source/selected segment counts and the
+maximum point delta; no interpolation or stale-frame reuse is implicit.  The
+ordinary signed-profile admission regression passes through this guarded
+path.
+
+At this checkpoint, enabling the refresh for the mixed-field outer matrix
+exposed a frame mismatch on the second outer pass (`mixed-field outer source
+7`, `(8, 4)` resolution), leaving no selected state for its next handoff.  The
+caller was temporarily left on its research-open fresh-geometry path.  The
+follow-on P3.43hb checkpoint below resolves this safely by baseline-first
+refresh, exact-frame verification, bounded trials, and explicit baseline
+fallback; it does not close the physical feedback gate.
+
+Evidence:
+
+- the signed state-profile and two-closure/two-resolution mixed-field tests
+  both pass (`2 passed`, 315 deselected);
+- the mixed-field matrix retains exact direction-offset consumption,
+  response-stage deltas, and independent replay, while the selected final
+  downstream field remains unchanged from its source to `1e-12`;
+- Ruff, Pyright, byte compilation, and `git diff --check` pass for the
+  guarded refresh and diagnostics.
+
+The next physical task at this checkpoint was to rebuild the mixed-field
+direction from the selected post-geometry field.  That path is now exercised
+under the exact-frame guard described below.  Canonical closure, physical
+shock cells, external product acceptance, validation intake, and release
+readiness remain open.  No commit, push, merge, or tag was performed.
+
+### P3.43hb guarded post-geometry response matrix — 2026-10-19 (working tree)
+
+The mixed-field caller now enables baseline-first downstream profile refresh.
+It solves the selected geometry's baseline downstream field, rebuilds the
+audited consumer trace, and compares the complete 2-D segment-midpoint frame
+before attempting to reuse the correction.  Only a verified exact frame is
+eligible; bounded offset scales `(1.0, 0.5)` are tried, and a trial is retained
+only when the downstream solve converges, exact closure lineage is preserved,
+the fresh consumer passes, and the boundary state profile is consumed.
+Otherwise the baseline is retained with explicit diagnostics—no implicit
+remap, stale profile, or relaxed tolerance.
+
+Evidence:
+
+- the two-closure × two-resolution outer-matrix regression function passes,
+  including its independent replay audit;
+- both `(8, 4)` closure cases show material selected final-field and
+  upstream-equation response, but density, static pressure, normal velocity,
+  and entropy channels still worsen, so component-wise admission remains false;
+- both `(10, 5)` cases fail the bounded refreshed downstream convergence
+  attempts and correctly retain the unchanged baseline with the research lane
+  open;
+- exact 21-channel vectors, replay keys, lineage, frame/scale consumption
+  diagnostics, and typed open status remain observable; and
+- canonical closure, physical shock-cell acceptance, external product
+  acceptance, raw validation intake, and release readiness remain closed.
+
+Next: solve the full-vector coupled response problem and diagnose the higher-
+resolution refresh convergence as specified in the active checkpoint above.
+Rerun independent replay and the complete matrix before advancing any physical
+acceptance gate.  Keep Visualization, Signature, and FPA source-lane contracts
+separate, and do not make production claims from this research response.  No
+commit, push, merge, or tag was performed.
+
+### P3.43hc exact-frame refresh failure diagnostics — 2026-10-19 (working tree)
+
+The guarded post-geometry refresh now retains an audit record for every bounded
+profile-offset trial: offset scale, pseudo/shape iteration budget,
+coupled-downstream convergence, consumer verification, state-profile
+consumption, coupled-field status, all five maximum conservative residuals,
+and the exact Euler residual tolerance.  These records are carried through the
+outer-iteration result and independent replay key.  The refresh still accepts
+only a converged, correctly lined-up candidate that passes the audited
+consumer; failed trials retain the independently solved baseline.
+
+Evidence:
+
+- the full two-closure × two-resolution matrix passes with independent replay
+  and per-scale diagnostic equality (`1 passed`);
+- `(10, 5)` exact frames and profile consumption both verify, but scales `1.0`
+  and `0.5` each return typed `coupled-euler-residual-failure`; the bounded
+  continuation does not accept or promote either candidate;
+- experimental smaller scales also failed the same typed gate, so they were
+  removed to avoid adding expensive solves without evidence of improved
+  convergence; and
+- Ruff, Pyright, byte compilation, and `git diff --check` pass for the touched
+  diagnostic, replay, regression, and plan surfaces.
+
+Next: use the existing downstream-options contract for the demonstrated
+`800/24` research budget, then solve the intervening selected-frame handoff.
+Every retained transition must pass full-vector admission and independent
+replay.  Keep canonical closure and all downstream product/release gates
+closed.  No commit, push, merge, or tag was performed.
+
+### P3.43hd fine-grid work-budget and frame-chain probe — 2026-10-19 (working tree)
+
+A targeted source-closure-7 `(10, 5)` experiment increased solver work from
+400 pseudo-iterations and 12 shape iterations to 800 and 24, without changing
+the `5e-4` residual tolerance.  At offset scale `1.0`, the fresh coupled-Euler
+field converged with normalized maximum mass, streamwise momentum, transverse
+momentum, energy, and aggregate Euler residuals of approximately `4.592e-4`,
+`3.320e-4`, `3.999e-4`,
+`4.946e-4`, and `4.946e-4`, respectively.  The first step was component-wise
+non-worsening across all 21 mixed-field channels, with strict descent in ten
+active channels.
+
+The next geometry-changing step did not share the profile's exact segment
+frame.  The exact-frame guard therefore retained baseline and the second step
+worsened all ten field channels.  A third independently built handoff from
+that selected closure verified a fresh frame and again produced component-wise
+non-worsening with strict descent in ten active channels.  The overall chain
+remains open because its middle step failed; no promotion is inferred from the
+successful first and third steps.
+
+The focused regression captures the explicit `800/24` request and per-trial
+work-budget diagnostics, checks all five conservative residual maxima against
+the unchanged tolerance, asserts the first step's component-wise gate, verifies
+that the geometry-changing next step remains open, and independently replays
+the complete two-step result (`PASS`).
+
+Next: compare this source-closure-7 response with source closure 9; do not
+generalize the higher budget to cases that fail it.  Rebuild the selected-frame
+direction and preserve strict per-step component-wise admission.  Canonical
+closure, physical shock-cell, Signature/FPA acceptance, validation intake, and
+release gates remain required.  No commit, push, merge, or tag was performed.
+
+### P3.43he cross-closure fine-grid work-budget check — 2026-10-19 (working tree)
+
+The same `(10, 5)`, `800/24`, `5e-4` settings were probed on the disjoint
+source-closure-9 case.  Both outer steps retain exact frames and consume their
+state-profile boundary trace, but both offset scales fail the coupled-Euler
+residual gate; no mixed-field response or component-wise descent is admitted.
+At each scale the normalized maxima are approximately mass `0.11184`,
+streamwise momentum `0.06551`, transverse momentum `0.00250`, energy `0.07935`,
+and aggregate Euler `0.11184`, all compared with `5e-4`.  Changing the offset
+from `1.0` to `0.5` changes these maxima only at approximately `1e-8`, so extra
+iterations or offset damping do not solve this closure's current response.
+
+This falsifies a global `800/24` remedy: source closure 7 passes one refreshed
+fine-grid step at that budget, while source closure 9 does not.  The solver
+remains fail-closed and the release/product claim ceilings are unchanged.
+
+Next: investigate the closure-dependent conservative residual source and
+direction basis before changing iteration defaults.  Require the same physical
+and component-wise criteria on both source closures and both resolutions; keep
+the stale-frame correction prohibited and do not widen residual tolerances.  No
+commit, push, merge, or tag was performed.
+
+### P3.43hf localized cross-closure residual diagnosis and suite roadmap — 2026-10-19 (working tree)
+
+The active plan now has a phase-gated roadmap from branch reconciliation
+through canonical flow, physical shock cells, the three separately validated
+products, validation intake, and an exact-HEAD release freeze.  It records
+which work can proceed locally in parallel and which evidence is required
+before downstream promotion.
+
+The source-closure-9 `(10, 5)`, `800/24` failure is spatially localized rather
+than broadly distributed: its dominant energy, mass, streamwise-momentum, and
+aggregate Euler residuals peak in one cell centered near `(5.35625,
+0.01470)`, with adjacent cells near roundoff; a second isolated cell near
+`(5.29625, 0.01493)` carries the transverse-momentum maximum.  The peak cells
+lie just downstream of the shock/control section.  This is diagnostic evidence
+only; it does not identify a cause or justify a mesh, flux, or tolerance
+change.  The source-closure-7 `(10, 5)`, `800/24` single-chain regression
+passes (`1 passed in 84.79s`) with independent replay, and the standard
+two-closure × two-resolution outer matrix passes (`1 passed in 243.97s`);
+the matrix asserts that the maximum-cell and neighborhood diagnostics are
+present on every verified frame.  These checks validate diagnostic
+propagation, not equivalence of source-7 and source-9 residual locations.
+
+Next: extract and compare the accepted source-closure-7 and failed
+source-closure-9 high-budget trial neighborhoods on equivalent frames;
+determine whether the isolated defect follows a particular cell topology,
+boundary/interface contribution, or source-state mismatch.  Then add the
+smallest independent regression that reproduces the defect and only test a
+conservation-preserving correction if that attribution is supported.  Re-run
+the two-closure × two-resolution matrix and independent replay before changing
+any physical gate.  All product, validation, and release gates remain open as
+listed above.  No commit, push, merge, or tag was performed.
+
+### P3.43hg current product-facing lane verification — 2026-10-19 (working tree)
+
+The fidelity-scoped manifest partitions all 148 test modules across 12 lanes;
+`python3 scripts/test_lanes.py --check` passes.  The four product-facing lanes
+were run separately on this working tree and pass: Visualization `69 passed`,
+Signature/radiation/ray-transfer `89 passed`, mission-time `23 passed`, and
+FPA `26 passed`.  These establish local API, lineage, and deterministic
+operator regression only.  They do not satisfy provider-bound Visualization,
+physical/provider Signature, curved-transfer convergence, or observation-
+level FPA validation.  No production claim ceiling or release gate changes.
+
+The attempted source-7/source-9 high-budget location comparison did not yield
+recoverable output after its execution handle disappeared; it is not counted
+as evidence and must be rerun or replaced with a bounded replayable comparison
+before the physical residual's location is compared across closures.
+
+Next: resume the solver diagnosis with a result-producing, bounded comparison
+of per-channel maximum cell locations and immediate neighborhoods for both
+closures at `(10, 5)` under `800/24`, preserving the same residual tolerance;
+then relate those cells to control-section, boundary, and flux contributions.
+In parallel, retain the four local product-lane passes as a baseline and
+proceed to provider/archive intake when source assets are available.  No
+commit, push, merge, or tag was performed.
+
+### P3.43hh full fidelity-scoped local lane baseline — 2026-10-19 (working tree)
+
+All 12 manifest lanes now pass separately on the current working tree, covering
+the 148 exactly partitioned test modules and 1,452 passing tests.  The counts
+by lane are shared contracts 211, CHEM-0 6, basic shock cell 54, reduced-order
+shock cell 27, straight integral 3, washed integral 27, planar MOC 855,
+Visualization 69, Signature 89, mission-time 23, FPA 26, and governance/
+validation 62.  The planar MOC lane's terminal result was `855 passed in
+1986.94s`; its live run was continued across the interrupted turn rather than
+restarted.  The basic lane reported legacy/deprecation and projected-area
+runtime warnings, but no test failures.
+
+This is a local regression baseline only.  The source-closure-9 conservative
+residual, complete moving/global closure, physical shock-cell observations,
+provider-bound product comparisons, raw archive provenance, current candidate
+freeze, and release readiness are still open.  The next physical action is
+the paired high-budget peak-cell comparison described above.  Do not infer a
+production claim from this local test matrix.  No commit, push, merge, or tag
+was performed.
+
+### P3.43hi entropy-correction roundoff source and source-9 recovery — 2026-10-19 (working tree)
+
+The paired `(10, 5)` high-budget trials separated the closure responses.
+Source 7 converges its first exact-frame refresh with all five normalized
+conservative maxima below `5e-4` (largest `4.9462e-4`) and strict descent in
+ten channels.  Source 9 instead stalls at isolated cells `(i,j)=(1,1)` and
+`(4,1)`, with normalized mass/streamwise/energy peaks up to `0.11184`.
+
+The source-9 hot-cell states exposed the cause on their horizontal interior
+faces.  Neighbor conservative states differ by only `2.33e-10`; their
+mathematical entropy potentials are about `-705.18`.  Floating point
+cancellation produced positive entropy defects `2.39e-12` and `2.64e-12`,
+just above the former fixed `1e-12` threshold, while the entropy convexity
+measures were `7.89e-31` and `8.63e-31`.  Dividing by those near-zero measures
+raised the Rusanov wave speed to `6.06e18` and `6.13e18`, stalling the local
+residual despite physically ordinary adjacent states.
+
+The entropy-compatible flux now computes its allowance from the magnitudes of
+the two entropy potentials and entropy-variable/flux products, including a
+32-ulp floating point bound.  Genuine positive defects above that operation-
+scaled bound still trigger added dissipation or a typed failure.  A focused
+regression reproduces the exact near-identical face states and confirms that
+the flux uses the physical wave speed; a source-9 `(10, 5)`, `800/24` outer
+regression now passes the first refreshed field, all five unchanged residual
+tolerances, component-wise descent, and independent replay.  Its second step
+still fails the exact-frame handoff and remains open.  At standard `400/12`,
+source 9 also consumes its first refreshed field; the full chain remains open
+at the following frame.  Ruff, Pyright, byte compilation, and diff checks pass
+for the flux and regression edits.
+
+The four matrix cases are now individually parameterized and can be invoked in
+separate processes.  The `source-9-fine` standard-budget case passes with its
+updated response assertion (`1 passed in 10.05s`); source 9 coarse and source
+7 coarse also pass individually (`1 passed` each).  The source-9 `800/24`
+case and source-7 high-budget case both pass with their focused regressions.
+The only matrix cell without a terminal test result is `source-7-fine` at
+standard `400/12`: its isolated process exits `137` without a pytest summary,
+so it remains unverified due to process resource termination rather than an
+assertion result.  The earlier aggregate matrix also exited `137` and is not
+counted.  Ruff, Pyright, byte compilation, lane partition, and diff checks
+pass after the changes.
+
+Next: investigate the source-7 fine standard-budget resource use with a bounded
+solver-call/memory trace.  Keep its high-budget pass distinct from the
+unverified standard-budget case, and require independent replay before changing
+the physical acceptance gates.  Canonical moving/global closure, physical
+shock-cell observations, external product acceptance, raw validation intake,
+and release readiness remain open.  No commit, push, merge, or tag was
+performed.
+
+### P3.43hj bounded source-7 fine-grid trace — 2026-10-19 (working tree)
+
+A direct standard-budget source-7 `(10, 5)` outer solve completed in about
+four seconds with approximately 182 MB peak resident memory and three
+downstream solver calls.  This weakens the hypothesis that the solver itself
+is accumulating excessive memory, but it is diagnostic evidence only: the
+result remained open at the next frame and does not satisfy the pytest
+assertion.  The isolated pytest node still has no terminal result in the
+current session; do not count it or launch duplicate copies until that session
+is resolved.  A direct invocation of the assertion helper was also attempted,
+but its captured output was truncated and is not treated as a result.
+
+Next: obtain the assertion-helper outcome and a terminal pytest result, or
+isolate the discrepancy with a bounded test-harness trace.  Keep this matrix
+cell unverified until then.  All product and release gates remain as recorded
+in the active board.  No commit, push, merge, or tag was performed.
+
+### P3.43hk complete standard-budget outer matrix — 2026-10-19 (working tree)
+
+The direct assertion helper showed that source-7 fine `(10, 5)` at standard
+`400/12` now consumes its first fresh post-geometry field after the
+roundoff-scaled entropy correction.  Its maximum conservative residuals are
+`0.0004587` (mass), `0.0002722` (streamwise momentum), `0.0004124`
+(transverse momentum), `0.0004644` (energy), and `0.0004644` (aggregate
+Euler), all below the existing `5e-4` gate.  The first step strictly descends
+in ten channels; the next frame remains unverified and no multi-step admission
+is claimed.  The assertion helper passes with this expected response.
+
+The corrected four-case two-closure × two-resolution pytest matrix passes
+(`4 passed in 23.57s`), including independent replay and exact handoff lineage.
+The formerly unverified source-7-fine node also passes alone (`1 passed in
+12.28s`).  The earlier 13-minute pytest process reported no tests and was
+interrupted during failure formatting; it did not contradict the bounded
+direct result or these terminal passing reruns.
+
+The second-step frame diagnostic shows ten matched points and identical axial
+stations, with a maximum `1.6918248e-3 m` transverse difference at the final
+station: source `(5.4564875, 0.0500000)` versus selected segment
+`(5.4564875, 0.0483082)`.  This is a real geometry-frame change, not a point
+count or indexing error; rejecting the stale profile is correct.  Next, derive
+the response anew from the selected closure and exact post-geometry field.
+Preserve all 21-channel admission gates, the existing tolerance, independent
+replay, and disjoint case/resolution coverage.  Visualization, Signature,
+FPA, provider validation, archive intake, and release gates remain open.  No
+commit, push, merge, or tag was performed.
+
+### P3.43hl exact-frame mismatch localization — 2026-10-19 (working tree)
+
+For source-7 fine `(10, 5)`, both the pre-geometry profile and selected trace
+contain ten points with identical axial stations.  The second-step endpoint
+has a transverse mismatch of `1.6918248e-3 m`: source profile
+`(5.4564875, 0.0500000)` versus selected segment `(5.4564875, 0.0483082)`.
+This is a real geometry change, not a count/index alignment defect, and the
+current exact-frame guard correctly refuses to reuse the profile.  The first
+step has the same magnitude in the opposite direction and passes its own
+post-geometry baseline check before the refreshed field is solved.
+
+Next: derive a fresh conservative response direction for the selected closure
+and post-geometry frame, then verify it against the independently rebuilt
+field before consuming it.  Do not remap the old offsets or relax the frame
+threshold.  Continue only when the refreshed residuals pass the unchanged
+five-channel tolerance and all 21 mixed-field channels are component-wise
+non-worsening with strict descent and replay.  No commit, push, merge, or tag
+was performed.
+
+### P3.43hm fine-grid frame-gate regression — 2026-10-19 (working tree)
+
+The four-case standard-budget matrix was rerun after strengthening the fine-
+grid assertions (`4 passed in 25.23s`).  For both source closures at `(10, 5)`,
+the regression now requires the first post-geometry frame to be verified and
+its fresh profile refresh to be consumed, then requires the second changed
+frame to be unverified and the stale refresh not to be consumed.  This
+preserves the fail-closed boundary rather than treating a partial first-step
+response as a completed chain.  Ruff, byte compilation, lane partition
+(`12 lanes / 148 modules`), and `git diff --check` pass for the touched test
+and plan surfaces.
+
+Next: implement a response direction freshly measured from the selected
+closure and exact post-geometry frame; independently replay that direction
+and require the existing 21-channel and conservative gates before extending
+the chain.  Product provider comparisons, external data intake, and release
+gates remain open.  No commit, push, merge, or tag was performed.
+
+### P3.43hn selected-geometry fresh-direction experiment — 2026-10-19 (working tree)
+
+A durable research regression now exercises the fresh-direction path on the
+selected post-geometry closure for both source-7 and source-9 fine cases
+(`2 passed in 20.45s`).  Each case rebuilds the boundary handoff, upstream
+equation, equation audit, mixed-field reconciliation, and direction from the
+selected closure.  The equation trace's 11 nodes align with the exact 10
+downstream segment centers; no prior-frame offset is reused.
+
+The combined rerun of those two cases plus the four-case standard-budget
+outer matrix passes (`6 passed in 40.00s`).
+
+The bounded direction passes its independent audit.  Its exact profile is
+consumed by a downstream solve on the same closure, and an independent replay
+reproduces the cell residuals.  All five conservative maxima stay under the
+unchanged `5e-4` tolerance.  Reassembled 21-channel reconciliation is
+component-wise non-worsening with strict descent; the 11 fixed-geometry
+boundary residual channels remain unchanged.  Promotion remains blocked.
+
+This proves a research mechanism, not that the production moving-step path
+uses it: the existing path still rejects the post-geometry stale profile.
+Next, extract the fresh selected-closure handoff/direction into a typed
+validation operator and integrate it at the post-geometry refresh seam.  Then
+require the two-closure × two-resolution multi-step matrix, exact lineage,
+independent replay, the same conservative tolerance, and strict 21-channel
+admission on every retained transition.  Visualization, Signature, FPA,
+provider validation, archive intake, and release remain open.  Ruff, byte
+compilation, lane partition, and diff checks pass for the current test and plan
+changes.  No commit, push, merge, or tag was performed.
+
+### P3.43ho typed post-geometry refresh and fail-closed admission — 2026-10-19 (working tree)
+
+Added a reusable typed refresh operator that rebuilds the state consumer,
+upstream equation/audit, mixed-boundary residual/audit, reconciliation, and
+bounded direction from the exact selected post-geometry closure.  The moving
+step now uses the previous state solve only as a trigger; it never reuses that
+solve's offsets.  The candidate solve is pinned to the selected trace geometry
+with a closure-bound geometry profile and is admitted only after exact target
+frame replay plus 21-channel residual checks.
+
+The source-7/source-9 exact-frame regression passes (`2 passed in 18.22s`).
+The candidate's geometry is now pinned to the selected trace, and its maximum
+target-frame displacement is zero.  The source-7 fine half-step still worsens
+the tangential-velocity field channel by `1.697740835e-4`; the source-7 coarse
+candidate worsens seven field/Euler channels.  The operator retains these
+locally replayed candidates and their exact residual deltas for diagnosis, but
+does not mark them component-wise admitted.  The outer iteration consequently
+keeps chain promotion blocked and reports an open response.  This separates
+local solve evidence from the 21-channel admission gate.
+
+Next: complete the two-closure × two-resolution outer-iteration and
+work-budget regressions now pass with these two statuses represented
+separately: the combined exact-frame, four-case matrix, source-7 budget, and
+source-9 entropy-roundoff suite reports `8 passed in 68.19s`.  Ruff,
+byte-compilation, lane partition (`12 lanes / 148 modules`), and diff checks
+also pass.  Next, develop a constrained direction that can descend without
+worsening any retained field channel; do not relax the gate or compare
+residuals across changed geometry.  Product acceptance, external
+comparisons/data intake, documentation, and release gates remain open.  No
+commit, push, merge, or tag was performed.
+
+### P3.43hp component-wise constrained local target response — 2026-10-19 (working tree)
+
+The fresh post-geometry direction now has an explicit
+`componentwise-non-worsening` strategy. It solves a bounded four-variable
+active-set problem for each segment against all five signed density,
+pressure, normal-velocity, tangential-velocity, and entropy residuals. The
+least-squares strategy remains separately selectable. The constrained mode
+is used only by the research post-geometry refresh, reports its predicted
+per-segment residuals, and still requires a fresh downstream field solve for
+admission.
+
+The source-7/source-9 exact-frame tests and the full two-closure × two-resolution
+outer matrix pass together (`6 passed in 151.88s`). For the source-7 fine case,
+all ten segment-local linearized residual vectors are component-wise
+non-worsening with strict descent. However, the exact-frame downstream
+re-solve still fails 21-channel admission: `field_tangential_velocity_residual`
+increases by `1.69780794e-4`; the other changing channels descend and the 11
+fixed boundary channels remain unchanged. This isolates the remaining defect
+to the physical downstream response, not reuse of a stale frame or failure of
+the local signed-residual QP. No canonical, production, or shock-cell claim is
+promoted.
+
+Next: build and independently replay a constrained response matrix from
+physical downstream field re-solves using exact-frame conservative-profile
+control modes. Admit a combined profile only if the freshly rebuilt 21-channel
+residual is component-wise non-worsening with strict descent and the existing
+five conservative residual maxima remain below `5e-4`. Then rerun the same
+two-closure × two-resolution multi-step matrix. Visualization/Signature/FPA
+provider comparisons, validation archives, packaging, and release remain open;
+no commit, push, merge, or tag was performed.
+
+### P3.43hq exact-frame 21-channel profile-response matrix — 2026-10-19 (working tree)
+
+The simultaneous residual update contract now accepts an explicit, named
+channel frame instead of assuming only the 35-channel frontier packet. Its
+default 35-channel behavior is unchanged; the 21-channel post-geometry
+reconciliation vector can now use the same bounded component-wise proposal
+and replay audit without mislabeling channels. The custom 21-channel contract
+regression passes as part of the simultaneous-update suite (`10 passed`).
+
+On the source-7 fine exact frame, four independently solved and locally
+verified conservative-profile component probes supplied a 21-channel
+response matrix. The bounded response solver proposed coefficients
+`(1.0, 1.0, -0.3830768, -0.9168001)`; its independent algebraic replay passed
+and predicted no worsening channel. The subsequent combined physical
+downstream re-solve was correctly not admitted: the fresh 21-channel audit
+found worsening in `field_static_pressure_log_residual` (`+1.2248e-5`),
+`field_euler_mass` (`+5.3383e-8`), `field_euler_transverse_momentum`
+(`+1.4738e-8`), and `field_euler_maximum` (`+1.4738e-8`). Tangential velocity
+improved, demonstrating that the response matrix found a real tradeoff but
+its linear prediction is insufficient for physical admission. No production
+or canonical claim is implied.
+
+Next: run a bounded continuation of this combined profile through the same
+exact-frame physical solve, rebuilding all 21 residuals at every trial scale.
+Select only a trial that is component-wise non-worsening with strict descent,
+passes independent replay, and retains the five conservative maxima below
+`5e-4`. If the bounded continuation has no feasible scale, add physical
+response controls rather than accepting its linear prediction. Then rerun the
+two-closure × two-resolution matrix. Product provider comparisons, validation
+archives, packaging, and release remain open; no commit, push, merge, or tag
+was performed.
+
+### P3.43hr boundary-operator-matched physical admission — 2026-10-19 (working tree)
+
+The post-geometry candidate audit now records whether its baseline and
+candidate use the same free-boundary flux/update modes, centerline and inlet
+modes, explicit geometry/pressure/flux profiles, mesh resolution, CFL, and
+conservative solver tolerances. A 21-channel residual delta across different
+operators is retained for diagnosis but cannot be admitted as a physical
+update. The existing
+source-7/source-9 exact-selected-frame tests now assert this explicit
+operator-mismatch gate (`2 passed in 75.79s`). Ruff, Pyright, byte compilation,
+the lane partition (`12 lanes / 148 modules`), and `git diff --check` pass.
+
+The attempted matched zero-offset baseline under either supported
+conservative-state-trace Rusanov mode fails before residual admission at the
+typed transonic-frontier solver gate on the selected source-7 fine frame. Thus
+the prior four-channel worsening remains diagnostic evidence across different
+operators, not a valid response derivative, and there is not yet a feasible
+same-operator origin for the requested line search. No threshold or claim
+ceiling changed. Next, inspect the retained transonic-frontier failure and
+establish a converged, independently replayable baseline in the exact
+candidate operator (or redesign the state controls so the original boundary
+operator can remain fixed); only then resume physical continuation and the
+two-closure × two-resolution matrix. Visualization/Signature/FPA provider
+comparisons, validation archives, packaging, and release remain open. No
+commit, push, merge, or tag was performed.
+
+### P3.43hs exact-frame transonic branch and ambient-placement diagnosis — 2026-10-19 (working tree)
+
+A durable source-7 fine selected-frame regression now exercises two distinct
+physical gates (`1 passed in 22.45s`). Under the conservative state-trace
+profile operator, the independently converged scalar normal-shock reference
+requires upstream Mach `3.01697657`, static pressure `20,298.10 Pa`, and total
+pressure `764,819.16 Pa`. The exact seven-sample retained global shock
+frontier spans Mach `1.48741177–1.58487073` on both retained sides; its nearest
+downstream sample is at `(5.24649 m, 0 m)`, with Mach residual `1.43210584`,
+static-pressure relative residual `0.88969156`, and total-pressure relative
+residual `2.45564e-8`. The compatibility check therefore correctly rejects
+the transition before any coupled-field iteration; this is a state-branch
+mismatch, not insufficient frontier sampling.
+
+The alternative solver-owned interior shock-interface placement is bound to
+the exact selected global physical field and the unchanged ambient target
+`212,165.997 Pa`. It cannot select any retained post-shock cross-section at
+that target; its best relative pressure residual is `0.58397083`, and the
+downstream coupled field is not created. This independently confirms that
+shrinking the profile step or switching to the exact-field placement alone
+cannot close the current source/ambient seam. No scalar state was synthesized,
+no target or tolerance was changed, and all production/canonical claims remain
+blocked. Ruff, Pyright, byte compilation, and `git diff --check` pass for the
+focused test and plan. Next: reconcile the solver-owned source/frontier and
+ambient target in a physically supported case, then construct a matching
+operator baseline and resume the full two-closure × two-resolution closure
+ladder. Product provider comparisons, validation archives, packaging, and
+release remain open; no commit, push, merge, or tag was performed.
+
+### P3.43ht exact-field pressure envelope at solver-owned cross-sections — 2026-10-19 (working tree)
+
+Re-evaluated all 20 retained, closed-field cross-sections in the selected
+source-7 fine frame using the exact solver-owned placement rule. Their
+field-derived post-shock profile pressure envelopes span approximately
+`508,520.98–512,272.21 Pa`; the unchanged ambient target is
+`212,165.997 Pa`. The best-target candidate is at `x=6.24836 m`, where its
+sampled profile is `509,858.93–509,978.66 Pa` (about `2.40×` ambient). A focused
+regression now preserves this best-candidate pressure separation in addition
+to the typed unreachable-target result (`1 passed in 21.89s`); Ruff, Pyright,
+and `git diff --check` also pass for the touched test and plan.
+
+This shows the interface-placement target is being asked to match ambient
+pressure on an interior post-shock profile that the retained physical field
+places near `510 kPa`. Call-site tracing shows ambient is passed into the
+mixed-regime request and on to the coupled Euler request, but is also injected
+as the interface-placement pressure target; a caller-supplied exact-field
+placement is rejected before coupled-request construction unless it binds
+that same ambient value. Existing tests encode both behaviors. This may
+conflate an external free-boundary condition with the immediate post-shock
+interface pressure, but the physical meaning of that target still needs to be
+settled before changing the gate. Next, specify and test the two pressure
+roles independently: retain ambient at the free boundary, retain exact
+field-derived interface states, and determine whether the interface target is
+a distinct local shock condition or should be absent. Then reconcile the
+incoming/frontier state branch under a matched operator.
+Visualization/Signature/FPA provider comparisons, external validation data,
+packaging, and release remain open. No commit, push, merge, or tag was
+performed.
+
+### P3.43hu separate local shock pressure from ambient free-boundary pressure — 2026-10-19 (working tree)
+
+Corrected the solver-owned interior-placement contract. Ambient continues into
+the downstream mixed-regime and coupled Euler request, but no longer becomes
+the target for the local immediate post-shock interface profile. Automatic
+placement now samples the exact retained field at the coupled transverse
+resolution; an explicitly requested local pressure target remains supported
+and independently audited. The placement request documentation now makes the
+local-vs-ambient distinction explicit.
+
+Evidence: the selected source-7 frame advances past placement and fails at the
+next typed gate because the conservative free-boundary trace changes the exact
+coupled cell-center frame; no residual is admitted. The refreshed trace is at
+`x=5.27649–5.45649 m`, while the interior placement moves the coupled cell
+centers to `x=5.49802–5.67802 m`, a uniform `0.2215285 m` frame shift. The
+retained trace and geometry therefore belong to the prior inlet frame and do
+not cover the new interface; no interpolation or extrapolation is permitted.
+The source-9 ambient case
+also reaches the coupled solver with the ambient retained on its request, but
+fails free-boundary closure with zero matching transonic-frontier samples; its
+conservative residuals are measured only as research diagnostics. A direct
+low-level exact-field probe observed 845 pseudo-iterations before that boundary
+failure. A distinct local post-shock target was accepted alongside ambient,
+without changing the claim ceiling. The focused selected-frame, ambient, and
+local-target regressions pass (`3 passed in 27.69s`); the surrounding placement
+selection checks pass (`5 passed, 321 deselected in 8.44s`). Ruff, Pyright, and
+`git diff --check` pass.
+
+Next: construct a fresh state/geometry trace from the retained physical field
+on the new coupled cell-center frame and independently replay its lineage;
+then re-evaluate the matched transonic frontier and free-boundary residuals
+across both source closures and mesh resolutions. Do not shift or interpolate
+the stale trace. Canonical closure, Visualization/Signature/FPA provider
+comparisons, external validation data, packaging, and release remain open. No
+production claim, commit, push, merge, or tag was made.
+
+### P3.43hv exact-field trace rebuilt on the solver-owned mesh — 2026-10-19 (working tree)
+
+Added a typed research handoff that samples both the boundary geometry and
+conservative cell-center states from the retained verified global physical
+field directly on the solver-owned coupled mesh. Its independent replay checks
+the exact field and closure lineage, node/center frame, ambient-boundary
+coverage, geometry values, and sampled conservative states. The selected
+source-7 regression verifies the trace and replay, then tampers with one density
+sample and confirms the independent replay rejects it. The same test passes
+(`1 passed in 43.61s`): the coupled solve now consumes the fresh frame and
+advances beyond the previous stale-trace rejection to the typed free-boundary
+closure failure with conservative residuals measured. This is a useful
+localization of the next physical blocker, not evidence of closure or product
+readiness.
+
+Ruff, Pyright, and `git diff --check` pass for the focused source set. A project
+runner attempt could not fetch `setuptools` because network access is disabled;
+the successful test ran with the already-installed local pytest environment.
+Next: diagnose and resolve the source-7 free-boundary pressure/tangency closure
+using this exact-field frame, preserving ambient pressure at the free boundary
+and the local field-derived shock profile; then replay the same handoff across
+source-9 and both resolutions with matched boundary operators. Keep each
+fidelity lane and production-claim gate separate. Canonical global closure,
+Visualization/Signature/FPA provider comparisons, external validation data,
+packaging, and release remain open. No commit, push, merge, or tag was made.
+
+### P3.43hw solver-owned ambient-field boundary closes the selected local case — 2026-10-19 (working tree)
+
+Added a positive contrast regression beside the exact shock-interface/ambient
+trace negative case. Reusing the same selected source-7 fine closure, the
+solver-owned `PHYSICAL_FIELD_AMBIENT_PRESSURE_FREE_BOUNDARY` mode consumes its
+exact continuation and shock-front handoff, keeps boundary geometry solver
+owned, and converges the coupled downstream field in 110 pseudo-iterations
+and one shape iteration. Its maximum ambient-pressure residual is
+`17.42 kPa` (within the unchanged 10% limit of `21.22 kPa`), maximum normal
+velocity residual fraction is `0.04618` (limit `0.05`), centerline fraction is
+`0.01034` (limit `0.05`), and maximum conservative Euler residual is
+`4.9346e-4` (limit `5e-4`). The independent local audit passes. The global
+coupling and downstream-overlap closure flags remain false; this is not
+canonical-flow evidence or a promotion.
+
+The regression passes (`1 passed in 26.38s`); Ruff, Pyright on the changed test,
+and `git diff --check` pass. Next: run a disjoint two-source × two-resolution
+ladder through this same handoff with independent replay and compare local
+boundary outputs. If stable, consume the downstream residual vector in the
+global closure rather than treating local convergence as global closure.
+Visualization/Signature/FPA acceptance, external validation intake, packaging,
+and release remain open. No commit, push, merge, or tag was made.
+
+### P3.43hx solver-owned ambient-boundary source/resolution matrix — 2026-10-19 (working tree)
+
+Added a durable direct-closure regression for source closures with 7 and 9
+characteristic samples at `8×4` and `10×5` coupled meshes (`1 passed in
+3.84s`). Each case consumes the exact solver-owned physical-field continuation
+and shock-front handoff, independently passes the coupled-Euler local audit,
+and stays within the existing ambient-pressure, normal-velocity, centerline,
+and conservative Euler tolerances. The observed maxima are:
+
+| Source samples | Mesh | Pressure residual | Normal-velocity fraction | Euler residual |
+| --- | --- | ---: | ---: | ---: |
+| 7 | `8×4` | `16.386 kPa` | `0.04012` | `4.93825e-4` |
+| 7 | `10×5` | `18.698 kPa` | `0.04476` | `4.94186e-4` |
+| 9 | `8×4` | `16.453 kPa` | `0.04054` | `4.97373e-4` |
+| 9 | `10×5` | `18.821 kPa` | `0.04526` | `4.99066e-4` |
+
+Global coupling and downstream-overlap closure remain false for all four
+cases, so the matrix is local research evidence only. The separately tested
+selected moving source-7 fine closure also passes the local ambient-boundary
+mode. Ruff, Pyright, and `git diff --check` pass. Next: feed the complete signed
+downstream boundary residual packet into the global frontier/state update and
+replay the combined solve across the selected moving source-7/source-9 frames
+and both resolutions. Then continue through shock-cell fitting and the three
+product-specific validation/release gates. No commit, push, merge, or tag was
+made.
+
+### P3.43hy bounded uniform-ambient support for the fresh global feedback solve — 2026-10-19 (working tree)
+
+Made the pressure target's finite support extension explicit and typed. When
+the research feedback path keeps geometry solver-owned, it may append exactly
+one source-boundary station spacing at the known uniform ambient pressure, but
+only after independently checking that every retained base pressure sample
+matches that ambient value. The target records extension pressure, source ID,
+and interval length; it carries no geometry or tangent outside the retained
+physical field. Geometry-conditioned targets retain their prior behavior and
+receive no such extension.
+
+This closes the measured `6.93e-5 m` endpoint coverage gap without endpoint
+extrapolation. The selected source-7 fine feedback path consumes the audited
+five-channel downstream trace, projects its pressure/geometry response into a
+fresh global solve with solver-owned geometry, and passes independent target
+and closure gates. Maximum target coordinate/tangent/pressure residuals are
+`0.184 mm`, `5.51e-4 rad`, and `25.8 Pa`. The current focused regression set
+passes (`4 passed in 28.12s`): it covers the incompatible interior-shock trace,
+the direct two-source × two-resolution ambient-boundary matrix, the fresh
+global feedback resolve, and the existing explicit geometry-consumption path.
+Ruff, Pyright, and `git diff --check` pass.
+
+Claim ceiling remains unchanged: the upstream equation contract says mass,
+momentum, energy, and entropy are not consumed by global equations, and the
+result keeps global coupling and canonical downstream closure false. Next:
+integrate those full state/residual equations into a fresh global solve with
+independent replay, then repeat on moving source-7/source-9 frames and both
+resolutions. Visualization/Signature/FPA acceptance, owner validation data,
+packaging, and release remain open. No commit, push, merge, or tag was made.
+
+### P3.43hz full physical-resolve replay localizes componentwise regression — 2026-10-19 (working tree)
+
+Re-ran `test_global_mixed_regime_simultaneous_response_is_consumed_by_one_physical_resolve`
+(`1 passed in 15.04s`) and inspected the typed result from the exact test
+path. The synthetic response columns in this regression deliberately create
+an algebraically admitted proposal so the test can verify that the physical
+resolver does not treat a prediction as realized closure. The physical path
+selected continuation scale `1.0` after three attempts and retained an
+independently audited, fresh 35-channel measurement. It strictly reduced the
+aggregate norm, but componentwise admission failed: 13 of 35 measured
+channels worsened. The largest degradations include downstream conservative
+mass/Euler `0.928674 → 0.971371`, energy `0.641460 → 0.676852`, centerline
+normal velocity `0.181080 → 0.216579`, and downstream-overlap normal velocity
+`0.023783 → 0.025934`; frontier free-boundary pressure also worsened from
+`4.47e-6` to `8.45e-6` in its normalized channel.
+
+This is useful negative evidence only; no synthetic column, local residual,
+norm-only descent, or physical candidate was promoted. The direct ambient
+feedback tests remain green, but canonical coupling remains false. The next
+operator must measure its response from the exact combined state-profile and
+frontier-geometry physical controls, then verify the realized 35-channel
+vector before attempting the disjoint moving case/resolution ladder. No code
+or claim ceiling changed; no commit, push, merge, or tag was made.
+
+Two opt-in direction variants were also passed through this same physical
+resolve: the independently audited downstream state-profile response and the
+independently audited state-profile Jacobian. Both produced a fresh candidate
+closure and an independently verified 35-channel recheck, but both retained
+the same 13 worsening channels and failed componentwise admission. The
+Jacobian path changes the closure fingerprint, so the missing improvement is
+not explained by a dropped state-update handoff; the local direction is not
+producing an effective joint residual response under the realized global
+re-solve. These variants do not replace a response matrix measured through
+the complete state-plus-geometry physical operator.
+
+An isolated state-only experiment then measured the audited Jacobian profile
+update and its exact sign reversal through a fresh global feedback solve for
+both candidates. The input and reversed offsets were each retained exactly by
+the state resolver (maximum absolute component `1.020306`), and both candidate
+feedback runs independently produced the same 35-channel contract. Each
+direction left the state update open, with 14 channels worsening and 7
+improving; the worsening set includes frontier normal mass/energy/entropy,
+downstream overlap tangent/normal velocity, and downstream conservative
+mass/energy/Euler. Reversing this single locally derived profile direction is
+therefore not a viable full-vector remedy. The next response basis must measure
+state-profile and frontier-geometry controls together through the same fresh
+physical operator and must retain exact control application plus a complete
+channel-wise physical recheck.
+
+### P3.43ia measured oriented state-profile column in the simultaneous full-vector solve — 2026-10-19 (working tree)
+
+Added an explicitly oriented (`+1`/`-1`) state-profile probe to the research
+simultaneous-response seam. Each orientation is a real solver-owned update,
+measured against the complete fresh residual vector, and independently replayed
+before it can become a response column. The bounded physical consumer checks
+that the selected control matches the probe's exact source state and options;
+negative coefficients cannot silently reverse an unmeasured direction.
+
+The focused reflected-domain integration regression passed in `75.90s` for the
+reverse-orientation probe and its independent replay. The joint algebraic result
+was `OPEN_COMPONENTWISE_ADMISSION`, with coefficients approximately
+`(-14.355897, -1, -1)` and eight worsening full-vector channels: frontier
+conservative Euler, compatibility invariant/geometry, free-boundary tangent,
+downstream-overlap pressure, coupled streamwise/transverse conservative
+momentum, and downstream free-boundary pressure. Since the proposed state
+coefficient reverses the measured orientation and the proposal is not admitted,
+the physical state-profile consumer was correctly not invoked. The regression
+now asserts this fail-closed outcome; it does not imply a solved closure or
+product-level validation.
+
+Fast contract/direction tests, lint, and focused typing checks pass for the
+implementation. Canonical global closure remains open. Next: measure and
+condition the state-profile and geometry response columns jointly through the
+same complete physical operator, retain independent replay, and only invoke the
+physical consumer after component-wise proposal admission. No commit, push,
+merge, or tag was made.
+
+### P3.43ib two-orientation joint profile basis and bounded component-wise solver — 2026-10-19 (working tree)
+
+Extended the simultaneous response request to accept multiple paired,
+independently audited state-profile probes from the same exact source state,
+gain, boundary handoff, and update options. The forward and reverse profile
+orientations are separate one-sided controls: their coefficient lower bounds
+are zero, and the optimizer cannot silently turn either measured direction into
+an unmeasured reverse. The physical resolver combines only those measured
+orientations and checks the realized profile sign/gain against the selected
+probe.
+
+Replaced combinatorial response-vertex enumeration with a bounded linear
+program that minimizes normalized predicted residuals subject to every channel
+remaining in `[0, abs(baseline)]` and all declared control bounds. This keeps
+the admission envelope aligned with the component-wise/nonnegative gate while
+avoiding an exponential vertex scan. The four-column physical integration
+regression measured a rank-4 basis (two geometry controls plus both profile
+orientations); the constrained solve found no admitted combination. The
+fail-closed proposal retained six worsening channels and assigned zero gain to
+both state-profile controls, so the real profile matrix did not enter the
+physical consumer. The same regression passed its separate synthetic admitted
+control branch to verify fresh physical remeasurement; that fixture is not
+closure or validation evidence.
+
+The final solver integration passed in `76.83s`; focused simultaneous-response
+tests, lint, and typing checks pass. This does not close canonical flow. Next,
+measure additional downstream/free-boundary response controls against the
+complete residual vector, using existing downstream-only responses only to
+choose probes—not as substitutes for full-vector measurement—and repeat the
+independent replay plus physical admission gate. No commit, push, merge, or tag
+was made.
+
+### P3.43ic audited downstream profile measured in the full residual vector — 2026-10-19 (working tree)
+
+Added an explicit `audited-downstream-state-profile` mode to the full-vector
+state-profile probe. It consumes the solver-owned downstream response and its
+independent audit from the exact source state, applies the declared orientation
+and gain, then remeasures and independently replays the complete vector. The
+downstream five-channel response is retained as provenance, but only the fresh
+complete-vector result becomes a simultaneous response column.
+
+In the focused physical integration case, the downstream-only response was
+component-wise non-worsening with strict descent on its five local channels.
+After the complete 35-channel remeasurement, the geometry-plus-downstream
+profile matrix had rank 3 and remained `OPEN_COMPONENTWISE_ADMISSION`; its
+downstream-profile coefficient was zero and the same six frontier/overlap/
+downstream-free-boundary channels worsened. The independently replayed result
+shows that local downstream improvement is not global closure evidence. No
+physical matrix proposal was applied.
+
+The expanded end-to-end regression passed in `114.23s`; fast profile/matrix
+tests, lint, and typing checks also pass. Next isolate the characteristic
+free-boundary pressure correction as its own exact-source full-vector response,
+including a fresh complete-vector replay, before deciding whether it is a
+usable additional control. Canonical/global closure and all product acceptance
+gates remain open. No commit, push, merge, or tag was made.
+
+### P3.43id matched characteristic-pressure-correction comparison — 2026-10-19 (working tree)
+
+Extended the joint-feedback regression with a matched baseline: both runs use
+the same source closure and request, while the baseline disables only the
+characteristic free-boundary pressure correction and its post-consumer recheck.
+The corrected result is measured from the required post-consumer full-vector
+recheck; both feedback outputs are independently audited. The regression now
+asserts the measured channel-level result rather than printing diagnostics.
+
+The comparison improved 4 residual channels and worsened 7. The worsened set is
+`downstream_overlap_tangent`, `downstream_overlap_pressure`, and the four
+downstream coupled conservative channels (mass, streamwise momentum,
+transverse momentum, energy), plus `downstream_coupled_conservative_euler`.
+This is evidence that the correction is a distinct, replayable research
+candidate—not a globally improving update. It must remain opt-in and pass a
+fresh full-vector component-wise admission gate before it can enter any
+simultaneous update basis. That checkpoint preceded the P3.43ie response
+column, which is now independently replayed and rejected by component-wise
+admission as recorded below.
+
+The diagnostic version of the focused regression first completed in 12.48
+seconds and produced this exact split. The assertion-bearing regression then
+passed in 12.46 seconds using the already-installed Python environment. The
+`uv` route could not resolve `setuptools>=68` because network/DNS access was
+unavailable, so the direct run is the verification evidence for this
+checkpoint. No production claim, commit, push, merge, or tag was made.
+
+### P3.43ie characteristic-pressure response column and component admission — 2026-10-19 (working tree)
+
+Added a typed `pressure-correction` response column built only from matched
+baseline and corrected joint-feedback results. Construction checks that both
+runs retain the exact same source closure and request apart from enabling the
+correction, both feedback runs have independent audits, the corrected vector
+comes from the post-consumer recheck, and the declared one-sided fraction is
+the accepted measured correction fraction. The simultaneous matrix assigns a
+nonnegative coefficient bound to this control. Its report retains concise
+audit summaries and the residual vectors; the underlying full feedback and
+audit objects remain attached for programmatic replay.
+
+The matched physical integration regression now builds the column, solves and
+replays its one-column full-vector admission problem, and verifies rank 1,
+`OPEN_COMPONENTWISE_ADMISSION`, and coefficient zero. The measured response
+still improves 4 channels and worsens 7; no linear prediction is promoted to a
+physical field. The current simultaneous physical-resolve operator explicitly
+rejects an unconsumed pressure-correction control rather than silently
+ignoring it. The exact physical fraction must be wired into the re-solve before
+that consumer can be considered complete.
+
+Verification: the focused integration regression passed (1 test, 10.05 s), the
+simultaneous-update unit suite passed (13 tests), public-contract tests passed
+(10 tests), Ruff passed, and Pyright reported 0 errors, warnings, or
+information. The next slice is to realize the
+admitted response coefficient as a bounded pressure fraction during the
+combined solver-owned re-solve, independently remeasure the full vector, and
+replay the complete transition. Product acceptance and canonical flow remain
+open. No production claim, commit, push, merge, or tag was made.
+
+### 2026-11-11 state-only decomposition of the combined physical response probe — working tree
+
+Added a research-only physical response probe that applies the independently
+audited, unadmitted state-plus-geometry proposal through the solver-owned
+physical resolve. The normal simultaneous physical resolver remains
+fail-closed and does not accept an unadmitted update. The research result
+retains the exact 35-channel predicted and realized deltas, reports whether the
+frontier exchange remains open, and independently audits a second full-vector
+recheck after applying only the solver-owned state update. Neither path can
+promote a candidate or set a production flag.
+
+The focused integration regression passed with:
+
+```text
+PYTHONPATH=src EXHAUST_PLUME_P3_43II_DIAGNOSTICS=1 python3 -m pytest --assert=plain -q -s tests/src/models/moc/test_reflected_domain.py::test_global_mixed_regime_simultaneous_response_is_consumed_by_one_physical_resolve
+1 passed in 297.70s; peak RSS approximately 222 MB
+```
+
+The independently audited combined result remains open at the frontier, fails
+component-wise non-worsening, and worsens 14 of 35 channels. The state-only
+recheck isolates the main mismatch: downstream conservative mass/Euler changes
+by `+0.0426971` state-only and `+0.0427396` combined; energy changes by
+`+0.0353916` and `+0.0354194`; overlap tangent changes by `+0.00119158` and
+`+0.00119211`; overlap normal velocity changes by `+0.00215129` and
+`+0.00215095`. Thus the solver-owned state update accounts for nearly all of
+these realized changes. The geometry response matrix was measured against the
+pre-update baseline, while the physical resolve consumed the post-update
+state. This is a source-frame mismatch, not evidence for admitting the
+geometry proposal.
+
+Next: build and independently audit a source-state packet from the selected
+solver-updated closure together with its matching downstream object. Measure
+the geometry response from that exact packet, preserve exact control and
+lineage checks, and require a fresh complete-vector recheck before attempting
+admission. The existing outer-iteration seam retains exact per-frame closure
+fingerprints and state updates, but does not by itself establish that the
+selected closure and downstream object form the source packet required by the
+physical resolver; verify or implement that handoff explicitly. Canonical
+global closure, promotion, production eligibility, and product acceptance
+remain open. No commit, push, merge, or tag was made.
+
+### 2026-11-11 full-vector geometry response remeasured at the selected state — working tree
+
+Extended the physical-response research probe to reuse its exact geometry
+control basis after the solver-owned state update. It now rebuilds the baseline
+and all 12 geometry response columns from `selected_state.final_closure`, then
+retains the geometry-probe audit. The typed result rejects a rebased response
+whose source closure is not the exact selected closure or whose audit does not
+refer to that exact response object. The original combined physical resolve,
+state-only comparison, and unadmitted proposal remain separately visible.
+
+The focused physical integration regression passed:
+
+```text
+PYTHONPATH=src EXHAUST_PLUME_P3_43II_DIAGNOSTICS=1 python3 -m pytest --assert=plain -q -s tests/src/models/moc/test_reflected_domain.py::test_global_mixed_regime_simultaneous_response_is_consumed_by_one_physical_resolve
+1 passed in 237.24s; peak RSS approximately 230.2 MB
+```
+
+The test verifies the rebased request and result both retain the selected
+state's exact final closure, all 12 displacements are unchanged, the response
+contains the complete residual baseline, and its independent audit passes.
+Ruff, Python compilation, and whitespace checks pass for the touched source
+and regression files. This closes the response-measurement lineage gap only:
+the existing physical resolver still runs another state update before
+applying geometry and rejects the rebased matrix's source-closure identity.
+The next slice is a fail-closed consumer for the already audited state update
+and its selected closure/downstream pair, followed by geometry-only physical
+continuation and a fresh 35-channel recheck. No proposal was admitted, no
+canonical/global or production flag changed, and no commit, push, merge, or
+tag was made.
+
+### 2026-11-11 state-matched geometry continuation consumes the audited update once — working tree
+
+Added an optional precomputed solver-owned state update to the simultaneous
+physical resolver and its explicit research-probe wrapper. The path fails
+closed unless the update retains exact source-state identity, a converged
+selected-state audit, consistent candidate vectors, independent replays, and
+a selected closure/downstream pair. The response matrix must be measured from
+that exact selected closure; only normal and attachment-tangent geometry
+controls are accepted, and no second state-update options or unmeasured
+profile/pressure controls are permitted. The resolver reuses the retained
+update, skips the state-update runner, applies the measured geometry proposal,
+and retains the frontier replay plus a fresh audited 35-channel recheck.
+
+The focused integration regression passed:
+
+```text
+PYTHONPATH=src EXHAUST_PLUME_P3_43II_DIAGNOSTICS=1 python3 -m pytest --assert=plain -q -s tests/src/models/moc/test_reflected_domain.py::test_global_mixed_regime_simultaneous_response_is_consumed_by_one_physical_resolve
+1 passed in 216.33s; peak RSS approximately 236.8 MB
+```
+
+The regression monkeypatches the state-update runner to fail if called again,
+checks that the exact precomputed result is retained, verifies the physical
+request source and target closures are the selected closure, and requires a
+converged frontier audit and independently audited complete residual vector.
+It also asserts promotion is blocked and `production_claim_allowed` is false.
+The first continuation attempt exposed a control-contract mismatch: the
+proposal had a normal geometry control but no nonzero tangent control, while
+the request opted into simultaneous mode, which requires both. The request
+now opts into simultaneous controls only when a tangent displacement is
+present; normal-only geometry follows the normal-control path. Ruff, Python
+compilation, and whitespace checks pass for the touched files.
+
+This closes the selected-state handoff and physical recheck plumbing only. It
+does not admit the proposal or close the global physical field gate. The
+separate combined probe remains open at the frontier and worsens 14 of 35
+channels. Next, compare the selected-state proposal's predicted and realized
+residuals, refine its measured basis if needed, and preserve component-wise
+admission, independent replay, cross-case, resolution, and moving-state gates.
+No commit, push, merge, or tag was made.
+
+### 2026-11-11 selected-state profile consumption and pressure-fraction ladder — working tree
+
+Extended the selected-frame physical regression to record the conservative
+state-profile offsets applied for both signed orientations, compare the
+resulting selected free-boundary state profiles, and measure independently
+audited pressure-correction responses at three fractions from the exact same
+selected closure. The test confirms each pressure response uses the requested
+realized fraction, the same source-closure fingerprint, and the same baseline
+residual vector.
+
+The profile directions produce eight segments by four conservative-state
+offsets. Their 32 components are exact sign opposites for orientations `+1`
+and `-1`, with maximum absolute offset `9.356093e-8`. However, the two
+selected free-boundary conservative-state delta profiles match exactly across
+all 36 components; their largest absolute numeric change is `4.859042e4`.
+The downstream full-vector responses also remain nearly equal and worsen the
+same three normal-velocity channels. This does not yet prove the offset is
+ignored: the selected state is assembled after the moving geometry step, whose
+line search refreshes state profiles after geometry. The next diagnostic must
+inspect the nested selected `state_resolve` result to establish whether the
+opposite offset reaches its resolved target and survives the frame refresh.
+
+The selected-frame pressure ladder was accepted at fractions `0.00025`,
+`0.001`, and `0.004`. The dominant
+`downstream_coupled_conservative_transverse_momentum` full-vector deltas were
+`+0.087426326`, `+0.087183484`, and `+0.086212090`, respectively. Thus a
+16-fold increase in fraction changes this response by only about 1.4%; the
+column is not behaving as a proportional pressure derivative. Source review
+shows that the column compares the baseline feedback's final aggregate vector
+to the corrected feedback's post-consumer recheck. The fraction-independent
+feedback/recheck contribution must be separated from the immediate pressure
+correction before this column can drive an update.
+
+The focused regression passed twice:
+
+```text
+PYTHONPATH=src EXHAUST_PLUME_P3_43II_DIAGNOSTICS=1 python3 -m pytest --assert=plain -q -s tests/src/models/moc/test_reflected_domain.py::test_global_mixed_regime_simultaneous_response_is_consumed_by_one_physical_resolve
+1 passed in 293.80s
+1 passed in 298.34s
+```
+
+Ruff, Python compilation, and `git diff --check` passed for the diagnostic
+change. Complete diagnostic output from the second run is retained at
+`/tmp/exhaust-plume-state-profile-pressure-ladder-20261111.log`. All proposals
+remain research-only and unadmitted; canonical/global closure, production
+claims, and FPA eligibility remain blocked. No commit, push, merge, or tag was
+made.
+
+### 2026-11-11 selected-frame geometry, profile, and pressure basis comparison — working tree
+
+Extended the focused regression to compare the state-matched proposal with its
+independently realized residual vector, include smaller physical continuation
+scales, and measure signed state-profile and pressure-correction responses
+from a newly assembled source packet rooted at the exact selected closure.
+Each new profile and pressure response retains its own independent audit.
+The test also solves augmented response bases and tighter profile coefficient
+bounds without relaxing the nonnegative, component-wise, or strict-descent
+gates.
+
+The focused integration passed:
+
+```text
+PYTHONPATH=src EXHAUST_PLUME_P3_43II_DIAGNOSTICS=1 python3 -m pytest --assert=plain -q -s tests/src/models/moc/test_reflected_domain.py::test_global_mixed_regime_simultaneous_response_is_consumed_by_one_physical_resolve
+1 passed in 231.40s; peak RSS approximately 230.4 MB
+```
+
+The state-matched physical exchange converges and its 35-channel recheck is
+independently audited, but the vector is not component-wise non-worsening.
+Across scales `1`, `0.5`, `0.25`, `0.125`, and `0.0625`, the resolver selects
+scale `1` and the same acceptance gate remains open. Six channels worsen:
+frontier state-equation Euler `+2.973e-6`, frontier free-boundary pressure
+`+1.266e-6`, downstream overlap pressure `+9.708e-7`, downstream conservative
+transverse momentum `+1.403e-7`, downstream free-boundary pressure
+`+4.465e-7`, and downstream centerline normal velocity `+1.325e-7`. The
+prediction is close to the realized values for most channels; the largest
+mismatch is frontier free-boundary pressure, predicted at `+6.574e-10`.
+
+The two selected-frame signed profile orientations are nearly residual-
+symmetric. Each lowers several mass/energy/pressure residuals but worsens
+downstream overlap normal velocity by `+0.003776`, free-boundary normal
+velocity by `+0.015375`, and centerline normal velocity by `+0.030452`. The
+augmented geometry/profile proposal predicts negative residuals and remains
+unadmitted even when profile coefficient limits are reduced to `0.001`. A
+pressure response measured at fraction `0.001` has large mixed effects; the
+geometry-plus-pressure and profile-plus-pressure proposals also fail the
+predicted-residual gate. No response was promoted and production/promotion
+flags remain blocked.
+
+Ruff, Python compilation, and whitespace checks pass for the touched test and
+documentation. Next, compare the actual signed profile offsets and selected
+state fields for the two orientations, characterize the pressure-fraction
+response on this exact frame, then apply any selected state correction as a
+separate solver-owned update and remeasure geometry from its resulting
+closure. Physical admission, canonical/global closure, cross-case and
+resolution evidence, moving-state checks, and product acceptance remain open.
+No commit, push, merge, or tag was made.
+
+### 2026-11-11 nested state-resolve profile-target trace — working tree
+
+Extended the physical regression to traverse each selected state's moving step
+to its nested state-resolve result. It requires the state resolve to report the
+signed direction consumed and retain the exact 32-component offset matrix
+reconstructed from the audited signed direction. It also compares the
+post-offset target profiles, reconstructed pre-offset profiles, geometry
+points, and source-closure fingerprints across orientations.
+
+Both orientations retain and consume their exact opposite offsets. The
+reconstructed pre-offset profiles, geometry points, and source-closure
+fingerprints are identical. The post-offset target difference matches the
+signed offset difference with maximum arithmetic error `2.102593e-10`; the
+maximum target difference is `1.871219e-7`. An earlier diagnostic compared
+minus-target minus plus-target against plus-offset minus minus-offset, which
+reversed the expected sign. A temporary `1e-12` hard threshold also proved too
+strict for subtracting tiny offsets from large conservative states; the final
+regression records this arithmetic difference without treating roundoff as a
+physical failure. The later selected free-boundary state deltas remain exactly
+equal across orientations despite the distinct consumed targets. Next,
+compare the fresh state-resolve fields and selected line-search states to learn
+where the orientation response collapses.
+
+Verification:
+
+```text
+PYTHONPATH=src EXHAUST_PLUME_P3_43II_DIAGNOSTICS=1 python3 -m pytest --assert=plain -q -s tests/src/models/moc/test_reflected_domain.py::test_global_mixed_regime_simultaneous_response_is_consumed_by_one_physical_resolve
+1 passed in 278.08s
+```
+
+Ruff, Python compilation, and `git diff --check` passed. Complete output is at
+`/tmp/exhaust-plume-profile-pressure-confirm-20261111.log`. The global physical
+gate and all promotion/production flags remain open or blocked. No commit,
+push, merge, or tag was made.
+
+### 2026-11-11 moving-interface and geometry-field comparison — working tree
+
+Extended the same research diagnostic to compare the solver-owned moving
+shock response, its geometry consumer, and physical samples from the refreshed
+and geometry closures at the exact eight later profile points. Ruff,
+compilation, and whitespace checks passed. The focused regression passed:
+
+```text
+PYTHONPATH=src EXHAUST_PLUME_P3_43II_DIAGNOSTICS=1 python3 -m pytest --assert=plain -q -s tests/src/models/moc/test_reflected_domain.py::test_global_mixed_regime_simultaneous_response_is_consumed_by_one_physical_resolve
+1 passed in 320.83s
+```
+
+Across the opposite signed orientations, the prior/proposed/consumed shock
+curves, normal displacements, and conservative mass, momentum, and energy
+residuals are identical. Each geometry closure consumes the exact proposed
+shock curve (maximum point delta `0`). The maximum moving normal displacement
+is `3.35e-8 m`; mass and energy residual maxima are `5.68e-14 kg/m²/s` and
+`1.19e-7 W/m²`, while the maximum normal-momentum residual is `41.69 Pa`.
+At the same eight later profile points, refreshed-closure physical samples
+and geometry-closure physical samples match across orientations; their
+within-orientation difference is at most `5.62e-6` across the sampled
+Mach/angle/gamma/total-pressure tuple. This confirms that the geometry consumer
+is not changing the shock response and that the signed orientation is already
+absent from these later boundary samples.
+
+The actual shock-adjacent probes are now captured at the existing
+interface-law call boundary without recomputing field samples. The focused
+regression passed in `301.61s`; Ruff, compilation, and whitespace checks
+passed. Both orientations use `global-closure-physical-field-v1`. Their nine
+probe coordinates, Mach/angle/gamma states, and total pressures are exactly
+equal (maximum cross-orientation delta `0`).
+
+A second focused run compared the state-to-global pressure/geometry handoff
+and passed in `292.92s`. The proposal's boundary-point correction is exactly
+equal across orientations; tangent corrections differ by at most
+`1.55e-11 rad`, and pressure corrections/targets differ by at most
+`5.20e-5 Pa`. The global boundary resolver consumes the differing pressure
+target, yet both conditioned closures retain identical shock points and the
+moving law still samples identical states and pressures. The projection is
+therefore not dropping the entire signed response: a small pressure delta
+survives into the target, but it does not change the shock-adjacent source
+field samples.
+
+A third focused run compared retained physical-field boundaries and passed in
+`304.29s`. Across orientations, ambient static pressure changes by at most
+`3.08e-5 Pa`; ambient-boundary states shift by `9.80e-11`, centerline states
+by `1.96e-10`, and interior characteristic-node states by `9.82e-11`. Ambient
+and centerline total-pressure traces are identical, as are post-shock states
+and total pressures. Thus the target produces a tiny free-boundary response,
+but this is not carried through to the shock-side total-pressure/state inputs
+used by the moving law. The source trace recorded below confirms that the
+conservative state packet is not consumed by the reflected-domain global
+closure; only its pressure/geometry projection is. The next task is to join
+the exact downstream-packet consumer to the characteristic path and feed a
+valid result back into the global field/front solve. Any candidate remains
+research-only until independent replay and component-wise acceptance. Keep
+the moving response unpromoted and the physical global gate open.
+
+Complete first-run output is retained at
+`/tmp/exhaust-plume-profile-moving-interface-field-trace-20261111.log`.
+The expensive stopped probe-replay log is at
+`/tmp/exhaust-plume-profile-moving-law-probe-trace-20261111.log`; it produced
+no test result. The successful capture-based run is at
+`/tmp/exhaust-plume-profile-moving-law-capture-20261111.log`; the projection
+comparison run is at
+`/tmp/exhaust-plume-profile-state-global-target-trace-20261111.log`; the
+conditioned-field trace is at
+`/tmp/exhaust-plume-profile-conditioned-field-trace-20261111.log`. No commit,
+push, merge, or tag was made.
+
+### 2026-11-11 state-to-characteristic source trace — working tree
+
+Read-only source trace followed the signed state-profile response into the
+moving-interface probes and the full-state feedback path. It confirms the
+missing link is an integration boundary already represented by explicit
+contracts:
+
+- `moc_global_mixed_regime_state_feedback.py` validates the downstream
+  conservative mass, momentum, energy, and entropy packet and prepares an
+  exact frame contract. That contract intentionally reports the upstream
+  conservative equations unavailable and every channel unconsumed. The
+  feedback then creates and sends a pressure/geometry projection to the fresh
+  reflected-domain solve.
+- `moc_global_physical_closure.py` consumes that target in its source-band
+  pressure march and exact-Euler ambient/centerline assembly. Its ordinary
+  shock remesh and Euler shock states are rebuilt from the source band; no
+  conservative downstream packet is an input to those equations.
+- The separate
+  `moc_global_mixed_regime_upstream_state_equation_consumer.py` can bind the
+  actual downstream packet into the local entropy-consistent conservative
+  interface-strip equation, with independent replay. The
+  `moc_global_mixed_regime_upstream_state_equation_global_characteristic_consumer.py`
+  can carry an upstream state equation through a characteristic frame,
+  transonic interface, compatibility, pressure profile, and free-boundary
+  equation, with independent replay. Those operators are not yet joined on
+  the downstream packet.
+- `moc_global_mixed_regime_global_fixed_point_consumer.py` invokes the
+  characteristic consumer beside the global pressure/geometry feedback,
+  using a `frontier` state equation rather than the equation from the exact
+  downstream packet consumer. It does not feed the characteristic
+  free-boundary result back into the moving global closure. The returned
+  global-coupling flag remains false.
+
+This explains why the pressure target changes ambient static pressure but
+leaves the nine shock-side moving-law samples unchanged. The next solver slice
+is to join the existing downstream-packet state consumer to the characteristic
+consumer, then define and implement the typed research update that feeds its
+free-boundary result back into the global source/shock solve before evaluating
+the moving interface. Do not use a pressure projection as a substitute for
+state consumption or claim a production fixed point. Require independent
+replay, both signed orientations, two source closures, at least two
+resolutions, and component-wise full-residual admission before changing any
+promotion gate.
+
+### 2026-11-11 selected-frame pressure response decomposition — working tree
+
+Extended the same regression to split each selected-frame pressure response
+into the corrected feedback's pre-consumer aggregate residual vector and the
+post-consumer recheck increment. It verifies that these two contributions sum
+exactly to the full response column and that the recheck is the declared source
+of the corrected aggregate vector. All feedback audits pass, and the requested
+fractions `0.00025`, `0.001`, and `0.004` are the realized accepted fractions.
+
+For all 35 channels at each of the three fractions, the corrected
+pre-consumer aggregate equals the baseline aggregate exactly. The entire
+measured response appears in the post-consumer recheck. The largest recheck
+delta is downstream coupled transverse momentum: `+0.087426326`, `+0.087183484`,
+and `+0.086212090` at fractions `0.00025`, `0.001`, and `0.004`. This shows
+the response column currently measures the downstream recheck effect; it does
+not expose an immediate pre-consumer residual response to the pressure
+correction. Trace the accepted correction's candidate/next closure and the
+recheck's source state to understand this handoff before using the column to
+solve a physical update.
+
+The complete regression passed:
+
+```text
+PYTHONPATH=src EXHAUST_PLUME_P3_43II_DIAGNOSTICS=1 python3 -m pytest --assert=plain -q -s tests/src/models/moc/test_reflected_domain.py::test_global_mixed_regime_simultaneous_response_is_consumed_by_one_physical_resolve
+1 passed in 278.08s
+```
+
+Ruff, Python compilation, and `git diff --check` passed. Complete output is at
+`/tmp/exhaust-plume-profile-pressure-confirm-20261111.log`. Geometry/profile/
+pressure proposals remain unadmitted, global closure remains open, and
+production/FPA eligibility remains false. No commit, push, merge, or tag was
+made.
+
+### 2026-11-11 selected-frame consumer and pressure handoff trace — working tree
+
+Extended the focused physical regression to retain the two fresh
+state-resolve Euler fields, line-search candidate vectors, pressure-correction
+attempt, selected closure, and post-consumer recheck source. Ruff,
+compilation, and whitespace checks passed. An initial run stopped because the
+diagnostic incorrectly assumed a line search without an admitted candidate
+must have a non-null selected attempt. Source inspection confirmed the
+solver-owned state update deliberately falls back to its last attempted state
+for this research profile consumer; the diagnostic was corrected to identify
+that fallback explicitly.
+
+The final focused regression passed:
+
+```text
+PYTHONPATH=src EXHAUST_PLUME_P3_43II_DIAGNOSTICS=1 python3 -m pytest --assert=plain -q -s tests/src/models/moc/test_reflected_domain.py::test_global_mixed_regime_simultaneous_response_is_consumed_by_one_physical_resolve
+1 passed in 270.19s
+```
+
+The opposite profile targets are consumed by fresh local Euler fields. The
+fields are not identical: maximum cell conservative-state difference is
+`2.6090326e-2`, maximum per-cell residual-channel difference is
+`1.6762795e-9`, maximum adjacent free-boundary pressure difference is
+`1.0865597e-2 Pa`, and the free-boundary geometry is identical. Each line
+search has one `0.005` candidate, ends with open residual, and has no admitted
+`selected_attempt`. Their final combined residual vectors are exactly equal,
+so the state-update code chooses the last attempted candidate for the research
+profile consumer in both orientations. The selected downstream profile deltas
+then match exactly, with three worsening normal-velocity channels. This
+localizes the identical downstream deltas to an unadmitted fallback path, but
+does not explain why the changed fresh field produces an identical
+line-search residual vector. Source inspection shows that the line-search
+comparison reduces the upstream and downstream field channels to per-channel
+maxima. The observation is consistent with the perturbed cell values changing
+away from the active maxima while leaving each maximum unchanged, but the
+active argmax cells have not yet been recorded. Compare those cells and raw
+channel values next. No physical correction is admitted by this diagnostic.
+
+For pressure fractions `0.00025`, `0.001`, and `0.004`, each correction
+attempt is locally accepted, runs a fresh solve, and consumes its pressure
+target. Each selected closure fingerprint matches both the outer iteration's
+`next_closure` and the exact source closure of its post-consumer recheck. The
+pre-consumer aggregate vector is unchanged from baseline, and the measured
+response is entirely in the downstream recheck. Source inspection confirms
+that the outer feedback records its joint-solve vector before installing the
+corrected closure, then starts a fresh feedback from that exact corrected
+closure. Therefore this column is a composite correction-plus-recheck
+response, not evidence of a broken closure handoff or an isolated pressure
+Jacobian. The global 35-channel pressure basis remains unadmitted; all global,
+production, and FPA claim gates remain closed.
+
+Complete output is retained at
+`/tmp/exhaust-plume-profile-pressure-handoff2-20261111.log`. No commit, push,
+merge, or tag was made.
+
+### 2026-11-11 profile response traced through geometry refresh — working tree
+
+Extended the same regression to compare the exact active residual maxima,
+refreshed closure, geometry closure, post-geometry profile refresh, and final
+downstream field for both signed profile orientations. Ruff, compilation, and
+whitespace checks passed. The focused run passed:
+
+```text
+PYTHONPATH=src EXHAUST_PLUME_P3_43II_DIAGNOSTICS=1 python3 -m pytest --assert=plain -q -s tests/src/models/moc/test_reflected_domain.py::test_global_mixed_regime_simultaneous_response_is_consumed_by_one_physical_resolve
+1 passed in 269.56s
+```
+
+The two state-resolve fields differ, but all five upstream active maxima and
+their cell indices are equal across orientations; the five downstream active
+maxima and their indices are equal as well. The final raw upstream residual
+arrays and final downstream residual arrays are exactly equal. Both refreshed
+closures and geometry closures have different fingerprints, so the signed
+input does not disappear at the initial local solve or the global geometry
+handoff.
+
+The moving step then builds a new exact-frame post-geometry profile direction.
+For each orientation, that refresh is frame-verified, a scale-`1.0` trial
+converges, the profile is consumed, and the trial is used for the final
+downstream result. Despite the different geometry-closure fingerprints, the
+resulting final downstream conservative states and residual-channel arrays
+are identical. The final comparison therefore measures the newly generated
+post-geometry direction and its local re-solve, not the original signed
+offset by itself. Next, compare the two post-geometry direction matrices and
+final request profiles to establish where their orientation response is
+collapsed. Keep these local refreshes and fallback candidates research-only;
+global closure and production/FPA gates remain open.
+
+Complete output is retained at
+`/tmp/exhaust-plume-profile-pressure-stage-trace-20261111.log`. No commit,
+push, merge, or tag was made.
+
+### 2026-11-11 post-geometry direction and request comparison — working tree
+
+Extended the focused regression to record each fresh post-geometry direction,
+baseline profile, candidate admission state, and final downstream request
+profile. Ruff, compilation, and whitespace checks passed. The focused
+regression passed:
+
+```text
+PYTHONPATH=src EXHAUST_PLUME_P3_43II_DIAGNOSTICS=1 python3 -m pytest --assert=plain -q -s tests/src/models/moc/test_reflected_domain.py::test_global_mixed_regime_simultaneous_response_is_consumed_by_one_physical_resolve
+1 passed in 286.78s
+```
+
+Despite different refreshed and geometry-closure fingerprints, the two
+post-geometry direction matrices are exactly equal, their baseline
+conservative profiles are exactly equal, and their final request profiles are
+exactly equal (maximum absolute difference `0`). The fresh direction has
+eight segment offsets; the resulting exact-frame profile request is consumed
+at scale `1.0` in both cases. The two candidates are locally verified but not
+admitted; both retain seven worsening local-field channels. The moving step
+still uses each locally verified candidate for its research final downstream
+result, so its identical final field cannot establish an accepted response to
+the original signed orientation.
+
+This narrows the remaining trace to the exact post-geometry boundary samples:
+compare profile points and sampled physical states from the distinct geometry
+closures to see why the exact-frame direction inputs match. Keep the
+post-geometry candidates research-only and preserve their open global
+admission status. Complete output is retained at
+`/tmp/exhaust-plume-profile-post-geometry-directions-20261111.log`. No commit,
+push, merge, or tag was made.
+
+### 2026-11-11 exact post-geometry boundary sample comparison — working tree
+
+Extended the diagnostic to compare the exact post-geometry profile points and
+boundary ordinates used by the field sampler. Ruff, compilation, and
+whitespace checks passed. The focused regression passed:
+
+```text
+PYTHONPATH=src EXHAUST_PLUME_P3_43II_DIAGNOSTICS=1 python3 -m pytest --assert=plain -q -s tests/src/models/moc/test_reflected_domain.py::test_global_mixed_regime_simultaneous_response_is_consumed_by_one_physical_resolve
+1 passed in 265.41s
+```
+
+Across the opposite signed orientations, the post-geometry profile points,
+boundary ordinates, exact sampled conservative profiles, generated direction
+matrices, and final request profiles are all exactly equal. The source
+refreshed closures and geometry closures have different fingerprints, while
+the later exact boundary samples agree bit for bit. The signed response is
+therefore absent from the samples used to build the later post-geometry
+direction. This localizes the loss after the state-resolve field and before
+the geometry closure's exact boundary sampling; compare the moving-interface
+response and sampled global physical field along that handoff next.
+
+Both post-geometry candidates are locally verified but not admitted, with
+seven worsening channels each. The research moving step nevertheless uses
+them as its final downstream field. This local use does not close the global
+physical gate or admit a product claim. Complete output is retained at
+`/tmp/exhaust-plume-profile-exact-boundary-trace-20261111.log`. No commit,
+push, merge, or tag was made.
+
+### 2026-11-11 all-subsonic global-update planning correction
+
+The observed downstream conservative-state trace is all-subsonic/sonic
+(maximum Mach approximately `0.68023`). The all-supersonic global
+characteristic consumer correctly rejects it. The separate
+mixed-characteristic boundary regression creates a genuinely mixed trace by
+replacing some downstream samples with test supersonic states; this verifies
+that local contract, but does not consume the observed all-subsonic packet.
+An exact state/entropy equation can be installed into an independently audited
+local coupled-Euler free-boundary solve. The 21-channel mixed-field
+reconciliation and bounded profile direction also feed a research state
+update, but the case/resolution matrix retains open channels and no accepted
+global correction. Source inspection confirms the API boundary: the global
+physical closure accepts a source band, an optional characteristic
+``incoming_handoff``, and pressure/geometry targets; it has no conservative
+state/entropy input. The coupled-Euler free-boundary request accepts that exact
+state equation, but its result remains local. Its shock-boundary curve also
+does not provide both characteristic families inside the Mach cone. These
+seams do not define a valid map into the global source/shock solve. The next
+solver package is therefore a typed, frame-locked conservative/entropy
+exchange consumed by a solver-owned global update, with independent replay
+and component-wise full-residual admission. Keep canonical closure, physical
+shock-cell fitting, and product promotion open. See the current execution
+order and gates in the [product-suite roadmap](product_suite_roadmap_v1.md).
+
+### 2026-11-11 all-subsonic global coupling formulation draft
+
+Added [`docs/design/moc_all_subsonic_global_coupling_adr_v1.md`](design/moc_all_subsonic_global_coupling_adr_v1.md)
+as the first technical design artifact for the all-subsonic global-closure
+seam. Source inspection confirms the global MOC closure has no conservative
+state/entropy input, while the separate constant-gamma coupled-Euler request
+accepts aligned conservative state, state/entropy equation, and flux profiles
+but remains a local solve. The state-feedback contracts keep those full-state
+channels unconsumed by the global field.
+
+The ADR records the steady Euler fluxes, shock Rankine-Hugoniot and entropy
+conditions, stationary plume/ambient contact conditions, centerline symmetry,
+the missing outlet condition, and the exact state-frame/lineage requirements.
+It distinguishes numerical shape iteration from physical shock motion and
+explicitly rejects treating the four-value downstream state packet as four
+Dirichlet conditions without a derived boundary map. The cited full-Euler
+curved-wedge analysis establishes a mixed-type elliptic/free-boundary method
+for its stated geometry; it does not provide the boundary map for this plume.
+NASA TP-1866 supplies a conservative type-dependent steady-Euler numerical
+method reference, not plume validation data.
+
+This is a formulation draft, not a closed contract or solver change. The
+unknown count and ambient/outlet boundary equations still need to be derived
+for a retained all-subsonic case. No global coupling, canonical closure,
+production, or FPA claim flags were changed. The roadmap/ADR links and
+whitespace checks passed. No tests were run for this documentation-only
+packet. No commit, push, merge, or tag was made.
+
+### 2026-11-11 five-lane visualization claims panel
+
+Completed a renderer gap found during the contract-to-implementation audit.
+The five-lane model gallery already carried applicability, diagnostics,
+warnings, fidelity, validation level, and promotion status in its bundle and
+manifest, but the required viewer panel existed only as metadata. Each
+rendered lane gallery now also emits `model_diagnostics_and_claims.png`
+(`model.diagnostics-and-claims`) with source status, applicability and
+reasons, model fidelity, validation level, geometry claim, production-claim
+flag, warnings, diagnostics, exact selected view settings, and bundle/spec
+SHA-256 identities. This display is source-bound and does not change a lane's
+claim ceiling.
+
+Updated the Visualization standard and evaluation plan. Focused validation:
+
+```text
+PYTHONPATH=src python3 -m pytest --assert=plain -q tests/src/products/test_model_gallery.py
+10 passed in 19.81s
+
+ruff check src/exhaust_plume/products/workflow_model_gallery.py tests/src/products/test_model_gallery.py
+All checks passed!
+```
+
+Rendered and visually inspected the claims panel from the gallery fixture.
+The exact fixture marks the basic shock-cell lane as `ENGINEERING_APPROXIMATE`,
+`UNIT_TESTED`, and `production_claim_allowed=false`, as expected. No provider
+validation or physical feature claim is inferred. Global physical closure and
+external validation gates remain open. Changes remain unstaged and
+uncommitted; no commit, push, merge, or tag was made.
+
+### 2026-11-11 local all-subsonic finite-volume boundary audit
+
+Inspected the actual coupled-Euler residual and mesh-update code. For an
+`Nx × Ny` fixed mesh, the solver has `4*Nx*Ny` conservative state unknowns
+and the same number of cellwise Euler residual equations. The retained
+all-subsonic integration regression uses an `8 × 4` mesh: 128 state values
+and 128 finite-volume residuals. Its free-boundary mesh has nine axial
+ordinates; the inlet ordinate is anchored and the other eight are advanced by
+one outer-loop research slope update each. The pressure and tangency checks
+are convergence gates, not an independently assembled global interface
+residual block.
+
+The current default subsonic inlet uses a full-state Rusanov ghost. The
+optional characteristic inlet takes total pressure, total temperature, and
+direction from the control section while solving for the interior outgoing
+`u-a` invariant. The default centerline is a material wall. The outer
+boundary uses ambient pressure in a zero-mass/zero-energy material-streamline
+flux; it does not solve an ambient flow. At the downstream truncation, the
+default `outlet_static_pressure_Pa=None` applies the interior Euler flux, so
+there is no declared external static-pressure datum; an optional pressure
+ghost exists, but its physical value and truncation sensitivity are not
+established. These details close the count of the current local numerical
+operator, not the physical global BVP.
+
+Ran the retained all-subsonic consumer regression against the current
+worktree:
+
+```text
+PYTHONPATH=src python3 -m pytest --assert=plain -q tests/src/models/moc/test_reflected_domain.py::test_global_mixed_regime_upstream_characteristic_equation_stops_on_all_subsonic_frame
+1 passed in 6.66s
+```
+
+The test confirms the characteristic handoff correctly returns
+`MISSING_INCOMING_CHARACTERISTIC`, zero incoming characteristics, and
+`global_coupling_verified=false`. It does not demonstrate global closure. The
+next physical decision is to justify an outlet/asymptotic condition, an
+ambient/contact closure, and the conservative/entropy interface to the moving
+global shock for a retained case. No solver behavior or claim flag changed.
+The detailed derivation is in the [all-subsonic coupling ADR](design/moc_all_subsonic_global_coupling_adr_v1.md);
+no commit, push, merge, or tag was made.
+
+Follow-up boundary perturbation regression (2026-11-11): added
+`test_all_subsonic_local_field_records_outlet_and_inlet_boundary_sensitivity`
+beside the all-subsonic characteristic-stop regression. It runs the same 8×4
+research closure with the default extrapolated outlet, an explicit outlet
+pressure equal to the control-section ambient target, and that same pressure
+outlet with the subsonic characteristic inlet. All candidates converge only
+at the local solver level and retain `production_claim_allowed=false`. The
+explicit outlet changes the local pressure field by up to 2.13% and the free
+boundary by 0.252 mm; changing the inlet treatment at fixed outlet changes
+pressure by up to 0.519%. The local Euler maxima remain around `4.9e-4` in all
+three runs, which shows that local residual convergence does not remove
+boundary-condition sensitivity. This is a coarse software/research diagnostic,
+not evidence for selecting the physical outlet pressure or promoting global
+closure.
+
+Validation:
+
+```text
+PYTHONPATH=src python3 -m pytest --assert=plain -q tests/src/models/moc/test_reflected_domain.py::test_all_subsonic_local_field_records_outlet_and_inlet_boundary_sensitivity tests/src/models/moc/test_reflected_domain.py::test_global_mixed_regime_upstream_characteristic_equation_stops_on_all_subsonic_frame
+2 passed in 7.68s
+
+python3 -m ruff check tests/src/models/moc/test_reflected_domain.py
+All checks passed!
+```
+
+No solver defaults changed, and global coupling, canonical free-boundary,
+production, and FPA source-eligibility flags remain closed.
+
+### 2026-11-11 subsonic outlet truncation ladder
+
+Added a second focused regression using the same source closure, an explicit
+outlet pressure equal to the control-section ambient target, `N_y=4`, and
+fixed axial spacing `dx=0.025 m`. It extends the domain through
+`(L,N_x)=(0.10,4)`, `(0.20,8)`, and `(0.40,16)`, then compares the shared
+upstream `0.10 m` region. Each run reports local convergence and retains the
+research-only claim ceiling.
+
+Between `0.10` and `0.20 m`, the shared-region maximum relative static
+pressure/density changes are `3.37%`/`2.32%`, the maximum Mach change is
+`0.00877`, and free-boundary displacement is `0.879 mm`. Between `0.20` and
+`0.40 m`, they are `0.357%`/`0.255%`, `0.00249`, and `0.0149 mm`. The full
+domain's maximum free-boundary pressure mismatch is nonmonotonic across the
+same ladder (`20.62`, `7.20`, `14.66 kPa`). The shrinking upstream difference
+is evidence of reduced outlet influence on this coarse shared span; the
+nonmonotonic pressure mismatch and absence of transverse refinement, other
+source closures, or provider-bound measurements keep the physical outlet
+closure unresolved.
+
+The new regression passed individually (`1 passed in 1.61s`). It measures a
+software-level truncation response, not physical accuracy or canonical global
+closure. Results and limits are recorded in the [all-subsonic coupling
+ADR](design/moc_all_subsonic_global_coupling_adr_v1.md).
+
+### 2026-11-11 transverse refinement and source-closure sweep
+
+Extended the outlet study across two distinct closure fingerprints
+(`(-0.75, 0.0)` and `(-0.5, 0.5)` compression-envelope skews), three domain
+lengths (`0.10`, `0.20`, `0.40 m`), and two transverse resolutions (`N_y=4,
+8`) while holding `dx=0.025 m`. All 12 local solves converged and retained
+`production_claim_allowed=false`. The two closure variants yielded nearly
+identical aggregate downstream diagnostics, so this pair does not establish
+robustness over materially different plume states.
+
+The `N_y=4` apparent outlet stabilization did not hold at `N_y=8`: the
+`0.20`-to-`0.40 m` shared upstream free-boundary shift was `1.425 mm` at
+`N_y=8` versus `0.0149 mm` at `N_y=4`. Across lengths, changing `N_y=4` to
+`N_y=8` moved the free boundary by `1.06`–`1.24 mm`. At `N_y=8`, the maximum
+free-boundary pressure mismatch rose from `17.29` to `20.83` to `24.85 kPa`
+as the outlet moved downstream. This overturns the earlier coarse-mesh
+indication that `0.20 m` was approaching a stable nearfield. The physical
+outlet/contact closure remains open; these results identify grid sensitivity,
+not a production boundary condition.
+
+The retained negative-gate regression
+`test_all_subsonic_control_pressure_outlet_truncation_is_not_transversely_stable`
+passed (`1 passed in 10.60s`). It confirms local convergence across the matrix
+while explicitly preserving the open global and production gates.
+
+### 2026-11-11 source-ambient correction and next physical gate
+
+The preceding outlet sensitivity and truncation studies used
+`564586.948 Pa`, the terminal static pressure of the control section, as both
+the prescribed ambient target and explicit outlet pressure. The retained
+source closure's actual ambient is `212165.997 Pa` (the control pressure is
+`2.661` times higher). Treat the earlier ladder strictly as local numerical
+sensitivity evidence; it does not establish the outlet/contact condition for
+the source plume.
+
+At the actual source ambient, the source-ambient pressure budget reports a
+`239505.58 Pa` upstream pressure floor and a `509594.38 Pa` normal-shock
+reference pressure. Since the target lies below the compression floor, the
+global transonic closure returns its typed expansion-required stop before
+attempting a downstream field. The exact-source entropy-characteristic band
+converges, but the 32-subdivision remesh fails an edge solve: the residual
+vector is `(-5.68e-6, -1.7115e-5, 5.7403e-6, -5.7403e-6)`, with the first two
+components geometric and the last two compatibility, against a combined
+`1e-6` gate. At subdivisions 1 and 2, the local remesh and Euler gates pass,
+but the compression-only reflected-boundary solver rejects sample 0 because
+it has no positive compression turn. At subdivision 4, the maximum cell Euler
+residual is `1.749e-2`, above the `1e-2` gate. No resolution produced an
+accepted mixed shock/expansion field.
+
+The shock/ambient strip terminal `C+` trace also fails its geometry check, but
+it is forward: minimum forward margin is `7.81e-5 m`, while maximum geometry
+residual is `4.37e-9 m` against a `1e-10 m` tolerance. The trace validator had
+reported this with a generic “not a forward” message. It now distinguishes a
+forward-margin failure from a geometry-residual failure. The regression
+`test_global_transonic_closure_stops_before_infeasible_compression_target`
+preserves this hard stop, including `downstream_field_attempted=false` and
+closed production/canonical claims.
+
+The validator correction and source-case diagnosis were checked with the
+focused characteristic-trace and source-ambient regressions (`2 passed`) and
+Ruff on the touched code/test files. The next physical packet is a
+source-bound mixed shock/expansion interface and centerline closure, with
+conservative Euler, entropy, ambient, and geometry audits. Do not relax the
+remesh or Euler gates to turn a local continuation into an accepted field.
+Only after independent source-ambient field acceptance should an outlet
+condition and fixed-`dx`/transverse-refinement study be selected. This
+correction changes the work order and interpretation of the prior outlet
+ladder; it does not promote any solver or product claim.
+
+### 2026-11-11 source-bound terminal-patch field evidence integration
+
+Connected the existing exact-source mixed-wave interface to its terminal
+reflection probe and terminal-patch physical-field solver inside the
+expansion-attempt result. The attempt now reports the typed probe, local field,
+independent conservative audit, and a derived local-field verification flag.
+If the patch attempt raises, its message is retained. This nests the research
+evidence on the source-ambient closure report while preserving the outer
+pressure-budget hard stop: the top-level result still reports
+`INTERFACE_TARGET_UNREACHABLE`, `downstream_field_attempted=false`,
+`canonical_closure_verified=false`, `global_coupling_verified=false`, and
+production claims disabled. Local terminal-patch closure is not treated as a
+global plume solution or as physical validation.
+
+The focused source-ambient regression now checks that the integrated patch
+field and independent audit pass while the global stop and promotion gates
+remain closed:
+
+```text
+PYTHONPATH=src python3 -m pytest --assert=plain -q tests/src/models/moc/test_reflected_domain.py::test_global_transonic_closure_stops_before_infeasible_compression_target tests/src/models/moc/test_reflected_domain.py::test_global_transonic_mixed_wave_terminal_patch_passes_local_audit_but_blocks_global_promotion
+2 passed in 1.31s
+
+python3 -m ruff check src/exhaust_plume/validation/moc_global_transonic_closure.py tests/src/models/moc/test_reflected_domain.py
+All checks passed!
+```
+
+The next research gate is solver-owned global feedback that consumes the
+source-bound full state and closes the coupled upstream/downstream field with
+independent replay, source-closure and resolution refinement, and moving-front
+controls. Keep the outlet/contact map, physical shock-cell acceptance,
+external validation, and production promotion open until that global field is
+accepted. The updated execution order is in the
+[product-suite roadmap](product_suite_roadmap_v1.md); the coupling formulation
+remains in the [all-subsonic coupling ADR](design/moc_all_subsonic_global_coupling_adr_v1.md).
+
+### 2026-11-12 distinguish research and canonical field attempts
+
+Clarified the source-ambient result contract after integrating the terminal
+patch. `downstream_field_attempted` refers to the canonical coupled-Euler
+candidate; the report now has a separate
+`research_terminal_patch_field_attempted` flag, mirrored on the expansion
+attempt. The hard-stop message names both outcomes: no canonical downstream
+candidate was run, while the separate local research field may have been
+attempted. Typed-result invariants require that patch-field attempt to carry
+the exact verified mixed-wave interface, typed terminal probe, and declared
+shooting bracket. This keeps the source pressure-budget stop unambiguous and
+preserves all global/canonical/production gates as false.
+
+Validation against the exact-source hard stop and independent terminal-patch
+field regression:
+
+```text
+PYTHONPATH=src python3 -m pytest --assert=plain -q tests/src/models/moc/test_reflected_domain.py::test_global_transonic_closure_stops_before_infeasible_compression_target tests/src/models/moc/test_reflected_domain.py::test_global_transonic_mixed_wave_terminal_patch_passes_local_audit_but_blocks_global_promotion
+2 passed in 1.45s
+
+python3 -m ruff check src/exhaust_plume/validation/moc_global_transonic_closure.py tests/src/models/moc/test_reflected_domain.py
+All checks passed!
+```
+
+The global-coupling disposition in the
+[ADR](design/moc_all_subsonic_global_coupling_adr_v1.md) now records that the
+local terminal patch is available and identifies the remaining work as the
+source/shock-to-all-subsonic global boundary map and independently replayed
+moving-front solve.
+
+### 2026-11-12 bind FPA integration to the exact ray request
+
+Changed `integrate_spectral_ray_result_to_fpa` to accept the exact
+`SpectralRayTransferRequest` with its result. The adapter now rejects a
+request-digest mismatch, output-frame mismatch, and ray/wavelength matrix
+dimensions that do not match the request; it obtains the integration axis
+from `request.wavelengths_m`. `MissionFpaEvaluator` now requires callbacks to
+return `(request, result)`, verifies the digest before downstream composition,
+and retains the exact request on each `MissionFpaSample`. Its `wavelengths_m`
+view is derived from the retained request.
+
+Added regressions for same-shape requests with changed wavelength axes, an
+inconsistent result matrix shape, mission callback request mismatch, and
+request retention on timeline samples. Validation:
+
+```text
+PYTHONPATH=src python3 -m pytest --assert=plain -q tests/src/products/test_fpa_gallery.py tests/src/products/test_mission_timeline.py
+30 passed in 17.80s
+
+python3 -m ruff check src/exhaust_plume/validation/fpa_operators.py src/exhaust_plume/products/mission_timeline.py tests/src/products/test_fpa_gallery.py tests/src/products/test_mission_timeline.py
+All checks passed!
+```
+
+This closes the FPA software request/result lineage gate only. The source
+physics, measured-image comparison, provider-bound detector evidence, missing
+validation archives, and release gates remain open. The changes remain in the
+working tree and have not been staged or committed.
+
+### 2026-11-12 focused Signature and FPA regression recheck; worktree inventory
+
+Rechecked the current working tree after the completion-roadmap update. The
+snapshot contains 228 staged paths, 20 tracked paths with unstaged-only edits,
+19 untracked paths, and 34 paths with both staged and worktree edits (267
+unique paths). The 34 overlaps consist of 13 whitepaper files, three scripts,
+10 source modules, and eight test files. The untracked additions are
+the global-coupling ADR, the product-suite roadmap, the Signature timeline
+explorer, 15 superseded PDF review revisions, and `tmp/` LaTeX/page-render
+outputs. The whitepaper work plan identifies R16 as the review artifact and
+excludes superseded PDFs and `tmp/`; no cleanup or broad staging was done.
+
+The exact-sample Signature timeline explorer exposes angular heatmaps, a
+selected-direction trace, sampled source positions, frame and quantity labels,
+validity masks, uncertainty, and per-sample lineage. Its focused regression
+checks no interpolation, invalid-bin treatment, and export metadata. It is an
+interactive local worktree feature, not provider-bound validation; its source
+and new tests are not yet part of the staged candidate.
+
+Current focused verification:
+
+```text
+PYTHONPATH=src python3 -m pytest --assert=plain -q tests/src/products/test_fpa_gallery.py tests/src/products/test_mission_timeline.py
+30 passed in 19.38s
+
+python3 -m ruff check src/exhaust_plume/validation/fpa_operators.py src/exhaust_plume/products/mission_timeline.py tests/src/products/test_fpa_gallery.py tests/src/products/test_mission_timeline.py
+All checks passed!
+
+PYTHONPATH=src python3 -m pytest --assert=plain -q tests/src/products/test_signature_timeline.py
+10 passed in 16.96s
+
+python3 -m ruff check src/exhaust_plume/products/workflow_signature_interactive.py src/exhaust_plume/products/__init__.py tests/src/products/test_signature_timeline.py
+All checks passed!
+```
+
+These runs verify the focused software paths only. Exact staged/worktree
+review of the 34 overlapping paths, global physical-field acceptance,
+provider-bound comparisons, the missing validation archives, and release
+readiness remain open.
+
+### 2026-11-12 repair exact-request whitepaper generation and refresh manifests
+
+Running the FPA-only whitepaper figure generator exposed stale adapter calls:
+both `generate_whitepaper_figures.py` and `generate_whitepaper_sensitivity.py`
+passed a ray result plus a detached wavelength vector to
+`integrate_spectral_ray_result_to_fpa`, whose current contract requires the
+exact `SpectralRayTransferRequest` with its result. Updated both generators to
+retain and pass that exact request. The figure generator also initialized its
+plot style only when an earlier selected figure imported Matplotlib, so an
+FPA-only invocation produced different PNGs from a full bundle. It now sets
+the common style before applying the requested figure selection.
+
+The isolated FPA bundle then matched the checked-in nine FPA artifacts byte
+for byte. Full regeneration in temporary directories matched all 60 figure
+artifacts and all 13 sensitivity artifacts byte for byte. Refreshed the
+worktree figure and sensitivity manifests against the current generator and
+source files without changing generated artifact payloads. The staged
+manifests remain independently consistent with the staged snapshot.
+
+Validation:
+
+```text
+PYTHONPATH=src python3 -m pytest --assert=plain -q tests/src/products/test_whitepaper_figure_workflow.py tests/src/products/test_whitepaper_sensitivity_workflow.py
+5 passed in 58.94s
+
+PYTHONPATH=src python3 -m pytest --assert=plain -q tests/test_whitepaper_tex_integrity.py
+7 passed in 1.86s
+
+python3 scripts/generate_whitepaper_source_index.py --check
+source index is current: 384 modules
+
+python3 -m ruff check scripts/generate_whitepaper_figures.py scripts/generate_whitepaper_sensitivity.py
+All checks passed!
+
+Staged and worktree figure manifests: 140 hash records each, zero mismatches.
+Staged and worktree sensitivity manifests: 29 hash records each, zero mismatches.
+```
+
+The generator repairs and refreshed manifests remain in the worktree; they
+have not been staged or committed. The deprecation warning in the figure
+workflow test is from its intentional legacy-baseline fixture. This closes a
+reproducibility/API integration defect, not physical validation.
+
+### 2026-11-12 research and validation-contract overlay review
+
+The 34 staged/worktree overlaps include global mixed-regime research,
+canonical Visualization request lineage, FPA and shock-train comparison
+policies, public exports, and test-lane registration. Focused review confirmed
+that physical response probes remain diagnostic, global-coupling fields stay
+false, and unvalidated Visualization claims cannot be marked production.
+
+Validation of the current overlay:
+
+```text
+PYTHONPATH=src python3 -m pytest --assert=plain -q tests/src/validation/test_moc_global_mixed_regime_simultaneous_residual_update.py tests/src/models/moc/test_reflected_domain.py::test_global_transonic_closure_stops_before_infeasible_compression_target tests/src/models/moc/test_reflected_domain.py::test_global_transonic_mixed_wave_terminal_patch_passes_local_audit_but_blocks_global_promotion
+17 passed in 1.11s
+
+python3 -m ruff check src/exhaust_plume/validation/moc_global_mixed_regime_full_residual_vector_closure.py src/exhaust_plume/validation/moc_global_mixed_regime_simultaneous_residual_update.py tests/src/validation/test_moc_global_mixed_regime_simultaneous_residual_update.py tests/src/models/moc/test_reflected_domain.py
+All checks passed!
+
+PYTHONPATH=src python3 -m pytest --assert=plain -q tests/src/models/moc/test_reflected_domain.py::test_all_subsonic_local_field_records_outlet_and_inlet_boundary_sensitivity tests/src/models/moc/test_reflected_domain.py::test_all_subsonic_pressure_outlet_nearfield_changes_with_truncation_length tests/src/models/moc/test_reflected_domain.py::test_all_subsonic_control_pressure_outlet_truncation_is_not_transversely_stable tests/src/models/moc/test_reflected_domain.py::test_global_mixed_regime_full_residual_vector_geometry_probe_replays_columns tests/src/models/moc/test_reflected_domain.py::test_global_mixed_regime_simultaneous_response_is_consumed_by_one_physical_resolve
+5 passed in 274.71s
+
+PYTHONPATH=src python3 -m pytest --assert=plain -q tests/src/validation/test_fpa_external_comparisons.py tests/src/validation/test_shock_train_external_comparisons.py tests/src/contracts/test_public_v1_contracts.py tests/src/products/test_model_visualization.py tests/src/products/test_model_gallery.py
+51 passed in 13.91s
+
+python3 -m ruff check src/exhaust_plume/contracts/visualization.py src/exhaust_plume/products/model_visualization.py src/exhaust_plume/products/workflow_model_gallery.py src/exhaust_plume/validation/fpa_external_comparisons.py src/exhaust_plume/validation/shock_train_external_comparisons.py tests/src/validation/test_fpa_external_comparisons.py tests/src/validation/test_shock_train_external_comparisons.py tests/src/contracts/test_public_v1_contracts.py tests/src/products/test_model_visualization.py tests/src/products/test_model_gallery.py
+All checks passed!
+
+python3 scripts/test_lanes.py --check
+plume.test-lanes@1: 12 lanes partition 151 test modules
+```
+
+The five long-running MOC probes include the all-subsonic inlet/outlet
+sensitivity, the non-transverse-stability check at the physical ambient, and
+the research geometry/simultaneous-response replays. Passing those tests
+reproduces the expected local response and the failed outlet stability gate;
+it does not close the global free-boundary problem. The complete 29-path
+staged/worktree review and candidate grouping remain open.
+
+### 2026-11-12 current inventory correction and FPA eligibility gate
+
+The live worktree inventory after artifact regeneration has 232 staged paths,
+59 tracked paths with worktree changes (34 overlap the index and 25 are
+unstaged-only), and 18 untracked status entries, for 275 unique paths. The 34
+overlaps cluster into whitepaper generation/rendering, MOC/Euler outlet and
+global-residual research, Visualization/gallery APIs, and external-comparison
+contracts/tests. The untracked entries are the `docs/design/` tree, the
+roadmap, 15 superseded whitepaper PDF revisions, and `tmp/`. Keep scratch
+outputs out of the candidate and preserve both staged and worktree versions
+during review; exact per-path dispositions remain open.
+
+Revalidated the current FPA source-eligibility change: FPA visualization now
+requires an accepted ray-transfer status and an explicit supported or
+inside/marginal applicability declaration, and records the complete upstream
+claim set. The focused visualization and gallery suite passed (10 tests);
+Ruff passed on the adapter and both test modules. This closes a local source
+eligibility/software gate only. Physical source claims and camera/detector
+observation comparisons remain open. The global mixed-regime physical
+response still fails complete-vector non-worsening, so its correction remains
+unadmitted and production promotion remains disabled.
+
+### 2026-11-12 validation-archive retrieval recheck
+
+Searched the current workspace and supplied-attachment area for the Version 8
+and alignment ZIPs; neither is present. GitHub code search found no
+`plume_validation_data_v8.zip`, and the merged handoff PR #5 changes only
+documentation/registries rather than shipping the archives. Its review thread
+explicitly reports that the corpus and benchmark tables have no retrievable
+source. The repository release contains only the alpha wheel and source
+archive, not the validation corpus. See [PR #5's missing-corpus review
+comment](https://github.com/sheepfling/Exhaust-Plume/pull/5#discussion_r3850849145)
+and [PR #5's changed-file list](https://github.com/sheepfling/Exhaust-Plume/pull/5/files).
+Treat external measurement validation as an unavailable-input gate until the
+original archives or an authoritative retrieval location are supplied; do
+not reconstruct measurements from summary documents.
+
+The intake verifier was rerun against the exact recorded attachment path and
+expected alignment filename. It returned `not-verified`; both entries report
+`archive file does not exist`, with actual digests `null`. The machine-readable
+result is `/tmp/exhaust-plume-validation-intake-current.json`.
+
+### 2026-11-12 production visualization-claim guard
+
+Closed a claim-label gap in `ModelVisualizationClaims`: production display
+claims now require both `validation_level='VALIDATED'` and
+`geometry_claim=GeometryClaim.VALIDATED`. This prevents an approximate or
+illustrative geometry claim from becoming production-allowed by changing only
+its validation label. All five current Visualization lanes remain
+production-disabled.
+
+Validation:
+
+```text
+PYTHONPATH=src python3 -m pytest --assert=plain -q tests/src/products/test_model_visualization.py::test_unvalidated_visualization_claims_cannot_be_production_allowed tests/src/products/test_model_visualization.py::test_approximate_geometry_cannot_be_marked_production_validated
+2 passed
+
+python3 -m ruff check src/exhaust_plume/products/model_visualization.py tests/src/products/test_model_visualization.py
+All checks passed!
+```
+
+This closes a local claim-integrity software gate only; it does not establish
+provider-bound physical validation or enable production claims.
+
+### 2026-11-12 Visualization and FPA regression sweep; candidate inventory
+
+Rechecked the complete affected product slice after the production-claim
+guard update. The Visualization adapters/gallery and FPA Visualization/gallery
+suite passed (40 tests); Ruff passed on the seven touched source/test modules.
+This confirms local contract, rendering, gallery, and source-eligibility
+behavior, not provider-bound geometry, spectral, or measured-image validation.
+
+The worktree now has 232 staged paths, 47 tracked paths with worktree edits
+(17 unstaged-only and 30 overlapping the index), 21 untracked files, and 270
+unique paths. The 30 overlaps comprise 13 whitepaper files, three scripts,
+eight source modules, and six test modules. The added Visualization claim
+regression is included in that review set. Preserve each staged and worktree
+snapshot while the remaining candidate groups are reviewed.
+
+Validation:
+
+```text
+PYTHONPATH=src python3 -m pytest --assert=plain -q tests/src/products/test_model_visualization.py tests/src/products/test_model_gallery.py tests/src/validation/test_fpa_visualization.py tests/src/products/test_fpa_gallery.py
+40 passed in 19.99s
+
+python3 -m ruff check src/exhaust_plume/products/model_visualization.py src/exhaust_plume/products/workflow_model_gallery.py src/exhaust_plume/validation/fpa_visualization.py tests/src/products/test_model_visualization.py tests/src/products/test_model_gallery.py tests/src/validation/test_fpa_visualization.py tests/src/products/test_fpa_gallery.py
+All checks passed!
+```
+
+### 2026-11-12 mission-time validator request-lineage repair
+
+A fresh product-lane validation initially failed the mission-time composition
+lane: its `ray_transfer_at` fixture returned wavelengths and a result, while
+`MissionFpaEvaluator` now requires the exact `SpectralRayTransferRequest`
+paired with that result. Updated the fixture to construct one request, evaluate
+that request, and return the same request object. Tightened the five-lane
+Visualization validation report's claim-ceiling wording to match its actual
+all-false production flags.
+
+Validation:
+
+```text
+PYTHONPATH=src python3 -m pytest --assert=plain -q tests/src/validation/test_product_lane_validation.py::test_mission_time_validator_binds_visual_signature_and_fpa_products tests/src/products/test_mission_timeline.py
+26 passed in 1.01s
+
+PYTHONPATH=src python3 -m pytest --assert=plain -q tests/src/validation/test_product_lane_validation.py::test_mission_time_validator_binds_visual_signature_and_fpa_products tests/src/validation/test_product_lane_validation.py::test_all_five_model_visualization_lanes_are_checked_as_one_bundle_contract
+2 passed in 0.10s
+
+python3 -m ruff check scripts/validate_product_lanes.py tests/src/validation/test_product_lane_validation.py
+All checks passed!
+
+PYTHONPATH=src python3 scripts/validate_product_lanes.py --output /tmp/exhaust-plume-product-lanes-current.json
+local_status=passed; external_status=comparison-pending; mission_time=passed
+Fresh report semantically matches docs/validation/product_lane_validation_v1.json.
+```
+
+The separate lane release-manifest audit still reports
+`release_ready=false`: this worktree is dirty, its freeze does not match the
+candidate HEAD, provider preflight is not externally accepted, and external
+product measurements remain unavailable. This repair closes a local
+integration/lineage gate only.
+
+### 2026-11-12 curved-ray geometry refinement against an analytic reference
+
+Replaced the curved-support diagnostic's incorrect monotonic-path-length
+criterion. Capsule-union path lengths may alternate above and below the exact
+chord while converging. The validator now compares a quarter-circle swept
+tube (centerline radius `5 m`, support radius `0.4 m`, ray offset `2.5 m`)
+against the analytic chord
+`sqrt((5.4 m)^2 - (2.5 m)^2) - sqrt((4.6 m)^2 - (2.5 m)^2)` across 3, 5, 9,
+17, 33, and 65 sections. Absolute error decreases at every refinement and is
+`3.44e-5 m` at 65 sections, below the declared `1e-4 m` local geometry
+tolerance. The provider-level homogeneous gray transfer test also compares
+source radiance and background transmittance with `S*(1-exp(-alpha*L))` and
+`exp(-alpha*L)` at each resolution; errors decrease at each step and finish at
+`7.74e-5` radiance units and `1.36e-5` transmittance. The curved provider
+remains experimental and diagnostic; this synthetic case does not establish
+resolved curved-flow radiation or provider-bound validation.
+
+Validation:
+
+```text
+PYTHONPATH=src python3 -m pytest --assert=plain -q tests/src/providers/test_curved_gray_ray_transfer.py tests/src/geometry/test_ray_intervals.py::test_curved_support_refinement_is_stable_for_a_quarter_arc tests/src/validation/test_product_lane_validation.py::test_curved_optical_lane_is_explicitly_diagnostic_only
+5 passed in 0.05s
+
+python3 -m ruff check tests/src/providers/test_curved_gray_ray_transfer.py scripts/validate_product_lanes.py tests/src/geometry/test_ray_intervals.py tests/src/validation/test_product_lane_validation.py
+All checks passed!
+
+PYTHONPATH=src python3 scripts/validate_product_lanes.py --output docs/validation/product_lane_validation_v1.json
+local_status=passed; external_status=comparison-pending
+curved_optical=diagnostic-only; spatial_refinement=analytic-reference-converged
+```
+
+The fresh product report matches the tracked report. The release-manifest
+audit remains `release_ready=false`; the curve result does not clear external
+measurement, source-closure, FPA, or release-freeze gates.
+
+The source tree now has 232 staged paths, 49 tracked paths with worktree
+edits (19 unstaged-only and 30 overlapping), 21 untracked files, and 272
+unique paths. The overlap groups are 13 whitepaper files, three scripts,
+eight source modules, and six test modules. Keep the added geometry regression
+in the current candidate review inventory.
+
+### 2026-11-12 characteristic subsonic pressure-outlet research comparison
+
+Added an opt-in `CHARACTERISTIC_PRESSURE_RESEARCH` outlet mode to the
+constant-gamma coupled-Euler research request. For a subsonic outward face,
+the requested pressure sets the incoming acoustic datum while the mode
+preserves the outgoing invariant `u_n - 2a/(gamma - 1)`, entropy proxy, and
+tangential velocity. Supersonic outflow uses the extrapolated Euler flux;
+reverse flow and an inadmissible target state stop with a typed
+outlet-characteristic failure. Existing pressure-ghost/Rusanov behavior
+remains the default.
+
+Extended the independent coupled-Euler audit to rebuild this boundary state
+from the exact request and conservative field without using the solver helper.
+The first integrated trial exposed that the auditor still assumed the prior
+pressure-ghost mode; after adding its independent reconstruction, the
+characteristic-mode field and audit both pass on the bounded local case.
+Production and global-coupling flags remain false.
+
+A matched diagnostic compared two outlet treatments at `N_y=3`, `dx=0.025 m`,
+and one source-closure fingerprint. It used downstream lengths `0.10 m`
+(`N_x=4`) and `0.20 m` (`N_x=8`), with pressure target `564586.948 Pa`, the
+control-section terminal static pressure. The common nearfield pressure
+change was `1.796%` for the current pressure ghost and `2.148%` for the
+characteristic mode; Mach changes were `0.005761` and `0.005732`; shared
+boundary displacements were `0.724 mm` and `0.737 mm`. The characteristic
+mode did not improve this coarse truncation response. The pressure target is
+not the physical source ambient (`212165.997 Pa`), whose compression-budget
+check still correctly stops and requires an expansion-capable path. Do not
+select the characteristic option as a physical outlet or use these results as
+cross-grid or external validation.
+
+Validation:
+
+```text
+PYTHONPATH=src pytest -q tests/src/models/moc/test_reflected_domain.py::test_characteristic_pressure_outlet_preserves_outgoing_invariant_entropy_and_tangent tests/src/models/moc/test_reflected_domain.py::test_characteristic_pressure_outlet_fails_closed_outside_subsonic_outflow tests/src/models/moc/test_reflected_domain.py::test_characteristic_pressure_outlet_is_explicit_and_independently_audited tests/src/models/moc/test_reflected_domain.py::test_characteristic_pressure_outlet_truncation_ladder_is_audited tests/src/models/moc/test_reflected_domain.py::test_global_transonic_closure_stops_before_infeasible_compression_target
+5 passed in 4.78s
+
+python3 -m ruff check src/exhaust_plume/models/moc/coupled_euler_free_boundary.py src/exhaust_plume/models/moc/global_coupled_downstream.py src/exhaust_plume/models/moc/__init__.py src/exhaust_plume/validation/moc_coupled_euler_free_boundary.py tests/src/models/moc/test_reflected_domain.py
+All checks passed!
+
+PYTHONPATH=src pytest -q tests/src/contracts/test_public_v1_contracts.py tests/src/models/moc/test_reflected_domain.py::test_coupled_euler_request_retains_the_explicit_inlet_boundary_mode tests/src/models/moc/test_reflected_domain.py::test_all_subsonic_local_field_records_outlet_and_inlet_boundary_sensitivity
+12 passed in 1.06s
+
+git diff --check && git diff --cached --check
+passed
+```
+
+The current lane-release audit was regenerated to
+`/tmp/exhaust-plume-lane-release-current.json`. It reports the standardized
+five-lane Visualization bundle and mission-time composition passing their
+local gates, while umbrella `release_ready=false` remains with eight
+blockers. The recorded freeze and validated-code commit are `b73cb60`, while
+the candidate is `d397d02`; the worktree is not clean, provider comparison
+preflight is not accepted, and physical fitting, validation data, and
+provider-bound measurements remain open.
+
+This closes the local boundary-state contract and audit-replay slice only.
+The global expansion path, physical outlet law, transverse and cross-source
+refinement, provider-bound comparisons, and production claim gates remain
+open. The experiment and next physics action are recorded in the
+[all-subsonic coupling ADR](design/moc_all_subsonic_global_coupling_adr_v1.md).
+
+### 2026-11-12 source-ambient remesh conditioning and expansion stop
+
+Reworked `_solve_edge` in
+`src/exhaust_plume/models/moc/euler_entropy_characteristic_continuation_remesh.py`
+to solve in a normalized local chord frame. For an exactly zero source
+pressure gradient, the characteristic invariant makes the two split
+compatibility equations dependent. The solve now fixes half-chord projection
+as a mesh parameter and checks both segment compatibility residuals
+independently. Nonzero-gradient edges retain the full four-residual solve.
+The existing residual and Euler tolerances remain unchanged.
+
+The physical source-ambient continuation ladder at subdivisions
+`1/2/4/8/16/32` produced maximum cell-Euler residuals
+`0.0010695/0.0064372/0.0085058/0.0089467/0.0094297/0.0095481` against the
+`0.01` limit. The 32-subdivision remesh has 7,168 cells; its geometry,
+compatibility, topology, pressure-lineage, and declared cell-Euler gates pass.
+The independent remesh auditor passes the same packet, and each characteristic
+edge's segment lengths are uniform to approximately `1.3e-11` relative spread.
+Residuals rise toward the refinement limit, so this does not establish an
+Euler-convergent field.
+
+The enclosing reflected/free-boundary solve now advances past remeshing and
+fails in its compression-only ambient attachment at sample 1, whose target
+does not require a positive compression turn. The physical source ambient
+still triggers expansion-required; no canonical downstream field or global
+closure is accepted, and all promotion flags remain false. The next solver
+gate is a separately derived expansion-capable attachment/contact map, not a
+compression fallback.
+
+Focused validation:
+
+```text
+PYTHONPATH=src python3 -m pytest -q tests/src/models/moc/test_reflected_domain.py::test_global_transonic_closure_stops_before_infeasible_compression_target
+1 passed in 9.35s
+
+PYTHONPATH=src python3 -m pytest -q tests/src/validation/test_moc_euler_entropy_characteristic_field.py::test_internal_entropy_characteristic_continuation_remesh_solves_shared_edges_but_keeps_euler_gate_separate tests/src/validation/test_moc_euler_entropy_characteristic_field.py::test_internal_entropy_characteristic_continuation_remesh_solves_interior_rows_without_physical_promotion
+2 passed in 7.67s
+
+ruff check src/exhaust_plume/models/moc/euler_entropy_characteristic_continuation_remesh.py tests/src/models/moc/test_reflected_domain.py
+All checks passed!
+```
+
+### 2026-11-12 expansion-required boundary failure made explicit
+
+Reproduced the exact-source closure/remesh path after the normalized local
+chord solve: the closure and both characteristic-remesh regressions pass
+(3 tests), and Ruff plus scoped whitespace checks pass. Source inspection
+shows the pressure-target mixed-wave operator computes an isentropic
+expansion state, while the subsequent free-boundary path still invokes the
+attached-compression marcher. A negative signed turn is therefore a missing
+expansion-geometry branch, not a compression-solver failure.
+
+Added `EXPANSION_REQUIRED` to the attached-shock result and propagated that
+typed stop through remesh free-boundary and continuation-closure reports. The
+marcher does not alter or reflect the signed turn and does not fabricate an
+expansion boundary. A regression verifies negative turns fail with this
+status; the existing zero-turn and exact-source regressions retain their
+separate behavior. The focused status/closure group passes (3 tests in
+11.10s), Ruff passes on all touched source/test modules, and scoped
+`git diff --check` passes.
+
+This improves branch diagnosis and routing only. The source-ambient global
+closure, expansion characteristic geometry, shock/contact coupling, physical
+shock-cell fitting, provider evidence, and production promotion remain open.
+The next physics package is to derive the expansion characteristic sheet and
+its boundary intersections before connecting it to the global Euler
+free-boundary solve. No production or FPA eligibility flags were changed.
+
+### 2026-11-12 signed-turn interpretation and next decision gate
+
+A follow-up trace distinguishes two conditions that the earlier
+`EXPANSION_REQUIRED` note grouped together. The global source ambient is
+`212165.997 Pa`, below the `239505.58 Pa` upstream pressure floor; that global
+pressure-boundary case still requires a physically derived expansion-capable
+map. In the nested continuation closure, however, the failing local sample
+starts near `(x, y) = (5.2669302, 0.00177737) m` with upstream pressure
+`210624.521 Pa`. Its ambient target is higher (`212165.997 Pa`), which calls
+for compression, while the imposed angle profile requests a signed turn of
+`-0.00534586 rad`. The pressure-target mixed-wave values on the exact source
+frontier likewise request compression.
+
+The low-level attached-shock marcher already documents an opt-in
+`allow_negative_turn` convention for a reflected descending shock, retaining
+the reflected shock tangent. The remesh-free-boundary and continuation-closure
+wrappers do not expose that option. Therefore the typed negative-turn status
+is a conservative unsupported-orientation stop, not proof that the local
+sample needs an expansion fan. The next bounded packet is to propagate this
+opt-in only through the explicitly reflected research path, then inspect the
+resulting shock tangent, pressure/entropy jumps, geometry, and independently
+replayed residuals. If that convention fails physical checks, derive the
+appropriate local expansion geometry. Keep this decision separate from the
+global source-pressure-floor expansion requirement, and retain all global,
+production, and FPA promotion gates as false.
+
+
+### 2026-11-12 reflected descending-shock path advances locally
+
+Threaded the low-level `allow_negative_turn` convention through the
+remesh-free-boundary and continuation-closure wrappers, including typed result
+provenance. The generic default remains `False`; only the explicitly
+reflected `run_reflected_domain_global_transonic_expansion_attempt` opts in.
+
+The exact-source regression now advances past the previously failing
+sample-1 signed turn. Its local continuation closure and attached-shock fit
+pass; the regression checks descending shock points, attached-shock tangent
+residual, a negative signed flow turn, and strict total-pressure loss at
+interior shock samples. The top-level solver still reports
+`INTERFACE_TARGET_UNREACHABLE`, attempts no canonical downstream field, and
+keeps canonical closure, chain promotion, and production claims false. The
+source ambient remains below the upstream pressure floor, so the global
+expansion-capable state/geometry map and independent full-vector closure are
+still required.
+
+Focused verification: 2 tests passed (the end-to-end source-pressure-floor
+regression and the generic negative-turn hard-stop regression); Ruff passed on
+the touched source and test modules, and scoped `git diff --check` passed.
+This is local reflected-shock evidence only, not global physical validation
+or product promotion.
+
+The expanded focused recheck passes 4 tests in 68.77 seconds: the exact-source
+global pressure hard-stop with reflected research opt-in, the generic
+negative-turn hard stop, the all-covered bounded-frontier path, and the
+continuation-closure planner replay. The bounded-frontier regression had an
+outdated expectation of `FRONTIER_EXTERIOR`; the current result samples all
+requested points successfully inside the remesh, so the regression now checks
+`CONVERGED_BOUNDED_PATH`, complete point coverage, and no missing/exterior
+sample. Ruff and scoped whitespace checks pass across the touched files. The
+source-pressure-floor global expansion map and independent global residual
+closure remain open.
+
+
+### 2026-11-12 full-trace geometry extrema and terminal C+ accuracy
+
+The terminal C+ trace validator previously returned its geometry maximum from
+only the prefix through the first failed segment. On the 10-sample
+source-bound trace it reported the first failing residual (`4.373822e-9 m`),
+while an independent scan of all segments found a later terminal residual of
+`6.331061e-7 m`; the minimum forward margin remained positive at
+`7.809878e-5 m`. The validator now computes invariant, geometry, and forward
+extrema over the complete supplied trace before returning the first failure
+status/message. A focused unit regression makes the second segment's geometry
+error exceed the first and verifies that the reported maximum covers both.
+
+A sample-count diagnostic found full-trace maxima of `6.331061e-7 m` at 10
+samples, `1.006480e-7 m` at 80, and `5.100409e-8 m` at 160, with worst
+segments at the downstream terminal end. Each remains above the declared
+`1e-10 m` tolerance; more samples improve the result but do not close it. The
+source-bound reflected case therefore remains a local research band with no
+accepted terminal/global closure. Do not relax the tolerance; the next solver
+work is to correct or refine the terminal characteristic geometry and then
+replay the full global residual vector.
+
+Verification after the extrema change: 4 focused tests passed (three trace
+validator regressions and the source-bound global pressure hard-stop); Ruff
+and scoped `git diff --check` passed.
+
+### 2026-11-12 terminal C+ geometry diagnosis and experiment
+
+The exact 10-sample source-bound trace has a small invariant residual
+(`7.063239e-13`) and positive forward margin (`7.809878e-5 m`). Its geometry
+residual rises along the trace from `4.374e-9 m` at segment 1 to
+`6.331e-7 m` at the final segment. This pattern points to accumulated
+curvature/point-construction error rather than invariant drift or reversed
+propagation.
+
+In `assemble_ambient_shock_characteristic_strip`, the terminal row currently
+constructs every node against the same final shock sample, then joins adjacent
+nodes into a trace. An isolated comparison marched C+ sequentially through the
+existing ambient C- samples at 9, 17, and 33 samples. The sequential interior
+segments preserve the C+ invariant to about `1.1e-12` and pass their local
+geometry checks at `2.3e-16` to `2.8e-16 m`, with positive forward margins of
+`7.79e-5` to `7.97e-5 m`. The sequential C+ then intersects the final ambient
+C- at points `1.787e-6`, `2.216e-6`, and `2.439e-6 m` from the prescribed
+ambient endpoint. This endpoint mismatch grows slightly with refinement and
+remains far above the `1e-10 m` gate. The current direct-row full-trace maxima
+for those same configurations are `6.762e-7`, `4.275e-7`, and `2.375e-7 m`.
+
+At 9 samples, substituting the sequential row into the mesh in memory preserves
+valid cells, connectivity, manifoldness, and both declared boundary paths.
+That local topology result does not close the physical endpoint mismatch.
+Therefore the next solver work is to carry terminal C+/ambient C- endpoint
+compatibility as a residual in the coupled free-boundary solve, together with
+the source-pressure-floor expansion path and full field residuals. Replay the
+result independently and refine it across cases and resolutions. Do not accept
+a row-only rewrite or relax the geometry tolerance; global, production, and
+FPA promotion flags remain false until the coupled evidence passes.
+
+### 2026-11-12 candidate artifact refresh and focused lane checks
+
+The staged/worktree inventory found that the whitepaper source index and
+figure provenance had drifted from the current package tree and
+`free_boundary.py`. Preserved the prior generated directory under
+`/private/tmp/exhaust-plume-whitepaper-before-regen-7l773kzr`, regenerated the
+384-module source index, and reran the figure and sensitivity generators.
+The generation workflow tests pass (10), the whitepaper integrity suite passes
+(7), and `generate_whitepaper_source_index.py --check` reports 384 modules.
+The regenerated manifests hash-match their current source and payload files;
+they record base revision `d397d02` and a dirty worktree, so they remain
+worktree evidence and must be regenerated from the final committed candidate.
+
+Focused current-worktree checks also pass: Visualization/gallery/FPA views
+(35), exact-time Signature/mission/FPA operators (64), FPA and shock-train
+comparison contracts (12), characteristic-pressure outlet checks (4), and
+simultaneous-residual update contracts (15). The outlet tests use the local
+control-section pressure; source-ambient global closure, provider-bound
+comparisons, validation archives, physical shock-cell acceptance, and release
+freeze remain open. Both staged and unstaged `git diff --check` pass. No files
+were staged or committed in this packet.
+
+### 2026-11-12 FPA canonical Visualization dispatch and layer semantics
+
+Added FPA to the shared canonical Visualization dispatch through
+`extract_canonical_visualization_data(inputs, fpa_view_spec=spec)`. The exact
+`FpaVisualizationSpec` is required and retained with its SHA-256 digest and
+renderer-neutral `FpaViewProjection` in `CanonicalFpaVisualizationData`; the
+contracts and v1 API facades export the adapter and result type. This keeps
+FPA a downstream product rather than adding a provider capability.
+
+Each FPA display layer now declares its quantity, unit, and array axes. Pixel
+layers use row/column pixel axes; detector response uses detector wavelength
+and response-sample axes with units of electrons per joule. Its validity mask
+is aligned with that spectral curve instead of reusing the unrelated image
+pixel mask. Static FPA colorbars and the interactive layer view show the
+declared quantity and units. The evaluation plan and suite roadmap now record
+the local conformance gate as closed while keeping full cross-lane view review
+and external physical validation open.
+
+Regenerated the complete whitepaper figure bundle and source index after the
+renderer change. Validation:
+
+```text
+PYTHONPATH=src python3 -m pytest --assert=plain -q tests/src/validation/test_fpa_visualization.py tests/src/products/test_fpa_gallery.py tests/src/contracts/test_public_v1_contracts.py
+21 passed
+
+python3 -m ruff check src/exhaust_plume/contracts/visualization.py src/exhaust_plume/contracts/__init__.py src/exhaust_plume/api/v1.py src/exhaust_plume/validation/fpa_visualization.py src/exhaust_plume/products/workflow_fpa.py src/exhaust_plume/products/workflow_fpa_interactive.py tests/src/validation/test_fpa_visualization.py tests/src/products/test_fpa_gallery.py
+All checks passed!
+
+python3 scripts/generate_whitepaper_source_index.py
+wrote docs/whitepaper/source_index.md (384 modules)
+
+PYTHONPATH=src python3 -m pytest --assert=plain -q tests/src/products/test_whitepaper_figure_workflow.py tests/test_whitepaper_tex_integrity.py tests/src/contracts/test_public_contract_assets.py
+16 passed
+
+python3 scripts/generate_whitepaper_source_index.py --check
+source index is current: 384 modules
+```
+
+The regenerated expected-electron FPA view was visually checked; its
+colorbar names the expected-photoelectron quantity and electron unit. The
+figure manifest remains tied to the current dirty worktree and must be
+regenerated from the final committed candidate. No files were staged or
+committed in this packet.
+
+The fresh product-lane report remains `local_status=passed`,
+`external_status=comparison-pending`, and `external_corpus.status=not-provided`;
+the FPA visualization projection contract passes locally. The fresh lane
+release report matches the worktree manifest and remains `release_ready=false`
+with eight blockers because the candidate is dirty, the freeze does not match
+`d397d02`, and provider/external evidence is incomplete. All five model-lane
+production-claim flags remain false. The current Git inventory is 232
+index-changed paths, 39 overlaps, 26 worktree-only paths, and 18 untracked
+entries (276 status entries); the four new FPA adapter/renderer overlaps now
+have explicit worktree-snapshot dispositions in the roadmap.
+
+### 2026-11-12 source-point expansion fan from the audited interface profile
+
+Generalized the open Prandtl--Meyer fan primitive to accept an exact
+supersonic point state and total pressure, while keeping the nozzle-lip API as
+a wrapper around the same solver. The source-bound closure attempt now passes
+the exact interface placement and its independent profile audit into this
+primitive. It selects the outermost upstream sample only when that sample
+reproduces the pressure-floor minimum, and retains the profile, audit, sample
+index, and fan result in its research report.
+
+For the retained source case, the profile sample is at
+`(6.2745150888, 0.0692984887) m`, with static pressure `239505.5815 Pa`, total
+pressure `764819.1793 Pa`, Mach `1.4024615`, and the ambient target is
+`212165.9975 Pa`. The fan retains its source static pressure and ambient target,
+builds eight triangular sectors from nine expansion states, checks the fan
+and centerline characteristic invariants, and places the centerline
+intersections downstream of the source. The exact source profile and its
+independent Rankine--Hugoniot audit remain attached to the attempt.
+
+This closes only the local source-point fan contract. The fan remains open;
+it does not couple to the complete source field, solve the plume/contact
+surface, close the terminal characteristic residual, or admit the downstream
+Euler field. The global closure, promotion, and production gates remain
+closed.
+
+Focused verification:
+
+```text
+PYTHONPATH=src python3 -m pytest --assert=plain -q tests/src/models/moc/test_fan.py tests/src/models/moc/test_boundary.py tests/src/models/moc/test_free_boundary.py tests/src/models/moc/test_topology.py tests/src/models/moc/test_zone.py tests/src/models/moc/test_source_strip.py tests/src/models/moc/test_reflected_domain.py::test_global_transonic_closure_stops_before_infeasible_compression_target
+61 passed
+
+python3 -m ruff check src/exhaust_plume/models/moc/fan.py src/exhaust_plume/models/moc/__init__.py src/exhaust_plume/validation/moc_global_transonic_closure.py tests/src/models/moc/test_fan.py tests/src/models/moc/test_reflected_domain.py
+All checks passed!
+
+git diff --check and git diff --cached --check on the touched paths
+passed
+```
+
+No files were staged or committed in this packet. Existing staged and
+worktree-only snapshots remain preserved.
+
+### 2026-11-12 candidate fan-to-centerline seam measurement
+
+Replayed the exact source closure and compared the retained global
+post-shock field's final centerline sample with the source-point fan's first
+centerline sample using `compare_centerline_seam`. In the 9-sample case, the
+characteristic signatures agree (Mach, flow angle, and gamma residuals are
+zero; total-pressure relative residual is below `1e-14`), but the positions
+differ by `8.9447674e-4 m`. At the `1e-10 m` geometry tolerance the seam is
+rejected specifically for position. The local mixed-wave ambient path around
+`x=5.25 m` is a separate operator and is not used for this centerline match.
+
+A source-field refinement probe gives:
+
+| Source-field samples | Fan rays | Fan first-axis x minus field endpoint x |
+| ---: | ---: | ---: |
+| 9 | 8, 16, 32 | `-8.9447674e-4 m` |
+| 17 | 8, 16, 32 | `-4.9988333e-4 m` |
+| 33 | 8, 16, 32 | `-2.6361442e-4 m` |
+
+The positional gap shrinks with source-field refinement and is unchanged by
+fan ray count. Under the closure's declared `1500 K` total temperature and the
+downstream model's `287.05 J kg⁻¹ K⁻¹` gas constant, an independent test-side
+reconstruction gives matching conservative tuples near
+`(0.78598821, 719.84441, 0, 940248.16344)` and an entropy-proxy relative
+difference below `1.8e-16`. This is conditional consistency evidence: the MOC
+handoff carries characteristic state and total pressure, while total
+temperature and the conservative tuple are reconstructed from shared model
+inputs rather than retained or independently solved. The geometry seam still
+fails, and no global field, shock-cell chain, or production claim is admitted.
+The global closure remains `INTERFACE_TARGET_UNREACHABLE`. The focused regression
+`test_global_transonic_closure_stops_before_infeasible_compression_target`
+passes (1 test), asserting characteristic-signature agreement, the
+conditional conservative reconstruction, the measured position failure, and
+the unchanged closed promotion gates. Next derive and replay a joint
+centerline geometry plus solver-retained full-state/entropy seam at additional
+source and downstream mesh resolutions; do not shift either endpoint to
+force a match.
+
+### 2026-11-12 bounded physical-cell sampling and common-coordinate seam audit
+
+The 65-sample profile-placement probe had stalled while repeatedly building
+cell samples and scanning every retained source point. Added a tolerance-sized
+point index that checks neighboring spatial buckets, restores original source
+ordering, and confirms candidates with the original Euclidean-distance test.
+Unindexable scaled coordinates retain the previous linear-search fallback.
+Repeated cell-sample results are cached by tolerance with a four-entry bound;
+the default tolerance stays resident while older nondefault entries are
+evicted. This keeps profile placement bounded without changing interpolation
+or source-selection semantics.
+
+The physical-cell suite passes 50 tests, including source ordering, radius,
+fallback, and bounded-cache behavior. The exact-source transonic hard-stop
+regression passes, Ruff passes on the touched source and tests, and scoped
+`git diff --check` is clean. A 65-sample placement/profile now completes. The
+full 65-sample transonic probe remains expensive and returns the same typed
+`INTERFACE_TARGET_UNREACHABLE` stop; optimization does not close the physics.
+The sampling/index change and its focused regression tests are committed as
+`49f39a73`; the common-coordinate seam regression and this evidence update
+remain uncommitted.
+
+The refined source/fan measurement is:
+
+| Samples | Source point `(x, y)` m | Global field axis x m | Fan first axis x m | Position residual m |
+| ---: | ---: | ---: | ---: | ---: |
+| 9 | `(6.274515089, 0.069298489)` | `6.342385052` | `6.341490575` | `-8.9447674e-4` |
+| 17 | `(6.308194798, 0.034615740)` | `6.342097417` | `6.341597534` | `-4.9988333e-4` |
+| 33 | `(6.325082896, 0.017298956)` | `6.342025531` | `6.341761917` | `-2.6361442e-4` |
+| 65 | `(6.333538508, 0.008647155)` | `6.342007558` | `6.341872268` | `-1.3528978e-4` |
+
+The earlier endpoint comparison found matching characteristic state and total
+pressure at different x coordinates. A second comparison samples the retained
+global field at the fan's first axis point so both states share one coordinate.
+It finds Mach residuals `1.67147e-4`, `9.3501e-5`, and `4.93335e-5` at 9, 17,
+and 33 samples, with relative total-pressure residuals
+`1.1532e-9`, `2.9180e-10`, and `5.0918e-11`. The 9-sample regression now
+requires the common-coordinate state mismatch to remain open. No common-point
+state measurement was made at 65 samples. These measurements expose a
+geometry-and-state seam; they do not establish global closure. Keep the
+`1e-10 m` position gate, physical promotion flags, and pressure-floor hard
+stop unchanged. Next derive a solver-owned common-coordinate geometry and
+full-state/entropy residual and independently replay it across source and
+downstream resolutions; do not shift endpoints or infer state agreement from
+samples at different positions.
+
+### 2026-11-12 source repositioning scan and typed fan degeneracy
+
+Scanned valid source candidates from the retained 9-sample field and compared
+the source characteristic invariant with the field at the fan's first
+centerline point. The residual had the same sign for every candidate, so
+source repositioning within the retained field has no interior seam root.
+Moving a source toward the axis makes the gap approach zero only as its height
+approaches zero, where the triangular fan cells collapse. A deterministic
+near-axis input reproduced a raw `ValueError` from zero-area cell validation.
+The source-point solver now converts that construction failure to typed
+`GEOMETRY_FAILURE`, retains the source coordinates for diagnosis, and discards
+partial cells. `pytest -q tests/src/models/moc/test_fan.py` passes (5 tests),
+Ruff passes on the touched implementation and test, and scoped
+`git diff --check` is clean. This is local typed-failure handling, not a
+physical seam or global-flow closure. The next P2 physics packet remains a
+solver-owned common-coordinate geometry and full-state/entropy residual with
+independent replay across source and downstream resolutions and cases.
+
+### 2026-11-12 Signature timeline visual review
+
+Inspected the deterministic Signature timeline preview frames for `t=0` and
+`t=2 s`. The exact-sample angular map, exact-direction trace, X-Z source path,
+shared color range, quantity units, source pose, and lineage are legible; the
+selected source position and heatmap values change between the exact samples.
+This closes the static layout review. The two-sample fixture has no invalid
+directions and no declared uncertainty, so it does not visually verify mask
+hatching or uncertainty bars. Browser-driven selector updates and view-spec
+export remain open because headless Chrome/Chromium aborts in this environment.
+The fixture is synthetic and provides no physical or provider-validation
+evidence.
+
+### 2026-11-12 Signature static masks and uncertainty review increment
+
+The static Signature timeline renderer previously represented both invalid-only
+and unsampled angular bins with the same masked color, and its uncertainty band
+was invisible when uncertainty existed at only one valid time sample. The
+renderer now hatches every bin containing invalid directions while retaining
+the valid-sample mean color underneath; bins with no sampled direction remain
+blank. It also writes `signature_timeline_heatmap_cells.csv` with exact result
+identity, bin bounds, sampled/valid/invalid direction indices, valid intensity,
+and declared uncertainty aligned to the valid direction indices. Exact-time
+direction traces now show per-sample error bars in addition to interval bands,
+without bridging invalid samples.
+
+The deterministic review fixture exercises an invalid-only bin, a mixed
+valid/invalid bin, unsampled bins, and declared uncertainty at one exact time.
+Visual inspection confirms the hatching, blank-bin distinction, retained
+color scale, invalid trace gap, and uncertainty bars. The focused
+`tests/src/products/test_signature_timeline.py` suite passes (11 tests); Ruff
+and scoped `git diff --check` pass on the renderer and test. This is renderer
+and software-contract evidence only. Interactive browser controls remain
+unverified, and no physical or provider-validation claim changes.
+
+### 2026-11-12 offline wheel installation and smoke
+
+The repository's offline packaging check built the wheel but pip failed while
+trying to access an editable source tree from an unrelated iCloud Drive
+checkout inherited through the system-site-packages environment. Updated
+`scripts/check_build.py` so offline temporary-wheel installation uses
+`--ignore-installed` with `--no-index --no-deps`; this prevents the smoke check
+from uninstalling or replacing globally visible distributions. The official
+`python3 scripts/check_build.py --offline` now exits successfully: it builds
+`exhaust_plume-0.1.0a2.dev0-py3-none-any.whl`, installs it in the temporary
+environment, and passes `tests/installed_smoke.py`. Ruff and scoped
+`git diff --check` pass. The smoke emits legacy expansion-fan diagnostics and
+a deprecation warning; they did not fail the check. This closes the current
+worktree's local package-install gate only. The candidate is still dirty, so
+exact frozen-HEAD provenance and release readiness remain open.
+
+### 2026-11-12 fixed-front target point/cell tolerance correction
+
+The upstream conservative-reconciliation sampler compared a polygon edge
+cross product in square metres directly with a tolerance declared in metres.
+This made target-cell coverage depend on edge length. `_contains` now compares
+orientation-adjusted signed perpendicular distances in metres, rejects
+degenerate polygons, and rejects negative or nonfinite tolerances. The new
+focused regression module passes (8 tests); the existing fixed-front
+integration node passes (1 test); Ruff passes for the source and test. The
+lane partition check passes for 152 test modules in 12 lanes, and the
+whitepaper source-index check reports 384 modules. This is a diagnostic
+sampling correction only: it does not close the source-ambient boundary map
+or global flow, admit shock-cell production fitting, or change production,
+promotion, or FPA eligibility flags.
+
+### 2026-11-12 terminal outlet asymptotic residual diagnostic
+
+Added a separate validation utility that selects terminal cell centers from
+the retained mesh and independently reconstructs pressure, flow angle, and
+normal Mach from conservative states. The report fingerprints the upstream
+closure and complete field/request, labels its values as cell-center
+diagnostics, and keeps global coupling and production claims false. The
+characteristic outlet integration check passes (1 test); Ruff passes for the
+utility, solver contract documentation, and reflected-domain test; the lane
+partition check remains 12 lanes and 152 test modules; staged and worktree
+whitespace checks pass. The source index was regenerated and its `--check`
+passes at 385 modules.
+
+For the retained `0.10 m`, `4 × 3` characteristic-pressure solve, the local
+solver and independent field audit converged. Replayed terminal cell-center
+pressure was `565145.734`, `561000.615`, and `539537.337 Pa` against a
+`564586.948 Pa` outlet target. Maximum relative pressure residual was
+`4.4368%`, maximum absolute flow angle was `0.0489273 rad`, and normal Mach
+ranged from `0.66824` to `0.67939`. The outlet target is the terminal
+control-section pressure, not the source ambient `212165.997 Pa`; these
+values do not measure the boundary face and do not validate the global
+truncation condition. Extend the same independent replay across the existing
+length/transverse matrix; do not use it to admit the source-ambient global
+closure or raise any fidelity claim.
+
+### 2026-11-12 terminal outlet length/transverse matrix
+
+Extended the truncation regression to recompute and retain terminal pressure,
+flow-angle, normal-Mach, source-closure, and field-fingerprint diagnostics in
+all 12 cases. The cases use two distinct source-closure fingerprints,
+`L = 0.10, 0.20, 0.40 m`, `N_x = 4, 8, 16` at fixed `dx = 0.025 m`, and
+`N_y = 4, 8`. All solves passed their independent conservative local audit;
+all 12 field fingerprints differ and every terminal column is subsonic
+outward. The max relative pressure residual ranges from `1.067%` to `3.689%`,
+the per-case max absolute flow angle from `0.0107552` to `0.0440286 rad`, and
+terminal normal Mach from `0.64357` to `0.67430`. The two source envelopes
+produce nearly identical diagnostics. Residuals do not converge
+monotonically with outlet length or transverse resolution, and the existing
+`1.06`–`1.24 mm` boundary response under transverse refinement remains.
+
+The renamed
+`test_all_subsonic_control_pressure_outlet_truncation_is_not_transversely_stable`
+passes in 12.27 s and records its full matrix in
+`/private/tmp/outlet_truncation_matrix.xml`; Ruff passes. Both envelopes use
+the terminal control-section pressure (about `564.587 kPa`) as the nominal
+ambient/outlet target, while the physical source ambient is `212.166 kPa`.
+This is local truncation evidence only and rejects the tested candidate as a
+stable near-field approximation; the actual source-ambient global boundary
+map remains unresolved. Do not promote solver, shock-cell, Signature, or FPA
+claims from this matrix.
+
+### 2026-11-12 four-resolution fan-to-axis seam refinement
+
+The source-expansion-fan/retained-field centerline gap was evaluated at 9, 17,
+33, and 65 source samples. The absolute position gaps are
+`8.9447674e-4`, `4.9988333e-4`, `2.6361442e-4`, and `1.3528978e-4 m`; the
+observed orders across successive doublings are approximately `0.839`,
+`0.923`, and `0.962`. Geometry approaches first-order refinement, but the
+finest gap is still about 1.35 million times the `1e-10 m` seam tolerance.
+Endpoint state and total-pressure comparisons at different x coordinates
+remain insufficient to establish a physical seam. The strengthened focused
+regression also samples the retained field at the fan's axis coordinate,
+asserts strict decrease in geometry/state/pressure residuals, and passes (1
+test in 127.55 s); Ruff passes. The coincident-coordinate
+characteristic-state residuals (Mach, flow angle, gamma) at 9/17/33/65
+samples are `1.67147e-4/9.35010e-5/4.93335e-5/2.53254e-5`; relative
+total-pressure residuals are
+`1.15320e-9/2.91799e-10/5.09178e-11/7.48705e-12`. The N=65 geometric gap
+remains `1.35290e-4 m`, so the test confirms refinement behavior only and
+does not establish a coupled seam. It does not compare the conservative Euler
+state `(rho, rho*u, rho*v, E)` or entropy; those remain required coupling
+residuals.
+
+This is a research refinement result. The global closure still reports
+`INTERFACE_TARGET_UNREACHABLE`, does not attempt a downstream global field,
+and keeps global-coupling, production, and promotion claims false. The next
+physical package is to derive a solver-owned common-coordinate geometry and
+full-state/entropy residual, select and audit the source-bound expansion and
+finite-outlet maps, and replay the complete coupled system across source
+closures, mesh resolutions, and signed orientations. Shock-cell fitting
+remains downstream of accepted global closure and disjoint physical data.
+
+### 2026-11-12 dimensionalized source-expansion seam residuals
+
+Added `moc_global_transonic_source_expansion_seam.py` as a typed, product-
+independent validation measurement and exported it through
+`exhaust_plume.validation`. At the fan's exact axis-start
+coordinate it samples the retained global physical field, compares both
+characteristic states and total pressure, and reconstructs each conservative
+state `(rho, rho*u, rho*v, E)` plus `p/rho^gamma` using the explicit shared
+calorically perfect gas assumptions (`T0 = 1500 K`, `R = 287.05 J kg^-1 K^-1`).
+The report includes component units, normalized residuals, entropy-log
+residual, the source closure fingerprint, endpoint gap, tolerances, and hard
+false independent-audit/global-coupling/promotion flags. This supplies the
+conservative/entropy residual quantities for the seam analysis; because both
+states are reconstructed from characteristic state and total pressure using
+the same thermodynamic assumptions, it is not an independent Euler-state or
+entropy audit and does not close the physical interface.
+
+Extended the N=9/17/33/65 source-resolution regression to retain and assert
+strict refinement of the maximum normalized conservative residual and
+entropy-log residual, while confirming the geometric seam remains open. The
+measurements are:
+
+| Source samples | Endpoint gap (m) | Max normalized conservative residual | Entropy log residual |
+| ---: | ---: | ---: | ---: |
+| 9 | `8.9447674e-4` | `1.6749173e-4` | `4.6128079e-10` |
+| 17 | `4.9988333e-4` | `9.3695932e-5` | `1.1671930e-10` |
+| 33 | `2.6361442e-4` | `4.9437055e-5` | `2.0367263e-11` |
+| 65 | `1.3528978e-4` | `2.5378727e-5` | `2.9947156e-12` |
+
+The focused regression passes (`1 passed in 108.01 s`), Ruff passes for the
+new measurement and touched regression, and scoped `git diff --check` is
+clean. The N=65 endpoint gap remains about `1.35e6` times the `1e-10 m`
+geometry tolerance. No solver update or production promotion is admitted.
+Next, replace this shared-model reconstruction with the solver-owned coupled
+boundary equation and independently audited conservative/entropy state, then
+replay it across orientations, source closures, and resolutions.
+
+### 2026-11-12 render source-declared field uncertainty in model galleries
+
+The renderer-neutral `ModelVisualField` already retained absolute per-cell
+uncertainty, but `render_model_visualization_gallery` only colored field
+polygons by the central channel value. Added a separate
+`model_field_uncertainty.png` artifact for the selected field channel. It uses
+the declared uncertainty units, renders unavailable uncertainty and cells
+with missing field values as gray, and labels the values as source-declared
+absolute uncertainty without inferring a confidence level. The artifact is
+included in the gallery manifest and appears with an explicit unavailable
+state when no field/channel uncertainty was supplied.
+
+The focused model-gallery test passes (10 tests); the complete model-gallery,
+generic Visualization-gallery, and FPA-gallery set passes (34 tests). Ruff
+passes on the renderer and regression, and scoped `git diff --check` is clean.
+Visual inspection caught and corrected an artificial range for a constant
+uncertainty field: the gallery now uses an exact-value legend for constant
+data, and the model-gallery suite passes again after that adjustment (10
+tests).
+This closes one local Visualization rendering omission only. Full view review
+across all five model lanes, browser interaction review, and provider-bound
+geometry/feature comparisons remain open; no physical or production claim is
+changed.
+
+### 2026-11-12 source-point expansion-fan cell centroid
+
+The generalized source-point fan placed each triangular cell's representative
+state at `((x_left + x_right) / 3, y_source / 3)`, which silently assumed the
+source point had `x = 0`. The exact geometry uses three vertices, so the state
+coordinate must be their arithmetic centroid. It now includes the source
+vertex's `x` coordinate; the regression checks both centroid coordinates for
+the audited source at `x = 6.2745 m`. This corrects the reported sample
+position by about `source_x / 3` (roughly `2.09 m`) and does not alter the fan
+characteristics or pressure solve.
+
+The fan, MOC topology, and fan-zone consumer suites pass (12 tests); Ruff and
+scoped `git diff --check` pass. This fixes the local fan geometry record only.
+The fan/contact/source coupling, independently audited global conservative and
+entropy field, full-vector replay/refinement, and physical shock-cell
+acceptance remain open.
+
+### 2026-11-12 public Visualization and mission-time overlap review
+
+Reviewed the staged/worktree evolution of the canonical Visualization adapter
+exports, the public `contracts` and `api.v1` modules, and the mission-time
+timeline. Added a regression that checks direct FPA visualization extraction
+through both public modules as well as the shared exact-view-spec dispatch.
+This covers a public API export path that the prior dispatch test did not
+exercise directly.
+
+The focused standard Visualization, FPA Visualization, and public v1 contract
+suite passes (`28 passed`). The mission-time, Signature timeline, and FPA
+operator suite passes (`50 passed`); Ruff passes on the affected modules, and
+the scoped diff check is clean. These results establish local API and temporal
+composition behavior only. Physical source closure, provider-bound
+validation, and FPA measurement acceptance remain open. The affected
+staged/worktree snapshots have been reviewed but are still uncommitted as part
+of the wider candidate reconciliation.
+### 2026-11-12 characteristic pressure-outlet invariant orientation correction
+
+The research outlet's positive outward normal is generated from the
+counter-clockwise finite-volume cell boundary. For this orientation, the
+outgoing acoustic invariant is `u_n + 2a/(gamma - 1)`. The solver and its
+independent auditor had both used the minus sign, so their prior agreement was
+not evidence that the boundary condition was oriented correctly. Updated both
+implementations independently, and extended the direct regression to verify
+the plus invariant, solver/auditor reconstruction agreement, and fail-closed
+behavior when a pressure target would make the boundary supersonic.
+
+After the correction, the pressure-ghost and characteristic research modes
+both pass the local independent audit at downstream lengths `0.10 m` and
+`0.20 m` for the tested source closure. Their maximum Euler residuals are
+`4.4810e-4`/`4.9874e-4` and `4.9171e-4`/`4.8330e-4`, respectively. The
+focused outlet suite passes (`4 passed`); including the source-ambient
+pressure-floor guard, the combined focused run passes (`5 passed`). Ruff passes
+on the solver,
+auditor, and regression. This supersedes the earlier characteristic-mode
+nearfield comparison: its characteristic data used the incorrect invariant
+and must not support an operator-selection claim. The mode remains
+research-only; global coupling, cross-case/refinement acceptance, physical
+ambient closure, and production promotion remain open.
+
+### 2026-11-12 dimensioned ambient mass-source experiment
+
+Added a separate research mechanism for caller-supplied ambient volumetric
+mass-addition rates (`kg m^-3 s^-1`). The finite-volume solver integrates
+ambient mass, momentum, and total energy over each planar cell; its independent
+audit reconstructs those terms separately and replays the global balance.
+The legacy convex-state entrainment relaxation remains a distinct mechanism,
+and changing its relaxation fraction does not change the mass-source integral.
+
+The focused mixed-wave downstream regression passes (`1 passed`), including
+source-sign checks, independent global balance replay, and the relaxation
+fraction invariance check. Ruff and Python compilation pass for the affected
+files. This provides a conservative local source experiment only: its rate
+profile is still an explicit input without a validated physical law, and the
+global boundary map, multi-case/refinement acceptance, physical ambient
+closure, shock-cell production, Signature/FPA eligibility, and production
+gates remain open. The worktree remains part of the existing staged and
+unstaged candidate; no files were staged or committed for this change.
+
+### 2026-11-12 shared model-gallery layout and browser review
+
+The mission-timeline gallery's focused regression and the existing model
+gallery suite pass together (`11 passed`), and Ruff passes on the touched
+gallery, timeline export, and test modules. Static inspection of the generated
+overview showed crowded 3D tick labels beside the vertical color scale. The
+shared model renderer now places the color scale horizontally and limits the
+z-axis locator to three intervals while preserving the common physical bounds
+and aspect ratio. The regenerated overview is readable at the selected
+sample; its view is rendered in `/private/tmp/exhaust-plume-gallery-layout-final-20261112/test_interactive_model_visuali0/visualization-timeline/samples/0000/model_overview.png`.
+
+Playwright was attempted with the installed Chromium, Firefox, and WebKit
+engines. None could start a usable page in this macOS environment; Chromium
+exited with `SIGTRAP` after a denied Mach-port bootstrap, and the other engines
+also terminated during launch. Browser interaction therefore remains
+unverified. The source and export changes still have staged/worktree overlap
+and remain part of the wider candidate review. This closes a static-renderer
+readability issue only; it does not establish provider validation or change
+any fidelity or production claim.
+
+### 2026-11-12 transonic closure outlet-mode propagation
+
+The global transonic closure request could configure the downstream outlet
+pressure but could not select the already available characteristic-pressure
+research mode. Added the typed outlet mode to the request, report, validation,
+and coupled-downstream call. The characteristic mode now requires an explicit
+outlet pressure; the existing pressure-ghost mode remains the default. A
+focused regression verifies both fail-closed request validation and exact
+mode/pressure propagation into the downstream solver boundary and serialized
+closure-result lineage. The new
+regression, the existing default transonic closure gate, and the independent
+characteristic-outlet audit pass (`3 passed`); Ruff and scoped whitespace
+checks pass. This closes an orchestration/API gap only. The outlet remains
+research-only, and the all-subsonic global boundary map, physical outlet
+selection, full global closure, and production/FPA eligibility gates remain
+open.
+
+### 2026-11-12 outlet residual evidence-contract consistency
+
+The typed terminal-outlet diagnostic now verifies that its source and field
+lineage values are lowercase SHA-256 digests, that `all_outward_subsonic`
+agrees with every reported terminal normal Mach value, and that absolute and
+relative pressure residuals replay from the reported terminal pressures and
+explicit target. Added four focused dataclass regressions. The new contract
+tests and the solver-backed characteristic-outlet diagnostic pass together
+(`5 passed`); Ruff passes on the measurement and test modules.
+
+This prevents internally contradictory research measurements from passing as
+well-formed evidence. It does not alter the solver, outlet boundary, source
+ambient target, or any promotion flag. The characteristic outlet remains a
+cell-center diagnostic with its current control-section pressure target; the
+physical source-ambient outlet map, truncation/refinement acceptance, global
+coupling, and production claims remain open.
+
+### 2026-11-12 focused Visualization overlap replay
+
+Replayed the current worktree versions of `products/model_visualization.py`,
+`products/workflow_model_gallery.py`, `tests/src/products/test_model_visualization.py`,
+and `tests/src/products/test_model_gallery.py`. The focused suite passes
+(`30 passed`); Ruff and staged/worktree `git diff --check` pass. The current
+versions enforce both validated-evidence and validated-geometry prerequisites
+for production Visualization claims, keep the fast basic shock-cell model
+non-production, and add shared gallery bounds plus uncertainty and claims
+diagnostics. The staged snapshots remain intact and were not changed by this
+review. This confirms local contract and rendering behavior only; provider
+geometry validation and accepted physical fields remain open.
+
+### 2026-11-12 typed MOC-to-Euler thermodynamic state handoff
+
+Added `models/moc/euler_thermodynamics.py` as the explicit bridge from the
+unit-light MOC characteristic state to a typed calorically-perfect ideal-gas
+Euler primitive. Given the characteristic state, total pressure, total
+temperature, and gas constant, it derives static pressure and temperature,
+density, sound speed, velocity, total energy density, `p/rho**gamma`, and the
+conservative tuple `(rho, rho*u, rho*v, E)` with SI units. Constructor checks
+replay the declared thermodynamic relations so inconsistent derived state
+cannot be retained.
+
+The common-coordinate source-expansion diagnostic now calls this model-layer
+conversion rather than carrying a duplicate formula. The focused
+thermodynamic tests and existing four-resolution seam regression pass
+(`6 passed in 98.44 s`); Ruff and scoped `git diff --check` pass.
+
+This gives later full-Euler coupling a consistent conservative-state value
+object while keeping the MOC characteristic lane and Euler thermodynamic
+assumptions explicit. Both sides are still dimensionalized under the same
+declared model, so this does not constitute an independent Euler/entropy
+audit. It also does not define the source-expansion cross-section, couple the
+fan to the full shock/contact field, close the finite outlet, or change any
+promotion flag. Those physical gates remain open.
+
+### 2026-11-12 open-fan interior state sampler
+
+Added `sample_source_point_expansion_fan` as a typed point query over the
+interior of the retained centered Prandtl--Meyer fan. It uses the ray angle
+and constant `k_plus` invariant to recover Mach and flow angle, returns the
+fan's total-pressure lineage, and rejects the source, centerline, and points
+outside the open fan. The sampler is deliberately not an axis/contact
+condition or a global field closure.
+
+The first focused run exposed that the retained source states vary in `k_plus`
+by `2.1e-12 rad` because of numerical Prandtl--Meyer inversion. The sampler
+now keeps ray-angle convergence at `1e-12 rad` while using a separate
+`1e-10 rad` invariant-consistency tolerance. The sampler, fan-model, and
+expansion-fan tests pass (`17 passed`); Ruff and scoped whitespace checks
+pass.
+
+This closes a local state-query seam only. At this point in the work, the
+full fan-to-field conservative and entropy boundary map, endpoint geometry
+gap, independent Euler audit, global coupling, provider validation, and all
+production-promotion gates remain open. Continue the P0 candidate
+reconciliation alongside the P2 common-coordinate boundary-map and
+independently derived residual work.
+
+### 2026-11-12 audited fan-cross-section conservative inlet profile
+
+Added `build_global_transonic_expansion_euler_inlet` and its independent
+measurement in
+`moc_global_transonic_expansion_euler_inlet.py`. Given the exact transonic
+closure result, the builder intersects the retained source-fan triangles with
+an interior vertical plane, requires continuous coverage from the symmetry
+axis, samples the face centers, and dimensionalizes each strictly supersonic
+characteristic state into conservative Euler variables and an entropy proxy.
+The audit rechecks exact source lineage, mesh coverage, the simple-wave ray
+relation, primitive/conservative state, and entropy; it does not reuse the
+builder's sampled primitive values for the conservative replay.
+
+The focused integration regression passes (`1 passed, 339 deselected in
+9.64 s`) for one exact 9-sample physical closure and an 8-face profile.
+Deliberately altered Mach, conservative streamwise momentum, and source
+fingerprint are rejected, as is a plane on the fan boundary. Ruff passes.
+The result explicitly keeps global-coupling and production flags false.
+
+This closes a local, research-only inlet-profile audit. No downstream
+finite-volume request consumes this profile yet. The current Euler control
+section remains about `0.808 m` upstream of the fan source, so the next step
+is a separate fan-origin domain with an exact shared frame and typed profile
+handoff. The simultaneous source/shock/contact/centerline/outlet solve,
+independent global residual replay, physical shock-cell fitting, external
+validation, and product release remain open.
+
+### 2026-11-12 release-validation contract reconciliation
+
+Reviewed the staged and worktree snapshots for the lane release manifest,
+manifest builder, product-lane status record, and focused regression. The
+current builder records standardized Visualization conformance for the exact
+five lanes while keeping external comparison pending, preserves `not-recorded`
+when an absent lane has no external evidence declaration, and leaves every
+Visualization production-claim flag false. The four focused tests pass;
+Ruff passes; and rebuilding the manifest to `/tmp` produces a byte-identical
+artifact. The report correctly remains `release_ready=false` with eight
+blockers, including the dirty/stale candidate and missing external evidence.
+
+The four reviewed files are now staged together as one P0 contract group. No
+commit was created, unrelated snapshots remain untouched, and global flow
+closure, validation-data intake, provider comparisons, and all product release
+gates remain open.
+
+### 2026-11-12 selected-state global response replay
+
+Reran the exact solver-owned combined state/geometry probe with its diagnostic
+channel output enabled:
+
+```text
+EXHAUST_PLUME_P3_43II_DIAGNOSTICS=1 PYTHONPATH=src python3 -m pytest --assert=plain -q -s tests/src/models/moc/test_reflected_domain.py::test_global_mixed_regime_simultaneous_response_is_consumed_by_one_physical_resolve
+1 passed in 295.12s; peak RSS approximately 254.5 MB
+```
+
+This regression passes because it verifies measurement, lineage, and
+independent replay while retaining the candidate as research-only. The
+physical exchange does not converge; its complete residual recheck is
+available, independently audited, and still open for component-wise
+admission. The state-only change is `+0.0426971` in downstream conservative
+mass/Euler and `+0.0353916` in energy. The combined change is `+0.0427396`
+and `+0.0354194`, respectively. The measured geometry contribution is about
+`4.3e-5` in mass/Euler and `2.8e-5` in energy. The downstream packet's
+conservative state therefore dominates the measured mismatch; tuning the
+response coefficient or reducing the continuation step does not supply the
+missing global coupling equation.
+
+The next physical implementation must consume the all-subsonic conservative
+state and entropy in a solver-owned coupled source/shock/Euler solve, with
+explicit contact, centerline, and outlet conditions. It must pass independent
+component-wise replay and case/resolution refinement before any canonical or
+production claim. This diagnostic changes no solver equation or promotion
+flag; global closure, shock-cell production fitting, provider validation, and
+release remain open.
+
+### 2026-11-12 standardized source-point expansion-fan visualization
+
+Added `standardize_moc_expansion_fan_visualization` as a typed adapter into the
+existing planar-MOC visualization bundle and gallery. The view preserves the
+fan's triangular cells, explicitly labels each expansion sector, and exposes
+cell-centroid Mach, flow angle, static and total pressure, density,
+temperature, and both velocity components. Centerline channels and the
+illustrative section envelope are sampled from retained fan geometry; direct
+ray intersections and characteristic-compatibility points remain distinct
+paths. Absolute thermodynamic quantities require caller-supplied total
+temperature and gas constant, then use the shared calorically-perfect-gas
+dimensionalization.
+
+The focused fan visualization test passes (`2 passed`), including static
+gallery rendering and bundle-digest lineage. Existing model visualization and
+gallery suites pass (`20 passed` and `10 passed`); Ruff passes on the touched
+modules. Static review found and corrected a clipped field title; the
+regenerated pressure map displays the fan cells and two bounding rays. The
+output remains a research-only open fan with false global and production
+flags. It does not supply the missing shock/contact closure or close the
+five-lane/FPA view audit.
+
+### 2026-11-12 shared MOC-to-Euler thermodynamic handoff in the upstream strip
+
+The upstream global mixed-regime interface-strip solver had a second local
+copy of the characteristic-to-conservative conversion. It now calls the
+shared `dimensionalize_characteristic_state` model bridge, so the fan seam and
+the conservative/entropy strip use the same declared ideal-gas equations and
+input validation. A focused regression compares the strip handoff with the
+shared typed conversion. The thermodynamics tests plus the exact-trace,
+independent strip-replay regression pass (`7 passed`); Ruff and scoped
+whitespace checks pass.
+
+This consistency change does not make the characteristic reconstruction an
+independent Euler state. The interface-strip equation already has its own
+local conservative/entropy solve and independent replay; that result remains
+research-only and does not update the global source/shock field. The next P2
+implementation must consume its state response in a fresh global update that
+re-solves source/shock, contact, centerline, and outlet conditions together.
+Global coupling, full-vector cross-case/refinement acceptance, physical
+shock-cell promotion, provider validation, and release remain open.
+
+### 2026-11-12 regime-aware inlet selection and moving-step residual
+
+When the caller leaves the downstream Euler inlet mode unspecified, the
+consumer now selects the boundary condition from the Mach regime of the full
+trace: a uniformly subsonic trace uses the subsonic-characteristic condition,
+and a uniformly supersonic trace uses full-state Rusanov. Empty, invalid,
+sonic, and mixed-regime traces fail closed. Explicit caller overrides remain
+available.
+
+The existing moving state-coupled step consumes its target, re-solves shock
+geometry, and refreshes the downstream trace. This is a sequential research
+step, not a simultaneous global fixed point. The focused inlet-selection,
+boundary-sensitivity, characteristic-audit, state-equation, and moving-step
+regressions pass (`11 passed`); Ruff and whitespace checks pass. With the
+characteristic inlet, the complete 17-channel global residual remains open:
+the normalized downstream-shape channel is about `1.089`, and
+`downstream_centerline_normal_velocity` worsens by about `1.13e-11`.
+
+This corrects the inlet characteristic count and makes the current residual
+state explicit. It does not close global coupling, canonical free-boundary
+physics, shock-cell production fitting, or any production flag. Next implement
+the simultaneous source/shock/Euler/contact/centerline/outlet operator and
+require independent component-wise admission and refinement. Do not add a
+wrapper around the sequential step or loosen residual thresholds.
+
+### 2026-11-12 deterministic Signature angular-cell export
+
+The static Signature timeline gallery's per-bin angular-cell CSV now sets its
+line terminator explicitly to LF, matching the deterministic export policy in
+the surrounding Signature gallery files. The invalid/unsampled-bin regression
+asserts the byte-level line-ending contract as well as sampled, valid, and
+invalid direction membership and uncertainty values.
+
+The focused regression passes with the headless Matplotlib backend, and the
+full Signature timeline module passes (`11 passed`). Ruff and scoped
+whitespace checks pass. The first run using the macOS GUI backend aborted
+inside Matplotlib before reaching assertions; setting `MPLBACKEND=Agg` allowed
+the same rendering assertions to complete. This closes only deterministic
+local output behavior. Browser-driven controls, physical/provider Signature
+validation, and all release gates remain open.
+
+### 2026-11-12 Signature timeline overlap reconciliation
+
+Compared the staged and worktree versions of
+`src/exhaust_plume/products/workflow_signature.py` and
+`tests/src/products/test_signature_timeline.py`. The selected final versions
+preserve the staged deterministic renderer metadata and line endings, along
+with the worktree's invalid-bin hatching, per-bin membership/uncertainty CSV,
+and isolated-sample error bars. The full focused module passes (`11 passed`)
+under `MPLBACKEND=Agg`; Ruff and staged whitespace checks pass. The two-file
+group is staged and its index and worktree copies match. Other candidate
+overlaps, external Signature validation, and release gates remain open.
+
+### 2026-11-12 FPA ray-admission and gallery-label reconciliation
+
+Reviewed the staged FPA ray adapter and worktree visualization/gallery changes.
+The adapter binds the exact `SpectralRayTransferRequest` digest, result frame,
+ray/wavelength matrix shape, and applicability before composing detector
+pixels. The gallery now labels the rendered layer with its declared quantity
+and unit, and its regressions cover same-shape/different-wavelength requests,
+malformed result axes, outside-applicability rejection, and the displayed
+electron unit. The FPA gallery and operator suites pass together (`18 passed`)
+under `MPLBACKEND=Agg`; Ruff and whitespace checks pass. The renderer and its
+gallery tests are staged as a two-file group with matching index/worktree
+copies. This is deterministic operator and display evidence only; no FPA
+observation corpus or measured-image claim is available.
+
+### 2026-11-12 mission-time state, exposure, and Visualization timeline
+
+Reconciled and staged the mission-time product group: the bridge contract,
+public product exports, timeline evaluator, exact-sample Visualization gallery,
+and mission-time regressions. Same-schema numeric operating controls
+(including engine and chemistry values) interpolate between declared samples
+and enter the source-state fingerprint. Discrete operating-point, model
+context, and ambient declarations remain held at the lower sample; physical
+resolver callbacks remain caller-owned. FPA samples retain the exact spectral
+ray request and derive their wavelength axis from it. Sampled exposure
+integrates instantaneous detector rates with composite trapezoid integration
+and preserves source lineage. The Visualization timeline renders exact
+resolved samples without inventing values between samples.
+
+The complete mission-time module passes (`27 passed` under `MPLBACKEND=Agg`,
+27.63 seconds). Ruff and scoped whitespace checks pass. The five-file group is
+staged, and its index and worktree copies match. This closes local composition
+and regression behavior only: resolver-owned physical closure, browser-driven
+gallery interaction, external observations, provider comparisons, and release
+gates remain open. The working roadmap records this group under packages 1
+and 4; the suite remains on its active global-flow and candidate-reconciliation
+gates.
+
+### 2026-11-12 FPA source eligibility audit
+
+Inspected the public Signature and ray-transfer payloads, the fast basic
+solver's Signature adapter, and the FPA source adapter/operator. Signature
+returns spectral radiant intensity per observer direction
+(`W sr⁻¹ m⁻¹`); ray transfer and FPA consume spectral radiance per ray
+(`W m⁻² sr⁻¹ m⁻¹`). The basic shock-cell lane can enter the caller-profiled
+gray Signature bridge, but that path produces integrated intensity and its
+claim ceiling excludes detector/FPA prediction. The current ray-to-FPA path
+requires an exact spectral-ray request/result and does not derive source
+radiance from Signature intensity.
+
+Recorded the resulting suitability decision in the roadmap: the basic solver
+is directly suitable for exploratory Visualization and bounded gray Signature
+work, and it is not directly eligible as an FPA source. FPA's deterministic
+operator remains available for independently supplied source-bound ray
+radiance. The missing basic-model path is a validated source-to-ray radiance
+contract carrying geometry, per-ray spectral values, time/state, masks,
+uncertainty, applicability, and lineage. Where a matched Signature intensity
+is available, the radiance field also needs a projected-area integration
+cross-check. The existing FPA adapter continues to consume exact ray-transfer
+results; the identified gap is upstream source eligibility and
+basic-model-to-ray radiance, not detector integration. This is a contract
+audit and planning update; it adds no source eligibility or production claim.
+External camera/detector observations remain unavailable.
+
+### 2026-11-12 projected-area radiance-to-intensity consistency operator
+
+Added `integrate_surface_radiance_to_intensity` to the sensor validation
+operators and exported it from `exhaust_plume.validation`. For one explicitly
+sampled observer direction, it integrates each visible surface element as
+`L_lambda * area * max(normal dot direction, 0)`, producing spectral radiant
+intensity in `W sr^-1 m^-1`. The result binds wavelength, observer direction,
+source-state fingerprint, frame, and time. A supplied element-level validity
+mask fails closed by wavelength; optional independent standard uncertainties
+are propagated in quadrature. Back-facing and explicitly occluded elements
+have zero projected area.
+
+The sensor-operator module passes (`11 passed`), Ruff passes, and scoped
+whitespace checks pass. The new synthetic cases verify projected-area
+integration, visibility, uncertainty, per-wavelength invalidation, and public
+package import. This operator checks a supplied source-resolved radiance map
+against Signature intensity; it does not create that radiance map or make the
+basic solver FPA-eligible. The basic-model-to-ray source path, provider
+validation, measured FPA observations, and promotion gates remain open. The
+validation package initializer already has separate staged and worktree
+snapshots, so this export is present in the working version and remains part
+of the P0 reconciliation review.
+
+### 2026-11-12 fan-origin downstream Euler consumption
+
+The audited source-expansion-fan cross-section can now build a separate typed
+finite-volume request whose inlet and mesh origin use the exact fan plane.
+The coupled solver independently replays the retained inlet-profile audit and
+consumes its conservative face states. The focused end-to-end integration case
+uses eight fan faces and six axial cells, converges as a local physical
+closure, and passes the independent coupled-field audit, including exact
+source lineage and inlet-face verification. Its production claim remains
+false; this is one-way downstream consumption and does not close upstream
+source/shock/contact/centerline/outlet coupling or admit the 17-channel global
+residual. The next physical slice is the simultaneous solver-owned global
+update with independent full-vector replay and case/resolution refinement.
+Validation archives, provider comparisons, production shock-cell fitting, and
+all release gates remain open.
+
+### 2026-11-12 actual-ambient fan-to-Euler mesh response
+
+Extended the same integration regression with fresh profile generation and
+independent downstream-field audits at `(Nx, Ny)=(6,8),(12,8),(12,16)`, fixed
+`0.02 m` length, and the retained source ambient `212165.997 Pa`. All three
+fan-origin fields converge locally and consume the exact conservative inlet
+states on their source-bound plane. The maximum free-boundary pressure
+residual decreases from `21.0515` to `12.4771` to `9.0347 kPa`; the maximum
+normal-velocity residual fraction decreases from `0.04847` to `0.03144` to
+`0.02239`. The focused regression also requires replayed global flux balance,
+net conservation, entropy transport/production, and centerline symmetry at
+each resolution. It passed before the longer-domain case was added
+(`1 passed in 33.08 s`); the current extended regression passes in `68.84 s`.
+This is a small one-source mesh-response trend under research tolerances. The remaining
+pressure and tangency residuals, absence of an accepted outlet/asymptotic
+condition, and lack of upstream source/shock feedback keep global closure
+unresolved. All local results retain false physical/canonical and production
+claims. The earlier terminal patch and legacy control-section domain still do
+not reach the fan; only the explicit fan-origin request uses this plane.
+
+### 2026-11-12 fan-origin domain extension and boundary-law probe
+
+Probed the actual-ambient source fan with unchanged CFL, mesh residual
+tolerance, pseudo-time cap, and shape-iteration cap. At `L=0.05 m`,
+`Nx=15`, `Ny=16`, the pressure-slope update fails after 20,551 pseudo
+iterations (`9.8445e-4` maximum Euler residual, `158.858 kPa` contact-pressure
+residual, and `48.97%` normal-velocity fraction; Mach `1.458–2.404`). On the
+same mesh, the kinematic-streamline update passes its independent local audit
+after 3,868 pseudo iterations (`2.1208e-4`, `9.089 kPa`, `2.149%`), but the
+entire field remains supersonic (Mach `1.456–1.502`) with no captured shock.
+At `L=0.10 m`, `Nx=30`, `Ny=16`, and the same `3.333 mm` axial spacing, the
+kinematic update fails after 20,704 iterations: Euler residual `6.6343e-4`
+against `5e-4`, contact-pressure residual `74.053 kPa`, normal-velocity
+fraction `19.43%`, and Mach `1.449–1.648` throughout. A separate 20 cm
+pressure-slope case fails positivity (maximum Mach `1466.16`). No CFL or
+iteration-limit changes were used. These trials show that the passing 2 cm
+local ladder does not yield a converged shock-containing plume field. Keep
+all canonical, production, and shock-cell promotion flags false. The required
+next solver step is a coupled shock/contact/outlet response that converges
+over the longer domain, followed by full-vector and grid/length replay.
+
+### 2026-11-12 full-vector coupled-response checkpoint
+
+The focused mixed-regime response-contract, upstream-reconciliation,
+simultaneous-update, and signed-direction modules pass (`31 passed`). Three
+solver-backed joint-frontier and cross-case refinement checks pass (`3
+passed`). These checks validate research operators and independent replay;
+their production and global-coupling flags remain closed.
+
+Ran bounded joint state/frontier feedback on the local
+`_global_physical_closure_for_mixed_regime()` test fixture, using the existing
+`7 x 8 x 4` downstream mesh and unchanged `400` pseudo-iteration and `12`
+shape-iteration caps. The first frontier exchange reduced the local frontier
+norm from `0.35909884` to `0.33818474`; the complete 35-channel aggregate norm
+increased from `1.67494073` to `1.72454862`. Normalized downstream conservative
+mass increased `0.43747643 -> 0.49416882`, energy
+`0.25144571 -> 0.30002542`, transverse momentum
+`0.28052794 -> 0.31136294`, and overlap pressure
+`0.23210431 -> 0.26246529`. The next exchange found no strict component
+descent and stopped. The local frontier improvement therefore cannot stand in
+for globally admitted state progress.
+
+The separate full-residual-vector path with explicit research norm descent
+completed three independently audited updates. Complete-vector norms were
+`1.67492503`, `1.67490968`, and `1.67489432`; every normalized channel remained
+at or below `1`, while the largest channel stayed at `0.85643864`. The result
+kept `global_coupling_verified=false` and production claims closed. An
+eight-point measured shock-geometry response reduced a fresh complete-vector
+norm from `1.67494040` to `1.67465709`, lowering the maximum from `0.85643864`
+to `0.85633547`; eight channels increased slightly, so this remains explicit
+research norm descent. A two-step geometry continuation retained zero steps
+and returned line-search failure.
+
+All these figures are from the local mixed-regime test fixture, not the
+actual-ambient fan or provider validation. The next solver change must measure
+and couple source-expansion, contact-boundary, finite-outlet, shock-geometry,
+and downstream-state response, then admit and independently replay the full
+vector across fresh closures, cases, and resolutions. Keep solver tolerances
+and promotion flags unchanged.
+
+### 2026-11-12 source-ambient free-boundary outlet ladder and coverage limit
+
+Ran the distinct solver-owned ambient-pressure free-boundary inlet mode at the
+retained source ambient (`212165.99747295343 Pa`) with `Ny=4`, fixed axial
+spacing `dx=0.0125 m`, and unchanged pseudo-time and shape-iteration caps.
+Local fields converged at `L=0.10 m, Nx=8` (67 iterations; maximum Euler
+residual `4.968286e-4`), `L=0.20 m, Nx=16` (194 iterations;
+`2.35396e-4`), and `L=0.40 m, Nx=32` (1344 iterations;
+`7.85112e-5`). Their terminal normal Mach ranges were approximately
+`1.517–1.529`, `1.512–1.542`, and `1.491–1.549`; every sampled terminal plane
+remains supersonic. At 20 cm, terminal cell-center pressure relative to ambient
+ranged from `-8.515%` to `-3.259%`; at 40 cm it ranged from `-9.595%` to
+`+0.179%`. Maximum flow angles grew from `0.030326 rad` at 10 cm to
+`0.042242 rad` at 20 cm and `0.054457 rad` at 40 cm. These are local-field
+convergence results, not an asymptotic-outlet or globally coupled closure.
+
+The same-spacing `L=0.80 m, Nx=64` request failed before pseudo-time iteration:
+the first coupled center `(5.914484 m, 0.446333 m)` is outside the retained
+source physical-field coverage. The solver returned the typed
+`coupled-euler-inlet-physical-field-continuation-failure`; it did not invent an
+inlet state or fall back to another fidelity. Inspection of
+`MocPhysicalFieldContinuationProfileRequest` and its builder confirms that
+this API samples and independently audits exact sections of an existing
+converged field. It offers neither out-of-domain extension nor extrapolation.
+Therefore increasing the downstream mesh length alone cannot test 80 cm with
+this field.
+
+A separate `CHARACTERISTIC_PRESSURE_RESEARCH` trial stopped before
+pseudo-time iteration because its scalar transonic compatibility check could
+not find the required state on the retained shock frontier (9 samples, 0
+matches; nearest Mach residual `1.4321`, static-pressure residual fraction
+`0.8897`). Keep this as a distinct typed boundary-mode failure; it does not
+replace or invalidate the ambient-pressure free-boundary measurements above.
+
+**Next bounded P2 packet:** trace the exact source-field spatial extent and
+state sampler. Extend the source-owned field only with a physically derived,
+solver-owned continuation that carries conservative state, entropy, source
+fingerprint, and independent full-coverage audits. Then repeat the ambient
+10/20/40/80 cm ladder at the same spacing and iteration caps, reporting
+terminal Mach, pressure, tangency, integrated flux, entropy, and full-vector
+residuals. If an exact physical extension is unavailable, preserve the typed
+coverage stop and return to the coupled source-expansion/contact/outlet
+formulation. Do not extrapolate or synthesize a transition state. No global,
+shock-cell, Signature-radiation, or FPA-source claim is admitted by this local
+ladder.
+
+### 2026-11-12 same-fidelity Euler restart extends the local domain
+
+Source inspection clarified the 80 cm coverage failure: the exact MOC
+physical-field sampler supplies the Euler iterate's initial values, while the
+physical-field continuation profile separately supplies the exact inlet
+boundary. The MOC sampler is not the downstream PDE boundary. Added
+`MocCoupledEulerContinuationInitialStateSeed` and a request field for a
+lineage-checked restart from a locally converged coupled-Euler result.
+
+The seed builder reruns the independent local field audit and requires its
+Euler, free-boundary, centerline, entropy, ambient-target, exact inlet-field,
+and shock-front gates. Its fingerprint binds source closure, ambient and gas
+state, exact inlet and shock-front handoffs, boundary laws, source geometry,
+cell centers, and
+conservative states. At consumption it rejects source, inlet, thermodynamic,
+boundary-law, transverse-grid, or axial-spacing changes. It preserves the
+MOC inlet profile as the physical boundary. Across the shared mesh it
+reconstructs conservative initial values in normalized transverse coordinates;
+in added cells it holds the old terminal column only as an initial iterate.
+It seeds boundary geometry with the prior shape and terminal slope. The target
+Euler solver then evaluates and solves its own complete mesh residual. The
+result records restart-seed consumption separately and does not set
+`initial_state_field_bound` from the restart.
+
+The actual-ambient same-source trial used the 40 cm `Nx=32`, `Ny=4` field as
+the source. Its local baseline converged in 1344 pseudo iterations with
+maximum Euler residual `7.8511210e-5`. The 80 cm `Nx=64`, `Ny=4` restart
+converged locally after 4 shape iterations and 1224 pseudo iterations;
+maximum Euler residual was `3.7617511e-5`, and maximum shape residual was
+`5.28911e-4 m`. Independent Euler/free-boundary/entropy replay passed.
+Terminal normal Mach remained `1.47856–1.53231`; the four terminal cell
+pressures were `217987.8`, `215320.4`, `212542.3`, and `192337.9 Pa` against
+ambient `212166.0 Pa`. The local result is still globally uncoupled, has no
+accepted downstream-boundary closure, and keeps chain/production claims
+blocked.
+
+Added a focused integration test covering the 40-to-80 cm continuation and
+rejecting a changed-spacing request before pseudo-time iteration. The focused
+module passes (`2 passed`); Ruff passes for the new seed, solver integration,
+public MOC exports, wrapper, and test. That initial direct extension removed
+the source-sampler coverage stop; it did not admit the global field,
+shock-cell fitting, Signature radiation, or FPA source eligibility. The next
+checkpoint below completes the staged cross-closure restart ladder.
+
+### 2026-11-12 two-closure staged restart ladder
+
+Extended restart provenance to support chaining from an audited result that
+consumed a prior restart seed. The child seed carries the parent's
+fingerprint. Before building it, the seed builder independently audits the
+new source field, checks that the exact request retained the typed parent,
+revalidates the parent's source closure, ambient/gas state, inlet profile and
+states, shock-front condition, boundary laws, transverse mesh, and unchanged
+axial spacing. The MOC physical-field inlet remains the boundary condition;
+restart values initialize only the coupled Euler iterate.
+
+Both retained actual-ambient source closures (`sample_count=7` and `9`,
+ambient `212165.997 Pa`) passed fixed-spacing `40→60→80 cm` ladders with
+`Ny=4`, `dx=12.5 mm`, and `Nx=32/48/64`. Each field passed the independent
+local Euler/free-boundary/entropy audit. The solver retained its existing
+iteration limits and tolerances.
+
+| Source samples | Length | Pseudo iterations | Max Euler residual | Max shape residual | Terminal normal Mach | Terminal cell pressures (Pa) |
+| ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| 7 | 40 cm | 1341 | `7.93135e-5` | `0.5965 mm` | `1.4913–1.5510` | `212296.8, 208500.3, 205803.4, 191820.1` |
+| 7 | 60 cm | 781 | `4.81142e-5` | `0.5131 mm` | `1.4800–1.5433` | `216733.9, 212928.6, 209728.7, 191644.6` |
+| 7 | 80 cm | 309 | `5.97511e-5` | `0.4502 mm` | `1.4787–1.5314` | `217932.6, 215226.9, 212495.7, 192724.5` |
+| 9 | 40 cm | 1344 | `7.85112e-5` | `0.5972 mm` | `1.4906–1.5508` | `212544.8, 208720.8, 205947.2, 191809.3` |
+| 9 | 60 cm | 783 | `4.79380e-5` | `0.5125 mm` | `1.4796–1.5429` | `216898.9, 213090.1, 209853.8, 191700.7` |
+| 9 | 80 cm | 308 | `5.98646e-5` | `0.4489 mm` | `1.4785–1.5308` | `218011.4, 215324.4, 212590.9, 192844.1` |
+
+The restart integration module passes (`4 passed`), covering direct extension,
+fail-closed changed-spacing and unconverged-source cases, and chained lineage
+for both closures. Ruff passes for the seed module and focused test. These are
+local convergence results only: all six terminal planes remain supersonic,
+with a nonuniform terminal pressure profile. `global_coupling_verified` and
+`downstream_boundary_closure_verified` remain false; shock-cell fitting,
+physical Signature validation, and FPA source eligibility remain open. The
+next P2 packet is the solver-owned global source/shock/contact/centerline/
+outlet coupling with independent full-vector replay; no production or
+promotion claims are admitted by this ladder.
+
+### 2026-11-12 extended source-9 domain and local free-boundary stop
+
+Extended the actual-ambient 9-sample source closure beyond 80 cm using the
+same `Ny=4`, `dx=12.5 mm` mesh and the existing pseudo-time and shape-iteration
+limits. Each converged field independently passed the same local Euler,
+free-boundary, centerline, and entropy audit through the restart-seed builder.
+
+| Length | Axial cells | Field status | Pseudo iterations | Maximum Euler residual | Maximum shape residual | Minimum cell Mach | Subsonic cells |
+| ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 0.40 m | 32 | Local convergence | 1344 | `7.85112e-5` | `0.5972 mm` | `1.49064` | 0 |
+| 0.80 m | 64 | Local convergence | 1224 | `3.76175e-5` | `0.5289 mm` | `1.47769` | 0 |
+| 1.20 m | 96 | Local convergence | 794 | `3.65672e-5` | `0.4453 mm` | `1.47499` | 0 |
+| 1.60 m | 128 | Local convergence | 783 | `3.67807e-5` | `0.4255 mm` | `1.46685` | 0 |
+| 2.00 m | 160 | Local convergence | 801 | `9.95527e-5` | `0.4088 mm` | `1.44351` | 0 |
+| 3.00 m | 240 | `FREE_BOUNDARY_FAILURE` | 2949 | `7.74132e-5` | `0.7372 mm` | `1.44072` | 0 |
+
+The 0.40–2.00 m results remain wholly supersonic; the recorded minimum cell
+Mach decreases from `1.49064` to `1.44351`. The 3.00 m request reaches the
+existing 12 shape-iteration limit and fails free-boundary acceptance even
+though the maximum Euler residual is below its local threshold. Its result is
+not locally converged and is not admitted as a new restart seed. The 4.00 m
+case was not attempted after that typed stop. Every wrapper result keeps
+`global_coupling_verified=false` and
+`downstream_boundary_closure_verified=false`.
+
+This experiment does not prove the physical plume terminates at 3 m or that
+the entire flow is shock-free: it shows that this boundary-only local solve
+does not produce an accepted shock-side state through 2 m and cannot meet its
+free-boundary gate at 3 m under the existing limits. Do not extrapolate the
+2 m state or interpret the 3 m numerical failure as physical termination.
+The next implementation must couple the source/shock field to conservative
+downstream Euler state, contact, centerline, and outlet residuals, then
+independently replay the full vector. Keep shock-cell fitting and production
+claims blocked until that solve and its refinement evidence pass.
+
+### 2026-11-13 explicit caller-owned mission-state stepping
+
+Added `MissionStateStepper` and `MissionEvolutionCursor` to the mission-time
+product composition. A caller supplies a versioned transition function that
+returns the complete next `MissionState`; the stepper requires the exact
+requested time increment and stable source-pose frame, rejects backward or
+invalid advances, and records the stepper identity, step index, duration,
+parent-state SHA-256, and evolution identity in the state snapshot. `evolve`
+turns a sequence of explicit durations into a `MissionTimeline`, so the
+existing Visualization, Signature, and FPA evaluators consume the same
+evolved state schedule. Interpolated samples retain fingerprints for both
+bracketing states.
+
+Mission context mappings now detach nested caller data and freeze nested
+mappings and sequences. Product snapshots thaw them into JSON-compatible
+values; the state transition receives the immutable state. Vehicle trajectory,
+propellant burn, atmosphere, chemistry, and flow remain caller-owned physics;
+the stepper is an orchestration contract and does not claim to solve them.
+
+The focused regressions check multi-step lineage, unchanged historical
+cursors, wrong-time and cross-frame rejection, nested-state immutability, and
+one interpolated state carried through Visualization, Signature, and FPA with
+matching state content. The complete mission-time module passes (`30 passed`),
+and Ruff passes for the touched implementation, exports, and tests. This
+closes the explicit mission-state advancement software seam only; physical
+trajectory/propulsion evolution and provider-bound product validation remain
+open.
+
+### 2026-11-13 inlet helper shadowing and characteristic compatibility gate
+
+The candidate's source-expansion-fan inlet branch assigned a local
+`_inlet_states` name, shadowing the module helper used later by the default
+inlet mode. This produced an `UnboundLocalError` on the ordinary
+control-section route. The worktree fix discards the unused tuple element
+without changing the solver's boundary equations.
+
+With that runtime defect removed, the mixed-regime fixed-front integration
+regression reaches the actual inlet compatibility check. On its 8×4 research
+case, the outgoing acoustic invariant is `-2834.26247467 m/s`; the admissible
+interval ends at `-2835.03087584 m/s`, leaving a `0.768401173788 m/s` no-root
+gap. The downstream solver returns the typed inlet-characteristic failure,
+and the upstream conservative reconciliation correctly stops because the
+consumer has no verified target frame. The regression now asserts this exact
+fail-closed result rather than claiming the fixed-front equation was invoked.
+
+A same-cap resolution probe on the same fixture found no accepted alternative:
+8×4 retains the invariant gap; 12×4 fails the Euler residual gate; 8×8 and
+16×8 fail positivity. No tolerance, iteration cap, or boundary law was
+changed. The focused upstream contract/regression suite passes (`9 passed`),
+and the explicit fan-profile handoff/refinement regression passes (`1 passed`
+in 50.37 s). Ruff and staged/unstaged whitespace checks pass. These are local
+research-fixture results, not physical validation or global closure. The next
+physics work remains a simultaneous source/shock/inlet/contact/centerline/
+outlet solve with independent full-vector replay. The candidate source and
+test changes remain in the worktree for staged/worktree reconciliation.
+
+### 2026-11-13 restart-seed outlet binding and incremental finite-domain evidence
+
+The restart-seed contract previously fingerprinted the outlet boundary law but
+did not retain or compare `outlet_static_pressure_Pa`. A seed from a solve
+without an outlet pressure could therefore be supplied to a target request
+with a different outlet pressure. The seed now retains that pressure in its
+fingerprint and report, validates exact equality against the target request,
+and rejects a changed target before pseudo-time iteration. The focused
+regression covers this mismatch and preserves the existing same-target
+restart behavior.
+
+For the nine-sample actual-ambient source closure, a same-fidelity restart
+sequence at `Ny=4`, `dx=12.5 mm`, 400 pseudo-iterations per shape step, and 12
+shape iterations was replayed from 0.40 m through 4.00 m. The 0.40 m seed was
+extended through 0.80, 1.20, 1.60, and 2.00 m, then in 0.20 m increments to
+4.00 m. Each returned field passed the independent local Euler/free-boundary
+audit. The incremental path passes the 3.00 m gate that the direct 2.00 to
+3.00 m extension had failed. It remains a local downstream field: every cell
+is supersonic, `global_coupling_verified=false`, and
+`downstream_boundary_closure_verified=false`.
+
+| Length | Axial cells | Maximum Euler residual | Maximum shape residual | Minimum Mach | Outer terminal cell-center pressure |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 2.00 m | 160 | `9.95527e-5` | `0.4088 mm` | `1.44351` | `225219.3 Pa` |
+| 2.20 m | 176 | `9.56442e-5` | `0.3837 mm` | `1.43557` | `230798.2 Pa` |
+| 2.40 m | 192 | `1.26744e-4` | `0.4664 mm` | `1.43077` | `232953.0 Pa` |
+| 2.60 m | 208 | `1.09124e-4` | `0.4907 mm` | `1.43621` | `231893.7 Pa` |
+| 2.80 m | 224 | `4.95420e-4` | `0.4291 mm` | `1.43646` | `233179.1 Pa` |
+| 3.00 m | 240 | `1.23141e-4` | `0.4717 mm` | `1.44482` | `230893.0 Pa` |
+| 3.20 m | 256 | `3.48984e-4` | `0.3881 mm` | `1.44506` | `231359.9 Pa` |
+| 3.40 m | 272 | `3.10887e-4` | `0.4214 mm` | `1.44494` | `232839.7 Pa` |
+| 3.60 m | 288 | `1.12156e-4` | `0.4682 mm` | `1.44646` | `231914.0 Pa` |
+| 3.80 m | 304 | `2.71493e-4` | `0.3952 mm` | `1.44646` | `231914.0 Pa` |
+| 4.00 m | 320 | `2.67380e-4` | `0.4221 mm` | `1.44656` | `232989.0 Pa` |
+
+The 3.60 m and 3.80 m runs returned identical terminal pressure and normal-
+Mach arrays and identical maximum Euler residual at printed precision, despite
+the larger target mesh. The local audits passed, but this repeated terminal
+state is not evidence of asymptotic convergence; verify the appended seed
+columns and iteration history before using it as such.
+
+This ladder did not set `outlet_static_pressure_Pa`. The 4.00 m outer terminal
+cell center is `20.823 kPa` (about `9.81%`) above the retained ambient
+`212165.997 Pa`; the other three terminal cell centers are near ambient. This
+is a manual cell-center comparison, not an outlet-face residual or outlet
+closure. The outlet diagnostic accordingly retains no pressure-target
+residual for this run.
+
+A second sequence imposed the exact retained ambient as the finite-outlet
+pressure target and used seeded 0.05 m increments from 0.20 to 0.40 m. Each
+step passed the independent local audit, global flux-balance replay, and net
+conservation check. The 0.40 m terminal cell-center relative pressure
+residuals were `(0.00453, -0.00432, -0.00830, -0.04573)`; all cell Mach values
+remain greater than one. A direct 0.20 to 0.40 m restart failed the
+free-boundary pressure/tangency gate after 12 shape iterations, while the
+smaller increments passed. Global coupling, downstream-boundary closure,
+shock-cell promotion, and production claims remain false.
+
+The full restart-seed module passes (`5 passed` in 59.40 s), including the
+changed-outlet rejection and explicit ambient-outlet ladder; Ruff passes.
+These results justify retaining outlet pressure in restart lineage and using
+bounded continuation increments for local numerical exploration. They do not
+close the simultaneous source/shock/contact/centerline/outlet equations or
+qualify a physical plume field.
+
+### 2026-11-13 current-worktree replay of the long-domain restart seed
+
+Replayed the nine-sample actual-ambient case using the current worktree
+implementation and fixture, with no explicit `outlet_static_pressure_Pa`.
+The chain ran from 0.40 m through 3.80 m in 0.20 m steps at `Ny=4`,
+`dx=12.5 mm`, reference total temperature `1500 K`, 400 maximum
+pseudo-iterations, and 12 maximum shape iterations. Every returned solver
+field reported `converged=true`. The 3.60 m solve used one pseudo-iteration
+and one shape iteration; 3.80 m used 755 pseudo-iterations and four shape
+iterations.
+
+This current-worktree replay does **not** reproduce the earlier report that
+the 3.60 m and 3.80 m terminal states were identical. Recomputing static
+pressure from the retained terminal conservative states with `gamma=1.4`
+gives:
+
+| Length | Maximum conservative Euler residual | Maximum shape residual | Terminal cell-center pressures, bottom to outer (Pa) |
+| ---: | ---: | ---: | --- |
+| 3.60 m | `2.38410e-4` | `0.4180 mm` | `214377.05, 214450.73, 214737.68, 232947.26` |
+| 3.80 m | `9.20694e-5` | `0.4504 mm` | `213876.12, 213887.47, 214151.08, 231739.50` |
+
+The outer terminal pressure changes by `1207.76 Pa` (`0.569%` of ambient)
+between these runs. The first three terminal cells also change. These are
+cell-center diagnostics only: no outlet pressure target was supplied, and
+there is no outlet-face residual or downstream-closure claim.
+
+The seed's initial-state mapping was inspected for the 3.60-to-3.80 m
+extension. All 16 added target columns sample the prior terminal transverse
+profile, with conservative state interpolated by normalized transverse
+coordinate after the free-boundary geometry is extrapolated. The first added
+column exactly matches the source terminal column in this run; subsequent
+added columns are not identical because their transverse coordinates change
+with the extrapolated geometry. After the Euler solve, the final 3.80 m
+terminal conservative state differs from the 3.60 m terminal seed by up to
+`2731.72` in its stored conservative components.
+
+This first replay was a solver and seed-mapping probe; it did not rerun the
+independent free-boundary audit for every returned field. A subsequent audited
+replay through 4.00 m follows. It confirms that the specific 3.60/3.80 m pair
+is different, while revealing repeated terminal pressures at 3.40/3.60 m and
+3.80/4.00 m.
+
+### 2026-11-13 independent audit of the current-worktree 4 m ladder
+
+Repeated the same nine-sample no-outlet ladder from 0.40 m through 4.00 m in
+0.20 m steps, at `Ny=4`, `dx=12.5 mm`, reference total temperature `1500 K`,
+400 maximum pseudo-iterations, and 12 maximum shape iterations. Every returned
+field converged and passed the independent local free-boundary audit. Every
+audit also passed global flux-balance replay and global net conservation.
+Every recorded cell remained supersonic (the lowest minimum Mach reported at
+any ladder step was `1.42477`). All results retained
+`global_coupling_verified=false` and
+`downstream_boundary_closure_verified=false`; no outlet pressure was
+specified.
+
+| Length | Maximum conservative Euler residual | Maximum shape residual | Pseudo / shape iterations | Outer terminal cell-center pressure (Pa) |
+| ---: | ---: | ---: | ---: | ---: |
+| 3.40 m | `9.85587e-5` | `0.4523 mm` | `628 / 3` | `232947.2589` |
+| 3.60 m | `2.38410e-4` | `0.4180 mm` | `1 / 1` | `232947.2589` |
+| 3.80 m | `9.20694e-5` | `0.4504 mm` | `755 / 4` | `231739.5016` |
+| 4.00 m | `1.68103e-4` | `0.3954 mm` | `1 / 1` | `231739.5016` |
+
+The four terminal cell-center pressures, bottom to outer, were equal at
+3.40/3.60 m (`214377.0466, 214450.7287, 214737.6796, 232947.2589 Pa`) and
+at 3.80/4.00 m (`213876.1239, 213887.4692, 214151.0809, 231739.5016 Pa`).
+At 3.60 m and 4.00 m, the solver performed one residual evaluation and
+accepted the seeded initial conservative state because its residual was
+already below the configured tolerance; the pseudo-time loop exits before
+applying a state update. The restart mapper supplies added columns from the
+prior terminal transverse profile. These repeated values are therefore an
+initialization/tolerance plateau, not evidence of asymptotic downstream
+convergence. The pair in the earlier report (3.60/3.80 m) was a stale pairing
+for this current run.
+
+At 4.00 m, the outer terminal cell-center pressure is `19.574 kPa` (`9.23%`)
+above the retained ambient `212165.9975 Pa`. This remains a cell-center
+comparison without an outlet-face residual. The independently audited local
+ladder improves the evidence for the bounded solver and restart lineage; it
+does not close the physical source/shock/contact/centerline/outlet system,
+downstream boundary, shock-cell admission, or production claims. The next
+physics work remains the solver-owned simultaneous full-vector update and
+independent global replay, with no tolerance relaxation.
+
+The focused restart-seed module was rerun against this worktree and passes
+(`5 passed in 64.62 s`). This verifies the outlet-pressure lineage and the
+short explicit-outlet continuation regression; it does not admit the local
+field globally or convert the terminal cell-center comparison into an outlet
+closure measurement.
+
+### 2026-11-13 focused product and global-response recheck
+
+The focused public-contract, model-visualization, FPA-visualization, and
+source-expansion-fan suites pass (`39 passed` in 17.48 s). Ruff also passes on
+the global-response integration test after its research-status expectations
+were reconciled with the current response contract. This is fresh local
+software/API evidence; it does not complete the exhaustive five-lane view
+matrix or provider-bound geometry validation.
+
+The long research integration
+`test_global_mixed_regime_simultaneous_response_is_consumed_by_one_physical_resolve`
+passes (`1 passed` in 245.07 s, `--assert=plain`; peak reported RSS 283 MB).
+Its pressure-response matrices retain 35 channels. The combined 15-control
+matrix and the separate downstream 15-control pressure matrix both report no
+bounded component-wise feasible proposal and remain unadmitted. The current
+combined proposal's tolerance-aware worsening channels are
+`downstream_overlap_tangent`, `downstream_overlap_pressure`,
+`downstream_coupled_conservative_energy`, and
+`downstream_coupled_free_boundary_pressure`. The downstream pressure proposal
+retains ten worsening channels: frontier tangent; downstream overlap tangent
+and normal velocity; downstream conservative mass, streamwise momentum,
+transverse momentum, energy, and Euler; free-boundary normal velocity; and
+centerline normal velocity. No acceptance threshold changed.
+
+The test independently verifies a full-vector physical-response probe for an
+unadmitted proposal. Its source update and independent audit pass, but its
+physical exchange does not complete a promotable probe and the full-vector
+recheck reports failure; the probe remains diagnostic-only. A separate
+selected-frame pressure correction at fraction `0.001` is accepted by a fresh
+solve and consumes its pressure target, while its geometry target is not
+consumed. It therefore does not establish the joint source/shock/contact/
+centerline/outlet closure. The integration finishes with global coupling and
+canonical free-boundary claims false, shock-cell promotion blocked, and
+production claims false. The next physics action remains adding and replaying
+solver-owned physical control directions for the missing coupled interfaces
+and finite outlet, then admitting only a nonnegative, component-wise
+non-worsening full-vector correction followed by a fresh physical re-resolve.
+
+### 2026-11-13 characteristic outlet and inlet convergence follow-up
+
+Added `MocCoupledEulerCharacteristicOutletFaceAudit` as a research-only,
+per-face replay of the finite Euler outlet law. It rebuilds terminal face
+normals and thermodynamic states from the retained structured mesh and
+conservative field. Subsonic outward faces reconstruct the requested pressure
+state while replaying entropy, outgoing acoustic invariant, and tangential
+velocity. Supersonic outward faces retain the interior extrapolated state and
+carry no pressure-target residual. Reverse flow is rejected. An explicitly
+requested characteristic-pressure outlet now requires this local audit before
+the global-downstream wrapper reports its local field as verified. The audit
+does not establish finite-domain asymptotic outlet closure, global feedback,
+shock-cell admission, or production eligibility.
+
+The audit dataclass tests and all-subsonic solver-backed reconstruction pass
+(`5 passed` in 6.43 s); Ruff and scoped staged/worktree diff checks pass. The
+broader seven-case outlet subset passes four and fails three. Raising only the
+truncation regression's pseudo-iteration ceiling from 120 to 400 (keeping its
+shape cap and all acceptance tolerances) gives both pressure-ghost and
+characteristic modes enough iterations to pass the independent global
+conservation audit at 0.20 m. At the 120 ceiling, the local cell residuals
+were near `1e-4` while the independent normalized integrated conservation
+components remained as high as `8.23e-4`, above the unchanged `5e-4` gate.
+
+The three remaining failures are separate physics/evidence items:
+
+- The no-outlet subsonic-characteristic inlet case fails with an outgoing
+  invariant of `-2834.26247467 m/s` outside the admissible interval
+  `[-3882.02588087, -2835.03087584] m/s`, leaving a `0.768401173788 m/s`
+  no-root gap. This is not a pseudo-time convergence issue.
+- The converged 0.10/0.20/0.40 m pressure-outlet fields do not show the
+  expected near-field pressure-delta decay: `0.0039087905` then
+  `0.0102280799`. Do not relax the trend criterion without a physical
+  explanation or replacement measurement.
+- The cross-case ladder first fails for envelope A at `Ny=8`, `L=0.40 m`:
+  default `CFL=0.85` reaches positivity failure after 2362 pseudo-iterations
+  and six shape iterations. A diagnostic `CFL=0.5` run avoids that failure
+  but reaches 4800 iterations without meeting the Euler residual gate. This
+  remains solver robustness evidence; neither run is promoted.
+
+The source-expansion-fan inlet regression was freshly rerun and passes
+(`1 passed` in 72.78 s), including exact fan-state lineage, tamper rejection,
+and base/axial/transverse local Euler refinements. This supplies an audited
+one-way fan-origin inlet path, but it does not feed downstream response back
+into the global source/shock system. A fresh local search still finds no raw
+Version 8 validation ZIP at the prior attachment location or in the workspace;
+only the repository SHA-256 sidecar is present. Global coupling, downstream
+closure, chain promotion, product physical claims, and release readiness
+remain false/open.
+
+### 2026-11-13 Version 8 archive retrieval audit
+
+A fresh local filename search found no `plume_validation_data_v8.zip`; the
+previous attachment directory is absent. The repository contains its
+SHA-256 sidecar (`79c2a34d…f882e9aa`) and a corpus summary, but neither gives
+the missing observations.
+
+The connected GitHub repository search for the archive name and full digest
+returned only the merged [PR 5](https://github.com/sheepfling/Exhaust-Plume/pull/5).
+Its changed-file list is documentation and hash sidecars only. A review
+comment on that PR explicitly says the zip, benchmark definitions, inventory,
+and experimental tables are absent and asks for a retrievable corpus or
+reproducible source. The repository's `v0.1.0a1` GitHub release has only a
+source distribution and wheel; neither is the Version 8 corpus.
+
+Therefore the recorded SHA-256 authenticates no locally available payload,
+and the handoff's claimed 57 corpus tests cannot be independently reproduced
+from this checkout. Keep external validation claims and the corpus intake
+gate open; continue the other product and solver work while seeking a
+retrievable archive/source.
+
+### 2026-11-13 fan-origin/global-wrapper boundary audit (initial finding)
+
+At the time of this audit, the exact fan-profile path was implemented as a
+separate `build_global_transonic_expansion_euler_downstream_request` lane and
+the `solve_reflected_domain_global_coupled_downstream` wrapper had no fan
+inlet result parameter. Its overlap-response operator also required the
+coupled boundary to lie inside the retained global downstream-boundary
+coverage. The subsequent wrapper extension below connects the exact fan
+profile to a local downstream solve; it still does not advance the exact fan
+state through shock/contact and centerline closure or couple the finite outlet
+in the same full-vector physical resolve. Changing the legacy inlet selector
+alone would suppress the observed no-root failure without closing the global
+equations.
+
+### 2026-11-13 exact fan inlet through global downstream wrapper
+
+`solve_reflected_domain_global_coupled_downstream` now accepts the exact
+audited `MocGlobalTransonicExpansionEulerInletResult`. The wrapper pins the
+cross-section height and face count to the audited profile, forwards the
+declared gas constant, and rejects conflicting inlet modes or other boundary
+profiles that the current solver cannot couple. This carries the existing
+fan-origin local Euler path through the global result/report boundary without
+regridding or losing state identity.
+
+The focused wrapper-level fan integration regression passes (`1 passed` in
+72.87 s); it checks exact inlet object and conservative face-state retention,
+independent local audit, and false global-coupling/outlet-closure/production
+flags. The inlet-mode unit suite passes (`7 passed`) and Ruff passes on the
+touched solver and test files.
+
+The freshly rerun outlet/inlet slice remains four passes and three failures:
+the all-subsonic characteristic inlet has a `0.768401173788 m/s` no-root gap;
+the near-field pressure delta grows from `0.0039087905` to `0.0102280799` as
+the outlet is moved from 0.2 m to 0.4 m; and envelope A at `Ny=8`, `L=0.40 m`
+fails positivity. These are open physical solver cases, not acceptance limits
+to relax. The fan wrapper adds exact one-way local state consumption, not
+global source/shock/contact/centerline/outlet closure or production evidence.
+
+### 2026-11-13 state-matched transverse-momentum gate trace — working tree
+
+The P3.43ii state-matched geometry response reaches a converged physical
+exchange and an independently audited 35-channel recheck. It has strict
+descent, but component-wise non-worsening fails on one channel:
+`downstream_coupled_conservative_transverse_momentum` worsens by
+`2.6189737045712036e-9` normalized units. A one-off continuation ladder through
+scale `1/256` retains selected scale `1` and the same residual increase. This
+experiment did not justify weakening a residual gate. The broader combined
+state/geometry probe also remains unadmitted; its complete-vector recheck has
+multiple worsening channels and does not complete the physical exchange.
+
+Source inspection traced the transverse-momentum channel to the downstream
+finite-volume residual. For each cell, the solver sums directional face fluxes
+and any explicit source contribution, divides the signed transverse component
+by a local momentum-flux scale, then retains the maximum absolute normalized
+value. The opt-in diagnostic reconstructs the exact cell perimeter from the
+retained mesh frame and verifies the cellwise maximum against the aggregate
+channel.
+
+The same final-column cell `(7, 2)` is maximal before and after the physical
+resolve. Its signed normalized residual changes from `-2.308610172186e-4` to
+`-2.308610185281e-4`; the momentum-flux scale changes from
+`260595.4777528` to `260595.4777447`; and the signed balance changes from
+`-60.16133707658` to `-60.16133741597`. Splitting the normalized delta gives
+about `99.46%` from the signed-balance change and `0.54%` from the local-scale
+change. Reconstructed face fluxes reproduce each balance within
+`4.6e-13`. The exact recheck request has `outlet_static_pressure_Pa=None`;
+therefore its nominal `pressure-ghost-rusanov-v1` mode uses the solver's
+Euler-extrapolation branch. This identifies an unclosed physical boundary
+condition at the location of the only failing channel.
+
+The next packet is a new, matched physical response built from the exact
+selected closure with an explicit ambient outlet target. Measure a fresh
+baseline and response basis under that same outlet condition, source
+fingerprint, mesh, and state frame; do not reuse the old no-target geometry
+columns. Preserve the outlet pressure in any continuation seed and require
+independent replay plus component-wise non-worsening and strict descent before
+expanding to additional source closures and resolutions.
+
+The diagnostic's default five continuation scales remain in place after the
+one-off finer ladder showed no gate improvement. The cell attribution and
+four-face flux reconstruction passed in the focused integration
+(`1 passed in 245.10 s`); Ruff and whitespace checks passed. Global coupling,
+canonical closure, production shock-cell fitting, Signature physical
+acceptance, and FPA eligibility remain open.
+
+### 2026-11-13 matched ambient-outlet response and corrector gate
+
+A fresh full-vector baseline and geometry response basis were generated using
+the exact selected source closure and an explicit ambient outlet target of
+`212165.99747295343 Pa`. All 12 geometry probes converged; the independent
+response audit passed, and the source-closure identity matched exactly. The
+simultaneous update was correctly rejected because it worsened
+`frontier_free_boundary_pressure` and
+`downstream_coupled_centerline_normal_velocity`; the maximum worsening was
+`1.1032294209012417e-6`.
+
+The ambient-bound profile path then attempted a moving/global correction.
+Inspection of the retained moving-step report narrows the failure: state
+consumption, moving lineage, conservative-flux closure, entropy transition,
+global physical-field consumption, and geometry reconciliation all pass. The
+fresh downstream solve fails before field iteration with
+`coupled-euler-transonic-frontier-failure`; it requires a placed transonic
+interface, but the retained frontier does not contain the scalar required
+upstream state. The terminal state consumer therefore cannot produce a fresh
+trace, and the higher-level solver-owned state packet remains unavailable.
+The `maximum_field_iterations=3` and `maximum_interface_iterations=1`
+settings are not the cause of this stop because the downstream preflight
+returns before its iteration loop.
+
+The independently retained compatibility record reports required upstream
+Mach `3.0169765907048713`, static pressure `20298.09917412806 Pa`, and total
+pressure `764819.1730568192 Pa`. The nine retained frontier states span Mach
+`1.4874117662275264` to `1.5848599956989347`; none matches. The nearest state
+is sample 8 at `(5.24625061716801, 0.0) m`, with Mach residual `1.4321165950059367`,
+static-pressure relative residual `0.8896933134553956`, and total-pressure
+relative residual `8.136841987962206e-9`. This is a missing incoming
+supersonic branch, not a sampling gap. The separate like-for-like scalar
+post-shock compatibility remains diagnostic and does not create a placed 2D
+interface.
+
+The pressure-targeted solver-owned placement was then applied to this exact
+refreshed closure and independently audited. It returned
+`transonic-interface-field-placement-target-pressure-unreachable`; the best
+relative ambient static-pressure residual is `0.5837278747234314` at
+`x=6.27254707373903 m`, and the audit status is
+`solver-owned-field-placement-result-failure`. Neither the upstream-state
+compatibility check nor the available full-field placement can supply an
+eligible interface. This is not a placement tolerance to loosen: the missing
+incoming branch and coupled interface physics must be solved.
+
+Next solve the source/frontier incoming branch, solver-owned transonic
+placement, and refreshed mixed-regime downstream field as one coupled
+physical handoff under the same explicit ambient outlet target. Preserve the
+typed stop until that branch and interface are solver-owned and independently
+audited; do not use post-shock states as upstream inputs or lower the matching
+criteria. Only after the fresh trace exists should signed ambient-bound
+profile probes run. The focused diagnostic, including this placement audit,
+passed (`1 passed in 305.24 s`);
+that confirms the matched response audit and retained failure evidence, not
+physical closure. Visualization coverage, Version 8/provider evidence,
+Signature measurement-space validation, FPA source eligibility, and release
+qualification remain distinct open workstreams.
+
+### 2026-11-13 fan-origin ambient outlet binding and continuation limit
+
+The exact fan-profile request path now carries the source closure's ambient
+pressure to the coupled Euler outlet. The global wrapper defaults both the
+mixed-regime ambient and outlet target to that exact pressure and rejects a
+conflicting caller-supplied target. The focused fan integration passes
+(`1 passed in 49.53 s`), covering the exact 8-face inlet, an explicit 0.05 m
+ambient-outlet solve with an independent local audit, the wrapper default,
+and mismatched-target rejection. Ruff and scoped whitespace checks pass.
+
+The same source plane admits a 0.02 m solve and the 0.05 m continuation. At
+0.10 m (`Nx=8`) the free-boundary pressure/tangency gate does not converge;
+at 0.20 m (`Nx=12`) pseudo-time loses positive density/pressure. A short
+no-outlet experiment had appeared to fail earlier; it was not the same
+boundary condition and is not evidence for the ambient-bound ladder. The
+outlet-bound 0.02 m resolution results are mixed: maximum pressure residuals
+are `10.135 kPa` (`Nx=6, Ny=8`), `15.913 kPa` (`Nx=12, Ny=8`), and
+`6.385 kPa` (`Nx=12, Ny=16`). These locally audited fields remain research
+artifacts and do not close the global source/shock/contact/frontier solve.
+
+Cross-section coverage also limits the current fan packet: at the retained
+source closure, full eight-face profiles audit through 60% of the fan-axis
+span, while 70% and later cannot sample every edge face within the exact
+fan. The next step remains a solver-owned branch/interface that couples the
+incoming state, expansion, shock/contact, and longer ambient-bound Euler
+field in one independently replayed physical solve. Keep the typed stop and
+claim ceiling in force until that closure passes.
+
+### 2026-11-13 source-fan same-fidelity restart
+
+The same-fidelity coupled-Euler seed now accepts an exact audited
+source-expansion-fan inlet. Its fingerprint includes the inlet result and
+preserves exact inlet conservative states, closure identity, thermodynamics,
+ambient/outlet target, geometry frame, and axial spacing. It remains
+initialization data only. The fan downstream-request builder exposes the
+existing shape and pressure-shape relaxation controls without changing
+residual tolerances.
+
+A 0.05 m, six-cell fan-origin field restarts to 0.10 m, twelve cells, with
+unchanged axial spacing and the same `212165.99747295343 Pa` outlet target.
+Using shape relaxations `0.15` and `0.10`, the target field converges in 1042
+pseudo-iterations and two shape iterations. Independent local Euler,
+conservation, entropy, boundary, and exact fan-profile audits pass. The seed
+is rejected at zero pseudo-iterations if supplied with a different fan
+cross-section. The focused regression passes; the complete restart-seed
+module passes (`6 passed in 73.80 s`), with Ruff clean.
+
+Default relaxation controls at the same one-cell extension fail the
+free-boundary pressure/tangency gate; a 0.025 m extension also fails that
+gate. The successful 0.10 m result is therefore a solver-control-specific
+local restart, not a general domain-convergence claim. Source-expansion
+response still does not feed the global source/shock/contact frontier, and
+global closure, production shock-cell fitting, physical Signature
+acceptance, FPA eligibility, and release remain open.
+
+### 2026-11-13 same-spacing fan-origin continuation to 0.20 m
+
+Extended the exact fan-origin field through fresh same-fidelity restarts at
+0.05, 0.10, 0.15, and 0.20 m with 6, 12, 18, and 24 axial cells. This keeps
+`dx=8.333333 mm` and the eight-face inlet fixed. Every request preserves the
+same explicit ambient outlet, `212165.99747295343 Pa`. The 0.15 and 0.20 m
+steps use shape relaxations `0.15` and `0.10`, while physical acceptance
+tolerances remain unchanged.
+
+All four fields pass the independent coupled-Euler audit, including local
+residual consistency, global flux balance replay, net conservation, boundary
+conditions, and entropy. The final 0.20 m solve converges in 1821
+pseudo-iterations and three shape iterations. Its Mach range is
+`1.456848–1.492035`, far below the missing incoming state at Mach
+`3.0169766`; extending this one-way fan domain does not create that branch.
+At audited fan-plane fractions `0.10–0.60`, 40 exact face samples span Mach
+`1.414817–1.486999` and derived static pressure `212.292–235.364 kPa`; their
+total pressure is `764819.179 Pa`. The required upstream state is Mach
+`3.016977`, static pressure `20.298 kPa`, and total pressure `764819.173 Pa`.
+Total-pressure agreement alone does not establish a matched incoming state.
+The focused regression passes (`1 passed in 45.10 s`). The direct 0.20 m,
+12-cell solve remains a distinct positivity failure; the continuation result
+is specific to the exact seeded fixed-spacing ladder. Domain independence,
+global source/shock/contact closure, and production eligibility remain open.
+The next physical step is a distinct, lineaged incoming characteristic
+expansion branch coupled to the placed shock/contact interface.
+
+### 2026-11-13 pre-shock frontier compatibility correction
+
+The scalar transonic transition identifies a required incoming
+Mach/static-pressure/total-pressure state. The prior compatibility gate
+compared that pre-shock target to the shock curve's post-shock state arrays.
+It now compares against the exact retained `upstream_states`,
+`upstream_static_pressure_Pa`, and `upstream_total_pressure_Pa`. The report
+includes upstream Mach bounds separately from downstream bounds; the
+independent field audit recomputes the upstream-side comparison. Match
+tolerances remain `1e-6`, and no interpolation, state synthesis, or promotion
+fallback was added.
+
+For the current closure, the true pre-shock frontier spans Mach
+`1.487412–1.584860`; it has zero matches to the required incoming Mach
+`3.0169766`, static pressure `20298.099 Pa`, and total pressure
+`764819.173 Pa`. The post-shock comparison remains a separate diagnostic.
+The focused actual-frontier failure test and isolated-lane replay/tamper test
+pass (`2 passed in 5.27 s`); the compatible no-transition field test passes
+(`1 passed in 1.08 s`). Ruff and whitespace checks pass. The incoming branch,
+placed shock/contact interface, and full global physical closure remain open.
+
+### 2026-11-13 separate interior-shock pressure from ambient boundary
+
+The joint closure now selects its interior shock profile from the exact
+retained field without passing ambient pressure as the profile's immediate
+post-shock target. The normal-shock pressure jump and exact placement lineage
+remain independently audited. Ambient is still consumed as the downstream
+outer-boundary condition. The former ambient-target placement is retained only
+as a separate research diagnostic for the local expansion attempt; failure to
+match that diagnostic cannot prevent the coupled downstream solve.
+
+The pressure-budget report now labels ambient pressure as an outer-boundary
+diagnostic and reports the sonic static-pressure interval derived from the
+retained post-shock total pressure. For the selected profile, upstream static
+pressure is `195.679–212.166 kPa`, post-shock pressure is
+`510.957–512.266 kPa`, post-shock Mach is `0.686377–0.705593`, and the
+isentropic subsonic sonic-pressure floor is `369.931–377.263 kPa`, above
+ambient `212.166 kPa`. This shows that a subsonic continuation from this
+profile cannot reach ambient without a downstream regime or entropy
+transition. It does not license a synthesized incoming state or a promotion
+claim.
+
+The exact field-derived shock jump and inlet state seam pass. A `0.20 m`,
+`8×8` explicit-ambient-outlet downstream solve reaches its local field solver,
+but the ambient pressure residual fraction is `1.06975`, the normal-velocity
+residual fraction is `0.07285`, and the centerline gate remains open. A
+`0.40 m`, `16×8` run keeps the maximum conservative Euler residual below
+`5e-4` but retains ambient pressure residual fraction `1.07103` and normal
+velocity residual fraction `0.17225`. A 40-shape-iteration pressure-slope
+probe does not reduce the pressure mismatch. A kinematic-streamline probe
+reduces the normal-velocity residual fraction to `0.00542`, while pressure
+residual fraction remains `1.13229`. All runs remain research-only; global
+closure and production flags remain false.
+
+The scalar `M=3.01698`, `p=20.298 kPa` state is the normal-shock reference
+for the special condition that immediate post-shock pressure equal ambient.
+That condition is not the boundary condition for an interior shock in this
+plume. The scalar result remains diagnostic; it is no longer used as the
+incoming-state gate for the exact field-derived interface. A point-source fan
+from every sampled state on the current profile also fails the inward-axis
+geometry test when targeted to `20.298 kPa`; characteristics turn away from
+the axis before reaching that target. The existing local entropy-characteristic
+band reaches only Mach `1.5858`, and its continuation remesh still fails the
+independent conservative Euler gate.
+
+Validation after this change: the new shock/ambient-separation regression
+passes (`1 passed in 15.22 s`); the fan-inlet, centerline-gate, and outlet-mode
+regressions pass (`3 passed in 53.88 s`); the direct solver-owned placement
+regression passes after its expected audit status was corrected to the
+observed independent residual-map failure (`1 passed in 11.61 s`). Ruff and
+`git diff --check` pass. The downstream post-shock transition/contact closure
+and global refinement matrix remain open.
+
+### 2026-11-13 refined mixed-wave handoff and downstream probe
+
+The exact interface/placement geometry was checked across source-field
+resolutions 9, 17, 33, and 65, then across mixed-wave interface sample counts
+5, 9, 10, 17, 33, 65, 129, and 257. At source resolution 9 the first retained
+field section was `30.252 mm` beyond the limiting trace. At source resolution
+65 with interface resolution 257, the selected placement is
+`x=5.251376486 m`; the weak shock trace ends at `x=5.251114815 m`, the ambient
+trace at `x=5.253740671 m`, and the terminal at `x=5.251125187 m`. The exact
+coverage audit therefore still reports a `0.261671 mm` shock-trace gap.
+Interface refinement moves the shock trace toward the terminal but does not
+span the selected downstream placement. The strong shock branch fails at its
+first attached-compression state, so it supplies no alternative admissible
+geometry.
+
+A low-offset (`0.1 mm`) `6×4` coupled downstream probe with 300 pseudo-
+iterations and five shape iterations consumed the exact solver-owned
+placement. It reduced the local maximum Euler residual to `1.71962e-4`, but
+did not close: pressure residual `242667.12 Pa`, free-boundary normal-velocity
+fraction `0.227827`, centerline fraction `0.008758`, and the typed status
+remained `additional-entropy-required`; coverage remained open. These are
+research measurements, not an accepted physical transition. The next solver
+change must compute an explicit source-bound continuation across the uncovered
+segment and its contact/free-boundary response. It must retain characteristic
+and shock lineage, solve conservative flux and entropy terms, and enforce
+ambient at the outer boundary. No tolerance relaxation, synthetic bridge, or
+promotion is justified by these probes.
+
+### 2026-11-13 standard ray-transfer gallery projections
+
+The interactive standard-product gallery previously showed the ray bundle only
+in XY even though the request carries three-dimensional origins and
+directions. It now renders equal-scale XY, XZ, and YZ projections, highlighting
+the selected ray in all three and keeping source radiance separate from
+background transmittance. The focused regression passes (`1 passed`), Ruff
+passes, the embedded gallery JavaScript passes `node --check`, and
+`git diff --check` passes. This is local visualization coverage; browser-driven
+interaction and provider-bound ray-path comparison remain open.
+
+### 2026-11-13 candidate inventory and focused revalidation
+
+Rechecked the current candidate at `49f39a73` on
+`work/washed-integral-visual`. The 304 changed paths first-pass into 128
+implementation/validation source paths, 48 test/existing-fixture paths, 14
+product/validation/design documentation paths, 84 whitepaper source and
+generated-evidence paths, nine build/release/configuration paths, three
+whitepaper case fixtures, 17 rendered PDF reviews (64 MB), and one temporary
+rendering directory (5.1 MB). This is a review classification, not a decision
+to combine the staged and worktree versions. There are 46 overlays (18
+modified in both snapshots and 28 staged additions with later worktree edits);
+the index has no unresolved merge entries. The large reflected-domain test
+and the global MOC/Euler validation stack remain high-risk review units. PDF
+and temporary outputs were left untouched pending release-artifact policy.
+
+Both staged and worktree whitespace checks pass. The current product overlay
+adds explicit FPA view-spec dispatch and mission-state source lineage; focused
+Visualization, mission-timeline, and FPA-visualization tests pass (`57
+passed`). Source-fan sampling, Euler restart-seed, inlet-mode, and outlet
+audit modules pass (`26 passed`). The simultaneous-update contract and exact
+all-subsonic inlet-gap regression pass (`16 passed`); that physical regression
+still measures the `0.768401173788 m/s` no-root gap and keeps global coupling
+and production claims false. These focused results validate local contracts
+and fail-closed behavior only; they do not close the global plume field,
+shock-cell fit, provider validation, or release gate. Package A remains open
+until each overlay has an explicit staged/worktree disposition and the PDF
+retention/release policy is resolved. The whitepaper source package has now
+been regenerated and revalidated as described below.
+
+The second product/API batch for public contracts, Signature, FPA image
+comparison, sensor operators, and curved ray transfer passes (`74 passed`).
+The whitepaper source index was regenerated for 391 Python modules, and the
+architecture census was updated to 392 source/resource files. Figure and
+sensitivity bundles were regenerated from the current source tree. The full
+integrity and isolated-generation workflow passes (`12 passed`); one existing
+deprecation warning remains in the simple-plume figure adapter. Current prose
+references were also updated from 383 to 391 modules while dated historical
+snapshots were kept intact; the final whitepaper-integrity rerun passes
+(`7 passed`). The 17 review PDFs and `tmp/` directory remain untouched; TeX
+compilation, visual layout review, and release-PDF pinning are open. After
+regeneration, the candidate remains 304 paths with 46 staged/worktree
+overlays. These checks
+validate local contracts and reproducibility only; they do not close the
+global plume field, shock-cell fit, provider validation, or release gate.
+
+### 2026-11-13 canonical FPA view identity in shared Visualization
+
+Reviewed the staged canonical Visualization adapters and their worktree FPA
+extension in `contracts/visualization.py`, `api/v1.py`, and
+`contracts/__init__.py`. FPA rendering now enters the shared canonical
+dispatcher only with an explicit `FpaVisualizationSpec`, retaining source
+identity, selected pixel/wavelength, display quantity and unit, axes, masks,
+and claim ceiling. The review found that the wrapper checked source identity
+but did not prove the projection used the same view spec. `FpaViewProjection`
+now records the exact spec digest, and `CanonicalFpaVisualizationData`
+rejects a projection paired with another spec, even when both specs reference
+the same source. A regression exercises that mismatch.
+
+The focused FPA-visualization, mission-timeline, FPA-gallery, and
+Visualization-gallery suites pass (`62 passed in 20.09 s`); Ruff passes for
+the changed implementation and regression files, and `git diff --check`
+passes for their worktree changes. This is the local disposition for the
+public Visualization/FPA contract slice. The staged snapshot remains intact;
+the fix is still a worktree change. The rest of Package A, physical source
+closure, external validation, and release qualification remain open.
+
+The same contract review found that public Signature and ray visualization
+bundles checked axis sizes, request identity, and source metadata but did not
+check that each renderer line still held the exact values, mask, status,
+uncertainty, hit, optical-depth, and intersection data from its result. Their
+constructors now enforce those equalities. Tamper regressions reject altered
+Signature and ray lines. The combined canonical-adapter, standard-API, FPA,
+mission-timeline, and gallery regression run passes (`84 passed in 19.71 s`);
+Ruff passes. This advances local Visualization contract integrity and leaves
+external provider comparisons, product acceptance, and the rest of Package A
+open.
+
+The worktree follow-up changes the 304-path candidate inventory to 188
+staged-only, 35 worktree-only, 47 overlapping, and 34 untracked paths. The
+overlap is now 19 files modified in both snapshots and 28 staged additions
+with later worktree edits. No index content was rewritten or staged during
+this contract review; Package A still needs dispositions for the remaining
+overlays and other candidate groups.
+
+### 2026-11-13 whitepaper source and generation overlay
+
+Reviewed the 19 whitepaper paths with both staged and worktree changes. The
+worktree generator updates bind FPA integration to the exact gray-ray request
+and set a single plotting style before optional figure selection; the
+sensitivity path likewise retains the ray request through spectral-grid
+integration. The source-index and architecture census updates account for
+391 Python modules and one YAML resource. Manuscript/evidence changes retain
+the caller-owned limits on mission controls and explicitly label synthetic
+FPA and ray evidence.
+
+The first current-tree integrity run exposed a stale SHA-256 for
+`src/exhaust_plume/validation/fpa_visualization.py` in the figure manifest,
+caused by the recent FPA view-spec lineage change. Regenerated the figure and
+sensitivity bundles from the current source tree. The subsequent integrity
+and isolated-generation run passes all 12 tests; every source and artifact
+hash recorded by the manifests matches. The figure generator emits the known
+legacy `calculatePlumeZones` deprecation warning. TeX compilation/layout
+review, PDF retention policy, and release-PDF pinning remain open. The 17
+review PDFs and `tmp/` were left untouched.
+
+Visual inspection of the six regenerated FPA panels confirms readable axes,
+quantities/units, selection markers, and synthetic/not-measured labels. The
+fixture's saturation map marks all pixels saturated; it remains a
+deterministic operator demonstration rather than a measured detector result.
+
+### 2026-11-13 global residual update and physical-response probe review
+
+Reviewed the staged/worktree overlay for the simultaneous mixed-regime
+residual update and its physical-response probe. The probe accepts only an
+independently audited, unadmitted update tied to the exact response baseline
+and source-closure fingerprint. It reports `research_probe_only=true`,
+`chain_promotion_blocked=true`, and `production_claim_allowed=false`; the
+physical-resolve result enforces the same claim ceiling.
+
+The focused algebraic/replay and no-root regression set passes (`16 passed in
+5.12 s`). The exact nonlinear state-and-geometry regression, run with its
+diagnostic branch enabled, passes (`1 passed in 291.52 s`). It measures the
+complete 35-channel response and independent audit, but the physical solve
+returns `complete-vector-recheck-failure`, so this is not a converged global
+field. The outlet-conditioned response independently produces 12 audited
+geometry probes; its simultaneous update remains unadmitted because
+`frontier_free_boundary_pressure` and
+`downstream_coupled_centerline_normal_velocity` worsen (maximum
+`1.1032294209e-6`). The transonic placement path also fails closed: it requests
+an upstream Mach of `3.0169766` at `20.298 kPa`, while the retained frontier
+contains Mach `1.487412–1.584860` and no matching state; no lower-fidelity
+fallback is attempted. The inlet/interface boundary map and physical source
+closure remain unresolved.
+
+### 2026-11-13 characteristic-aware fan-origin outlet default
+
+The exact source-fan downstream request previously inherited the local
+pressure-ghost/Rusanov outlet, which applied an ambient-pressure ghost on
+every terminal face. The request builder now accepts an explicit outlet mode
+and defaults to `CHARACTERISTIC_PRESSURE_RESEARCH`: it uses the requested
+ambient pressure for subsonic outward faces and the interior Euler flux for
+supersonic outward faces. Existing pressure-ghost continuation runs now
+select that mode explicitly and remain numerical controls.
+
+The focused fan-to-Euler integration regression passes (`1 passed in 88.14
+s`). Its pressure-ghost `0.05 m` control retains local convergence; the
+default characteristic-aware `0.05 m` request reaches the typed
+`FREE_BOUNDARY_FAILURE` because contact pressure/tangency do not close. The
+regression keeps canonical/global/production flags false. The exact-source
+same-fidelity restart ladder passes with the pressure-ghost control selected
+explicitly (`1 passed in 47.45 s`). Ruff and scoped whitespace checks pass.
+
+This separates a characteristic-aware research boundary from prior
+pressure-ghost sensitivity evidence; it does not establish an asymptotic
+outlet or global plume closure. The retained `0.20 m` pressure-ghost field's
+Mach range is magnitude, not a terminal-face normal-Mach audit. Next retain
+each exact outlet face normal, normal Mach, and whether the pressure datum was
+consumed, then use those data to close the outlet portion of the unknown and
+equation map. The moving-contact residual, source/shock interface, and
+independent global replay remain open.
+
+### 2026-11-13 terminal characteristic audit for the fan-origin case
+
+The fan-to-Euler integration regression now reconstructs the right-face
+normal and conservative state for every terminal cell in the characteristic-
+aware `0.05 m`, `N_x=6`, `N_y=8` case. All normals are `(1, 0)`, all eight
+faces are supersonic outward, and the normal Mach values are
+`1.531151, 1.538489, 1.551620, 1.571734, 1.600011, 1.650755, 1.801428,
+3.065023`. The pressure target is consumed on zero faces. The field returns
+`FREE_BOUNDARY_FAILURE` for the moving-contact pressure/tangency gate; the
+facewise replay does not promote the field. The updated integration regression
+passes (`1 passed in 86.52 s`), and Ruff passes.
+
+This confirms that the ambient target is not outlet characteristic data for
+this supersonic terminal plane. The pressure-ghost result is retained as an
+explicit numerical control only. Next work is the moving-contact and
+source/shock equation map for the separate full-Euler research prototype; the
+MOC/Euler interface option remains open pending conservative state/flux
+exchange and geometry closure.
+
+### 2026-11-13 contact kinematic residual block
+
+`contact_kinematic_residuals_m_s` now evaluates the outward normal velocity
+from ordered contact nodes and one declared velocity sample per panel. The
+existing coupled-Euler residual evaluator calls this helper for its top-row
+cell-center velocity audit, preserving the previous outlet/contact semantics.
+The helper does not change the outer geometry update into a simultaneous
+solve, and the top-cell velocity remains a low-order boundary estimate.
+
+Four focused tests pass, including a finite-difference rank check of the
+fixed-inlet contact-geometry block on a four-panel mesh. The fan-origin
+coupled-Euler regression passes (`1 passed in 157.68 s`), and Ruff passes on
+the helper, solver, and focused tests. This does not establish rank of the
+combined Euler/contact operator, global source/shock closure, or production
+eligibility. Next assemble and audit the full source-bound Euler/contact
+residual before attempting a monolithic plume solve.
+
+### 2026-11-13 ordered field/contact residual assembly
+
+The research result now exposes `field_contact_residual_vector`: four signed,
+locally normalized Euler residuals per cell followed by signed contact-normal
+velocity residuals normalized by the maximum cell speed. When request lineage
+is available, the property verifies both blocks against the exact mesh and
+therefore exposes the expected `4*N_x*N_y + N_x` row count. The vector is a
+diagnostic for subsequent nonlinear/Jacobian work; the current pseudo-time
+solver and outer geometry iteration do not consume it.
+
+Six focused tests pass, covering contact geometry, the fixed-inlet shape-block
+rank, signed row ordering, and contact scaling; Ruff passes. The fan-origin
+integration regression now exercises the real result property and verifies
+the `198 = 4*6*8 + 6` residual rows (`1 passed in 160.22 s`). The combined
+operator rank, source-bound nozzle inlet, simultaneous solve, and global
+plume gates remain open.
+
+### 2026-11-13 exact mission-time ray-radiance query
+
+Added the supporting `MissionRayTransferEvaluator` and exact
+`MissionRayRadianceQuery` surface. A query resolves the caller-owned ray
+transfer at the requested mission state, then selects one ray and wavelength
+without interpolating result values or running the detector chain. It carries
+the capability and state fingerprint, result/request/snapshot identity, source pose and
+altitude, ray frame/origin/direction, wavelength, status, hit/intersection,
+claims, source spectral radiance, and background transmittance. The source pose
+and ray geometry remain in their separately declared frames. Invalid samples
+return `None` despite the wire contract's zero placeholders; no pointwise
+plume-interior field or unsupported radiance uncertainty is inferred.
+
+The shared mission ray-result validator now checks exact request digest,
+result frame, ray and wavelength dimensions, source pose, time, dynamic-state
+digest, and ambient-state digest; the FPA evaluator uses this same validator. Tests cover
+an evolving throttle-dependent query at three times, exact position and ray
+lineage, valid miss versus invalid placeholder semantics, bad indices, and
+stale snapshot rejection.
+The complete mission-timeline suite passes (`33 passed in 16.92 s`), Ruff
+passes on the implementation and regression, and `git diff --check` passes.
+This closes a local query-contract gap only. The provider result carries no
+per-point uncertainty, and physical radiation/ray-transfer comparisons,
+validation archive recovery, and FPA observation qualification remain open.
+
+### 2026-11-13 fixed-inlet Euler/contact Jacobian audit
+
+Added `linearize_source_bound_coupled_euler_free_boundary` for the exact
+source-expansion-fan request. It finite-differences the existing normalized
+finite-volume Euler rows and moving-contact normal-velocity rows over all cell
+conservative states and downstream contact ordinates, while retaining the
+exact audited fan-face states as fixed inlet data. The typed report binds the
+source-closure fingerprint and keeps global-coupling and production claims
+false.
+
+On the existing exact-fan `N_x=6`, `N_y=8`, `L=0.02 m` integration case, the
+square `198 × 198` Jacobian has numerical rank `198` and condition number
+`567.997` with relative finite-difference step `1e-6`. The focused integration
+regression passes (`1 passed in 118.15 s`; capture rerun `1 passed in 114.46 s`),
+and Ruff plus scoped whitespace checks pass. This establishes local numerical
+identifiability for that fixed-inlet downstream field/contact block only. The
+nozzle/source and shock unknowns, feedback, physical outlet map, full coupled
+operator refinement, and a simultaneous solve remain open; no global or
+production claim is promoted.
+
+### 2026-11-13 complete-vector physical response diagnostic
+
+Re-ran the opt-in physical response integration case against the current
+worktree:
+`EXHAUST_PLUME_P3_43II_DIAGNOSTICS=1 pytest -q -s tests/src/models/moc/test_reflected_domain.py::test_global_mixed_regime_simultaneous_response_is_consumed_by_one_physical_resolve`
+passes (`1 passed in 356.14 s`). The 15-control response matrix is full rank,
+but its bounded linear program finds no componentwise-feasible update. The
+retained state-matched research path obtains an independently verified fresh
+35-channel recheck and strict norm descent, yet one component worsens:
+`downstream_coupled_conservative_transverse_momentum` by
+`2.6189737046e-9`; it correctly remains unadmitted. The stress path explicitly
+selects `FULL_STATE_RUSANOV` for the all-subsonic inlet and does not qualify
+that boundary law.
+
+The same replay confirms the transonic branch mismatch: requested upstream
+Mach `3.0169765907` at `20.298099 kPa` has zero matching states on the retained
+Mach `1.487412–1.584860` frontier. Solver-owned interface placement cannot
+reach its pressure target (best relative residual `0.583728`). This changes
+the next physical tranche: build a separate single-domain Euler lane from an
+exact nozzle-exit conservative profile whose geometry measure matches the
+Euler mesh, then derive contact and outlet equations inside that domain. A
+scalar exit state or fan-plane sample is not an interchangeable source
+profile. No admission, global closure, shock-cell production, or product-source
+eligibility follows from this diagnostic.
+
+### 2026-11-13 geometry-aware Euler source-profile contract
+
+Added a research contract for conservative nozzle-exit face profiles in two
+explicit measures: planar per-unit-depth and axisymmetric radial. It carries
+ordered face edges, conservative states, per-face thermodynamics, a solver
+identifier and result fingerprint, and producer-reported integrated Euler
+fluxes. The independent measurement routine recomputes mass, normal and
+transverse momentum, and energy flux using the selected geometry measure. The
+profile and audit reports keep source-output match, global coupling, and
+production claims false.
+
+Five focused tests passed before a final audit-invariant tightening; that last
+edit has not yet been rerun. More importantly, this is currently a handoff
+contract only: no nozzle solver constructs the profile, the fingerprint is
+not yet checked against an actual result payload, and the Euler solver does
+not consume it. The next bounded packet is to bind one exact solver result and
+geometry to the profile, independently replay its fluxes, and reject altered
+source output before assembling source, shock, contact, and facewise outlet
+equations. This does not close global coupling or qualify a physical source.
+
+### 2026-11-13 geometry-derived nozzle output binding
+
+Added `build_moc_euler_uniform_nozzle_exit_profile` to map the existing
+geometry-derived, isentropic circular nozzle result into annular conservative
+faces. The adapter requires the exact `NozzleGeometry` and `NozzleExitState`,
+checks their exit radius and area/Mach relation, replays static/total
+thermodynamics, requires zero exit turn, verifies exit mass flow against both
+the circular profile area and choked throat, and requires face edges to cover
+the full radius. Its SHA-256 digest binds the serialized geometry and state.
+The profile explicitly records a uniform top-hat assumption.
+
+The source-boundary module's focused suite passes (`9 passed`), Ruff passes,
+and scoped `git diff --check` passes. The flux replay is internally consistent
+with this analytical uniform state; it does not validate whether a real nozzle
+has a uniform exit profile. `source_output_match_verified`, global coupling,
+and production claims remain false. The existing downstream Euler solver is
+Cartesian and does not consume the axisymmetric profile. The next physical
+packet is an axisymmetric Euler operator with annular finite-volume face
+measures and radial-momentum geometry source, followed by uniform-flow,
+manufactured-solution, and grid-refinement checks before global coupling.
+
+### 2026-11-13 axisymmetric Euler finite-volume residual foundation
+
+Added a separate steady axisymmetric no-swirl Euler residual assembler on an exact
+``(x, r)`` mesh. It requires an axisymmetric source profile whose radial face
+edges exactly match the grid and whose source station matches the inlet plane;
+it rejects interpolation or planar/axisymmetric conversion. The residual uses
+Rusanov normal fluxes, annular areas on axial faces, cylindrical areas on
+radial faces, and the cellwise radial-momentum pressure source
+``2*pi*p*dx*dr``. The centerline has zero radial face area. Explicit outlet and
+outer-radius traces remain caller-supplied.
+
+The uniform-state case preserves all four equations, including cancellation
+between outer radial pressure flux and the geometric source. A nonuniform
+case's volume-integrated cell residual reconciles with its external boundary
+flux and geometric-source integral. The combined source-profile and
+axisymmetric-residual suites pass (``14 passed``); Ruff and scoped
+``git diff --check`` pass.
+
+This is still a residual operator, not a converged flow solution. It has no
+shock placement, moving contact, centerline coupling beyond the axis boundary,
+ambient closure, or independent physical validation. Next add manufactured
+solutions and axial/radial grid refinement, then a nonlinear solve before
+assembling the full source/shock/contact/outlet system. All global and
+production claims remain false.
+
+### 2026-11-13 axisymmetric radial manufactured-residual follow-up
+
+The radially expanding manufactured case was evaluated at `N_r=8,16,32` with
+cell-volume-weighted relative residuals and exact integrated source/boundary
+reconciliation. The component ratios decrease across those meshes:
+
+| `N_r` | Mass | Axial momentum | Radial momentum | Energy |
+| ---: | ---: | ---: | ---: | ---: |
+| 8 | 0.06729 | 0.06729 | 17.2021 | 0.06726 |
+| 16 | 0.04589 | 0.04589 | 10.7282 | 0.04586 |
+| 32 | 0.03185 | 0.03185 | 6.8191 | 0.03183 |
+
+The maximum local radial-momentum residual remains about `6.65e3` at all
+three resolutions, concentrated at radial boundary cells. Therefore the
+volume-weighted trend does not establish local consistency or pass
+manufactured-solution verification. The current residual still uses
+piecewise-constant Rusanov face states. A `LINEAR_MINMOD` selector has since
+appeared in the result/request contract, but source inspection shows it is not
+yet used to reconstruct face states; the focused suite has not been rerun
+after that edit. The next bounded packet is to implement and verify
+axis-aware, boundary-consistent reconstruction (or remove the inactive
+selector), rerun the focused suite, and require both volume norms and local
+maxima to improve under axial and radial refinement. Do not build a nonlinear
+solver or claim local/physical validation on this operator until that gate is
+met. The source remains a uniform top-hat nozzle adapter; global flow closure,
+shock/contact placement, and production claims remain open.
+
+### 2026-11-13 axisymmetric minmod reconstruction and manufactured checks
+
+Implemented the previously exposed `LINEAR_MINMOD` mode in the axisymmetric
+finite-volume residual. It reconstructs conservative states at each shared
+axial and radial face using minmod slopes on nonuniform axial cell centers and
+annular volume-centroid radii. The centerline uses an even extension for
+density, axial momentum, and energy and an odd extension for radial momentum.
+The explicit inlet, outlet, and outer-radius traces provide one-sided slope
+limits. If a reconstructed face state has nonpositive density or pressure, it
+falls back to that cell's average; the result report counts those fallbacks.
+The reconstruction mode and fallback count are part of the public residual
+report, and the enum is exported from the MOC package. The default remains
+piecewise-constant Rusanov.
+
+The radial manufactured case now checks both volume-weighted norms and maximum
+local residuals at `N_r=8,16,32`. Relative norms for the radial-momentum
+component decrease `1.47569e-3 → 4.55188e-4 → 1.45578e-4`; its maximum local
+residual decreases `0.36111 → 0.18056 → 0.09028`. The energy maximum decreases
+`702.25 → 350.95 → 175.43`. Mass and axial-momentum residuals remain at
+roundoff for this field. A separate linear-pressure axial manufactured case
+passes at `N_x=4,8,16` on nonuniform axial meshes, with each cell's nonzero
+source-scaled residual below `1e-8` and no positivity fallback. Uniform-flow
+preservation passes under both reconstruction modes, and the nonuniform
+global-balance regression reconciles cell residuals under both modes. A
+deliberately steep positive-state case exercises the nonphysical-face
+fallback.
+
+The combined profile and axisymmetric residual suites pass (`21 passed`), Ruff
+passes for the implementation, public export, and focused tests, and
+`git diff --check` passes. This establishes local numerical evidence for these
+manufactured cases only. The inlet remains a uniform top-hat analytical nozzle
+profile; no nonlinear Euler solve, physical source/shock/contact closure,
+global field acceptance, provider comparison, or production claim follows.
+Next implement a solver-owned nonlinear solve and verify manufactured-state
+residual reduction, positivity, and refinement; in parallel, finish the
+well-posed source/shock/contact/centerline/outlet equation map before coupling
+to a physical plume case.
+
+### 2026-11-13 axisymmetric pseudo-time solver foundation
+
+Added `solve_axisymmetric_euler_pseudo_time` as a separate research solver for
+the verified residual. It uses local CFL steps derived from each cell's
+axial/radial face measures and neighboring characteristic speeds. Each cell
+update is backtracked until density and pressure remain positive. The result
+retains the exact source-profile fingerprint, final finite-volume residual,
+residual history, iteration count, local normalized residual, global relative
+balance residual, and a typed status (`converged`, `maximum-iterations`, or
+`positivity-failure`). The MOC package exports the solver and result types.
+All source-output, global-coupling, and production flags stay false.
+
+The global balance scale includes the source profile's audited integrated
+inlet flux. The initial implementation used only net boundary flux, so equal
+inlet/outlet mass flow made a roundoff-sized mass balance appear to have unit
+relative error. The corrected scale treats through-flow as a gross flux
+reference and preserves the strict requested tolerance.
+
+An axial manufactured case starts from a uniform inlet state and converges on
+a nonuniform three-cell axial mesh to the known linearly varying pressure
+solution within the test's 2,000-iteration cap. Both maximum local residual
+and global relative balance are at or below `1e-8`; the retained states match
+the analytic solution at the asserted component tolerances. A zero-iteration
+control returns `maximum-iterations` without claiming convergence. The
+combined source-profile, residual, and pseudo-time suites pass (`22 passed`);
+Ruff and scoped `git diff --check` pass.
+
+This validates only a small, fixed-boundary manufactured solve. Outlet and
+outer-radius traces are caller-supplied; the solver does not own a plume
+contact, physical outlet selection, moving shock, or source/shock feedback.
+Next extend nonlinear-solve evidence to radially varying manufactured cases
+and mesh/CFL sensitivity, then derive and assemble the physical source/inlet,
+shock, contact, centerline, and facewise-outlet map. Keep global closure and
+production claims false.
+
+### 2026-11-13 radial manufactured pseudo-time solve follow-up
+
+Applied the pseudo-time solver to the radially expanding manufactured case
+with four annular cells, exact prescribed inlet/outlet/outer traces, and the
+cellwise manufactured volumetric source. At `CFL=0.25`, the initial normalized
+residual is `9.50219e-8`; the solver converges in 87 updates to a maximum local
+normalized residual of `7.73697e-11` and global relative balance residual of
+`9.71999e-11`. Density and internal energy remain positive in every retained
+cell. The test uses a `2,000`-iteration cap and requires both residual gates;
+all source/global/production claims remain false.
+
+The combined nozzle-profile, axisymmetric residual, and pseudo-time tests pass
+(`23 passed`), Ruff passes for the implementation and public MOC exports, and
+`git diff --check` passes. This is fixed-boundary manufactured evidence. The
+next solver evidence is mesh and CFL sensitivity for the axial and radial
+cases, followed by the physical source/inlet and moving shock/contact/outlet
+formulation. No measured plume validation has been performed by these cases.
+
+### 2026-11-13 axial pseudo-time mesh and CFL sensitivity
+
+Ran the axial linear-pressure manufactured solve across three nonuniform axial
+meshes and two local CFL values. All six runs met the `1e-8` local and global
+residual gates and stayed within `2,000` iterations:
+
+| Axial cells | CFL | Updates | Final max normalized residual | Maximum relative state error |
+| ---: | ---: | ---: | ---: | ---: |
+| 2 | 0.2 | 469 | `9.783e-9` | `5.007e-8` |
+| 2 | 0.4 | 233 | `9.866e-9` | `5.049e-8` |
+| 4 | 0.2 | 517 | `9.948e-9` | `2.218e-8` |
+| 4 | 0.4 | 257 | `9.621e-9` | `2.132e-8` |
+| 8 | 0.2 | 764 | `9.878e-9` | `4.294e-8` |
+| 8 | 0.4 | 381 | `9.966e-9` | `4.824e-8` |
+
+The test suite now covers this `N_x=2,4,8` by `CFL=0.2,0.4` matrix. The
+combined profile, residual, and solver suites pass (`29 passed`), Ruff passes,
+and `git diff --check` passes. This supports numerical robustness of the
+fixed-boundary manufactured solve over this small matrix; it does not select a
+physical plume boundary condition or establish global closure. The next
+physical tranche is to derive the source/inlet, moving shock/contact,
+centerline, and facewise outlet equation map and compare it against the
+all-subsonic boundary evidence before adding those unknowns to this solver.
+
+### 2026-11-13 axisymmetric quiescent-contact panel law
+
+Added `AxisymmetricQuiescentContactPanel` and
+`evaluate_axisymmetric_quiescent_contact_panel` as a local physical boundary
+operator. A straight downstream generator segment with positive endpoint
+radii defines an exact frustum side area
+`A = pi*(r_start + r_end)*sqrt(dx**2 + dr**2)` and outward normal
+`n = (-dr, dx)/sqrt(dx**2 + dr**2)`. For a stationary, inviscid contact
+against quiescent ambient, the integrated Euler boundary flux is
+`(0, p_ambient*n_x*A, p_ambient*n_r*A, 0)`. The result independently reports
+the interior pressure mismatch and `u dot n` as the pressure and kinematic
+contact defects. It validates the retained state and recomputes its reported
+diagnostics/traction during construction, rejecting altered result payloads.
+
+The MOC package exports the panel, result, and evaluator. The focused panel
+suite and the existing axisymmetric residual/nozzle-profile suites pass
+(`42 passed`); Ruff passes. Cases cover a cylindrical panel, a tapered
+frustum, exact normal-velocity cancellation for tangent flow, signed defects,
+invalid geometry/state, claim ceilings, and result tampering.
+
+This is a boundary-law component, not a closed free-boundary formulation.
+`axisymmetric_euler_finite_volume_residual` still represents a fixed-radius
+rectangular `(x,r)` mesh with caller-supplied outer traces; it does not consume
+sloped contact-panel geometry or traction. The pressure mismatch remains an
+acceptance diagnostic for mesh/refinement checks, not an extra scalar equation
+to append on top of the ambient traction flux. Next replace the fixed-radius
+outer-face measure with a conservative moving-contact mesh/residual, count its
+shape unknowns and independent equations, and integrate it with the source,
+shock/entropy, centerline, and characteristic-aware outlet maps. No global
+coupling, provider validation, or production claim follows from this local
+operator.
+
+### 2026-11-13 axisymmetric body-fitted Euler residual foundation
+
+Added `evaluate_axisymmetric_body_fitted_euler_residual` as a separate
+first-order finite-volume kernel on a moving axisymmetric contact mesh. The
+exact source profile pins the inlet radius and radial face coordinates; fixed
+normalized radial fractions map the remaining stations to the supplied
+contact radii. The kernel uses exact linearly varying frustum-shell cell
+volumes, annular axial-face areas, and conical radial-face areas with
+Rusanov-normal fluxes. It includes the integrated radial pressure source and
+uses the quiescent-ambient contact-panel traction at each moving outer face.
+
+For `N_x` axial intervals and `N_r` source-profile annuli, the local field
+block has `4*N_x*N_r` conservative unknowns and the same number of finite-
+volume balances. With the exact inlet radius fixed, the supplied downstream
+contact ordinates represent `N_x` shape unknowns and the `u dot n` panel
+defects represent `N_x` kinematic residuals. Contact pressure mismatch is
+reported as a compatibility diagnostic because the ambient traction is
+already prescribed in the conservative boundary flux; it is not appended as
+an extra scalar equation. Outlet states remain caller-supplied, so this count
+is only the local field/contact block and excludes source/shock feedback and
+the physical outlet map.
+
+The focused tests verify exact integrated volume for a tapered frustum,
+radial pressure-source cancellation for static pressure-matched contact,
+volume-integrated cell residual reconciliation to boundary/source balance,
+and exact inlet-geometry and outlet-data rejection. The body-fitted,
+contact-panel, axisymmetric residual, and nozzle-profile suites pass
+(`50 passed`); Ruff passes on the implementation, public export, and focused
+tests. The result records unknown/equation counts and keeps source match,
+global coupling, and production claims false.
+
+This kernel accepts contact radii and outlet traces rather than solving them.
+It has no shock-placement/entropy admission or independent physical
+validation, and its current first-order reconstruction needs an accuracy and
+refinement study. Next make contact geometry solver-owned, derive the complete
+inlet/shock/centerline/outlet closure, and add independent state/flux replay
+over mesh and domain refinements before any physical plume acceptance.
+
+### 2026-11-13 contact-shape kinematic update
+
+Added `advance_axisymmetric_contact_shape_from_kinematics` to derive contact
+ordinates from the stationary-contact kinematic law. For each panel normal
+`n=(-dR,dx)/L`, the equation `u dot n=0` gives `dR/dx=u_r/u_x`. The update
+integrates this relation panel by panel, pins the inlet radius to the source
+profile, and optionally under-relaxes downstream stations. Its typed result
+retains the source fingerprint, old/new radii, panel velocities, and replayed
+normal-velocity defects. Unit relaxation produces zero panel-normal velocity
+for the velocities used in the update; a partial step preserves the residual.
+Nonpositive axial velocity and a step that crosses the axis are rejected.
+
+The body-fitted, contact-panel, fixed-grid axisymmetric, and source-profile
+focused suites pass (`55 passed`). Ruff and selected-file whitespace checks
+pass. This update changes mesh geometry only and does not advance or re-solve
+the Euler state. Pressure match remains a separate convergence gate because
+the body-fitted residual applies ambient traction. Next connect the geometry
+update to a solver-owned state iteration and require field residual, ambient
+pressure defect, contact tangency, and global balance to converge together.
+The global shock/source/outlet formulation, entropy/refinement admission,
+provider validation, and production claims remain open.
+
+### 2026-11-13 candidate inventory and PR refresh
+
+Refreshed the working candidate without changing the index or worktree. The
+branch remains `work/washed-integral-visual` at
+`49f39a73be2b88ee20e4907d9eee1bb634acb400`; it has 176 commits ahead of its
+tracked `github/work/washed-integral-visual` ref and 939 commits beyond its
+`github/main` ancestor. A connected GitHub search for open PRs in
+`sheepfling/Exhaust-Plume` returned no results. The status inventory remains
+315 paths: 188 staged-only, 35 worktree-only, 47 in both snapshots, and 45
+untracked, with no unmerged entries. The earlier 304-path summary did not
+retain its exact path list, so the eleven-path set difference is not yet
+reconstructable; current path-area tallies are in
+[`product_suite_roadmap_v1.md`](product_suite_roadmap_v1.md).
+
+Reviewed the shape of the high-risk reflected-domain test overlay. The current
+file has 30,279 lines; its staged layer adds 12,929 lines and removes 5,749,
+while its unstaged layer adds 4,786 and removes 633 relative to the staged
+snapshot. The worktree introduces checks for the incoming expansion fan,
+characteristic outlet behavior, and source-to-axis seam, and changes a global
+closure expectation to distinguish interior-shock placement from the ambient
+boundary. Both diff layers pass `git diff --check`. This is a structural
+inventory, not a disposition of the solver/test semantics; the associated
+source-bound review and focused test rerun remain open. Preserve both layers
+and continue with that bounded overlay review before combining candidate
+changes.
+
+### 2026-11-13 source/axis diagnostic profile lineage correction
+
+The four-resolution source-to-axis regression exposed that the diagnostic
+expansion fan uses the ambient pressure-floor placement retained by its
+expansion attempt, while `result.placement` represents the distinct
+field-derived shock placement. The seam measurement had incorrectly required
+those two profile objects to be identical and the regression had taken the fan
+source pressure from the main placement. Updated the measurement to validate
+the expansion attempt's exact profile against its own converged profile audit;
+the main placement remains separately checked against the retained physical
+field. Updated the regression to consume the attempt's exact sample index.
+
+The first focused run exposed the stale stop-state expectation; the second
+exposed the mixed-profile lineage; after both were corrected, the four-case
+source-resolution regression passes (`1 passed in 151.05 s`). It requires the
+downstream field to have been attempted but keeps global coupling, chain
+promotion, and production claims false. Ruff passes on the measurement and
+test files; `git diff --check` passes for the staged and worktree test layers.
+The companion `test_global_transonic_closure_separates_shock_and_ambient_pressure`
+also passes (`1 passed in 15.97 s`). This is local diagnostic/refinement
+evidence only. The measured seam remains open, and the rest of Package A plus
+provider validation remain outstanding.
+
+### 2026-11-13 source-fan Euler inlet overlay review
+
+Reviewed the worktree expansion-fan cross-section inlet and its downstream
+request binding. The inlet builder requires the exact closure result, verified
+source lineage, audited expansion profile, and fan; it intersects the retained
+fan triangles with a strictly interior axial plane and rejects gaps or a
+section that does not begin at the symmetry axis. The independent measurement
+replays plane coverage, the Prandtl–Meyer ray relation, conservative
+dimensionalization, and entropy. The downstream solver consumes the exact
+face-count profile at its source plane, rejects interpolation and competing
+boundary handoffs, and retains global-coupling and production claims as false.
+
+`test_global_transonic_expansion_fan_cross_section_builds_audited_euler_inlet`
+passes (`1 passed in 133.92 s`). It exercises tampered-state and lineage
+rejection, wrong face count and incompatible inlet/outlet inputs, local
+field/contact solves, axial and transverse refinement, and facewise
+characteristic outlet behavior. Ruff passes on the inlet module and reflected-
+domain test; staged/worktree whitespace checks pass. The result is local
+research evidence only; the full source/shock/contact field, provider
+validation, and production promotion remain open. Package A still needs
+path-level disposition for the remaining MOC/Euler changes.
+
+### 2026-11-13 body-fitted conservative state/contact iteration
+
+Added `solve_axisymmetric_body_fitted_euler_pseudo_time` as a local research
+iteration over the existing body-fitted Euler residual. Each outer step
+advances cell conservative states with local CFL pseudo-time steps and
+positivity backtracking, then updates the contact ordinates from the
+stationary-contact kinematic law. The result retains and replays its final
+state, mesh, residual, gate histories, and claim ceilings. Convergence
+requires normalized cell residual, global balance, ambient pressure,
+contact-normal velocity, and relative shape change to pass together.
+
+A perturbed fixed-boundary `2 × 2` case converges in 692 iterations at
+`CFL=0.1` and shape relaxation `0.2`. The final normalized field residual is
+`1.5746000e-6`, global balance `9.8966928e-6`, relative contact-pressure
+residual `1.1969509e-6`, normal-velocity fraction `1.8876241e-7`, and shape
+change `5.2692146e-8`. Three companion regressions cover the exact uniform
+fixed point, coupled state/shape update mechanics, and typed rejection when
+the contact update crosses the axis.
+
+The same probe exposed a false rejection in the residual result's conservation
+replay: reintegrating stored per-volume cell residuals incurred roundoff just
+above the fixed absolute/relative threshold. The replay now uses `fsum` and a
+tolerance scaled to the summed cell terms. The full body-fitted module passes
+(`17 passed`), and Ruff passes on the residual, iteration, and tests.
+
+This verifies only a local fixed-boundary iteration using caller-supplied
+source and outlet traces and a uniform top-hat source profile. Shock placement,
+source feedback, physical outlet selection, multi-case physical validation,
+provider comparisons, and production eligibility remain open. Package A still
+requires path-level disposition of the surrounding MOC/Euler candidate.
+
+### 2026-11-13 expanded candidate-path and PR refresh
+
+Rechecked the worktree with
+`git status --porcelain=v1 --untracked-files=all`. It contains 319 file-level
+status entries: 188 staged-only, 35 worktree-only, 47 with both staged and
+worktree changes, and 49 untracked; there are no unmerged index entries. The
+area totals are 98 documentation/evidence, 135 implementation, 56 tests and
+fixtures, 9 build/release, and 21 generated/scratch paths. Expanding the
+untracked `tmp/` directory reveals four render files, which were previously
+counted as one directory entry. The exact 15-path difference from the dated
+304-path first pass remains unreconstructable because that pass did not retain
+its path list.
+
+A fresh repository-scoped GitHub PR search returned no open PRs. The branch
+and `HEAD` remain unchanged. This refresh establishes the inventory shape and
+current PR state only; it does not provide semantic dispositions for the 47
+overlays or approval to combine snapshots. Keep the staged and worktree
+versions separate while Package A review proceeds.
+
+### 2026-11-13 path-level snapshot inventory
+
+Created [`candidate_snapshot_inventory_v1.csv`](design/candidate_snapshot_inventory_v1.csv)
+from the live NUL-delimited Git status on branch `work/washed-integral-visual`
+at `49f39a73be2b88ee20e4907d9eee1bb634acb400`. It captures the 319 paths
+that existed before the inventory was created and includes its own row, for
+320 current status paths total: 188 staged-only, 35 worktree-only, 47 in both
+snapshots, and 50 untracked. Review-area counts are 99 documentation/evidence,
+135 implementation, 56 tests/fixtures, 9 build/release, and 21 generated or
+scratch paths. There are no unmerged index entries.
+
+For each captured path the CSV records the index/worktree status, area, staged
+Git blob ID where present, SHA-256 of the current working-file bytes where
+present, staged and unstaged diff line counts, an inventory-only review state,
+and an initial preserve/review action. The inventory row's own digest is
+omitted to avoid a recursive self-hash. These identities make the two Git
+snapshots auditable; they do not certify content or close semantic review.
+The refreshed GitHub search still found no open PRs. Package A remains open:
+next review the API/product overlays, then the global MOC/Euler overlays and
+their independent tests, then the whitepaper/build artifacts. Keep all index
+and worktree versions intact during those reviews.
+
+### 2026-11-13 standardized model-gallery overlay review
+
+Reviewed both Git layers independently for
+`src/exhaust_plume/products/workflow_model_gallery.py` and
+`tests/src/products/test_model_gallery.py`. The staged layer adds a
+bundle/spec-bound station inspector and source-declared section-channel
+uncertainty. The worktree layer adds validated spatial bounds, a field
+uncertainty panel, source/claim diagnostics, and layout adjustments. The
+review found that gray polygons for unavailable field uncertainty had no
+legend key and that explicit bounds were not readable in the diagnostics
+panel. Added those labels and extended the tests for bounds serialization,
+geometry enclosure, cropping rejection, and malformed intervals.
+
+The focused test command
+`MPLBACKEND=Agg PYTHONPATH=src python3 -m pytest --assert=plain -q tests/src/products/test_model_gallery.py`
+passes (`14 passed in 14.07s`). Ruff passes, and both staged and worktree
+`git diff --check` checks pass. Rendered overview, field, uncertainty, and
+diagnostics images were visually reviewed; the synthetic fixture remains
+explicitly `ENGINEERING_APPROXIMATE`, `UNIT_TESTED`, and disallowed for
+production claims.
+The two CSV rows now record a scoped semantic review. This does not close the
+all-API/all-lane Visualization audit or provider measurement acceptance.
+
+### 2026-11-13 canonical axisymmetric-zone gallery
+
+Added `render_axisymmetric_zone_gallery` for an `AxisymmetricZoneField`, a
+single `AxisymmetricZone`, or its canonical renderer-neutral projection. The
+static gallery writes digest-bound JSON/CSV and separate axial/radial views
+for pressure, temperature, density, Mach, and the supplied phase labels. It
+keeps the input's axial/radial interpretation explicit, does not revolve the
+2-D data or interpolate across zones, and records that provider/source
+provenance is unavailable when the input contract does not supply it.
+
+The three focused zone-gallery tests pass, Ruff passes, and the scalar and
+phase figures were visually inspected. The renderer and test are recorded as
+scoped reviews in the candidate inventory; the export in
+`src/exhaust_plume/products/__init__.py` is covered by the public-import test.
+Direct static rendering for support and projected-area results, browser
+interaction, provider-bound comparisons, and the complete all-API/lane audit
+remain open. This is evaluation tooling and does not change solver fidelity,
+physical validation, or production claim status.
+
+The refreshed 2026-11-13 candidate inventory now contains 322 status paths:
+188 staged-only, 35 worktree-only, 47 changed in both snapshots, and 52
+untracked, with no unmerged entries. It adds the gallery source and test to the
+prior 320-path inventory. The inventory records path identities and scoped
+review evidence; the broad candidate semantic review remains open.
+
+
+### 2026-11-13 axisymmetric characteristic pressure outlet
+
+Added a typed axial pressure-outlet state for the axisymmetric no-swirl Euler
+solver. On subsonic outward faces it imposes the requested static pressure
+while preserving the interior entropy, radial velocity, and outgoing Riemann
+invariant. On supersonic faces it retains the interior state and explicitly
+reports that the pressure datum was not consumed. Reverse flow and targets
+without a positive subsonic branch fail closed.
+
+The body-fitted pseudo-time request can select this boundary condition instead
+of a fully prescribed conservative outlet trace. The same resolved face states
+feed the finite-volume residual and local CFL estimate, and the final report
+retains each face's state, Mach number, invariant, and pressure-consumption
+status. The operator remains local research infrastructure; source/shock
+closure and production claims remain false.
+
+The boundary-specific regressions pass (`5 passed`), the complete
+body-fitted test module passes (`22 passed`), Ruff passes, and staged/worktree
+whitespace checks pass. The prior scalar Mach 3.016977 / 20.298 kPa transition
+was tied to the special assumption that immediate post-shock pressure equals
+ambient. Keep it as a diagnostic; it is not a required upstream state for the
+interior-shock formulation. The supplied Version 8 ZIP remains absent from the
+current attachment path and checkout.
+
+
+Candidate inventory follow-up: the new boundary module expands the live path
+inventory to 323 entries (188 staged-only, 35 worktree-only, 47 changed in
+both snapshots, and 53 untracked), with no unresolved index entries. The new
+source and its scoped test/report changes are included in the refreshed CSV.
+The global physical closure gate remains open.
+
+### 2026-11-13 product-suite plan and residual-replay diagnostic
+
+The active long-running goal remains
+`01a036e7-a58f-7a21-a9d1-a8738dd7fc9b`; the roadmap is its single working
+queue. The suite still has eight open delivery stages: candidate reconciliation;
+contract/fidelity and all-five-lane Visualization coverage; validation-data
+recovery; global physical source closure; physical shock-cell fitting;
+Signature and Sightline measurement validation; FPA source-bound image
+validation; and exact-candidate release qualification. Their dependencies and
+acceptance evidence remain in the roadmap's master sequence and packets A–H.
+
+A correctly underexpanded nozzle probe (`P0=10 MPa`, `T0=1200 K`, exit static
+pressure about `209.9 kPa` against `101.325 kPa` ambient) reaches the
+body-fitted residual constructor during iteration and is rejected by the
+stored-cell/global balance replay. A diagnostic reproduction that bypassed
+only that constructor check found the first rejection at iteration 256:
+energy-channel difference `2.7939677238464355e-9` versus replay tolerance
+`2.5615059656836092e-9`. This is a representational conservation-replay
+failure; the physical field is not converged and its physical global balance
+is not close to acceptance. The next packet is to derive replay roundoff from
+the absolute conservative face-flux/source assembly terms, add roundoff and
+true-imbalance coverage, and rerun the case without bypasses. Keep all
+physical conservation, positivity, entropy, and convergence gates unchanged.
+This packet precedes the still-open simultaneous source/shock/inlet/Euler/
+contact/centerline/outlet solve and does not close or promote the physical
+field.
+
+### 2026-11-13 conservative cell-replay roundoff correction
+
+The body-fitted residual now reports the component-wise absolute sum of its
+integrated face-flux, geometric-source, and volumetric-source assembly terms.
+The stored per-volume residual reintegration check scales its numerical
+consistency tolerance from this pre-cancellation magnitude. The physical
+global-balance acceptance threshold, field residual threshold, positivity,
+entropy, and contact gates are unchanged. The result report exposes the
+assembly scale so the representational allowance is auditable. The new
+constructor field is optional for compatibility with direct construction by
+existing callers; evaluator-created results always provide the measured
+scale, while legacy construction retains the earlier residual-based check.
+
+The correctly underexpanded case (`P0=10 MPa`, `T0=1200 K`, exit static
+pressure `209926.87 Pa`, ambient `101325 Pa`, four axial by two radial cells,
+characteristic pressure outlet) now runs through all 1200 requested
+iterations. It ends `maximum-iterations`; normalized field residual is
+`8.3607e-12` and relative global balance is `2.9990e-11`, but relative
+contact-pressure error is `0.8213` against `1e-3`. This is not physical
+convergence. The focused body-fitted module passes (`24 passed`), including a
+roundoff-offset acceptance and a true-imbalance rejection, and Ruff passes.
+The next physical slice is the solver-owned coupled source/incoming
+expansion/shock/Euler/contact/centerline/outlet residual; global plume closure
+and downstream production claims remain open.
+
+### 2026-11-13 simultaneous axisymmetric body-fitted root and radial trace audit
+
+Added `solve_axisymmetric_body_fitted_euler_coupled_root`, a separate research
+solver that uses bounded nonlinear least squares over positive conservative
+cell states and logarithmic contact-radius ratios. The square system has
+`4*N_x*N_r + N_x` unknowns and residual rows: four fixed-scaled integrated
+Euler balances per cell and one sound-speed-normalized contact-kinematic row
+per axial panel. It retains the solved field, contact radii, complete ordered
+residual vector, optimizer disposition, replayed conservation metrics, and
+claim-ceiling flags.
+
+The pressure and tangency gate now uses a reconstructed contact trace. It
+samples primitive variables at annular area centroids, extrapolates to each
+contact-panel midpoint, and applies a harmonic slope limiter when at least
+three radial cells are available. This keeps the boundary audit distinct from
+the outer-cell conservative traction.
+
+On the 10 MPa underexpanded fixed-source case with four axial cells and a
+characteristic static-pressure outlet, mesh continuation at
+`N_r=2,4,8,16,32` closed the nonlinear equation residual, global balance, and
+contact-tangency checks on every grid. The reconstructed relative
+contact-pressure defects were `0.76339677`, `0.65718388`, `0.47540074`,
+`0.29707966`, and `0.16264814`, respectively. The trend is monotone but the
+finest defect remains about 163 times the `1e-3` acceptance tolerance; all
+five cases correctly report `equation-root-but-physical-gates-failed`.
+The focused body-fitted module passes (`27 passed in 16.63s`), and Ruff passes
+on the solver and test. This is a local fixed-source operator and refinement
+diagnostic; it does not include source feedback, an interior shock, independent
+physical cases, or domain-refinement acceptance.
+
+This axisymmetric root is a separate fixed-source research prototype, not the
+canonical physical solver path. Continue the canonical planar-MOC
+source-expansion and shock/contact coupling; require a resolved source/inlet
+and outlet characteristic map plus joint mesh/domain evidence. Keep the
+global physical gate and downstream production claims open until the complete
+field passes independent conservation, entropy, positivity, interface,
+centerline, boundary, and observation validation.
+
+### 2026-11-13 axial mesh continuation countertrend
+
+Extended the body-fitted coupled-root regression to hold the radial mesh at
+`N_r=8` and continue the 10 MPa fixed-source problem over `N_x=2,4,8` on the
+same `0.2 m` domain. Each mesh continuation closes its scaled algebraic
+residual, global balance, and reconstructed contact tangency, but maximum
+relative contact-pressure defects are `0.23555854`, `0.47540074`, and
+`0.73655656`. The physical pressure gate remains closed, and the finer axial
+meshes worsen this diagnostic. The new regression passes as a fail-closed
+test; it does not encode the trend as acceptable physics. The complete focused
+body-fitted module passes (`28 passed in 21.46s`), and Ruff passes on the
+solver and test.
+
+Together with the prior fixed-`N_x=4` radial ladder, this shows the radial
+pressure improvement alone is not a joint convergence result. The uniform
+equivalent-area nozzle contract carries no wall contour or resolved lip
+expansion, while this local root fixes the source profile and has no fitted
+interior shock. Those omissions are candidate explanations, not conclusions
+proven by this experiment. The next physics slice belongs in the canonical
+solver-owned source-expansion/shock/contact coupling, followed by a coupled
+axial/radial and domain refinement audit. The axisymmetric prototype remains
+research-only and cannot stand in for canonical planar-MOC closure.
+
+### 2026-11-13 longer body-fitted pseudo-time instability probe
+
+Ran the fixed 10 MPa source profile on a `1.2 m`, `N_x=24`, `N_r=8` domain
+with an ambient characteristic pressure outlet. At CFL `0.1` and contact
+relaxation `0.1`, the iteration stopped at step 422 with
+`positivity-failure` at cell 151 after 308 backtracks. The field residual was
+`7532.92`, global balance `0.8708`, contact-pressure defect approximately
+`1.0`, tangency fraction `45953`, and terminal radius `0.2281 m`; the minimum
+cell pressure approached `1.47e-5 Pa`.
+
+Reducing CFL to `0.02` and contact relaxation to `0.05` avoided positivity
+failure but did not converge. At 2,400 iterations, field/balance/pressure/
+tangency defects were `0.1276/0.2449/0.5591/0.1391`, with terminal radius
+`0.0773 m`. Continuing the same setup to 3,600 iterations lowered the field
+residual to `0.0602` but worsened balance to `0.4708`; pressure defect stayed
+`0.5592`, tangency was `0.1012`, and terminal radius moved to `0.0250 m`.
+Thus additional pseudo-time does not settle the coupled physical gates or
+contact geometry. These probes are not physical validation and do not justify
+relaxing tolerances.
+
+The axisymmetric prototype remains a useful local challenger, but the
+fixed-source, no-resolved-contour setup is not a route to canonical closure by
+increasing domain length or iteration count. Continue with the canonical
+source-expansion/shock/contact formulation; require a solver-owned source
+branch and independent joint mesh/domain evidence before downstream fitting
+or product claims.
+
+### 2026-11-13 canonical upstream entropy refinement metric correction
+
+Corrected the upstream state-equation offset-refinement measurement. Its
+previous `maximum_target_boundary_entropy_log_residual` came from the fixed
+request-side target profile's thermodynamic-consistency check, so it was
+identical at every normal offset within a source case and could not represent
+refinement. The report now retains that input-consistency metric separately
+and adds `maximum_target_cell_entropy_log_residuals`, computed from the solved
+strip-cell entropies against the target entropy profile. The entropy-trend
+gate now uses the solved-cell quantity.
+
+Replaying the two 7- and 9-sample source closures at offsets
+`1e-3, 5e-4, 1e-4, 5e-5 m` confirms the corrected metric exposes an actual
+physical discrepancy. The 7-sample cell-entropy mismatches are
+`3.32036e-5, 4.42658e-5, 5.51872e-5, 5.66820e-5`; the 9-sample values are
+`2.49054e-5, 3.30264e-5, 4.23465e-5, 4.38363e-5`. Both increase as the
+sample approaches the target frontier. Meanwhile the input-side consistency
+values remain constant within each case (`4.18049e-5` and `2.35356e-5`), and
+the local Euler residuals decrease. The physical entropy trend correctly
+remains `TREND_FAILURE`; no threshold or promotion gate changed.
+
+The upstream offset-refinement and downstream shock-side cross-case tests
+pass (`2 passed in 1.42s`), and Ruff passes. Next resolve the source/target
+state and entropy coupling so the solved-cell mismatch converges under offset
+refinement; preserve the strict shock jump, entropy-production, full-vector,
+and global-closure gates.
+
+### 2026-11-13 joint axisymmetric mesh-refinement probe
+
+Ran a warm-started diagonal resolution ladder for the separate axisymmetric
+body-fitted local root, holding the `0.2 m` domain, uniform quasi-1D nozzle
+exit profile (`P0=10 MPa`, `T0=1200 K`), characteristic static-pressure
+outlet, and `101325 Pa` ambient fixed. The `(N_x,N_r)` cases `(2,2)`, `(4,4)`,
+and `(8,8)` return maximum relative contact-pressure defects
+`0.50289628`, `0.65718388`, and `0.73655656`; terminal contact radii are
+`0.07298256`, `0.07594421`, and `0.07733985 m`.
+
+Every solve reaches an algebraic root and passes the local integrated-balance
+and contact-kinematic tolerances, but every solve fails the `1e-3`
+contact-pressure acceptance gate. The diagonal pressure defect increases.
+This single path is not proof of general divergence or of a continuum limit;
+it establishes that these local root results cannot be accepted as physical
+convergence. The fixed source has no resolved nozzle contour or solver-owned
+source/shock feedback. Next implement the canonical source-expansion,
+shock/entropy, contact, centerline, and facewise-outlet coupling, then repeat
+independent mesh and domain refinement without changing thresholds. No
+production or downstream eligibility flag changes.
+
+### 2026-11-13 contact-trace pressure reconstruction audit
+
+Re-solved the `N_x=N_r=8`, `0.2 m`, fixed-uniform-source case from its default
+constant-state/contact initialization and compared three contact-pressure
+estimates at the first axial panel. Against `101325 Pa` ambient, the
+outermost-cell pressure is `173118.24 Pa` (`+70.85%`), an un-limited log-
+pressure secant trace is `171467.34 Pa` (`+69.23%`), and the existing limited
+log-primitive trace is `170670.10 Pa` (`+68.44%`). The measured contact-normal
+velocity fraction is `1.40e-6`.
+
+The large pressure discrepancy persists across these estimates, so changing
+the limiter would not repair the physical gate. This default initialization
+reports a maximum contact-pressure defect of `0.684`, while the prior
+continuation-warm-start case reports `0.737` on the same mesh; the local
+research result is initialization-sensitive and both outcomes remain far
+above the `1e-3` threshold. Preserve the independent pressure gate and direct
+the next implementation toward source-expansion/shock/contact coupling.
+
+### 2026-11-13 sparse body-fitted Jacobian and 16×16 refinement
+
+The local axisymmetric body-fitted coupled root now declares its finite-
+difference Jacobian sparsity from the cell-face stencil and contact-trace
+dependencies. A centered finite-difference audit on a nonuniform state found
+no residual derivative outside that pattern. Sparse trust-region least
+squares uses LSMR with `atol=btol=1e-12`, `conlim=1e12`, up to `10*n`
+iterations, and no extra regularization. The full body-fitted test module
+passes (`29 passed`) and Ruff passes.
+
+This enabled a warm-started diagonal ladder through `(N_x,N_r)=(16,16)` with
+1,040 unknowns. Scaled equation, field, global-balance, and contact-tangency
+residuals are `2.93e-11`, `3.27e-11`, `8.37e-10`, and `2.61e-12`, while the
+maximum contact-pressure defect increases to `0.77641447` against the
+unchanged `1e-3` gate. This improves local refinement throughput only; the
+fixed top-hat source, missing source/shock feedback, and physical acceptance
+remain open.
+
+### 2026-11-13 unit-specific source-expansion inlet audit tolerances
+
+The exact fan-cross-section to Euler-inlet measurement previously compared
+Mach and specific-heat ratio residuals against a tolerance expressed in
+radians. The request now supplies distinct Mach and gamma tolerances alongside
+the flow-angle tolerance. The audit report exposes ray-angle, Mach,
+flow-angle, and gamma residuals separately, and a `VERIFIED` audit checks
+that every retained residual agrees with its unit-specific tolerance.
+
+A regression perturbs gamma by `5e-8` while the angular tolerance is `1e-8`;
+the audit correctly returns `STATE_FAILURE` under a `1e-10` gamma tolerance.
+The focused source-fan integration test passes (`1 passed` in `114.59 s`),
+the exact-source downstream restart/lineage suite passes (`6 passed` in
+`97.09 s`), and Ruff passes. This repairs a local validation contract only;
+the fan handoff remains one-way research input and does not close global
+source/shock/contact coupling or authorize physical product claims.
+
+### 2026-11-13 source-fan inlet admissibility and integrated flux audit
+
+The independent fan-to-Euler inlet audit now reconstructs static pressure
+from each supplied conservative face state and requires both positive
+pressure and positive velocity normal to the downstream inlet plane. It
+integrates the solver-consumed face states over the retained transverse
+section and reports per-unit-span mass flow, axial and transverse momentum
+flux, and total-energy flux with explicit SI units. A reversed face fails
+even when the aggregate section mass flow remains positive; a positive-energy
+state with negative reconstructed pressure also fails the inlet flux gate.
+
+The focused global source-fan inlet regression passes (`1 passed` in
+`113.31 s`), including those failure cases and the separate Mach/angle/gamma
+tolerance checks. The exact-source downstream restart/lineage suite passes
+(`6 passed` in `99.00 s`), and Ruff plus whitespace checks pass. This records
+the flux presented to the downstream solver; it does not establish flux
+convergence across transverse resolutions or axial sections, global source/
+shock/contact closure, or physical product eligibility.
+
+### 2026-11-13 source-ray fan geometry and inlet-flux refinement
+
+The inlet profile previously derived its section bounds from fan triangles
+whose axis vertices came from the averaged-characteristic compatibility grid,
+while its point sampler admitted only the exact source-ray envelope. This
+made sufficiently fine outer-face samples fail as outside the retained fan.
+Fan triangles and inlet-plane coverage now use the direct source-ray/axis
+intersections; the averaged compatibility centerline remains available for
+existing MOC consumers and seam diagnostics.
+
+Using one retained 9-sample source closure and a fixed thermodynamic request,
+two planes at 25% and 75% of the direct-ray axis extent were audited at 8,
+16, 32, and 64 transverse faces. Every face center lies within the exact
+source-ray angle interval, and each profile passes independent characteristic,
+conservative-state, entropy, pressure-positivity, forward-flow, and integrated
+flux checks. For mass, axial and transverse momentum, and total energy, the
+successive midpoint-quadrature changes decrease at every refinement. The
+largest relative 32-to-64 change is `9.70e-6`, for transverse momentum at the
+25% plane; this is below the predeclared `1e-5` local quadrature criterion.
+
+The combined inlet/downstream integration regression passes (`1 passed` in
+`170.22 s`), the fan and point-sampler tests pass (`10 passed`), the expansion-
+fan Visualization tests pass (`2 passed`), and Ruff passes. This closes the
+local fan-inlet geometry and quadrature gate. It does not provide the missing
+solver-owned source/shock feedback, global conservation/entropy closure,
+external validation, or downstream production eligibility. Continue with the
+canonical source-expansion/shock/contact coupling; do not promote the
+one-way fan-to-Euler handoff.
+
+### 2026-11-13 independent source-ray fan geometry replay
+
+The source-fan admission check now reconstructs each direct ray-axis
+intersection from the retained source state and Mach angle, verifies the
+corresponding axis state, checks ordered ray support, and confirms each fan
+cell triangle uses the exact source point and adjacent ray endpoints. The
+fan-to-Euler inlet rejects a retained fan whose cell geometry fails this
+check. A regression displaces one fan-cell endpoint and confirms the geometry
+audit fails closed; the source-ray sampling tests pass (`11 passed`). The
+full fan-inlet integration/refinement/downstream regression passes
+(`1 passed` in `202.92 s`), the fan Visualization suite passes (`2 passed`),
+and Ruff passes.
+
+This closes a source-expansion geometry-consistency check within the one-way
+research handoff. It does not make the expansion profile respond to the
+downstream field, solve the source/shock/contact system simultaneously, or
+establish physical-field or production acceptance. The next physical task
+remains solver-owned source-expansion/shock/contact feedback with independent
+full-vector replay and mesh/domain refinement.
+
+### 2026-11-13 spatial-support and projected-area static galleries
+
+The standard gallery dispatcher now accepts canonical spatial-support and
+projected-area visualization adapters. Spatial support emits three labeled
+orthographic projections of the declared plume-frame AABB, rendering
+zero-width dimensions as lines or points without adding thickness, plus a
+bounds CSV.
+Projected area emits a scalar summary and a values CSV for the declared
+reference area and closed-zone count; it does not depict an inferred shape or
+orientation. Both galleries bind their view spec and image metadata to a
+canonical payload SHA-256 and write the standard gallery manifest.
+
+The legacy support and projected-area DTOs do not carry provider/snapshot
+provenance. Their manifests explicitly mark provider lineage unavailable and
+retain that limitation as a guardrail. Source-bound result context remains an
+open contract task; these renderers close only local static-gallery coverage.
+The focused visualization gallery module passes (`22 passed`), Ruff passes,
+and the generated support and projected-area plots were visually reviewed.
+
+### 2026-11-13 source-context propagation for supporting galleries
+
+The canonical support and projected-area visualization adapters now accept
+an optional `CanonicalVisualizationSourceContext`. Each adapter validates
+that the metadata capability matches its payload type and retains the full
+result metadata. Gallery view specs hash the capability payload separately
+from the source context; manifests preserve provider/version, result and
+snapshot IDs, output frame, time, and provenance when supplied. Payload-only
+legacy inputs continue to render but are explicitly marked as lacking
+provider lineage. The focused contract/gallery suites pass (`34 passed`),
+Ruff passes, and the source-bound support plot was visually reviewed.
+
+This does not add public spatial-support/projected-area result DTOs or wire
+provider outputs into the canonical result context. Those contract/provider
+adapters remain the next Visualization packet; no provenance is synthesized
+from a legacy snapshot.
+
+### 2026-11-13 source-bound supporting spatial result contracts
+
+Added public `SpatialSupportResult` and `ProjectedAreaResult` DTOs with
+capability-specific validation and exact `ResultMetadata`, plus explicit
+binders from legacy support/projected-area payloads. The binders reject
+capability mismatches and unsupported payload major versions; they require
+caller-supplied source metadata and never reconstruct it from a legacy
+snapshot. Canonical visualization dispatch now accepts either source-bound
+result directly and retains its metadata, while payload-only compatibility
+adapters remain marked as lineage-incomplete.
+
+Registered both result schemas and deterministic fixtures, and associated
+their result schema IDs with the existing supporting capability identities
+in the generated public contract manifest. Focused public contract, asset
+generation, API import, and visualization gallery suites pass (`57 passed`);
+Ruff and `git diff --check` pass. These contracts do not yet add request
+semantics to the primary snapshot lifecycle or wire legacy provider methods
+into a source-bound result path. Provider integration, the complete API/lane
+visualization audit, and physical product validation remain open.
+
+### 2026-11-13 basic shock-cell supporting capability integration
+
+Added explicit `SpatialSupportRequest` and `ProjectedAreaRequest` snapshot
+queries and separate supporting `CapabilitySpec` registrations, keeping them
+outside the three primary product capability registry. The canonical
+`ShockCellVisualProvider` now advertises and evaluates source-bound support and
+reference-area results from the same solver output and `SnapshotMetadata` as
+its visual result. Request digests are canonical; result metadata retains the
+exact snapshot, time, frame, provider identity, configuration lineage, and
+applicability. Geometry claims remain engineering-approximate and radiation
+is not applicable.
+
+Support bounds enclose the provider's retained x-r zone polygons embedded in
+z=0; the definition and warnings explicitly say these bounds are not a 3D
+physical plume envelope. A matched-flow result reports only the nozzle-exit
+section and does not infer downstream extent. The reference area is the
+nozzle-exit disk area, independent of observer direction; it is not a
+view-dependent projected-area solution. The legacy compatibility provider
+and other fidelity lanes were not assigned synthesized canonical metadata.
+
+Focused public contract, generated asset, API facade, canonical provider, and
+gallery suites pass (`67 passed`); Ruff and `git diff --check` pass. This
+closes source-bound support/reference-area integration for the basic shock-cell
+provider only. Auditing all supported APIs and five lanes, provider-feature
+comparisons, validation-data recovery, and physical Signature/FPA gates remain
+open.
+
+### 2026-11-13 five-lane gallery render integration
+
+Added an end-to-end gallery test that converts representative result fixtures
+for the basic shock-cell, reduced-order shock-train, straight-integral,
+curved/washed-integral, and planar-MOC lanes into standardized bundles, then
+renders the static views with plots enabled. The test verifies each lane's
+bundle digest, independent non-production claim ceiling, and overview,
+projection, channel, field, field-uncertainty, and diagnostics/claims
+artifacts. It passes (`1 passed` in `21.02 s`); Ruff and `git diff --check`
+pass.
+
+This is fixture-driven Visualization integration evidence, not provider
+completeness or physical validation. The reduced-order, curved, and planar-MOC
+inputs are locally constructed fixtures; provider-bound observations and the
+complete API/fidelity matrix remain open.
+
+### 2026-11-13 source-bound basic shock-cell zone field
+
+Added the public `plume.spatial.axisymmetric-zone-field@1` request/result
+contract and registered its deterministic JSON schemas and result fixture.
+The canonical basic shock-cell provider now exposes only the finite zones
+retained by the exact solver snapshot; matched-flow snapshots report the
+capability unsupported. Each result binds the request digest, snapshot/time,
+output frame, provider/configuration lineage, and the basic lane's
+engineering-approximate claim ceiling. Zone records preserve polygons,
+region type and label, static pressure, temperature, density, Mach, geometry
+status, and optional solver-declared shock/turn angles. No field is
+reconstructed from the sectioned-tube display envelope.
+
+The canonical zone adapter and gallery retain the source context, group the
+phase view by declared region type, export region labels and nullable angles
+in JSON/CSV, and render angle panels only when values are declared; missing
+zones are visibly masked. Visual review moved the phase legend out of the
+slender plot area and confirmed the numeric angle scales are legible. The
+provider result was compared field-by-field with the raw
+`ShockCellSolveResult` Visualization adapter, including polygon geometry,
+region annotations, all scalar channels, and angle arrays. Contract asset,
+provider, and gallery checks pass (`32 passed`); the strengthened provider to
+gallery regression passes again (`1 passed`). Ruff and `git diff --check`
+pass.
+
+This closes a basic-lane API/renderer lineage slice. It does not establish
+provider observation agreement, external physical validity, or production
+eligibility. The remaining all-provider/fidelity Visualization matrix,
+validation-data recovery, global physical closure, Signature and Sightline
+measurement checks, FPA acceptance, and release gates remain open.
+
+### 2026-11-13 five-lane region map
+
+The standard model gallery retained each field's source-declared
+`region_types` and `region_labels` in its bundle export but did not render them
+as a linked view. Added a separate `model.regions` map: fill colors follow
+declared region types, text follows declared region labels for fields with at
+most 24 polygons, and repeated polygons with the same label share one map
+annotation. Larger fields state that exact labels remain in the bundle JSON;
+fields without region annotations are shown as geometry only.
+The image metadata binds the same bundle and view-spec digests as the other
+gallery artifacts; no geometry, label, or physical feature is inferred.
+
+The view appears in the five-lane galleries and mission-timeline sample
+manifests. The combined focused gallery, five-lane, mission-timeline,
+expansion-fan, zone/provider, public API, and contract-asset suite passes
+(`118 passed in 26.78 s`). That API pass caught and corrected a stale
+registry-count assertion (`9` versus the ten registered capability
+identities); Ruff and `git diff --check` pass. The true basic shock-cell
+provider output was visually reviewed: repeated expansion-region labels share
+one annotation, declared region types remain color-coded, and the categorical
+legend sits outside the geometry. The six-zone preview is at
+`/private/tmp/exhaust-plume-basic-region-map/model_regions.png`; its manifest
+retains the exploratory/unverified claim ceiling. This visual QA does not
+establish provider-observation agreement or physical validity. The broader
+API/view matrix and all external measurement gates remain open.
+
+### 2026-11-13 exact polygon-derived axial station slices
+
+The five-lane model gallery now renders radial channel profiles at
+spec-bound axial fractions (default `0.25`, `0.5`, `0.75`). Each value comes
+from an exact vertical intersection with a retained polygon and remains
+zone-constant; no interpolation or continuous field reconstruction occurs.
+The half-open axial convention assigns a shared x-face to the downstream
+polygon. Masked values are hatched, uncertainty is shown only where the source
+declares it, and stations without an intersection are explicit in both the
+view and CSV. The CSV records exact coordinates, polygon/region identity,
+channel values, masks, uncertainty, and bundle/view-spec digests.
+
+Focused gallery, five-lane fixture, and mission-time tests pass (`73 passed`);
+Ruff and `git diff --check` pass. The actual basic-provider slice gallery was
+visually checked for all six retained polygons, with its
+`EXPLORATORY_ANALYTICAL` / `UNVERIFIED` claim ceiling visible. This advances
+Visualization's axial-slice coverage; complete API/view coverage, provider
+observation agreement, physical validity, and production eligibility remain
+open.
+
+### 2026-11-13 shared Visualization API-by-view audit
+
+The renderer-neutral coverage table now maps each of the four public
+`ProductResult` families, source-bound spatial capabilities, five model-lane
+bundles, and downstream FPA input to its binding, available static/interactive
+views, and inference limits. The older lane table was corrected: all five
+provider adapters now emit source-bound model-lane results, while individual
+views remain conditional on retained source fields. Six focused API/gallery
+modules pass (`69 passed`).
+
+The audit found two frozen capability identities without independent v1
+request/result specs or standard visualization adapters:
+`plume.spatial.local-field@1` and `plume.image.spectral-radiance@1`. FPA has a
+separate downstream visualization input, which does not define the latter as
+an independent public result contract. Both identities remain explicit
+contract-resolution work before the suite can claim coverage of every
+registered standard API. Provider-output parity and external measurement
+acceptance also remain open.
+
+### 2026-11-13 exact FPA source-image binding
+
+`FpaVisualizationInput` now requires the pixel image's
+`FpaRaySourceBinding` and checks exact equality with the associated
+`FpaSourceReference`. This closes the path where an electron image with no
+lineage could be paired with an unrelated source. The ray-result adapter and
+mission-exposure composition already bind images; synthetic raw-array
+fixtures now bind their declared test source explicitly. The focused FPA
+operator, visualization, gallery, and mission-time suites pass (`58 passed`),
+Ruff passes, and the mismatch test rejects both absent and changed source
+identity.
+
+The typed-quantity audit also confirms that `FpaPixelImage` contains expected
+detector electrons, dark electrons, variance, and masks. It cannot fulfill the
+registered `plume.image.spectral-radiance@1` result without a separate
+per-pixel spectral-radiance field. A source-bound, versioned detector-frame
+result remains a separate contract task; no radiance or detector claim was
+promoted by this boundary fix.
+
+### 2026-11-13 FPA visualization input digest
+
+The FPA view spec now fingerprints the complete `FpaVisualizationInput`,
+including expected-electron pixels, dark current, variance, validity mask,
+detector response, camera metadata, optional digitized counts, and policy.
+Projection rejects a source-only or stale view spec and echoes the exact input
+digest next to the view-spec digest. Static, interactive, mission-sample, and
+integrated-exposure renderers now create their default specs from the complete
+input. A focused regression mutates pixel output while keeping the ray source
+identity fixed and confirms the old spec is rejected. The focused FPA,
+operator, gallery, and mission-time suites pass (`58 passed`); Ruff passes.
+
+### 2026-11-13 typed FPA detector-frame contract
+
+Added the separate downstream `plume.fpa.detector-frame@1` result contract,
+JSON Schema, synthetic fixture, and digest manifest without changing the
+registered spectral-radiance identity or the frozen provider-API assets. The
+frame names electron and variance units, validates dark-current and ADC
+relationships, retains masks and optional counts, and binds to the exact ray
+result, source times, pixel geometry digest, and detector-operator input
+digest. Mission FPA snapshots and integrated exposures now serialize through
+the typed adapter. The focused contract, public-schema, FPA operator,
+visualization, and mission suite passes (`63 passed`); Ruff passes and Pyright
+reports zero errors, warnings, or information items.
+
+The independent API freeze check remains open: the current candidate's public
+v1 manifest lists ten capabilities while its accepted freeze lists nine, with
+`plume.visual.model-lane@1` as the extra entry. Keep the accepted baseline
+unchanged and resolve this through an explicit versioned extension or other
+contract migration. FPA provider eligibility and measured detector validation
+also remain open; the generated example is synthetic contract evidence only.
+
+### 2026-11-13 accepted public-contract freeze reconciliation
+
+At candidate `49f39a73`, restored
+`schemas/public_contract_manifest_v1.json` from the accepted `HEAD` content;
+its SHA-256 is again
+`4f91c6891a19f71ea6ff3952801092d345c9908afef47823e557f3a6b790594e`. The
+generator no longer writes into that frozen v1 manifest. It deterministically
+generates `schemas/public_contract_extension_manifest_v1.json`, bound to the
+accepted freeze, for the typed spatial-support, axisymmetric-zone-field,
+projected-area, and model-lane contracts. The FPA detector-frame contract
+remains in its independent manifest. Engineering flux, local-field, and
+per-pixel spectral-radiance are explicitly marked unsupported until their
+own request/result semantics are implemented; detector electrons are not
+treated as spectral radiance.
+
+The asset checker now verifies extension schema/fixture digests and model
+validation, the accepted baseline digest and identity list, and deterministic
+generation. `python3 scripts/check_public_contract_assets.py` passes;
+`PYTHONPATH=src:scripts python3 -m pytest --assert=plain -q
+tests/src/contracts/test_public_contract_assets.py
+tests/src/validation/test_api_freeze.py` passes (`8 passed`); Ruff passes on
+the touched Python files and the focused diff has no whitespace errors. This
+closes the manifest-freeze mismatch only. It is contract/software evidence,
+not physical or provider validation. Next, define and exercise independent
+contracts for the three unresolved API identities while preserving the FPA
+detector-frame boundary. The API-008A crosswalk identifies
+`PlumeFluxSectionResult` as a compatibility witness and defers its final
+public handoff to HND-001; do not create a new v1 schema by wrapping that
+legacy DTO. Define local-field and per-pixel spectral-radiance semantics
+independently, and resolve engineering flux through that handoff decision.
+
+### 2026-11-13 scoped candidate review: FPA detector-frame contract
+
+Reviewed the detector-frame contract, its adapter, schema/fixture generator,
+generated JSON Schema and digest manifest, synthetic fixture, contract guide,
+and focused contract test. The boundary keeps expected electrons, dark
+current, variance, masks, and deterministic ADC output separate from
+per-pixel spectral radiance; the adapter binds the exact ray result, pixel
+geometry, detector inputs, and source/exposure times. The focused contract,
+operator, and FPA-view set passes (`24 passed`), and Ruff passes on the
+contract, adapter, generator, and contract test.
+
+This closes only that scoped contract/assets slice. The low-level ray-to-
+detector operator rejects outside-applicability results but does not enforce
+a per-fidelity FPA eligibility decision. The current fidelity matrix marks
+existing ray lanes as FPA-unsupported. Preserve the deterministic adapter as
+operator-level evidence; define and test explicit source admission before
+claiming an eligible FPA product lane. Provider-bound camera/detector
+observations and disjoint validation remain unavailable.
+
+
+### 2026-11-13 spectral-radiance image contract and roadmap sync
+
+Added the typed request/result contract for `plume.image.spectral-radiance@1`
+and a deterministic adapter from exact spectral ray-transfer results. The
+adapter binds request/result and pixel-geometry digests, aggregates a
+collection-weighted mean per pixel, carries source radiance separately from
+background transmittance, and marks invalid or unmapped pixels fail-closed.
+The additive extension manifest now includes this identity, both generated
+schemas, and a synthetic contract fixture while preserving the frozen public
+v1 manifest. Its support gate remains `release_supported: false` until a
+provider/view and provider-bound measurement validation are available. FPA
+detector electrons remain a distinct quantity and contract.
+
+Evidence: `python3 scripts/check_public_contract_assets.py` reports that
+public schemas, fixtures, the extension manifest, and the frozen baseline are
+valid. The focused spectral-image, public-contract-assets, API-freeze, and
+public-v1-contract modules pass (`24 passed`). This establishes contract,
+adapter, and asset conformance only; it does not establish physical radiance,
+provider/view parity, observational accuracy, or FPA source eligibility.
+
+At that checkpoint, the active roadmap and candidate inventory were refreshed.
+The tree contained 380 paths: 185 staged-only, 59 worktree-only, 50 changed in
+both snapshots, and 86 untracked. Review notes were retained only for exact
+matching snapshots. The next candidate-control action remained grouped
+semantic review of both local snapshots; then-next contract actions were
+local-field semantics, spectral-image provider/view behavior, and the deferred
+engineering-flux handoff. Validation archives, global physical closure,
+shock-cell acceptance, Signature/Sightline measurement validation, FPA
+observation validation, and release qualification remained open.
+
+### 2026-11-13 local-field request/result contract
+
+Added an additive `plume.spatial.local-field@1` point-query contract with
+ordered 3-D query points, a named coordinate frame, requested field IDs, and
+per-channel semantic, unit, provider-declared sampling method, sample status,
+and optional absolute standard uncertainty. Results bind to exact provider
+and snapshot metadata, echo the query points and channels, require channel
+arrays to align with points, and reject missing values marked valid. The
+contract is registered in the supporting capability registry and both public
+API facades. The accepted v1 manifest remains frozen; the extension manifest
+adds the schemas and synthetic fixture while keeping
+`release_supported: false` pending provider behavior, standard views, and
+measurement validation.
+
+Evidence: focused public contract tests pass (`7 passed`),
+`python3 scripts/check_public_contract_assets.py` validates generated schemas,
+fixture and extension-manifest digests plus the frozen baseline, Ruff passes
+on touched Python files, and the public API facade import resolves the new
+contract. This is contract and serialization evidence only; no provider
+sampling or physical field measurement has been validated. The next local-
+field slice is provider/view behavior and per-provider declared-field coverage.
+The independent global source-field closure, external validation data,
+Signature/Sightline and FPA observation gates, and release qualification
+remain open.
+
+### 2026-11-13 source-bound local-field Visualization
+
+Added `CanonicalSpatialLocalFieldData` to the canonical visualization
+dispatcher and public API facades. The shared product gallery now accepts the
+typed local-field result and produces XY/XZ/YZ point maps, a separate
+query-order plot with declared uncertainty, and exact JSON/CSV exports. The
+view spec binds to the full source result and selected fields. Invalid samples
+stay marked and empty; the renderer does not interpolate, connect samples,
+or treat query order as time. The gallery manifest retains provider, result,
+request, snapshot, frame, and model-lineage identity.
+
+The focused gallery and public-contract modules pass (`9 passed`); the public
+asset checker and Ruff pass. A synthetic fixture gallery was visually
+inspected after correcting its colorbar layout. This verifies software view
+behavior only: provider sampling agreement and measurement validation remain
+open, and `plume.spatial.local-field@1` remains `release_supported: false`.
+Next validate declared local-field sampling across providers and implement
+standard spectral-radiance image views. Global physical closure, validation
+archive recovery, Signature/Sightline and FPA observation gates, and release
+qualification remain open.
+
+### 2026-11-14 generated candidate artifact role audit
+
+Rechecked the candidate snapshot against live Git status: the inventory has
+385 rows and its path set matches all 385 staged, worktree, overlapping, and
+untracked paths. The current GitHub search for open PRs in
+`sheepfling/Exhaust-Plume` returned none. A scoped role review identified 17
+dated `output/pdf/whitepaper-review-*` files (one staged addition and 16
+untracked files) plus four `tmp/pdfs/` page/build renders. The inventory now
+records their generated-review role, preserves each existing Git status, and
+excludes them from release packaging pending a retention decision and
+regeneration from the exact release candidate. Their PDF content and layout
+were not reviewed. Semantic review of the other candidate paths and the
+broader release-tooling review remain open; no path was staged, removed, or
+merged.
+
+### 2026-11-14 source-bound spectral-radiance image gallery
+
+The standard static and interactive Visualization workflows now accept the
+typed `SpectralRadianceImageResult`. The static gallery renders separate
+source-radiance and background-transmittance maps, a validity map, and separate
+selected-pixel spectra. It exports the exact result JSON, per-pixel and
+per-wavelength CSV with invalid numeric samples blanked, and a view spec bound
+to the complete result digest. The linked viewer supports field, wavelength,
+and pixel selection; canvas display uses nearest source pixels and labels
+zero-based row/column coordinates without inferring camera angles. Source
+radiance remains separate from transmittance and downstream detector values.
+
+Evidence: image, shared-gallery, and local-field suites pass (`28 passed`);
+Ruff passes; the generated inline viewer script passes `node --check`; and
+the synthetic gallery's map and selected-pixel figures were visually
+inspected. This is typed-result rendering evidence only. Provider sampling,
+measurement-space validation, exact mission-state coverage, and the full
+all-API Visualization audit remain open. The spectral-radiance image identity
+remains `release_supported: false` until its provider and measurement gates
+close.
+
+### 2026-11-14 product-suite plan and branch rebaseline
+
+The active long-running goal remains the single product-suite goal; the
+roadmap is its execution queue. The refreshed candidate inventory contains
+386 paths (185 staged-only, 59 worktree-only, 50 changed in both snapshots,
+92 untracked), with exact path/status agreement and matching recorded
+worktree hashes. GitHub reports no open PRs. Its current comparison of remote
+`work/washed-integral-visual` against `main` is diverged (777 commits ahead,
+14 behind) at merge base
+`9e1a8047c05dde955add876ef7346f47fdb07329`; the local candidate is at
+`49f39a73` and remains dirty. The local candidate is 176 commits ahead of
+cached `upstream/work/washed-integral-visual`; local `main` is 14 ahead/14
+behind cached `upstream/main`. No branch or PR integration was performed.
+Refresh refs and reconcile the exact base and candidate history before
+creating the next `feature/` branch.
+
+### 2026-11-14 FPA source-admission boundary audit
+
+Reviewed the current FPA visualization source path and its exact worktree
+patch. `FpaSourceReference.validate_for_fpa` rejects failed, outside, and
+undeclared-applicability rays and preserves fidelity metadata, but it does not
+consult fidelity metadata to authorize a source lane. The focused regression
+covers status/applicability and source binding, not a fidelity allowlist.
+
+The solver matrix marks all three current spectral-ray-transfer lanes
+`focal_plane_array: not_supported`. The release manifest advertises no FPA
+provider, labels the lane `scoped-downstream-boundary`, and its guard requires
+an empty provider list. This correctly keeps current lanes out of release
+promotion, but it is not a runtime per-fidelity source-admission contract.
+Keep FPA production eligibility closed. Next define a typed admission decision
+bound to the exact ray result, provider/fidelity, and validation evidence;
+make production composition enforce it while preserving deterministic
+operator-level previews under their existing claim ceiling. Provider-bound
+camera/detector observations and disjoint validation remain missing.
+
+### 2026-11-14 validation-archive availability recheck
+
+The prior corpus intake report remains evidence that the user-supplied Version
+8 archive was verified at SHA-256
+`79c2a34dd4c43bd976ceb8773fdccd78a2592d903bf03ca57c2aef82f882e9aa`: 138 ZIP
+members, 137 internal checksum entries, and 57 source-corpus tests passed.
+That is historical integrity evidence; the archive and extracted payload are
+not in the current workspace, the former attachment root is absent, and no
+ZIP files are present under `/tmp` or `/private/tmp`.
+
+GitHub confirms PR #5 was merged, but its 21 changed files contain handoff
+documents and digest files, not either raw archive. The PR body names the
+expected hashes but gives no download location. A PR review comment explicitly
+reported that the corpus was not retrievable and no source was documented
+([review comment](https://github.com/sheepfling/Exhaust-Plume/pull/5#discussion_r3850849145)).
+The v0.1.0a1 release has only wheel and source-distribution assets. The
+separately hashed MVP alignment archive
+`plume_mvp_validation_alignment_v1.zip` (expected SHA-256
+`569aa7f0572f454a1a539b2fbecd977107aced9cab8eb2e65f01c814f8494ceb`) remains
+missing; do not substitute the embedded Version 8 alignment overlay. The
+recovered Version 8 corpus also contains no FPA camera/detector observations.
+
+Next: recover the exact archives from their owner/source, or record that
+retrieval dependency while continuing independent product and physical work.
+No external product measurement claim is accepted by this availability audit.
+
+### 2026-11-14 FPA source admission and evidence attestation
+
+Added an exact source-admission decision for the FPA promotion boundary. It
+binds the ray-transfer capability and provider to the full source-fidelity
+digest, applicability-domain digest, and the identity and SHA-256 of reviewed
+evidence. It separately rejects failed and out-of-domain source results before
+matching a rule. The checked-in admission-rule registry is empty because no
+source lane currently has accepted FPA evidence. Deterministic source-bound
+operator and visualization previews remain usable; they do not receive
+production eligibility from this decision.
+
+FPA external datasets now declare an evidence origin and, for measured data,
+an evidence record ID and package digest. A source-controlled attestation
+must bind those values to the digest of the exact dataset contents and
+lineage. Its registry is also empty pending recovery and review of the
+observation corpus. Therefore synthetic fixtures cannot set
+`external_validation_verified`, and self-declared measured metadata cannot
+pass without a registered content/package attestation. Even correctly
+attested datasets remain blocked until their source lane matches an accepted
+admission rule. No FPA production claim is enabled.
+
+Verification: the focused FPA external-comparison and visualization suites
+pass (`18 passed`); Ruff passes for the changed source, exports, and tests.
+The rule/attestation matching paths were exercised with temporary test-local
+registries; the checked-in registries remain empty. These checks establish
+fail-closed software behavior only. Source-bound physical radiance, eligible
+source fidelity, recovered observations, and disjoint measured detector
+validation remain open.
+
+### 2026-11-14 source-bound model-lane local-field sampling
+
+Added a shared `plume.spatial.local-field@1` evaluator for model-lane cell
+fields and registered it with the basic shock-cell, reduced-order
+shock-train, straight-integral, and planar-MOC providers. Requests identify a
+channel as `<percent-encoded-field_id>/<percent-encoded-channel_id>` in the
+source result's exact frame. Points are interpreted in its `(x, r, 0)`
+meridional plane. The result carries
+the exact snapshot and parent model-lane result, uses the containing cell's
+retained value without interpolation, preserves source-declared cell
+uncertainty, and reports outside, off-plane, missing-value, or ambiguous
+shared/overlap samples explicitly. Non-partial requests fail on any invalid
+sample.
+
+The curved/washed integral lane is intentionally not advertised for this
+capability: its retained result exposes section/path data but no spatial cell
+polygons, so a pointwise field would require inventing unsupported data.
+Its existing sectioned-tube and model-lane views remain available. The
+local-field identity stays `release_supported: false` pending provider
+observation validation; these checks establish contract-bound software
+behavior, not physical agreement.
+
+Verification: focused local-field gallery and product/provider checks pass
+(`15 passed`), including provider sampling for all four cell-backed lanes and
+explicit curved-lane non-support. Ruff passes for the changed implementation
+and tests, and `git diff --check` passes. The full all-API Visualization audit,
+provider-observation comparisons, global physical closure, and release gates
+remain open.
+
+### 2026-11-14 all-subsonic mixed-consumer regression revalidation
+
+Re-ran the all-subsonic mixed-consumer regression against the current
+worktree. Its default characteristic inlet now stops earlier with the
+independently retained `no-admissible-mach-root` result and a signed invariant
+gap of `0.768401173788 m/s`; the separate inlet-gap regression passes and
+continues to assert that stop. To exercise the downstream state/entropy and
+mixed-regime consumer stages, the non-promoting integration fixture now
+selects the explicit `FULL_STATE_RUSANOV` research inlet on its downstream
+refreshes. This does not change the solver default or admit the research
+boundary as a physical inlet.
+
+The mixed-boundary synthetic closure's maximum normalized component residual
+is `1.812639613174632e-16`, rather than bitwise zero. Its componentwise gate
+passes; the assertion now permits `1e-15` roundoff. The focused mixed-consumer
+regression passes (`1 passed in 13.62 s`), the separate default inlet-gap
+regression passes (`1 passed in 6.58 s`), Ruff passes on the test module, and
+`git diff --check` is clean.
+
+This restores the intended local state-consumption regression only. The
+observed default characteristic no-root remains open, the mixed consumer
+still does not solve the global free-boundary PDE, and global closure,
+physical shock-cell acceptance, measurement validation, FPA eligibility, and
+release remain open.
+
+### 2026-11-14 nozzle handoff conservation and visualization evidence
+
+The solver-side `PlumeFluxSection` now validates that named species mass-flow
+rates sum to total mass flow within a relative tolerance of `1e-8` (and rejects
+duplicate species). `from_nozzle_exit` retains ambient pressure, advective
+momentum, and pressure-thrust momentum separately while preserving their
+vector sum as the total handoff momentum. Construction checks that the
+pressure-thrust vector closes against `(static pressure - ambient pressure) ×
+area × section normal`; the pressure-match residual is derived from the
+retained pressures. The renderer-neutral engineering-flux view exports these
+values when available and leaves absent decomposition fields null rather than
+inferring them for older manually constructed sections.
+
+Verification: `tests/src/contracts/test_handoff.py`,
+`tests/src/models/integral/test_straight.py`, and
+`tests/src/contracts/test_public_v1_contracts.py` pass (`20 passed`); Ruff and
+`git diff --check` pass. The raw Version 8 and alignment archives remain absent
+from the workspace and temporary attachment root checked on this date.
+
+The broader conformance run found that the shared harness incorrectly required
+fixture request cases to enumerate every capability advertised by a provider.
+It now requires every fixture case to be advertised while separately checking
+that snapshots support every advertised capability and that declared
+unsupported capabilities are absent. The registered-provider and fake-provider
+conformance tests, handoff tests, integral tests, and public v1 contract tests
+pass together (`32 passed`). Ruff and `git diff --check` pass on the harness
+change as well.
+
+This earlier checkpoint closed only the solver-side species and pressure-thrust
+accounting gap. The later schema-backed entry below records the canonical DTO
+and fail-closed legacy adapters. Solver-state adaptation, provider-bound
+validation, physical closure, and release gates remain open.
+
+### 2026-11-14 schema-backed plume-flux handoff
+
+Added `PlumeFluxSectionV1` as a closed Pydantic wire DTO with a generated
+JSON Schema and synthetic contract fixture recorded in the additive extension
+manifest. It carries frame and section pose, center and unit normal, area,
+mass/species flows, total and decomposed momentum, static/ambient pressure,
+pressure residual, cross-section moments, provenance, applicability,
+uncertainty, and separately named `total_energy_flow_W` and
+`stagnation_enthalpy_flux_W`. Validation checks center/pose identity, species
+mass closure, advective-plus-pressure momentum, pressure-thrust closure,
+pressure residual, symmetric positive-semidefinite section moments, finite
+values, and JSON-compatible uncertainty. The accepted base v1 manifest and
+freeze remain unchanged; engineering flux remains an unresolved capability
+because no provider request/result contract is bound to this supporting
+section schema.
+
+Added explicit adapters to the frozen 0.1.x flux DTO. Legacy-to-v1 conversion
+derives pressure thrust from the legacy pressure, area, and normal, retains
+`total_energy_flow_W` under that name, and leaves stagnation enthalpy and
+characteristic radius absent. The v1-to-legacy adapter refuses enriched
+canonical sections when enthalpy or radius would be dropped. A frame transform
+rotates the normal and momentum vectors, transforms the section centre and
+pose, and retains the second moment in its section-local transverse basis.
+
+Verification: the focused handoff, schema-generation, public API, legacy DTO,
+integral-continuation, and provider-conformance selection passes (`51 passed`);
+`scripts/check_public_contract_assets.py` confirms generated schemas, fixtures,
+the extension manifest, and frozen baseline; Ruff and `git diff --check` pass.
+The internal solver handoff still lacks the time/frame/pose, section moments,
+typed provenance/applicability, and uncertainty needed for a lossless
+solver-state-to-v1 adapter. That adapter and a provider request/result
+contract remain open, as do external measurement validation and release.
+
+### 2026-11-14 long-goal plan and candidate inventory sync
+
+Confirmed the active goal `01a036e7-a58f-7a21-a9d1-a8738dd7fc9b` remains the
+single long-running objective for the complete Visualization, Signature, and
+FPA suite. The live roadmap is its execution queue; this document remains the
+evidence ledger. No second goal is needed.
+
+The queue remains dependency ordered: review and reconcile the candidate;
+finish contracts and all-API Visualization/state coverage; recover and qualify
+the Version 8 and alignment evidence in parallel; close the global physical
+source field; fit and validate production shock-cell chains; validate
+Signature intensity and Sightline radiance independently; validate FPA only
+after source admission; then qualify one exact release candidate. The goal
+stays active until the release manifest reports `release_ready=true`.
+
+Refreshed the candidate inventory against Git: 398 paths total, comprising
+185 staged-only, 63 worktree-only, 50 changed in both snapshots, and 100
+untracked. The expanded Git path/status set matches the inventory, and every
+recorded worktree hash matches its current file; the inventory's own hash is
+intentionally blank. This plan sync changes no candidate disposition, product
+claim, or release gate. The external archives, global physical closure,
+provider-bound measurements, production cell acceptance, FPA source
+eligibility, and release qualification remain open.
+
+### 2026-11-14 Visualization claim-axis consistency review
+
+Reviewed the worktree source-bound `plume.visual.model-lane@1` result and its
+basic shock-cell provider path. The result carried two geometry-claim
+representations: canonical `metadata.claims.geometry` and the renderer-facing
+`claims.geometry_claim`. Before this change, the latter could claim validated
+production geometry while the canonical result metadata remained
+engineering-approximate. The contract now rejects that mismatch during model
+validation. A regression mutates a real basic-lane result to the contradictory
+claim and confirms it fails closed.
+
+Verification: the five-lane standardizer and provider selection plus public
+contract-asset tests pass (`51 passed`); Ruff and `git diff --check` pass for
+the touched source and regression. This is a scoped contract-integrity review
+of the current worktree. The staged snapshot and broader API-by-view audit
+remain open. No production capability or lane claim was promoted.
+
+### 2026-11-14 shared dispatch for spectral-radiance images
+
+The canonical Visualization dispatcher did not accept
+`SpectralRadianceImageResult`, although the product already had dedicated
+static and interactive galleries and appeared in the API-by-view matrix. Added
+the exact result to the supporting Visualization data union and dispatch it
+unchanged. It already carries its wavelength and pixel axes, masks, exact
+source metadata, ray-result identity, and image digest, so the adapter does
+not reconstruct or reinterpret those values. The standard product-gallery
+dispatcher then uses the existing view spec bound to that exact result.
+
+Verification: the spectral-radiance image gallery now enters through
+`extract_canonical_visualization_data` and `render_product_gallery`; the image
+gallery and public canonical-contract selections pass (`15 passed`). Ruff and
+`git diff --check` pass. This closes canonical dispatch coverage for this
+result family; provider observation comparisons and the wider API/view audit
+remain open.
+
+### 2026-11-14 cross-family API-by-view regression sweep
+
+Ran the focused product-view matrix across standard product galleries,
+spectral-radiance images, local-field and zone views, five-lane model
+visualization, FPA galleries/contracts, mission-time views, and Signature
+timeline maps. The exact selection passes (`109 passed`):
+
+`tests/src/products/test_visualization_gallery.py`,
+`test_spectral_radiance_image_gallery.py`,
+`test_spatial_local_field_gallery.py`, `test_zone_gallery.py`,
+`test_model_visualization.py`, `test_fpa_gallery.py`,
+`test_mission_timeline.py`, `test_signature_timeline.py`, and
+`tests/src/validation/test_fpa_visualization.py`.
+
+This verifies local static/linked-view software paths, not browser-runtime
+quality or provider/measurement agreement. Curved-lane local-field support,
+provider-bound feature comparisons, physical source closure, and downstream
+measurement validation remain open. The goal and release claim ceiling are
+unchanged.
+
+### 2026-11-14 mission-trajectory geometry packet added to active plan
+
+Promoted the remaining mission-time geometry view into the live Visualization
+workstream. The next bounded packet is to plot, for each retained exact mission
+sample, sectioned-tube axial extent and maximum section semiaxis against
+altitude when every sample provides altitude, otherwise against time. The
+interactive selection should highlight its exact sample; plots must not imply
+interpolation, physical plume boundaries, or world-space geometry placement.
+
+The frame contract inspection found that `Pose.frame_id` identifies the pose
+frame but does not declare the plume output frame as its child. Keep plume
+geometry in its declared local frame until that relationship is explicit. This
+is planning evidence only; implementation and focused mission-timeline
+verification remain the next Visualization packet. The existing 109-test
+cross-family sweep is the latest completed local coverage checkpoint, not a
+provider or physical validation result. The active product-suite goal and all
+physical, measurement, FPA admission, and release gates remain open.
+
+### 2026-11-14 mission-timeline geometry chart implementation
+
+Implemented the planned exact-sample geometry series in
+`workflow_model_timeline_gallery.py`. The manifest retains the sectioned-tube
+arc-length extent (`max(arc_length_m) - min(arc_length_m)`) and maximum
+section semiaxis for each exact bundle. The linked chart uses geopotential
+altitude only when every sample supplies it; otherwise all points use mission
+time. It draws unconnected sample markers, links pointer and keyboard
+selection to the exact timeline sample, and reports the selected metrics.
+Documentation labels these values as retained display geometry, not
+validated physical plume boundaries. The geometry remains in the declared
+Visualization frame because the pose contract does not declare an output-frame
+child transform.
+
+Verification: `tests/src/products/test_mission_timeline.py` passes (`33
+passed`); the focused gallery regression asserts exact metric derivation,
+altitude selection and time fallback. Ruff and `python3 -m py_compile` pass.
+The generated inline JavaScript passes `node --check`; a Node DOM-shim smoke
+confirms both chart series render and selecting sample 1 updates exact state
+and both highlighted markers. These are local software/rendering checks only.
+Real-browser behavior, provider observations, physical plume boundaries,
+mission-state resolver validity, and all downstream measurement gates remain
+open. No model fidelity or production claim was promoted. The 398-path
+candidate inventory was refreshed: 184 staged-only, 63 worktree-only, 51
+changed in both snapshots, and 100 untracked. The renderer remains staged as
+an addition with its new behavior only in the worktree; the test retains its
+separate staged and worktree versions.
+
+### 2026-11-14 nozzle contour and source-profile boundary audit
+
+Inspected `NozzleGeometry`, `derive_nozzle_exit_from_geometry`,
+`build_moc_euler_uniform_nozzle_exit_profile`, and the axisymmetric
+body-fitted request. The active nozzle geometry is equivalent-area quasi-1D:
+it stores throat/exit areas and profile identifiers, requires zero exit angle,
+derives a uniform isentropic exit state, and checks choked mass-flow
+consistency. The axisymmetric source-profile helper repeats that state across
+annular faces. No current contract carries an axial nozzle wall contour or a
+resolved Euler exit-face profile into the body-fitted field solver.
+
+This explains a concrete upstream gap in the physical critical path: the
+current local downstream field cannot close nozzle geometry and lip-expansion
+feedback with its shock/contact field. The ADR now records the need for a
+separate contour/profile contract with exact face states, thermodynamics,
+entropy, and independently replayed integrated fluxes. A 2024 divergent-nozzle
+subsonic-jet free-boundary paper is recorded as a geometry-compatibility
+analogy; its quasilinear elliptic subsonic model is not the repository's
+full-Euler transonic-shock solution or validation evidence. The product-suite
+roadmap now makes this source-profile work explicit in the physical critical
+path. No model claim was promoted.
+
+### 2026-11-14 solver handoff adapter and section-axis contract
+
+Added `api.v1.plume_flux_section_v1_from_solver_state` to adapt the internal
+`contracts.handoff.PlumeFluxSection` into the schema-backed
+`PlumeFluxSectionV1`. The adapter requires explicit time, frame, section pose,
+cross-section moments, provenance, applicability, and uncertainty; it rejects
+missing ambient pressure and preserves internal producer metadata. It maps the
+internal total-enthalpy flux to the separately named stagnation-enthalpy field
+and derives the pressure/advective momentum split from the declared pressure,
+ambient, area, and normal when the solver state does not carry that split.
+Canonical handoff sections now require the pose local +x axis to agree with
+the positive downstream normal; the local y-z plane defines the moment
+basis. Reverse conversion refuses producer metadata that the legacy DTO
+cannot represent. Generated extension schema and fixture were refreshed; the
+accepted frozen v1 manifest remains unchanged.
+
+Verification: focused handoff, schema, public API, and compatibility checks
+pass (`54 passed`); public contract asset generation/checking, Ruff, Python
+compilation, and `git diff --check` pass. This is contract and adapter
+software evidence only. The provider request/result contract, evaluator,
+provider observations, and engineering-flux release admission remain open;
+no physical or production claim was promoted. The candidate inventory was
+refreshed to 400 paths: 184 staged-only, 63 worktree-only, 51 changed in both
+snapshots, and 102 untracked.
+
+### 2026-11-14 engineering-flux request/result contract
+
+Added `EngineeringFluxSectionRequest` and `EngineeringFluxSectionResult` for
+`plume.engineering.flux-section@1`, registered their `CapabilitySpec`, and
+included both schemas plus a digest-bound fixture in the additive extension
+manifest. Requests identify the output frame, centerline reference, strictly
+ordered arc-length stations, and explicit interpolation/partial-result
+policies. Successful samples bind centerline position and tangent to their
+canonical conservative section; results check the echoed request digest,
+station ordering, source reference, output frame, exact snapshot time, and
+that interpolation was requested. Failed partial samples carry no geometry
+or flux values.
+
+The extension manifest now records this identity as pending provider
+evaluation and observation validation (`release_supported: false`) rather
+than as an unresolved request/result contract. Verification: the focused
+engineering-flux, public-contract, v1 API, and canonical-API selection passes
+(`42 passed`); generated schema/fixture checks, public contract asset checker,
+Ruff, and Python compilation pass. No provider evaluator or physical claim was
+added. The candidate inventory now captures 405 paths: 184 staged-only, 63
+worktree-only, 51 changed in both snapshots, and 107 untracked.
+
+### 2026-11-14 engineering-flux Visualization station series
+
+Added a canonical Visualization adapter for the exact
+`EngineeringFluxSectionResult` collection and routed it through the shared
+product gallery. The static station view reports mass flow, species mass
+flows, momentum magnitude, stagnation-enthalpy flux, static/ambient pressure,
+pressure-match residual, section area, characteristic radius, and status.
+Stations are plotted as separate markers at the exact requested arc lengths;
+the renderer adds no between-station interpolation. JSON retains the exact
+request/result and digest, while CSV preserves per-sample geometry, vectors,
+status, conservative quantities, species, uncertainty, producer provenance,
+and applicability. Failed samples carry blank numeric cells and remain
+visible in the status panel. The legacy single-section handoff adapter is
+unchanged.
+
+Verification: the focused contract, Visualization, public-contract, and
+canonical-API selection passes (`56 passed`); Ruff and Python compilation
+pass. The sample station gallery was visually inspected. These checks establish
+local adapter and renderer behavior only. Provider evaluation and measurement
+validation remain pending, `plume.engineering.flux-section@1` remains
+`release_supported: false`, and no physical claim was promoted.
+
+The candidate snapshot inventory was refreshed after adding the gallery
+regression and plan/evidence updates. It records 406 changed paths: 184
+staged-only, 63 worktree-only, 51 changed in both snapshots, and 108
+untracked. The exact index/worktree comparison and content hashes are
+reconciled; the inventory file's own hash remains blank by design.
+
+### 2026-11-14 straight-integral engineering-flux provider
+
+Integrated `StraightIntegralEngineeringFluxEvaluator` into the canonical
+straight-integral provider snapshot. The provider advertises this capability
+only when its configuration contains an explicit code revision; default
+visualization sessions continue to omit it. The stable default centerline
+reference identifier is exported through the provider and package APIs. The
+result binds the retained source definition, named frame and centerline,
+exact snapshot time, provider
+configuration, and request digest. Native samples require exact station
+equality. Non-native stations require explicit interpolation, remain within
+the retained domain, and are labeled `provider-interpolated`; extrapolation is
+rejected. The adapter carries conservative mass, momentum, enthalpy, pressure,
+area, and species flows from the source state, derives the circular top-hat
+second moment, and fails closed when species information is absent. Its claim
+ceiling is engineering-approximate and steady. No provider measurement
+validation or production claim is implied.
+
+Verification: focused straight-integral provider, engineering-flux contract,
+public-contract, and station-gallery checks pass (`35 passed`); Ruff passes;
+the public contract asset checker confirms generated schemas, fixtures,
+extension manifest, and frozen baseline are valid. The extension gate now
+records straight-integral provider availability while preserving
+`release_supported: false` pending provider-observation and measurement
+acceptance. Other solver lanes do not advertise this evaluator. Validation
+data, physical acceptance, Signature/FPA measurement gates, and release
+qualification remain open.
+
+The candidate snapshot inventory was refreshed to 407 paths: 184
+staged-only, 63 worktree-only, 51 changed in both snapshots, and 109
+untracked. Its path set, statuses, index blobs, and worktree hashes match live
+Git; the inventory's self-hash remains blank by design.
+
+### 2026-11-14 validation archive availability recheck
+
+Rechecked the exact user-attachment root and the current repository for the
+Version 8 and MVP alignment ZIPs; neither archive is present. Local Git
+history and all eight visible GitHub branch trees have no path for either ZIP;
+exact-name/digest searches found no file or issue. The
+[v0.1.0a1 GitHub release](https://github.com/sheepfling/Exhaust-Plume/releases/tag/v0.1.0a1)
+contains only the wheel and source distribution. The earlier archive hash and
+member verification remains historical evidence, not current data
+availability. Intake still needs the original data owner/source before any
+provider-observation acceptance or calibration/validation split can proceed.
+The PR #5 review independently records that the handoff contained no retrieval
+location for the corpus ([review comment](https://github.com/sheepfling/Exhaust-Plume/pull/5#discussion_r3850849145)).
+
+### 2026-11-14 axisymmetric nozzle contour and quasi-1D source seed
+
+Added `AxisymmetricNozzleContour` as a separate throat-to-lip geometry input;
+the existing equivalent-area `NozzleGeometry` remains unchanged. The contour
+retains exact axial/radial control points, uses monotone shape-preserving
+piecewise-cubic Hermite interpolation between them, exposes the local area
+ratio and analytic wall tangent, and binds its geometry with a stable
+SHA-256 fingerprint. Sampling outside the retained contour fails closed.
+
+Added `solve_axisymmetric_nozzle_quasi_1d` to evaluate the supersonic
+isentropic area-Mach branch at exact contour endpoints and requested interior
+stations. Construction replays each station from the contour, gas, and total
+state, then checks its integrated mass flow against the choked-throat value.
+The report explicitly says the solution has no radial profile, no solid-wall
+Euler solution, and no production claim; it does not replace or relabel the
+existing top-hat source-boundary profile.
+
+Focused nozzle geometry, quasi-1D profile, and equivalent-area regressions
+pass (`31 passed`). Ruff and Python compilation pass. This provides a
+reproducible geometry/seed input for the next physical step, but does not close
+the global plume field. The next solver packet must resolve the nozzle's
+axisymmetric radial flow with an inviscid slip wall, produce solver-owned exit
+face states and fluxes, and then couple that exact source into the plume
+shock/contact/downstream solve. Global, provider, Signature, FPA, and release
+gates remain open.
+
+The candidate snapshot inventory was refreshed after these changes and the
+roadmap update. It records 412 paths: 184 staged-only, 64 worktree-only, 51
+changed in both snapshots, and 113 untracked. No unresolved index conflicts
+were found; the staged and worktree snapshots remain separate.
+
+### 2026-11-14 inviscid nozzle slip-wall boundary law
+
+Added a wall-panel operator with exact surface-of-revolution area and outward
+normal. Its Euler boundary flux uses the interior static pressure for normal
+momentum traction and exactly zero mass and energy transfer. It reports the
+state's normal-velocity defect separately, so evaluating the flux does not
+imply that a solved field satisfies wall no-penetration. A contour-to-panel
+builder retains exact sampled throat/exit endpoints and supports explicit
+wall-mesh refinement.
+
+The solid slip-wall law is intentionally separate from the existing
+ambient-pressure contact-panel law. It is not yet assembled into the
+body-fitted finite-volume residual or an internal-nozzle iteration, and the
+quasi-1D seed remains uniform across each section. Focused nozzle geometry,
+quasi-1D, wall-panel, and equivalent-area tests pass (`36 passed`); Ruff and
+Python compilation pass. The next physical packet is to consume these panels
+in a contour-bound Euler residual with a distinct sonic-throat condition,
+solve to a supersonic exit, and replay the solver-owned radial states and
+fluxes before any plume coupling or promotion.
+
+After adding the wall-law module and regression, the candidate snapshot
+inventory contains 414 paths: 184 staged-only, 64 worktree-only, 51 changed
+in both snapshots, and 115 untracked. The snapshot remains uncommitted and
+has no unresolved index conflicts.
+
+### 2026-11-14 contour-bound nozzle Euler solver: local smoke only
+
+The worktree now contains `solve_axisymmetric_nozzle_euler`, a distinct
+contour-bound body-fitted axisymmetric Euler nozzle solver. It consumes a
+sonic-throat boundary, the separate slip-wall operator, and a quasi-1D seed;
+its result replays the finite-volume residual and can expose a strictly
+supersonic exit profile through the existing MOC source-boundary contract.
+The type explicitly keeps global coupling and production claims disabled.
+
+A prior smoke run used a mild contour with `x=(0, 0.01, 0.02) m`,
+`r=(0.01, 0.0105, 0.011) m`, `gamma=1.4`, total pressure `1 MPa`, total
+temperature `900 K`, four axial cells, two radial annuli, CFL `0.1`, and a
+4,000-iteration limit. It returned local convergence after 3,266 iterations:
+normalized field residual `1.9257e-7`, global balance residual `9.9756e-7`,
+minimum outlet axial Mach `1.1926`, and a valid two-annulus exit source
+profile. The same result reports maximum cell-average wall-normal velocity
+fraction `0.02863` and relative entropy-parameter deviation `0.008484`.
+Those diagnostics remain visible and have not passed a resolution or physical
+acceptance gate.
+
+At the time of this smoke-only entry, no dedicated regression module for this
+solver was present. Its next packet was exact throat/residual/exit replay
+coverage, fail-closed claim checks, static cleanup, and axial, radial, and
+contour refinement. Cross-case, full-vector, external-data, Signature, FPA,
+and release gates remained open. The candidate inventory's 414-path snapshot
+predates this solver and must be refreshed before broad candidate review; no
+other staged, worktree, or untracked snapshot was changed in that packet.
+
+### 2026-11-14 nozzle replay tests and local refinement ladder
+
+The first numerical values in this section predate the exact-throat-flux
+correction recorded below. They remain historical solver experiments and do
+not establish source mass/energy closure for the corrected boundary.
+
+Added `tests/src/models/moc/test_axisymmetric_nozzle_euler.py` with four
+focused tests for sonic-throat state and flux replay, residual/wall-flux replay
+and tamper rejection, a converged supersonic exit handoff with explicit
+research-only claim flags, and exact source consumption by the downstream
+body-fitted plume residual. That handoff replays the source fingerprint through one body-fitted
+state/contact pseudo-time update and leaves coupling/promotion flags false;
+it does not claim downstream convergence.
+Removed the duplicate report key and unused local
+found by Ruff. Verification: the new regression module plus
+`tests/src/models/nozzle` pass (`53 passed`); Ruff passes on the solver and new
+tests; Python compilation passes.
+
+Ran an axial/radial ladder on the same mild contour, gas, total state, CFL
+`0.1`, and `1e-6` local field/balance tolerances. The iteration cap was 12,000
+for each case. All five locally converged without positivity backtracks:
+
+| Axial cells | Radial annuli | Iterations | Field residual | Balance residual | Minimum exit Mach | Wall-normal cell-average fraction | Entropy-parameter deviation |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 4 | 2 | 3,266 | `1.9257e-7` | `9.9756e-7` | `1.1926` | `0.028629` | `0.008484` |
+| 8 | 2 | 5,625 | `1.1793e-7` | `9.9941e-7` | `1.2881` | `0.035285` | `0.009722` |
+| 4 | 4 | 4,245 | `1.0461e-7` | `9.9735e-7` | `1.1927` | `0.021603` | `0.008412` |
+| 8 | 4 | 6,589 | `1.1813e-7` | `9.9851e-7` | `1.2878` | `0.028914` | `0.009698` |
+| 16 | 8 | 11,748 | `7.4151e-8` | `9.9958e-7` | `1.3732` | `0.028897` | `0.008349` |
+
+A separate curved-contour representation sweep used the same four-by-four
+flow mesh and samples of `r(x)=0.01 + 0.065x - 0.75x^2 m` over `0.02 m`.
+The two-control-point chord converged in 4,245 iterations with exit Mach
+`1.19270`, wall diagnostic `0.021603`, and entropy deviation `0.008412`. The
+three-control-point contour converged in 4,434 iterations with `1.17860`,
+`0.027342`, and `0.007890`; the five-control-point contour converged in the
+same iteration count with `1.17857`, `0.027182`, and `0.007900`. The close
+three-to-five-point result suggests geometry representation agreement for
+this case; it is not a physical validation result.
+
+The local residual and balance gates close, but wall-normal cell-average and
+entropy diagnostics are not monotone under axial refinement. Radial
+refinement reduces the wall diagnostic on the coarse mesh, while doubling
+axial cells increases it; the 16-by-8 case lowers the entropy deviation
+relative to 8-by-4 and holds the wall diagnostic near `0.029`. The wall measure is a cell
+average next to the wall; the numerical slip boundary uses a reflected ghost
+state and carries exactly zero wall mass/energy flux, so the cell diagnostic
+does not by itself mean the boundary flux violates no-penetration. These
+trends leave discretization/physical convergence open. Next investigate them
+at higher joint resolutions and against an independent reference before
+coupling the exit profile into the global shock/contact/downstream solve.
+All global coupling, external validation, Signature, FPA, and release gates
+remain open; no product claim was promoted.
+
+### 2026-11-14 exact sonic-throat source-flux correction
+
+The gentle-nozzle comparison exposed a boundary mismatch: the finite-volume
+inlet used a Rusanov flux between the declared sonic state and the first cell.
+Before correction, the converged 8-by-4 gentle case reported outlet mass flow
+`0.446048 kg/s` against the declared throat flow `0.423220 kg/s`, while the
+reported global-balance residual was about `1e-6`. The inlet and outlet
+numerical fluxes had balanced each other, but neither proved that the source
+flux was preserved.
+
+Changed the sonic throat to apply its exact physical flux at the inlet face.
+The residual now retains and replays integrated inlet, outlet, and numerical wall fluxes
+separately, so reports expose the actual source and output channels. The
+nozzle regression asserts exact inlet flux replay, matching outlet mass and
+energy to the source at the declared tolerance, zero wall mass/energy flux,
+and the false global-coupling/production flags. The downstream handoff test
+continues to pass with the exact nozzle profile. Focused nozzle and handoff
+tests pass (`53 passed`); Ruff and Python compilation pass.
+
+The corrected mild-contour ladder used CFL `0.4`, `1e-6` field/balance
+tolerances, and no positivity backtracks:
+
+| Axial cells | Radial annuli | Iterations | Field residual | Balance residual | Minimum exit Mach | Wall-normal cell-average fraction | Entropy deviation | Outlet mass relative error | Outlet energy relative error |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 4 | 2 | 973 | `1.9331e-7` | `9.9161e-7` | `1.4892` | `0.035249` | `0.012915` | `9.9161e-7` | `5.7985e-7` |
+| 8 | 2 | 1,474 | `1.1581e-7` | `9.9858e-7` | `1.5009` | `0.041553` | `0.010054` | `9.9858e-7` | `5.8753e-7` |
+| 4 | 4 | 1,248 | `1.0480e-7` | `9.9304e-7` | `1.4904` | `0.026116` | `0.012735` | `9.9304e-7` | `5.8061e-7` |
+| 8 | 4 | 1,719 | `1.1591e-7` | `9.9656e-7` | `1.5011` | `0.033175` | `0.009958` | `9.9656e-7` | `5.8630e-7` |
+
+The corrected curved-contour sweep on the same four-by-four mesh also closes
+source mass and energy. With two, three, and five contour control points, the
+minimum outlet Mach values are `1.490381`, `1.487244`, and `1.487173`; wall
+diagnostics are `0.026116`, `0.033581`, and `0.033377`; entropy deviations
+are `0.012735`, `0.013119`, and `0.013125`, respectively. Three-to-five-point
+agreement is local geometry-resolution evidence only; the wall and entropy
+diagnostics still need physical interpretation and independent comparison.
+
+For a long gentle nozzle with area ratio `1.21`, the quasi-1D comparison gives
+exit Mach `1.547871` and static pressure `254.054 kPa`. At CFL `0.4`, the
+corrected eight-by-four Euler result converges locally with annulus axial Mach
+from `1.510277` to `1.510922`; the 16-by-8 result has area-weighted axial Mach
+`1.522159` (1.66% below the quasi-1D value), area-weighted pressure
+`259.735 kPa` (2.24% above), entropy deviation `0.006190`, and wall diagnostic
+`0.0007733`. For the 16-by-8 case, inlet/outlet mass are `0.423220136` and
+`0.423220559 kg/s`; inlet/outlet energy are `382685.517` and `382685.743 W`.
+The Mach discrepancy decreases from about 2.4% on the corrected eight-by-four
+case to 1.66% at 16-by-8. The quasi-1D result is an internal asymptotic
+comparison, not an independent physical validation dataset.
+
+The source-flux defect is corrected, and the current finite-volume report
+proves exact prescribed inlet flux plus local output conservation. It does
+not establish external physical accuracy, full plume source/shock/contact/
+downstream closure, accepted shock-cell fitting, Signature, FPA, or release.
+Next extend the corrected gentle-nozzle refinement and compare with an
+independent axisymmetric reference; then use the exact exit profile in the
+global plume solve only with full-vector replay and its existing physical
+acceptance gates.
+
+### 2026-11-14 corrected gentle-nozzle 24-by-12 continuation
+
+The 16-by-8 gentle-nozzle solve was repeated at CFL `0.8` after previously
+converging at CFL `0.4`. It converged in 5,286 rather than 10,578 iterations
+and reproduced area-weighted axial Mach `1.52215857`, area-weighted pressure
+`259734.684 Pa`, wall diagnostic `0.00077328`, and entropy deviation
+`0.00618968` to the printed precision. Both runs had no positivity
+backtracks. This is solver-parameter sensitivity evidence for that mesh.
+
+The same exact-inlet case was extended to 24 axial cells and 12 radial
+annuli at CFL `0.8`. It converged in 7,279 iterations with normalized field
+residual `5.6516e-9`, relative global balance `9.9966e-7`, no positivity
+backtracks, and minimum outlet axial Mach above one. Area-weighted outlet
+Mach is `1.52801005` and pressure `258425.039 Pa`; the quasi-1D values remain
+`1.54787092` and `254053.692 Pa`, so the internal-reference differences are
+1.283% and 1.721%. Compared with 16-by-8, area-mean Mach shifts by `+0.384%`
+and pressure by `-0.504%`; entropy deviation decreases from `0.006190` to
+`0.004793`, and the cell-average wall-normal diagnostic decreases from
+`0.0007733` to `0.0006661`.
+
+The integrated inlet/outlet mass flows are `0.423220136` and `0.423220559
+kg/s` (relative difference `9.9966e-7`); the energy flows are `382685.517`
+and `382685.744 W` (relative difference `5.9159e-7`). This advances local
+source closure and scalar mesh-refinement evidence. The quasi-1D comparison is
+still an internal asymptotic reference; scalar agreement does not prove
+cellwise convergence or physical accuracy. Independent measurements,
+full-field refinement/replay, global shock/contact/downstream closure,
+shock-cell acceptance, Signature, FPA, and release remain open.
+
+### 2026-11-14 independent nozzle-reference availability check
+
+Checked the current environment for `SU2_CFD`, `rhoCentralFoam`, and
+`foamRun`; none is available on `PATH`. The next refinement packet therefore
+needs a reproducible independent axisymmetric reference dataset or a separately
+made-available solver run before it can claim cross-solver comparison. The
+existing quasi-1D comparison remains an internal numerical reference, not an
+independent physical validation source. This availability check changes no
+solver claim ceiling or release gate.
+
+### 2026-11-14 corrected gentle-nozzle 32-by-16 refinement
+
+Repeated the exact-inlet gentle-nozzle case with the same contour
+`x=(0, 0.2) m`, `r=(0.01, 0.011) m`, dry-air calorically perfect gas,
+`p0=1 MPa`, `T0=900 K`, CFL `0.8`, and `1e-6` field/balance tolerances.
+The 24-by-12 repeat reproduces the prior 7,279-iteration local convergence.
+The 32-by-16 mesh converges in 9,144 iterations with normalized field
+residual `4.6302e-9`, relative global balance `9.9978e-7`, and no positivity
+backtracks. Its area-weighted exit axial Mach is `1.53155102`, pressure is
+`257637.354 Pa`, minimum annulus axial Mach is `1.53150478`, entropy-parameter
+deviation is `0.00394433`, and wall-normal cell-average diagnostic is
+`0.00061450`. Integrated source/output mass is `0.423220136` / `0.423220559
+kg/s` (relative difference `9.9978e-7`); energy is `382685.517` /
+`382685.744 W` (relative difference `5.9203e-7`).
+
+Compared with 24-by-12, area-mean exit axial Mach increases by `0.2317%` and
+pressure decreases by `0.3048%`; entropy and wall diagnostics also decrease.
+For an explicit field comparison, bilinearly interpolated 32-by-16 cell-center
+primitive values in normalized axial/radial coordinates to the 24-by-12
+cell-center locations. Relative L2 differences are `0.6485%` axial Mach,
+`1.2462%` pressure, `0.8944%` density, `0.2943%` temperature, `0.5308%` axial
+velocity, and `1.1109%` radial velocity. This is an internal interpolation
+diagnostic; cell averages on different meshes are not a proof of asymptotic
+convergence. The 32-by-16 axial Mach and pressure remain `1.0543%` below and
+`1.4106%` above the quasi-1D reference, respectively.
+
+The added resolution advances local field and source-flux evidence only.
+`SU2_CFD`, `rhoCentralFoam`, and `foamRun` are unavailable on the current
+`PATH`, and the physical validation archive is absent. Independent field
+comparison, interpretation of wall/entropy defects, coupled shock/contact/
+downstream closure, physical shock-cell acceptance, Signature, FPA, and
+release remain open; no claim ceiling changed.
+
+### 2026-11-14 candidate inventory and nozzle-solver review
+
+Refreshed `docs/design/candidate_snapshot_inventory_v1.csv` from NUL-delimited
+Git status. It records 416 paths: 184 staged-only, 64 worktree-only, 51 changed
+in both snapshots, and 117 untracked. The current path set and status fields
+match Git, and all recorded worktree SHA-256 values match the files; the
+inventory intentionally omits its own digest. No index conflicts were found.
+Existing per-path review annotations were retained.
+
+Completed a scoped semantic review of the new contour-bound nozzle Euler
+solver and its regression module. The solver uses the exact sonic-throat source
+flux, replays integrated inlet/outlet/wall channels and the body-fitted residual,
+keeps the reflected slip-wall mass and energy flux exactly zero, and only emits
+a supersonic exit handoff after its local convergence gates pass. Its public
+claim flags remain false for global coupling and production; downstream
+coverage advances one pseudo-time step and does not establish plume
+convergence. The focused nozzle and handoff selection passes (`53 passed`),
+Ruff passes, and Python compilation passes. This is local numerical and
+contract evidence only; cross-solver validation, physical wall/entropy
+assessment, global source/shock/contact/downstream closure, provider
+measurements, production shock-cell fitting, Signature, FPA, and release remain
+open.
+
+
+### 2026-11-14 linked Visualization coverage and candidate refresh
+
+Extended the standard linked gallery to accept source-bound
+`EngineeringFluxSectionResult` and `SpatialLocalFieldResult` outputs. The
+engineering-flux viewer selects a declared quantity and exact requested
+station; it preserves units, status, uncertainty, lineage, failed-value gaps,
+and the distinction between stagnation-enthalpy flux and legacy total-energy
+flow. The local-field viewer selects a declared channel, allowed orthographic
+projection, and exact query point; it keeps point status/uncertainty visible
+and performs no spatial interpolation or surface reconstruction.
+
+The combined focused gallery selection passes **8 tests**. Ruff passes, both
+generated inline viewer scripts pass `node --check`, and the canonical
+Visualization API matrix audit covers all 10 registry IDs exactly once. These
+are local software checks; browser-driven interaction and provider measurement
+acceptance remain open.
+
+Refreshed the path-level candidate inventory from NUL-delimited Git status.
+It now records 417 paths: 184 staged-only, 64 worktree-only, 51 changed in
+both snapshots, and 118 untracked. Statuses and worktree hashes match the
+current files; the inventory's own digest remains intentionally blank. The
+new API-matrix checker has a scoped entry. Broad semantic candidate review,
+provider comparisons, physical closure, and release gates remain open.
+
+
+### 2026-11-14 interactive axisymmetric-zone gallery
+
+Extended `write_interactive_product_gallery` to accept the source-bound
+`AxisymmetricZoneFieldResult`, raw `AxisymmetricZoneField` and `AxisymmetricZone`
+payloads, and the canonical renderer DTO. The linked view selects a declared
+quantity or phase and an exact zone; clicking or keyboard-activating a polygon
+updates the same selection. It shows the selected zone's exact polygon,
+physical values, phase, cell, optional region/angle annotations, and geometry
+status in the inspector. JSON and CSV exports preserve the declared zones.
+Result input retains result/request/snapshot/frame/provenance digests; raw
+payloads explicitly report that source metadata was not supplied. No
+between-zone interpolation, 3-D revolution, or inferred region is added.
+
+The focused zone and adjacent interactive gallery selection passes **14
+tests**. Ruff passes; the generated standalone JavaScript passes `node
+--check`; and the registry-to-Visualization-matrix checker reports all 10
+canonical capability IDs exactly once. These checks establish local software
+behavior only. Browser interaction, provider measurements, physical closure,
+and release admission remain open. VIZ-1 is complete; the next Visualization
+packet is the row-by-row API/view conformance audit.
+
+The refreshed candidate inventory records 418 paths: 184 staged-only, 64
+worktree-only, 51 changed in both snapshots, and 119 untracked. Its path
+statuses and non-self worktree hashes match Git; the inventory's own digest
+remains intentionally blank. Broad semantic candidate review remains open.
+
+
+### 2026-11-14 Visualization API dispatch and browser audit
+
+The row-by-row API/view audit found that source-bound axisymmetric-zone
+results and their canonical renderer DTO could use the dedicated zone gallery
+but were not accepted by the shared static `render_product_gallery` or
+`render_capability_gallery` dispatchers. Both now route those inputs to the
+digest-bound zone renderer. The conformance matrix records actual static or
+interactive entry points and the focused test modules for every listed result
+family; helper `CapabilityId` categories without independent typed
+request/result contracts remain explicitly outside this renderer surface.
+
+The focused cross-family Visualization selection passes **113 tests** with
+`MPLBACKEND=Agg`; Ruff and `git diff --check` pass. The registry-to-matrix
+script reports all 10 IDs exactly once. A Chromium 140 browser run verified
+zone selection by click and keyboard, phase selection, JSON/CSV/view-spec
+downloads, and local-field invalid-point masking, status, selection, and
+view-spec export. Both pages had zero JavaScript errors. Screenshot review
+found and fixed duplicated polygon details and a radial-axis label overlap;
+the browser checks passed after the fix.
+
+This closes local VIZ-2 dispatch/conformance and representative VIZ-3 runtime
+checks. It does not establish provider/observation agreement, exact mission
+state coverage, physical source closure, or product release readiness. The
+current 418-path inventory was refreshed with zero status or worktree-hash
+mismatches; broad semantic candidate review remains open.
+
+
+### 2026-11-14 FPA camera IFOV/FOV contract slice
+
+Added an explicitly selected `pinhole-rectilinear-v1` camera geometry model.
+It derives on-axis pixel IFOV from focal length and pixel pitch, and sensor
+FOV from the pixel-center convention, principal point, and frame dimensions.
+Absent that model ID, the angular fields remain unset; the operator continues
+to use the caller-supplied ray-to-pixel mapping. The versioned detector-frame
+contract carries the model ID and both angular extents and independently checks
+them against its camera and frame geometry. Static gallery metadata and the
+renderer-neutral projection expose the radian values; the plotted panel shows
+the axes in microradians.
+
+The focused FPA operator, view, gallery, and detector-contract selection passes
+**31 tests**. Ruff and `scripts/check_public_contract_assets.py` pass, and the
+FPA contract schema/example/manifest were regenerated and compared by the
+contract test. A rendered gallery was visually inspected; its first title
+layout was too wide, so the labels were shortened and the final image reviewed.
+This establishes local geometric-contract and rendering behavior only. It
+does not add a camera ray generator, PSF/aberration model, optical calibration,
+source-eligible lane, or measured detector validation.
+
+
+### 2026-11-14 FPA achromatic PSF operator slice
+
+Added an opt-in `FpaPointSpreadFunction` to the explicit camera-optics input.
+The discrete kernel must be odd-sized, finite, nonnegative, and normalized to
+unit sum. This first model is explicitly achromatic and does not claim
+wavelength-dependent aberration or calibrated optics. The normalized stencil
+acts on expected signal electrons before dark current and read-noise variance
+are added. At finite sensor boundaries the kernel is not renormalized: an
+output pixel is invalid when any nonzero kernel support falls outside the
+sensor, lands on an unobserved pixel, or touches an invalid ray contribution.
+Invalid output layers are zeroed.
+
+The exact PSF identity, kernel digest, operator identity, and optical policy
+are bound through pixel geometry and operator-input digests. Transient
+exposures require matching PSF-bearing geometry at every sample and retain the
+PSF identity after integration. The detector-frame contract/schema and
+synthetic fixture now carry the kernel, digest, spectral scope, edge policy,
+and explicit PSF operator ID. Renderer-neutral views and static/interactive
+gallery metadata expose the complete PSF definition and operator lineage.
+
+Focused FPA operator, visualization, gallery, and detector-contract checks
+pass (**42 passed**). Ruff and `scripts/check_public_contract_assets.py` pass;
+a rendered PSF gallery was visually inspected. The mission-FPA time-series
+selection passes (**10 passed**), and generated interactive-gallery JavaScript
+passes `node --check`. These establish local software and rendering behavior
+only. Optical PSF calibration, camera-derived ray mapping, PSF observation
+comparisons, external detector-image acceptance, and production FPA admission
+remain open.
+
+
+### 2026-11-14 FPA measurement-operator admission
+
+FPA external measurements now bind a source-independent measurement-operator
+digest over exact pixel geometry, wavelengths, detector response, exposure,
+and temporal sample times. The detector-frame contract recomputes and checks
+this digest. Digitized-count comparisons additionally require the exact
+digitization-policy digest. These identities complement the source-bound
+operator-input digest, which includes predicted radiance and therefore cannot
+serve as the measurement-operator identity by itself.
+
+External numeric matrices reject booleans instead of coercing them to zero or
+one. Promotion reports retain the source-admission decision list on every
+failure path after source evaluation. The measured-evidence and source-rule
+registries remain empty; this packet does not validate an external detector
+dataset or admit any source lane.
+
+The detector-frame schema, synthetic fixture, and asset manifest were
+regenerated. Focused FPA external-comparison, detector-contract, operator,
+visualization, gallery, mission-timeline, and readiness checks pass (**91
+passed**). Ruff passes for all touched Python files. These are contract and
+software checks only; source-bound camera/detector observations, physical
+source eligibility, and disjoint measured validation remain open.
+
+
+### 2026-11-14 spectral-radiance-image contract and lineage checks
+
+Tightened `plume.image.spectral-radiance@1` runtime validation to reject
+booleans in numeric wavelength, radiance, transmittance, collection-weight,
+and pixel-weight fields, and to require actual booleans in validity masks.
+The result now requires adapted derivation and verifies that its pixel-geometry,
+ray-request, ray-result, and image-request digests agree with the result fields
+and provenance metadata. The exact-ray adapter writes the image-request digest;
+the generated synthetic fixture carries the same adapted lineage. The
+contract documentation now reflects that static and linked image views exist
+and that provider/observation qualification remains open. The extension
+manifest continues to hold the image and local-field capabilities at
+`release_supported: false`, with pending gates named for provider and
+observation validation rather than already-implemented views.
+
+The focused contract and image-gallery selection passes (**14 passed**).
+Ruff passes for the contract, adapter, test, and fixture generator. The public
+contract asset checker confirms schemas, fixtures, the extension manifest,
+and the frozen base; both staged and unstaged `git diff --check` pass. This
+establishes typed contract, adapter, and gallery software behavior only. It
+does not establish provider radiation accuracy, physical source eligibility,
+external detector agreement, or FPA admission; the relevant support gate
+remains false.
+
+
+### 2026-11-14 public contract numeric runtime/schema parity
+
+The candidate review probed representative values against their public JSON
+schemas and found that Pydantic accepted Python `True` as numeric `1.0` in
+local-field coordinates, samples, and uncertainty, and in engineering-flux
+stations. The same coercion existed in conservative section handoff values.
+Added one shared nested-boolean guard and applied it before conversion to
+spectral-image, local-field, engineering-flux, and handoff numeric fields.
+Request policy flags and handoff applicability now require actual booleans.
+The generated schemas retain their JSON numeric/boolean distinction; the
+extension manifest keeps source and measurement acceptance gates closed.
+
+The focused selection across engineering-flux contracts, handoff contracts,
+handoff adapters, local-field products and galleries, spectral-image contracts
+and galleries, and engineering-flux galleries passes (**54 passed**). Ruff
+and staged/unstaged `git diff --check` pass. Contract assets
+were regenerated and `scripts/check_public_contract_assets.py` confirms the
+generated schemas, fixtures, extension manifest, and frozen base. This closes
+one contract-parity defect across these APIs; it does not provide provider
+measurements, physical validation, or FPA source admission.
+
+
+### 2026-11-14 five-lane Visualization claim and numeric contract parity
+
+The Visualization candidate audit found that the public model-lane contract
+coerced integer `1` into `production_claim_allowed=True` when the caller also
+provided validated labels. It also converted booleans to `1.0` in section
+channels, field channels, and paths. The source-bound product adapter's
+`_finite` conversion had the same numeric coercion. The contract now requires a
+strict boolean production flag and rejects booleans in numeric channel,
+uncertainty, path, and field-polygon data. The five-lane standardizer rejects
+boolean numeric values before conversion. Its diagnostics retain their
+intentional typed boolean-or-number semantics.
+
+The model-lane contract/standardizer/shock-cell selection passes (**36
+passed**). The five provider parity modules pass (**27 passed**); the shock-cell
+module overlaps the former selection. The shared parity assertion compares
+each lane's IDs, source status, applicability, fidelity/claim ceiling,
+sections, channels, paths, fields, diagnostics, and warnings against its
+standardized bundle. Ruff, generated public asset validation, and staged and
+unstaged whitespace checks pass. This establishes contract and adapter
+parity; it does not validate the physical models or authorize production
+claims. All physical measurement gates remain open.
+
+
+### 2026-11-14 five-lane Visualization numeric and claim-boundary parity
+
+The source-bound `plume.visual.model-lane@1` contract accepted integer `1`
+as `production_claim_allowed=True` when validated strings and geometry were
+also supplied. Its numeric section/field channels, uncertainties, path points,
+and field polygons likewise accepted Python booleans as `1.0`. The
+standardizer's shared `_finite` conversion had the same issue for channel and
+geometry inputs. The claim flag is now strict, contract numeric fields reject
+boolean leaves before Pydantic conversion, and `_finite` rejects booleans
+before converting to float. Diagnostic values intentionally keep a typed
+boolean-or-number union and are not treated as numeric samples.
+
+The model-lane contract, standardizer, and shock-cell selection passes (**36
+passed**). All five provider parity modules pass (**27 passed**, including the
+shock-cell module already present in the other selection). Their shared
+assertion covers fidelity and claim parity as well as sections, channels,
+paths, fields, diagnostics, and warnings. Ruff, generated public asset checks,
+and staged/unstaged whitespace checks pass. This is software contract and
+adapter evidence only; it does not qualify physical results or enable any
+production claim.
+
+
+### 2026-11-14 Signature timeline exact request binding
+
+The renderer-neutral Signature timeline accepted a request/result pair when
+the frame and matrix dimensions matched, even if the result's recorded request
+digest belonged to a different wavelength query. `SignatureTimelineSample`
+now recomputes the canonical request digest and rejects mismatched pairs
+before timeline construction. The axis-compatibility regression now constructs
+a separately valid result for its changed wavelength axis, while a new
+regression proves that pairing that request with the old result is rejected.
+
+The Signature timeline selection passes (**12 passed**) and the mission
+timeline suite passes (**33 passed**); Ruff passes for the changed code and
+tests. The candidate inventory was refreshed at 421 paths: 182 staged-only,
+65 worktree-only, 53 changed in both snapshots, and 121 untracked. This closes a local request-lineage gap in Signature visualization. It
+does not validate radiation physics, provider measurements, Sightline transfer,
+or any production claim.
+
+
+### 2026-11-14 global closure state-lineage tolerances
+
+The global physical-closure entropy-lineage audit previously combined position
+error in meters, flow-angle error in radians, Mach error, and gamma error into
+one unscaled maximum, then compared all components with the position
+tolerance. It now checks position, tangent, Mach, and gamma residuals against
+the existing position, tangent, and dimensionless invariant tolerances
+respectively. Configured tolerance values were not changed.
+
+The focused component-tolerance tests pass (**5 passed**), and the existing
+global physical-closure entropy-lineage regression passes (**1 passed; 339
+deselected**). Ruff and staged/unstaged whitespace checks pass. The candidate inventory
+records 422 paths: 181 staged-only, 65 worktree-only, 54 changed in both,
+and 122 untracked. This fixes a local audit-unit defect; it does not close the downstream boundary, the global
+source/shock/contact/Euler fixed point, refinement, or external validation.
+
+
+### 2026-11-14 NASA CDV nozzle reference and 2-D discrepancy
+
+Added the 26-point supersonic divergent-section subset of the NASA NPARC CDV
+centerline pressure and Mach tables, with the original conditions, geometry
+law, source URLs, and an explicit label that the tabulation is a one-dimensional
+analytic solution rather than experimental data. The focused quasi-1-D nozzle
+comparison passes: maximum relative pressure error is `6.91e-4`, maximum
+relative Mach error is `2.31e-4`, and maximum choked mass-flow residual is
+`4.04e-11`. The dedicated reference regression passes, and the existing
+quasi-1-D/nozzle solver selection passes (**10 passed** total). This verifies the area-Mach profile implementation against the
+published analytic table; it is not physical nozzle or plume validation.
+
+A separate 50-by-12 contour-bound 2-D Euler solve converged locally in 6,084
+iterations with normalized field residual `1.82e-7`, global balance residual
+`9.98e-6`, and entropy-parameter deviation `9.17e-3`. Its near-axis cell
+averages differ from the NASA 1-D centerline curve by as much as `15.2%` in
+pressure and `14.1%` in axial Mach, concentrated near the throat; the final
+cell errors are about `0.10%` and `1.04%`. The comparison mixes a 2-D resolved
+near-axis cell average with a 1-D centerline reference, so it is a negative
+screening diagnostic, not a decisive accuracy verdict. Local residual
+convergence does not close this discrepancy. The checked-in diagnostic was
+executed at its default mesh and reproduced the recorded values; RMS relative
+errors were `5.89%` pressure and `4.56%` Mach.
+
+The full comparison can be reproduced with
+`scripts/diagnose_axisymmetric_nozzle_cdv.py`. The next evidence must compare
+the same field against the NASA WIND solution or another independent 2-D
+reference and include radial resolution, wall, and entropy diagnostics. Keep
+the nozzle source, global plume closure, physical shock-cell, Signature, FPA,
+and release gates open.
+
+
+### 2026-11-14 CDV mesh-sensitivity screening and reference-data recovery
+
+The [official NASA NPARC study page](https://www.grc.nasa.gov/WWW/wind/valid/cdv/cdv01/cdv01.html)
+lists the matching supersonic WIND solution (`run.Cp16.cfl`) and coarse,
+medium, and fine grids of 51x31, 101x61, and 201x121. The [case overview](https://www.grc.nasa.gov/WWW/wind/valid/cdv/cdv.html)
+defines the comparison profile as a 1-D analytic solution. The browser fetch
+exposed the grid text but could not decode the
+binary flow solution; direct shell retrieval also failed because this
+environment cannot resolve the NASA host. No WIND field data was imported.
+
+Additional local screening runs at unchanged tolerances converged on 25x12
+and 50x6 meshes. The 25x12 near-axis first-cell averages differ from the
+analytic centerline by up to 20.41% pressure and 19.25% axial Mach (RMS 9.07%
+and 7.09%). At 50 axial cells, doubling radial cells from 6 to 12 changes the
+maximum errors only from 15.29% to 15.23% pressure and from 14.15% to 14.09%
+Mach; RMS errors change from 6.09% to 5.89% pressure and 4.63% to 4.56% Mach.
+The 25x12 versus 50x12 axial comparison also lowers the reported maxima, but
+uses different cell-center sample locations. These results are a mesh
+sensitivity screen only: first-cell averages are compared with a 1-D
+centerline curve, the axial sample sets differ, and no asymptotic convergence
+or physical accuracy follows from these scalar trends. The locally converged
+field, entropy, wall, and external-reference gates remain open.
+
+Next, acquire and decode the official NASA WIND field (or another independent
+2-D reference), compare on common physical coordinates with the stated
+measurement/sampling operator, and perform a controlled axial/radial
+refinement study including wall and entropy behavior at fixed thresholds.
+Keep all product and production-claim gates open.
+
+
+### 2026-11-14 Signature numeric contract hardening
+
+The Signature bridge's finite-number conversion accepted booleans as `1.0` or
+`0.0`, the ray-grid policy accepted fractional sample counts until later
+iteration, and its sectioned blackbody helper converted wavelength and
+absorption inputs before validating them. The bridge now rejects boolean
+numeric leaves, requires an integer transverse sample count, normalizes and
+range-checks the plane margin, and validates wavelength, temperature,
+absorption, and emissivity inputs before evaluating the blackbody source. The
+public Planck primitive applies the same boolean rejection while preserving
+its finite/range error messages.
+
+The same coercion also existed in LTE line parameters and profile values,
+gray transfer spectra/transmittance, and far-field direction/projected-area
+inputs; those radiation boundaries now reject booleans before conversion.
+The expanded focused Signature, Planck, LTE line, gray transfer, and far-field
+selection passes (**43 passed**), and Ruff passes on all changed source and
+tests. This closes software input-contract gaps; it does not qualify LTE/gray
+radiation, provider spectral accuracy, atmosphere transfer, FPA source
+admission, or any production claim. The candidate inventory now records 433
+paths: 179 staged-only, 73 worktree-only, 56 changed in both snapshots, and
+125 untracked; status and worktree-hash checks pass.
+
+
+### 2026-11-14 FPA numeric contract hardening
+
+The FPA runtime boundary converted boolean spectral samples, collection
+weights, detector curves, and image layers to floats. Camera, detector-noise,
+exposure, and digitization scalars could also accept booleans through Python's
+numeric type hierarchy. The Pydantic detector-frame contracts similarly
+coerced booleans in scalar, vector, and matrix fields before their model-level
+checks. Runtime validators now reject boolean numeric leaves before
+conversion, and public DTOs reject them before Pydantic coercion, including
+camera/detector settings, source and exposure times, pixel dimensions,
+detector layers, and ADC inputs. The exact-time provenance adapter rejects
+boolean sample times, and external FPA promotion thresholds reject booleans
+before numeric normalization. Boolean validity and saturation masks remain
+valid boolean fields.
+
+The combined FPA operator, detector-frame contract, and external-comparison
+selection passes (**49 passed**); Ruff passes on the touched sources and tests.
+This is local contract evidence only. It does not establish source-lane
+eligibility, provider-bound detector accuracy, measured-image agreement, or
+release readiness. Broad candidate review remains open; the path inventory
+remains at 433 entries (179 staged-only, 73 worktree-only, 56 changed in both
+snapshots, and 125 untracked), with worktree hashes refreshed after this
+packet.
+
+
+### 2026-11-14 Temporal FPA detector identity check
+
+The sampled exposure operator compared detector response IDs but not the
+one-second images' measurement-operator digests. If a caller reused an ID for
+different quantum-efficiency, throughput, or noise settings, the exposure
+could integrate samples from different detector models while recording only
+the detector passed to the temporal integrator. Temporal composition now
+requires geometry and measurement-operator digests together and recomputes
+each sample's expected one-second digest against the exact supplied detector
+response before integration. The regression reproduces a reused detector ID
+with a changed response curve and confirms rejection. FPA exposure through
+this operator therefore supports one fixed detector response across the
+sampled interval; a time-varying detector model needs its own explicit
+per-sample contract and digest.
+
+The focused FPA operator, detector-frame contract, and external-comparison
+selection passes (**49 passed**), and the complete mission-timeline module
+passes (**33 passed**); Ruff passes. This verifies local lineage and operator
+consistency only. It does not validate the detector against observed frames,
+qualify an upstream radiance source, or close the FPA acceptance gate.
+
+
+### 2026-11-14 FPA external-promotion review report
+
+The promotion review accepted a status message for each outcome but omitted
+that message when constructing its result, so serialized reports had a blank
+explanation. The base result builder now preserves the message. Regression
+coverage checks the serialized no-data reason and the explicit maximum-RMSE
+gate. A test-only attested/admitted fixture also reaches the verified external
+evidence state and confirms that ``production_claim_allowed`` remains false
+and ``claim_status`` remains ``not_accepted`` even after the evidence gates
+pass.
+
+The focused FPA external-comparison module passes (**19 passed**), the
+combined FPA operator/contract/external-comparison selection passes (**49
+passed**), and Ruff passes. This checks the software gate behavior only. The
+real evidence-attestation registry and FPA source-admission allowlist remain
+empty pending owner-supplied observations and independent qualification; no
+measured-image or production claim is established.
+
+
+### 2026-11-14 NASA CDV WIND reference recovery
+
+Recovered NASA NPARC's matching `run.Cp16.cfl` solution and `grid.C.fmt` for
+the CDV nozzle case. The source pages are the [NASA CDV Study #1](https://www.grc.nasa.gov/WWW/wind/valid/cdv/cdv01/cdv01.html)
+and [NASA CDV case definition](https://www.grc.nasa.gov/WWW/wind/valid/cdv/cdv.html).
+The solution is a 201-by-121 node-centered WIND field. Its source SHA-256 is
+`693a7839d77710d84d21c16380f94d32d704a95a5f16c80c8d421045dd244919`; the
+companion grid SHA-256 is
+`1adfd0027944f632d1445d063c1019a721e8c71ac9a461b53abaa1e0754a9548`. The
+fixture stores the five conservative fields in SI after applying NASA CFF
+reference/scaling metadata, with attribution and the source transformations
+recorded in
+[`nasa_cdv_wind_cp16_fine_v1.json`](../tests/fixtures/validity/nasa_cdv_wind_cp16_fine_v1.json).
+The NPZ fixture SHA-256 is
+`4a5c6d547b2927d10949418961b03436343e33d325221d1ea4cd84c7acc6c108`.
+
+Reconstructing pressure and Mach on the NASA centerline and comparing with
+NASA's tabulated analytic centerline from x=5 to 10 inches gives RMS relative
+errors of 1.08224% in pressure and 0.48310% in Mach; maximum relative errors
+are 2.03264% and 1.50756%. The new focused fixture regression verifies the
+fixture digest, field dimensions and finiteness, positive reconstructed
+pressure, preserved claim limits, and reproducibility of those four metrics.
+It passes (**1 passed**); Ruff passes. This is an import-integrity and
+NASA-reference consistency check. It does not compare the project's nozzle
+Euler solution against WIND, validate plume physics, or qualify Signature/FPA.
+The earlier radial-cell-to-exact-axis screening uses different spatial
+support and remains exploratory.
+
+Next physical action: map the WIND nodal conservative state onto the local
+solver's axisymmetric control volumes with matching volume weights, compare
+cell-averaged conservative states and derived pressure/Mach, and repeat at
+multiple mesh resolutions with the existing physical thresholds unchanged.
+Only after independent nozzle assessment should the exact solver-owned exit be
+coupled through the global shock/contact/downstream solve. The Version 8 and
+alignment validation archives and provider-bound observations remain missing;
+the WIND nozzle reference does not replace them. No physical promotion or
+production claim changes.
+
+
+### 2026-11-14 NASA WIND same-support nozzle comparison
+
+Added `scripts/compare_axisymmetric_nozzle_wind_cells.py` to compare the
+NASA node-centered CDV conservative field with the local body-fitted nozzle
+solver on identical annular frustum control volumes. It interpolates in mapped
+`(x, r/R_wall)` coordinates, splits quadrature at source-grid knots, and
+integrates all four conservative channels with the axisymmetric Jacobian. The
+remapped volumes match the solver's exact frustum volumes to at most
+`2.05e-15` relative over the runs. The source geometry and local straight
+frustum representation differ by at most 0.233%, 0.0595%, and 0.0141% on the
+8x4, 16x8, and 32x16 meshes respectively. Removed NASA swirl momentum is at
+most `1.92e-11` of meridional momentum because the local model has no swirl
+equation.
+
+All three local solves converged with the unchanged `1e-5` normalized-field
+and global-balance tolerances. Their volume-weighted relative-L2 errors
+decreased monotonically across the mesh ladder:
+
+| Mesh | Density | Axial momentum | Radial momentum | Total energy | Pressure | Mach |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 8x4 | 15.97% | 5.93% | 11.63% | 12.71% | 22.24% | 9.22% |
+| 16x8 | 11.24% | 3.57% | 6.77% | 8.91% | 16.10% | 6.36% |
+| 32x16 | 7.52% | 2.03% | 3.77% | 5.98% | 11.04% | 4.15% |
+
+The most-refined result remains materially different in pressure and state; no
+acceptance tolerance or asymptotic convergence rate is established by this
+three-mesh screen. The maximum entropy-parameter deviation at 32x16 is
+`1.28%`, and the global-balance residual is `9.98e-6`, near its configured
+`1e-5` limit. This is component code-to-code evidence, not experimental
+validation, plume validation, or production acceptance. All promotion, global
+coupling, Signature, and FPA flags remain false.
+
+The exact run metrics and source/fixture digests are in
+[`nasa_cdv_wind_nozzle_same_support_refinement_v1.json`](validation/nasa_cdv_wind_nozzle_same_support_refinement_v1.json). The quadrature helper's affine-field, constant-field, frustum-volume, wall
+geometry, source-boundary, and out-of-domain checks pass (**4 passed**); the
+fixture-integrity regression adds one more passing test. Ruff and Python
+compilation pass.
+
+Next: extend to finer resolution and another case without changing physical
+thresholds; assess positivity, entropy, wall behavior, source/output closure,
+and joint mesh/domain refinement. Do not couple the nozzle exit into the global
+plume solve or fit production shock-cell chains until those gates pass and
+qualified observations are available. The raw Version 8/alignment archives
+and provider-bound observations remain outstanding.
+
+
+### 2026-11-14 NASA CDV A/B/C source-grid sensitivity
+
+Recovered the NASA WIND `run.Ap16.cfl` and `run.Bp16.cfl` solutions with their
+`run.A.cgd` and `run.B.cgd` grids. The existing fine `run.Cp16.cfl` record
+completes the same supersonic-isentropic exit-pressure case across NASA's A/B/C
+grids (51x31, 101x61, 201x121). The coarse and medium conservative arrays were
+decoded with each solution's NASA CFF scales; coordinate arrays use their grid
+CFF scales. Source and grid digests and the derived NPZ digests are retained in
+the fixture metadata. A parameterized integrity test now covers all three
+fixtures, including their SI fields, geometry, source hashes, and analytic
+centerline consistency (**3 fixture cases pass**). The four mapped-volume
+quadrature/boundary tests pass; the combined focused selection has **7 passed**.
+Ruff and Python compilation pass.
+
+A fixed local 16x8 solve was compared independently with each NASA source grid
+using the same axisymmetric frustum mapping. The pressure/Mach volume-weighted
+relative-L2 errors decrease from A to B to C: 16.50%/6.50%, 16.19%/6.39%, and
+16.10%/6.36%. NASA WIND's own centerline pressure/Mach RMS relative errors
+against its analytic profile decrease from 1.199%/0.733% to 1.105%/0.539% to
+1.082%/0.483%. The radial-momentum error is not monotonic, and the local
+pressure difference remains about 16%. This indicates source-grid
+sensitivity; it is not a completed GCI, physical acceptance, or experimental
+validation. The exact results are in
+[`nasa_cdv_wind_source_grid_sensitivity_v1.json`](validation/nasa_cdv_wind_source_grid_sensitivity_v1.json).
+
+The official case definition identifies the 0.89 run as subsonic isentropic
+and the 0.75 run as a supersonic flow with an internal normal shock. The current
+nozzle solver begins at a sonic throat and requires a supersonic exit, so neither
+condition is a valid input to its contract. A separate full-nozzle
+back-pressure-capable solver is required before those cases can be used as
+additional comparisons. Keep the current lane's scope explicit. Continue
+wall/entropy/source-output and joint mesh/domain assessment; no physical
+promotion or global coupling follows from this source-grid screen.
+
+
+### 2026-11-14 NASA WIND 64x32 same-support refinement
+
+Extended the same-support local nozzle comparison against NASA WIND grid C to
+64x32 cells using the existing solver tolerances and the same four conservative
+state channels. The solver converged in 11,677 iterations with normalized
+field residual `6.3145e-8`, global-balance residual `9.998642e-6` against the
+configured `1e-5` limit, and maximum relative entropy-parameter deviation
+`0.7487%`. The independent remap volume discrepancy is `5.26e-15`; maximum
+wall/frustum geometry discrepancy is `0.004526%`.
+
+All six volume-weighted relative-L2 errors improve from 32x16 to 64x32:
+density `7.52% → 4.87%`, axial momentum `2.03% → 1.11%`, radial momentum
+`3.77% → 2.10%`, total energy `5.98% → 3.89%`, pressure `11.04% → 7.29%`,
+and Mach `4.15% → 2.61%`. The full 64x32 metrics and reproduction parameters
+are retained in
+[`nasa_cdv_wind_nozzle_same_support_refinement_v1.json`](validation/nasa_cdv_wind_nozzle_same_support_refinement_v1.json).
+Reproduce with
+`PYTHONPATH=src python3 scripts/compare_axisymmetric_nozzle_wind_cells.py --axial-cells 64 --radial-cells 32`.
+
+This is a fourth mesh in the same component code-to-code screening ladder, not
+a completed GCI, accepted physical tolerance, experimental nozzle validation,
+or plume validation. The balance residual remains close to its unchanged
+limit, and the state differences remain material. Continue independent positivity, entropy, wall, and source/output assessment
+on the exact throat-to-exit contour. The nozzle solve contract fixes those end
+stations, so arbitrary axial crops would change the physical nozzle rather than
+measure domain sensitivity. Apply joint mesh/domain refinement to the globally
+coupled plume field; keep global coupling and downstream production claims
+closed.
+
+
+### 2026-11-14 validation archive retrieval recheck
+
+Rechecked the exact Version 8 and MVP alignment archive names in the current
+attachment/temp roots and connected GitHub search. Neither payload was found.
+The authoritative PR #5 files endpoint lists 21 changed paths: the handoff,
+alignment and validation summaries, manifests, and two `.sha256` sidecars; it
+contains no ZIP payload. PR #5 records the expected digests and historical
+corpus test result, which do not make the raw data currently retrievable. The
+NASA WIND nozzle fixtures remain component references and are not substitutes
+for the plume, Signature, or FPA validation corpora.
+
+Next action: recover both exact archives from their owner/source or record a
+retrieval owner and dependency. Keep external measurement and release gates
+open until the raw inputs, provenance, rights, operators, uncertainty, and
+disjoint splits are available and audited.
+
+
+### 2026-11-14 exact-zone Visualization interaction polish
+
+The selected-zone inspector now presents declared physical parameters and
+region metadata in a compact accessible summary. Exact polygon coordinates
+are collapsed by default; the exact JSON/CSV exports are unchanged. Long
+content digests wrap at narrow viewport widths.
+
+The 11-module Visualization gallery/timeline selection passes (`132 passed`),
+including the four focused zone-gallery checks. A headless Chromium flow
+verified quantity and exact-zone selectors, keyboard polygon selection, and
+the JSON export. Desktop and 390-pixel mobile renders had zero page errors and
+no horizontal overflow. Ruff, the 10-ID Visualization registry/matrix
+checker, and staged/unstaged whitespace checks pass. These results close only
+this local Visualization interaction slice; provider comparisons, physical
+source acceptance, and external observations remain open.
+
+
+### 2026-11-14 axisymmetric nozzle-to-plume contact-pressure audit
+
+An end-to-end local probe passed the solver-owned axisymmetric nozzle exit
+profile, including its exact source fingerprint and annular flux replay, into
+the body-fitted plume field/contact root. For a three-axial-cell downstream
+domain, the coupled root closed its discrete Euler and contact-kinematic
+equations to near machine precision, but the independently reconstructed
+contact pressure did not match ambient pressure. The typed result remained
+`equation-root-but-physical-gates-failed`; production promotion stayed false.
+
+The radial source-refinement screen at 2, 4, 8, and 16 cells reduced the
+maximum contact-pressure residual from `74.63%` to `54.71%`, `35.32%`, and
+`20.15%`. Each nozzle source solve converged locally and each downstream
+equation root replayed source flux, but none passed the contact-pressure gate.
+At fixed radial resolution of 8 cells and fixed `0.03 m` domain length,
+increasing downstream axial cells from 3 to 6 to 12 produced non-monotone
+maximum pressure residuals of `35.32%`, `67.85%`, and `105.71%`. This is a
+boundary/refinement diagnostic, not evidence of physical convergence.
+
+The nozzle-to-plume regression now exercises the exact Euler exit profile
+through the coupled body-fitted root and asserts that the pressure gate keeps
+the result fail-closed. Its focused nozzle/handoff selection passes (`5
+passed`); Ruff passes. Next, resolve the underexpanded source-lip/free-surface
+transition with a solver-owned expansion/shock/contact boundary and a joint
+axial/radial refinement ladder. Keep this axisymmetric path distinct from the
+planar reflected-domain characteristic closure unless an explicit, validated
+geometry and flux mapping is introduced. Physical nozzle validation and
+production claims remain open.
+
+### 2026-11-14 characteristic-outlet source-lip follow-up
+
+A matched three-axial-by-four-radial nozzle-to-plume probe replaced the fixed
+nozzle-exit trace at the downstream boundary with characteristic static
+pressure outflow. The source profile fingerprint and annular flux replay
+remain exact; the local Euler/contact-kinematic equation residual, global
+balance, and contact tangency close near machine precision. The independent
+contact-pressure gate still fails: maximum relative residual `52.066%`, with
+panel residuals `+52.066%`, `+4.132%`, and `-9.504%`. The first panel remains
+the dominant defect, so the fixed downstream trace was not its sole cause.
+
+A warm-started characteristic-outlet solve with a `0.5 mm` first axial panel
+also closes its local equations but has a larger `125.61%` maximum contact
+pressure defect. The near-lip pressure response is not monotone under this
+local grid change. A planar centered-fan field was also tried as an optimizer
+initial guess only; it did not produce an admissible root, encountering an
+outlet pressure request with no subsonic branch or a nonpositive trial state.
+These probes do not qualify a physical fan or contact model.
+
+The method gap is now explicit: the available source-point fan is planar,
+while an axisymmetric free-jet solution needs the radial source term in its
+characteristic compatibility equations and a solver-owned lip expansion,
+shock, and contact construction. NASA's [free-jet characteristic
+study](https://ntrs.nasa.gov/api/citations/19640013118/downloads/19640013118.pdf)
+starts from nozzle-lip expansion rays, and its [axisymmetric compatibility
+equations](https://ntrs.nasa.gov/api/citations/19940019183/downloads/19940019183.pdf?attachment=true)
+include the radial `V_r/r` source term. Keep the exact annular source
+contract; do not map the planar fan into it as physical data.
+
+The characteristic-outlet fail-closed regression passes with the existing
+fixed-outlet handoff regression (`2 passed`); Ruff and whitespace checks pass.
+Next, implement the axisymmetric near-lip boundary/field treatment, then
+replay the full equation, entropy, shock, contact-pressure, tangency, and
+source-flux residuals over joint axial/radial/domain refinement. Global
+closure and production promotion remain open.
+
+### 2026-11-14 contact-focused radial refinement
+
+Added `scripts/diagnose_axisymmetric_nozzle_plume_contact.py` to reproduce
+the contour-bound nozzle source, exact annular handoff, characteristic outlet,
+body-fitted root, and full local gate report. Its `contact-clustered` radial
+spacing uses `r/R = 1 - (1 - i/N_r)^2`; it is an opt-in diagnostic mesh and
+does not alter the default solver mesh or claim ceiling. The 8-cell script run
+reproduced the independent probe exactly. Its nozzle report retains source
+entropy and wall diagnostics alongside plume gates.
+
+With the same `1 MPa`, `900 K`, `0.03 m` plume case and three axial panels,
+contact-focused refinement decreased maximum pressure residual monotonically:
+`5.0267%` at 8 radial cells, `0.9211%` at 16, `0.1911%` at 32, and
+`0.0450%` at 64. The 64-cell root passes the local `0.1%` contact-pressure
+tolerance; its normalized field residual is `3.73e-13`, global balance is
+`3.10e-11`, and annular source-flux replay passes. This is one local
+source/geometry/domain configuration, not a global plume closure or a
+production result.
+
+Axial refinement at 16 contact-clustered radial cells is non-monotone and
+fails the same gate: maximum pressure residual is `0.9211%`, `2.7176%`, and
+`7.4120%` for 3, 6, and 12 plume panels over the same `0.03 m` domain. The
+radial-only 64-cell pass therefore does not satisfy joint mesh/domain
+refinement. A 64-radial-by-6-axial probe over the same `0.03 m` domain closes
+the equation, balance, tangency, and source-replay checks, but its maximum
+contact-pressure defect is `0.1120%`, just above the unchanged `0.1%` limit.
+Its nozzle source converges in `55,776` iterations; the entropy-parameter
+deviation is `1.265%`, wall-normal cell-average diagnostic is `5.02e-5`, and
+global balance is `9.999e-7` against `1e-6`. This remains a local fail-closed
+result. The reproducible invocation for the local 64-cell gate is
+`PYTHONPATH=src python3 scripts/diagnose_axisymmetric_nozzle_plume_contact.py --radial-cells 64 --radial-spacing contact-clustered`;
+it is computationally expensive. Continue with a joint radial/axial ladder,
+then vary plume length independently while retaining the same nozzle source
+and characteristic outlet. Keep shock/entropy closure, cross-case evidence,
+and all production flags open.
+
+### 2026-11-14 axial-refinement warm-start comparison
+
+Extended `scripts/diagnose_axisymmetric_nozzle_plume_contact.py` with a
+reproducible cold-versus-warm axial-refinement mode. Each run solves the
+contour-bound nozzle once, then uses the exact same nozzle-exit source
+fingerprint, `0.03 m` plume domain, characteristic static-pressure outlet,
+and solver tolerances for the coarse root and both fine roots. The warm start
+piecewise-constant prolongs the coarse conservative cell averages onto an
+integer axial refinement and linearly interpolates contact radii at the fine
+stations. It is only an optimizer initial guess; the fine field and its full
+residual are solved and replayed independently.
+
+At 16 contact-clustered radial cells, the 3-to-6-panel fine cold and warm
+roots converge to the same result. Both have `2.71760149%` maximum contact
+pressure residual, exact source-flux replay, and field/global-balance
+residuals below `7e-16`. Their final conservative states differ by
+`2.12e-15` relative L2 and contact radii by at most `3.47e-18 m`. Warm start
+reduces fine-root function evaluations from 23 to 8, but the physical gate
+still fails.
+
+At 64 contact-clustered radial cells, the coarse 3-panel root passes its local
+pressure gate at `0.04496685%`. The fine cold and warm 6-panel roots both
+remain at `0.1120185%`, above the unchanged `0.1%` limit. Both close the field,
+global balance, tangency, and exact source-flux replay; the fine roots differ
+by `8.18e-12` relative state L2 and at most `8.49e-14 m` in contact radius.
+Warm start reduces fine-root evaluations from 27 to 10. The nozzle source
+fingerprint is `a4e82eab3f82de5f008d7a018220c522396e64736f94c4f5d7a74b1412563d20`;
+the source solve converges in 55,776 iterations with the same local wall,
+entropy, and balance diagnostics recorded in the run output.
+
+The tested coarse-to-fine seeds therefore converge to the same root at both
+radial resolutions; initial-guess branch sensitivity does not explain the
+64-by-6 pressure miss. The miss remains local mesh/physics evidence, not a
+global closure or production result. Reproduce the 64-cell comparison with:
+
+```bash
+PYTHONPATH=src python3 scripts/diagnose_axisymmetric_nozzle_plume_contact.py \
+  --radial-cells 64 --radial-spacing contact-clustered \
+  --compare-axial-refinement --coarse-plume-axial-cells 3 \
+  --plume-axial-cells 6 --plume-length-m 0.03
+```
+
+Python compilation, Ruff, whitespace checks, and the original 8-radial-cell
+single-case CLI path pass. Continue with a solver-owned axisymmetric near-lip
+expansion/shock/contact treatment and joint axial/radial/domain refinement;
+do not relax the pressure threshold or promote this local root.
+
+### 2026-11-14 source-bound nozzle-lip expansion seed
+
+Added `src/exhaust_plume/models/moc/axisymmetric_free_jet_lip_expansion.py`.
+The helper checks the exact annular source-flux replay, selects the
+outermost source-cell average, and computes the local constant-gamma isentropic
+Prandtl–Meyer state needed to expand that cell to ambient pressure. It retains
+the exact source fingerprint and reports its state basis and assumptions. A
+matched exit returns a zero-turn state; an overexpanded exit returns the typed
+`compression-required-unsupported` status with no fabricated compression
+state. Global coupling, shock closure, and production flags remain false.
+
+The contact diagnostic now reports this lip seed and offers an opt-in
+`--lip-expansion-initial-guess` straight-contact geometry seed. For the
+8-radial-cell nozzle source, the outer cell average has `p=265013.34 Pa`,
+`M=1.49323`, and flow angle `2.847°`. At `101325 Pa` ambient, the local
+simple-wave calculation gives target `M=2.12493`, a further `18.055°` turn,
+and `20.903°` total flow direction; the isentropic-parameter change is
+`3.82e-16` relative. The source remains unmodified. This is explicitly a
+local, two-dimensional centered-fan approximation from a cell average, not an
+axisymmetric characteristic net or a pointwise wall state.
+
+Using that angle to initialize a straight contact did not change the 8-cell
+coupled root: its contact-pressure defect remains `5.0267%`, its field,
+balance, and tangency residuals close locally, and the root uses 14 function
+evaluations versus 13 from the prior simple-growth seed. The first-panel
+contact secant is `16.71°`, about `4.20°` below the lip seed angle. The seed
+therefore supplies a physically derived initial geometry but does not repair
+the pressure gate or account for wave interaction. Six focused tests pass,
+covering expansion thermodynamics, entropy preservation, matched pressure,
+unsupported compression, planar-profile rejection, altered source-flux
+rejection, and claim ceilings. Ruff, Python compilation, whitespace checks,
+and the default single-case CLI path pass.
+
+The next physical slice is a downstream axisymmetric characteristic/shock
+network with the radial compatibility term and explicit lip, shock, and
+contact handoffs, coupled to the conservative field. NASA's free-jet study
+describes the lip-originating expansion and same-family characteristic
+coalescence that indicates internal shocks ([NASA free-jet report](https://ntrs.nasa.gov/api/citations/19980228067/downloads/19980228067.pdf));
+its boundary method is distinct from the current first-order finite-volume
+contact root. Keep the seed research-only and the 64-by-6 pressure gate open.
+
+### 2026-11-14 axisymmetric characteristic intersection primitive
+
+Added `src/exhaust_plume/models/moc/axisymmetric_characteristics.py`, a local
+opposite-family characteristic intersection for steady, inviscid, no-swirl,
+irrotational, calorically-perfect flow. It solves the two characteristic-ray
+geometry equations together with the midpoint finite-difference C+ and C-
+compatibility equations. The cylindrical source coefficients are evaluated
+from the midpoint Mach angle, flow angle, and radius; the resulting residuals
+and source terms replay from the retained upstream and intersection nodes.
+Node pairs must carry matching SHA-256 source-profile fingerprint metadata and
+the same gamma, total pressure, total temperature, and gas constant. The
+operator does not verify that caller-supplied node values are bound to the
+bytes represented by that fingerprint; `source_profile_binding_verified`
+therefore remains false. Nonuniform entropy, shock jumps, lip data-line
+construction, contact coupling, and global conservation are explicitly
+unsupported. The result keeps global coupling, shock closure, and production
+claims false.
+
+The equations follow the first- and second-family axisymmetric irrotational
+compatibility equations in Appendix A of the [NASA conical-nozzle MOC report](https://ntrs.nasa.gov/api/citations/19660024682/downloads/19660024682.pdf).
+That report also shows that same-family characteristic intersections can
+indicate a shock; this primitive deliberately handles only a smooth opposite-
+family crossing.
+
+The focused suite passes (**5 passed**), covering the uniform straight-Mach-line
+limit, nonzero cylindrical source terms, source/stagnation-state mismatch,
+replay rejection, and invalid/supersonic input guards. Ruff, Python
+compilation, and selected-file whitespace checks pass. This is a reusable
+local operator, not evidence that the current nozzle exit admits the
+irrotational assumptions. Next bind its inlet nodes to the exact nozzle exit,
+measure radial variation in total state/entropy, and fail closed or extend the
+compatibility system before assembling a lip-to-shock/contact net. The global
+field and all downstream production gates remain open.
+
+### 2026-11-14 source-profile thermodynamic admission audit
+
+Extended the axisymmetric characteristic module with an audit of each
+conservative annular source average. It reports static/total pressure and
+temperature, Mach, flow angle, entropy parameter `p/rho^gamma`, and annular
+area-centroid radius. It independently replays the source-profile flux and
+the audit's retained cell and spread metrics. The node factory emits
+cell-bound characteristic nodes only when the calorically-perfect gas model,
+gamma, gas constant, total pressure, total temperature, and entropy parameter
+are uniform within `2e-12`; an intersection can retain the exact source
+profile and verify both incoming nodes against their exact cell states and
+radial bounds. This checks the handoff and thermodynamic assumptions only; it
+does not establish that a single section is irrotational or that the nozzle
+solver is physically valid.
+
+Added `--source-audit-only` to
+`scripts/diagnose_axisymmetric_nozzle_plume_contact.py` so this gate can be
+reproduced without running the downstream contact solve. On the actual
+contact-clustered nozzle source with four axial cells, all four radial meshes
+converge locally and exactly replay source flux, but none admits the shared
+isentropic characteristic path:
+
+| Radial cells | Nozzle iterations | Total-pressure span | Total-temperature span | Entropy-parameter span |
+| ---: | ---: | ---: | ---: | ---: |
+| 8 | 8,830 | 1.1833% | 0.3478% | 0.01380% |
+| 16 | 15,163 | 0.9762% | 0.2729% | 0.01058% |
+| 32 | 28,287 | 0.7846% | 0.1975% | 0.03898% |
+| 64 | 55,776 | 0.6544% | 0.1419% | 0.06475% |
+
+The radial total-pressure and total-temperature spans decrease, but remain far
+above the unchanged `2e-12` local characteristic admission tolerance. The
+entropy-parameter span is nonmonotone and grows at the two finest grids; this
+ladder is not a convergence result. Source flux replay passes at every mesh,
+while global coupling and production flags remain false. The exact 64-cell
+source has field residual `5.002e-9` and global-balance residual `9.999e-7`.
+The detailed per-annulus values are emitted by the audit command and retain
+their source fingerprint.
+
+An axial ladder at fixed eight radial cells also remains inadmissible:
+
+| Nozzle axial cells | Nozzle iterations | Total-pressure span | Total-temperature span | Entropy-parameter span |
+| ---: | ---: | ---: | ---: | ---: |
+| 4 | 8,830 | 1.1833% | 0.3478% | 0.01380% |
+| 8 | 10,287 | 1.0230% | 0.3239% | 0.04709% |
+| 16 | 13,047 | 0.9954% | 0.3122% | 0.04067% |
+
+The total-state spans decrease only slightly with axial refinement, and the
+entropy-parameter span changes nonmonotonically. Together these radial-only
+and axial-only ladders do not establish joint convergence or justify treating
+the source as irrotational.
+
+The audit and bound-node tests, combined with the lip-seed tests, pass (**15
+passed**); Ruff and Python compilation pass. Reproduce an audit point with:
+
+```bash
+PYTHONPATH=src python3 scripts/diagnose_axisymmetric_nozzle_plume_contact.py \
+  --source-audit-only --radial-cells 8 \
+  --radial-spacing contact-clustered --nozzle-axial-cells 4
+```
+
+Next run a joint radial/axial nozzle refinement and assess the physical origin
+of the total-state and entropy gradients. Only then either use the MOC path at
+its existing admission tolerance or implement a rotational/nonuniform-entropy
+characteristic system. Do not flatten the source profile or relax the gate.
+
+### 2026-11-14 joint radial/axial nozzle-source audit
+
+Ran the joint contact-clustered nozzle mesh ladder at 8x4, 16x8, and 32x16
+(radial by axial cells). All three nozzle solves converged locally and all
+three exit profiles replayed their exact source flux. The measured source
+thermodynamic spans are:
+
+| Radial x axial cells | Iterations | Total-pressure span | Total-temperature span | Entropy-parameter span | Source fingerprint |
+| ---: | ---: | ---: | ---: | ---: | --- |
+| 8 x 4 | 8,830 | 1.1833% | 0.3478% | 0.01380% | Not retained in this log |
+| 16 x 8 | 15,914 | 0.7893% | 0.2593% | 0.05220% | `a277aaa4505399d95abf5551a79cca17b9ce3a3cef8a09fb2a3b2dd191757770` |
+| 32 x 16 | 28,034 | 0.5268% | 0.1761% | 0.05123% | `8526994ab52c4a7da78526f76e90ad2bac9fbe1bb33418cc6aea1b462b06bf5c` |
+
+The total-pressure and total-temperature spreads decrease along this joint
+ladder. The entropy-parameter spread increases sharply between 8x4 and 16x8,
+then changes only slightly at 32x16; this is not a demonstrated asymptotic
+trend. At 32x16, the local field residual is `2.1973e-8` and global-balance
+residual is `9.9973e-7`. At 16x8, they are `3.5222e-8` and `9.9992e-7`.
+Both satisfy the nozzle solver's local convergence checks, but these checks
+do not establish physical nozzle acceptance or plume coupling.
+
+Every mesh remains far outside the unchanged `2e-12` common-isentropic-state
+admission tolerance. No characteristic source nodes were built; the source
+audit reports radial nonuniform stagnation/entropy state, while
+`irrotational_flow_verified`, `global_coupling_verified`, and
+`production_claim_allowed` remain false. Do not smooth away these spreads or
+weaken the gate. Next investigate the physical and numerical origin of the
+source-plane gradients and the nozzle wall/entropy behavior; then decide
+whether the MOC equations must represent nonuniform entropy/rotation before
+building the lip/shock/contact net.
+
+Reproduce the two new points with:
+
+```bash
+PYTHONPATH=src python3 scripts/diagnose_axisymmetric_nozzle_plume_contact.py \
+  --source-audit-only --radial-cells 16 \
+  --radial-spacing contact-clustered --nozzle-axial-cells 8
+PYTHONPATH=src python3 scripts/diagnose_axisymmetric_nozzle_plume_contact.py \
+  --source-audit-only --radial-cells 32 \
+  --radial-spacing contact-clustered --nozzle-axial-cells 16
+```
+
+### 2026-11-14 stationwise seed-to-solution entropy profile
+
+Added the reproducible [axial thermodynamic profile diagnostic](../scripts/diagnose_axisymmetric_nozzle_entropy_profile.py)
+and retained raw reports for the 8x4 and 16x8 meshes in
+[`axisymmetric_nozzle_axial_thermodynamic_profile_8x4_v1.json`](validation/axisymmetric_nozzle_axial_thermodynamic_profile_8x4_v1.json)
+and
+[`axisymmetric_nozzle_axial_thermodynamic_profile_16x8_v1.json`](validation/axisymmetric_nozzle_axial_thermodynamic_profile_16x8_v1.json).
+Each report binds the contour, gas, mesh controls, quasi-1D seed fingerprint,
+exact nozzle-solution fingerprint, per-annulus states, cell-centered axial
+spreads, wall-normal velocity, exit source audit, and false promotion flags.
+
+The quasi-1D seed has radially uniform `p/rho^gamma` to roundoff
+(`<=3.9e-14%` span). Adding the seed's contour-following radial velocity
+produces small total-pressure and total-temperature spreads: `0.18–0.26%`
+and `0.05–0.08%` across the 8x4 stations, and `0.18–0.28%` and
+`0.05–0.08%` across the 16x8 stations. In the locally converged fields, the
+first-cell radial spreads are much larger:
+
+| Mesh | Cell | `p0` span | `T0` span | `p/rho^gamma` span | Wall-normal Mach |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 8x4 | 0 | 3.3748% | 0.8378% | 0.1913% | 0.003045 |
+| 8x4 | 1 | 2.8468% | 0.7629% | 0.0791% | 0.000344 |
+| 8x4 | 2 | 2.0086% | 0.5675% | 0.0154% | 0.000331 |
+| 8x4 | 3 | 1.1833% | 0.3478% | 0.0138% | 0.000409 |
+| 16x8 | 0 | 3.1203% | 0.7333% | 0.2575% | 0.001381 |
+| 16x8 | 1 | 3.0370% | 0.7452% | 0.1760% | 0.000027 |
+| 16x8 | 2 | 2.7192% | 0.7075% | 0.0988% | 0.000026 |
+| 16x8 | 3 | 2.2983% | 0.6319% | 0.0348% | 0.000058 |
+| 16x8 | 4 | 1.8386% | 0.5327% | 0.0114% | 0.000086 |
+| 16x8 | 5 | 1.4157% | 0.4288% | 0.0378% | 0.000109 |
+| 16x8 | 6 | 1.0844% | 0.3417% | 0.0494% | 0.000126 |
+| 16x8 | 7 | 0.7893% | 0.2593% | 0.0522% | 0.000131 |
+
+The same reports retain seed and converged strip residuals using the solver's
+normalization. The initial seed's largest strip residual occurs in the first
+axial cell: `3.2766%` at 8x4, driven by mass (`3.2766%`) and energy
+(`1.5379%`), and `2.2321%` at 16x8, driven by mass (`2.2321%`) and energy
+(`1.0707%`). The outlet strip is the second-largest seed residual at both
+meshes. After local convergence, every strip residual is at or below the
+solver's global maximum (`5.7758e-8` at 8x4; `3.5222e-8` at 16x8). Thus the
+entropy spread remains after the discrete conservation residual has been
+reduced, and its location correlates with the initial throat-side mismatch;
+this correlation does not prove causation.
+
+The signed integrated mass/energy residuals, normalized by the exact throat
+flux, show the same seed mismatch in control-volume terms:
+
+| Mesh | First-strip mass | First-strip energy | Outlet-strip mass | Outlet-strip energy |
+| ---: | ---: | ---: | ---: | ---: |
+| 8x4 seed | +12.4485% | +8.6988% | -5.1043% | -3.0392% |
+| 16x8 seed | +8.4348% | +5.8205% | -2.2843% | -1.3433% |
+| 8x4 converged | +1.745e-7 | +1.023e-7 | +3.166e-7 | +1.758e-7 |
+| 16x8 converged | +6.075e-8 | +3.623e-8 | +1.854e-7 | +9.970e-8 |
+
+The seed's first and last strips therefore begin with large integrated
+mass/energy imbalance; both are reduced by the local Euler solve. The
+remaining exit entropy spread is not explained by an unconverged mass/energy
+balance alone. This narrows the next work to numerical flux, inlet/wall
+discretization, and possible unresolved flow structure rather than changing
+the source admission tolerance.
+
+The reports also compare the reflected-Rusanov wall flux with the exact
+pressure-traction wall flux on the same converged state. This is a fixed-field
+flux comparison, not a second solution. Across all wall panels, the integrated
+momentum-flux difference is `0.1497%` of the pressure-traction norm at 8x4
+and `0.03588%` at 16x8; the largest individual panel differences are
+`0.4262%` and `0.1933%`. Mass and total-energy wall-flux differences are
+exactly zero in both reports. The reflected-wall correction therefore
+shrinks on this refinement pair and cannot directly inject mass or energy,
+though it can change momentum and the resulting interior state. This rules
+out neither an indirect wall effect nor a lack of wall convergence.
+
+This establishes that the converged discrete field develops more radial
+entropy-parameter variation than its seed, with the largest values in the
+first axial cells. It does not identify the cause: the solver has no explicit
+viscous, chemical, or heat-release source, but this audit does not rule out
+shock-related effects or separate Rusanov dissipation from inlet and wall
+discretization. The reflected slip-wall flux enforces zero mass and energy
+flux; its wall-normal Mach residual decreases from `0.003045` at 8x4 to
+`0.001381` at 16x8. Neither quantity proves physical wall convergence.
+
+The solver's internal axial and radial faces use Rusanov fluxes. Next inspect
+the throat-to-first-cell flux/thermodynamic compatibility and run a controlled
+flux and wall treatment sensitivity while holding the contour, source state,
+and acceptance thresholds fixed. Preserve the current MOC admission failure
+until either a physically accepted common state is demonstrated or the
+characteristic equations explicitly support the measured nonuniform state.
+The script passes Ruff and Python compilation; the generated reports replay
+as `converged-local-nozzle-euler`, retain exact source fingerprints, and keep
+global coupling and production claims false. Reproduce with:
+
+```bash
+PYTHONPATH=src python3 scripts/diagnose_axisymmetric_nozzle_entropy_profile.py \
+  --radial-cells 16 --radial-spacing contact-clustered \
+  --nozzle-axial-cells 8
+```
+
+## 2026-11-14 — Facewise Rusanov flux budget
+
+The axial thermodynamic audit now reconstructs each axial and radial face flux
+from the retained cell states, including the exact physical throat flux, the
+internal Rusanov fluxes, physical outlet flux, reflected-wall flux, and radial
+geometric source. It independently replays every axial-strip residual; the
+largest relative closure discrepancy in the 8x4 and 16x8 reports is on the
+order of `1e-16`. The report schema is
+`exhaust-plume.axisymmetric-nozzle-axial-thermodynamic-profile-audit@2`.
+
+The initial quasi-1D seed's first-strip imbalance is dominated by the
+dissipative component of its first interior axial Rusanov face:
+
+| Mesh | Component | Total first-strip residual | Rusanov dissipative part | Central remainder | Dissipative share |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 8x4 seed | Mass | `+0.0526846370 kg/s` | `+0.0524957650 kg/s` | `+0.0001888720 kg/s` | 99.64% |
+| 8x4 seed | Energy | `+33,288.9799 W` | `+33,004.5570 W` | `+284.4229 W` | 99.15% |
+| 16x8 seed | Mass | `+0.0356978275 kg/s` | `+0.0356494453 kg/s` | `+0.0000483821 kg/s` | 99.86% |
+| 16x8 seed | Energy | `+22,274.0417 W` | `+22,126.8945 W` | `+147.1472 W` | 99.34% |
+
+This attributes the initial discrete first-strip mismatch to the internal
+axial numerical flux on these two meshes. It does not establish the cause of
+the converged entropy profile. After local convergence, the first-strip
+residual is small while axial Rusanov dissipation remains appreciable and is
+balanced by the central-flux component: mass dissipation is `0.0221364 kg/s`
+at 8x4 and `0.0154668 kg/s` at 16x8; energy dissipation is `15,579.7 W` and
+`10,301.3 W`, respectively. Radial-face dissipative L1 transport is
+`0.00593647` and `0.00448516 kg/s` mass, and `4,839.13` and `3,375.95 W`
+energy. Radial transport may redistribute annuli, but these measurements do
+not establish whether the resulting entropy variation is physical or
+numerical.
+
+**Next experiment:** compare a lower-dissipation or higher-order flux on the
+same contour, source state, mesh, wall treatment, and unchanged acceptance
+thresholds. Replay the full residual and compare stationwise thermodynamics
+and refinement behavior. Alter one numerical treatment at a time; if wall
+treatment is changed later, keep the wall-tangency gate and run a separate
+controlled solve. Keep source admission, global coupling, production
+shock-cell fitting, and downstream product eligibility closed unless their
+independent gates pass. This remains solver diagnostics, not physical or
+provider validation.
+
+## 2026-11-14 — Controlled interior-flux dissipation sensitivity
+
+The nozzle request and residual now carry an explicit
+`interior_rusanov_dissipation_scale`, defaulting to `1.0`. That default calls
+the prior Rusanov implementation unchanged. Values below one scale only the
+dissipative term on internal axial and radial faces; the exact sonic-throat
+flux, physical outlet, reflected-Rusanov slip-wall law, geometry, pseudo-time
+CFL, and acceptance thresholds are unchanged. The value is part of the
+request report and solution fingerprint. It is an experimental numerical
+control, not a production flux recommendation.
+
+Paired runs at scales `1.0` and `0.5` were completed on 8x4 and 16x8 meshes.
+The requests match in source state, contour, gas, mesh, CFL, and tolerances.
+The default-scale runs reproduce the previously retained converged profiles
+and residual profiles exactly. Direct evaluation on the same quasi-1D seed
+confirms the exact throat flux and reflected-wall flux are bitwise identical
+between the two scales. Both scale settings pass the same local normalized
+field and global-balance thresholds; the maximum facewise residual replay
+error is below `3e-16` in all paired reports. All four runs retain
+`characteristic_source_admitted=false`, `global_coupling_verified=false`, and
+`production_claim_allowed=false`.
+
+| Mesh | Dissipation scale | Iterations | Max field residual | Global balance | Max entropy-parameter deviation | First-strip radial entropy span |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 8x4 | 1.0 | 8,830 | `5.776e-8` | `9.998e-7` | 1.2548% | 0.1913% |
+| 8x4 | 0.5 | 7,977 | `6.733e-8` | `9.988e-7` | 1.0050% | 0.2484% |
+| 16x8 | 1.0 | 15,914 | `3.522e-8` | `9.999e-7` | 0.9858% | 0.2575% |
+| 16x8 | 0.5 | 13,975 | `4.308e-8` | `9.994e-7` | 0.7077% | 0.2771% |
+
+At half scale, the domain-wide maximum deviation falls on both meshes, but
+the first-strip radial entropy spread rises on both. At 16x8, entropy spread
+rises through strips 0–4 and falls through strips 5–7. The response is
+therefore station- and mesh-dependent. The sensitivity shows that the
+interior discretization affects the computed profile; it does not establish
+physical causation or make either source admissible. The controlling gate
+remains failed.
+
+The paired metrics and hashes are recorded in
+[`axisymmetric_nozzle_interior_flux_sensitivity_v1.json`](validation/axisymmetric_nozzle_interior_flux_sensitivity_v1.json).
+The four raw runs are the `8x4` and `16x8` `rusanov_full` and `rusanov_half`
+reports in `docs/validation/`. Reproduce with:
+
+```bash
+PYTHONPATH=src python3 scripts/diagnose_axisymmetric_nozzle_entropy_profile.py \
+  --radial-cells 16 --radial-spacing contact-clustered \
+  --nozzle-axial-cells 8 --interior-rusanov-dissipation-scale 0.5
+```
+
+Python compilation and Ruff pass for the changed solver and diagnostic.
+Tests were not run. The intermediate `0.75` sensitivity was subsequently run;
+see the three-level update below. Next replace coefficient-only sensitivity
+with a well-defined higher-order, positivity-preserving and entropy-aware
+interior flux, then compare against independent nozzle observations without
+changing source admission or downstream claim gates.
+
+## 2026-11-14 — Three-level interior-flux sensitivity update
+
+The controlled request now has three dissipation scales (`1.0`, `0.75`, and
+`0.5`) on both 8x4 and 16x8 meshes. Geometry, gas/source state, exact throat
+flux, wall treatment, CFL, and convergence thresholds remain fixed. The
+intermediate runs converge locally at 8x4 in 8,510 iterations (field residual
+`6.099e-8`, global balance `9.989e-7`) and at 16x8 in 15,112 iterations
+(field residual `3.815e-8`, global balance `9.996e-7`).
+
+Across scales 1.0 / 0.75 / 0.5, the maximum entropy-parameter deviation is
+1.2548% / 1.1565% / 1.0050% at 8x4 and 0.9858% / 0.8717% / 0.7077% at 16x8.
+The first-strip radial entropy span moves in the opposite direction:
+0.1913% / 0.2169% / 0.2484% at 8x4 and 0.2575% / 0.2687% / 0.2771% at
+16x8. The 16x8 strip profile increases through strips 0–4 and decreases
+through strips 5–7 as dissipation falls. The response is therefore spatially
+nonuniform even where aggregate changes are monotone.
+
+The exact inlet flux and same-seed reflected-wall flux remain identical across
+all three scales. Full-scale runs reproduce historical profiles, all strip
+flux budgets close to below `3e-16` relative error, and all source audits
+remain rejected. Global coupling and production flags remain false. The
+three-level report, input report hashes, and source hashes are recorded in
+[`axisymmetric_nozzle_interior_flux_sensitivity_v2.json`](validation/axisymmetric_nozzle_interior_flux_sensitivity_v2.json).
+
+This is evidence that the numerical flux changes the computed thermodynamic
+profile; it is not a physical error estimate or validation. The next step is
+to evaluate a specified higher-order, positivity-preserving and entropy-aware
+flux with fixed wall treatment and full residual/refinement checks, followed
+by comparison with independent nozzle observations. Keep source admission and
+all downstream product gates closed until their independent evidence passes.
+
+## 2026-11-14 — Log-entropy-parameter MUSCL nozzle reconstruction
+
+Added an experimental, explicitly selectable interior reconstruction to the
+contour-bound nozzle solver. It applies nonuniform-centroid MUSCL minmod
+slopes to density, axial/radial velocity, and the logarithm of the entropy
+parameter ratio `K/K_ref`, with `K = p/rho^gamma`. A common cellwise slope
+factor limits reconstructed conservative states to physical values at the
+cell vertices. Two-point Gauss quadrature integrates reconstructed Rusanov
+fluxes on internal axial and radial faces and at the supersonic outlet, and
+integrates the axisymmetric radial pressure source. The sonic-throat flux,
+reflected-ghost wall law, Rusanov dissipation scale, source state, mesh, CFL,
+and convergence thresholds stay fixed. The piecewise-constant Rusanov default
+remains unchanged.
+
+The request, residual replay, solution fingerprint, and diagnostic report now
+identify the selected reconstruction. The independent strip-budget diagnostic
+recomputes the quadrature face fluxes and geometric source. A steep-gradient
+numerical probe activates the limiter in 8 of 32 physical cell states and
+completes residual evaluation; the converged nozzle cases themselves require
+no slope limiting.
+
+| Mesh | Scheme | Iterations | Field residual | Global balance | Maximum entropy-parameter deviation | First-strip radial entropy span | Maximum strip-budget replay error |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 8x4 | Piecewise-constant Rusanov | 8,830 | `5.776e-8` | `9.998e-7` | 1.2548% | 0.1913% | `1.482e-16` |
+| 8x4 | Log-entropy-parameter MUSCL | 7,531 | `9.535e-8` | `9.998e-7` | 0.3182% | 0.1941% | `1.077e-16` |
+| 16x8 | Piecewise-constant Rusanov | 15,914 | `3.522e-8` | `9.999e-7` | 0.9858% | 0.2575% | `2.564e-16` |
+| 16x8 | Log-entropy-parameter MUSCL | 11,904 | `1.304e-7` | `9.984e-7` | 0.2316% | 0.2118% | `2.618e-16` |
+
+All four runs converge under their unchanged local thresholds. The aggregate
+entropy deviation decreases on both meshes, while the first-strip response
+changes in opposite directions between meshes. This is numerical-method
+sensitivity, not proof that the reconstructed profile is more physically
+accurate. The exit source audit remains rejected; source admission, global
+coupling, and production claims remain false. The method is entropy-aware by
+its reconstructed variable, but no formal entropy-stability claim is made.
+
+Raw paired reports, code hashes, exact controls, limiter probe, and metrics
+are recorded in
+[`axisymmetric_nozzle_entropy_parameter_minmod_reconstruction_v1.json`](validation/axisymmetric_nozzle_entropy_parameter_minmod_reconstruction_v1.json).
+Ruff, Python compilation, and `git diff --check` pass for the changed solver
+and diagnostic. Tests were not run. Next extend the fixed-control comparison
+to finer joint mesh refinement and independent nozzle observations; keep the
+source-admission and downstream product gates closed.
+
+## 2026-11-14 — NASA WIND higher-order reconstruction convergence gate
+
+Extended the same-support comparison to the correctly oriented mesh of 32
+axial by 16 radial cells. The comparator takes axial cells first; an earlier
+temporary run used transposed dimensions and is excluded from this evidence.
+The retained first-order baseline uses the same NASA CDV contour, mapped
+support, source state, wall treatment, CFL `0.4`, iteration cap `20,000`, and
+unchanged field/balance tolerances `1e-5`.
+
+The piecewise-constant baseline converges in 5,948 iterations with normalized
+field residual `1.252e-7` and global-balance residual `9.982e-6`. The
+log-entropy-parameter MUSCL reconstruction reaches the 20,000-iteration cap
+with field residual `3.195e-4` and global-balance residual `1.446e-3`; both
+gates fail. Its mapped pressure and Mach relative-L2 differences are
+`0.2647%` and `0.1192%`, but those numbers are inadmissible for accuracy
+acceptance because the reconstructed solution did not converge. This is a
+same-support numerical comparison, not experimental validation.
+
+The paired controls, source hashes, raw reports, reference identity, and
+acceptance decision are recorded in
+[`nasa_cdv_wind_nozzle_reconstruction_32x16_v1.json`](validation/nasa_cdv_wind_nozzle_reconstruction_32x16_v1.json)
+and
+[`nasa_cdv_wind_32x16_log_entropy_parameter_minmod_v1.json`](validation/nasa_cdv_wind_32x16_log_entropy_parameter_minmod_v1.json).
+The exact comparison explicitly marks the reconstruction as ineligible for
+accuracy acceptance. No source admission, global coupling, physical validation,
+or production claim follows from this run.
+
+**Next packet:** expose a bounded residual-history summary from the
+comparator/solver report and diagnose pseudo-time convergence at the same
+mesh, source, wall law, and fixed residual limits. Change one numerical
+stability control per sensitivity run and retain the original baseline. Only
+after the reconstructed solve passes both unchanged convergence gates should
+the refinement comparison continue or mapped accuracy metrics be considered.
+No tests were run for this comparison packet.
+
+## 2026-11-14 — Candidate path/hash inventory refresh
+
+Refreshed [`candidate_snapshot_inventory_v1.csv`](design/candidate_snapshot_inventory_v1.csv)
+from file-level NUL-delimited Git status on the current work branch. Its 467
+paths match Git exactly: 177 staged-only, 73 worktree-only, 58 changed in both
+snapshots, and 159 untracked; no unmerged entries were found. Compared with
+the prior 444-path inventory, the refreshed inventory adds 23 paths and flags
+56 existing paths whose index/worktree status, blob identity, diff counts, or
+worktree hash changed. Existing path review annotations are preserved; changed
+snapshots remain explicitly open for semantic review. The inventory's own
+worktree digest remains blank to avoid a recursive self-hash.
+
+This closes only the path/status reconciliation step. It does not approve
+content, combine staged and worktree versions, select an integration base, or
+close the broad candidate review.
+
+## 2026-11-14 — NASA WIND pseudo-time residual history and CFL screen
+
+The retained CFL `0.4`, 32-axial-by-16-radial log-entropy reconstruction was
+rerun with component residual histories sampled at 65 deterministic iteration
+indices, retaining endpoints and each metric's exact minimum. Its solution
+fingerprint matches the prior raw comparison exactly. The field residual
+starts at `5.054e-4`, reaches a minimum of `5.214e-5` at iteration 776, and
+ends at `3.195e-4`; it never meets the unchanged `1e-5` limit. Global balance
+starts at `8.350e-4`, briefly reaches `7.088e-7` at iteration 15,192, then
+rebounds and ends at `1.446e-3`. The minimum combined residual is
+`1.204e-4` at iteration 1,593, also above tolerance. The sampled traces are
+strongly nonmonotonic, so the case is oscillatory/stalled rather than merely
+short of iteration count. Mapped pressure/Mach errors remain inadmissible.
+
+A bounded pseudo-time screen changed only CFL from `0.4` to `0.1`, retaining
+the same NASA support, 32x16 mesh, source state, wall treatment, reconstruction,
+and `1e-5` field/balance tolerances. It stopped at the explicit 2,500-step
+diagnostic cap without convergence. At step 2,500, CFL `0.1` has field/balance
+residuals `3.667e-4` / `2.753e-4`; the CFL `0.4` trace at the same step has
+`3.237e-4` / `5.820e-4`. The lower CFL reduces balance error but leaves field
+error slightly higher; both traces remain nonmonotonic and far above the
+acceptance limits. This mixed response does not establish CFL `0.1` as a
+solver improvement.
+
+The bounded residual trace is in
+[`nasa_cdv_wind_32x16_log_entropy_parameter_minmod_v1.json`](validation/nasa_cdv_wind_32x16_log_entropy_parameter_minmod_v1.json);
+the CFL screen is in
+[`nasa_cdv_wind_32x16_cfl01_probe_v1.json`](validation/nasa_cdv_wind_32x16_cfl01_probe_v1.json).
+The comparison aggregate records their hashes and keeps the reconstruction
+ineligible for accuracy acceptance. No source, global-coupling, product, or
+production gate changes.
+
+**Next packet:** inspect an explicitly selectable residual-safe global
+pseudo-time step reduction, preserving the current solver default and comparing
+against both retained traces. Keep physical inputs and residual gates fixed;
+require sustained convergence before interpreting reference errors.
+Compilation, Ruff, CLI-help inspection, and whitespace checks pass for the
+diagnostic changes. Tests were not run.
+
+
+## 2026-11-14 — NASA WIND global residual backtracking probes
+
+Added two opt-in global line-search updates for the 32-axial-by-16-radial
+NASA WIND log-entropy reconstruction at CFL `0.4`. Both preserve the existing
+local-explicit default, physical inputs, and separate normalized-field and
+global-balance tolerances of `1e-5`.
+
+The max-norm policy stops with `global-residual-stagnation` after 5 iterations
+and 15 rejected trial steps. Its final normalized field and global-balance
+residuals are `4.9548e-4` and `4.9569e-4`. The L2 policy stops after 3
+iterations and 9 rejected trial steps, with residuals `4.4398e-4` and
+`5.3577e-4`. Both reduce the initial combined residual briefly but remain far
+above both acceptance limits. The policies are not converged; their mapped
+pressure/Mach comparisons are inadmissible and they do not change source,
+global-coupling, or product eligibility.
+
+The raw probes are
+[`nasa_cdv_wind_32x16_global_residual_backtracking_v1.json`](validation/nasa_cdv_wind_32x16_global_residual_backtracking_v1.json)
+and
+[`nasa_cdv_wind_32x16_global_l2_residual_backtracking_v1.json`](validation/nasa_cdv_wind_32x16_global_l2_residual_backtracking_v1.json).
+Their SHA-256 digests are `620f82dbb858b71c8cb9fbe99653b1e6ecff37e075890750579a2091ecced078`
+and `22900ccb81a86fb24df7f1b9ec700552b6869cc85445405b50dd64e88732937b`.
+
+An independent comparator audit recalculates each component's normalized
+peak and sums volume-integrated cell residuals against the retained boundary
+and geometric-source terms. The field metric replays exactly for both probes;
+the cell/global closure difference is at most `1.11e-13` relative for max-norm
+and `3.85e-14` for L2. In both cases the largest normalized density residual
+is at the terminal outlet/wall cell (zero-based axial/radial index `(31, 15)`);
+radial momentum has the largest global balance defect. This rules out a
+cell-to-global bookkeeping mismatch in the audit, but does not identify which
+boundary trace should change or establish physical correctness.
+
+**Next packet:** on the frozen final state, compare the high-order outlet and
+wall traces with the cell-average wall flux and reconstructed geometric-source
+quadrature in the terminal strip. Quantify the counterfactual residual before
+changing the solver. Keep the original thresholds and default update; do not
+use these probes to admit the NASA source or downstream claims. Python
+compilation, Ruff, CLI-help inspection, and whitespace checks passed for the
+solver/comparator changes. Tests were not run.
+
+The active roadmap now sets the next solver packet to residual/boundary
+formulation diagnosis, keeps all product and release gates open, and retains
+candidate review as the integration prerequisite. The refreshed path inventory
+matches the current 470-path Git status (177 staged-only, 73 worktree-only,
+58 changed in both snapshots, 162 untracked); it adds three paths and flags 38
+existing snapshot changes since the prior inventory. This is path identity
+tracking, not semantic approval.
+
+
+## 2026-11-14 — NASA WIND outlet-trace policy and frozen boundary audit
+
+The residual audit closed cell-integrated Euler residuals against the retained
+boundary-minus-geometric-source balance to within `1.11e-13` relative for the
+max-merit probe and `3.85e-14` for L2. This verifies the audit accounting; it
+does not identify a physically correct boundary law. On both frozen states,
+the largest normalized density residual is in the terminal axial/wall cell
+`(31, 15)`, and radial momentum is the largest global balance defect.
+
+A frozen-state cell-average outlet counterfactual reduces the field metric from
+`4.9548e-4` to `4.6520e-4` (max-merit) and from `4.4398e-4` to `4.2117e-4`
+(L2), moving the largest field residual one axial cell upstream. It also
+reduces the radial momentum balance on those frozen states. A pressure-traction
+wall-only counterfactual lowers radial balance to `5.28e-5` and `4.06e-5`,
+but the reconstructed wall-normal velocity remains `0.00306` and `0.00292` of
+sound speed. That wall treatment is not admissible. Counterfactuals did not
+change or re-optimize the states.
+
+Added the request-bound
+`cell-average-supersonic-outlet-v1` policy as a research sensitivity. The
+reconstructed supersonic outlet remains the default and its request fingerprint
+is preserved. A focused regression checks default omission, explicit policy
+serialization/replay, policy tamper rejection, and the outlet flux difference
+on an axial gradient. The 500-iteration-cap max and L2 backtracking probes both
+stagnate after 3 updates, at field/global residual `4.3201e-4` / `4.3118e-4`;
+they fail both unchanged `1e-5` limits. The 2,500-step local-explicit screen
+ends at field/balance `2.5877e-4` / `7.6285e-4`; minima for field, balance, and
+combined residual are `2.4064e-5`, `6.1150e-5`, and `9.8151e-5`, all above
+tolerance. The response is oscillatory and mixed against the reconstructed
+outlet baseline. None of these probes admits the source or changes downstream
+product eligibility.
+
+Raw evidence and current code/test digests are indexed in
+[`nasa_cdv_wind_nozzle_reconstruction_32x16_v1.json`](validation/nasa_cdv_wind_nozzle_reconstruction_32x16_v1.json),
+with the five individual outlet-policy reports linked there. The two original
+backtracking reports remain
+[`nasa_cdv_wind_32x16_global_residual_backtracking_v1.json`](validation/nasa_cdv_wind_32x16_global_residual_backtracking_v1.json)
+and
+[`nasa_cdv_wind_32x16_global_l2_residual_backtracking_v1.json`](validation/nasa_cdv_wind_32x16_global_l2_residual_backtracking_v1.json).
+The source-output and production flags remain false. Keep the default solver
+controls and residual limits unchanged. The next physical packet is to derive
+and independently replay an admissible outlet/wall closure jointly; do not
+continue pseudo-time tuning until that formulation is specified.
+
+Focused regression `test_cell_average_supersonic_outlet_trace_is_explicit_and_replayable` passes (`1 passed, 6 deselected`). Ruff and Python compilation pass for the changed solver, comparator, exports, and regression. No broad test suite was run.
+
+## 2026-11-14 — Candidate path/hash inventory refresh
+
+Refreshed [`candidate_snapshot_inventory_v1.csv`](design/candidate_snapshot_inventory_v1.csv) from NUL-delimited file-level Git status. The inventory matches Git exactly: 473 paths, 177 staged-only, 73 worktree-only, 58 changed in both snapshots, 165 untracked, and 0 unmerged. It adds 3 paths and flags 9 existing snapshot changes since the previous 470-path inventory. Existing review annotations are preserved; self-hash is intentionally blank. This records path identity and status, not semantic approval.
+
+## 2026-11-14 — Explicit reconstructed wall-trace sensitivity
+
+The higher-order nozzle residual previously reconstructed interior faces and
+geometric source quadrature while using the outer cell average for the wall
+flux. The wall flux now has an explicit request-bound policy:
+`cell-average-reflected-slip-wall-v1` remains the default, preserving the
+previous request report, and
+`reconstructed-reflected-slip-wall-gauss2-v1` integrates the reconstructed
+state with the reflected-ghost slip-wall flux at two Gauss points over the
+sloped axisymmetric panel. Both policies enforce exactly zero numerical mass
+and total-energy wall flux. The report separates the cell-average wall-panel
+kinematic diagnostic from the selected wall-flux-trace diagnostic. The
+experimental policy is not production-qualified.
+
+Paired NASA WIND CDV runs retain the same source, mapped support, contour,
+CFL `0.4`, local-explicit update, and `1e-5` residual gates:
+
+| Mesh | Wall trace | Status / steps | Field residual | Global balance | Reconstructed wall-normal diagnostic |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 8x4 | Cell average | Converged locally / 1,548 | `5.991e-7` | `9.795e-6` | `1.251%` of sound |
+| 8x4 | Reconstructed Gauss2 | Converged locally / 1,548 | `6.110e-7` | `9.915e-6` | `0.723%` of sound |
+| 16x8 | Cell average | Maximum iterations / 20,000 | `3.705e-4` | `2.280e-4` | `0.668%` of sound |
+| 16x8 | Reconstructed Gauss2 | Maximum iterations / 20,000 | `3.744e-4` | `2.987e-4` | `0.373%` of sound |
+
+At 8x4 both policies pass the solver's local residual/status gates, but neither
+closes the separately reported wall-normal defect or qualifies a source. At
+16x8 both fail field convergence. Reconstructed quadrature lowers the wall
+normal diagnostic while worsening global balance; the residual policy is not
+selected as a production improvement.
+
+At 32x16 and 20,000 iterations, reconstructed-wall field/balance are
+`3.2055e-4` / `1.4283e-3`, compared with the retained cell-average-wall result
+`3.1951e-4` / `1.4463e-3`. The field is marginally worse and global balance
+marginally better. The field residual minimum is `5.617e-5` at iteration 775,
+the balance minimum is `1.262e-6` at iteration 16,613, and the combined minimum
+is `1.218e-4`; the two thresholds are never simultaneously met. The final
+reconstructed wall-normal diagnostic is `0.189%` of sound. The normalized
+field peak is in an interior near-axis cell `(29, 1)`, not on the outlet or
+wall. Independent cell-to-boundary replay closes within `6.59e-12` relative at
+worst. NASA mapped pressure/Mach errors remain inadmissible because the solve
+is not converged. All source-output, global-coupling, and production flags
+remain false.
+
+Raw paired reports are
+[`nasa_cdv_wind_8x4_cell_average_wall_trace_v1.json`](validation/nasa_cdv_wind_8x4_cell_average_wall_trace_v1.json),
+[`nasa_cdv_wind_8x4_reconstructed_wall_trace_v1.json`](validation/nasa_cdv_wind_8x4_reconstructed_wall_trace_v1.json),
+[`nasa_cdv_wind_16x8_cell_average_wall_trace_v1.json`](validation/nasa_cdv_wind_16x8_cell_average_wall_trace_v1.json),
+[`nasa_cdv_wind_16x8_reconstructed_wall_trace_v1.json`](validation/nasa_cdv_wind_16x8_reconstructed_wall_trace_v1.json),
+and the 32x16 2,500- and 20,000-step reports
+[`nasa_cdv_wind_32x16_reconstructed_wall_trace_local_explicit_2500_v1.json`](validation/nasa_cdv_wind_32x16_reconstructed_wall_trace_local_explicit_2500_v1.json)
+and
+[`nasa_cdv_wind_32x16_reconstructed_wall_trace_local_explicit_20000_v1.json`](validation/nasa_cdv_wind_32x16_reconstructed_wall_trace_local_explicit_20000_v1.json).
+Their hashes, exact controls, request policies, code snapshots, and acceptance
+ceiling are indexed in
+[`nasa_cdv_wind_nozzle_reconstruction_32x16_v1.json`](validation/nasa_cdv_wind_nozzle_reconstruction_32x16_v1.json).
+
+The current solver request binds and replays wall-trace policy; the focused
+regression checks default omission, explicit serialization, flux-policy
+sensitivity, and tamper rejection. The nozzle Euler module passes (`7 passed`);
+Ruff and Python compilation pass for the solver, comparator, exports, and tests.
+The next physical packet is to localize the near-exit, axis-adjacent density,
+axial-momentum, and energy residual mode with boundary choices and both
+`1e-5` gates fixed. Do not treat pseudo-time completion at a fixed iteration
+cap as convergence.
+
+## 2026-11-14 — Candidate path/hash inventory refresh
+
+Refreshed [`candidate_snapshot_inventory_v1.csv`](design/candidate_snapshot_inventory_v1.csv) from NUL-delimited Git status after the wall-trace solver probes. The inventory matches Git exactly: 479 paths, 177 staged-only, 73 worktree-only, 58 changed in both snapshots, 171 untracked, and 0 unmerged. It adds 6 paths and flags 7 existing snapshot changes since the previous 473-path inventory. Existing review notes are preserved; self-hash remains blank. This is path identity/status evidence, not semantic approval.
+
+## 2026-11-15 — Per-cell nozzle residual decomposition
+
+The nozzle residual now retains three independently replayed integrated terms
+for every finite volume: axial flux divergence, radial flux divergence, and
+the axisymmetric geometric pressure source. `as_report()` exposes those terms,
+and the comparison audit adds exact term replay at each component maximum plus
+a four-by-four patch spanning the final axial cells and the four axis-adjacent
+radial cells. The solver regression checks the identity
+`(axial + radial - source) / volume == cell residual` for every cell and rejects
+tampered decompositions. The solver module and comparator-audit module pass
+(`13 passed` together); Ruff and compileall pass for the edited solver,
+comparator, and tests.
+
+The canonical evaluator originally assembled every face/source term twice per
+residual call: once to compute it and again in dataclass replay validation.
+The evaluator now carries its single computed assembly forward, while direct
+dataclass construction and `dataclasses.replace` still replay and reject
+altered fields. A full solve then exposed a separate replay bug: result
+validation omitted the request's non-default wall-trace policy. Result replay
+now binds both outlet and wall policies. The solver and report-audit regressions
+pass together (`13 passed`); Ruff and compileall pass.
+
+The corrected reconstructed-wall NASA WIND run completed all 20,000 iterations
+but remains nonconverged: field residual `3.20553202093e-4`, global balance
+`1.42833339213e-3`, against unchanged `1e-5` gates. Controls exactly match the
+retained reconstructed-wall full-cap probe; residual differences are
+`3.11e-15` and `1.94e-14` absolute. The exact solution fingerprint differs, so
+the new run is kept separate and is not claimed bitwise identical. Cell to
+boundary replay closes within `1.48e-11` relative.
+
+At peak cell `(29,1)`, axial momentum's integrated axial flux divergence is
+`-1.3920e-4`, about 5.52 times its radial flux divergence `-2.5233e-5`; density
+and energy peaks occur at the same cell and are likewise axial dominated. The
+near-wall radial-momentum peak `(17,15)` has large cancelling radial-flux and
+geometric-source terms, with a significant axial term. All source-output,
+global-coupling, and production flags remain false. The raw report is
+[`nasa_cdv_wind_32x16_reconstructed_wall_trace_residual_decomposition_local_explicit_20000_v1.json`](validation/nasa_cdv_wind_32x16_reconstructed_wall_trace_residual_decomposition_local_explicit_20000_v1.json), indexed in
+[`nasa_cdv_wind_nozzle_reconstruction_32x16_v1.json`](validation/nasa_cdv_wind_nozzle_reconstruction_32x16_v1.json).
+
+The residual now also retains the integrated flux on every axial and radial
+face. The comparison audit reports in/out face vectors over the near-exit
+patch, and its tests verify that their differences replay the axial/radial
+divergence terms. The same-control 32x16 / 20,000-iteration face-flux report
+has the exact same solution fingerprint and residual metrics as the preceding
+decomposition report. At cell `(29,1)`, integrated axial momentum flux changes
+from `0.0722069293` to `0.0720677315`; its axial divergence is `-1.39198e-4`
+versus radial divergence `-2.52328e-5`. It decreases over cells 28–30, then
+increases across cell 31. The exact face values and replay checks are in
+[`nasa_cdv_wind_32x16_reconstructed_wall_trace_face_fluxes_local_explicit_20000_v1.json`](validation/nasa_cdv_wind_32x16_reconstructed_wall_trace_face_fluxes_local_explicit_20000_v1.json), indexed in
+[`nasa_cdv_wind_nozzle_reconstruction_32x16_v1.json`](validation/nasa_cdv_wind_nozzle_reconstruction_32x16_v1.json).
+
+## 2026-11-15 — Near-exit physical axial-flux split
+
+The comparison audit now separates each selected axial face's physical
+convective flux, pressure flux, and Rusanov dissipation, using the same
+reconstructed states, radius-weighted two-point quadrature, and annular areas
+as the solver. A small-solver regression checks component-wise recomposition;
+the focused solver and audit set passes (`13 passed`), with Ruff and compileall
+clean.
+
+The 32x16 / 20,000-iteration replay has the exact solution fingerprint and
+residual metrics of the preceding face-flux report. It remains at
+`maximum-iterations` with field residual `3.20553202093e-4` and global balance
+`1.42833339213e-3`, above the unchanged `1e-5` gates. All 20 integrated face
+splits recompose with maximum relative error `4.2042e-16` and maximum absolute
+error `7.11e-15`.
+
+At peak axial-momentum cell `(29,1)`, the axial divergence terms are
+convective `-1.01037449e-4`, pressure `-6.75420001e-5`, and Rusanov
+`+2.93816637e-5`; the Rusanov term offsets about 17.4% of the physical-flux
+decline. At adjacent cell `(30,1)`, they are `+6.31372380e-5`,
+`-5.14493575e-6`, and `-9.34372489e-5`, respectively. The local role of
+Rusanov dissipation changes across adjacent cells, so this evidence does not
+support a global dissipation change.
+
+The raw report is
+[`nasa_cdv_wind_32x16_reconstructed_wall_trace_flux_physical_split_local_explicit_20000_v1.json`](validation/nasa_cdv_wind_32x16_reconstructed_wall_trace_flux_physical_split_local_explicit_20000_v1.json),
+indexed with its digest, controls, fingerprint, and claim ceiling in
+[`nasa_cdv_wind_nozzle_reconstruction_32x16_v1.json`](validation/nasa_cdv_wind_nozzle_reconstruction_32x16_v1.json).
+Source-output, global-coupling, and production flags remain false.
+
+## 2026-11-15 — Terminal local-pseudo-time response replay
+
+The comparison command now applies one additional local-explicit CFL step to
+the exact retained terminal field as a counterfactual, evaluates the complete
+updated field residual, and attributes target-cell conservative-state
+increments to convective, pressure, Rusanov, radial-flux, and geometric-source
+terms. It does not advance or replace the retained solver result. The focused
+solver and comparison tests pass (`13 passed`); Ruff and compileall pass.
+
+The 32x16 / 20,000-iteration replay has the exact same solution fingerprint as
+the face-flux and physical-split probes. The starting field/balance residuals
+remain `3.20553202093e-4` / `1.42833339213e-3`. The one-step candidate has
+`3.23290831442e-4` / `1.55794722676e-3`, increases of `0.854%` and `9.074%`.
+No cell required positivity backtracking. In axis-adjacent ring `j=1`, the
+normalized axial-momentum residual improves from `1.55954e-4` to `1.33674e-4`
+at `i=28` and `9.05612e-5` to `7.45157e-5` at `i=31`; it increases from
+`3.20553e-4` to `3.23291e-4` at `i=29` and `9.12848e-5` to `1.10226e-4` at
+`i=30`. The update-term replay's maximum absolute difference is
+`4.63e-13`; the largest relative difference is `1.69e-10` in a near-zero
+radial-momentum increment after cancellation. Axial flux decomposition
+replays within `5.97e-13` relative over the target patch.
+
+The full-field residual increase and mixed cell response do not prove that
+smaller relaxation factors fail. The next physical packet is a terminal-state
+factor ladder (`1`, `1/2`, `1/4`, `1/8`, `1/16`) with the exact same boundary
+policies, local CFL definition, and `1e-5` acceptance gates. Compare full
+residuals and component-wise target-cell response before selecting an update
+or preconditioner. The solver remains nonconverged, and all source-output,
+global-coupling, and production flags remain false.
+
+The raw report is
+[`nasa_cdv_wind_32x16_reconstructed_wall_trace_local_update_response_local_explicit_20000_v1.json`](validation/nasa_cdv_wind_32x16_reconstructed_wall_trace_local_update_response_local_explicit_20000_v1.json),
+indexed with its digest, fingerprint, controls, and claim ceiling in
+[`nasa_cdv_wind_nozzle_reconstruction_32x16_v1.json`](validation/nasa_cdv_wind_nozzle_reconstruction_32x16_v1.json).
+
+## 2026-11-15 — Candidate inventory refresh
+
+Refreshed [`candidate_snapshot_inventory_v1.csv`](design/candidate_snapshot_inventory_v1.csv) after adding the residual-decomposition report. It then matched all 480 Git paths: 177 staged-only, 73 worktree-only, 58 changed in both snapshots, 172 untracked, and 0 unmerged. This adds one report path since the previous inventory; existing review annotations remain intact. The inventory records snapshot identity and hashes, not semantic approval.
+
+## 2026-11-15 — Candidate inventory refresh after face-flux report
+
+Refreshed [`candidate_snapshot_inventory_v1.csv`](design/candidate_snapshot_inventory_v1.csv) after adding the exact same-state face-flux report. It now matches all 481 Git paths: 177 staged-only, 73 worktree-only, 58 changed in both snapshots, 173 untracked, and 0 unmerged. This adds one report path since the previous 480-path inventory; existing review annotations remain intact. The inventory records snapshot identity and hashes, not semantic approval.
+
+## 2026-11-15 — Candidate inventory refresh after physical-flux split
+
+Refreshed [`candidate_snapshot_inventory_v1.csv`](design/candidate_snapshot_inventory_v1.csv) after adding the physical-flux split report and updating its evidence index and roadmap. It matches all 482 Git paths: 177 staged-only, 73 worktree-only, 58 changed in both snapshots, 174 untracked, and 0 unmerged. One path was added and five existing worktree snapshots changed since the previous 481-path inventory. Existing review annotations remain intact; the self-digest is omitted. This records path identity and snapshot hashes, not semantic approval.
+
+## 2026-11-15 — Candidate inventory refresh after local update-response report
+
+Refreshed [`candidate_snapshot_inventory_v1.csv`](design/candidate_snapshot_inventory_v1.csv) after adding the terminal local-update response report and correcting the downstream backlog dependency. It matches all 484 Git paths: 177 staged-only, 74 worktree-only, 58 changed in both snapshots, 175 untracked, and 0 unmerged. Two paths entered the changed-path inventory (the new report and the previously clean backlog CSV); five existing worktree snapshots changed. Existing review annotations remain intact; the self-digest is omitted. Path identity is not semantic approval.
+
+## 2026-11-15 — Product-suite master plan consolidated
+
+The active goal `01a036e7-a58f-7a21-a9d1-a8738dd7fc9b` remains the single
+long-running objective. Its live execution board is in
+[`product_suite_roadmap_v1.md`](product_suite_roadmap_v1.md); this document
+continues to hold dated research and implementation evidence.
+
+The board makes the product boundaries and dependency gates explicit:
+standardized Visualization across five separate solver lanes; Signature
+spectral radiant-intensity queries; Sightline ray-transferred spectral
+radiance; and downstream FPA image formation. It sequences candidate review,
+validation-data recovery, local API/view completion, physical source closure,
+shock-cell acceptance, Signature/Sightline qualification, FPA qualification,
+and release freeze. Candidate review, data recovery, and contract work can
+proceed in parallel; physical claims and downstream admissions remain gated
+by their source and measurement evidence. The fast basic shock-cell solver
+stays optional and exploratory, and no solver inherits another lane's
+calibration or claim ceiling.
+
+No product or release gate closes with this plan update. The candidate remains
+broad and under semantic review; the exact validation ZIP payloads and
+provider observations remain unavailable; the 32x16 NASA WIND reconstructed
+solve remains nonconverged at the fixed residual thresholds; shock-cell
+chains remain diagnostic; Signature/Sightline provider validation and FPA
+source admission remain open; and release readiness remains false. The
+terminal patch-Newton sweep is the current bounded physical packet.
+
+## 2026-11-15 — Terminal local-explicit relaxation-factor ladder
+
+The fixed-control 32x16 NASA WIND reconstructed-wall solve reproduced the
+same terminal solution fingerprint as the earlier cell, face-flux, physical
+flux-split, and one-step response reports:
+`b7278f3e582ddbd0e1e5ce9386897a39b70c4bb475fde8b9e7d857c8182fcc71`. It
+reached the 20,000-iteration cap with field residual
+`3.20553202093e-4` and global-balance residual `1.42833339213e-3`, both above
+the unchanged `1e-5` limits. The terminal state was not advanced and no
+positivity backtracking occurred.
+
+The same local-explicit CFL update was scaled uniformly by five positive
+factors and the complete field residual recomputed for each counterfactual:
+
+| Factor | Field residual | Change from terminal state | Global-balance residual | Change from terminal state |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | `3.23290831442e-4` | `+0.8540%` | `1.55794722676e-3` | `+9.0745%` |
+| 1/2 | `3.21922155967e-4` | `+0.4271%` | `1.49314569715e-3` | `+4.5376%` |
+| 1/4 | `3.21237713835e-4` | `+0.2135%` | `1.46074089173e-3` | `+2.2689%` |
+| 1/8 | `3.20895466666e-4` | `+0.1068%` | `1.44453747872e-3` | `+1.1345%` |
+| 1/16 | `3.20724336555e-4` | `+0.0534%` | `1.43643551962e-3` | `+0.5672%` |
+
+No tested positive scalar factor is a descent direction for either full-field
+metric. Both approach the terminal-state values as the factor shrinks, but
+remain worse even at `1/16`. The near-exit axis cell `(29,1)` remains the
+field-residual peak; neighboring target cells show mixed responses. The
+counterfactual update and component flux replay remain recorded in the raw
+report. This does not prove that every possible update fails, and it does not
+justify changing global Rusanov dissipation or boundary policies.
+
+The focused nozzle cell-averaging and residual-response tests pass (`5
+passed`); Ruff, Python compilation, raw/index digest checks, fingerprint
+matching, five-factor coverage, and false source/coupling/production flags
+also pass.
+
+The raw report is
+[`nasa_cdv_wind_32x16_reconstructed_wall_trace_relaxation_ladder_local_explicit_20000_v1.json`](validation/nasa_cdv_wind_32x16_reconstructed_wall_trace_relaxation_ladder_local_explicit_20000_v1.json),
+indexed with its digest, controls, fingerprint, residual ladder, and claim
+ceiling in
+[`nasa_cdv_wind_nozzle_reconstruction_32x16_v1.json`](validation/nasa_cdv_wind_nozzle_reconstruction_32x16_v1.json).
+Source-output matching, global coupling, and production eligibility remain
+false. The next physical packet is to evaluate an adaptive halo or
+sparse/block preconditioner that follows the controlling peak, then replay
+repeated updates against the complete residual at the same boundary policies
+and tolerances before any further long solve.
+
+## 2026-11-15 — Terminal-state patch-Newton sweep (research only)
+
+Using the exact terminal conservative-state snapshot, I replayed the retained
+32×16 residual before evaluating patch corrections. The baseline matches the
+20,000-iteration report exactly: field residual `3.20553202093e-4`,
+global-balance residual `1.42833339213e-3`, and unchanged `1e-5` gates. The
+solution fingerprint is
+`b7278f3e582ddbd0e1e5ce9386897a39b70c4bb475fde8b9e7d857c8182fcc71` and the
+state digest is
+`bae2cf988e656d71c126b4dd9f5def2a5ccecbe6604939bab36397b8c20a8423`.
+
+The central-difference patch sweep covers 4×4 through 8×10 regions around the
+outlet/wall peak, with the same boundary policies and relaxed factors from
+`1` through `1/128`. The core 4×4 patch has no factor that lowers both global
+metrics. Patches from 5×5 upward have at least one such one-step factor. For
+the 8×10 patch, factor `1/4` lowers field residual from `3.205532e-4` to
+`3.133765e-4` and global balance from `1.428333e-3` to `1.381095e-3`. Its
+full-field peak moves to cell `(29,10)`, immediately outside the patch's
+radial extent. This is local counterfactual descent with peak migration, not a
+converged solve.
+
+The 8×10 Jacobian is full rank (320); its condition number ranges from about
+`9.09e3` to `1.21e4` under the two additional finite-difference steps
+`2e-6` and `5e-7`. Both step checks retain relaxed factors with strict
+field-and-balance descent. A separate two-step 8×8 counterfactual lowers the
+combined max merit from about `142.83` to `124.95`, while field residual
+worsens to `4.058095e-4`; the peak moves outside the patch and a third
+descent step is not found. A scalar merit improvement therefore does not
+establish component-wise physical acceptance or a reusable solver update.
+
+The patch helper and focused regressions passed the five-test selection; Ruff
+and Python compilation passed. Full-field residuals are recomputed for every
+candidate. Solver state, boundary policies, tolerances, and production code
+paths were not changed by these counterfactuals. Source-output matching,
+global coupling, and production eligibility remain false.
+
+Raw reports and digests are indexed in
+[`nasa_cdv_wind_nozzle_reconstruction_32x16_v1.json`](validation/nasa_cdv_wind_nozzle_reconstruction_32x16_v1.json):
+the [terminal patch report](validation/nasa_cdv_wind_32x16_reconstructed_wall_trace_patch_newton_local_explicit_20000_v1.json),
+[seven-size sweep](validation/nasa_cdv_wind_32x16_reconstructed_wall_trace_patch_newton_sweep_local_explicit_20000_v1.json),
+[finite-difference sensitivity](validation/nasa_cdv_wind_32x16_reconstructed_wall_trace_patch_newton_fd_sensitivity_local_explicit_20000_v1.json),
+and [two-step counterfactual](validation/nasa_cdv_wind_32x16_reconstructed_wall_trace_patch_newton_iterations_local_explicit_20000_v1.json).
+Next, evaluate an adaptive halo or sparse/block preconditioner that follows
+the moving peak; admit no update unless repeated full-field residual,
+conservation, entropy, and positivity checks pass at the existing thresholds.
+
+## 2026-11-15 — Candidate inventory refresh after patch-Newton reports
+
+Refreshed [`candidate_snapshot_inventory_v1.csv`](design/candidate_snapshot_inventory_v1.csv)
+after adding four raw patch-Newton reports and updating their evidence index,
+roadmap, and completion log. The inventory now covers 489 Git paths: 177
+staged-only, 74 worktree-only, 58 changed in both snapshots, 180 untracked,
+and 0 unmerged. Existing path annotations remain intact. The inventory records
+snapshot identity and hashes, not semantic approval.
+
+## 2026-11-15 — Adaptive patch-Newton axial continuation (research only)
+
+The reproducible adaptive driver starts from the exact 32×16 terminal state,
+accepts a patch step only when both full-field normalized residual and global
+balance strictly fall, and expands its patch around the new field-residual
+peak. The 8×10 correction at factor `1/4` moves the peak from `(29,1)` to
+`(29,10)` and reduces field/balance from `3.205532e-4` / `1.428333e-3` to
+`3.133765e-4` / `1.381095e-3`. The expanded 8×12 correction at factor `1/8`
+moves the peak to `(29,12)` and reaches `3.129409e-4` / `1.356270e-3`.
+
+Relinearizing on 8×14 finds no strict two-metric descent; its condition number
+is about `7.91e5`. Expanding that patch through all 16 radial cells (8×16,
+rank 512) also finds no strict descent. At factor `1/128`, field residual
+falls slightly to `3.105375e-4`, while balance rises to `1.413192e-3`.
+The correction direction trades the metrics, and its Jacobian condition
+number is about `4.17e5`.
+
+Expanding upstream to a full-radial 12×16 patch (rank 768, condition number
+about `1.14e5`) restores strict descent. At factor `1`, full-field residual
+falls from `3.129409e-4` to `2.829826e-4` and balance falls from
+`1.356270e-3` to `5.965801e-4`. The controlling peak moves upstream to
+`(24,6)`. Replaying the selected counterfactual state confirms all 512 cells
+retain positive density and pressure, minimum outlet axial Mach is `1.8400`,
+and no positivity-limited cells are reported. Maximum entropy-parameter
+deviation rises from the source state’s `4.7376e-4` to `5.3944e-4`; the
+correction remains a research diagnostic. The following 13×16 full-radial
+patch finds no strict two-metric descent.
+
+This chain lowers the initial field residual by about `11.7%` and balance by
+about `58.2%`, but final errors remain roughly 28× and 60× the unchanged
+`1e-5` gates. The original 20,000-step solver result is still nonconverged.
+These counterfactual states were not installed in or accepted by the solver;
+source-output matching, global coupling, and production eligibility remain
+false. Ruff and Python compilation pass for the research driver; the focused
+solver tests were not rerun in this packet.
+
+Reports and their digests are indexed in
+[`nasa_cdv_wind_nozzle_reconstruction_32x16_v1.json`](validation/nasa_cdv_wind_nozzle_reconstruction_32x16_v1.json):
+the [adaptive near-exit and full-radial sweep](validation/nasa_cdv_wind_32x16_reconstructed_wall_trace_adaptive_patch_newton_local_explicit_20000_v1.json),
+[12×16 axial-extension sensitivity](validation/nasa_cdv_wind_32x16_reconstructed_wall_trace_adaptive_patch_newton_axial_extension_12x16_v1.json),
+and [resumed axial continuation](validation/nasa_cdv_wind_32x16_reconstructed_wall_trace_adaptive_patch_newton_axial_continuation_20000_v1.json).
+Reproduce the first packet with
+`PYTHONPATH=src python3 scripts/probe_axisymmetric_nozzle_adaptive_patch_newton.py --maximum-steps 4`;
+continue from the retained report with `--continue-from PATH --maximum-steps 2`.
+Next expand the full-radial patch to 17×16, or develop a sparse/matrix-free
+correction for the wider stencil, while tracking all residuals, peak movement,
+entropy, positivity, and conservation.
+
+## 2026-11-15 — Candidate inventory refresh after adaptive patch reports
+
+Refreshed [`candidate_snapshot_inventory_v1.csv`](design/candidate_snapshot_inventory_v1.csv)
+after adding the resumable adaptive research driver and three raw evidence
+reports. The inventory now covers 493 Git paths: 177 staged-only, 74
+worktree-only, 58 changed in both snapshots, 184 untracked, and 0 unmerged.
+Existing path annotations remain intact; path identity is not semantic
+approval.
+
+## 2026-11-15 — Full-radial 21×16 counterfactual continuation
+
+Resumed from the exact saved state after the 12×16 correction. The 17×16
+full-radial attempt remains full rank (1,088) but finds no factor that lowers
+both global metrics. The adaptive driver expands four more axial cells
+upstream; its 21×16 full-radial Jacobian is full rank (1,344), with condition
+number about `2.85e4`. At factor `1`, it strictly lowers field residual from
+`2.829826e-4` to `1.728848e-4` and balance from `5.965801e-4` to
+`1.462790e-4`. The controlling peak moves upstream from `(24,6)` to `(16,1)`.
+
+The replayed candidate has positive density and pressure in all 512 cells,
+minimum outlet axial Mach `1.8411`, and no positivity-limited cells. Its
+maximum entropy-parameter deviation rises to `5.7228e-4` from
+`5.3944e-4` in the preceding candidate and `4.7376e-4` in the source terminal
+state. Both residuals remain above the unchanged `1e-5` gates, so this is
+still a research counterfactual; the actual 20,000-step solve remains
+nonconverged and all source, coupling, and production flags remain false.
+
+The [resumable continuation report](validation/nasa_cdv_wind_32x16_reconstructed_wall_trace_adaptive_patch_newton_axial_continuation_2_20000_v1.json)
+and its exact parent/state digests are indexed in
+[`nasa_cdv_wind_nozzle_reconstruction_32x16_v1.json`](validation/nasa_cdv_wind_nozzle_reconstruction_32x16_v1.json).
+The next packet is to continue from this state with a 25×16 full-radial patch
+or assess a sparse/matrix-free correction, while tracking entropy and the
+moving residual peak alongside both global metrics.
+
+## 2026-11-15 — Candidate inventory refresh after 21×16 report
+
+Refreshed [`candidate_snapshot_inventory_v1.csv`](design/candidate_snapshot_inventory_v1.csv)
+after adding the 21×16 continuation report. The inventory now covers 494
+Git paths: 177 staged-only, 74 worktree-only, 58 changed in both snapshots,
+185 untracked, and 0 unmerged. Existing annotations remain intact; the
+inventory records snapshot identity, not semantic approval.
+
+## 2026-11-15 — Full-radial 32×16 continuation and canonical seed replay
+
+Archived the next four adaptive patch-Newton continuation reports and linked
+their raw digests and state lineage in
+[`nasa_cdv_wind_nozzle_reconstruction_32x16_v1.json`](validation/nasa_cdv_wind_nozzle_reconstruction_32x16_v1.json).
+The full-radial sequence proceeds from the previously recorded 21×16 state
+through 25×16, 29×16, and two 32×16 corrections. Each accepted patch strictly
+lowers both full-field residual and global balance. The final correction
+reaches `8.173200807e-6` field residual and `1.155422365e-8` global balance
+under the unchanged `1e-5` gates. All 512 cells have positive density and
+pressure; minimum outlet axial Mach is `1.84137`; maximum entropy-parameter
+deviation is `4.64901e-4`. The exact final conservative-state digest is
+`5ab5108a36df4ca059ac791335e17c3bf207b6f4f9116782e340ce82e8fc5a40`.
+
+The canonical `solve_axisymmetric_nozzle_euler` entry point was then called
+with the exact original request controls and that counterfactual field supplied
+as `initial_conservative_states_by_axial_radial_cell`. It returned
+`converged-local-nozzle-euler` at iteration `0`, with matching state digest,
+field residual, global balance, and supersonic outlet. This verifies the
+canonical residual evaluation and local gate for the supplied state; it does
+not mean the solver iterated to this field. The original 20,000-step solve
+remains nonconverged, and source-output match, global plume coupling, and
+production flags remain false. This is numerical equation evidence only, not
+NASA source validation or plume closure.
+
+The archived raw continuation reports are
+[`exhaust_plume_adaptive_patch_axial_continuation_3_32x16.json`](validation/exhaust_plume_adaptive_patch_axial_continuation_3_32x16.json),
+[`exhaust_plume_adaptive_patch_axial_continuation_4_32x16.json`](validation/exhaust_plume_adaptive_patch_axial_continuation_4_32x16.json),
+[`exhaust_plume_adaptive_patch_axial_continuation_5_32x16.json`](validation/exhaust_plume_adaptive_patch_axial_continuation_5_32x16.json),
+and [`exhaust_plume_adaptive_patch_axial_continuation_6_32x16.json`](validation/exhaust_plume_adaptive_patch_axial_continuation_6_32x16.json).
+The canonical replay is recorded in
+[`nasa_cdv_wind_32x16_canonical_explicit_seed_replay_v1.json`](validation/nasa_cdv_wind_32x16_canonical_explicit_seed_replay_v1.json).
+
+Next physical work is the solver-owned source/shock/contact/ambient/downstream
+closure with a declared boundary-value formulation and independent full-vector
+replay, followed by case, mesh, and domain refinement. Keep production
+shock-cell fitting, physical Signature/Sightline claims, FPA source admission,
+and release blocked on their own observation and acceptance gates.
+
+## 2026-11-15 — Candidate inventory refresh after canonical seed replay
+
+Refreshed [`candidate_snapshot_inventory_v1.csv`](design/candidate_snapshot_inventory_v1.csv)
+after archiving four continuation reports and the canonical explicit-seed
+replay. The inventory now covers 499 Git paths: 177 staged-only, 74
+worktree-only, 58 changed in both snapshots, 190 untracked, and 0 unmerged.
+Existing path annotations are retained; the self-digest is omitted. This is
+path identity and snapshot evidence, not semantic approval of the broad
+candidate.
+
+## 2026-11-15 — Same-support NASA WIND comparison of the counterfactual field
+
+Compared the final frozen 32×16 adaptive state with the retained NASA WIND
+201×121 node-centered solution using the same mapped `(x, r/R)` volume-average
+operator and the exact solver's 32×16 annular frustum volumes. The local
+four-state system omits swirl, so the comparison removes NASA circumferential
+momentum kinetic energy; the retained report bounds the removed swirl
+momentum fraction at `1.9144e-11`. The fixture digest matches its metadata, the
+maximum relative cell-volume difference is `2.05e-15`, and the recomputed
+baseline metrics exactly reproduce the existing terminal-state comparison.
+
+Compared with that nonconverged baseline, the counterfactual lowers
+volume-weighted relative-L2 error in all six quantities: density by `1.21%`,
+axial momentum by `25.12%`, radial momentum by `4.39%`, total energy by
+`11.00%`, static pressure by `0.88%`, and Mach by `4.64%`. Maximum absolute
+error improves only for axial momentum and slightly worsens for the other
+five quantities. No code-to-code accuracy threshold is declared here, and the
+counterfactual was not generated by solver iteration. This is same-support
+NASA code-to-code diagnostic evidence, not source-output acceptance, physical
+plume validation, or global closure; all source/global/production flags remain
+false.
+
+The raw comparison and its inputs, mapping, controls, and digests are recorded
+in [`nasa_cdv_wind_32x16_counterfactual_code_comparison_v1.json`](validation/nasa_cdv_wind_32x16_counterfactual_code_comparison_v1.json)
+and indexed in
+[`nasa_cdv_wind_nozzle_reconstruction_32x16_v1.json`](validation/nasa_cdv_wind_nozzle_reconstruction_32x16_v1.json).
+The next physical gate remains a solver-generated field that closes the
+source, shock, contact, ambient, centerline, and downstream equations, then
+passes independent residual, entropy, positivity, and case/mesh/domain
+refinement checks.
+
+## 2026-11-15 — Candidate inventory refresh after counterfactual comparison
+
+Refreshed [`candidate_snapshot_inventory_v1.csv`](design/candidate_snapshot_inventory_v1.csv)
+after archiving the same-support NASA code-to-code comparison. It now covers
+500 Git paths: 177 staged-only, 74 worktree-only, 58 changed in both, 191
+untracked, and 0 unmerged. The comparison report received a scoped review;
+all other path annotations and staged/worktree snapshots are preserved. The
+self-digest is omitted, and path review does not approve the broad candidate.
+
+## 2026-11-15 — Product-lane acceptance and FPA source binding
+
+The fresh `scripts/validate_product_lanes.py` run exposed a stale FPA fixture:
+it built a pixel image from raw radiance matrices, which do not carry the exact
+ray-result identity required by FPA visualization, and created source-only
+view specs that were not bound to the full image/detector input. The fixture
+now uses `integrate_spectral_ray_result_to_fpa(request, result, ...)` and
+`FpaVisualizationSpec.for_input(...)`, preserving request/result and complete
+input lineage. The regenerated
+[`product_lane_validation_v1.json`](validation/product_lane_validation_v1.json)
+reports `local_status=passed`; the FPA lane is
+`boundary-validated-downstream`. Ruff passes for the validator.
+
+This closes only the local synthetic FPA operator/view acceptance check. The
+report still records `external_status=comparison-pending` and
+`release_ready=false`; no source lane is admitted for production FPA claims,
+and camera/detector observations remain required.
+
+## 2026-11-15 — Product-lane aggregate includes curved ray transfer
+
+The product-lane runner previously emitted a curved ray-transfer result but
+excluded it from `local_status` aggregation. A failed curved transfer check
+could therefore be hidden by an overall local pass. The aggregate now includes
+all seven lane checks, treating `diagnostic-only` as a valid local evidence
+ceiling while treating `failed` as a failed run. The regression that injects a
+curved-lane failure and the real curved analytic-refinement check pass (**2
+passed**); Ruff passes. The regenerated
+[`product_lane_validation_v1.json`](validation/product_lane_validation_v1.json)
+reports `local_status=passed`, with curved transfer still explicitly
+`diagnostic-only`, external comparison pending, and `release_ready=false`.
+
+## 2026-11-15 — Validation archive recovery recheck
+
+Rechecked the named archives against the current GitHub state and local refs.
+All eight listed remote branch trees contain no ZIP payload; exact-name code
+and issue searches return no source. Release `v0.1.0a1` has only the wheel and
+source distribution, and the merged PR #5 body/review provides checksums but
+no retrieval locator. A scan of all local refs and the current attachment/temp
+search paths also found no matching ZIP. The historical Version 8 intake
+verification remains valid, but its raw archive is unavailable now; the
+separately hashed alignment archive remains unrecovered. The current details
+are recorded in
+[`archive_recovery_audit_v1.json`](validation/archive_recovery_audit_v1.json).
+Reacquisition requires the exact checksum-matching files or a reproducible
+source and rights record; no derived or reconstructed archive is substituted.
+
+## 2026-11-15 — Fresh 64×32 NASA WIND nozzle replay
+
+Reran the retained same-support NASA WIND nozzle comparison from the current
+worktree with the archived fixture, piecewise-constant reconstruction, CFL
+`0.4`, the cell-average outlet and reflected-wall traces, and the unchanged
+20,000-iteration cap and `1e-5` field/global-balance tolerances. The exact
+command was:
+
+```sh
+PYTHONPATH=src python3 scripts/compare_axisymmetric_nozzle_wind_cells.py \
+  --axial-cells 64 --radial-cells 32 --cfl-number 0.4 \
+  --max-iterations 20000 --interior-reconstruction piecewise-constant-v1 \
+  --outlet-trace-policy cell-average-supersonic-outlet-v1 \
+  --wall-trace-policy cell-average-reflected-slip-wall-v1
+```
+
+The solver again returned `converged-local-nozzle-euler` after 11,677
+iterations, with normalized field residual `6.3144516269e-8`, global-balance
+residual `9.9986420021e-6`, maximum entropy-parameter deviation
+`0.00748657454`, zero positivity-limited cells, and conservative-state
+fingerprint
+`3fac72e0c93a9e0940b488cacc9204bffe66ad8f60de9248f80f6a4b08acc3ce`. The
+NASA reference solution and decoded fixture hashes match the archived
+comparison report.
+
+All six volume-weighted relative-L2 metrics reproduce the archived
+64×32 comparison to relative differences below `4e-14`; the field residual
+differs by `1.2e-9` relative and global balance by `1.8e-12` relative. This
+confirms reproducibility of the local fixed-contour solve and mapping. The
+global-balance residual sits just below its configured threshold. It does not
+establish an asymptotic convergence rate, a NASA acceptance tolerance,
+source-output acceptance, or plume closure. Global coupling, downstream
+product admission, and production claims remain false. The live roadmap now
+records this rerun while keeping the next physical gate at the simultaneous
+source/shock/Euler/contact/ambient/centerline/outlet solve.
+
+## 2026-11-15 — Matched-operator post-geometry state comparison
+
+The moving-state research path previously built its 21-channel direction from
+the ordinary downstream solve, then measured the trial after switching to the
+entropy-compatible conservative-state flux and a prescribed geometry profile.
+Those residual deltas were not comparable under the candidate-admission rule.
+The path now solves an unperturbed baseline with the trial's exact flux mode,
+geometry profile, and profile provenance, rebuilds the direction from that
+paired baseline, and only then solves the offset trials. The refresh builder
+accepts a carried geometry profile only when its closure fingerprint, stations,
+ordinates, and lower boundary match the exact selected frame. Candidate
+replay now checks the conservative-state profile provenance as well. No
+residual, entropy, positivity, or production threshold was relaxed.
+
+Syntax compilation and Ruff pass for the changed implementation and regression
+module. The selected-frame regression does not reach the changed runner: its
+fixture's unperturbed downstream solve already fails. At 8×4, the subsonic
+characteristic inlet has no admissible Mach root, with an invariant gap of
+`0.629470012503 m s^-1`; at 10×5, the integrated boundary-flux/source
+conservation tolerance is not reached. The consumer consequently retains no
+trace, and no paired-operator candidate was measured. This is a physical
+boundary/fixture failure, not evidence for changing the gate.
+
+The separate audited source-expansion-fan cross-section and local downstream
+Euler regression passes (`1 passed in 169.15 s`). It verifies the fan-derived
+inlet states and local field for that test case, but it remains one-way: global
+source/shock/contact feedback, downstream closure, production cell fitting,
+and Signature/FPA admission remain open. The paired-operator moving-state
+change therefore remains research-only and awaits a locally valid selected
+frame that can exercise the same-boundary comparison. The dedicated
+`test_subsonic_characteristic_coupled_field_rejects_unbalanced_boundary_state`
+regression passes (`1 passed in 5.11 s`), confirming that this no-root case
+continues to fail closed.
+
+The candidate snapshot inventory was refreshed after these changes and still
+matches all 501 Git paths: 175 staged-only, 75 worktree-only, 60 changed in
+both snapshots, 191 untracked, and 0 unmerged. Existing semantic review notes
+were preserved; the new paired-operator implementation and its selected-frame
+regression remain open for review because the integration fixture fails before
+reaching them.
+
+## 2026-11-15 — Interactive Visualization browser audit and radiance-image fixes
+
+Generated standalone radiance-image, FPA, and engineering-flux galleries from
+their contract-test fixtures and exercised them in headless Chromium. The
+radiance page initially exposed two defects: its default display layer used a
+short layer identifier as a payload key even though the retained field has the
+unit-bearing name `source_spectral_radiance_W_m2_sr_m`; and the shared export
+handler assumed a nested `source.frame.frame_id` although the image source
+declares `output_frame_id`. The renderer now maps the display layer to the
+retained field and resolves the frame ID from either supported source shape.
+The existing image-gallery regression now guards those mappings.
+
+The browser run verified default radiance rendering, switching to the validity
+layer and second wavelength, selecting an invalid pixel with its
+`invalid_sample` status and masked values, and downloading the matching view
+selection with source digest and frame. It also changed FPA detector layer,
+pixel, and wavelength and checked its exported selection. For engineering
+flux, it changed the quantity and selected the invalid requested station;
+the inspector and export preserved the null section, exact selected state,
+and no-interpolation policy.
+
+All three pages completed with zero JavaScript page errors, console errors,
+failed requests, or external network requests. The focused gallery test command
+passes (`13 passed` across the three modules); Ruff passes for the renderer and
+image regression, and Python syntax compilation passes. These are local
+browser and contract checks only. Other interactive views, all-five-lane
+retained-field coverage, provider agreement, physical measurement validation,
+and release qualification remain open. The live roadmap now queues the
+Signature/time-series, mission-time, and ray-transfer browser checks next.
+
+## 2026-11-15 — Signature, mission-time, and standard-view browser audit
+
+Continued the offline Chromium audit on generated contract-test pages. The
+Signature timeline selected exact sample `t=2 s`, wavelength index 1, and
+direction index 2. Its angular heat-map status retained one invalid direction;
+hovering the mixed-validity bin showed one valid direction, its intensity and
+declared uncertainty, and the exact-direction trace showed one valid sample
+out of two. The downloaded view spec preserved the exact selection and
+explicitly disabled temporal and direction-trace interpolation.
+
+The mission-time gallery linked geometry-chart clicks to exact `t=10 s` and
+`t=0 s` states and loaded the selected sample's eight static views. The ray
+transfer, sectioned-tube, standard radiant-intensity, and legacy flux galleries
+updated ray/wavelength, station/channel, direction/wavelength, and species
+selections respectively; their downloads retained the exact selections and
+source frame/digest. The spatial local-field inspector selected an
+`outside_applicability` point, retaining null value and uncertainty, the
+coordinate frame, and no-interpolation status in both the inspector and
+export.
+
+These seven pages had no JavaScript page errors, console errors, failed
+requests, or external network requests. Combined with the radiance-image, FPA,
+and engineering-flux browser checks above and the separately documented
+axisymmetric-zone interaction audit, this closes the current set of identified
+interactive gallery surfaces for local UI evaluation. It does not establish
+five-lane retained-field coverage, provider geometry/feature agreement,
+independent measurement validation, physical source closure, or release
+readiness. The live roadmap now makes the retained-field/API-by-view audit the
+next Visualization packet.
+
+## 2026-11-15 — Five-lane retained-field and view audit
+
+Compared the five lane adapters and provider results for section geometry,
+channels, field polygons, masks, paths, diagnostics, claim ceilings, and
+gallery artifacts. The provider parity selection covers the basic shock-cell,
+reduced-order shock-train, straight-integral, curved-integral, and planar-MOC
+providers. The five-lane fixture also renders an independent gallery and
+manifest for every lane. The combined focused command passes (**30 passed**),
+including masked MOC field samples and five-lane gallery output.
+
+The audit identified a value-association ambiguity in shared slice wording.
+Straight-integral polygon temperature and pressure are arithmetic means of
+selected endpoint states assigned to display intervals; they are now labeled
+as endpoint-mean display estimates, while section channels retain the exact
+selected source-state values. The generic slice label now describes
+lane-associated polygon values without implying that all lanes provide
+zone-constant values. The standard records that curved-integral bundles retain
+station and centerline data but no 2-D scalar field for polygon slices, and
+that MOC values retain their cell-sample semantics. Missing fields and masked
+samples remain unavailable.
+
+Ruff, Python syntax compilation, staged and unstaged `git diff --check`, and
+the canonical Visualization matrix check pass; the matrix covers all 10
+capability IDs exactly once. This closes local retained-data/API-by-view and
+provider-to-adapter parity review for the five lanes. The gallery fixtures
+remain synthetic/local software evidence: comparison with independent
+provider observations, physical validation, source closure, and release
+qualification remain open. The live roadmap now queues validation-data
+recovery and provider-observation comparison.
+
+## 2026-11-15 — Alignment-aware preflight and validation report refresh
+
+Recovered and reverified both exact archives from the local
+`exhaust_plume_resync_v0.1.0a1.zip` bundle. Version 8 has 138 safe, unique
+members, 137 verified internal checksums, and 57 source-corpus tests pass. The
+separate alignment archive has 16 safe, unique members, 15 verified internal
+checksums, and its standalone validator passes (16 benchmarks, 8 products, 65
+alignments, 16 operators, and 16 backlog tasks). Both archive digests match the
+intake manifest. Raw archives and extractions remain outside the repository;
+redistribution/use-rights review remains open.
+
+`validate_external_corpus_alignment.py` now accepts optional `--alignment`,
+reports its digest/member verification, and keeps the archive blocker when the
+argument is omitted or the supplied archive fails verification.
+`validate_product_lanes.py` accepts and forwards the same input while redacting
+machine-local archive paths. The lane-release builder drops the obsolete
+alignment-missing freeze blocker only when the current provider preflight
+proves the separate archive verified; it retains all other release blockers.
+
+The current corpus/provider/FPA/product reports were regenerated from the
+recovered inputs. The provider preflight records ten blocked comparisons and
+zero accepted claims. FPA readiness records both archives verified but no
+camera/detector/pixel observations. The product-lane report passes local checks
+with `external_status=comparison-pending` and `release_ready=false`. The lane
+release manifest no longer reports the alignment ZIP as missing, but still
+reports the dirty candidate, stale freeze, physical closure, and provider
+comparison blockers. The intake manifest/report, recovery audit, acquisition
+matrix, validation README, product-lane status, Visualization/FPA evaluation,
+and live roadmap now state the same current archive status.
+
+Focused validation passed (**20 passed** across the external-corpus,
+product-lane, and lane-release modules); Ruff and Python syntax compilation
+passed. Direct CLI checks verified valid, omitted, and hash-mismatched
+alignment inputs. Product-lane local validation passed with both exact
+archives. These checks prove archive intake and local tooling behavior only;
+they do not accept provider comparisons or product claims. Next work is
+provider-output/operator binding and external-owner tracking, alongside the
+independent physical-closure and candidate-review workstreams.
+
+## 2026-11-15 — Shock-train termination count contract
+
+The reduced-order shock-train termination policy annotated persistence and
+safety cell counts as integers but accepted fractional values. Such values
+made stopping behavior depend on implicit integer-versus-float comparisons.
+The contract now requires actual positive integers and explicitly rejects
+booleans for those two policy fields and the per-cell identity. Six focused
+regression cases cover fractional and boolean inputs; all pass. Ruff and
+staged/unstaged diff checks pass.
+
+This is an input-contract correction only. It does not change the termination
+thresholds, calibrate the empirical continuation, validate its physical
+endpoint, or promote any shock-cell chain. Global source closure, independent
+shock-train observations, and production cell fitting remain open.
+
+## 2026-11-15 — Global downstream support and stability gate
+
+Rechecked the `source-7` mixed-regime closure at 16×8 cells with the existing
+1500 K reference total temperature and 400 pseudo iterations per shape pass.
+At CFL 0.85, the downstream Euler field failed positivity after 2,812
+pseudo iterations; the retained maximum normalized Euler residual was 18.445.
+At CFL 0.1, positivity was retained but the 4,800-iteration run stopped at
+`1.124e-3` against the unchanged `5e-4` Euler residual limit. Its free-boundary
+pressure and normal-velocity residuals were 27,244 Pa and 29.39 m/s. Increasing
+the same CFL-0.1 budget to 800 iterations per shape pass worsened the maximum
+Euler residual to `2.759e-3`; after 9,411 pseudo iterations the pressure and
+normal-velocity residuals rose to 156,559 Pa and 173.40 m/s, with a 2.631 mm
+shape residual. More pseudo-time therefore did not close this boundary.
+
+An audited source-expansion-fan inlet then produced a locally converged 6×8
+downstream Euler field. The exact-frame post-geometry refresh correctly
+failed closed: its target state at `(6.3469353, 0.0019328) m` lies outside the
+retained global physical field, whose axial support is `[4.6413768,
+5.8554774] m`. The fan axis itself starts at `6.3419642 m`, so there is no
+mesh-supported overlap; the earlier centerline seam comparison had mistaken a
+retained trace endpoint for the global mesh boundary. A second locally
+converged 6×8 downstream solve using a cross-section at `6.3428973 m` (5% of
+the fan-axis interval) fails the same exact-field sampling gate. The upstream
+equation rejects the `6.3469353 m` target; no extrapolation or candidate
+update is admitted. This isolates a 0.4865 m support gap between the one-way
+fan/downstream field and the global source field, in addition to the
+characteristic-inlet and local convergence failures already recorded. No
+tolerance was changed.
+
+Next physical work is a solver-owned source-to-downstream remesh or coupled
+solve with shared exact state coverage, followed by equation replay and the
+paired-operator comparison. The local fan/Euler pass remains one-way; global
+feedback, canonical downstream closure, physical shock-cell acceptance, and
+production claims remain open.
+
+## 2026-11-15 — Exact-field sampling diagnostics and inlet-root regression
+
+The upstream state-equation sampler now includes the retained physical
+field's mesh-node x/y envelope and the point's axis-aligned coordinate gaps
+when exact state or total-pressure sampling fails. The diagnostic explicitly
+states that a bounding envelope does not establish cell coverage. Sampling
+still fails closed; no extrapolation, geometry change, or tolerance change was
+introduced.
+
+Replaying the 8×4 downstream-coupled fixture stops before pseudo-time because
+the subsonic characteristic inlet has no admissible Mach root. Its retained
+compatibility record reports an invariant gap of `0.768401173788 m s^-1`,
+and the full-state consumer returns `TRACE_NOT_READY` without a downstream
+trace. The focused test now records that typed stop separately from the
+upstream equation's exact-frontier test. The latter binds the solver-owned
+global shock frontier and passes its independent equation replay; the test
+does not claim downstream/global feedback closure. The separate exact-field
+coverage regression confirms that an unsupported sample reports the mesh
+envelope and gap while remaining unsupported.
+
+The three focused state-equation checks pass. This is diagnostic and
+fail-closed regression evidence only: global physical coupling, exact shared
+source/downstream coverage, canonical downstream closure, production
+shock-cell fitting, and product admission remain open.
+
+## 2026-11-15 — Explicit pressure-frame extension and lineage-matched downstream recheck
+
+The bounded boundary-feedback fixture was replayed with the exact downstream
+point from the earlier fan/downstream audit, `(6.3469352966,
+0.0019327842) m`. The solver-owned base pressure frame spans
+`[4.6412245113, 5.8551994906] m`; the requested extension is
+`0.4917358060 m`, within the existing `0.5 m` limit. The extension generated
+only the declared uniform ambient-pressure sample and did not inject geometry.
+The fresh frontier-conditioned global resolve returned
+`converged-research-global-frontier-boundary-condition`; target lineage,
+composition, coverage, consumption, and match passed, and the conditioned
+closure passed its local physical-closure audit. Canonical global coupling,
+downstream boundary closure, and production claims remained false.
+
+To avoid comparing states from different source revisions, the expansion fan,
+inlet, and local downstream field were rebuilt from the conditioned closure.
+The transonic closure retained a verified source-expansion fan; the local inlet
+converged at `x=6.3460716850 m`, and the local 6×8 downstream solve converged
+over `x=6.3460716850–6.3660716850 m`. The conditioned global physical field's
+centerline endpoint was `x=6.3430224888 m`. Exact state sampling against that
+field failed for all 48 downstream cell centers; the first unsupported center
+was `(6.3477383516, 0.0005932719) m`. The earlier point
+`(6.3469352966, 0.0019327842) m` also remained unsupported. No extrapolation
+or tolerance change was used. Since exact shared states are absent, the
+paired-operator comparison was not run.
+
+This experiment shows that bounded ambient-pressure target extension can
+produce a fresh locally verified source closure, but does not create the
+source/downstream mesh overlap required for global coupling. Repeating the
+pressure extension is not the next step. The physical critical path is now a
+solver-owned coupled source/downstream field or conservative remesh that
+retains exact state support on one field, followed by equation and
+paired-operator replay at the existing positivity, entropy, and residual
+limits. Shock-cell production, Signature/FPA source admission, and release
+remain gated on their independent closure and observation requirements.
+
+The candidate snapshot inventory remains at 510 paths (172 staged-only, 84
+worktree-only, 63 changed in both snapshots, 191 untracked, and 0 unmerged).
+Its worktree hashes and the completion-log diff counts were refreshed after
+this entry; the inventory records path identity/status and does not approve the
+broad candidate semantically.
+
+## 2026-11-15 — Source-fan sampler coverage of downstream Euler cells
+
+Replayed the existing unextended 8×8 global-transonic attempt, constructed
+its 25%-station audited fan inlet, and solved the local 6×8 downstream Euler
+request. The downstream solve converged locally; the global-transonic attempt
+reported `global-transonic-closure-boundary-residual-failure`. Sampling all
+48 downstream cell centers with the source-fan's exact open-domain sampler
+supported 13 and returned `OUTSIDE_DOMAIN` for 35. On the supported subset,
+fan versus downstream Euler states differed by at most `0.0186293` in Mach
+and `0.0252372 rad` in flow angle. This sampler cannot supply the complete
+downstream field, and its partial one-way agreement is not global coupling.
+
+The physical next packet remains a solver-owned shared source/downstream
+field or conservative remesh with exact support for every required sample,
+followed by upstream/downstream equation replay and paired-operator
+comparison at unchanged positivity, entropy, and residual limits. No source
+or production claim was promoted. This diagnostic does not change the
+existing validation-data, product-acceptance, or release gates.
+
+## 2026-11-15 — Bounded fan/Euler overlap and entropy continuation
+
+Rebuilt the unextended 8×8 transonic attempt and exact 25%-station fan inlet,
+then shortened the solver-owned 6×8 downstream Euler domain to 5 mm. The
+global transonic result again stopped at
+`global-transonic-closure-boundary-residual-failure`; the local downstream
+Euler field converged with positive density and pressure and maximum Euler
+residual `3.667753987e-4`. The open fan sampler supported 37 of 48 cell
+centers; the other 11 were outside its domain. On the supported cells, the
+fan/Euler differences reached `0.0233911` in Mach and `0.0115901 rad` in flow
+angle. The local residual gate therefore does not establish fan/Euler state
+agreement or global coupling.
+
+Also extended the exact entropy-characteristic field by four solver-owned
+cycles using its retained continuation perimeter. The result converged
+locally and added seven cells, but the new cells occupied
+`x=5.2514848–5.2691093 m`; exact sampling supported 0 of 48 downstream cell
+centers near `x=6.347 m`. Its cell Euler residual was `1.0694655e-3`, within
+that continuation's declared `1e-2` local limit; its physical-closure and
+production flags remained false. This continuation is spatially separate
+from the transonic source fan and cannot bridge the downstream domain.
+
+The next physical operator must retain one solver-owned domain across the
+incoming branch, transonic interface, reflected centerline, ambient/free
+boundary, and required downstream cells. Require exact sample support,
+positivity, entropy and conservative residual checks, and independent replay
+before considering global closure. No thresholds or production claims were
+changed.
+
+## 2026-11-15 — Signature ray uncertainty and live-plan reconciliation
+
+The canonical spectral ray-transfer result now has an optional absolute
+standard-uncertainty matrix aligned with its ray and wavelength axes. Exact
+mission-time radiance queries return an estimate only for a valid sample when
+the provider supplied the matrix; a missing matrix or unavailable sample stays
+`None`. Renderer-neutral ray-line data and serialized view specifications
+preserve the values. The contract does not infer uncertainty from optical
+depth or transmittance.
+
+Regenerated the ray-transfer schema and fixture, its dependent radiance-image
+fixture lineage, and the extension manifest. The public contract asset checker
+passes. The focused public-contract and mission-timeline selection passes
+(`47 passed`), and Ruff passes on the changed implementation, tests, and
+generator. This is contract/query/adapter evidence only: current providers do
+not supply ray-radiance uncertainty, gallery rendering of these new estimates
+has not been verified, and provider-bound radiance validation remains open.
+
+The live roadmap now records this as Signature/Sightline infrastructure and
+keeps estimate generation, uncertainty display, and independent measurement
+comparison as open gates. It also reconciles the validation-data status:
+historical checksums and tests passed when both archives were available, but
+the latest recovery audit found both raw ZIPs missing. Current preflight and
+archive-dependent reports must be refreshed after checksum-matching inputs are
+reacquired. No validation or product-acceptance gate is promoted by this
+update.
+
+Refreshed [`candidate_snapshot_inventory_v1.csv`](design/candidate_snapshot_inventory_v1.csv)
+to match all 513 current Git paths: 172 staged-only, 87 worktree-only, 63
+changed in both snapshots, 191 untracked, and 0 unmerged. The new worktree
+paths are the ray-transfer runtime contract, result schema, and fixture. The
+inventory preserves prior review annotations and records path/hash identity;
+it is not semantic approval of the broad candidate.
+
+## 2026-11-15 — Canonical ray-transfer uncertainty in standard galleries
+
+Connected `CanonicalSpectralRayTransferData` to both standard gallery
+dispatchers without changing the frozen pre-v1 compatibility DTOs. The static
+gallery renders XY/XZ/YZ projections from the exact requested `t_min`/`t_max`
+segments, separates source radiance from background transmittance, draws
+provider-supplied absolute standard uncertainty as spectral error bars, and
+exports the sample estimates and their availability state. Its ray/wavelength
+field view and source export retain the exact canonical request/result,
+metadata, masks, and view-spec digests. The interactive payload uses the same
+exact segments and uncertainty values; its chart draws error bars only where
+the provider supplied a valid sample estimate. Missing matrix, missing sample
+estimate, and invalid sample remain distinct.
+
+The new canonical renderer regressions plus public-contract and existing
+Visualization gallery coverage pass (**39 passed**); Ruff passes, the
+generated standalone JavaScript passes `node --check`, and the static spectra
+and geometry outputs were visually inspected. This closes the local
+canonical-v1 contract-to-gallery path for spectral ray transfer, including
+optional uncertainty. Browser-driven selection/export checks for this specific
+route and provider-bound radiance validation remain open. Current providers
+still provide no uncertainty estimates; no uncertainty or physical claim was
+inferred or promoted.
+
+An offline Playwright interaction check was attempted with both the installed
+system Chrome and bundled Chromium. Both processes terminate before opening
+the page; the bundled browser reports a macOS Mach-port rendezvous permission
+denial. Thus this turn adds no browser-interaction evidence, and the canonical
+route's selection/export browser gate remains open. Static rendering, exported
+payload checks, Python regressions, and JavaScript syntax checks remain valid.
+
+The candidate snapshot inventory was then refreshed to match 514 Git paths:
+172 staged-only, 87 worktree-only, 63 changed in both snapshots, 192
+untracked, and 0 unmerged. The new canonical-gallery test file is included.
+Existing path review annotations remain intact; the inventory establishes
+snapshot identity, not approval of the broad candidate.
+
+## 2026-11-15 — Fresh validation-archive and product-lane recheck
+
+The raw archives are present in the external intake workspace at
+`/private/tmp/exhaust-plume-corpus-intake-20261115`; the original
+`exhaust_plume_resync_v0.1.0a1.zip` is also present in Downloads. Recomputed
+SHA-256 values match the intake manifest exactly: Version 8
+`79c2a34dd4c43bd976ceb8773fdccd78a2592d903bf03ca57c2aef82f882e9aa`, alignment
+`569aa7f0572f454a1a539b2fbecd977107aced9cab8eb2e65f01c814f8494ceb`, and
+resynchronization bundle
+`6b8730542c083c8bbab70c62aeaa8d8e5bb1d5e52c44059f9fd3847a1e1e5faf`.
+
+Fresh `scripts/verify_validation_corpus.py` verification reports both ZIPs
+verified, with 138/16 members, 137/15 internal checksums, safe paths, and no
+duplicate members. The isolated Version 8 suite passes (**57 passed**), and
+`scripts/validate_alignment.py` passes for 16 benchmarks, 8 products, 65
+alignments, 16 operators, 16 backlog tasks, and 15 checksums.
+`scripts/validate_external_corpus_alignment.py` returns
+`preflight-valid-pending-release-gates`; `scripts/validate_product_lanes.py`
+returns `local_status=passed`, `external_status=comparison-pending`, and
+`release_ready=false` with both archives verified. The regenerated reports
+were kept outside the repository in the intake workspace. This supersedes the
+earlier 2026-11-15 10:55 UTC availability recheck, which found the ZIPs
+missing before the resynchronization bundle was recovered.
+
+The archive-intake gate is now cleared. Provider-specific data remain the
+limiting evidence: all ten comparisons are still blocked/unaccepted, the
+corpus contains no camera/detector/pixel observations for FPA, and
+redistribution/use-rights review remains pending. The provider acquisition
+matrix now records additional NASA spectral and IR-image sources as acquisition
+leads only; none is added to a validation split or used to promote a claim.
+
+## 2026-11-15 — Exact physical-field inlet restart beyond MOC support
+
+Replayed the nine-sample global physical closure and sampled an audited
+cross-section at `x=5.4957342434 m`. The shock-front condition expands that
+section to the complete coupled inlet frame. A local 8×4 ambient-pressure
+Euler solve spans `x=5.4957342434–5.6957342434 m`, converges in 103
+pseudo-iterations with maximum Euler residual `3.21356638e-4`, and passes the
+independent coupled-Euler audit.
+
+This exposed a restart-lineage bug: seed construction used the narrower
+pre-expansion continuation profile for inlet height, while the solver
+consumes the shock-front-expanded profile. The seed now fingerprints both
+original source objects but derives and validates its actual inlet x, height,
+and gas frame from the exact `coupled_inlet_profile`. A 35×4 same-fidelity
+restart preserves the original `25 mm` axial spacing and solves through
+`x=6.3707342434 m`, beyond the source MOC node support ending at
+`x=5.8551994906 m`. It converges in 2,344 pseudo-iterations with maximum
+Euler residual `7.72377355e-5`. The independent audit passes local residual
+consistency, boundary-flux replay, global net conservation, and entropy. The
+seed is initialization only; the downstream Euler solve owns the new cells.
+Production and global-coupling claims remain false.
+
+The new focused physical-field restart regression passes, and Ruff passes.
+The complete restart-seed module currently reports 6 passed and 1 failed in
+133.39 seconds. The failure is in the separate source-expansion-fan ladder at
+the 0.20 m / 24-cell continuation: the model reports local convergence, but
+the independent audit rejects the integrated boundary flux plus explicit
+source residual against the unchanged request tolerance. The physical-field
+seed correction does not touch that source-fan branch; the audit failure is
+retained as an open solver issue rather than weakening the gate.

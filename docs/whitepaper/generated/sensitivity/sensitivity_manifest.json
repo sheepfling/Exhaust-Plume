@@ -1,0 +1,323 @@
+{
+  "artifacts": [
+    {
+      "bytes": 8929,
+      "path": "docs/whitepaper/generated/sensitivity/curved_ode_refinement.csv",
+      "sha256": "8442ac9e4bcc2574325a98a37e30331784a825fec4c2ccc3eba0c344fe76b03c"
+    },
+    {
+      "bytes": 181259,
+      "path": "docs/whitepaper/generated/sensitivity/curved_ode_station_differences.csv",
+      "sha256": "d26bd94caae36c92b8abd7b45fc5c7edf431c193ddec85ceee2caa2a308a3afa"
+    },
+    {
+      "bytes": 245837,
+      "path": "docs/whitepaper/generated/sensitivity/curved_ode_refinement.png",
+      "sha256": "7c6e80868fe594a067da7ee98062c3c7484c66be94f3866d084d76da5df92d76"
+    },
+    {
+      "bytes": 62380,
+      "path": "docs/whitepaper/generated/sensitivity/curved_integral_parameter_sensitivity.csv",
+      "sha256": "82e0579146c665dff1eed8d7ab372563cef19d2dbac6a053d7d0b8868773a858"
+    },
+    {
+      "bytes": 573091,
+      "path": "docs/whitepaper/generated/sensitivity/curved_integral_parameter_station_differences.csv",
+      "sha256": "78059494992e4610507469deb9420f1eec32138c44dce435b7b68809fa8ef242"
+    },
+    {
+      "bytes": 116891,
+      "path": "docs/whitepaper/generated/sensitivity/curved_integral_parameter_sensitivity.png",
+      "sha256": "d9985ca287df9884c5f9b8a318265236012717c90eaf3cd1b06ce7458c1cc01e"
+    },
+    {
+      "bytes": 21128,
+      "path": "docs/whitepaper/generated/sensitivity/gray_transfer_parameter_sensitivity.csv",
+      "sha256": "320f628b98c337cbeb1edea3d146606a94b0fc2fc98d3b9f5116aa94f32a7529"
+    },
+    {
+      "bytes": 94659,
+      "path": "docs/whitepaper/generated/sensitivity/gray_transfer_parameter_sensitivity.png",
+      "sha256": "1606ddd0516fc09783a71c2f90afb9d788a9a8975e418552a88482bac37bbc53"
+    },
+    {
+      "bytes": 3427,
+      "path": "docs/whitepaper/generated/sensitivity/gray_signature_sampling_sensitivity.csv",
+      "sha256": "bab29572439f818d08904e0830cc4f5378bd002b851867b79ddea5632fd7572d"
+    },
+    {
+      "bytes": 74178,
+      "path": "docs/whitepaper/generated/sensitivity/gray_signature_sampling_sensitivity.png",
+      "sha256": "3b86ece1dc49936b4b87d5ef55256f4afac3a7bd199cc0ec8d1afff771861a0e"
+    },
+    {
+      "bytes": 2245,
+      "path": "docs/whitepaper/generated/sensitivity/fpa_spectral_quadrature_sensitivity.csv",
+      "sha256": "c739804397df18a7ba183965b29037e986c938ebc86339ea892dffa9b39af32a"
+    },
+    {
+      "bytes": 160703,
+      "path": "docs/whitepaper/generated/sensitivity/fpa_spectral_quadrature_samples.csv",
+      "sha256": "40bedb4cd2123d981d8efaf7d1bfea960452291192e28e792687542bd4d53593"
+    },
+    {
+      "bytes": 113507,
+      "path": "docs/whitepaper/generated/sensitivity/fpa_spectral_quadrature_sensitivity.png",
+      "sha256": "aa498dbf3310e7e74722c1a506545b7e246a442d4abe87ab6965f4b7ae02be85"
+    }
+  ],
+  "command": "python scripts/generate_whitepaper_sensitivity.py",
+  "experiments": {
+    "curved_ode": {
+      "balance_residual_definition": "endpoint conserved state minus initial state plus/minus exact constant-ambient entrainment source integrated over configured arc length",
+      "case_id": "constant-ambient-curved-entrainment",
+      "claim_ceiling": "Same synthetic constant-ambient and constant-entrainment case compared with a tighter numerical reference; absolute differences are not a rigorous error bound or observed convergence order.",
+      "reference": {
+        "absolute_tolerance": 1e-13,
+        "max_step_m": 0.003125,
+        "relative_tolerance": 1e-11
+      },
+      "refinement_parameter": "SciPy solve_ivp max_step_m; requested t_eval grid held fixed",
+      "requested_station_count": 81,
+      "runs": 5
+    },
+    "curved_parameter_sensitivity": {
+      "case_id": "constant-ambient-curved-entrainment",
+      "claim_ceiling": "Synthetic curved-integral OAT sensitivity at fixed requested stations and numerical controls; responses describe this fixture and its closures only, with no probabilistic, calibration, or physical-accuracy interpretation.",
+      "entrainment_multipliers": [
+        0.5,
+        1.0,
+        2.0
+      ],
+      "mixture_input_multipliers": [
+        0.9,
+        1.0,
+        1.1
+      ],
+      "numerical_controls_fixed": {
+        "absolute_tolerance": 1e-10,
+        "max_step_m": 0.025,
+        "relative_tolerance": 1e-08
+      },
+      "parameter_families": [
+        "entrainment_kgpspm",
+        "source.temperature_K",
+        "source.specific_heat_JpkgK",
+        "source.gas_constant_JpkgK",
+        "ambient.temperature_K",
+        "ambient.specific_heat_JpkgK",
+        "ambient.gas_constant_JpkgK"
+      ],
+      "range_rationale": "One-factor-at-a-time design-screening brackets around the synthetic fixture: entrainment is halved and doubled to expose closure leverage; thermodynamic inputs use symmetric plus/minus ten-percent perturbations. These are declared sensitivity ranges, not literature-based material bounds, probability distributions, or uncertainty intervals.",
+      "requested_station_count": 81
+    },
+    "fpa_spectral_quadrature": {
+      "case_id": "two-pixel-gray-ray-operator-demo",
+      "claim_ceiling": "Synthetic deterministic expected-electron quadrature sensitivity for a declared gray ray/FPA operator case; the adaptive integral is a numerical reference for the explicit interpolants, not measured detector validation or uncertainty quantification.",
+      "fixed_collection_weights_m2_sr": [
+        1e-06,
+        1e-06,
+        2e-06,
+        2e-06
+      ],
+      "fixed_domain_m": [
+        1e-06,
+        3e-06
+      ],
+      "fixed_pixel_mapping": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          1
+        ]
+      ],
+      "fixed_ray_count": 4,
+      "interpolation_contract": {
+        "absorption": "piecewise-linear interpolation of the three declared gray absorption knots",
+        "detector": "fixed three-knot DetectorResponse; electron response sampled piecewise-linearly by the FPA operator",
+        "quadrature": "composite trapezoid in integrate_ray_transfer_to_fpa",
+        "reference": "adaptive scipy.integrate.quad over each base-wavelength interval using exact Planck source, piecewise-linear absorption and detector electron response, and fixed provider-computed ray chords",
+        "source": "exact Planck spectral radiance sampled at each grid node"
+      },
+      "node_counts": [
+        3,
+        5,
+        9,
+        17,
+        33,
+        65,
+        129
+      ],
+      "optical_case_id": "explicit-gray-continuum-on-curved-integral-envelope"
+    },
+    "gray_signature_sampling": {
+      "claim_ceiling": "Projected-area midpoint ray-grid sensitivity for the synthetic curved-integral envelope and explicit gray profile; differences are relative to the finest tested grid, not proof of convergence or radiometric accuracy.",
+      "flow_case_id": "constant-ambient-curved-entrainment",
+      "optical_case_id": "explicit-gray-continuum-on-curved-integral-envelope",
+      "rays_per_direction": {
+        "17": 289,
+        "33": 1089,
+        "5": 25,
+        "65": 4225,
+        "9": 81
+      },
+      "reference_count": 65,
+      "sample_counts": [
+        5,
+        9,
+        17,
+        33,
+        65
+      ],
+      "validity_masks_preserved": true,
+      "wavelengths_m": [
+        1e-06,
+        2e-06,
+        3e-06
+      ]
+    },
+    "gray_transfer_parameter": {
+      "absorption_scales": [
+        0.5,
+        0.75,
+        1.0,
+        1.25,
+        1.5
+      ],
+      "baseline": {
+        "absorption_scale_1": 1.0,
+        "emissivity_1": 0.8
+      },
+      "case_id": "explicit-gray-continuum-on-curved-integral-envelope",
+      "claim_ceiling": "Sensitivity to explicit caller-supplied gray source and absorption inputs through the repository ray provider; perturbations are not probability distributions, material-property uncertainty bounds, or physical validation.",
+      "emissivity_values": [
+        0.4,
+        0.8,
+        1.0
+      ],
+      "exact_transfer_identity_checked": "tau=kappa*ell; T=exp(-tau); L_source=S*(1-exp(-tau))"
+    }
+  },
+  "git": {
+    "dirty": true,
+    "revision": "84881d3deb11742a96a446225aab603ab406ed65"
+  },
+  "implementation_sources": [
+    {
+      "bytes": 58303,
+      "path": "scripts/generate_whitepaper_sensitivity.py",
+      "sha256": "ac9ffc0d4f5c1b75fdc588b572a0d8332e7fe323dc1b6959629a30d32bcfb281"
+    },
+    {
+      "bytes": 11967,
+      "path": "src/exhaust_plume/models/plume/curved_plume_solver.py",
+      "sha256": "28e3480c2a5fdde887d04c9f6647a820f82634de6e0b72609712a5928fab4087"
+    },
+    {
+      "bytes": 9287,
+      "path": "src/exhaust_plume/models/plume/curved_plume_closures.py",
+      "sha256": "0ea862eedad082755cce4e48f1ac8837e5325534da5d49e794a69a61e4e329ab"
+    },
+    {
+      "bytes": 13401,
+      "path": "src/exhaust_plume/models/plume/curved_plume_state.py",
+      "sha256": "6ba49bca94c289f301a70f0f8e03fa218347d5392b352bf9dd64bf44ac0642b5"
+    },
+    {
+      "bytes": 5777,
+      "path": "src/exhaust_plume/radiation/gray.py",
+      "sha256": "761009b3871b86d9934d157fd8cc14137edb6d3c701a6fb2aad707d5a39b9ca3"
+    },
+    {
+      "bytes": 2523,
+      "path": "src/exhaust_plume/radiation/planck.py",
+      "sha256": "d3c0e6e80133a8fc8121f266b3b6bce538f521a69648743cdea1fbe7e8a24cf5"
+    },
+    {
+      "bytes": 10204,
+      "path": "src/exhaust_plume/geometry/ray_intervals.py",
+      "sha256": "edd26a6363871b540565b3de6dbcd05d70b65dafd27beace779c25d5244e8f7b"
+    },
+    {
+      "bytes": 10341,
+      "path": "src/exhaust_plume/contracts/ray_transfer_v1.py",
+      "sha256": "47d69a018db3397d9dcb5c2a6b6947ecebb2e0c14de7785a8d1460c08cd25096"
+    },
+    {
+      "bytes": 23310,
+      "path": "src/exhaust_plume/providers/gray_ray_transfer.py",
+      "sha256": "7760f3c4ccd2adbfe20961e11d90e43ff9be59b627764c3749687244dfdd98db"
+    },
+    {
+      "bytes": 56384,
+      "path": "src/exhaust_plume/products/model_signature.py",
+      "sha256": "38c3f38472aab08655862163fa4defdcda9e7d7c142fced2e0e8b7eb716afd31"
+    },
+    {
+      "bytes": 231441,
+      "path": "src/exhaust_plume/products/model_visualization.py",
+      "sha256": "7d5ef84f1573d26b2d53a9534e0e542b697cb8a7f76be04957278f7d599c4189"
+    },
+    {
+      "bytes": 17846,
+      "path": "src/exhaust_plume/validation/measurement_operators.py",
+      "sha256": "085d9788edd7feda868a3668c4250081445655e40f8ecbba35ef81b77558eea8"
+    },
+    {
+      "bytes": 103323,
+      "path": "src/exhaust_plume/validation/fpa_operators.py",
+      "sha256": "05bf9e2e18329c6292fe56bad51eed46acad52ffc4580f4679dd8e1ae9a49346"
+    },
+    {
+      "bytes": 73034,
+      "path": "docs/whitepaper/requirements.lock",
+      "sha256": "6d16c9bc45101d9b18fc830929fd15f8dc0d029e78fa911b44da3f05d4c22812"
+    }
+  ],
+  "inputs": [
+    {
+      "bytes": 13427,
+      "path": "fixtures/whitepaper/figure_cases_v1.json",
+      "sha256": "4d06299dfaaa903f1bb16a26aa59764c2f9002e76547ad08057d36528c1863c0"
+    },
+    {
+      "bytes": 2870,
+      "path": "fixtures/whitepaper/sensitivity_cases_v1.json",
+      "sha256": "45cf60ff7921bdf3e7ac3e3a600384f6014737f25b8cf9d4e8c98ce3ccf8686f"
+    }
+  ],
+  "interpretation": "Sensitivity and refinement diagnostics for repository-owned synthetic cases. They do not establish external validity, a probability distribution, a rigorous error bound, or an observed convergence order.",
+  "repository_state_capture": "before_output_generation",
+  "runtime": {
+    "dependencies": {
+      "PyYAML": "6.0.2",
+      "matplotlib": "3.10.8",
+      "pydantic": "2.11.7",
+      "scipy": "1.15.3"
+    },
+    "numpy": "2.4.2",
+    "platform": {
+      "machine": "arm64",
+      "release": "25.6.0",
+      "system": "Darwin"
+    },
+    "python": "3.12.3",
+    "requirements_lock": {
+      "path": "docs/whitepaper/requirements.lock",
+      "sha256": "6d16c9bc45101d9b18fc830929fd15f8dc0d029e78fa911b44da3f05d4c22812"
+    }
+  },
+  "schema": "exhaust-plume.whitepaper.sensitivity-manifest@2",
+  "study_id": "whitepaper-synthetic-sensitivity-v1"
+}

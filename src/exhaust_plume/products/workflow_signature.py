@@ -526,7 +526,7 @@ def _write_signature_timeline_tables(
 ) -> tuple[Path, Path]:
   direction_path = output / 'signature_timeline_direction_series.csv'
   with direction_path.open('w', encoding='utf-8', newline='') as stream:
-    writer = csv.writer(stream)
+    writer = csv.writer(stream, lineterminator='\n')
     writer.writerow((
       'time_s',
       'direction_index',
@@ -573,7 +573,7 @@ def _write_signature_timeline_tables(
   trajectory_path = output / 'signature_source_trajectory.csv'
   trajectory = timeline.source_trajectory()
   with trajectory_path.open('w', encoding='utf-8', newline='') as stream:
-    writer = csv.writer(stream)
+    writer = csv.writer(stream, lineterminator='\n')
     writer.writerow(('time_s', 'frame_id', 'x_m', 'y_m', 'z_m', 'source_result_id'))
     for sample, position in zip(timeline.samples, trajectory.positions_m, strict=True):
       writer.writerow((sample.time_s, trajectory.frame_id, *position, sample.result.metadata.result_id))
@@ -581,6 +581,7 @@ def _write_signature_timeline_tables(
   ####
   return direction_path, trajectory_path
 ####
+
 
 
 def _write_signature_timeline_interactive_html(
@@ -904,6 +905,7 @@ def render_signature_timeline_gallery(
   )
   try:
     heatmap_axes_flat = tuple(axis for row in heatmap_axes for axis in row)
+    from matplotlib.patches import Rectangle
     heatmap_image = None
     for heatmap, axis in zip(
       heatmaps,
@@ -937,6 +939,23 @@ def render_signature_timeline_gallery(
       )
       axis.set_xlabel('azimuth [deg]')
       axis.set_ylabel('elevation [deg]')
+      for cell in heatmap.cells:
+        if not cell.invalid_direction_indices:
+          continue
+        ####
+        axis.add_patch(Rectangle(
+          (
+            -180.0 + cell.azimuth_index * 360.0 / selected_binning.azimuth_bin_count,
+            -90.0 + cell.elevation_index * 180.0 / selected_binning.elevation_bin_count,
+          ),
+          360.0 / selected_binning.azimuth_bin_count,
+          180.0 / selected_binning.elevation_bin_count,
+          facecolor='none',
+          edgecolor='#343a40',
+          hatch='///',
+          linewidth=0.35,
+        ))
+      ####
     ####
     for axis in heatmap_axes_flat[len(heatmaps):]:
       axis.set_visible(False)
@@ -958,6 +977,61 @@ def render_signature_timeline_gallery(
   finally:
     plt.close(heatmap_figure)
   ####
+  heatmap_cells_path = output / 'signature_timeline_heatmap_cells.csv'
+  with heatmap_cells_path.open('w', newline='', encoding='utf-8') as handle:
+    writer = csv.writer(handle, lineterminator='\n')
+    writer.writerow((
+      'time_s',
+      'source_result_id',
+      'wavelength_index',
+      'wavelength_m',
+      'direction_frame_id',
+      'azimuth_bin_index',
+      'elevation_bin_index',
+      'azimuth_min_deg',
+      'azimuth_max_deg',
+      'elevation_min_deg',
+      'elevation_max_deg',
+      'sampled_direction_indices_json',
+      'valid_direction_indices_json',
+      'invalid_direction_indices_json',
+      'mean_valid_spectral_radiant_intensity_W_sr_m',
+      'valid_direction_standard_uncertainty_W_sr_m_json',
+    ))
+    for heatmap in heatmaps:
+      sample = timeline.sample_at(heatmap.time_s)
+      for cell in heatmap.cells:
+        uncertainty = sample.result.absolute_standard_uncertainty
+        valid_uncertainty = (
+          None
+          if uncertainty is None
+          else [
+            uncertainty[direction_index][wavelength_index]
+            for direction_index in cell.valid_direction_indices
+          ]
+        )
+        writer.writerow((
+          heatmap.time_s,
+          heatmap.source_result_id,
+          wavelength_index,
+          heatmap.wavelength_m,
+          heatmap.direction_frame_id,
+          cell.azimuth_index,
+          cell.elevation_index,
+          *cell.azimuth_bounds_deg,
+          *cell.elevation_bounds_deg,
+          json.dumps(cell.sampled_direction_indices, separators=(',', ':')),
+          json.dumps(cell.valid_direction_indices, separators=(',', ':')),
+          json.dumps(cell.invalid_direction_indices, separators=(',', ':')),
+          cell.mean_spectral_radiant_intensity_w_sr_m,
+          json.dumps(valid_uncertainty, separators=(',', ':'))
+          if valid_uncertainty is not None
+          else '',
+        ))
+      ####
+    ####
+  ####
+
   interactive_path = output / 'signature_timeline_interactive.html'
   _write_signature_timeline_interactive_html(
     timeline,
@@ -1143,6 +1217,7 @@ def render_signature_timeline_gallery(
   ####
 
   artifacts = (
+    GalleryArtifact('signature.timeline-heatmap-cells', heatmap_cells_path.name, 'text/csv'),
     GalleryArtifact('signature.timeline-heatmaps', heatmap_path.name, 'image/png'),
     GalleryArtifact(
       'signature.timeline-interactive',
@@ -1170,6 +1245,7 @@ def render_signature_timeline_gallery(
     'interactive_sample_selector_uses_exact_timeline_indices',
     'interactive_source_pose_plot_is_a_declared_frame_xz_projection',
     'invalid_signature_samples_are_masked_or_gapped_not_zero_filled',
+    'invalid_angular_samples_are_hatched_and_unsampled_bins_remain_blank',
     'angular_heatmaps_are_display_bins_in_the_declared_direction_frame',
     'spectral_radiant_intensity_is_not_atmosphere_corrected_or_detector_response',
     'source_result_ids_and_status_codes_are_retained_for_each_sample',

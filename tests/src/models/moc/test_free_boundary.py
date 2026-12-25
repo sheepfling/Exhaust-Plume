@@ -1524,6 +1524,24 @@ def test_zero_turn_above_symmetry_line_is_not_classified_as_a_terminal() -> None
 ####
 
 
+def test_negative_turn_requires_expansion_instead_of_compression_fallback() -> None:
+  result = solve_marched_attached_shock_field(
+    lambda point: CharacteristicState(point[0], point[1], 0.0, 2.0, 1.4),
+    lambda _point: 100000.0,
+    (0.5, 0.5),
+    downstream_flow_angle_rad=-0.1,
+    sample_count=5,
+  )
+
+  assert result.status is MocFreeBoundaryShockStatus.EXPANSION_REQUIRED
+  assert result.expansion_required
+  assert result.failed_sample_index == 0
+  assert 'requires an expansion law' in result.message
+  assert result.as_report()['expansion_required']
+  assert not result.converged
+####
+
+
 def test_zero_turn_is_terminal_only_at_the_requested_symmetry_ordinate() -> None:
   result = solve_marched_attached_shock_field(
     lambda point: CharacteristicState(point[0], point[1], 0.0, 2.0, 1.4),

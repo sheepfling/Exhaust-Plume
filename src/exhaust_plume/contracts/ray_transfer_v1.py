@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from math import isfinite, sqrt
 
-from pydantic import Field, model_validator
+from pydantic import ConfigDict, Field, model_validator
 
 from exhaust_plume.contracts.capability import SPECTRAL_RAY_TRANSFER_CAPABILITY
 from exhaust_plume.contracts.common_v1 import (
@@ -67,7 +67,10 @@ class SpectralRayTransferRequest(ApiModel):
 ####
 
 
-class SpectralRayTransferResult(ApiModel):
+class FrozenSpectralRayTransferResult(ApiModel):
+  # Preserve the original v1 wire schema for consumers of the accepted freeze.
+  model_config = ConfigDict(title='SpectralRayTransferResult')
+
   metadata: ResultMetadata
   source_spectral_radiance: MatrixFloat
   background_transmittance: MatrixFloat
@@ -78,7 +81,7 @@ class SpectralRayTransferResult(ApiModel):
   plume_intersection_t_m: tuple[tuple[float, float] | None, ...] | None = None
 
   @model_validator(mode='after')
-  def validate_result(self) -> 'SpectralRayTransferResult':
+  def validate_result(self) -> 'FrozenSpectralRayTransferResult':
     if self.metadata.capability != SPECTRAL_RAY_TRANSFER_CAPABILITY:
       raise ValueError('ray result metadata must identify plume.optical.spectral-ray-transfer@1')
     ####
@@ -184,6 +187,43 @@ class SpectralRayTransferResult(ApiModel):
       ####
       if interval is not None:
         raise ValueError('a miss ray cannot have a plume intersection interval')
+      ####
+    ####
+    return self
+  ####
+####
+
+
+class SpectralRayTransferResult(FrozenSpectralRayTransferResult):
+  absolute_standard_uncertainty: tuple[tuple[float | None, ...], ...] | None = None
+
+  @model_validator(mode='after')
+  def validate_uncertainty(self) -> 'SpectralRayTransferResult':
+    ray_count = len(self.source_spectral_radiance)
+    wavelength_count = len(self.source_spectral_radiance[0])
+    if self.absolute_standard_uncertainty is not None:
+      if validate_rectangular_matrix(
+          self.absolute_standard_uncertainty,
+          'absolute_standard_uncertainty',
+      ) != (ray_count, wavelength_count):
+        raise ValueError('ray matrices must have matching rectangular shapes')
+      ####
+      for ray_index, row in enumerate(self.absolute_standard_uncertainty):
+        for wavelength_index, value in enumerate(row):
+          if value is None:
+            continue
+          ####
+          if not isfinite(value) or value < 0.0:
+            raise ValueError(
+              'absolute standard uncertainty must be finite and nonnegative'
+            )
+          ####
+          if not self.validity_mask[ray_index][wavelength_index]:
+            raise ValueError(
+              'invalid ray samples must not report standard uncertainty'
+            )
+          ####
+        ####
       ####
     ####
     return self

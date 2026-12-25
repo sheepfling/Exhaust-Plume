@@ -1,0 +1,105 @@
+{
+  "digitization_id": "black_brant_figure8_measured_shape_primary_v1",
+  "benchmark_id": "RP-IR-001",
+  "case_id": "black_brant_7p9_km_figure8",
+  "source_id": "black_brant_1997_ir",
+  "status": "primary_figure8_vector_curve_digitized_shape_only",
+  "primary_source": {
+    "authors": "V. Rialland, A. Guy, D. Gueyffier, P. Perez, A. Roblin, and T. Smithson",
+    "title": "Infrared signature modelling of a rocket jet plume – comparison with flight measurements",
+    "journal_citation": "Journal of Physics: Conference Series 676 (2016) 012020",
+    "doi": "https://doi.org/10.1088/1742-6596/676/1/012020",
+    "license": "Creative Commons Attribution 3.0 (CC BY 3.0)",
+    "pdf_page_one_based": 11,
+    "printed_page": 10,
+    "figure": "Figure 8, measured DRDC curve (red legend entry)",
+    "source_pdf_sha256": "8228e34a7f8082307b3f4fe3a6fce3735aa2195a7d04bcc9b2769fcf3885a7f4",
+    "source_svg_sha256": "0022814b2f3f4bd6f96bd58d6ee67597bf72e41c073a95d7d3498db1f4472a20",
+    "rights_notice": "Article content is licensed under CC BY 3.0; preserve author, title, journal, and DOI attribution."
+  },
+  "case_scope": {
+    "altitude_m": 7900.0,
+    "observer_slant_distance_m": 14221.0,
+    "aspect_angle_deg": 112.4,
+    "source_case_definition_member": "data/black_brant_7p9km_case.json in plume_validation_data_v8.zip",
+    "measurement_view": "apparent spectral intensity as seen by the sensor"
+  },
+  "spectral_axis": {
+    "source_axis": "wavenumber_cm_inverse",
+    "source_axis_range_cm_inverse": [
+      1900.0,
+      5000.0
+    ],
+    "plot_axis_range_cm_inverse": [
+      1500.0,
+      5250.0
+    ],
+    "equivalent_wavelength_range_um": [
+      2.0,
+      5.2631578947368425
+    ],
+    "wavelength_column": "Derived as wavelength_um = 10000 / wavenumber_cm_inverse; source values remain in wavenumber.",
+    "measurement_spectral_resolution_cm_inverse": 4.0,
+    "modeled_curve_resolution_cm_inverse": 5.0,
+    "median_distinct_vector_vertex_spacing_cm_inverse": 2.039976,
+    "vector_vertex_count_in_range": 1284,
+    "duplicate_wavenumber_vertices_retained": 191
+  },
+  "ordinate": {
+    "source_quantity": "apparent spectral intensity as seen by the sensor",
+    "source_axis_unit_label": "W·sr⁻¹·cm (as printed)",
+    "source_numeric_tick_values": null,
+    "output_quantity": "relative apparent spectral intensity, peak normalized",
+    "output_unit": "1",
+    "normalization": "(x-axis baseline to measured-curve ordinate) / maximum measured-curve ordinate over 1900-5000 cm^-1",
+    "absolute_radiometric_magnitude_recoverable": false
+  },
+  "axis_calibration": {
+    "method": "Extracted black x/y axis vector paths from the primary PDF page SVG; mapped the visible 1500-5250 cm^-1 plot axis linearly, then retained the article's 1900-5000 cm^-1 measurement interval.",
+    "plot_bounds_page_pt": {
+      "x_min_pt": 192.8398437504,
+      "x_max_pt": 415.44140628,
+      "y_top_pt": 294.2382812,
+      "y_bottom_pt": 457.5585937496,
+      "x_axis_length_pt": 222.60156252960002,
+      "y_axis_length_pt": 163.32031254959998
+    },
+    "source_crop_bounds_page_pt": [
+      142.839844,
+      282.238281,
+      435.441406,
+      493.558594
+    ],
+    "svg_plot_to_page_transform": [
+      0.12,
+      0.0,
+      0.0,
+      -0.12,
+      216.6,
+      442.199612
+    ]
+  },
+  "digitization": {
+    "method": "Trace centerline vertices of the red DRDC measured-curve vector path in the page SVG. Preserve source path order and duplicate abscissae; no smoothing or interpolation is applied.",
+    "curve_stroke_width_svg_user_units": 2.391,
+    "wavenumber_uncertainty_cm_inverse_abs_upper_bound": 2.416762,
+    "relative_intensity_uncertainty_abs_upper_bound": 0.002905947,
+    "uncertainty_scope": "Conservative figure-trace bound derived from half the vector stroke width and the plotted axis calibration. It excludes instrument, atmospheric, model, and original measurement uncertainty.",
+    "point_count": 1284,
+    "page_raster_dpi": 300,
+    "source_crop_sha256": "91d1618383a4dc3837edfb15c1304b0ff8dea6188d4bc4b6f9175bde90e2da0f",
+    "overlay_preview_sha256": "6e0d55c1187dcc298e06f7f950d1508ade51c013f158950a2eb173ed7ebcb5ee",
+    "digitization_script_sha256": "2d5aaf866486bc6c5802610f8cc2435a995e565e7c3444c3144e03a519091b45",
+    "pdftocairo_version": "pdftocairo version 26.10.0",
+    "python_version": "3.12.3",
+    "pillow_version": "11.2.1"
+  },
+  "limitations": [
+    "This supplement digitizes the published measured curve; it is not the raw DRDC measurement spectrum or the original 8x8 spectral-image frames.",
+    "The source ordinate has no numeric tick labels. Values are normalized to the measured curve peak and are not absolute spectral radiance or radiant intensity.",
+    "The source describes 4 cm^-1 instrument resolution; vector curve vertices are graphic path vertices, not independent 4 cm^-1 raw samples.",
+    "The measured quantity is apparent and path affected. Provider comparison requires matching atmospheric path, line of sight, spectral response/resolution, and instrument processing.",
+    "The source article reports a stable-thrust 7.9 km comparison case; this single figure does not validate temporal evolution, resolved ray radiance, or FPA pixels."
+  ],
+  "required_attribution": "Adapted from V. Rialland, A. Guy, D. Gueyffier, P. Perez, A. Roblin, and T. Smithson, ‘Infrared signature modelling of a rocket jet plume – comparison with flight measurements,’ Journal of Physics: Conference Series 676 (2016) 012020, https://doi.org/10.1088/1742-6596/676/1/012020, licensed under CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). Figure 8 curve digitized and peak normalized; no absolute ordinate values were available."
+}

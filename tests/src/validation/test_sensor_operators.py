@@ -11,6 +11,7 @@ from exhaust_plume.validation import (
   compose_atmospheric_path_layers,
   integrate_bandpass_detector_rows,
   integrate_los_fov_spectrum,
+  integrate_surface_radiance_to_intensity,
 )
 
 
@@ -147,6 +148,94 @@ def test_los_fov_invalid_samples_cannot_be_used_as_valid_evidence() -> None:
   )
   assert partial.values == (0.0, 0.0)
   assert partial.validity_mask == (False, False)
+####
+
+
+def test_surface_radiance_projects_visible_area_into_radiant_intensity() -> None:
+  result = integrate_surface_radiance_to_intensity(
+    (1.0e-6, 2.0e-6),
+    ('front', 'oblique', 'back', 'occluded'),
+    (2.0, 4.0, 10.0, 1.0),
+    (
+      (1.0, 0.0, 0.0),
+      (0.5, math.sqrt(0.75), 0.0),
+      (-1.0, 0.0, 0.0),
+      (1.0, 0.0, 0.0),
+    ),
+    ((5.0, 10.0), (2.0, 4.0), (99.0, 99.0), (1_000.0, 1_000.0)),
+    observer_direction=(1.0, 0.0, 0.0),
+    source_state_fingerprint='a' * 64,
+    frame_id='source-frame',
+    time_s=12.5,
+    visibility_mask=(True, True, True, False),
+    standard_uncertainty_W_m2_sr_m=(
+      (1.0, 2.0),
+      (0.5, 1.0),
+      (3.0, 3.0),
+      (100.0, 100.0),
+    ),
+  )
+
+  assert result.radiant_intensity_W_sr_m == pytest.approx((14.0, 28.0))
+  assert result.validity_mask == (True, True)
+  assert result.projected_area_weights_m2 == pytest.approx((2.0, 2.0, 0.0, 0.0))
+  assert result.standard_uncertainty_W_sr_m == pytest.approx(
+    (math.sqrt(5.0), math.sqrt(20.0))
+  )
+  assert result.source_state_fingerprint == 'a' * 64
+  assert result.frame_id == 'source-frame'
+  assert result.time_s == 12.5
+  assert result.operator_id == 'op.radiometry.surface-radiance-to-intensity'
+  assert result.output_units == 'W sr^-1 m^-1'
+####
+
+
+def test_surface_radiance_invalid_visible_samples_fail_closed_by_wavelength() -> None:
+  kwargs = {
+    'wavelengths_m': (1.0e-6, 2.0e-6),
+    'surface_element_ids': ('front-a', 'front-b'),
+    'surface_areas_m2': (1.0, 1.0),
+    'surface_normals': ((1.0, 0.0, 0.0), (1.0, 0.0, 0.0)),
+    'spectral_radiance_W_m2_sr_m': ((2.0, 4.0), (6.0, 8.0)),
+    'observer_direction': (1.0, 0.0, 0.0),
+    'source_state_fingerprint': 'b' * 64,
+    'frame_id': 'source-frame',
+    'time_s': 0.0,
+    'validity_mask': ((True, True), (False, True)),
+  }
+  with pytest.raises(ValueError, match='contains invalid radiance samples'):
+    integrate_surface_radiance_to_intensity(**kwargs)
+  ####
+
+  partial = integrate_surface_radiance_to_intensity(
+    **kwargs,
+    allow_partial_results=True,
+  )
+  assert partial.radiant_intensity_W_sr_m == (0.0, 12.0)
+  assert partial.validity_mask == (False, True)
+####
+
+
+def test_surface_radiance_requires_source_lineage_and_aligned_geometry() -> None:
+  base = {
+    'wavelengths_m': (1.0e-6,),
+    'surface_element_ids': ('front',),
+    'surface_areas_m2': (1.0,),
+    'surface_normals': ((1.0, 0.0, 0.0),),
+    'spectral_radiance_W_m2_sr_m': ((2.0,),),
+    'observer_direction': (1.0, 0.0, 0.0),
+    'source_state_fingerprint': 'c' * 64,
+    'frame_id': 'source-frame',
+    'time_s': 0.0,
+  }
+  with pytest.raises(ValueError, match='surface_areas_m2 must be finite'):
+    integrate_surface_radiance_to_intensity(**{**base, 'surface_areas_m2': ()})
+  ####
+  with pytest.raises(ValueError, match='lowercase SHA-256'):
+    integrate_surface_radiance_to_intensity(
+      **{**base, 'source_state_fingerprint': 'source'}
+    )
+  ####
 ####
 
 

@@ -50,7 +50,7 @@ def test_fidelity_matrix_has_separate_active_and_downstream_lanes() -> None:
   lanes = {lane['lane_id']: lane for lane in matrix['lanes']}
   assert lanes['planar-moc-primitives-v1']['status'] == 'experimental'
   assert lanes['planar-moc-primitives-v1']['provider_ids'] == ['plume.visual.planar-moc']
-  assert lanes['shock-cell-basic-v1']['status'] == 'active'
+  assert lanes['shock-cell-basic-v1']['status'] == 'experimental'
   assert lanes['shock-cell-reduced-order-v1']['status'] == 'experimental'
   assert lanes['shock-cell-reduced-order-v1']['provider_ids'] == ['plume.shock-train-reduced-order']
   assert lanes['shock-cell-reduced-order-v1']['focal_plane_array'] == 'not_supported'
@@ -170,6 +170,10 @@ def test_basic_lane_explicitly_blocks_resolved_ray_and_fpa_promotion() -> None:
   forbidden = set(basic['forbidden_capabilities'])
   assert 'plume.optical.spectral-ray-transfer@1' in forbidden
   assert 'plume.image.spectral-radiance@1' in forbidden
+  complexity_policy = basic['complexity_policy']
+  assert 'opt-in exploratory non-mainline lane;' in complexity_policy
+  assert 'production claims blocked' in complexity_policy
+  assert 'higher fidelity requires a new lane' in complexity_policy
 ####
 
 

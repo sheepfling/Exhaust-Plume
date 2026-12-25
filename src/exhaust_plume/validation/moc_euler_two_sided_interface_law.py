@@ -89,6 +89,7 @@ class MocEulerTwoSidedInterfaceLawAudit:
   maximum_normal_displacement_m: float = 0.0
   maximum_mass_flux_residual_kg_m2_s: float = 0.0
   maximum_normal_momentum_residual_Pa: float = 0.0
+  maximum_tangential_momentum_residual_Pa: float = 0.0
   maximum_energy_flux_residual_W_m2: float = 0.0
   message: str = ''
   operator_id: str = MOC_EULER_TWO_SIDED_INTERFACE_LAW_AUDIT_OPERATOR_ID
@@ -133,6 +134,7 @@ class MocEulerTwoSidedInterfaceLawAudit:
       'maximum_normal_displacement_m',
       'maximum_mass_flux_residual_kg_m2_s',
       'maximum_normal_momentum_residual_Pa',
+      'maximum_tangential_momentum_residual_Pa',
       'maximum_energy_flux_residual_W_m2',
     ):
       value = float(getattr(self, name))
@@ -228,6 +230,9 @@ class MocEulerTwoSidedInterfaceLawAudit:
       'maximum_normal_momentum_residual_Pa': (
         self.maximum_normal_momentum_residual_Pa
       ),
+      'maximum_tangential_momentum_residual_Pa': (
+        self.maximum_tangential_momentum_residual_Pa
+      ),
       'maximum_energy_flux_residual_W_m2': (
         self.maximum_energy_flux_residual_W_m2
       ),
@@ -261,6 +266,7 @@ def _failure(
   maximum_normal_displacement_m: float = 0.0,
   maximum_mass_flux_residual_kg_m2_s: float = 0.0,
   maximum_normal_momentum_residual_Pa: float = 0.0,
+  maximum_tangential_momentum_residual_Pa: float = 0.0,
   maximum_energy_flux_residual_W_m2: float = 0.0,
 ) -> MocEulerTwoSidedInterfaceLawAudit:
   return MocEulerTwoSidedInterfaceLawAudit(
@@ -289,6 +295,9 @@ def _failure(
     maximum_normal_displacement_m=maximum_normal_displacement_m,
     maximum_mass_flux_residual_kg_m2_s=maximum_mass_flux_residual_kg_m2_s,
     maximum_normal_momentum_residual_Pa=maximum_normal_momentum_residual_Pa,
+    maximum_tangential_momentum_residual_Pa=(
+      maximum_tangential_momentum_residual_Pa
+    ),
     maximum_energy_flux_residual_W_m2=maximum_energy_flux_residual_W_m2,
     message=message,
   )
@@ -591,10 +600,12 @@ def measure_moc_euler_two_sided_interface_law(
   expected_speeds: list[float] = []
   expected_signed_mass: list[float] = []
   expected_signed_momentum: list[float] = []
+  expected_signed_tangential_momentum: list[float] = []
   expected_signed_energy: list[float] = []
   expected_entropy_log_ratios: list[float] = []
   expected_mass: list[float] = []
   expected_momentum: list[float] = []
+  expected_tangential_momentum: list[float] = []
   expected_energy: list[float] = []
   if downstream_probe_verified:
     try:
@@ -664,6 +675,12 @@ def measure_moc_euler_two_sided_interface_law(
         downstream_density, downstream_u, downstream_v, downstream_static, downstream_h = downstream
         upstream_normal = upstream_u * normal_x + upstream_v * normal_y
         downstream_normal = downstream_u * normal_x + downstream_v * normal_y
+        tangent_x = normal_y
+        tangent_y = -normal_x
+        upstream_tangential = upstream_u * tangent_x + upstream_v * tangent_y
+        downstream_tangential = (
+          downstream_u * tangent_x + downstream_v * tangent_y
+        )
         density_jump = downstream_density - upstream_density
         if abs(density_jump) <= 1.0e-12 * max(upstream_density, downstream_density, 1.0):
           if (
@@ -704,6 +721,10 @@ def measure_moc_euler_two_sided_interface_law(
           - upstream_density * upstream_normal * upstream_relative
           - upstream_static
         )
+        signed_tangential_momentum = (
+          downstream_density * downstream_tangential * downstream_relative
+          - upstream_density * upstream_tangential * upstream_relative
+        )
         signed_energy = (
           downstream_h * downstream_normal
           - speed * (downstream_h - downstream_static)
@@ -722,9 +743,11 @@ def measure_moc_euler_two_sided_interface_law(
         )
         expected_signed_mass.append(signed_mass)
         expected_signed_momentum.append(signed_momentum)
+        expected_signed_tangential_momentum.append(signed_tangential_momentum)
         expected_signed_energy.append(signed_energy)
         expected_mass.append(abs(signed_mass))
         expected_momentum.append(abs(signed_momentum))
+        expected_tangential_momentum.append(abs(signed_tangential_momentum))
         expected_energy.append(abs(signed_energy))
       ####
     except (ArithmeticError, FloatingPointError, TypeError, ValueError):
@@ -757,6 +780,7 @@ def measure_moc_euler_two_sided_interface_law(
       downstream_probe_verified
       and len(expected_signed_mass)
       == len(expected_signed_momentum)
+      == len(expected_signed_tangential_momentum)
       == len(expected_signed_energy)
       == sample_count
       and all(
@@ -772,6 +796,14 @@ def measure_moc_euler_two_sided_interface_law(
         for actual, expected in zip(
           response.signed_normal_momentum_residuals_Pa or (),
           expected_signed_momentum,
+          strict=True,
+        )
+      )
+      and all(
+        _close(actual, expected, max(1.0e-8, request.residual_tolerance))
+        for actual, expected in zip(
+          response.signed_tangential_momentum_residuals_Pa or (),
+          expected_signed_tangential_momentum,
           strict=True,
         )
       )
@@ -805,6 +837,15 @@ def measure_moc_euler_two_sided_interface_law(
       _close(actual, expected, max(1.0e-8, request.residual_tolerance))
       for actual, expected in zip(response.normal_momentum_residuals_Pa, expected_momentum, strict=True)
     )
+    and response.tangential_momentum_residuals_Pa is not None
+    and all(
+      _close(actual, expected, max(1.0e-8, request.residual_tolerance))
+      for actual, expected in zip(
+        response.tangential_momentum_residuals_Pa,
+        expected_tangential_momentum,
+        strict=True,
+      )
+    )
     and all(
       _close(actual, expected, max(1.0e-8, request.residual_tolerance))
       for actual, expected in zip(response.energy_flux_residuals_W_m2, expected_energy, strict=True)
@@ -815,6 +856,8 @@ def measure_moc_euler_two_sided_interface_law(
     <= request.mass_flux_tolerance_kg_m2_s
     and max(expected_momentum, default=float('inf'))
     <= request.normal_momentum_tolerance_Pa
+    and max(expected_tangential_momentum, default=float('inf'))
+    <= request.tangential_momentum_tolerance_Pa
     and max(expected_energy, default=float('inf'))
     <= request.energy_flux_tolerance_W_m2
   )
@@ -1001,6 +1044,9 @@ def measure_moc_euler_two_sided_interface_law(
     maximum_normal_displacement_m=maximum_displacement,
     maximum_mass_flux_residual_kg_m2_s=max(expected_mass, default=0.0),
     maximum_normal_momentum_residual_Pa=max(expected_momentum, default=0.0),
+    maximum_tangential_momentum_residual_Pa=(
+      max(expected_tangential_momentum, default=0.0)
+    ),
     maximum_energy_flux_residual_W_m2=max(expected_energy, default=0.0),
   )
 ####

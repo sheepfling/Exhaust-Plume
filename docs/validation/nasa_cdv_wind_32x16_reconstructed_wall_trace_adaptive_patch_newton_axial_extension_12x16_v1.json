@@ -1,0 +1,196 @@
+{
+  "model": "axisymmetric-nozzle-adaptive-patch-newton-axial-extension-v1",
+  "source_adaptive_report_sha256": "a60fde5d56ff550c0a94cadd88194ae3d2a454ed4a6ecebc24acd2ce33e9ca53",
+  "terminal_solution_fingerprint": "2478b76aec457c2037ac4a2a9f2e0bfda179ba5fd20f6ddf6efb358880084faf",
+  "counterfactual_state_sha256": "81168f614dba67bd2467c78c4ca3c6b14f12de9a1accbd406794ca11117e6ada",
+  "patch": {
+    "axial_cell_indices": [
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31
+    ],
+    "radial_cell_indices": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15
+    ],
+    "dimensions": "12 axial by 16 radial; full radial span"
+  },
+  "finite_difference_relative_step": 1e-06,
+  "relaxation_factors": [
+    1.0,
+    0.5,
+    0.25,
+    0.125,
+    0.0625,
+    0.03125,
+    0.015625,
+    0.0078125
+  ],
+  "jacobian_dimension": 768,
+  "jacobian_numerical_rank": 768,
+  "jacobian_condition_number": 114223.86423190957,
+  "global_metrics_before": {
+    "normalized_field_residual": 0.0003129408682037851,
+    "field_residual_peak": {
+      "value": 0.0003129408682037851,
+      "axial_cell_index": 29,
+      "radial_cell_index": 12,
+      "component": "axial_momentum_kg_m2_s",
+      "signed_residual": -3659.8590906951845
+    },
+    "global_balance_relative_residual": 0.0013562702471125103,
+    "global_max_merit": 135.627024711251,
+    "global_l2_merit": 139.19055176967896
+  },
+  "strict_global_descent_factor_found": true,
+  "candidate_responses": [
+    {
+      "factor": 1.0,
+      "status": "physical-candidate",
+      "normalized_field_residual": 0.00028298261046314036,
+      "global_balance_relative_residual": 0.0005965801249638997,
+      "global_max_merit": 59.658012496389965,
+      "global_l2_merit": 66.02931192481681,
+      "field_residual_peak": {
+        "value": 0.00028298261046314036,
+        "axial_cell_index": 24,
+        "radial_cell_index": 6,
+        "component": "axial_momentum_kg_m2_s",
+        "signed_residual": 3519.382517569319
+      }
+    },
+    {
+      "factor": 0.5,
+      "status": "physical-candidate",
+      "normalized_field_residual": 0.00022575154121186694,
+      "global_balance_relative_residual": 0.0009765942691745773,
+      "global_max_merit": 97.65942691745772,
+      "global_l2_merit": 100.23473075457228,
+      "field_residual_peak": {
+        "value": 0.00022575154121186694,
+        "axial_cell_index": 17,
+        "radial_cell_index": 4,
+        "component": "density_kg_m3",
+        "signed_residual": -10.44212676858655
+      }
+    },
+    {
+      "factor": 0.25,
+      "status": "physical-candidate",
+      "normalized_field_residual": 0.00023423303095151078,
+      "global_balance_relative_residual": 0.0011664739859887129,
+      "global_max_merit": 116.64739859887128,
+      "global_l2_merit": 118.97590818216632,
+      "field_residual_peak": {
+        "value": 0.00023423303095151078,
+        "axial_cell_index": 29,
+        "radial_cell_index": 12,
+        "component": "axial_momentum_kg_m2_s",
+        "signed_residual": -2739.5554805381867
+      }
+    },
+    {
+      "factor": 0.125,
+      "status": "physical-candidate",
+      "normalized_field_residual": 0.00027358092711283035,
+      "global_balance_relative_residual": 0.0012613834658475802,
+      "global_max_merit": 126.13834658475801,
+      "global_l2_merit": 129.07109558664052,
+      "field_residual_peak": {
+        "value": 0.00027358092711283035,
+        "axial_cell_index": 29,
+        "radial_cell_index": 12,
+        "component": "axial_momentum_kg_m2_s",
+        "signed_residual": -3199.6526837513597
+      }
+    },
+    {
+      "factor": 0.0625,
+      "status": "physical-candidate",
+      "normalized_field_residual": 0.0002932697107119905,
+      "global_balance_relative_residual": 0.001308829879342747,
+      "global_max_merit": 130.88298793427467,
+      "global_l2_merit": 134.1284002842591,
+      "field_residual_peak": {
+        "value": 0.0002932697107119905,
+        "axial_cell_index": 29,
+        "radial_cell_index": 12,
+        "component": "axial_momentum_kg_m2_s",
+        "signed_residual": -3429.8629171121866
+      }
+    },
+    {
+      "factor": 0.03125,
+      "status": "physical-candidate",
+      "normalized_field_residual": 0.0003031145811389218,
+      "global_balance_relative_residual": 0.001332550695626152,
+      "global_max_merit": 133.25506956261518,
+      "global_l2_merit": 136.659057720766,
+      "field_residual_peak": {
+        "value": 0.0003031145811389218,
+        "axial_cell_index": 29,
+        "radial_cell_index": 12,
+        "component": "axial_momentum_kg_m2_s",
+        "signed_residual": -3544.970660823601
+      }
+    },
+    {
+      "factor": 0.015625,
+      "status": "physical-candidate",
+      "normalized_field_residual": 0.0003080369958537151,
+      "global_balance_relative_residual": 0.0013444106060587705,
+      "global_max_merit": 134.44106060587706,
+      "global_l2_merit": 137.92485883617545,
+      "field_residual_peak": {
+        "value": 0.0003080369958537151,
+        "axial_cell_index": 29,
+        "radial_cell_index": 12,
+        "component": "axial_momentum_kg_m2_s",
+        "signed_residual": -3602.5235502609994
+      }
+    },
+    {
+      "factor": 0.0078125,
+      "status": "physical-candidate",
+      "normalized_field_residual": 0.00031049065032641383,
+      "global_balance_relative_residual": 0.0013503404368530492,
+      "global_max_merit": 135.0340436853049,
+      "global_l2_merit": 138.55770420083476,
+      "field_residual_peak": {
+        "value": 0.00031049065032641383,
+        "axial_cell_index": 29,
+        "radial_cell_index": 12,
+        "component": "axial_momentum_kg_m2_s",
+        "signed_residual": -3631.211477755382
+      }
+    }
+  ],
+  "solver_state_advanced": false,
+  "source_output_match_verified": false,
+  "global_coupling_verified": false,
+  "production_claim_allowed": false,
+  "claim_ceiling": "local finite-difference correction sensitivity only; no solver convergence or physical acceptance"
+}

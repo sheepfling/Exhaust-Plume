@@ -416,6 +416,7 @@ def _build_solver_owned_base_target(
   request: MocReflectedDomainGlobalFrontierReconciliationRequest,
   *,
   consumer_id: str,
+  extend_uniform_ambient_support: bool = False,
 ) -> MocPhysicalFieldEulerBoundaryPressureTarget:
   if closure.global_euler is None or closure.global_euler.physical_field is None:
     raise ValueError('source closure retained no physical field for base target')
@@ -424,35 +425,107 @@ def _build_solver_owned_base_target(
   if field is None:
     raise ValueError('source closure retained no physical field geometry')
   ####
-  source_band = closure.source_band
-  ambient_pressure = (
-    None if source_band is None else source_band.ambient_pressure_Pa
-  )
-  if ambient_pressure is None:
-    raise ValueError('source closure retained no scalar ambient pressure')
-  ####
-  support_x = tuple(
-    float(vertex[0])
-    for cell in field.cells
-    for vertex in cell.vertices_xr_m
-  )
-  if len(support_x) < 2 or min(support_x) >= max(support_x):
+  boundary = field.ambient_boundary
+  points = tuple(boundary.points_m)
+  states = tuple(boundary.states)
+  pressures = tuple(boundary.static_pressure_Pa)
+  if not (len(points) == len(states) == len(pressures) >= 2):
     raise ValueError(
-      'source physical-field cells must retain a non-degenerate axial support'
+      'source closure ambient boundary must retain aligned solver-owned '
+      'points, states, and pressure samples'
     )
   ####
-  # The source declares uniform ambient pressure, while its retained cell
-  # geometry bounds where that condition may be queried. The free-boundary
-  # geometry remains solver-owned; the proposal is composed as a pressure
-  # overlay and cannot extend this support.
+  stations = tuple(point[0] for point in points)
+  boundary_points = points
+  tangents = tuple(state.theta_rad for state in states)
+  extension_pressure: float | None = None
+  extension_source: str | None = None
+  extension_length: float | None = None
+  if extend_uniform_ambient_support:
+    ambient_pressure = boundary.ambient_pressure_Pa
+    ambient_pressure_source = 'ambient-boundary'
+    if ambient_pressure is None:
+      source_band = closure.source_band
+      ambient_pressure = (
+        None
+        if source_band is None
+        else source_band.ambient_pressure_Pa
+      )
+      ambient_pressure_source = 'source-band'
+    ####
+    if (
+      ambient_pressure is None
+      or not isfinite(float(ambient_pressure))
+      or ambient_pressure <= 0.0
+    ):
+      raise ValueError(
+        'uniform ambient support extension requires a finite positive '
+        'source-bound ambient pressure from the field boundary or closure source band'
+      )
+    ####
+    ambient_pressure_value = float(ambient_pressure)
+    pressure_tolerance = 1.0e-8 * max(ambient_pressure_value, 1.0)
+    if abs(float(pressures[-1]) - ambient_pressure_value) > pressure_tolerance:
+      raise ValueError(
+        'ambient support extension requires the terminal solver-owned '
+        'pressure sample to match the declared ambient pressure'
+      )
+    ####
+    extension_length = stations[-1] - stations[-2]
+    if not isfinite(extension_length) or extension_length <= 0.0:
+      raise ValueError(
+        'uniform ambient support extension requires a positive final source '
+        'station interval'
+      )
+    ####
+    # Extend only the pressure support by one existing source-cell spacing.
+    # Ambient pressure is a known station-independent external condition;
+    # no boundary geometry or tangent is continued beyond the retained field.
+    stations = (*stations, stations[-1] + extension_length)
+    pressures = (*pressures, ambient_pressure_value)
+    boundary_points = ()
+    tangents = ()
+    extension_pressure = ambient_pressure_value
+    extension_source = (
+      f'{consumer_id}:uniform-ambient:{ambient_pressure_source}:'
+      f'{request.source_closure_fingerprint}'
+    )
+  ####
+  source_id = f'{consumer_id}:base:{request.source_closure_fingerprint}'
+  composition_mode = 'direct'
+  composition_base_source_id: str | None = None
+  composition_overlay_source_id: str | None = None
+  composition_seam_pressure_jump_fraction: float | None = None
+  if extension_pressure is not None and any(
+    abs(float(value) - extension_pressure)
+    > 1.0e-8 * max(extension_pressure, 1.0)
+    for value in pressures[:-1]
+  ):
+    composition_mode = 'explicit-overlay'
+    composition_base_source_id = source_id
+    composition_overlay_source_id = extension_source
+    composition_seam_pressure_jump_fraction = (
+      abs(float(pressures[-2]) - extension_pressure)
+      / max(abs(float(pressures[-2])), abs(extension_pressure), 1.0)
+    )
+  ####
   return MocPhysicalFieldEulerBoundaryPressureTarget(
-    x_stations_m=(min(support_x), max(support_x)),
-    static_pressure_Pa=(float(ambient_pressure), float(ambient_pressure)),
-    source_id=(
-      f'{consumer_id}:bounded-ambient:{request.source_closure_fingerprint}'
-    ),
+    x_stations_m=stations,
+    static_pressure_Pa=pressures,
+    boundary_points_m=boundary_points,
+    tangent_rad=tangents,
+    source_id=source_id,
     source_closure_fingerprint=request.source_closure_fingerprint,
     source_proposal_fingerprint=request.source_proposal_fingerprint,
+    composition_mode=composition_mode,
+    composition_base_source_id=composition_base_source_id,
+    composition_overlay_source_id=composition_overlay_source_id,
+    composition_seam_pressure_jump_fraction=(
+      composition_seam_pressure_jump_fraction
+    ),
+    uniform_ambient_extension_pressure_Pa=extension_pressure,
+    uniform_ambient_extension_source_id=extension_source,
+    uniform_ambient_extension_length_m=extension_length,
   )
 ####
 
@@ -722,11 +795,15 @@ def measure_reflected_domain_global_mixed_regime_state_feedback(
       full_state_channels_audit_verified=channels_verified,
     )
   ####
+  boundary_options.setdefault('consume_target_geometry', True)
   try:
     base_target = _build_solver_owned_base_target(
       closure,
       request,
       consumer_id=resolved_consumer_id,
+      extend_uniform_ambient_support=(
+        not bool(boundary_options['consume_target_geometry'])
+      ),
     )
   except (ArithmeticError, FloatingPointError, TypeError, ValueError) as error:
     return _failure(
@@ -744,7 +821,6 @@ def measure_reflected_domain_global_mixed_regime_state_feedback(
       full_state_channels_audit_verified=channels_verified,
     )
   ####
-  boundary_options.setdefault('consume_target_geometry', False)
   try:
     boundary_condition = run_reflected_domain_global_frontier_boundary_conditioned_resolve(
       request,

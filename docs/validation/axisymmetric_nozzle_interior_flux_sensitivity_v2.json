@@ -1,0 +1,208 @@
+{
+  "schema_id": "exhaust-plume.axisymmetric-nozzle-interior-flux-sensitivity@2",
+  "experiment": {
+    "interior_rusanov_dissipation_scales": [
+      1.0,
+      0.75,
+      0.5
+    ],
+    "wall_treatment": "unchanged reflected-ghost Rusanov slip-wall flux",
+    "throat_boundary": "unchanged exact physical sonic flux",
+    "acceptance_thresholds_changed": false,
+    "claim_ceiling": "local nozzle numerical sensitivity only"
+  },
+  "cases": {
+    "8x4": {
+      "same_source_geometry_mesh_gas_cfl_tolerances": true,
+      "exact_throat_flux_unchanged": true,
+      "same_seed_reflected_wall_flux": true,
+      "default_scale_replays_legacy_solution_profile": true,
+      "facewise_residual_reconstruction_max_relative_error": {
+        "scale_1": 1.4815777243227987e-16,
+        "scale_0_75": 2.804169438787845e-16,
+        "scale_0_5": 1.2039574738356957e-16
+      },
+      "runs": {
+        "scale_1": {
+          "input_report": "axisymmetric_nozzle_axial_thermodynamic_profile_8x4_rusanov_full_v1.json",
+          "input_sha256": "b94cba36a22f2ddee5c7e3eb35a275d510b675e35f7e93594c64be5f1a769c79",
+          "request_scale": 1.0,
+          "status": "converged-local-nozzle-euler",
+          "iteration_count": 8830,
+          "normalized_field_residual": 5.775760531584383e-08,
+          "global_balance_relative_residual": 9.99770962247033e-07,
+          "maximum_relative_entropy_parameter_deviation": 0.01254840671992085,
+          "wall_normal_velocity_fraction": 0.003044550080329151,
+          "entropy_parameter_radial_span_percent_by_axial_strip": [
+            0.19128132121215463,
+            0.07906392791565632,
+            0.015406076340727368,
+            0.013800271659980087
+          ],
+          "characteristic_source_admitted": false,
+          "global_coupling_verified": false,
+          "production_claim_allowed": false
+        },
+        "scale_0_75": {
+          "input_report": "axisymmetric_nozzle_axial_thermodynamic_profile_8x4_rusanov_075_v1.json",
+          "input_sha256": "f46db81b57fc1ef52d778acf8e16115532eba5e56dd80feb720defa79ed06b85",
+          "request_scale": 0.75,
+          "status": "converged-local-nozzle-euler",
+          "iteration_count": 8510,
+          "normalized_field_residual": 6.099391703748923e-08,
+          "global_balance_relative_residual": 9.988706732490132e-07,
+          "maximum_relative_entropy_parameter_deviation": 0.011564592822205228,
+          "wall_normal_velocity_fraction": 0.0020475887912335907,
+          "entropy_parameter_radial_span_percent_by_axial_strip": [
+            0.21690511650051397,
+            0.08814586004222627,
+            0.013445576306425466,
+            0.021539965870151685
+          ],
+          "characteristic_source_admitted": false,
+          "global_coupling_verified": false,
+          "production_claim_allowed": false
+        },
+        "scale_0_5": {
+          "input_report": "axisymmetric_nozzle_axial_thermodynamic_profile_8x4_rusanov_half_v1.json",
+          "input_sha256": "1935fa658f7b5d706dd0eb42d06b852e87db2e5cf466087eeed3e79975dd0ab2",
+          "request_scale": 0.5,
+          "status": "converged-local-nozzle-euler",
+          "iteration_count": 7977,
+          "normalized_field_residual": 6.73345160271609e-08,
+          "global_balance_relative_residual": 9.987788219566968e-07,
+          "maximum_relative_entropy_parameter_deviation": 0.010049710985590321,
+          "wall_normal_velocity_fraction": 0.001136037334524354,
+          "entropy_parameter_radial_span_percent_by_axial_strip": [
+            0.24842166419357417,
+            0.10297465280118837,
+            0.01579732691992699,
+            0.02238090076229613
+          ],
+          "characteristic_source_admitted": false,
+          "global_coupling_verified": false,
+          "production_claim_allowed": false
+        }
+      },
+      "domainwide_max_entropy_deviation_monotone": true,
+      "first_strip_entropy_span_rises_as_dissipation_falls": true,
+      "maximum_entropy_deviation_percent": {
+        "1.0": 1.254840671992085,
+        "0.75": 1.1564592822205229,
+        "0.5": 1.004971098559032
+      },
+      "first_strip_entropy_span_percent": {
+        "1.0": 0.19128132121215463,
+        "0.75": 0.21690511650051397,
+        "0.5": 0.24842166419357417
+      }
+    },
+    "16x8": {
+      "same_source_geometry_mesh_gas_cfl_tolerances": true,
+      "exact_throat_flux_unchanged": true,
+      "same_seed_reflected_wall_flux": true,
+      "default_scale_replays_legacy_solution_profile": true,
+      "facewise_residual_reconstruction_max_relative_error": {
+        "scale_1": 2.563925203108997e-16,
+        "scale_0_75": 2.432949509483679e-16,
+        "scale_0_5": 2.5519008764963414e-16
+      },
+      "runs": {
+        "scale_1": {
+          "input_report": "axisymmetric_nozzle_axial_thermodynamic_profile_16x8_rusanov_full_v1.json",
+          "input_sha256": "13483470c78a29266186926f0b7ed55e6c28a2004d263c5bcb3d8eae830c1c8b",
+          "request_scale": 1.0,
+          "status": "converged-local-nozzle-euler",
+          "iteration_count": 15914,
+          "normalized_field_residual": 3.5221647254033273e-08,
+          "global_balance_relative_residual": 9.999167967381895e-07,
+          "maximum_relative_entropy_parameter_deviation": 0.00985842898259192,
+          "wall_normal_velocity_fraction": 0.0013805585666429574,
+          "entropy_parameter_radial_span_percent_by_axial_strip": [
+            0.25754898740986937,
+            0.1760176742459622,
+            0.09876379776998521,
+            0.03484307907765563,
+            0.01142375270328796,
+            0.037804850621428826,
+            0.04942002342516404,
+            0.0521952292414773
+          ],
+          "characteristic_source_admitted": false,
+          "global_coupling_verified": false,
+          "production_claim_allowed": false
+        },
+        "scale_0_75": {
+          "input_report": "axisymmetric_nozzle_axial_thermodynamic_profile_16x8_rusanov_075_v1.json",
+          "input_sha256": "06ddba359b209e4f004b8bfec1c0a183061d5ca3d4d3e7e292500068d1094241",
+          "request_scale": 0.75,
+          "status": "converged-local-nozzle-euler",
+          "iteration_count": 15112,
+          "normalized_field_residual": 3.8147764603167056e-08,
+          "global_balance_relative_residual": 9.996361354385577e-07,
+          "maximum_relative_entropy_parameter_deviation": 0.008716688866458256,
+          "wall_normal_velocity_fraction": 0.0008937970078891148,
+          "entropy_parameter_radial_span_percent_by_axial_strip": [
+            0.2686513838512033,
+            0.18473552440694938,
+            0.10350151131315002,
+            0.035906359268965404,
+            0.012981725002588328,
+            0.037617976661796115,
+            0.04753958154703011,
+            0.04970024050471414
+          ],
+          "characteristic_source_admitted": false,
+          "global_coupling_verified": false,
+          "production_claim_allowed": false
+        },
+        "scale_0_5": {
+          "input_report": "axisymmetric_nozzle_axial_thermodynamic_profile_16x8_rusanov_half_v1.json",
+          "input_sha256": "3742baf4d76abc190afaca4d7cff0c83bdecdd1fe585b0261c2f28abc097c92b",
+          "request_scale": 0.5,
+          "status": "converged-local-nozzle-euler",
+          "iteration_count": 13975,
+          "normalized_field_residual": 4.307897643341916e-08,
+          "global_balance_relative_residual": 9.994107891947115e-07,
+          "maximum_relative_entropy_parameter_deviation": 0.007076846555368842,
+          "wall_normal_velocity_fraction": 0.0004855625632454267,
+          "entropy_parameter_radial_span_percent_by_axial_strip": [
+            0.27714633199191463,
+            0.19426279601052596,
+            0.11147142694139205,
+            0.043242735415018926,
+            0.017010760362824617,
+            0.03423763570806383,
+            0.036998954002703095,
+            0.03358591579829175
+          ],
+          "characteristic_source_admitted": false,
+          "global_coupling_verified": false,
+          "production_claim_allowed": false
+        }
+      },
+      "domainwide_max_entropy_deviation_monotone": true,
+      "first_strip_entropy_span_rises_as_dissipation_falls": true,
+      "maximum_entropy_deviation_percent": {
+        "1.0": 0.985842898259192,
+        "0.75": 0.8716688866458256,
+        "0.5": 0.7076846555368842
+      },
+      "first_strip_entropy_span_percent": {
+        "1.0": 0.25754898740986937,
+        "0.75": 0.2686513838512033,
+        "0.5": 0.27714633199191463
+      }
+    }
+  },
+  "interpretation": "On both meshes, decreasing the interior dissipation scale monotonically decreases the domain-wide maximum entropy-parameter deviation and increases the first-strip radial entropy span. Downstream station responses vary with mesh and location. This establishes sensitivity to the chosen numerical flux; it is not physical causation, an error bound, or physical validation.",
+  "global_coupling_verified": false,
+  "production_claim_allowed": false,
+  "implementation": {
+    "base_git_head": "49f39a73",
+    "working_tree_changes_uncommitted": true,
+    "solver_source_sha256": "b5e0d7711719b72b85455f856f1099573e3ce7458b0640cce000171b7334def0",
+    "diagnostic_source_sha256": "1b2f5e40add545e6622d35d33f7bcddc15423e53eeba2687ed3af2e8ef332a62",
+    "raw_run_report_schema": "exhaust-plume.axisymmetric-nozzle-axial-thermodynamic-profile-audit@3"
+  }
+}

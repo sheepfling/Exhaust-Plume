@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 r"""
-These functions calculate the total and static properties of a gas assuming isentropic expansion/compression
+Isentropic static-to-total property relations for calorically perfect gases.
 
 The Total
 - pressure, $ p_0 $ and

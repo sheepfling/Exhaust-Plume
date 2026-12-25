@@ -1,5 +1,7 @@
 # -*- coding: utf-8 -*-
 """
+Legacy under/overexpanded plume-zone construction and geometric diagnostics.
+
 @author: nathan.tendick
 
 Modern Compressible Flow: With Historical Perspective 3rd Edition

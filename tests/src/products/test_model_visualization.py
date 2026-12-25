@@ -5,6 +5,7 @@ import hashlib
 import json
 from math import pow
 from pathlib import Path
+import os
 from types import SimpleNamespace
 
 import numpy as np
@@ -22,7 +23,7 @@ from exhaust_plume import (
   derive_uniform_nozzle_exit,
   solve_shock_cells,
 )
-from exhaust_plume.api.v1 import SnapshotMetadata
+from exhaust_plume.api.v1 import GeometryClaim, SnapshotMetadata
 from exhaust_plume.contracts.termination import TerminationReason, TerminationReport
 from exhaust_plume.models.integral import IntegralStraightResult, IntegralStraightState
 from exhaust_plume.models.moc.primitives import CharacteristicState
@@ -38,10 +39,13 @@ from exhaust_plume.models.shock_train import (
 from exhaust_plume.products import (
   MODEL_VISUALIZATION_LANES,
   ModelVisualizationLane,
+  ModelVisualizationClaims,
+  ModelVisualChannel,
+  ModelVisualPath,
   evaluate_standardized_model_visualization,
-  render_model_visualization_gallery_set,
   standardize_all_model_visualizations,
   standardize_model_visualization,
+  render_model_visualization_gallery_set,
 )
 
 
@@ -73,6 +77,57 @@ def _basic_result():
     expansion_characteristics=2,
     compression_characteristics=1,
   ))
+####
+
+
+def test_model_visual_channel_retains_optional_declared_uncertainty() -> None:
+  channel = ModelVisualChannel(
+    channel_id='mach',
+    semantic='source Mach samples',
+    unit='1',
+    values=(3.0, 2.5, 2.0),
+    uncertainties=(0.1, None, 0.2),
+  )
+
+  assert channel.uncertainties == (0.1, None, 0.2)
+  assert channel.model_dump()['uncertainties'] == [0.1, None, 0.2]
+
+  with pytest.raises(ValueError, match='must match the sample count'):
+    ModelVisualChannel(
+      channel_id='mach',
+      semantic='source Mach samples',
+      unit='1',
+      values=(3.0, 2.5, 2.0),
+      uncertainties=(0.1, 0.2),
+    )
+  ####
+
+  with pytest.raises(ValueError, match='must be nonnegative'):
+    ModelVisualChannel(
+      channel_id='mach',
+      semantic='source Mach samples',
+      unit='1',
+      values=(3.0, 2.5, 2.0),
+      uncertainties=(0.1, -0.1, 0.2),
+    )
+  ####
+
+  with pytest.raises(ValueError, match='must not be a boolean'):
+    ModelVisualChannel(
+      channel_id='mach',
+      semantic='source Mach samples',
+      unit='1',
+      values=(True, 2.5),
+    )
+  ####
+
+  with pytest.raises(ValueError, match='must not be a boolean'):
+    ModelVisualPath(
+      path_id='axis',
+      semantic='source axis',
+      points_m=((True, 0.0, 0.0), (1.0, 0.0, 0.0)),
+    )
+  ####
 ####
 
 
@@ -516,7 +571,58 @@ def _coupled_euler_result() -> SimpleNamespace:
         SimpleNamespace(point_m=(0.0, 1.0)),
       ),
     ),
+    downstream_boundary_response=SimpleNamespace(
+      status='downstream-boundary-overlap-residual-failure',
+      overlap_coverage_verified=True,
+      residuals_verified=False,
+      flow_tangent_response_verified=True,
+      converged=False,
+      maximum_coordinate_residual_m=0.0,
+      maximum_tangent_residual_rad=0.01,
+      maximum_flow_tangent_offset_rad=0.002,
+      maximum_pressure_residual_Pa=20_000.0,
+      maximum_normal_velocity_residual_m_s=25.0,
+      flow_tangent_response_source=(
+        'research-global-coupled-downstream-flow-tangent-response-v1'
+      ),
+      coupled_boundary_points_m=((0.0, 1.0), (1.0, 1.1), (2.0, 1.2)),
+    ),
+    downstream_boundary_trace=SimpleNamespace(
+      status='converged-local-coupled-boundary-trace',
+      samples=(
+        SimpleNamespace(point_m=(0.0, 1.0)),
+        SimpleNamespace(point_m=(1.0, 1.1)),
+        SimpleNamespace(point_m=(2.0, 1.2)),
+      ),
+    ),
   )
+####
+
+
+def test_unvalidated_visualization_claims_cannot_be_production_allowed() -> None:
+  with pytest.raises(ValueError, match='production claims require the explicit VALIDATED level'):
+    ModelVisualizationClaims(
+      model_fidelity='EXPLORATORY_ANALYTICAL',
+      validation_level='UNVERIFIED',
+      geometry_claim=GeometryClaim.ENGINEERING_APPROXIMATE,
+      production_claim_allowed=True,
+    )
+  ####
+####
+
+
+def test_approximate_geometry_cannot_be_marked_production_validated() -> None:
+  with pytest.raises(
+    ValueError,
+    match='production geometry claims require geometry_claim=VALIDATED',
+  ):
+    ModelVisualizationClaims(
+      model_fidelity='EXPLORATORY_ANALYTICAL',
+      validation_level='VALIDATED',
+      geometry_claim=GeometryClaim.ENGINEERING_APPROXIMATE,
+      production_claim_allowed=True,
+    )
+  ####
 ####
 
 
@@ -560,6 +666,10 @@ def test_all_five_model_lanes_share_one_bundle_shape() -> None:
     0.010599288423643438,
   )
   assert bundles[0].diagnostics['declared_region_parameter_count'] == 5
+  straight_field = bundles[2].fields[0]
+  assert 'endpoint arithmetic mean' in straight_field.channel_semantics['temperature']
+  assert 'not a retained interval average' in straight_field.channel_semantics['pressure']
+  assert any('endpoint arithmetic-mean display estimates' in warning for warning in bundles[2].warnings)
   assert len(bundles[-1].fields[0].polygons_xr_m) == 2
   assert {path.path_id for path in bundles[-1].paths} >= {
     'moc-shock-boundary',
@@ -595,12 +705,66 @@ def test_all_five_standardized_model_outputs_render_as_independent_galleries(
   for bundle, lane in zip(bundles, payload['lanes'], strict=True):
     assert lane['bundle_digest_sha256'] == bundle.digest_sha256()
     assert lane['source']['claims']['production_claim_allowed'] is False
-    assert len(lane['artifacts']) == 7
+    assert len(lane['artifacts']) == 13
     for artifact in lane['artifacts']:
       artifact_path = root / artifact['path']
       assert artifact_path.is_file()
       assert hashlib.sha256(artifact_path.read_bytes()).hexdigest() == artifact['sha256']
     ####
+  ####
+####
+
+
+def test_five_lane_result_fixtures_render_the_standard_gallery_set(tmp_path) -> None:
+  os.environ['MPLCONFIGDIR'] = str(tmp_path / 'mplconfig-five-lane')
+  import matplotlib
+  matplotlib.use('Agg', force=True)
+
+  results = {
+    ModelVisualizationLane.BASIC_SHOCK_CELL: _basic_result(),
+    ModelVisualizationLane.REDUCED_ORDER_SHOCK_TRAIN: _reduced_result(),
+    ModelVisualizationLane.STRAIGHT_INTEGRAL: _straight_result(),
+    ModelVisualizationLane.CURVED_INTEGRAL: _curved_result(),
+    ModelVisualizationLane.PLANAR_MOC: _MocResult(),
+  }
+  bundles = standardize_all_model_visualizations(results, section_count=12)
+  output = tmp_path / 'actual-five-lane-gallery'
+
+  manifest = render_model_visualization_gallery_set(
+    bundles,
+    output,
+    render_plots=True,
+  )
+  payload = json.loads(manifest.manifest_path.read_text(encoding='utf-8'))
+
+  assert payload['lane_ids'] == [lane.value for lane in MODEL_VISUALIZATION_LANES]
+  bundles_by_lane = {bundle.lane.value: bundle for bundle in bundles}
+  for lane_record in payload['lanes']:
+    lane_id = lane_record['lane_id']
+    assert lane_record['bundle_digest_sha256'] == bundles_by_lane[lane_id].digest_sha256()
+    assert lane_record['source']['claims']['production_claim_allowed'] is False
+    assert {
+      artifact['view_id']
+      for artifact in lane_record['artifacts']
+    } >= {
+      'model.overview',
+      'model.projections',
+      'model.channels',
+      'model.fields',
+      'model.axial-slices',
+      'model.axial-slice-values',
+      'model.regions',
+      'model.field-uncertainty',
+      'model.diagnostics-and-claims',
+    }
+    assert all(
+      (output / artifact['path']).is_file()
+      for artifact in lane_record['artifacts']
+    )
+    assert any(
+      artifact['mime_type'] == 'image/png'
+      for artifact in lane_record['artifacts']
+    )
   ####
 ####
 
@@ -941,6 +1105,7 @@ def test_moc_upstream_state_equation_visualization_exposes_interface_strip_diagn
       (2.0e-4, 3.0e-4, 4.0e-4, 5.0e-4, 5.0e-4),
     ),
     target_boundary_entropy_log_residuals=(1.0e-4, 2.0e-4),
+    target_cell_entropy_log_residuals=(4.0e-2, 5.0e-2),
     research_state_equation_consumed=True,
     target_frame_verified=True,
     source_field_lineage_verified=True,
@@ -959,6 +1124,7 @@ def test_moc_upstream_state_equation_visualization_exposes_interface_strip_diagn
     pseudo_iteration_count=12,
     maximum_conservative_euler_residual=5.0e-4,
     maximum_target_boundary_entropy_log_residual=2.0e-3,
+    maximum_target_cell_entropy_log_residual=5.0e-2,
     maximum_entropy_flux_defect=3.0e-5,
   )
 
@@ -979,6 +1145,7 @@ def test_moc_upstream_state_equation_visualization_exposes_interface_strip_diagn
     'mass_residual',
     'euler_residual',
     'target_entropy_log_residual',
+    'target_cell_entropy_log_residual',
   }
   assert bundle.fields[0].channels['euler_residual'] == pytest.approx(
     (4.0e-4, 5.0e-4),
@@ -994,6 +1161,9 @@ def test_moc_upstream_state_equation_visualization_exposes_interface_strip_diagn
   assert bundle.diagnostics['upstream_state_equation_research_state_equation_consumed'] is True
   assert bundle.diagnostics['upstream_state_equation_conservative_residuals_verified'] is True
   assert bundle.diagnostics['upstream_state_equation_pseudo_iteration_count'] == 12
+  assert bundle.diagnostics[
+    'upstream_state_equation_target_cell_entropy_log_residual_count'
+  ] == 2
   assert bundle.claims.production_claim_allowed is False
   assert any('interface strip' in warning for warning in bundle.warnings)
   json.dumps(bundle.model_dump(), allow_nan=False)
@@ -1255,12 +1425,24 @@ def test_coupled_euler_visualization_retains_mesh_and_physical_channels() -> Non
     'moc-transonic-shock-branch',
     'moc-coupled-transonic-shock-interface-normal',
     'moc-coupled-transonic-shock-interface-profile',
+    'moc-coupled-downstream-boundary-response',
+    'moc-coupled-downstream-physical-trace',
   }
   channels = {channel.channel_id: channel for channel in bundle.section_channels}
   assert channels['static_pressure'].unit == 'Pa'
   assert channels['density'].unit == 'kg m^-3'
   assert channels['temperature'].values == pytest.approx((700.0, 680.0, 660.0))
   assert bundle.diagnostics['coupled_euler_free_boundary_condition_verified'] is False
+  assert bundle.diagnostics[
+    'coupled_euler_downstream_response_flow_tangent_response_verified'
+  ] is True
+  assert bundle.diagnostics[
+    'coupled_euler_downstream_response_maximum_flow_tangent_offset_rad'
+  ] == pytest.approx(0.002)
+  assert bundle.diagnostics[
+    'coupled_euler_downstream_response_flow_tangent_source'
+  ] == 'research-global-coupled-downstream-flow-tangent-response-v1'
+  assert bundle.diagnostics['coupled_euler_downstream_trace_sample_count'] == 3
   assert bundle.diagnostics['coupled_euler_source_closure_fingerprint'] == (
     'coupled-closure-test-fingerprint'
   )
@@ -1358,6 +1540,10 @@ def test_coupled_euler_visualization_retains_mesh_and_physical_channels() -> Non
   assert bundle.claims.production_claim_allowed is False
   assert any(
     'coupled-Euler/free-boundary channels are research diagnostics' in warning
+    for warning in bundle.warnings
+  )
+  assert any(
+    'downstream overlap and solver-owned flow-tangent paths' in warning
     for warning in bundle.warnings
   )
   assert any(

@@ -1,0 +1,146 @@
+{
+  "claim_status": "not_accepted",
+  "digitization": {
+    "csv_sha256": "aca60a6069c76813d8357c4d7f5fecf0259d1583e02e8d2b82777ffe3db57ee7",
+    "figures": [
+      {
+        "axis_frame_pixels": {
+          "x_max": 40.0,
+          "x_max_px": 574.0,
+          "x_min": 0.0,
+          "x_min_px": 68.0,
+          "y_max": 7.0,
+          "y_max_px": 14.0,
+          "y_min": 0.0,
+          "y_min_px": 325.0
+        },
+        "candidate_marker_count": 35,
+        "digitization_uncertainty": {
+          "combined_pixel_bound": 2.5,
+          "feature_ratio": 0.05627009646302251,
+          "jet_pressure_ratio": 0.1976284584980237
+        },
+        "feature": "primary_wavelength_over_exit_diameter",
+        "figure": 9,
+        "overlay": "figure_9_primary_wavelength_overlay.png",
+        "overlay_sha256": "22e40931ed58cb2e6eff2740f7b4eb5ec2d34f68a11827505b8bc478eeea4eac",
+        "source_crop": "source_excerpts/figure_9_primary_wavelength.png",
+        "source_crop_sha256": "8e9d3d0dc272339622f189a5134d6e2aab3b042a105351efce9529b51359d7c9"
+      },
+      {
+        "axis_frame_pixels": {
+          "x_max": 40.0,
+          "x_max_px": 572.0,
+          "x_min": 0.0,
+          "x_min_px": 80.0,
+          "y_max": 3.5,
+          "y_max_px": 21.0,
+          "y_min": 0.0,
+          "y_min_px": 329.0
+        },
+        "candidate_marker_count": 40,
+        "digitization_uncertainty": {
+          "combined_pixel_bound": 2.5,
+          "feature_ratio": 0.028409090909090908,
+          "jet_pressure_ratio": 0.2032520325203252
+        },
+        "feature": "mach_disk_diameter_over_exit_diameter",
+        "figure": 10,
+        "overlay": "figure_10_mach_disk_diameter_overlay.png",
+        "overlay_sha256": "89d5fabee0838f498a9cb90853380e93a74d9eb654ba69ac9c8dfbaa3a693b76",
+        "source_crop": "source_excerpts/figure_10_mach_disk_diameter.png",
+        "source_crop_sha256": "8a46fa8d4ef547a2a36386f80bf69f48745254b67179bec9f447ab5d5e62b695"
+      },
+      {
+        "axis_frame_pixels": {
+          "x_max": 40.0,
+          "x_max_px": 569.0,
+          "x_min": 0.0,
+          "x_min_px": 63.0,
+          "y_max": 7.0,
+          "y_max_px": 10.0,
+          "y_min": 0.0,
+          "y_min_px": 321.0
+        },
+        "candidate_marker_count": 38,
+        "digitization_uncertainty": {
+          "combined_pixel_bound": 2.5,
+          "feature_ratio": 0.05627009646302251,
+          "jet_pressure_ratio": 0.1976284584980237
+        },
+        "feature": "mach_disk_location_over_exit_diameter",
+        "figure": 11,
+        "overlay": "figure_11_mach_disk_location_overlay.png",
+        "overlay_sha256": "2e0ca11505cfa6e429825e232658d94944812e1d13f0ee388cd794b818a736b8",
+        "source_crop": "source_excerpts/figure_11_mach_disk_location.png",
+        "source_crop_sha256": "7c745c1e63d0b0c19bbb58ae793bf2345c06d2c66abd0b8f6be0bab73c0926db"
+      }
+    ],
+    "hough": {
+      "dp": 1.2,
+      "min_distance_px": 7,
+      "param1": 80,
+      "param2": 10,
+      "radius_px": [
+        3,
+        7
+      ]
+    },
+    "hsv_lower_bgr_converted": [
+      85,
+      45,
+      35
+    ],
+    "hsv_upper": [
+      140,
+      255,
+      255
+    ],
+    "method": "HSV blue-marker mask plus OpenCV Hough circle centers; displayed overlays visually checked against chart markers",
+    "opencv_version": "4.12.0",
+    "pixel_bound_interpretation": "conservative center-location and axis-frame digitization envelope, not a statistical confidence interval; excludes experimental uncertainty",
+    "pixel_location_bound": 2.5,
+    "script": "digitize_nasa_wilkes_plif_features.py",
+    "script_sha256": "a6928f64625fbd1f2ca4756123d62368d02bc5278051530f9307778ebb9c4478"
+  },
+  "limitations": [
+    "The paper gives plotted observations, not original indexed marker data.",
+    "The plotted markers are not identified by per-point Reynolds number or case identity.",
+    "Multiple Reynolds numbers were tested; JPR alone does not identify a unique operating condition.",
+    "No independent held-out split or compatible sonic-orifice provider comparison has been established.",
+    "The CSV records detected plotted-marker centers and is not a raw-data archive.",
+    "PLIF image brightness is not spectral radiance and does not validate Signature, ray transfer, or FPA."
+  ],
+  "measurement_scope": {
+    "facility": "seeded nitrogen sonic-orifice free jet",
+    "features": [
+      "primary wavelength / exit diameter",
+      "Mach-disk diameter / exit diameter",
+      "Mach-disk location / exit diameter"
+    ],
+    "jet_pressure_ratio_definition": "nozzle exit static pressure divided by ambient pressure",
+    "measurement_type": "planar PLIF geometry features",
+    "seed": "0.5% nitric oxide in nitrogen, as described in the paper"
+  },
+  "schema_id": "nasa-wilkes-plif-feature-digitization-candidate-v1",
+  "source": {
+    "authors": [
+      "J. A. Wilkes",
+      "C. M. Glass",
+      "P. M. Danehy",
+      "R. J. Nowak"
+    ],
+    "figures": [
+      9,
+      10,
+      11
+    ],
+    "pdf_sha256": "f82c9f7d6ebd165e5e5fbd2d2349784d84220614fd21aef13f1b31ae733d9955",
+    "pdf_url": "https://ntrs.nasa.gov/api/citations/20060004779/downloads/20060004779.pdf",
+    "publication": "AIAA Paper 2006-0910",
+    "record_url": "https://ntrs.nasa.gov/citations/20060004779",
+    "rights": "NASA NTRS record reports Public Use Permitted",
+    "title": "Fluorescence Imaging of Underexpanded Jets and Comparison with CFD"
+  },
+  "status": "plot_digitized_candidate"
+}

@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 r"""
-These functions calculate the total and static properties of a gas assuming isentropic expansion/compression
+Typed compressible-flow state with derived static/total properties and Mach angle.
 
 Modern Compressible Flow: With Historical Perspective 3rd Edition
 - https://archive.org/details/5f-36b-7c-4ded-79bb-3e-90754d-0f-81682f-7a-68014be

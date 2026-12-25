@@ -130,7 +130,7 @@ def test_curved_support_refinement_is_stable_for_a_quarter_arc() -> None:
   ####
 
   lengths = []
-  for section_count in (3, 5, 9, 17):
+  for section_count in (3, 5, 9, 17, 33, 65):
     intervals = intersect_sectioned_tube(
       (-1.0, 2.5, 0.0),
       (1.0, 0.0, 0.0),
@@ -140,6 +140,13 @@ def test_curved_support_refinement_is_stable_for_a_quarter_arc() -> None:
     lengths.append(sum(interval.t_exit_m - interval.t_enter_m for interval in intervals))
   ####
 
+  analytic_reference_m = (
+    math.sqrt((5.0 + 0.4) ** 2 - 2.5**2)
+    - math.sqrt((5.0 - 0.4) ** 2 - 2.5**2)
+  )
+  errors_m = tuple(abs(length - analytic_reference_m) for length in lengths)
+
   assert all(length > 0.0 for length in lengths)
-  assert abs(lengths[-1] - lengths[-2]) < abs(lengths[1] - lengths[0])
+  assert all(refined < previous for previous, refined in zip(errors_m, errors_m[1:]))
+  assert errors_m[-1] <= 1.0e-4
 ####

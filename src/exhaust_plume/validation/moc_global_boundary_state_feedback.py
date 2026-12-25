@@ -2,7 +2,8 @@
 
 The bounded boundary-condition feedback runner already consumes a downstream
 pressure/geometry proposal in a fresh global solve.  The moving-interface
-solver measures a separate signed mass, normal-momentum, and energy response.
+solver measures separate signed mass, normal/tangential-momentum, and energy
+responses.
 This module binds those exact artifacts into one lineage-checked handoff
 packet without pretending that a pressure overlay is a conservative
 free-boundary solve.
@@ -144,6 +145,7 @@ def _signed_channels_finite(response: MocEulerTwoSidedInterfaceResponse | None) 
   channels = (
     response.signed_mass_flux_residuals_kg_m2_s,
     response.signed_normal_momentum_residuals_Pa,
+    response.signed_tangential_momentum_residuals_Pa,
     response.signed_energy_flux_residuals_W_m2,
   )
   assert all(channel is not None for channel in channels)
@@ -166,6 +168,7 @@ class MocReflectedDomainGlobalBoundaryStateFeedbackHandoff:
   state_source_closure_fingerprint: str
   signed_mass_flux_residuals_kg_m2_s: tuple[float, ...]
   signed_normal_momentum_residuals_Pa: tuple[float, ...]
+  signed_tangential_momentum_residuals_Pa: tuple[float, ...]
   signed_energy_flux_residuals_W_m2: tuple[float, ...]
   final_residual_norm: float
   consumed_by_global_solver: bool = False
@@ -252,9 +255,13 @@ class MocReflectedDomainGlobalBoundaryStateFeedbackHandoff:
     channels = (
       tuple(float(value) for value in self.signed_mass_flux_residuals_kg_m2_s),
       tuple(float(value) for value in self.signed_normal_momentum_residuals_Pa),
+      tuple(
+        float(value)
+        for value in self.signed_tangential_momentum_residuals_Pa
+      ),
       tuple(float(value) for value in self.signed_energy_flux_residuals_W_m2),
     )
-    if not len(channels[0]) == len(channels[1]) == len(channels[2]):
+    if not len(channels[0]) == len(channels[1]) == len(channels[2]) == len(channels[3]):
       raise ValueError('signed residual channels must have equal lengths')
     ####
     if any(not isfinite(value) for channel in channels for value in channel):
@@ -266,7 +273,8 @@ class MocReflectedDomainGlobalBoundaryStateFeedbackHandoff:
     ####
     object.__setattr__(self, 'signed_mass_flux_residuals_kg_m2_s', channels[0])
     object.__setattr__(self, 'signed_normal_momentum_residuals_Pa', channels[1])
-    object.__setattr__(self, 'signed_energy_flux_residuals_W_m2', channels[2])
+    object.__setattr__(self, 'signed_tangential_momentum_residuals_Pa', channels[2])
+    object.__setattr__(self, 'signed_energy_flux_residuals_W_m2', channels[3])
     object.__setattr__(self, 'final_residual_norm', final_norm)
   ####
 
@@ -291,6 +299,9 @@ class MocReflectedDomainGlobalBoundaryStateFeedbackHandoff:
       'state_source_closure_fingerprint': self.state_source_closure_fingerprint,
       'signed_mass_flux_residuals_kg_m2_s': self.signed_mass_flux_residuals_kg_m2_s,
       'signed_normal_momentum_residuals_Pa': self.signed_normal_momentum_residuals_Pa,
+      'signed_tangential_momentum_residuals_Pa': (
+        self.signed_tangential_momentum_residuals_Pa
+      ),
       'signed_energy_flux_residuals_W_m2': self.signed_energy_flux_residuals_W_m2,
       'final_residual_norm': self.final_residual_norm,
       'consumed_by_global_solver': False,
@@ -546,6 +557,7 @@ def build_reflected_domain_global_boundary_state_feedback_handoff(
   ####
   assert response.signed_mass_flux_residuals_kg_m2_s is not None
   assert response.signed_normal_momentum_residuals_Pa is not None
+  assert response.signed_tangential_momentum_residuals_Pa is not None
   assert response.signed_energy_flux_residuals_W_m2 is not None
   residual_norm = residual.final_residual_norm
   if residual_norm is None:
@@ -561,6 +573,9 @@ def build_reflected_domain_global_boundary_state_feedback_handoff(
     state_source_closure_fingerprint=state_fingerprint,
     signed_mass_flux_residuals_kg_m2_s=response.signed_mass_flux_residuals_kg_m2_s,
     signed_normal_momentum_residuals_Pa=response.signed_normal_momentum_residuals_Pa,
+    signed_tangential_momentum_residuals_Pa=(
+      response.signed_tangential_momentum_residuals_Pa
+    ),
     signed_energy_flux_residuals_W_m2=response.signed_energy_flux_residuals_W_m2,
     final_residual_norm=residual_norm,
   )
@@ -577,6 +592,7 @@ def run_reflected_domain_global_boundary_state_feedback(
   downstream_options: Mapping[str, Any] | None = None,
   boundary_condition_options: Mapping[str, Any] | None = None,
   two_sided_request_options: Mapping[str, Any] | None = None,
+  use_physical_centerline_boundary_equation: bool = False,
 ) -> MocReflectedDomainGlobalBoundaryStateFeedbackResult:
   """Fresh-solve downstream target state, then attempt conservative admission."""
 
@@ -585,6 +601,13 @@ def run_reflected_domain_global_boundary_state_feedback(
       MocReflectedDomainGlobalBoundaryStateFeedbackStatus.INVALID_INPUT,
       None,
       'closure must be a MocReflectedDomainGlobalPhysicalClosureResult',
+    )
+  ####
+  if not isinstance(use_physical_centerline_boundary_equation, bool):
+    return _result(
+      MocReflectedDomainGlobalBoundaryStateFeedbackStatus.INVALID_INPUT,
+      closure,
+      'use_physical_centerline_boundary_equation must be a bool',
     )
   ####
   try:
@@ -657,6 +680,9 @@ def run_reflected_domain_global_boundary_state_feedback(
       boundary_condition_options=resolved_boundary,
       maximum_frame_extension_m=maximum_frame_extension_m,
       require_terminal_fixed_point=True,
+      use_physical_centerline_boundary_equation=(
+        use_physical_centerline_boundary_equation
+      ),
     )
   except (ArithmeticError, FloatingPointError, TypeError, ValueError) as error:
     return _result(

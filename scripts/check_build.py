@@ -50,6 +50,7 @@ PUBLIC_ASSET_VERIFICATION_FILES = (
   'tests/src/contracts/test_public_asset_inventory.py',
   'scripts/check_public_contract_assets.py',
   'scripts/generate_public_contract_assets.py',
+  'scripts/generate_fpa_detector_contract_assets.py',
   'scripts/generate_public_contract_fixtures.py',
 )
 TOOLING_VERIFICATION_FILES = (
@@ -310,12 +311,46 @@ def verify_source_contract_assets(archive_path: Path) -> None:
         json.load(example)
       ####
     ####
+    # The accepted public manifest stays byte-for-byte frozen. Validate the
+    # additive assets against their own manifests in the same archive.
+    extra = {'schemas': [], 'fixtures': []}
+    extension_name = 'public_contract_extension_manifest_v1.json'
+    detector_name = 'fpa_detector_contract_manifest_v1.json'
+    for filename in (extension_name, detector_name):
+      path = f'schemas/{filename}'
+      if path not in files:
+        if 'schemas/public_contract_freeze_v1.json' in files:
+          raise ValueError(f'source distribution lacks {path}')
+        ####
+        continue
+      ####
+      stream = archive.extractfile(files[path])
+      if stream is None:
+        raise ValueError(f'unreadable source manifest: {filename}')
+      ####
+      with stream:
+        additions = json.load(stream)
+      ####
+      try:
+        if filename == extension_name:
+          extra['schemas'].extend(additions['schemas'])
+          extra['fixtures'].extend(additions['fixtures'])
+          extra['fixtures'].extend(additions['standalone_fixtures'])
+          extra['fixtures'].append(additions['ray_uncertainty_extension'])
+        else:
+          extra['schemas'].append(additions['schema'])
+          extra['fixtures'].append(additions['fixture'])
+        ####
+      except (KeyError, TypeError) as error:
+        raise ValueError(f'invalid source manifest: {filename}') from error
+      ####
+    ####
     for directory, key in (('schemas', 'schemas'), ('fixtures/contracts', 'fixtures')):
       if not isinstance(manifest.get(key), list) or not manifest[key]:
         raise ValueError(f'source contract manifest has no {key}')
       ####
       seen: set[str] = set()
-      for record in manifest[key]:
+      for record in (*manifest[key], *extra[key]):
         if not isinstance(record, dict):
           raise ValueError('invalid public contract asset record')
         ####
@@ -351,6 +386,8 @@ def verify_source_contract_assets(archive_path: Path) -> None:
       if key == 'schemas':
         archived.discard('public_contract_manifest_v1.json')
         archived.discard('public_contract_freeze_v1.json')
+        archived.discard(extension_name)
+        archived.discard(detector_name)
       ####
       if archived != seen:
         raise ValueError(f'source distribution {key} inventory differs from the manifest')
@@ -773,6 +810,9 @@ def main(argv: list[str] | None = None) -> int:
     ####
     wheel_install = [python, "-m", "pip", "install"]
     if arguments.offline:
+      # A system-site-packages environment can expose editable installs from
+      # unrelated checkouts.  Do not ask pip to uninstall or replace those
+      # globally visible distributions while installing this temporary wheel.
       wheel_install.extend(["--no-index", "--no-deps", "--ignore-installed"])
     ####
     wheel_install.append(str(wheels[0]))

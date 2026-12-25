@@ -2,13 +2,27 @@ from __future__ import annotations
 
 import pickle
 
+from dataclasses import replace
+
+import numpy as np
 import pytest
 
 from exhaust_plume.contracts import (
+  AxisymmetricZone,
+  AxisymmetricZoneField,
   ApplicabilityReport,
   ApplicabilityStatus,
   CapabilityIdentity,
   CapabilitySpec,
+  CanonicalAxisymmetricZoneData,
+  CanonicalAxisymmetricZoneFieldData,
+  CanonicalEngineeringFluxSectionData,
+  CanonicalProjectedAreaData,
+  CanonicalSpatialSupportData,
+  CanonicalSpectralIntensityData,
+  CanonicalSpectralRayTransferData,
+  CanonicalVisualSectionedTubeData,
+  CanonicalVisualizationSourceContext,
   ConsistencyLevel,
   Derivation,
   GeometryClaim,
@@ -16,7 +30,10 @@ from exhaust_plume.contracts import (
   InvalidProductRequestError,
   LodProfile,
   Pose,
+  PlumeFluxSection,
   ProductClaims,
+  ProjectedAreaCapability,
+  ProjectedAreaResult,
   RadiationClaim,
   ResultMetadata,
   ResultProvenance,
@@ -24,11 +41,15 @@ from exhaust_plume.contracts import (
   SampleStatusCode,
   SessionMetadata,
   SnapshotMetadata,
+  SpatialSupport,
+  SpatialSupportResult,
   SpectralSignatureRequest,
   SpectralSignatureResult,
   SPECTRAL_RADIANT_INTENSITY_CAPABILITY,
   SPECTRAL_RAY_TRANSFER_CAPABILITY,
   SPECTRAL_RAY_TRANSFER_V1,
+  SPATIAL_PROJECTED_AREA_CAPABILITY,
+  SPATIAL_SUPPORT_CAPABILITY,
   SpectralRayTransferRequest,
   VersionedSpectralRayTransferResult,
   TimeModel,
@@ -42,7 +63,15 @@ from exhaust_plume.contracts import (
   VisualSectionedTubeResult,
   VisualChannelId,
   VisualTubeSummary,
+  bind_projected_area_result,
+  bind_spatial_support_result,
   canonical_digest,
+  extract_canonical_visualization_data,
+  extract_projected_area_data,
+  extract_spatial_support_data,
+  extract_spectral_ray_transfer_data,
+  extract_spectral_signature_data,
+  extract_visual_sectioned_tube_data,
 )
 from exhaust_plume.contracts.common_v1 import ApiError, ErrorCode
 from exhaust_plume.contracts.errors import ProductSnapshotExpiredError
@@ -106,13 +135,18 @@ def _snapshot_metadata() -> SnapshotMetadata:
 ####
 
 
-def _result_metadata(capability: CapabilityIdentity) -> ResultMetadata:
+def _result_metadata(
+  capability: CapabilityIdentity,
+  *,
+  output_frame_id: str = 'world',
+  request_digest_sha256: str = 'request',
+) -> ResultMetadata:
   return ResultMetadata(
     capability=capability,
     result_id='result-1',
-    request_digest_sha256='request',
+    request_digest_sha256=request_digest_sha256,
     snapshot=_snapshot_metadata(),
-    output_frame_id='world',
+    output_frame_id=output_frame_id,
     claims=ProductClaims(
       geometry=GeometryClaim.ILLUSTRATIVE,
       radiation=RadiationClaim.APPEARANCE_ONLY,
@@ -230,6 +264,349 @@ def test_visual_contract_validates_geometry_and_channels() -> None:
 ####
 
 
+def test_canonical_visual_adapter_retains_frame_channels_and_lineage() -> None:
+  result = _visual_result()
+
+  data = extract_visual_sectioned_tube_data(result)
+
+  assert isinstance(data, CanonicalVisualSectionedTubeData)
+  assert data.frame_id == 'world'
+  assert data.arc_length_m == (0.0, 1.0)
+  assert data.channel_values('mixing_weight') == (0.0, 1.0)
+  assert data.source_context.metadata == result.metadata
+  assert data.model_dump()['source_context']['metadata'] == result.metadata.model_dump(mode='json')
+  assert extract_canonical_visualization_data(result) == data
+####
+
+
+def test_supporting_spatial_adapters_retain_matching_result_context() -> None:
+  support = SpatialSupport(
+    plume_frame_aabb_min_m=(0.0, -0.4, 0.0),
+    plume_frame_aabb_max_m=(1.5, 0.4, 0.0),
+    characteristic_extent_m=1.5,
+    support_definition='finite set of provider-declared sections',
+    is_conservative=True,
+  )
+  support_context = CanonicalVisualizationSourceContext(_result_metadata(
+    SPATIAL_SUPPORT_CAPABILITY,
+    output_frame_id='plume-local',
+  ))
+  support_data = extract_spatial_support_data(support, source_context=support_context)
+  assert support_data.source_context == support_context
+  assert support_data.model_dump()['source_context']['result_id'] == 'result-1'
+  assert 'source_context' not in support_data.payload_model_dump()
+  assert extract_canonical_visualization_data(support, source_context=support_context) == support_data
+
+  projected_area = ProjectedAreaCapability(reference_area_m2=0.5, closed_zone_count=2)
+  area_context = CanonicalVisualizationSourceContext(_result_metadata(
+    SPATIAL_PROJECTED_AREA_CAPABILITY,
+    output_frame_id='plume-local',
+  ))
+  area_data = extract_projected_area_data(projected_area, source_context=area_context)
+  assert area_data.source_context == area_context
+  assert area_data.model_dump()['source_context']['snapshot_id'] == 'snapshot-1'
+  assert extract_canonical_visualization_data(projected_area, source_context=area_context) == area_data
+
+  with pytest.raises(ValueError, match='canonical spatial-support capability'):
+    extract_spatial_support_data(support, source_context=area_context)
+  ####
+  with pytest.raises(ValueError, match='canonical projected-area capability'):
+    extract_projected_area_data(projected_area, source_context=support_context)
+  ####
+  with pytest.raises(ValueError, match='spatial-support payload major version'):
+    extract_spatial_support_data(replace(support, major_version=2))
+  ####
+  with pytest.raises(ValueError, match='projected-area payload major version'):
+    extract_projected_area_data(replace(projected_area, major_version=2))
+  ####
+  with pytest.raises(TypeError, match='only accepted for spatial-support'):
+    extract_canonical_visualization_data(AxisymmetricZoneField(zones=()), source_context=support_context)
+  ####
+####
+
+
+def test_source_bound_spatial_result_contracts_adapt_without_losing_metadata() -> None:
+  support_metadata = _result_metadata(
+    SPATIAL_SUPPORT_CAPABILITY,
+    output_frame_id='plume-local',
+  )
+  support_result = SpatialSupportResult(
+    metadata=support_metadata,
+    plume_frame_aabb_min_m=(0.0, -0.5, -0.5),
+    plume_frame_aabb_max_m=(2.0, 0.5, 0.5),
+    characteristic_extent_m=2.0,
+    support_definition='finite provider-declared support bounds',
+    is_conservative=True,
+  )
+  legacy_support = SpatialSupport(
+    plume_frame_aabb_min_m=(0.0, -0.5, -0.5),
+    plume_frame_aabb_max_m=(2.0, 0.5, 0.5),
+    characteristic_extent_m=2.0,
+    support_definition='finite provider-declared support bounds',
+    is_conservative=True,
+  )
+  assert bind_spatial_support_result(legacy_support, support_metadata) == support_result
+  with pytest.raises(ValueError, match='major version is not supported'):
+    bind_spatial_support_result(replace(legacy_support, major_version=2), support_metadata)
+  ####
+  support_data = extract_canonical_visualization_data(support_result)
+  assert isinstance(support_data, CanonicalSpatialSupportData)
+  assert support_data.source_context is not None
+  assert support_data.source_context.metadata == support_metadata
+  assert support_data.support.plume_frame_aabb_max_m == (2.0, 0.5, 0.5)
+
+  with pytest.raises(ValueError, match='minimum must not exceed maximum'):
+    SpatialSupportResult(
+      metadata=support_metadata,
+      plume_frame_aabb_min_m=(1.0, -0.5, -0.5),
+      plume_frame_aabb_max_m=(0.0, 0.5, 0.5),
+      characteristic_extent_m=2.0,
+      support_definition='invalid bounds',
+      is_conservative=True,
+    )
+  ####
+  with pytest.raises(ValueError, match='identify plume.spatial.support@1'):
+    SpatialSupportResult(
+      metadata=_result_metadata(SPATIAL_PROJECTED_AREA_CAPABILITY),
+      plume_frame_aabb_min_m=(0.0, 0.0, 0.0),
+      plume_frame_aabb_max_m=(1.0, 1.0, 1.0),
+      characteristic_extent_m=1.0,
+      support_definition='mismatched capability',
+      is_conservative=True,
+    )
+  ####
+
+  area_metadata = _result_metadata(
+    SPATIAL_PROJECTED_AREA_CAPABILITY,
+    output_frame_id='plume-local',
+  )
+  area_result = ProjectedAreaResult(
+    metadata=area_metadata,
+    reference_area_m2=0.75,
+    closed_zone_count=3,
+  )
+  assert bind_projected_area_result(
+    ProjectedAreaCapability(reference_area_m2=0.75, closed_zone_count=3),
+    area_metadata,
+  ) == area_result
+  with pytest.raises(ValueError, match='major version is not supported'):
+    bind_projected_area_result(
+      replace(ProjectedAreaCapability(reference_area_m2=0.75, closed_zone_count=3), major_version=2),
+      area_metadata,
+    )
+  ####
+  area_data = extract_canonical_visualization_data(area_result)
+  assert isinstance(area_data, CanonicalProjectedAreaData)
+  assert area_data.source_context is not None
+  assert area_data.source_context.metadata == area_metadata
+  assert area_data.projected_area.reference_area_m2 == 0.75
+  with pytest.raises(ValueError, match='finite and positive'):
+    ProjectedAreaResult(
+      metadata=area_metadata,
+      reference_area_m2=float('inf'),
+      closed_zone_count=0,
+    )
+  ####
+####
+
+
+def test_canonical_signature_adapter_requires_exact_request_axes() -> None:
+  request = SpectralSignatureRequest(
+    direction_frame_id='world',
+    source_to_observer_directions=((1.0, 0.0, 0.0), (0.0, 1.0, 0.0)),
+    wavelengths_m=(2.0e-6, 4.0e-6),
+  )
+  result = SpectralSignatureResult(
+    metadata=_result_metadata(
+      SPECTRAL_RADIANT_INTENSITY_CAPABILITY,
+      output_frame_id='world',
+      request_digest_sha256=canonical_digest(request),
+    ),
+    spectral_radiant_intensity=((1.0, 2.0), (3.0, 4.0)),
+    validity_mask=((True, True), (True, True)),
+    direction_status=(
+      SampleStatus(code=SampleStatusCode.OK),
+      SampleStatus(code=SampleStatusCode.OK),
+    ),
+    absolute_standard_uncertainty=((0.1, 0.2), (0.3, 0.4)),
+  )
+
+  data = extract_spectral_signature_data(request, result)
+
+  assert isinstance(data, CanonicalSpectralIntensityData)
+  assert data.frame_id == 'world'
+  assert data.wavelengths_m == (2.0e-6, 4.0e-6)
+  assert data.line_for_direction(1).values_W_sr_m == (3.0, 4.0)
+  assert data.line_for_direction(0).uncertainty_W_sr_m == (0.1, 0.2)
+  assert data.model_dump()['schema'] == 'plume.visualization.canonical.spectral-intensity@1'
+
+  with pytest.raises(TypeError, match='exact request'):
+    extract_canonical_visualization_data(result)
+  ####
+
+  mismatched_request = request.model_copy(
+    update={'wavelengths_m': (3.0e-6, 4.0e-6)}
+  )
+  with pytest.raises(ValueError, match='exact visualization request'):
+    extract_spectral_signature_data(mismatched_request, result)
+  ####
+
+  altered_line = replace(data.lines[0], values_W_sr_m=(9.0, 8.0))
+  with pytest.raises(ValueError, match='exact result data'):
+    replace(data, lines=(altered_line, data.lines[1]))
+  ####
+
+  changed_frame_request = request.model_copy(
+    update={'direction_frame_id': 'sensor'}
+  )
+  changed_frame_result = result.model_copy(
+    update={
+      'metadata': result.metadata.model_copy(
+        update={
+          'request_digest_sha256': canonical_digest(changed_frame_request),
+        }
+      )
+    }
+  )
+  with pytest.raises(ValueError, match='output frames must match'):
+    extract_spectral_signature_data(
+      changed_frame_request,
+      changed_frame_result,
+    )
+  ####
+####
+
+
+def test_canonical_ray_and_spatial_adapters_preserve_geometry_and_masks() -> None:
+  ray_request = SpectralRayTransferRequest(
+    ray_frame_id='world',
+    ray_origins_m=((0.0, 0.0, 0.0), (1.0, 0.0, 0.0)),
+    ray_directions=((1.0, 0.0, 0.0), (0.0, 1.0, 0.0)),
+    ray_t_min_m=(0.0, 0.0),
+    ray_t_max_m=(10.0, 5.0),
+    wavelengths_m=(2.0e-6, 4.0e-6),
+  )
+  ray_result = VersionedSpectralRayTransferResult(
+    metadata=_result_metadata(
+      SPECTRAL_RAY_TRANSFER_CAPABILITY,
+      request_digest_sha256=canonical_digest(ray_request),
+    ),
+    source_spectral_radiance=((1.0, 2.0), (0.0, 0.0)),
+    absolute_standard_uncertainty=((0.1, None), (None, None)),
+    background_transmittance=((0.5, 0.6), (1.0, 1.0)),
+    validity_mask=((True, True), (True, True)),
+    ray_status=(
+      SampleStatus(code=SampleStatusCode.OK),
+      SampleStatus(code=SampleStatusCode.OK),
+    ),
+    hit_mask=(True, False),
+    optical_depth=((0.7, 0.8), (0.0, 0.0)),
+    plume_intersection_t_m=((1.0, 2.0), None),
+  )
+
+  ray_data = extract_spectral_ray_transfer_data(ray_request, ray_result)
+
+  assert isinstance(ray_data, CanonicalSpectralRayTransferData)
+  assert ray_data.frame_id == 'world'
+  assert ray_data.line_for_ray(0).hit is True
+  assert ray_data.line_for_ray(0).plume_intersection_t_m == (1.0, 2.0)
+  assert ray_data.line_for_ray(0).absolute_standard_uncertainty_W_m2_sr_m == (
+    0.1,
+    None,
+  )
+  assert ray_data.line_for_ray(1).absolute_standard_uncertainty_W_m2_sr_m == (
+    None,
+    None,
+  )
+  assert ray_data.model_dump()['lines'][0][
+    'absolute_standard_uncertainty_W_m2_sr_m'
+  ] == [0.1, None]
+  assert ray_data.line_for_ray(1).hit is False
+  assert ray_data.model_dump()['schema'] == 'plume.visualization.canonical.spectral-ray-transfer@1'
+
+  mismatched_ray_request = ray_request.model_copy(
+    update={'ray_t_max_m': (10.0, 4.0)}
+  )
+  with pytest.raises(ValueError, match='exact visualization request'):
+    extract_spectral_ray_transfer_data(mismatched_ray_request, ray_result)
+  ####
+
+  altered_ray = replace(
+    ray_data.lines[0],
+    source_spectral_radiance_W_m2_sr_m=(9.0, 8.0),
+  )
+  with pytest.raises(ValueError, match='exact result data'):
+    replace(ray_data, lines=(altered_ray, ray_data.lines[1]))
+  ####
+
+  zone = AxisymmetricZone(
+    zone_id='zone-0',
+    polygon_xr_m=np.array(((0.0, 0.1), (1.0, 0.2), (1.0, 0.1))),
+    static_pressure_Pa=101325.0,
+    static_temperature_K=300.0,
+    density_kgpm3=1.2,
+    mach=2.0,
+    phase='core',
+    cell_index=0,
+  )
+  field = AxisymmetricZoneField(zones=(zone,))
+  field_data = extract_canonical_visualization_data(field)
+  zone_data = extract_canonical_visualization_data(zone)
+  support_data = extract_canonical_visualization_data(SpatialSupport(
+    plume_frame_aabb_min_m=(0.0, -1.0, -1.0),
+    plume_frame_aabb_max_m=(2.0, 1.0, 1.0),
+    characteristic_extent_m=2.0,
+    support_definition='finite provider support',
+    is_conservative=True,
+  ))
+  area_data = extract_canonical_visualization_data(ProjectedAreaCapability(
+    reference_area_m2=0.5,
+    closed_zone_count=1,
+  ))
+  flux_data = extract_canonical_visualization_data(PlumeFluxSection(
+    center_plume_m=(0.0, 0.0, 0.0),
+    normal_plume=(1.0, 0.0, 0.0),
+    area_m2=0.5,
+    mass_flow_kg_s=2.0,
+    momentum_flux_plume_n=(3.0, 4.0, 0.0),
+    total_enthalpy_flux_w=1.0e6,
+    species_mass_flow_rates_kg_s=(('air', 2.0),),
+    pressure_Pa=101325.0,
+    characteristic_radius_m=0.4,
+    provider_metadata={'source': 'canonical-fixture'},
+  ))
+
+  assert isinstance(field_data, CanonicalAxisymmetricZoneFieldData)
+  assert isinstance(zone_data, CanonicalAxisymmetricZoneFieldData)
+  assert isinstance(support_data, CanonicalSpatialSupportData)
+  assert isinstance(area_data, CanonicalProjectedAreaData)
+  assert isinstance(flux_data, CanonicalEngineeringFluxSectionData)
+  assert isinstance(field_data.zones[0], CanonicalAxisymmetricZoneData)
+  assert field_data.bounds_xr_m == ((0.0, 0.1), (1.0, 0.2))
+  assert area_data.model_dump()['geometry_inferred'] is False
+  assert flux_data.capability_id == 'plume.engineering.flux-section@1'
+  assert flux_data.momentum_flux_magnitude_N == pytest.approx(5.0)
+  assert flux_data.model_dump()['provider_metadata'] == {
+    'source': 'canonical-fixture',
+  }
+
+  with pytest.raises(ValueError, match='ray axes must match'):
+    extract_spectral_ray_transfer_data(
+      ray_request,
+      ray_result.model_copy(update={
+        'source_spectral_radiance': ((1.0, 2.0),),
+        'background_transmittance': ((0.5, 0.6),),
+        'validity_mask': ((True, True),),
+        'ray_status': (SampleStatus(code=SampleStatusCode.OK),),
+        'hit_mask': (True,),
+        'optical_depth': ((0.7, 0.8),),
+        'plume_intersection_t_m': ((1.0, 2.0),),
+      }),
+    )
+  ####
+####
+
+
 def test_signature_contract_requires_neutral_placeholders_for_failed_rows() -> None:
   request = SpectralSignatureRequest(
     direction_frame_id='source',
@@ -282,6 +659,52 @@ def test_ray_contract_distinguishes_valid_miss_from_failed_sample() -> None:
       validity_mask=((True,),),
       ray_status=(SampleStatus(code=SampleStatusCode.OK),),
       hit_mask=(False,),
+    )
+  ####
+####
+
+
+def test_ray_contract_validates_optional_per_sample_standard_uncertainty() -> None:
+  metadata = _result_metadata(SPECTRAL_RAY_TRANSFER_CAPABILITY)
+  common = {
+    'metadata': metadata,
+    'source_spectral_radiance': ((1.0, 2.0),),
+    'background_transmittance': ((0.5, 0.4),),
+    'validity_mask': ((True, True),),
+    'ray_status': (SampleStatus(code=SampleStatusCode.OK),),
+    'hit_mask': (True,),
+  }
+  result = VersionedSpectralRayTransferResult(
+    **common,
+    absolute_standard_uncertainty=((0.1, None),),
+  )
+  assert result.absolute_standard_uncertainty == ((0.1, None),)
+  with pytest.raises(ValueError, match='matching rectangular shapes'):
+    VersionedSpectralRayTransferResult(
+      **common,
+      absolute_standard_uncertainty=((0.1,),),
+    )
+  ####
+  with pytest.raises(ValueError, match='finite and nonnegative'):
+    VersionedSpectralRayTransferResult(
+      **common,
+      absolute_standard_uncertainty=((0.1, -0.2),),
+    )
+  ####
+  with pytest.raises(ValueError, match='invalid ray samples'):
+    VersionedSpectralRayTransferResult(
+      metadata=metadata,
+      source_spectral_radiance=((0.0, 0.0),),
+      background_transmittance=((1.0, 1.0),),
+      validity_mask=((False, False),),
+      ray_status=(
+        SampleStatus(
+          code=SampleStatusCode.BACKEND_FAILURE,
+          message='fixture failure',
+        ),
+      ),
+      hit_mask=(False,),
+      absolute_standard_uncertainty=((0.1, None),),
     )
   ####
 ####

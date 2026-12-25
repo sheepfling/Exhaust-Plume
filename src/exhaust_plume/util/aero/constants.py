@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+"""Default iteration limits for aerodynamic equation solvers."""
 from __future__ import annotations
 
 __all__ = (

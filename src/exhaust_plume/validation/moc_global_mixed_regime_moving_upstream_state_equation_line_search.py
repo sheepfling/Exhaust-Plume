@@ -26,6 +26,8 @@ from exhaust_plume.models.moc.global_physical_closure import (
   moc_reflected_domain_global_physical_closure_fingerprint,
 )
 from exhaust_plume.validation.moc_global_mixed_regime_moving_upstream_state_equation_corrector import (
+  MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_MOVING_UPSTREAM_STATE_EQUATION_PHYSICAL_RESIDUAL_NAMES,
+  MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_MOVING_UPSTREAM_STATE_EQUATION_RESIDUAL_NAMES,
   MocReflectedDomainGlobalMixedRegimeMovingUpstreamStateEquationCorrectorResult,
   run_reflected_domain_global_mixed_regime_moving_upstream_state_equation_corrector,
 )
@@ -135,6 +137,7 @@ class MocReflectedDomainGlobalMixedRegimeMovingUpstreamStateEquationLineSearchRe
   independent_replays_verified: bool = False
   moving_global_corrector_verified: bool = False
   componentwise_residual_admission_verified: bool = False
+  physical_centerline_boundary_equation_requested: bool = False
   global_coupling_verified: bool = False
   canonical_free_boundary_verified: bool = False
   chain_promotion_blocked: bool = True
@@ -192,6 +195,7 @@ class MocReflectedDomainGlobalMixedRegimeMovingUpstreamStateEquationLineSearchRe
       'independent_replays_verified',
       'moving_global_corrector_verified',
       'componentwise_residual_admission_verified',
+      'physical_centerline_boundary_equation_requested',
       'global_coupling_verified',
       'canonical_free_boundary_verified',
       'chain_promotion_blocked',
@@ -260,6 +264,11 @@ class MocReflectedDomainGlobalMixedRegimeMovingUpstreamStateEquationLineSearchRe
       'attempt_count': len(self.attempts),
       'baseline_residual_vector': self.baseline_residual_vector,
       'selected_residual_vector': self.selected_residual_vector,
+      'residual_channel_names': (
+        MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_MOVING_UPSTREAM_STATE_EQUATION_PHYSICAL_RESIDUAL_NAMES
+        if self.physical_centerline_boundary_equation_requested
+        else MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_MOVING_UPSTREAM_STATE_EQUATION_RESIDUAL_NAMES
+      ),
       'source_lineage_verified': self.source_lineage_verified,
       'candidate_vectors_consistent': self.candidate_vectors_consistent,
       'upstream_state_equation_consumed': self.upstream_state_equation_consumed,
@@ -267,6 +276,9 @@ class MocReflectedDomainGlobalMixedRegimeMovingUpstreamStateEquationLineSearchRe
       'moving_global_corrector_verified': self.moving_global_corrector_verified,
       'componentwise_residual_admission_verified': (
         self.componentwise_residual_admission_verified
+      ),
+      'physical_centerline_boundary_equation_requested': (
+        self.physical_centerline_boundary_equation_requested
       ),
       'global_coupling_verified': False,
       'canonical_free_boundary_verified': False,
@@ -297,6 +309,7 @@ def _result(
   source_closure: MocReflectedDomainGlobalPhysicalClosureResult | None = None,
   source_downstream: MocReflectedDomainGlobalCoupledDownstreamResult | None = None,
   correction_fractions: tuple[float, ...] = (),
+  physical_centerline_boundary_equation_requested: bool = False,
   attempts: tuple[
     MocReflectedDomainGlobalMixedRegimeMovingUpstreamStateEquationCorrectorResult,
     ...,
@@ -308,6 +321,9 @@ def _result(
     source_closure=source_closure,
     source_downstream=source_downstream,
     correction_fractions=correction_fractions,
+    physical_centerline_boundary_equation_requested=(
+      physical_centerline_boundary_equation_requested
+    ),
     attempts=attempts,
     message=message,
     **kwargs,
@@ -331,6 +347,8 @@ def run_reflected_domain_global_mixed_regime_moving_upstream_state_equation_line
   consumer_id: str = (
     'research-global-mixed-regime-moving-upstream-state-equation-line-search-v1'
   ),
+  use_physical_centerline_boundary_equation: bool = False,
+  refresh_state_profile_after_geometry: bool = True,
 ) -> MocReflectedDomainGlobalMixedRegimeMovingUpstreamStateEquationLineSearchResult:
   """Try fresh correction fractions and accept only component-wise descent."""
 
@@ -345,6 +363,22 @@ def run_reflected_domain_global_mixed_regime_moving_upstream_state_equation_line
       status_type.INVALID_INPUT,
       'downstream must be a typed global coupled-downstream result',
       source_closure=closure,
+    )
+  ####
+  if not isinstance(use_physical_centerline_boundary_equation, bool):
+    return _result(
+      status_type.INVALID_INPUT,
+      'use_physical_centerline_boundary_equation must be a bool',
+      source_closure=closure,
+      source_downstream=downstream,
+    )
+  ####
+  if not isinstance(refresh_state_profile_after_geometry, bool):
+    return _result(
+      status_type.INVALID_INPUT,
+      'refresh_state_profile_after_geometry must be a bool',
+      source_closure=closure,
+      source_downstream=downstream,
     )
   ####
   try:
@@ -362,13 +396,37 @@ def run_reflected_domain_global_mixed_regime_moving_upstream_state_equation_line
     resolved_geometry_options = None if geometry_response_options is None else dict(geometry_response_options)
     resolved_consumer_id = str(consumer_id)
   except (TypeError, ValueError) as error:
-    return _result(status_type.INVALID_INPUT, f'line-search controls are invalid: {error}', source_closure=closure, source_downstream=downstream)
+    return _result(
+      status_type.INVALID_INPUT,
+      f'line-search controls are invalid: {error}',
+      source_closure=closure,
+      source_downstream=downstream,
+      physical_centerline_boundary_equation_requested=(
+        use_physical_centerline_boundary_equation
+      ),
+    )
   ####
   if not isfinite(temperature) or temperature <= 0.0:
-    return _result(status_type.INVALID_INPUT, 'reference_total_temperature_K must be finite and positive', source_closure=closure, source_downstream=downstream)
+    return _result(
+      status_type.INVALID_INPUT,
+      'reference_total_temperature_K must be finite and positive',
+      source_closure=closure,
+      source_downstream=downstream,
+      physical_centerline_boundary_equation_requested=(
+        use_physical_centerline_boundary_equation
+      ),
+    )
   ####
   if not resolved_consumer_id:
-    return _result(status_type.INVALID_INPUT, 'consumer_id must be non-empty', source_closure=closure, source_downstream=downstream)
+    return _result(
+      status_type.INVALID_INPUT,
+      'consumer_id must be non-empty',
+      source_closure=closure,
+      source_downstream=downstream,
+      physical_centerline_boundary_equation_requested=(
+        use_physical_centerline_boundary_equation
+      ),
+    )
   ####
   fingerprint = moc_reflected_domain_global_physical_closure_fingerprint(closure)
   source_lineage = bool(
@@ -385,6 +443,9 @@ def run_reflected_domain_global_mixed_regime_moving_upstream_state_equation_line
       source_closure=closure,
       source_downstream=downstream,
       correction_fractions=fractions,
+      physical_centerline_boundary_equation_requested=(
+        use_physical_centerline_boundary_equation
+      ),
     )
   ####
   attempts: list[
@@ -409,6 +470,10 @@ def run_reflected_domain_global_mixed_regime_moving_upstream_state_equation_line
         max_equation_pseudo_iterations=max_equation_pseudo_iterations,
         consumer_id=f'{resolved_consumer_id}:candidate-{index}',
         require_componentwise_residual_descent=False,
+        use_physical_centerline_boundary_equation=(
+          use_physical_centerline_boundary_equation
+        ),
+        refresh_state_profile_after_geometry=refresh_state_profile_after_geometry,
       )
     except (ArithmeticError, FloatingPointError, TypeError, ValueError) as error:
       return _result(
@@ -420,6 +485,9 @@ def run_reflected_domain_global_mixed_regime_moving_upstream_state_equation_line
         attempts=tuple(attempts),
         source_lineage_verified=source_lineage,
         candidate_vectors_consistent=candidate_vectors_consistent,
+        physical_centerline_boundary_equation_requested=(
+          use_physical_centerline_boundary_equation
+        ),
       )
     ####
     attempts.append(attempt)
@@ -439,6 +507,9 @@ def run_reflected_domain_global_mixed_regime_moving_upstream_state_equation_line
           baseline_residual_vector=baseline,
           source_lineage_verified=source_lineage,
           candidate_vectors_consistent=False,
+          physical_centerline_boundary_equation_requested=(
+            use_physical_centerline_boundary_equation
+          ),
         )
       ####
     ####
@@ -459,6 +530,9 @@ def run_reflected_domain_global_mixed_regime_moving_upstream_state_equation_line
       source_downstream=downstream,
       correction_fractions=fractions,
       attempts=tuple(attempts),
+      physical_centerline_boundary_equation_requested=(
+        use_physical_centerline_boundary_equation
+      ),
       baseline_residual_vector=() if baseline is None else baseline,
       candidate_vectors_consistent=candidate_vectors_consistent,
       source_lineage_verified=source_lineage,
@@ -489,6 +563,9 @@ def run_reflected_domain_global_mixed_regime_moving_upstream_state_equation_line
     source_downstream=downstream,
     correction_fractions=fractions,
     attempts=tuple(attempts),
+    physical_centerline_boundary_equation_requested=(
+      use_physical_centerline_boundary_equation
+    ),
     selected_attempt=selected,
     baseline_residual_vector=() if baseline is None else baseline,
     selected_residual_vector=selected.final_combined_residual_vector,

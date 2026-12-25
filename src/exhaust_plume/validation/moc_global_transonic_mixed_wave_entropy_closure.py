@@ -9,11 +9,12 @@ static-pressure targets that the coupled field consumes.
 
 The original consumer is deliberately a fixed-velocity/fixed-temperature
 relaxation source.  It remains available as a research baseline.  This module
-also exposes an explicit conservative ambient-entrainment source contract:
-the source state is a convex conservative mixture with a caller-supplied
-ambient thermodynamic state and station-wise entrainment fraction.  That
-mechanism is still research-only until the coupled free-boundary equations,
-refinement ladder, and provider validation accept it.
+also exposes two separate ambient mechanisms. The legacy entrainment profile
+uses a convex conservative-state relaxation. The mass-source profile instead
+declares a volumetric mass-addition rate and ambient thermodynamic state; its
+mass, momentum, and energy source is integrated over each finite-volume cell.
+Both remain research-only until the coupled free-boundary equations,
+refinement ladder, and provider validation accept them.
 """
 
 from __future__ import annotations
@@ -46,6 +47,7 @@ __all__ = (
   'MOC_REFLECTED_DOMAIN_GLOBAL_TRANSONIC_MIXED_WAVE_ENTROPY_CLOSURE_OPERATOR_ID',
   'MOC_REFLECTED_DOMAIN_GLOBAL_TRANSONIC_MIXED_WAVE_JOINT_FIELD_OPERATOR_ID',
   'CONSERVATIVE_AMBIENT_ENTRAINMENT_MECHANISM_ID',
+  'CONSERVATIVE_AMBIENT_MASS_SOURCE_MECHANISM_ID',
   'MocReflectedDomainGlobalTransonicMixedWaveEntropyClosureStatus',
   'MocReflectedDomainGlobalTransonicMixedWaveEntropyClosureProfile',
   'MocReflectedDomainGlobalTransonicMixedWaveEntropyClosureResult',
@@ -56,6 +58,7 @@ __all__ = (
   'MocReflectedDomainGlobalTransonicMixedWaveJointFieldAudit',
   'build_reflected_domain_global_transonic_mixed_wave_entropy_closure_profile',
   'build_reflected_domain_global_transonic_mixed_wave_ambient_entrainment_profile',
+  'build_reflected_domain_global_transonic_mixed_wave_ambient_mass_source_profile',
   'audit_reflected_domain_global_transonic_mixed_wave_entropy_closure',
   'audit_reflected_domain_global_transonic_mixed_wave_joint_field',
   'solve_reflected_domain_global_transonic_mixed_wave_entropy_closure',
@@ -75,8 +78,14 @@ DEFAULT_ENTROPY_CLOSURE_PROFILE_SOURCE = (
 CONSERVATIVE_AMBIENT_ENTRAINMENT_MECHANISM_ID = (
   'solver-owned-conservative-ambient-entrainment-v1'
 )
+CONSERVATIVE_AMBIENT_MASS_SOURCE_MECHANISM_ID = (
+  'solver-owned-conservative-ambient-mass-source-v1'
+)
 DEFAULT_AMBIENT_ENTRAINMENT_PROFILE_SOURCE = (
   'solver-owned-conservative-ambient-entrainment-profile-v1'
+)
+DEFAULT_AMBIENT_MASS_SOURCE_PROFILE_SOURCE = (
+  'solver-owned-conservative-ambient-mass-source-profile-v1'
 )
 
 
@@ -133,6 +142,7 @@ class MocReflectedDomainGlobalTransonicMixedWaveEntropyClosureProfile:
   entrainment_fraction_by_station: tuple[float, ...] = ()
   ambient_temperature_K_by_station: tuple[float, ...] | None = None
   ambient_velocity_m_s_by_station: tuple[tuple[float, float], ...] | None = None
+  ambient_mass_source_rate_kg_m3_s_by_station: tuple[float, ...] | None = None
 
   def __post_init__(self) -> None:
     closure_fingerprint = str(self.source_closure_fingerprint)
@@ -255,19 +265,26 @@ class MocReflectedDomainGlobalTransonicMixedWaveEntropyClosureProfile:
     ambient_velocity = self.ambient_velocity_m_s
     ambient_temperature_by_station = self.ambient_temperature_K_by_station
     ambient_velocity_by_station = self.ambient_velocity_m_s_by_station
+    ambient_mass_source_rate_by_station = (
+      self.ambient_mass_source_rate_kg_m3_s_by_station
+    )
     entrainment = tuple(
       float(value) for value in self.entrainment_fraction_by_station
     )
-    if mechanism_id == CONSERVATIVE_AMBIENT_ENTRAINMENT_MECHANISM_ID:
+    ambient_mechanism_ids = (
+      CONSERVATIVE_AMBIENT_ENTRAINMENT_MECHANISM_ID,
+      CONSERVATIVE_AMBIENT_MASS_SOURCE_MECHANISM_ID,
+    )
+    if mechanism_id in ambient_mechanism_ids:
       if (ambient_temperature is None) == (ambient_temperature_by_station is None):
         raise ValueError(
-          'conservative ambient entrainment requires exactly one of scalar '
+          'ambient source requires exactly one of scalar '
           'or station-resolved ambient temperatures'
         )
       ####
       if (ambient_velocity is None) == (ambient_velocity_by_station is None):
         raise ValueError(
-          'conservative ambient entrainment requires exactly one of scalar '
+          'ambient source requires exactly one of scalar '
           'or station-resolved ambient velocities'
         )
       ####
@@ -336,23 +353,65 @@ class MocReflectedDomainGlobalTransonicMixedWaveEntropyClosureProfile:
           )
         ####
       ####
-      if len(entrainment) != len(x_stations):
-        raise ValueError(
-          'entrainment_fraction_by_station must align with x_stations_m'
+      if mechanism_id == CONSERVATIVE_AMBIENT_ENTRAINMENT_MECHANISM_ID:
+        if len(entrainment) != len(x_stations):
+          raise ValueError(
+            'entrainment_fraction_by_station must align with x_stations_m'
+          )
+        ####
+        if any(
+          not isfinite(value) or not 0.0 <= value <= 1.0
+          for value in entrainment
+        ):
+          raise ValueError(
+            'entrainment_fraction_by_station must contain values in [0, 1]'
+          )
+        ####
+        if not any(value > 0.0 for value in entrainment):
+          raise ValueError(
+            'conservative ambient entrainment requires a nonzero entrainment '
+            'fraction at at least one station'
+          )
+        ####
+        if ambient_mass_source_rate_by_station is not None:
+          raise ValueError(
+            'ambient mass-source rates require the ambient mass-source '
+            'mechanism id'
+          )
+        ####
+      else:
+        if entrainment:
+          raise ValueError(
+            'ambient mass-source profiles cannot also declare entrainment '
+            'fractions'
+          )
+        ####
+        if ambient_mass_source_rate_by_station is None:
+          raise ValueError(
+            'ambient mass-source mechanism requires explicit station-wise '
+            'mass-source rates'
+          )
+        ####
+        ambient_mass_source_rate_by_station = tuple(
+          float(value) for value in ambient_mass_source_rate_by_station
         )
-      ####
-      if any(
-        not isfinite(value) or not 0.0 <= value <= 1.0
-        for value in entrainment
-      ):
-        raise ValueError(
-          'entrainment_fraction_by_station must contain values in [0, 1]'
-        )
-      ####
-      if not any(value > 0.0 for value in entrainment):
-        raise ValueError(
-          'conservative ambient entrainment requires a nonzero entrainment '
-          'fraction at at least one station'
+        if len(ambient_mass_source_rate_by_station) != len(x_stations):
+          raise ValueError(
+            'ambient mass-source rates must align with x_stations_m'
+          )
+        ####
+        if any(
+          not isfinite(value) or value < 0.0
+          for value in ambient_mass_source_rate_by_station
+        ):
+          raise ValueError(
+            'ambient mass-source rates must be finite and nonnegative'
+          )
+        ####
+        object.__setattr__(
+          self,
+          'ambient_mass_source_rate_kg_m3_s_by_station',
+          ambient_mass_source_rate_by_station,
         )
       ####
       object.__setattr__(self, 'ambient_temperature_K', ambient_temperature)
@@ -364,10 +423,11 @@ class MocReflectedDomainGlobalTransonicMixedWaveEntropyClosureProfile:
         or ambient_temperature_by_station is not None
         or ambient_velocity_by_station is not None
         or entrainment
+        or ambient_mass_source_rate_by_station is not None
       ):
         raise ValueError(
-          'ambient entrainment inputs require the conservative ambient '
-          'entrainment mechanism id'
+          'ambient source inputs require a conservative ambient '
+          'source mechanism id'
         )
       ####
       ambient_temperature = None
@@ -375,8 +435,14 @@ class MocReflectedDomainGlobalTransonicMixedWaveEntropyClosureProfile:
       ambient_temperature_by_station = None
       ambient_velocity_by_station = None
       entrainment = ()
+      ambient_mass_source_rate_by_station = None
     ####
     object.__setattr__(self, 'entrainment_fraction_by_station', entrainment)
+    object.__setattr__(
+      self,
+      'ambient_mass_source_rate_kg_m3_s_by_station',
+      ambient_mass_source_rate_by_station,
+    )
     object.__setattr__(
       self,
       'ambient_temperature_K_by_station',
@@ -422,6 +488,9 @@ class MocReflectedDomainGlobalTransonicMixedWaveEntropyClosureProfile:
       'entrainment_fraction_by_station': self.entrainment_fraction_by_station,
       'ambient_temperature_K_by_station': self.ambient_temperature_K_by_station,
       'ambient_velocity_m_s_by_station': self.ambient_velocity_m_s_by_station,
+      'ambient_mass_source_rate_kg_m3_s_by_station': (
+        self.ambient_mass_source_rate_kg_m3_s_by_station
+      ),
       'budget_satisfied': self.budget_satisfied,
       'claim_status': (
         'research-only declared entropy/mixing source; it is not a field '
@@ -2013,9 +2082,14 @@ def solve_reflected_domain_global_transonic_mixed_wave_entropy_closure(
     else MocReflectedDomainGlobalTransonicMixedWaveEntropyClosureStatus
     .JOINT_FIELD_FAILURE
   )
+  source_law = (
+    'dimensioned ambient mass-source law'
+    if profile.mechanism_id == CONSERVATIVE_AMBIENT_MASS_SOURCE_MECHANISM_ID
+    else 'relaxation law'
+  )
   message = (
     'the coupled field consumed the exact entropy profile and its independent '
-    'local audit passed; the relaxation law remains research-only and all '
+    f'local audit passed; the {source_law} remains research-only and all '
     'canonical, chain, and production gates remain blocked'
     if local_verified
     else (
@@ -2055,6 +2129,7 @@ def build_reflected_domain_global_transonic_mixed_wave_entropy_closure_profile(
   entrainment_fraction_by_station: tuple[float, ...] = (),
   ambient_temperature_K_by_station: tuple[float, ...] | None = None,
   ambient_velocity_m_s_by_station: tuple[tuple[float, float], ...] | None = None,
+  ambient_mass_source_rate_kg_m3_s_by_station: tuple[float, ...] | None = None,
 ) -> MocReflectedDomainGlobalTransonicMixedWaveEntropyClosureProfile:
   """Bind an explicit loss law to the exact mixed-wave downstream seam.
 
@@ -2112,6 +2187,9 @@ def build_reflected_domain_global_transonic_mixed_wave_entropy_closure_profile(
     entrainment_fraction_by_station=entrainment_fraction_by_station,
     ambient_temperature_K_by_station=ambient_temperature_K_by_station,
     ambient_velocity_m_s_by_station=ambient_velocity_m_s_by_station,
+    ambient_mass_source_rate_kg_m3_s_by_station=(
+      ambient_mass_source_rate_kg_m3_s_by_station
+    ),
   )
 ####
 
@@ -2152,6 +2230,46 @@ def build_reflected_domain_global_transonic_mixed_wave_ambient_entrainment_profi
     entrainment_fraction_by_station=entrainment_fraction_by_station,
     ambient_temperature_K_by_station=ambient_temperature_K_by_station,
     ambient_velocity_m_s_by_station=ambient_velocity_m_s_by_station,
+  )
+####
+
+
+def build_reflected_domain_global_transonic_mixed_wave_ambient_mass_source_profile(
+  downstream: MocReflectedDomainGlobalTransonicMixedWaveDownstreamResult,
+  *,
+  x_stations_m: tuple[float, ...],
+  total_pressure_Pa: tuple[float, ...],
+  target_static_pressure_Pa: tuple[float, ...],
+  mass_source_rate_kg_m3_s_by_station: tuple[float, ...],
+  ambient_temperature_K: float | None = None,
+  ambient_velocity_m_s: tuple[float, float] | None = None,
+  ambient_temperature_K_by_station: tuple[float, ...] | None = None,
+  ambient_velocity_m_s_by_station: tuple[tuple[float, float], ...] | None = None,
+  source: str = DEFAULT_AMBIENT_MASS_SOURCE_PROFILE_SOURCE,
+) -> MocReflectedDomainGlobalTransonicMixedWaveEntropyClosureProfile:
+  """Build a source-bound, dimensioned ambient mass-addition profile.
+
+  The volumetric rate is supplied explicitly in ``kg m^-3 s^-1`` at each
+  coupled-field cell-center station. The finite-volume consumer integrates
+  mass, ambient momentum, and ambient total-energy addition over each cell;
+  the total-pressure curve remains a separate audit target. No mixing rate is
+  inferred from a pseudo-time or Rusanov relaxation parameter.
+  """
+
+  return build_reflected_domain_global_transonic_mixed_wave_entropy_closure_profile(
+    downstream,
+    x_stations_m=x_stations_m,
+    total_pressure_Pa=total_pressure_Pa,
+    target_static_pressure_Pa=target_static_pressure_Pa,
+    mechanism_id=CONSERVATIVE_AMBIENT_MASS_SOURCE_MECHANISM_ID,
+    source=source,
+    ambient_temperature_K=ambient_temperature_K,
+    ambient_velocity_m_s=ambient_velocity_m_s,
+    ambient_temperature_K_by_station=ambient_temperature_K_by_station,
+    ambient_velocity_m_s_by_station=ambient_velocity_m_s_by_station,
+    ambient_mass_source_rate_kg_m3_s_by_station=(
+      mass_source_rate_kg_m3_s_by_station
+    ),
   )
 ####
 

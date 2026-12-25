@@ -20,7 +20,7 @@ The Exhaust-Plume suite is organized around three user-facing products. Visualiz
 | --- | --- | --- | --- |
 | **Visualization** | Radiant Plume Shape | `plume.visual.sectioned-tube@1` | Renderer-neutral geometry and supported field views; display geometry does not establish physical support or radiometric validity. |
 | **Signature** | Radiant Plume Signature | `plume.signature.spectral-radiant-intensity@1` | Unresolved source spectral radiant intensity over wavelength and direction; table-backed engineering results do not claim validated physical spectra. |
-| **Focal-Plane Array (FPA)** | Focal-Plane Array | `plume.image.spectral-radiance@1` (registered downstream image identity) | Composes eligible source/ray results through camera, optics, exposure, and detector operators. Deterministic expectations and seeded synthetic samples are not externally validated FPA observations. |
+| **Focal-Plane Array (FPA)** | Focal-Plane Array | `plume.fpa.detector-frame@1` (downstream detector contract) | Source-bound expected electrons, dark-current and variance layers, masks, and optional deterministic ADC counts. This is separate from the registered per-pixel spectral-radiance identity and is not an externally validated FPA observation. |
 
 The current provider lifecycle also exposes the resolved spectral ray-transfer capability, `plume.optical.spectral-ray-transfer@1`. **Sightline** is its optional human-facing label. Ray transfer is a supporting capability for downstream image formation, not a fourth top-level suite product. No provider currently advertises a validated FPA image capability, and no measured-image claim is accepted.
 
@@ -108,7 +108,8 @@ Use the existing technical capability IDs in code, schemas, fixtures, tests, and
 - `plume.visual.sectioned-tube@1`
 - `plume.signature.spectral-radiant-intensity@1`
 - `plume.optical.spectral-ray-transfer@1` (supporting ray-transfer capability)
-- `plume.image.spectral-radiance@1` (registered downstream image identity; not advertised by current providers)
+- `plume.fpa.detector-frame@1` (typed downstream expected-electron detector frame; not part of the frozen plume-provider capability registry)
+- `plume.image.spectral-radiance@1` (registered downstream identity reserved for a per-pixel spectral-radiance result; it is not fulfilled by detector electrons)
 
 Do not create `radiant_plume.*` duplicate capability IDs solely for branding.
 
@@ -121,7 +122,7 @@ At the current repository boundary:
 - the visual lane has deterministic prescribed and analytical sectioned-tube workflows;
 - the signature lane has a neutral table-backed lookup workflow and does not infer physical spectra from plume thermodynamics;
 - the resolved ray-transfer capability has a public contract but does not yet claim a validated physical provider;
-- the deterministic downstream FPA adapters are engineering boundaries only; there is no provider-bound or measured-image validation claim;
+- the downstream FPA detector-frame contract carries deterministic expected-electron outputs and exact source/operator lineage; there is no provider-bound or measured-image validation claim;
 - the active analytical plume physics remains a constant-`gamma` ideal-gas study model;
 - curved/washed plume work, advanced radiation, thermochemistry, detector effects, and accelerated execution remain separate follow-on fidelity paths unless explicitly implemented and validated.
 

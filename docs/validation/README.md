@@ -158,8 +158,8 @@ The command succeeds only when both files exist, match their recorded SHA-256
 digests, are valid ZIP archives, and contain no path-traversal or duplicate
 members. It never extracts or modifies the supplied archives.
 
-After the corpus archive passes intake, run the alignment preflight against the
-same file:
+After archive intake, run the corpus preflight with both content-addressed
+inputs:
 
 ```bash
 python3 scripts/validate_external_corpus_alignment.py \
@@ -224,12 +224,12 @@ The handoff must be a JSON object with `schema_id` set to
 shape, digests, case split, metrics, and claim identity, then the planner also
 requires each record's provider ID to match the provider under comparison. It
 does not dereference or invent the named source/output assets; their owner
-must retain those artifacts for independent audit.  If any record is marked
+must retain those artifacts for independent audit. If any record is marked
 `accepted`, the asset root and the strict
-`exhaust-plume.provider-bound-asset-manifest@1` manifest are required.  The
+`exhaust-plume.provider-bound-asset-manifest@1` manifest are required. The
 preflight then verifies every source asset, provider output, and operator
 manifest file against the digest recorded in the evidence envelope, rejects
-path traversal, and fails closed on missing or tampered files.  Diagnostic or
+path traversal, and fails closed on missing or tampered files. Diagnostic or
 blocked handoff records may still be loaded without the asset manifest, but
 they cannot promote a comparison.
 
@@ -338,7 +338,10 @@ which active lanes have a scoped local release boundary, which lanes remain
 experimental or planned, and which external comparisons are still pending.
 The manifest treats a local contract/analytic release as distinct from an
 externally validated product claim and verifies that advertised capabilities
-remain disjoint from each lane's forbidden capabilities.
+remain disjoint from each lane's forbidden capabilities. It also records the
+explicit local five-lane renderer-neutral Visualization check for exact lane
+identity, common bundle shape, deterministic serialization, and claim
+separation.
 
 Check its recorded bytes with
 `python -m scripts.validate_lane_releases --check docs/validation/lane_release_manifest_v1.json`.
@@ -580,3 +583,30 @@ identity, count mask coverage, source digest, and file digest. Acceptance
 requires a registered eligible FPA provider, matching provider-bound evidence,
 verified assets, and a complete scoped operator crosswalk. The current corpus
 has no calibrated FPA frame and the comparison remains blocked.
+
+
+## Supplemental component reference comparisons
+
+The NASA CDV WIND nozzle field and the local nozzle Euler same-support screen
+are recorded in
+[`nasa_cdv_wind_nozzle_same_support_refinement_v1.json`](nasa_cdv_wind_nozzle_same_support_refinement_v1.json). The diagnostic remaps the node-centered
+NASA conservative state onto the local solver's axisymmetric frustum volumes.
+This is a nozzle component comparison; it does not replace the missing Version
+8 or alignment archives and does not establish plume or product validation.
+Across the 8x4/16x8/32x16/64x32 ladder, all six volume-weighted relative-L2
+errors decrease; at 64x32 the pressure and Mach errors remain 7.29% and 2.61%,
+and the global-balance residual is near its configured `1e-5` limit. This is
+still component screening, with no accepted tolerance or asymptotic rate. The
+local nozzle comparison uses the exact contour throat-to-exit domain required
+by its solver contract; arbitrary axial crops would change the nozzle model.
+Independent wall/entropy/source-output assessment and the globally coupled
+plume field's joint mesh/domain gate remain open.
+
+
+NASA's CDV WIND `.16` supersonic-isentropic reference is retained on three
+source grids in `tests/fixtures/validity/nasa_cdv_wind_cp16_{coarse,medium,fine}_v1`
+with exact source and fixture digests. The fixed-local-mesh source-grid screen
+is recorded in
+[`nasa_cdv_wind_source_grid_sensitivity_v1.json`](nasa_cdv_wind_source_grid_sensitivity_v1.json). It does not cover NASA's distinct 0.89 subsonic or
+0.75 internal-shock flow regimes; the current nozzle solver does not support
+those boundary conditions.

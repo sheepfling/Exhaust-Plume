@@ -1,0 +1,797 @@
+{
+  "model": "research-axisymmetric-nozzle-wind-cell-comparison-v1",
+  "reference_case_id": "nasa-cdv-wind-cp16-fine-v1",
+  "reference_study_url": "https://www.grc.nasa.gov/WWW/wind/valid/cdv/cdv01/cdv01.html",
+  "reference_solution_sha256": "693a7839d77710d84d21c16380f94d32d704a95a5f16c80c8d421045dd244919",
+  "reference_fixture_sha256": "4a5c6d547b2927d10949418961b03436343e33d325221d1ea4cd84c7acc6c108",
+  "reference_grid_dimensions_i_j": [
+    201,
+    121
+  ],
+  "reference_support": "node-centered state interpolated and volume-averaged to solver frusta",
+  "solver_controls": {
+    "cfl_number": 0.4,
+    "max_iterations": 2500,
+    "normalized_field_tolerance": 1e-05,
+    "global_balance_tolerance": 1e-05,
+    "pseudo_time_update": "local-explicit-pseudotime-v1",
+    "outlet_trace_policy": "reconstructed-supersonic-outlet-v1"
+  },
+  "global_residual_backtrack_count": 0,
+  "interior_reconstruction": "log-entropy-parameter-minmod-rusanov-v1",
+  "interior_flux_scheme": "log-entropy-parameter-minmod-reconstruction-plus-scaled-rusanov-dissipation",
+  "interior_rusanov_dissipation_scale": 1.0,
+  "positivity_limited_cell_count": 0,
+  "solver_status": "maximum-iterations",
+  "solver_converged_locally": false,
+  "solution_fingerprint": "5d3211290562a138581226330b0e0d9d7decaf7ee4ffd85cb2c1c523d2d63c81",
+  "solver_iteration_count": 2500,
+  "solver_convergence_history": {
+    "metric_definition": "combined_residual = max(normalized_field_residual, global_balance_relative_residual)",
+    "thresholds": {
+      "normalized_field_residual": 1e-05,
+      "global_balance_relative_residual": 1e-05
+    },
+    "iteration_count": 2500,
+    "sampled_point_count": 65,
+    "sampling_policy": "uniform iteration indices including first and last",
+    "initial": {
+      "normalized_field_residual": 0.0004851909541742114,
+      "global_balance_relative_residual": 0.000566336975193473,
+      "combined_residual": 0.000566336975193473
+    },
+    "final": {
+      "normalized_field_residual": 0.00031948791430639256,
+      "global_balance_relative_residual": 0.0005675171659077364,
+      "combined_residual": 0.0005675171659077364
+    },
+    "minimum": {
+      "normalized_field_residual": {
+        "iteration": 775,
+        "value": 5.6169019858030466e-05
+      },
+      "global_balance_relative_residual": {
+        "iteration": 2385,
+        "value": 5.725030096051211e-05
+      },
+      "combined_residual": {
+        "iteration": 1593,
+        "value": 0.0001218122305289571
+      }
+    },
+    "sampled_points": [
+      {
+        "iteration": 0,
+        "normalized_field_residual": 0.0004851909541742114,
+        "global_balance_relative_residual": 0.000566336975193473,
+        "combined_residual": 0.000566336975193473
+      },
+      {
+        "iteration": 39,
+        "normalized_field_residual": 0.0009278217278598047,
+        "global_balance_relative_residual": 0.000385680611426674,
+        "combined_residual": 0.0009278217278598047
+      },
+      {
+        "iteration": 78,
+        "normalized_field_residual": 0.00123878202806916,
+        "global_balance_relative_residual": 0.0007769063532784044,
+        "combined_residual": 0.00123878202806916
+      },
+      {
+        "iteration": 117,
+        "normalized_field_residual": 0.0016642339873331185,
+        "global_balance_relative_residual": 0.0009468440211126261,
+        "combined_residual": 0.0016642339873331185
+      },
+      {
+        "iteration": 156,
+        "normalized_field_residual": 0.0024463583074975635,
+        "global_balance_relative_residual": 0.001102718577372209,
+        "combined_residual": 0.0024463583074975635
+      },
+      {
+        "iteration": 195,
+        "normalized_field_residual": 0.0005253970690105285,
+        "global_balance_relative_residual": 0.0014536670753689097,
+        "combined_residual": 0.0014536670753689097
+      },
+      {
+        "iteration": 234,
+        "normalized_field_residual": 0.0005157973770619101,
+        "global_balance_relative_residual": 0.0014295896596719672,
+        "combined_residual": 0.0014295896596719672
+      },
+      {
+        "iteration": 273,
+        "normalized_field_residual": 0.0005816796846325576,
+        "global_balance_relative_residual": 0.0008399193156044778,
+        "combined_residual": 0.0008399193156044778
+      },
+      {
+        "iteration": 312,
+        "normalized_field_residual": 0.0004196984291063987,
+        "global_balance_relative_residual": 0.001646888736356741,
+        "combined_residual": 0.001646888736356741
+      },
+      {
+        "iteration": 351,
+        "normalized_field_residual": 0.00127401703904341,
+        "global_balance_relative_residual": 0.0007803756137082325,
+        "combined_residual": 0.00127401703904341
+      },
+      {
+        "iteration": 390,
+        "normalized_field_residual": 0.002051198036207012,
+        "global_balance_relative_residual": 0.0008414539682144347,
+        "combined_residual": 0.002051198036207012
+      },
+      {
+        "iteration": 429,
+        "normalized_field_residual": 0.000922213733633416,
+        "global_balance_relative_residual": 0.0013194907735286198,
+        "combined_residual": 0.0013194907735286198
+      },
+      {
+        "iteration": 468,
+        "normalized_field_residual": 0.000735636178472827,
+        "global_balance_relative_residual": 0.0004286943310718838,
+        "combined_residual": 0.000735636178472827
+      },
+      {
+        "iteration": 507,
+        "normalized_field_residual": 0.0007066095587516876,
+        "global_balance_relative_residual": 0.0010012015086182714,
+        "combined_residual": 0.0010012015086182714
+      },
+      {
+        "iteration": 546,
+        "normalized_field_residual": 0.0004190489147161316,
+        "global_balance_relative_residual": 0.0006158526516509111,
+        "combined_residual": 0.0006158526516509111
+      },
+      {
+        "iteration": 585,
+        "normalized_field_residual": 0.0007750999684340767,
+        "global_balance_relative_residual": 0.000275211340129783,
+        "combined_residual": 0.0007750999684340767
+      },
+      {
+        "iteration": 625,
+        "normalized_field_residual": 0.0009583961556646352,
+        "global_balance_relative_residual": 0.000347293558702339,
+        "combined_residual": 0.0009583961556646352
+      },
+      {
+        "iteration": 664,
+        "normalized_field_residual": 0.0005797219798875827,
+        "global_balance_relative_residual": 0.00038180312180432347,
+        "combined_residual": 0.0005797219798875827
+      },
+      {
+        "iteration": 703,
+        "normalized_field_residual": 0.0002806460522012777,
+        "global_balance_relative_residual": 0.0001606262061309915,
+        "combined_residual": 0.0002806460522012777
+      },
+      {
+        "iteration": 742,
+        "normalized_field_residual": 9.68258442301442e-05,
+        "global_balance_relative_residual": 0.00033211020175595086,
+        "combined_residual": 0.00033211020175595086
+      },
+      {
+        "iteration": 781,
+        "normalized_field_residual": 6.78619124623761e-05,
+        "global_balance_relative_residual": 0.0002707676673479695,
+        "combined_residual": 0.0002707676673479695
+      },
+      {
+        "iteration": 820,
+        "normalized_field_residual": 0.0001120987919655018,
+        "global_balance_relative_residual": 0.00021157017833151073,
+        "combined_residual": 0.00021157017833151073
+      },
+      {
+        "iteration": 859,
+        "normalized_field_residual": 0.00016030823884926004,
+        "global_balance_relative_residual": 0.00030289727769480974,
+        "combined_residual": 0.00030289727769480974
+      },
+      {
+        "iteration": 898,
+        "normalized_field_residual": 0.00010764439851829237,
+        "global_balance_relative_residual": 0.0002312767168024537,
+        "combined_residual": 0.0002312767168024537
+      },
+      {
+        "iteration": 937,
+        "normalized_field_residual": 0.00010264374276328832,
+        "global_balance_relative_residual": 0.0002734310809046821,
+        "combined_residual": 0.0002734310809046821
+      },
+      {
+        "iteration": 976,
+        "normalized_field_residual": 7.493198572990837e-05,
+        "global_balance_relative_residual": 0.00024597878082982684,
+        "combined_residual": 0.00024597878082982684
+      },
+      {
+        "iteration": 1015,
+        "normalized_field_residual": 7.44655814972093e-05,
+        "global_balance_relative_residual": 0.00027142066222186586,
+        "combined_residual": 0.00027142066222186586
+      },
+      {
+        "iteration": 1054,
+        "normalized_field_residual": 6.992661035910533e-05,
+        "global_balance_relative_residual": 0.0002556393961517615,
+        "combined_residual": 0.0002556393961517615
+      },
+      {
+        "iteration": 1093,
+        "normalized_field_residual": 8.009245837556775e-05,
+        "global_balance_relative_residual": 0.00028324509068601035,
+        "combined_residual": 0.00028324509068601035
+      },
+      {
+        "iteration": 1132,
+        "normalized_field_residual": 8.664981726631257e-05,
+        "global_balance_relative_residual": 0.0002288052673690441,
+        "combined_residual": 0.0002288052673690441
+      },
+      {
+        "iteration": 1171,
+        "normalized_field_residual": 0.00010055224929244988,
+        "global_balance_relative_residual": 0.0003694772396780772,
+        "combined_residual": 0.0003694772396780772
+      },
+      {
+        "iteration": 1210,
+        "normalized_field_residual": 0.0001315345740613402,
+        "global_balance_relative_residual": 0.00018712545633181184,
+        "combined_residual": 0.00018712545633181184
+      },
+      {
+        "iteration": 1250,
+        "normalized_field_residual": 0.00013137775599579465,
+        "global_balance_relative_residual": 0.0005616526136613709,
+        "combined_residual": 0.0005616526136613709
+      },
+      {
+        "iteration": 1289,
+        "normalized_field_residual": 0.0001579542962679546,
+        "global_balance_relative_residual": 0.0004409939351435874,
+        "combined_residual": 0.0004409939351435874
+      },
+      {
+        "iteration": 1328,
+        "normalized_field_residual": 0.00016069502435390933,
+        "global_balance_relative_residual": 0.0007751781311953801,
+        "combined_residual": 0.0007751781311953801
+      },
+      {
+        "iteration": 1367,
+        "normalized_field_residual": 0.00015885661486251593,
+        "global_balance_relative_residual": 0.0005746855725239506,
+        "combined_residual": 0.0005746855725239506
+      },
+      {
+        "iteration": 1406,
+        "normalized_field_residual": 0.00014845833052201898,
+        "global_balance_relative_residual": 0.0008111642047854791,
+        "combined_residual": 0.0008111642047854791
+      },
+      {
+        "iteration": 1445,
+        "normalized_field_residual": 0.00013188878200492076,
+        "global_balance_relative_residual": 0.0005277900288954227,
+        "combined_residual": 0.0005277900288954227
+      },
+      {
+        "iteration": 1484,
+        "normalized_field_residual": 0.00011741572909507153,
+        "global_balance_relative_residual": 0.0006887979805574824,
+        "combined_residual": 0.0006887979805574824
+      },
+      {
+        "iteration": 1523,
+        "normalized_field_residual": 0.00010761871310704994,
+        "global_balance_relative_residual": 0.00037170289739518335,
+        "combined_residual": 0.00037170289739518335
+      },
+      {
+        "iteration": 1562,
+        "normalized_field_residual": 0.00013049386757911876,
+        "global_balance_relative_residual": 0.0004965963222318437,
+        "combined_residual": 0.0004965963222318437
+      },
+      {
+        "iteration": 1601,
+        "normalized_field_residual": 0.0001398094222327833,
+        "global_balance_relative_residual": 0.00018701823083625008,
+        "combined_residual": 0.00018701823083625008
+      },
+      {
+        "iteration": 1640,
+        "normalized_field_residual": 0.00016450383638948865,
+        "global_balance_relative_residual": 0.0003631514471545999,
+        "combined_residual": 0.0003631514471545999
+      },
+      {
+        "iteration": 1679,
+        "normalized_field_residual": 0.0001556377863619813,
+        "global_balance_relative_residual": 0.00013173975456477475,
+        "combined_residual": 0.0001556377863619813
+      },
+      {
+        "iteration": 1718,
+        "normalized_field_residual": 0.00017940874109556,
+        "global_balance_relative_residual": 0.0003003581267415321,
+        "combined_residual": 0.0003003581267415321
+      },
+      {
+        "iteration": 1757,
+        "normalized_field_residual": 0.00016354548906633481,
+        "global_balance_relative_residual": 0.00016137934782035226,
+        "combined_residual": 0.00016354548906633481
+      },
+      {
+        "iteration": 1796,
+        "normalized_field_residual": 0.00016479858913213543,
+        "global_balance_relative_residual": 0.00023147223542844243,
+        "combined_residual": 0.00023147223542844243
+      },
+      {
+        "iteration": 1835,
+        "normalized_field_residual": 0.00015886656091000978,
+        "global_balance_relative_residual": 0.00024490118837802727,
+        "combined_residual": 0.00024490118837802727
+      },
+      {
+        "iteration": 1875,
+        "normalized_field_residual": 0.00023448617525598096,
+        "global_balance_relative_residual": 0.000168787195895668,
+        "combined_residual": 0.00023448617525598096
+      },
+      {
+        "iteration": 1914,
+        "normalized_field_residual": 0.00022602694704549763,
+        "global_balance_relative_residual": 0.00048544680227613105,
+        "combined_residual": 0.00048544680227613105
+      },
+      {
+        "iteration": 1953,
+        "normalized_field_residual": 0.00027069521732942865,
+        "global_balance_relative_residual": 0.00045117626906374103,
+        "combined_residual": 0.00045117626906374103
+      },
+      {
+        "iteration": 1992,
+        "normalized_field_residual": 0.00023913993921486764,
+        "global_balance_relative_residual": 0.0007475699295227481,
+        "combined_residual": 0.0007475699295227481
+      },
+      {
+        "iteration": 2031,
+        "normalized_field_residual": 0.00025471011248778857,
+        "global_balance_relative_residual": 0.0006657933024976127,
+        "combined_residual": 0.0006657933024976127
+      },
+      {
+        "iteration": 2070,
+        "normalized_field_residual": 0.000225868112597561,
+        "global_balance_relative_residual": 0.0008822100980008109,
+        "combined_residual": 0.0008822100980008109
+      },
+      {
+        "iteration": 2109,
+        "normalized_field_residual": 0.000230678594511116,
+        "global_balance_relative_residual": 0.0007195742992184966,
+        "combined_residual": 0.0007195742992184966
+      },
+      {
+        "iteration": 2148,
+        "normalized_field_residual": 0.00023656438919568084,
+        "global_balance_relative_residual": 0.0008515486183686647,
+        "combined_residual": 0.0008515486183686647
+      },
+      {
+        "iteration": 2187,
+        "normalized_field_residual": 0.0002721668501250468,
+        "global_balance_relative_residual": 0.0006545189183834903,
+        "combined_residual": 0.0006545189183834903
+      },
+      {
+        "iteration": 2226,
+        "normalized_field_residual": 0.00028989674535956155,
+        "global_balance_relative_residual": 0.0007414324580604576,
+        "combined_residual": 0.0007414324580604576
+      },
+      {
+        "iteration": 2265,
+        "normalized_field_residual": 0.00032653178942800655,
+        "global_balance_relative_residual": 0.0005124520424394279,
+        "combined_residual": 0.0005124520424394279
+      },
+      {
+        "iteration": 2304,
+        "normalized_field_residual": 0.0003222723654220114,
+        "global_balance_relative_residual": 0.0005757347138741953,
+        "combined_residual": 0.0005757347138741953
+      },
+      {
+        "iteration": 2343,
+        "normalized_field_residual": 0.0003262638056243319,
+        "global_balance_relative_residual": 0.0002808057215032395,
+        "combined_residual": 0.0003262638056243319
+      },
+      {
+        "iteration": 2382,
+        "normalized_field_residual": 0.00032903388567654177,
+        "global_balance_relative_residual": 0.0003230316639009637,
+        "combined_residual": 0.00032903388567654177
+      },
+      {
+        "iteration": 2421,
+        "normalized_field_residual": 0.000295506895703067,
+        "global_balance_relative_residual": 0.00012450728088534137,
+        "combined_residual": 0.000295506895703067
+      },
+      {
+        "iteration": 2460,
+        "normalized_field_residual": 0.0003296466424692818,
+        "global_balance_relative_residual": 6.399603840221834e-05,
+        "combined_residual": 0.0003296466424692818
+      },
+      {
+        "iteration": 2500,
+        "normalized_field_residual": 0.00031948791430639256,
+        "global_balance_relative_residual": 0.0005675171659077364,
+        "combined_residual": 0.0005675171659077364
+      }
+    ]
+  },
+  "normalized_field_residual": 0.00031948791430639256,
+  "global_balance_relative_residual": 0.0005675171659077364,
+  "solver_residual_audit": {
+    "component_order": [
+      "density_kg_m3_s",
+      "axial_momentum_kg_m2_s2",
+      "radial_momentum_kg_m2_s2",
+      "total_energy_density_w_m3"
+    ],
+    "peak_cell_residuals": {
+      "density_kg_m3_s": {
+        "maximum_absolute_residual": 10.705559102923077,
+        "maximum_normalized_residual": 0.0003015671757189089,
+        "peak_cell": {
+          "axial_cell_index": 29,
+          "radial_cell_index": 0,
+          "adjacent_to_inlet": false,
+          "adjacent_to_outlet": false,
+          "adjacent_to_wall": false,
+          "residual": 10.514352029146844,
+          "normalization_scale": 34865.70447888295
+        }
+      },
+      "axial_momentum_kg_m2_s2": {
+        "maximum_absolute_residual": 3662.557991075894,
+        "maximum_normalized_residual": 0.00031948791430639256,
+        "peak_cell": {
+          "axial_cell_index": 29,
+          "radial_cell_index": 0,
+          "adjacent_to_inlet": false,
+          "adjacent_to_outlet": false,
+          "adjacent_to_wall": false,
+          "residual": 3662.557991075894,
+          "normalization_scale": 11463838.934337463
+        }
+      },
+      "radial_momentum_kg_m2_s2": {
+        "maximum_absolute_residual": 88.74176655259608,
+        "maximum_normalized_residual": 6.483306299814675e-06,
+        "peak_cell": {
+          "axial_cell_index": 21,
+          "radial_cell_index": 15,
+          "adjacent_to_inlet": false,
+          "adjacent_to_outlet": false,
+          "adjacent_to_wall": true,
+          "residual": -88.74176655259608,
+          "normalization_scale": 13687733.148614736
+        }
+      },
+      "total_energy_density_w_m3": {
+        "maximum_absolute_residual": 889332.9482160478,
+        "maximum_normalized_residual": 0.00023594059806517057,
+        "peak_cell": {
+          "axial_cell_index": 29,
+          "radial_cell_index": 0,
+          "adjacent_to_inlet": false,
+          "adjacent_to_outlet": false,
+          "adjacent_to_wall": false,
+          "residual": 889332.9482160478,
+          "normalization_scale": 3769308696.803421
+        }
+      }
+    },
+    "maximum_normalized_residual_replays_reported_field_metric": true,
+    "boundary_flux_by_component": {
+      "density_kg_m3_s": {
+        "inlet_flux": 0.02411905973887961,
+        "outlet_flux": 0.02413010838254006,
+        "wall_numerical_flux": 0.0,
+        "net_boundary_flux": 1.1048643660449111e-05,
+        "geometric_source": 0.0,
+        "net_boundary_minus_source": 1.1048643660449111e-05,
+        "relative_global_balance": 0.0004578779127425567
+      },
+      "axial_momentum_kg_m2_s2": {
+        "inlet_flux": 5.6397947209724855,
+        "outlet_flux": 6.2143999598528055,
+        "wall_numerical_flux": -0.5716276045359313,
+        "net_boundary_flux": 0.0029776343443880114,
+        "geometric_source": 0.0,
+        "net_boundary_minus_source": 0.0029776343443880114,
+        "relative_global_balance": 0.0005276899645937959
+      },
+      "radial_momentum_kg_m2_s2": {
+        "inlet_flux": 0.0,
+        "outlet_flux": 0.0004595849133540006,
+        "wall_numerical_flux": 23.364669429028137,
+        "net_boundary_flux": 23.36512901394149,
+        "geometric_source": 23.365048081465336,
+        "net_boundary_minus_source": 8.093247615548194e-05,
+        "relative_global_balance": 1.7319103240342073e-06
+      },
+      "total_energy_density_w_m3": {
+        "inlet_flux": 1346.2355749579426,
+        "outlet_flux": 1347.0000205921067,
+        "wall_numerical_flux": 0.0,
+        "net_boundary_flux": 0.7644456341640948,
+        "geometric_source": 0.0,
+        "net_boundary_minus_source": 0.7644456341640948,
+        "relative_global_balance": 0.0005675171659077364
+      }
+    },
+    "integrated_cell_to_boundary_closure_by_component": {
+      "density_kg_m3_s": {
+        "volume_integral_of_cell_residual": 1.1048643660449113e-05,
+        "boundary_minus_source_balance": 1.1048643660449111e-05,
+        "absolute_difference": 1.6940658945086007e-21,
+        "relative_difference": 7.023764246405463e-20
+      },
+      "axial_momentum_kg_m2_s2": {
+        "volume_integral_of_cell_residual": 0.0029776343443880106,
+        "boundary_minus_source_balance": 0.0029776343443880114,
+        "absolute_difference": 8.673617379884035e-19,
+        "relative_difference": 1.537931398040037e-19
+      },
+      "radial_momentum_kg_m2_s2": {
+        "volume_integral_of_cell_residual": 8.093247615678298e-05,
+        "boundary_minus_source_balance": 8.093247615548194e-05,
+        "absolute_difference": 1.3010426069826053e-15,
+        "relative_difference": 1.607565551883296e-11
+      },
+      "total_energy_density_w_m3": {
+        "volume_integral_of_cell_residual": 0.7644456341640948,
+        "boundary_minus_source_balance": 0.7644456341640948,
+        "absolute_difference": 0.0,
+        "relative_difference": 0.0
+      }
+    },
+    "frozen_state_boundary_trace_counterfactuals": {
+      "status": "frozen-state-counterfactual-only",
+      "solver_state_reoptimized": false,
+      "positivity_limited_cell_count_replayed": 0,
+      "maximum_reconstructed_wall_normal_velocity_fraction_of_sound": 0.0018947307500280957,
+      "current_solver_outlet_flux_by_component": {
+        "density_kg_m3_s": 0.02413010838254006,
+        "axial_momentum_kg_m2_s2": 6.2143999598528055,
+        "radial_momentum_kg_m2_s2": 0.0004595849133540006,
+        "total_energy_density_w_m3": 1347.0000205921067
+      },
+      "reconstructed_trace_outlet_flux_by_component": {
+        "density_kg_m3_s": 0.02413010838254006,
+        "axial_momentum_kg_m2_s2": 6.2143999598528055,
+        "radial_momentum_kg_m2_s2": 0.00045958491335400053,
+        "total_energy_density_w_m3": 1347.0000205921067
+      },
+      "cell_average_outlet_flux_by_component": {
+        "density_kg_m3_s": 0.02414721686511599,
+        "axial_momentum_kg_m2_s2": 6.219018505930583,
+        "radial_momentum_kg_m2_s2": 0.006705160653140821,
+        "total_energy_density_w_m3": 1348.1626617266325
+      },
+      "current_solver_wall_flux_by_component": {
+        "density_kg_m3_s": 0.0,
+        "axial_momentum_kg_m2_s2": -0.5716276045359313,
+        "radial_momentum_kg_m2_s2": 23.364669429028137,
+        "total_energy_density_w_m3": 0.0
+      },
+      "reconstructed_trace_wall_flux_by_component": {
+        "density_kg_m3_s": 0.0,
+        "axial_momentum_kg_m2_s2": -0.5716276045359313,
+        "radial_momentum_kg_m2_s2": 23.364669429028137,
+        "total_energy_density_w_m3": 0.0
+      },
+      "reconstructed_pressure_traction_wall_flux_by_component": {
+        "density_kg_m3_s": 0.0,
+        "axial_momentum_kg_m2_s2": -0.5716124884045459,
+        "radial_momentum_kg_m2_s2": 23.364139489959253,
+        "total_energy_density_w_m3": 0.0
+      },
+      "counterfactual_global_balances": {
+        "reconstructed_wall_trace_only": {
+          "density_kg_m3_s": {
+            "net_global_balance": 1.1048643660447471e-05,
+            "relative_global_balance": 0.0004578779127424887,
+            "change_from_current_global_balance": -1.6398557858843255e-18
+          },
+          "axial_momentum_kg_m2_s2": {
+            "net_global_balance": 0.002977634344387803,
+            "relative_global_balance": 0.000527689964593759,
+            "change_from_current_global_balance": -2.0860049798621105e-16
+          },
+          "radial_momentum_kg_m2_s2": {
+            "net_global_balance": 8.093247615548194e-05,
+            "relative_global_balance": 1.7319103240342073e-06,
+            "change_from_current_global_balance": 0.0
+          },
+          "total_energy_density_w_m3": {
+            "net_global_balance": 0.7644456341640762,
+            "relative_global_balance": 0.0005675171659077225,
+            "change_from_current_global_balance": -1.865174681370263e-14
+          }
+        },
+        "cell_average_outlet_only": {
+          "density_kg_m3_s": {
+            "net_global_balance": 2.8157126236376395e-05,
+            "relative_global_balance": 0.0011660609333845543,
+            "change_from_current_global_balance": 1.7108482575927284e-05
+          },
+          "axial_momentum_kg_m2_s2": {
+            "net_global_balance": 0.007596180422165255,
+            "relative_global_balance": 0.0013450778518429352,
+            "change_from_current_global_balance": 0.004618546077777244
+          },
+          "radial_momentum_kg_m2_s2": {
+            "net_global_balance": 0.0063265082159418284,
+            "relative_global_balance": 0.0001353656924163258,
+            "change_from_current_global_balance": 0.0062455757397863465
+          },
+          "total_energy_density_w_m3": {
+            "net_global_balance": 1.9270867686898328,
+            "relative_global_balance": 0.001429417104774104,
+            "change_from_current_global_balance": 1.162641134525738
+          }
+        },
+        "cell_average_outlet_and_reconstructed_wall": {
+          "density_kg_m3_s": {
+            "net_global_balance": 2.8157126236376395e-05,
+            "relative_global_balance": 0.0011660609333845543,
+            "change_from_current_global_balance": 1.7108482575927284e-05
+          },
+          "axial_momentum_kg_m2_s2": {
+            "net_global_balance": 0.007596180422165255,
+            "relative_global_balance": 0.0013450778518429352,
+            "change_from_current_global_balance": 0.004618546077777244
+          },
+          "radial_momentum_kg_m2_s2": {
+            "net_global_balance": 0.0063265082159418284,
+            "relative_global_balance": 0.0001353656924163258,
+            "change_from_current_global_balance": 0.0062455757397863465
+          },
+          "total_energy_density_w_m3": {
+            "net_global_balance": 1.9270867686898328,
+            "relative_global_balance": 0.001429417104774104,
+            "change_from_current_global_balance": 1.162641134525738
+          }
+        },
+        "pressure_traction_wall_only": {
+          "density_kg_m3_s": {
+            "net_global_balance": 1.1048643660447471e-05,
+            "relative_global_balance": 0.0004578779127424887,
+            "change_from_current_global_balance": -1.6398557858843255e-18
+          },
+          "axial_momentum_kg_m2_s2": {
+            "net_global_balance": 0.002992750475773187,
+            "relative_global_balance": 0.0005303673921649716,
+            "change_from_current_global_balance": 1.5116131385175657e-05
+          },
+          "radial_momentum_kg_m2_s2": {
+            "net_global_balance": -0.0004490065927278408,
+            "relative_global_balance": 9.608602248282587e-06,
+            "change_from_current_global_balance": -0.0005299390688833228
+          },
+          "total_energy_density_w_m3": {
+            "net_global_balance": 0.7644456341640762,
+            "relative_global_balance": 0.0005675171659077225,
+            "change_from_current_global_balance": -1.865174681370263e-14
+          }
+        }
+      },
+      "counterfactual_normalized_field_metrics": {
+        "reconstructed_wall_trace_only": {
+          "normalized_field_residual": 0.00031948791430639256,
+          "peak_cell": {
+            "component": "axial_momentum_kg_m2_s2",
+            "axial_cell_index": 29,
+            "radial_cell_index": 0
+          }
+        },
+        "cell_average_outlet_only": {
+          "normalized_field_residual": 0.00031948791430639256,
+          "peak_cell": {
+            "component": "axial_momentum_kg_m2_s2",
+            "axial_cell_index": 29,
+            "radial_cell_index": 0
+          }
+        },
+        "cell_average_outlet_and_reconstructed_wall": {
+          "normalized_field_residual": 0.00031948791430639256,
+          "peak_cell": {
+            "component": "axial_momentum_kg_m2_s2",
+            "axial_cell_index": 29,
+            "radial_cell_index": 0
+          }
+        },
+        "pressure_traction_wall_only": {
+          "normalized_field_residual": 0.00031948791430639256,
+          "peak_cell": {
+            "component": "axial_momentum_kg_m2_s2",
+            "axial_cell_index": 29,
+            "radial_cell_index": 0
+          }
+        }
+      },
+      "claim_ceiling": "diagnostic frozen-state boundary sensitivity; no re-solve or physical acceptance"
+    }
+  },
+  "maximum_relative_entropy_parameter_deviation": 0.00047149010180518746,
+  "mesh": {
+    "axial_cells": 32,
+    "radial_cells": 16
+  },
+  "cell_volume_relative_max_difference": 2.0497061498494094e-15,
+  "wall_frustum_relative_max_difference_from_nasa_geometry": 0.00014099071289491673,
+  "conservative_state_metrics": {
+    "density_kg_m3": {
+      "volume_weighted_rmse": 0.0003589661723979474,
+      "volume_weighted_relative_l2": 0.0021279971630743565,
+      "maximum_absolute_error": 0.0015673766643731213
+    },
+    "axial_momentum_kg_m2_s": {
+      "volume_weighted_rmse": 0.03385435401759129,
+      "volume_weighted_relative_l2": 0.0011202022953104827,
+      "maximum_absolute_error": 0.08831471857278217
+    },
+    "radial_momentum_kg_m2_s": {
+      "volume_weighted_rmse": 0.0018613050431103863,
+      "volume_weighted_relative_l2": 0.0030696684689153855,
+      "maximum_absolute_error": 0.0068540524207821064
+    },
+    "total_energy_density_j_m3": {
+      "volume_weighted_rmse": 11.953107333048074,
+      "volume_weighted_relative_l2": 0.0015937602008298274,
+      "maximum_absolute_error": 54.61564068601365
+    }
+  },
+  "derived_cell_state_metrics": {
+    "static_pressure_Pa": {
+      "volume_weighted_rmse": 4.972815950085249,
+      "volume_weighted_relative_l2": 0.0025804877202226244,
+      "maximum_absolute_error": 27.705846293089962
+    },
+    "mach": {
+      "volume_weighted_rmse": 0.0017211515862984518,
+      "volume_weighted_relative_l2": 0.001078145813594368,
+      "maximum_absolute_error": 0.006805833501225322
+    }
+  },
+  "maximum_swirl_momentum_fraction_removed": 1.9143982409554453e-11,
+  "source_output_match_verified": false,
+  "global_coupling_verified": false,
+  "production_claim_allowed": false,
+  "interpretation": "same-support component code-to-code comparison only; this does not validate plume physics, Signature, FPA, or a production claim"
+}

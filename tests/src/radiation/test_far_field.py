@@ -139,6 +139,26 @@ def test_far_field_from_rays_rejects_request_or_weight_mismatch() -> None:
 ####
 
 
+def test_far_field_integration_rejects_boolean_numeric_values() -> None:
+  with pytest.raises(ValueError, match='directions must be finite 3-vectors'):
+    FarFieldRayIntegration(
+      direction_frame_id='sensor',
+      source_to_observer_directions=((True, 0.0, 0.0),),
+      ray_direction_indices=(0,),
+      ray_projected_area_weights_m2=(1.0,),
+    )
+  ####
+  with pytest.raises(ValueError, match='projected-area weights must be finite and positive'):
+    FarFieldRayIntegration(
+      direction_frame_id='sensor',
+      source_to_observer_directions=((1.0, 0.0, 0.0),),
+      ray_direction_indices=(0,),
+      ray_projected_area_weights_m2=(True,),
+    )
+  ####
+####
+
+
 def test_far_field_from_rays_can_preserve_an_invalid_partial_direction() -> None:
   request = _request()
   valid = _ray_result()

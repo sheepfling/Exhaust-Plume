@@ -106,8 +106,8 @@ def _response(
 def _normalized_channel_maxima(
   response: MocEulerTwoSidedInterfaceResponse | None,
   request: MocReflectedDomainGlobalTwoSidedMovingInterfaceRequest | None,
-) -> tuple[float, float, float] | None:
-  """Return finite mass/momentum/energy maxima in declared units."""
+) -> tuple[float, ...] | None:
+  """Return finite mass/normal-tangential-momentum/energy maxima."""
 
   if response is None or request is None or not response.signed_residuals_available:
     return None
@@ -115,18 +115,25 @@ def _normalized_channel_maxima(
   channels = (
     response.signed_mass_flux_residuals_kg_m2_s,
     response.signed_normal_momentum_residuals_Pa,
+    response.signed_tangential_momentum_residuals_Pa,
     response.signed_energy_flux_residuals_W_m2,
   )
   tolerances = (
     request.mass_flux_tolerance_kg_m2_s,
     request.normal_momentum_tolerance_Pa,
+    request.tangential_momentum_tolerance_Pa,
     request.energy_flux_tolerance_W_m2,
   )
   if any(channel is None for channel in channels):
     return None
   ####
   assert all(channel is not None for channel in channels)
-  if not (len(channels[0]) == len(channels[1]) == len(channels[2])):
+  if not (
+    len(channels[0])
+    == len(channels[1])
+    == len(channels[2])
+    == len(channels[3])
+  ):
     return None
   ####
   if any(not isfinite(float(value)) or value <= 0.0 for value in tolerances):
@@ -147,8 +154,8 @@ def _normalized_channel_maxima(
 
 
 def _dimensioned_descent(
-  before: tuple[float, float, float] | None,
-  after: tuple[float, float, float] | None,
+  before: tuple[float, ...] | None,
+  after: tuple[float, ...] | None,
 ) -> bool:
   """Require active-channel descent while retaining closed channels.
 
@@ -211,11 +218,13 @@ def _normalized_residual_norm(
   channels = (
     response.signed_mass_flux_residuals_kg_m2_s,
     response.signed_normal_momentum_residuals_Pa,
+    response.signed_tangential_momentum_residuals_Pa,
     response.signed_energy_flux_residuals_W_m2,
   )
   tolerances = (
     request.mass_flux_tolerance_kg_m2_s,
     request.normal_momentum_tolerance_Pa,
+    request.tangential_momentum_tolerance_Pa,
     request.energy_flux_tolerance_W_m2,
   )
   if any(channel is None for channel in channels):
@@ -314,10 +323,10 @@ class MocReflectedDomainGlobalBoundaryStateDimensionedCorrectorResult:
     ):
       values = tuple(float(value) for value in getattr(self, name))
       if values and (
-        len(values) != 3
+        len(values) != 4
         or any(not isfinite(value) or value < 0.0 for value in values)
       ):
-        raise ValueError(f'{name} must contain three finite nonnegative values')
+        raise ValueError(f'{name} must contain four finite nonnegative values')
       ####
       object.__setattr__(self, name, values)
     ####

@@ -1,6 +1,8 @@
 # Exhaust-Plume product suite master plan v1
 
-Status: active long-running goal; refreshed 2026-12-16.
+See the [2026-12-25 integration record](product_suite_candidate_reconciliation_v1.md)
+for the consolidated branch and current verification limits. The queue below
+was last reviewed on 2026-12-16.
 
 ## Working queue
 
@@ -19,7 +21,7 @@ Each packet should record its candidate, scope, checks, outcome, and next gate.
 Candidate review and evidence intake can proceed in parallel with local contract
 checks. Keep research, quick-look and validated lanes separate. Physical-source
 admission and production claims remain open until independent review accepts the
-required evidence. The latest full offline diagnostic recorded 1,759 passes,
+required evidence. The pre-integration offline diagnostic recorded 1,759 passes,
 336 failures, 10 errors and one skip, so the local suite is still open. External product
 acceptance and release readiness are also open. Refresh these figures after the
 next full run.

@@ -290,10 +290,18 @@ class ShockTrainTerminationPolicy:
     ):
       object.__setattr__(self, name, _finite_positive(name, getattr(self, name)))
     ####
-    if isinstance(self.persistence_cells, bool) or self.persistence_cells < 1:
+    if (
+        isinstance(self.persistence_cells, bool)
+        or not isinstance(self.persistence_cells, int)
+        or self.persistence_cells < 1
+    ):
       raise ValueError('persistence_cells must be a positive integer')
     ####
-    if isinstance(self.max_cells, bool) or self.max_cells < 1:
+    if (
+        isinstance(self.max_cells, bool)
+        or not isinstance(self.max_cells, int)
+        or self.max_cells < 1
+    ):
       raise ValueError('max_cells must be a positive integer')
     ####
     if self.max_axial_distance_m is not None:
@@ -323,7 +331,11 @@ class ShockCellMetrics:
   geometry_fidelity: GeometryFidelity
 
   def __post_init__(self) -> None:
-    if isinstance(self.cell_index, bool) or self.cell_index < 1:
+    if (
+        isinstance(self.cell_index, bool)
+        or not isinstance(self.cell_index, int)
+        or self.cell_index < 1
+    ):
       raise ValueError('cell_index must be a positive integer')
     ####
     for name in (

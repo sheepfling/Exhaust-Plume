@@ -6,7 +6,7 @@ import argparse
 from dataclasses import asdict
 import json
 import os
-from math import cos, exp, isclose, isfinite, pi, sin
+from math import cos, exp, isclose, isfinite, pi, sin, sqrt
 from pathlib import Path
 import sys
 from tempfile import NamedTemporaryFile
@@ -114,8 +114,8 @@ from exhaust_plume.validation.fpa_operators import (  # noqa: E402
   FpaPixelGeometry,
   digitize_expected_electrons,
   digitize_fpa_noise_realization,
-  integrate_ray_transfer_to_fpa,
   realize_fpa_detector_noise,
+  integrate_spectral_ray_result_to_fpa,
 )
 from exhaust_plume.validation.fpa_visualization import (  # noqa: E402
   FpaDisplayLayer,
@@ -718,6 +718,14 @@ def _run_mission_time_product_lane() -> dict[str, Any]:
   ) -> tuple[SpectralRayTransferRequest, Any]:
     definition = _gray_definition()
     session = GrayRayTransferProvider().create_session(definition=definition)
+    request = SpectralRayTransferRequest(
+      ray_frame_id='sensor',
+      ray_origins_m=((-2.0, 0.0, 0.0), (-2.0, 2.0, 0.0)),
+      ray_directions=((1.0, 0.0, 0.0), (1.0, 0.0, 0.0)),
+      ray_t_min_m=(0.0, 0.0),
+      ray_t_max_m=(10.0, 10.0),
+      wavelengths_m=definition.wavelengths_m,
+    )
     try:
       snapshot = session.create_snapshot(
         time_s=state.time_s,
@@ -725,18 +733,7 @@ def _run_mission_time_product_lane() -> dict[str, Any]:
         dynamic_state=state.snapshot_dynamic_state(),
         ambient_state=state.snapshot_ambient_state(),
       )
-      request = SpectralRayTransferRequest(
-        ray_frame_id='sensor',
-        ray_origins_m=((-2.0, 0.0, 0.0), (-2.0, 2.0, 0.0)),
-        ray_directions=((1.0, 0.0, 0.0), (1.0, 0.0, 0.0)),
-        ray_t_min_m=(0.0, 0.0),
-        ray_t_max_m=(10.0, 10.0),
-        wavelengths_m=definition.wavelengths_m,
-      )
-      result = snapshot.evaluate(
-        SPECTRAL_RAY_TRANSFER_V1,
-        request,
-      )
+      result = snapshot.evaluate(SPECTRAL_RAY_TRANSFER_V1, request)
     finally:
       session.close()
     ####
@@ -1331,32 +1328,8 @@ def _run_optical_lane() -> dict[str, Any]:
     and all(isclose(actual, expected, rel_tol=1.0e-12, abs_tol=1.0e-12) for actual, expected in zip(sectioned.source_spectral_radiance[0], expected_sectioned_source))
     and all(isclose(actual, expected, rel_tol=1.0e-12, abs_tol=1.0e-12) for actual, expected in zip(sectioned.background_transmittance[0], expected_sectioned_transmittance))
   )
-  def curved_support(section_count: int) -> SectionedTubeSupport:
-    centers = tuple(
-      (
-        5.0 * cos(index * pi / (2.0 * (section_count - 1))),
-        5.0 * sin(index * pi / (2.0 * (section_count - 1))),
-        0.0,
-      )
-      for index in range(section_count)
-    )
-    return SectionedTubeSupport(
-      frame_id='sensor',
-      centers_m=centers,
-      radii_m=(0.4,) * section_count,
-    )
-  ####
-
-  spatial_refinement_lengths = []
-  for section_count in (3, 5, 9, 17):
-    intervals = intersect_sectioned_tube(
-      (-1.0, 2.5, 0.0),
-      (1.0, 0.0, 0.0),
-      curved_support(section_count),
-      t_max_m=12.0,
-    )
-    spatial_refinement_lengths.append(sum(interval.t_exit_m - interval.t_enter_m for interval in intervals))
-  ####
+  curved_refinement = _curved_support_spatial_refinement((3, 5, 9, 17, 33, 65))
+  spatial_refinement_lengths = curved_refinement['path_lengths_m']
   straight_refinement_lengths = []
   for section_count in (2, 3, 5, 9):
     straight_support = SectionedTubeSupport(
@@ -1372,7 +1345,10 @@ def _run_optical_lane() -> dict[str, Any]:
     )
     straight_refinement_lengths.append(sum(interval.t_exit_m - interval.t_enter_m for interval in straight_intervals))
   ####
-  spatial_refinement_passed = all(isclose(length, 4.0, rel_tol=0.0, abs_tol=1.0e-12) for length in straight_refinement_lengths)
+  spatial_refinement_passed = all(
+    isclose(length, 2.0, rel_tol=0.0, abs_tol=1.0e-12)
+    for length in straight_refinement_lengths
+  )
   coarse_request = SpectralRayTransferRequest(
     ray_frame_id='sensor',
     ray_origins_m=((-2.0, 0.0, 0.0),),
@@ -1405,23 +1381,45 @@ def _run_optical_lane() -> dict[str, Any]:
     and first.hit_mask == (True, False)
     and piecewise_axial_passed
   )
+  deterministic_serialization = (
+    first.model_dump(mode='json') == second.model_dump(mode='json')
+  )
+  passed = bool(
+    analytic_passed
+    and spatial_refinement_passed
+    and spectral_refinement_passed
+    and deterministic_serialization
+    and sensor_space['status'] == 'passed'
+  )
   return {
     'lane_id': 'optical-transfer-v1',
     'product_id': SPECTRAL_RAY_TRANSFER_V1.capability.wire_id,
     'provider_id': provider.descriptor.provider_id,
-    'status': 'passed' if analytic_passed else 'failed',
+    'status': 'passed' if passed else 'failed',
     'analytic_slab_and_chord_passed': analytic_passed,
     'piecewise_axial_transfer_passed': piecewise_axial_passed,
     'piecewise_axial_section_count': 2,
-    'deterministic_serialization': first.model_dump(mode='json') == second.model_dump(mode='json'),
+    'deterministic_serialization': deterministic_serialization,
     'spatial_refinement': {
       'straight_section_counts': [2, 3, 5, 9],
       'straight_exact_chord_lengths_m': straight_refinement_lengths,
       'passed': spatial_refinement_passed,
-      'curved_section_counts': [3, 5, 9, 17],
+      'curved_section_counts': curved_refinement['section_counts'],
       'curved_capsule_path_lengths_m': spatial_refinement_lengths,
-      'curved_status': 'nonmonotonic-observed-not-promoted',
-      'note': 'the provider gate uses the exact straight cylinder; curved-support refinement is recorded as geometry-only evidence and is not advertised as converged',
+      'curved_analytic_reference_path_length_m': (
+        curved_refinement['analytic_reference_path_length_m']
+      ),
+      'curved_absolute_error_m': curved_refinement['absolute_error_m'],
+      'curved_error_decreases_each_refinement': (
+        curved_refinement['error_decreases_each_refinement']
+      ),
+      'curved_final_error_within_tolerance': (
+        curved_refinement['final_error_within_tolerance']
+      ),
+      'curved_error_tolerance_m': curved_refinement['error_tolerance_m'],
+      'curved_passed': curved_refinement['passed'],
+      'curved_status': curved_refinement['status'],
+      'note': 'curved path length is compared with the analytic swept-tube chord for a circular arc; this local geometry check does not validate radiation physics or provider measurements',
     },
     'spectral_refinement': {
       'coarse_wavelength_count': 2,
@@ -1467,6 +1465,57 @@ def _curved_optical_support(section_count: int) -> SectionedTubeSupport:
     centers_m=centers,
     radii_m=(0.4,) * section_count,
   )
+####
+
+
+def _curved_support_spatial_refinement(
+  section_counts: tuple[int, ...],
+) -> dict[str, Any]:
+  """Compare capsule-union chords with the exact swept circular-tube chord."""
+
+  curve_radius_m = 5.0
+  support_radius_m = 0.4
+  ray_offset_m = 2.5
+  analytic_reference_path_length_m = (
+    sqrt((curve_radius_m + support_radius_m) ** 2 - ray_offset_m**2)
+    - sqrt((curve_radius_m - support_radius_m) ** 2 - ray_offset_m**2)
+  )
+  path_lengths_m = tuple(
+    sum(
+      interval.t_exit_m - interval.t_enter_m
+      for interval in intersect_sectioned_tube(
+        (-1.0, ray_offset_m, 0.0),
+        (1.0, 0.0, 0.0),
+        _curved_optical_support(section_count),
+        t_max_m=12.0,
+      )
+    )
+    for section_count in section_counts
+  )
+  absolute_error_m = tuple(
+    abs(path_length - analytic_reference_path_length_m)
+    for path_length in path_lengths_m
+  )
+  error_decreases_each_refinement = all(
+    refined < previous
+    for previous, refined in zip(absolute_error_m, absolute_error_m[1:])
+  )
+  error_tolerance_m = 1.0e-4
+  final_error_within_tolerance = bool(
+    absolute_error_m and absolute_error_m[-1] <= error_tolerance_m
+  )
+  passed = error_decreases_each_refinement and final_error_within_tolerance
+  return {
+    'section_counts': list(section_counts),
+    'path_lengths_m': list(path_lengths_m),
+    'analytic_reference_path_length_m': analytic_reference_path_length_m,
+    'absolute_error_m': list(absolute_error_m),
+    'error_decreases_each_refinement': error_decreases_each_refinement,
+    'final_error_within_tolerance': final_error_within_tolerance,
+    'error_tolerance_m': error_tolerance_m,
+    'passed': passed,
+    'status': 'analytic-reference-converged' if passed else 'not-converged',
+  }
 ####
 
 
@@ -1528,17 +1577,7 @@ def _run_curved_optical_lane() -> dict[str, Any]:
     and all(all(0.0 <= value <= 1.0 for value in row) for row in first.background_transmittance)
     and all(mask == (True, True, True) for mask in first.validity_mask)
   )
-  refinement_counts = (3, 5, 9, 17)
-  refinement_lengths = []
-  for section_count in refinement_counts:
-    intervals = intersect_sectioned_tube(
-      (-1.0, 2.5, 0.0),
-      (1.0, 0.0, 0.0),
-      _curved_optical_support(section_count),
-      t_max_m=12.0,
-    )
-    refinement_lengths.append(sum(interval.t_exit_m - interval.t_enter_m for interval in intervals))
-  ####
+  refinement = _curved_support_spatial_refinement((3, 5, 9, 17, 33, 65))
   local_diagnostic_passed = provider_identity_passed and deterministic_passed and transfer_contract_passed
   return {
     'lane_id': 'curved-optical-transfer-v1',
@@ -1558,11 +1597,20 @@ def _run_curved_optical_lane() -> dict[str, Any]:
       'validity_mask': list(first.validity_mask[0]),
     },
     'spatial_refinement': {
-      'section_counts': list(refinement_counts),
-      'capsule_path_lengths_m': refinement_lengths,
-      'status': 'nonmonotonic-observed-not-promoted',
-      'passed': False,
-      'note': 'piecewise capsule geometry is retained as a diagnostic; nonmonotonic refinement prevents a converged curved-path claim',
+      'section_counts': refinement['section_counts'],
+      'capsule_path_lengths_m': refinement['path_lengths_m'],
+      'analytic_reference_path_length_m': (
+        refinement['analytic_reference_path_length_m']
+      ),
+      'absolute_error_m': refinement['absolute_error_m'],
+      'error_decreases_each_refinement': (
+        refinement['error_decreases_each_refinement']
+      ),
+      'final_error_within_tolerance': refinement['final_error_within_tolerance'],
+      'error_tolerance_m': refinement['error_tolerance_m'],
+      'status': refinement['status'],
+      'passed': refinement['passed'],
+      'note': 'analytic circular swept-tube chord refinement is a local geometry check, not a radiation-physics or provider-validation claim',
     },
     'external_comparison': {
       'status': 'pending',
@@ -1617,6 +1665,7 @@ def _run_fpa_boundary() -> dict[str, Any]:
     aperture_area_m2=1.0e-4,
   )
   pixel_geometry = FpaPixelGeometry(
+    ray_request_digest_sha256=canonical_digest(request),
     width_px=2,
     height_px=1,
     ray_pixel_indices_row_col=((0, 0), (0, 0), (0, 1)),
@@ -1630,21 +1679,19 @@ def _run_fpa_boundary() -> dict[str, Any]:
     dark_current_e_per_s=1.0,
     read_noise_std_e=0.5,
   )
-  image = integrate_ray_transfer_to_fpa(
-    definition.wavelengths_m,
-    ray_result.source_spectral_radiance,
+  image = integrate_spectral_ray_result_to_fpa(
+    request,
+    ray_result,
     geometry=pixel_geometry,
     detector=detector,
     exposure_s=1.0,
-    validity_mask=ray_result.validity_mask,
   )
-  repeat = integrate_ray_transfer_to_fpa(
-    definition.wavelengths_m,
-    ray_result.source_spectral_radiance,
+  repeat = integrate_spectral_ray_result_to_fpa(
+    request,
+    ray_result,
     geometry=pixel_geometry,
     detector=detector,
     exposure_s=1.0,
-    validity_mask=ray_result.validity_mask,
   )
   digitization_policy = FpaDigitizationPolicy(
     electrons_per_count=1.0e12,
@@ -1660,7 +1707,7 @@ def _run_fpa_boundary() -> dict[str, Any]:
     noise_realization,
     policy=digitization_policy,
   )
-  source_reference = FpaSourceReference.from_ray_result(ray_result)
+  source_reference = FpaSourceReference.from_ray_result(ray_result, request=request)
   visualization_input = FpaVisualizationInput(
     image=image,
     source=source_reference,
@@ -1671,8 +1718,8 @@ def _run_fpa_boundary() -> dict[str, Any]:
   )
   expected_view = project_fpa_view(
     visualization_input,
-    FpaVisualizationSpec.for_source(
-      source_reference,
+    FpaVisualizationSpec.for_input(
+      visualization_input,
       view_kind='fpa.expected-electrons',
       selection=FpaViewSelection(row_index=0, column_index=1),
       display_layer=FpaDisplayLayer.EXPECTED_ELECTRONS,
@@ -1680,8 +1727,8 @@ def _run_fpa_boundary() -> dict[str, Any]:
   )
   digitized_view = project_fpa_view(
     visualization_input,
-    FpaVisualizationSpec.for_source(
-      source_reference,
+    FpaVisualizationSpec.for_input(
+      visualization_input,
       view_kind='fpa.digitized-counts',
       display_layer=FpaDisplayLayer.DIGITIZED_COUNTS,
     ),

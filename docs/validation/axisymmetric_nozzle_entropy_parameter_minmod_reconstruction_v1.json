@@ -1,0 +1,231 @@
+{
+  "cases": {
+    "16x8": {
+      "acceptance_thresholds_changed": false,
+      "all_strip_face_budget_replay_max_relative_error": {
+        "log_entropy_parameter_minmod": 2.618364820561019e-16,
+        "piecewise_constant": 2.563925203108997e-16
+      },
+      "both_global_coupling_and_production_flags_false": true,
+      "both_local_solve_statuses_converged": true,
+      "both_source_admission_decisions_false": true,
+      "exact_sonic_throat_flux_identical": true,
+      "first_strip_radial_entropy_span_percent": {
+        "log_entropy_parameter_minmod": 0.2118266898031058,
+        "piecewise_constant": 0.25754898740986937
+      },
+      "maximum_entropy_deviation_percent": {
+        "log_entropy_parameter_minmod": 0.23156544853572694,
+        "piecewise_constant": 0.985842898259192
+      },
+      "mesh": {
+        "axial_cells": 8,
+        "radial_cells": 16
+      },
+      "paired_source_geometry_gas_mesh_cfl_and_thresholds_identical": true,
+      "reports": {
+        "baseline": {
+          "file": "axisymmetric_nozzle_entropy_parameter_minmod_16x8_piecewise_constant_v1.json",
+          "metrics": {
+            "characteristic_source_admitted": false,
+            "entropy_parameter_radial_span_percent_by_axial_strip": [
+              0.25754898740986937,
+              0.1760176742459622,
+              0.09876379776998521,
+              0.03484307907765563,
+              0.01142375270328796,
+              0.037804850621428826,
+              0.04942002342516404,
+              0.0521952292414773
+            ],
+            "face_budget_max_relative_replay_error": 2.563925203108997e-16,
+            "global_balance_relative_residual": 9.999167967381895e-07,
+            "global_coupling_verified": false,
+            "integrated_throat_flux_by_component": [
+              0.4232201360633456,
+              398.3150839962137,
+              0.0,
+              382685.5172581627
+            ],
+            "integrated_wall_numerical_flux_by_component": [
+              0.0,
+              -19.64695286811396,
+              392.9390573622793,
+              0.0
+            ],
+            "iteration_count": 15914,
+            "maximum_relative_entropy_parameter_deviation": 0.00985842898259192,
+            "normalized_field_residual": 3.5221647254033273e-08,
+            "positivity_limited_cell_count": 0,
+            "production_claim_allowed": false,
+            "source_report_sha256": "4b371f1e9ede8e4ae0174ca3c736dfce542608199e0af3687575bc2fd06d21a6",
+            "status": "converged-local-nozzle-euler"
+          },
+          "sha256": "4b371f1e9ede8e4ae0174ca3c736dfce542608199e0af3687575bc2fd06d21a6"
+        },
+        "reconstruction": {
+          "file": "axisymmetric_nozzle_entropy_parameter_minmod_16x8_reconstructed_v1.json",
+          "metrics": {
+            "characteristic_source_admitted": false,
+            "entropy_parameter_radial_span_percent_by_axial_strip": [
+              0.2118266898031058,
+              0.16249565467491392,
+              0.11212756301785767,
+              0.08124106640172948,
+              0.0714962915021866,
+              0.06332685305104856,
+              0.056705060773940795,
+              0.05184346705920594
+            ],
+            "face_budget_max_relative_replay_error": 2.618364820561019e-16,
+            "global_balance_relative_residual": 9.98391671518915e-07,
+            "global_coupling_verified": false,
+            "integrated_throat_flux_by_component": [
+              0.4232201360633456,
+              398.3150839962137,
+              0.0,
+              382685.5172581627
+            ],
+            "integrated_wall_numerical_flux_by_component": [
+              0.0,
+              -21.55813933467141,
+              431.1627866934287,
+              0.0
+            ],
+            "iteration_count": 11904,
+            "maximum_relative_entropy_parameter_deviation": 0.0023156544853572695,
+            "normalized_field_residual": 1.3040265462621055e-07,
+            "positivity_limited_cell_count": 0,
+            "production_claim_allowed": false,
+            "source_report_sha256": "73da7885daac77269456f657d510a08f58841bd9794a518104097e852300281e",
+            "status": "converged-local-nozzle-euler"
+          },
+          "sha256": "73da7885daac77269456f657d510a08f58841bd9794a518104097e852300281e"
+        }
+      },
+      "wall_law_unchanged": true
+    },
+    "8x4": {
+      "acceptance_thresholds_changed": false,
+      "all_strip_face_budget_replay_max_relative_error": {
+        "log_entropy_parameter_minmod": 1.0767598457537208e-16,
+        "piecewise_constant": 1.4815777243227987e-16
+      },
+      "both_global_coupling_and_production_flags_false": true,
+      "both_local_solve_statuses_converged": true,
+      "both_source_admission_decisions_false": true,
+      "exact_sonic_throat_flux_identical": true,
+      "first_strip_radial_entropy_span_percent": {
+        "log_entropy_parameter_minmod": 0.19412443455363235,
+        "piecewise_constant": 0.19128132121215463
+      },
+      "maximum_entropy_deviation_percent": {
+        "log_entropy_parameter_minmod": 0.31818551798219613,
+        "piecewise_constant": 1.254840671992085
+      },
+      "mesh": {
+        "axial_cells": 4,
+        "radial_cells": 8
+      },
+      "paired_source_geometry_gas_mesh_cfl_and_thresholds_identical": true,
+      "reports": {
+        "baseline": {
+          "file": "axisymmetric_nozzle_entropy_parameter_minmod_8x4_piecewise_constant_v1.json",
+          "metrics": {
+            "characteristic_source_admitted": false,
+            "entropy_parameter_radial_span_percent_by_axial_strip": [
+              0.19128132121215463,
+              0.07906392791565632,
+              0.015406076340727368,
+              0.013800271659980087
+            ],
+            "face_budget_max_relative_replay_error": 1.4815777243227987e-16,
+            "global_balance_relative_residual": 9.99770962247033e-07,
+            "global_coupling_verified": false,
+            "integrated_throat_flux_by_component": [
+              0.42322013606334563,
+              398.3150839962137,
+              0.0,
+              382685.5172581627
+            ],
+            "integrated_wall_numerical_flux_by_component": [
+              0.0,
+              -18.90459055206351,
+              378.09181104127083,
+              0.0
+            ],
+            "iteration_count": 8830,
+            "maximum_relative_entropy_parameter_deviation": 0.01254840671992085,
+            "normalized_field_residual": 5.775760531584383e-08,
+            "positivity_limited_cell_count": 0,
+            "production_claim_allowed": false,
+            "source_report_sha256": "e4a6ed012672df9632f98e9b748cd2f67b9065bfd2800dabdacecf39a460c17a",
+            "status": "converged-local-nozzle-euler"
+          },
+          "sha256": "e4a6ed012672df9632f98e9b748cd2f67b9065bfd2800dabdacecf39a460c17a"
+        },
+        "reconstruction": {
+          "file": "axisymmetric_nozzle_entropy_parameter_minmod_8x4_reconstructed_v1.json",
+          "metrics": {
+            "characteristic_source_admitted": false,
+            "entropy_parameter_radial_span_percent_by_axial_strip": [
+              0.19412443455363235,
+              0.075077224991495,
+              0.03069847280877887,
+              0.026076348382900627
+            ],
+            "face_budget_max_relative_replay_error": 1.0767598457537208e-16,
+            "global_balance_relative_residual": 9.997923365630964e-07,
+            "global_coupling_verified": false,
+            "integrated_throat_flux_by_component": [
+              0.42322013606334563,
+              398.3150839962137,
+              0.0,
+              382685.5172581627
+            ],
+            "integrated_wall_numerical_flux_by_component": [
+              0.0,
+              -21.280391307394723,
+              425.6078261478947,
+              0.0
+            ],
+            "iteration_count": 7531,
+            "maximum_relative_entropy_parameter_deviation": 0.003181855179821961,
+            "normalized_field_residual": 9.534731285070438e-08,
+            "positivity_limited_cell_count": 0,
+            "production_claim_allowed": false,
+            "source_report_sha256": "51c62cc1b83cc8744819bb2c1485fed29fa3d04e2f32f40da931d255ee69518b",
+            "status": "converged-local-nozzle-euler"
+          },
+          "sha256": "51c62cc1b83cc8744819bb2c1485fed29fa3d04e2f32f40da931d255ee69518b"
+        }
+      },
+      "wall_law_unchanged": true
+    }
+  },
+  "code_sha256": {
+    "diagnostic": "b2a63dfc08d1db73aeaf4853cfc9a20af3f543299dc3fb908f1284dd49f42dc6",
+    "solver": "a3a3980b7efeb4bf2ead980c6bf5cc2d5f04d7cf9854e0ef6d33e8d4e80515cc"
+  },
+  "experiment": {
+    "claim_ceiling": "local nozzle numerical-method sensitivity only; no physical source admission or product eligibility",
+    "face_and_source_quadrature": "two-point Gauss quadrature on internal axial faces, internal radial faces, supersonic outlet, and axisymmetric radial pressure source",
+    "formal_entropy_stability_claim": false,
+    "numerical_flux": "Rusanov with unchanged dissipation scale 1.0",
+    "positivity_limiter": "one common slope factor per cell; reconstructed conservative states must remain physical at all four cell vertices; cell-average pseudo-time updates retain existing positivity backtracking",
+    "positivity_limiter_activation_probe": {
+      "evidence_class": "synthetic numerical limiter diagnostic, not physical validation",
+      "input": "valid 8x4 cell states with a tenfold-per-annulus radial density decrease and pressure scaled to preserve each base-cell entropy parameter",
+      "limited_cells": 8,
+      "physical_cell_states_before_reconstruction": true,
+      "production_claim_allowed": false,
+      "residual_evaluation_completed": true,
+      "total_cells": 32
+    },
+    "reconstruction": "nonuniform-centroid MUSCL minmod in density, velocity_x, velocity_r, and log(K/K_reference), where K=p/rho^gamma",
+    "throat_boundary": "exact sonic physical flux unchanged",
+    "wall_treatment": "existing reflected-ghost Rusanov slip-wall law unchanged"
+  },
+  "interpretation": "The reconstructed mode changes the converged thermodynamic profile and lowers the domain-wide entropy-parameter deviation on both tested meshes. The first-strip radial span shifts in opposite directions on the two meshes. This is numerical sensitivity, not evidence that the lower deviation is physically correct. No nozzle source is admitted; global coupling and production claims remain false. Independent nozzle observations and finer joint refinement remain open.",
+  "schema_id": "exhaust-plume.axisymmetric-nozzle-entropy-parameter-reconstruction@1"
+}

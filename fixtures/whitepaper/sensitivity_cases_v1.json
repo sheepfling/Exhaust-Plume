@@ -1,0 +1,44 @@
+{
+  "schema": "exhaust-plume.whitepaper.sensitivity-cases@1",
+  "case_id": "whitepaper-synthetic-sensitivity-v1",
+  "curved_ode": {
+    "max_step_m": [0.2, 0.1, 0.05, 0.025, 0.0125],
+    "reference": {
+      "max_step_m": 0.003125,
+      "relative_tolerance": 1e-11,
+      "absolute_tolerance": 1e-13
+    },
+    "claim_ceiling": "Same synthetic constant-ambient and constant-entrainment case compared with a tighter numerical reference; absolute differences are not a rigorous error bound or observed convergence order."
+  },
+  "curved_parameter_sensitivity": {
+    "entrainment_multiplier": [0.5, 1.0, 2.0],
+    "mixture_input_multiplier": [0.9, 1.0, 1.1],
+    "mixture_inputs": [
+      "source.temperature_K",
+      "source.specific_heat_JpkgK",
+      "source.gas_constant_JpkgK",
+      "ambient.temperature_K",
+      "ambient.specific_heat_JpkgK",
+      "ambient.gas_constant_JpkgK"
+    ],
+    "range_rationale": "One-factor-at-a-time design-screening brackets around the synthetic fixture: entrainment is halved and doubled to expose closure leverage; thermodynamic inputs use symmetric plus/minus ten-percent perturbations. These are declared sensitivity ranges, not literature-based material bounds, probability distributions, or uncertainty intervals.",
+    "claim_ceiling": "Synthetic curved-integral OAT sensitivity at fixed requested stations and numerical controls; responses describe this fixture and its closures only, with no probabilistic, calibration, or physical-accuracy interpretation."
+  },
+  "gray_transfer": {
+    "emissivity": [0.4, 0.8, 1.0],
+    "absorption_scale": [0.5, 0.75, 1.0, 1.25, 1.5],
+    "baseline_emissivity": 0.8,
+    "baseline_absorption_scale": 1.0,
+    "claim_ceiling": "Sensitivity to explicit caller-supplied gray source and absorption inputs through the repository ray provider; perturbations are not probability distributions, material-property uncertainty bounds, or physical validation."
+  },
+  "signature_sampling": {
+    "transverse_sample_count": [5, 9, 17, 33, 65],
+    "reference_count": 65,
+    "claim_ceiling": "Projected-area midpoint ray-grid sensitivity for the synthetic curved-integral envelope and explicit gray profile; differences are relative to the finest tested grid, not proof of convergence or radiometric accuracy."
+  },
+  "spectral_quadrature": {
+    "wavelength_node_count": [3, 5, 9, 17, 33, 65, 129],
+    "reference_method": "adaptive scipy.integrate.quad over each base-wavelength interval using exact Planck source, piecewise-linear absorption and detector electron response, and fixed provider-computed ray chords",
+    "claim_ceiling": "Synthetic deterministic expected-electron quadrature sensitivity for a declared gray ray/FPA operator case; the adaptive integral is a numerical reference for the explicit interpolants, not measured detector validation or uncertainty quantification."
+  }
+}

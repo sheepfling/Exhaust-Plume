@@ -431,6 +431,48 @@ def test_profile_and_sampling_reject_invalid_optical_inputs() -> None:
 ####
 
 
+def test_signature_numeric_contract_rejects_boolean_and_fractional_values() -> None:
+    with pytest.raises(ValueError, match=r"wavelengths_m\[0\] must be numeric"):
+        GrayRadiationProfile(
+            wavelengths_m=(True, 2.0e-6),
+            source_function_w_sr_m=(1.0, 1.0),
+            absorption_coefficient_per_m=(1.0, 1.0),
+        )
+    ####
+    with pytest.raises(ValueError, match=r"source_function_w_sr_m\[0\] must be numeric"):
+        GrayRadiationProfile(
+            wavelengths_m=(1.0e-6, 2.0e-6),
+            source_function_w_sr_m=(True, 1.0),
+            absorption_coefficient_per_m=(1.0, 1.0),
+        )
+    ####
+    with pytest.raises(ValueError, match=r"absorption_coefficient_per_m_by_section\[0\]\[0\] must be numeric"):
+        SectionedGrayRadiationProfile.from_blackbody(
+            wavelengths_m=(1.0e-6, 2.0e-6),
+            temperatures_K=(900.0,),
+            absorption_coefficient_per_m_by_section=((True, 0.5),),
+        )
+    ####
+    with pytest.raises(ValueError, match="emissivity must be numeric"):
+        SectionedGrayRadiationProfile.from_blackbody(
+            wavelengths_m=(1.0e-6, 2.0e-6),
+            temperatures_K=(900.0,),
+            absorption_coefficient_per_m_by_section=((0.2, 0.5),),
+            emissivity=True,
+        )
+    ####
+    with pytest.raises(ValueError, match="transverse_sample_count must be an integer"):
+        ModelSignatureSampling(transverse_sample_count=3.5)
+    ####
+    with pytest.raises(ValueError, match="plane_margin_fraction must be numeric"):
+        ModelSignatureSampling(plane_margin_fraction=True)
+    ####
+    with pytest.raises(ValueError, match=r"source_to_observer_directions\[0\]\[0\] must be numeric"):
+        ModelSignatureSampling(source_to_observer_directions=((True, 0.0, 0.0),))
+    ####
+####
+
+
 def test_sectioned_gray_profile_builds_planck_sources_and_requires_matching_sections() -> None:
     profile = SectionedGrayRadiationProfile.from_blackbody(
         wavelengths_m=(1.0e-6, 2.0e-6, 3.0e-6),

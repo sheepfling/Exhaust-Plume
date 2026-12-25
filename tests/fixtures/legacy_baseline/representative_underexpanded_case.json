@@ -3,6 +3,7 @@
   "input_schema": "legacy-calculatePlumeZones-v0",
   "model_level": "inviscid-planar-constant-gamma-study-model",
   "classification": "legacy_anchor",
+  "source_revision": "d1380f6ef352ab64b6b14b2db629e6392d035290",
   "inputs": {
     "nozzle_mach": 4.13,
     "nozzle_total_temperature_K": 2000.0,
@@ -37,5 +38,5 @@
       "points"
     ]
   },
-  "trust_basis": "reproducible legacy output from the current testable branch; not physical validation"
+  "trust_basis": "Historical migration anchor reproduced from source commit d1380f6ef352ab64b6b14b2db629e6392d035290 (package 0.1.0.a0); not a current-branch output or physical validation"
 }

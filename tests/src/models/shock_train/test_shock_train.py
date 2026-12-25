@@ -72,6 +72,35 @@ def _calibration(
 ####
 
 
+@pytest.mark.parametrize(
+  ('field', 'value'),
+  (
+    ('persistence_cells', 1.5),
+    ('persistence_cells', True),
+    ('max_cells', 1.5),
+    ('max_cells', False),
+  ),
+)
+def test_termination_policy_requires_integer_cell_counts(field, value) -> None:
+  with pytest.raises(ValueError, match=f'{field} must be a positive integer'):
+    ShockTrainTerminationPolicy(**{field: value})
+  ####
+####
+
+
+@pytest.mark.parametrize('cell_index', (1.5, True))
+def test_shock_cell_metric_requires_integer_cell_index(cell_index) -> None:
+  result = solve_shock_train(
+    _first_cell(),
+    _calibration(),
+    ShockTrainTerminationPolicy(),
+  )
+  with pytest.raises(ValueError, match='cell_index must be a positive integer'):
+    replace(result.cells[0].metrics, cell_index=cell_index)
+  ####
+####
+
+
 def test_physical_termination_is_not_a_cell_limit() -> None:
   result = solve_shock_train(
     _first_cell(),

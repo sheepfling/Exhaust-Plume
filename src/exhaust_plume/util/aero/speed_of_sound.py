@@ -1,5 +1,7 @@
 # -*- coding: utf-8 -*-
 """
+Ideal-gas speed of sound from pressure, density, and the heat-capacity ratio.
+
 References:
   - Speed of Sounds: https://en.wikipedia.org/wiki/Speed_of_sound
   -- Archive: https://web.archive.org/web/20230117125145/https://en.wikipedia.org/wiki/Speed_of_sound

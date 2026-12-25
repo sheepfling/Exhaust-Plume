@@ -22,10 +22,13 @@ def test_overexpanded_precursor_centerline_uses_radial_drop_relation() -> None:
       num_plumes=1,
   )
   assert zones[1].type is ZoneType.ObliqueShock
+  first_shock = zones[1].asObliqueShockState()
+  second_shock = zones[2].asObliqueShockState()
+  assert_allclose(second_shock.oblique_angle_deg, first_shock.oblique_angle_deg)
   point_b = zones[0].coordinates.bottom_left_corner
   point_c = zones[0].coordinates.bottom_right_corner
   radius = zones[0].coordinates.height
-  beta_rad = zones[1].asObliqueShockState().shock_angle_rad
+  beta_rad = first_shock.shock_angle_rad
   assert_allclose(point_c[1], point_b[1])
   assert_allclose(point_c[0] - point_b[0], radius / tan(beta_rad), rtol=1.0e-10)
   assert all(isfinite(zone.coordinates.corners_ru).all() for zone in zones)

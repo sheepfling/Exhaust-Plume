@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from math import nan, sqrt
 from statistics import mean, pvariance
+from dataclasses import replace
 
 import pytest
 
@@ -13,6 +14,7 @@ from exhaust_plume.validation import (
   FpaBrownConradyDistortion,
   FpaCameraOptics,
   FpaCameraPose,
+  FPA_PINHOLE_RECTILINEAR_PROJECTION_MODEL_ID,
   FpaDigitizedExpectation,
   FpaDigitizationPolicy,
   FpaDigitizedSample,
@@ -21,8 +23,10 @@ from exhaust_plume.validation import (
   FpaPixelGeometry,
   build_brown_conrady_fpa_ray_grid,
   build_pinhole_fpa_ray_grid,
+  FpaPointSpreadFunction,
   digitize_expected_electrons,
   digitize_fpa_noise_realization,
+  integrate_fpa_exposure_samples,
   integrate_ray_transfer_to_fpa,
   realize_fpa_detector_noise,
 )
@@ -71,6 +75,227 @@ def test_fpa_operator_integrates_rays_exposure_and_noise_policy() -> None:
   assert result.dark_electrons == ((4.0, 4.0),)
   assert result.noise_variance_e2[0][0] == pytest.approx(expected_pixel_zero_signal + 4.0 + 9.0)
   assert result.noise_variance_e2[0][1] == pytest.approx(expected_pixel_one_signal + 4.0 + 9.0)
+####
+
+
+def test_achromatic_psf_blurs_signal_and_masks_incomplete_sensor_support() -> None:
+  kernel = tuple(
+    tuple(value / 16.0 for value in row)
+    for row in ((1.0, 2.0, 1.0), (2.0, 4.0, 2.0), (1.0, 2.0, 1.0))
+  )
+  psf = FpaPointSpreadFunction(
+    model_id='symmetric-test-psf-v1',
+    kernel_weights=kernel,
+  )
+  camera = FpaCameraOptics(
+    camera_id='psf-camera',
+    focal_length_m=0.05,
+    pixel_pitch_m=(5.0e-6, 5.0e-6),
+    principal_point_px=(2.0, 2.0),
+    aperture_area_m2=1.0e-4,
+    point_spread_function=psf,
+  )
+  geometry = FpaPixelGeometry(
+    width_px=5,
+    height_px=5,
+    ray_pixel_indices_row_col=tuple(
+      (row, column) for row in range(5) for column in range(5)
+    ),
+    ray_collection_weights_m2_sr=(1.0,) * 25,
+    camera_optics=camera,
+  )
+  no_psf_geometry = FpaPixelGeometry(
+    width_px=5,
+    height_px=5,
+    ray_pixel_indices_row_col=geometry.ray_pixel_indices_row_col,
+    ray_collection_weights_m2_sr=geometry.ray_collection_weights_m2_sr,
+  )
+  detector = DetectorResponse(
+    wavelengths_m=(1.0e-6, 2.0e-6, 3.0e-6),
+    quantum_efficiency=(1.0, 1.0, 1.0),
+    optical_throughput=(1.0, 1.0, 1.0),
+    dark_current_e_per_s=0.5,
+    read_noise_std_e=2.0,
+  )
+  source = tuple(
+    (1.0, 1.0, 1.0) if (row, column) == (2, 2) else (0.0, 0.0, 0.0)
+    for row in range(5) for column in range(5)
+  )
+
+  blurred = integrate_ray_transfer_to_fpa(
+    detector.wavelengths_m,
+    source,
+    geometry=geometry,
+    detector=detector,
+    exposure_s=2.0,
+  )
+  direct = integrate_ray_transfer_to_fpa(
+    detector.wavelengths_m,
+    source,
+    geometry=no_psf_geometry,
+    detector=detector,
+    exposure_s=2.0,
+  )
+
+  original_signal = direct.expected_electrons[2][2] - direct.dark_electrons[2][2]
+  assert blurred.expected_electrons[2][2] - blurred.dark_electrons[2][2] == pytest.approx(
+    original_signal * 0.25
+  )
+  assert blurred.expected_electrons[1][2] - blurred.dark_electrons[1][2] == pytest.approx(
+    original_signal * 0.125
+  )
+  assert sum(
+    blurred.expected_electrons[row][column] - blurred.dark_electrons[row][column]
+    for row in range(5) for column in range(5)
+    if blurred.validity_mask[row][column]
+  ) == pytest.approx(original_signal)
+  assert blurred.validity_mask[0] == (False,) * 5
+  assert blurred.validity_mask[1] == (False, True, True, True, False)
+  assert blurred.expected_electrons[0] == (0.0,) * 5
+  assert blurred.dark_electrons[2][2] == pytest.approx(1.0)
+  assert blurred.noise_variance_e2[2][2] == pytest.approx(
+    blurred.expected_electrons[2][2] + 4.0
+  )
+  assert blurred.point_spread_operator_id == 'op.sensor.fpa-point-spread'
+  assert blurred.point_spread_function_id == psf.model_id
+  assert blurred.point_spread_function_sha256 == psf.digest_sha256
+####
+
+
+def test_psf_invalidates_pixels_with_missing_or_invalid_kernel_inputs() -> None:
+  psf = FpaPointSpreadFunction(
+    model_id='mask-test-psf-v1',
+    kernel_weights=((0.0, 0.0, 0.0), (0.0, 0.5, 0.5), (0.0, 0.0, 0.0)),
+  )
+  geometry = FpaPixelGeometry(
+    width_px=5,
+    height_px=5,
+    ray_pixel_indices_row_col=tuple(
+      (row, column)
+      for row in range(5) for column in range(5)
+      if (row, column) != (2, 2)
+    ),
+    ray_collection_weights_m2_sr=(1.0,) * 24,
+    camera_optics=FpaCameraOptics(
+      camera_id='mask-camera',
+      focal_length_m=0.05,
+      pixel_pitch_m=(5.0e-6, 5.0e-6),
+      principal_point_px=(2.0, 2.0),
+      aperture_area_m2=1.0e-4,
+      point_spread_function=psf,
+    ),
+  )
+  source = ((1.0, 1.0, 1.0),) * 24
+  detector = DetectorResponse(
+    wavelengths_m=(1.0e-6, 2.0e-6, 3.0e-6),
+    quantum_efficiency=(1.0, 1.0, 1.0),
+    optical_throughput=(1.0, 1.0, 1.0),
+  )
+  validity = tuple(
+    (pixel != (2, 3),) * len(detector.wavelengths_m)
+    for pixel in geometry.ray_pixel_indices_row_col
+  )
+
+  result = integrate_ray_transfer_to_fpa(
+    detector.wavelengths_m,
+    source,
+    geometry=geometry,
+    detector=detector,
+    exposure_s=1.0,
+    validity_mask=validity,
+  )
+
+  assert result.validity_mask[2][2] is False
+  assert result.expected_electrons[2][2] == 0.0
+  assert result.validity_mask[2][4] is False
+####
+
+
+def test_temporal_fpa_exposure_preserves_one_exact_psf_configuration() -> None:
+  detector = DetectorResponse(
+    wavelengths_m=(1.0e-6, 2.0e-6, 3.0e-6),
+    quantum_efficiency=(1.0, 1.0, 1.0),
+    optical_throughput=(1.0, 1.0, 1.0),
+    dark_current_e_per_s=0.25,
+  )
+
+  def _image(
+      model_id: str,
+      radiance: float,
+  ) -> tuple[FpaPixelImage, FpaPixelGeometry]:
+    geometry = FpaPixelGeometry(
+      width_px=1,
+      height_px=1,
+      ray_pixel_indices_row_col=((0, 0),),
+      ray_collection_weights_m2_sr=(1.0,),
+      camera_optics=FpaCameraOptics(
+        camera_id='temporal-psf-camera',
+        focal_length_m=0.05,
+        pixel_pitch_m=(5.0e-6, 5.0e-6),
+        principal_point_px=(0.0, 0.0),
+        aperture_area_m2=1.0e-4,
+        point_spread_function=FpaPointSpreadFunction(
+          model_id=model_id,
+          kernel_weights=((1.0,),),
+        ),
+      ),
+    )
+    image = integrate_ray_transfer_to_fpa(
+      detector.wavelengths_m,
+      ((radiance, radiance, radiance),),
+      geometry=geometry,
+      detector=detector,
+      exposure_s=1.0,
+    )
+    return image, geometry
+  ####
+
+  first, _ = _image('temporal-psf-v1', 1.0)
+  second, _ = _image('temporal-psf-v1', 2.0)
+  integrated = integrate_fpa_exposure_samples(
+    (0.0, 2.0),
+    (first, second),
+    detector=detector,
+  )
+
+  assert integrated.point_spread_function_id == 'temporal-psf-v1'
+  assert integrated.point_spread_function_sha256 == first.point_spread_function_sha256
+  assert integrated.point_spread_operator_id == 'op.sensor.fpa-point-spread'
+
+  different, _ = _image('different-temporal-psf-v1', 2.0)
+  with pytest.raises(ValueError, match='share one pixel grid'):
+    integrate_fpa_exposure_samples(
+      (0.0, 2.0),
+      (first, different),
+      detector=detector,
+    )
+  ####
+####
+
+
+@pytest.mark.parametrize(
+  ('kernel', 'scope', 'edge_policy'),
+  [
+    (((1.0, 0.0), (0.0, 0.0)), 'achromatic', 'mask-incomplete-support'),
+    (((0.5, 0.5),), 'achromatic', 'mask-incomplete-support'),
+    (((0.5,),), 'achromatic', 'mask-incomplete-support'),
+    (((1.0,),), 'chromatic', 'mask-incomplete-support'),
+    (((1.0,),), 'achromatic', 'renormalize-at-edge'),
+  ],
+)
+def test_psf_rejects_ambiguous_kernel_contract(
+    kernel: tuple[tuple[float, ...], ...],
+    scope: str,
+    edge_policy: str,
+) -> None:
+  with pytest.raises(ValueError):
+    FpaPointSpreadFunction(
+      model_id='invalid-psf',
+      kernel_weights=kernel,
+      spectral_scope=scope,
+      edge_policy=edge_policy,
+    )
+  ####
 ####
 
 
@@ -280,7 +505,7 @@ def test_pinhole_camera_projection_rejects_invalid_pose_and_mapping_model() -> N
       camera_to_world_xyzw=(0.0, 0.0, 0.0, 0.0),
     )
   ####
-  with pytest.raises(ValueError, match='booleans'):
+  with pytest.raises(ValueError, match='numeric, not boolean'):
     FpaCameraPose(
       frame_id='world',
       position_m=(True, 0.0, 0.0),
@@ -509,14 +734,14 @@ def test_camera_optics_rejects_boolean_numeric_aliases(
     'aperture_area_m2': 1.0e-4,
   }
   fields[field_name] = field_value
-  with pytest.raises(ValueError, match='booleans'):
+  with pytest.raises(ValueError, match='numeric, not boolean'):
     FpaCameraOptics(**fields)
   ####
 ####
 
 
 def test_fpa_pixel_geometry_rejects_boolean_collection_weights() -> None:
-  with pytest.raises(ValueError, match='booleans'):
+  with pytest.raises(ValueError, match='numeric, not boolean'):
     FpaPixelGeometry(
       width_px=1,
       height_px=1,
@@ -528,7 +753,7 @@ def test_fpa_pixel_geometry_rejects_boolean_collection_weights() -> None:
 
 
 def test_fpa_detector_rejects_boolean_and_string_numeric_aliases() -> None:
-  with pytest.raises(ValueError, match='booleans'):
+  with pytest.raises(ValueError, match='numeric, not boolean'):
     DetectorResponse(
       wavelengths_m=(1.0e-6, 2.0e-6),
       quantum_efficiency=(1.0, True),
@@ -542,7 +767,7 @@ def test_fpa_detector_rejects_boolean_and_string_numeric_aliases() -> None:
       optical_throughput=(1.0, '1.0'),
     )
   ####
-  with pytest.raises(ValueError, match='booleans'):
+  with pytest.raises(ValueError, match='numeric, not boolean'):
     DetectorResponse(
       wavelengths_m=(1.0e-6, 2.0e-6),
       quantum_efficiency=(1.0, 1.0),
@@ -566,16 +791,16 @@ def test_fpa_image_and_adc_reject_boolean_or_string_physical_inputs() -> None:
     'source_semantics': 'source-only',
     'detector_response_id': 'detector-test',
   }
-  with pytest.raises(ValueError, match='booleans'):
+  with pytest.raises(ValueError, match='numeric, not boolean'):
     FpaPixelImage(**{**image_fields, 'exposure_s': True})
   ####
-  with pytest.raises(ValueError, match='booleans'):
+  with pytest.raises(ValueError, match='numeric, not boolean'):
     FpaPixelImage(**{**image_fields, 'expected_electrons': ((True,),)})
   ####
   with pytest.raises(ValueError, match='real numeric values'):
     FpaPixelImage(**{**image_fields, 'noise_variance_e2': (('0.0',),)})
   ####
-  with pytest.raises(ValueError, match='booleans'):
+  with pytest.raises(ValueError, match='numeric, not boolean'):
     FpaDigitizationPolicy(electrons_per_count=True)
   ####
   with pytest.raises(ValueError, match='real numeric values'):
@@ -585,7 +810,7 @@ def test_fpa_image_and_adc_reject_boolean_or_string_physical_inputs() -> None:
 
 
 def test_fpa_composition_rejects_boolean_exposure() -> None:
-  with pytest.raises(ValueError, match='booleans'):
+  with pytest.raises(ValueError, match='numeric, not boolean'):
     integrate_ray_transfer_to_fpa(
       (1.0e-6, 2.0e-6, 3.0e-6),
       ((1.0, 1.0, 1.0),) * 3,
@@ -594,6 +819,37 @@ def test_fpa_composition_rejects_boolean_exposure() -> None:
       exposure_s=True,
     )
   ####
+####
+
+
+def test_camera_ifov_and_sensor_field_of_view_require_declared_pinhole_model() -> None:
+  camera_without_projection = FpaCameraOptics(
+    camera_id='camera-without-angular-model',
+    focal_length_m=0.05,
+    pixel_pitch_m=(5.0e-6, 6.0e-6),
+    principal_point_px=(0.5, 0.0),
+    aperture_area_m2=1.0e-4,
+  )
+  assert camera_without_projection.on_axis_pixel_ifov_rad is None
+  assert camera_without_projection.field_of_view_rad(width_px=2, height_px=1) is None
+
+  camera = FpaCameraOptics(
+    camera_id='camera-pinhole',
+    focal_length_m=0.05,
+    pixel_pitch_m=(5.0e-6, 6.0e-6),
+    principal_point_px=(0.5, 0.0),
+    aperture_area_m2=1.0e-4,
+    angular_projection_model_id=FPA_PINHOLE_RECTILINEAR_PROJECTION_MODEL_ID,
+  )
+  geometry = FpaPixelGeometry(
+    width_px=2,
+    height_px=1,
+    ray_pixel_indices_row_col=((0, 0), (0, 1)),
+    ray_collection_weights_m2_sr=(1.0e-6, 1.0e-6),
+    camera_optics=camera,
+  )
+  assert camera.on_axis_pixel_ifov_rad == pytest.approx((1.0e-4, 1.2e-4))
+  assert geometry.field_of_view_rad == pytest.approx((2.0e-4, 1.2e-4))
 ####
 
 
@@ -684,6 +940,129 @@ def test_fpa_digitization_rejects_unsupported_adc_conventions() -> None:
   with pytest.raises(ValueError, match='clip'):
     FpaDigitizationPolicy(electrons_per_count=1.0, saturation_mode='wrap')
   ####
+####
+
+
+def test_fpa_exposure_integration_accumulates_rates_and_one_read_noise_term() -> None:
+  detector = DetectorResponse(
+    wavelengths_m=(1.0e-6, 2.0e-6),
+    quantum_efficiency=(1.0, 1.0),
+    optical_throughput=(1.0, 1.0),
+    dark_current_e_per_s=0.0,
+    read_noise_std_e=3.0,
+    response_id='temporal-detector',
+  )
+
+  def image(expected: float, dark: float) -> FpaPixelImage:
+    return FpaPixelImage(
+      width_px=1,
+      height_px=1,
+      wavelengths_m=(1.0e-6, 2.0e-6),
+      exposure_s=1.0,
+      expected_electrons=((expected + dark,),),
+      dark_electrons=((dark,),),
+      noise_variance_e2=((expected + dark + 9.0,),),
+      validity_mask=((True,),),
+      source_semantics='source-only',
+      detector_response_id=detector.response_id,
+    )
+  ####
+
+  integrated = integrate_fpa_exposure_samples(
+    (0.0, 2.0, 5.0),
+    (image(10.0, 1.0), image(20.0, 3.0), image(30.0, 5.0)),
+    detector=detector,
+  )
+
+  assert integrated.exposure_s == pytest.approx(5.0)
+  assert integrated.expected_electrons == ((121.0,),)
+  assert integrated.dark_electrons == ((16.0,),)
+  assert integrated.noise_variance_e2 == ((130.0,),)
+  assert integrated.validity_mask == ((True,),)
+####
+
+
+def test_fpa_exposure_rejects_detector_settings_that_only_reuse_an_id() -> None:
+  geometry = FpaPixelGeometry(
+    width_px=1,
+    height_px=1,
+    ray_pixel_indices_row_col=((0, 0),),
+    ray_collection_weights_m2_sr=(1.0,),
+  )
+  detector = DetectorResponse(
+    wavelengths_m=(1.0e-6, 2.0e-6),
+    quantum_efficiency=(0.5, 0.5),
+    optical_throughput=(1.0, 1.0),
+    response_id='reused-detector-id',
+  )
+  changed_detector = DetectorResponse(
+    wavelengths_m=(1.0e-6, 2.0e-6),
+    quantum_efficiency=(0.25, 0.25),
+    optical_throughput=(1.0, 1.0),
+    response_id='reused-detector-id',
+  )
+  first = integrate_ray_transfer_to_fpa(
+    detector.wavelengths_m,
+    ((1.0, 1.0),),
+    geometry=geometry,
+    detector=detector,
+    exposure_s=1.0,
+  )
+  second = integrate_ray_transfer_to_fpa(
+    changed_detector.wavelengths_m,
+    ((1.0, 1.0),),
+    geometry=geometry,
+    detector=changed_detector,
+    exposure_s=1.0,
+  )
+
+  with pytest.raises(ValueError, match='measurement-operator digest'):
+    integrate_fpa_exposure_samples(
+      (0.0, 1.0),
+      (first, second),
+      detector=detector,
+    )
+  ####
+
+  missing_digest = replace(first, measurement_operator_sha256=None)
+  with pytest.raises(ValueError, match='both geometry and measurement-operator digests'):
+    integrate_fpa_exposure_samples(
+      (0.0, 1.0),
+      (first, missing_digest),
+      detector=detector,
+    )
+  ####
+####
+
+
+def test_fpa_exposure_integration_invalidates_pixels_invalid_at_any_sample() -> None:
+  detector = _detector()
+
+  def image(valid: bool) -> FpaPixelImage:
+    return FpaPixelImage(
+      width_px=1,
+      height_px=1,
+      wavelengths_m=(1.0e-6, 2.0e-6),
+      exposure_s=1.0,
+      expected_electrons=((10.0,),),
+      dark_electrons=((2.0,),),
+      noise_variance_e2=((19.0,),),
+      validity_mask=((valid,),),
+      source_semantics='source-only',
+      detector_response_id=detector.response_id,
+    )
+  ####
+
+  integrated = integrate_fpa_exposure_samples(
+    (1.0, 4.0),
+    (image(True), image(False)),
+    detector=detector,
+  )
+
+  assert integrated.validity_mask == ((False,),)
+  assert integrated.expected_electrons == ((0.0,),)
+  assert integrated.dark_electrons == ((0.0,),)
+  assert integrated.noise_variance_e2 == ((0.0,),)
 ####
 
 
@@ -882,6 +1261,74 @@ def test_detector_response_rejects_invalid_full_well_capacity() -> None:
       optical_throughput=(1.0, 1.0),
       full_well_capacity_e=True,
     )
+  ####
+####
+
+
+def test_fpa_runtime_numeric_contract_rejects_boolean_values() -> None:
+  with pytest.raises(ValueError, match='numeric, not boolean'):
+    DetectorResponse(
+      wavelengths_m=(True, 2.0e-6),
+      quantum_efficiency=(1.0, 1.0),
+      optical_throughput=(1.0, 1.0),
+    )
+  ####
+
+  with pytest.raises(ValueError, match='numeric, not boolean'):
+    FpaCameraOptics(
+      camera_id='boolean-camera',
+      focal_length_m=True,
+      pixel_pitch_m=(5.0e-6, 5.0e-6),
+      principal_point_px=(0.0, 0.0),
+      aperture_area_m2=1.0e-4,
+    )
+  ####
+
+  with pytest.raises(ValueError, match='numeric, not boolean'):
+    FpaPixelGeometry(
+      width_px=1,
+      height_px=1,
+      ray_pixel_indices_row_col=((0, 0),),
+      ray_collection_weights_m2_sr=(True,),
+    )
+  ####
+
+  with pytest.raises(ValueError, match='numeric, not boolean'):
+    FpaPixelImage(
+      width_px=1,
+      height_px=1,
+      wavelengths_m=(1.0e-6, 2.0e-6),
+      exposure_s=1.0,
+      expected_electrons=((True,),),
+      dark_electrons=((0.0,),),
+      noise_variance_e2=((0.0,),),
+      validity_mask=((True,),),
+      source_semantics='source-only',
+      detector_response_id='boolean-image-detector',
+    )
+  ####
+
+  with pytest.raises(ValueError, match='numeric, not boolean'):
+    integrate_ray_transfer_to_fpa(
+      (1.0e-6, 2.0e-6),
+      ((1.0, 1.0),),
+      geometry=FpaPixelGeometry(
+        width_px=1,
+        height_px=1,
+        ray_pixel_indices_row_col=((0, 0),),
+        ray_collection_weights_m2_sr=(1.0,),
+      ),
+      detector=DetectorResponse(
+        wavelengths_m=(1.0e-6, 2.0e-6),
+        quantum_efficiency=(1.0, 1.0),
+        optical_throughput=(1.0, 1.0),
+      ),
+      exposure_s=True,
+    )
+  ####
+
+  with pytest.raises(ValueError, match='numeric, not boolean'):
+    FpaDigitizationPolicy(electrons_per_count=True)
   ####
 ####
 

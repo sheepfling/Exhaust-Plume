@@ -73,11 +73,13 @@ class MocEulerTwoSidedMovingInterfaceFixedPointAudit:
     maximum_normal_update_change_m: float = 0.0
     maximum_mass_residual_change_kg_m2_s: float = 0.0
     maximum_momentum_residual_change_Pa: float = 0.0
+    maximum_tangential_momentum_residual_change_Pa: float = 0.0
     maximum_energy_residual_change_W_m2: float = 0.0
     maximum_final_normal_update_m: float = 0.0
     update_change_tolerance_m: float = 1.0e-8
     mass_residual_change_tolerance_kg_m2_s: float = 1.0e-3
     momentum_residual_change_tolerance_Pa: float = 1.0e-2
+    tangential_momentum_residual_change_tolerance_Pa: float = 1.0e-2
     energy_residual_change_tolerance_W_m2: float = 1.0e-1
     message: str = ""
     operator_id: str = MOC_EULER_TWO_SIDED_MOVING_INTERFACE_FIXED_POINT_AUDIT_OPERATOR_ID
@@ -118,11 +120,13 @@ class MocEulerTwoSidedMovingInterfaceFixedPointAudit:
             "maximum_normal_update_change_m",
             "maximum_mass_residual_change_kg_m2_s",
             "maximum_momentum_residual_change_Pa",
+            "maximum_tangential_momentum_residual_change_Pa",
             "maximum_energy_residual_change_W_m2",
             "maximum_final_normal_update_m",
             "update_change_tolerance_m",
             "mass_residual_change_tolerance_kg_m2_s",
             "momentum_residual_change_tolerance_Pa",
+            "tangential_momentum_residual_change_tolerance_Pa",
             "energy_residual_change_tolerance_W_m2",
         ):
             value = float(getattr(self, name))
@@ -206,11 +210,17 @@ class MocEulerTwoSidedMovingInterfaceFixedPointAudit:
             "maximum_normal_update_change_m": self.maximum_normal_update_change_m,
             "maximum_mass_residual_change_kg_m2_s": (self.maximum_mass_residual_change_kg_m2_s),
             "maximum_momentum_residual_change_Pa": (self.maximum_momentum_residual_change_Pa),
+            "maximum_tangential_momentum_residual_change_Pa": (
+                self.maximum_tangential_momentum_residual_change_Pa
+            ),
             "maximum_energy_residual_change_W_m2": (self.maximum_energy_residual_change_W_m2),
             "maximum_final_normal_update_m": self.maximum_final_normal_update_m,
             "update_change_tolerance_m": self.update_change_tolerance_m,
             "mass_residual_change_tolerance_kg_m2_s": (self.mass_residual_change_tolerance_kg_m2_s),
             "momentum_residual_change_tolerance_Pa": (self.momentum_residual_change_tolerance_Pa),
+            "tangential_momentum_residual_change_tolerance_Pa": (
+                self.tangential_momentum_residual_change_tolerance_Pa
+            ),
             "energy_residual_change_tolerance_W_m2": (self.energy_residual_change_tolerance_W_m2),
             "message": self.message,
         }
@@ -239,11 +249,13 @@ def _failure(
     maximum_normal_update_change_m: float = 0.0,
     maximum_mass_residual_change_kg_m2_s: float = 0.0,
     maximum_momentum_residual_change_Pa: float = 0.0,
+    maximum_tangential_momentum_residual_change_Pa: float = 0.0,
     maximum_energy_residual_change_W_m2: float = 0.0,
     maximum_final_normal_update_m: float = 0.0,
     update_change_tolerance_m: float = 1.0e-8,
     mass_residual_change_tolerance_kg_m2_s: float = 1.0e-3,
     momentum_residual_change_tolerance_Pa: float = 1.0e-2,
+    tangential_momentum_residual_change_tolerance_Pa: float = 1.0e-2,
     energy_residual_change_tolerance_W_m2: float = 1.0e-1,
 ) -> MocEulerTwoSidedMovingInterfaceFixedPointAudit:
     return MocEulerTwoSidedMovingInterfaceFixedPointAudit(
@@ -266,11 +278,17 @@ def _failure(
         maximum_normal_update_change_m=maximum_normal_update_change_m,
         maximum_mass_residual_change_kg_m2_s=maximum_mass_residual_change_kg_m2_s,
         maximum_momentum_residual_change_Pa=maximum_momentum_residual_change_Pa,
+        maximum_tangential_momentum_residual_change_Pa=(
+            maximum_tangential_momentum_residual_change_Pa
+        ),
         maximum_energy_residual_change_W_m2=maximum_energy_residual_change_W_m2,
         maximum_final_normal_update_m=maximum_final_normal_update_m,
         update_change_tolerance_m=update_change_tolerance_m,
         mass_residual_change_tolerance_kg_m2_s=mass_residual_change_tolerance_kg_m2_s,
         momentum_residual_change_tolerance_Pa=momentum_residual_change_tolerance_Pa,
+        tangential_momentum_residual_change_tolerance_Pa=(
+            tangential_momentum_residual_change_tolerance_Pa
+        ),
         energy_residual_change_tolerance_W_m2=energy_residual_change_tolerance_W_m2,
         message=message,
     )
@@ -295,9 +313,11 @@ def _response_is_finite(response: MocEulerTwoSidedInterfaceResponse) -> bool:
       response.normal_displacements_m,
       response.mass_flux_residuals_kg_m2_s,
       response.normal_momentum_residuals_Pa,
+      response.tangential_momentum_residuals_Pa or (),
       response.energy_flux_residuals_W_m2,
       response.signed_mass_flux_residuals_kg_m2_s or (),
       response.signed_normal_momentum_residuals_Pa or (),
+      response.signed_tangential_momentum_residuals_Pa or (),
       response.signed_energy_flux_residuals_W_m2 or (),
     )
     for value in values
@@ -311,6 +331,7 @@ def measure_moc_euler_two_sided_moving_interface_fixed_point(
     update_change_tolerance_m: float | None = None,
     mass_residual_change_tolerance_kg_m2_s: float | None = None,
     momentum_residual_change_tolerance_Pa: float | None = None,
+    tangential_momentum_residual_change_tolerance_Pa: float | None = None,
     energy_residual_change_tolerance_W_m2: float | None = None,
 ) -> MocEulerTwoSidedMovingInterfaceFixedPointAudit:
     """Audit iteration stability and final zero interface update.
@@ -352,6 +373,11 @@ def measure_moc_euler_two_sided_moving_interface_fixed_point(
             "momentum_residual_change_tolerance_Pa",
             momentum_residual_change_tolerance_Pa,
             request.normal_momentum_tolerance_Pa,
+        ),
+        (
+            "tangential_momentum_residual_change_tolerance_Pa",
+            tangential_momentum_residual_change_tolerance_Pa,
+            request.tangential_momentum_tolerance_Pa,
         ),
         (
             "energy_residual_change_tolerance_W_m2",
@@ -434,6 +460,7 @@ def measure_moc_euler_two_sided_moving_interface_fixed_point(
     maximum_update_change = 0.0
     maximum_mass_change = 0.0
     maximum_momentum_change = 0.0
+    maximum_tangential_momentum_change = 0.0
     maximum_energy_change = 0.0
     response_stability_verified = False
     if len(response_values) >= 2 and len(response_values) == len(records):
@@ -460,6 +487,21 @@ def measure_moc_euler_two_sided_moving_interface_fixed_point(
                         second.normal_momentum_residuals_Pa,
                     ),
                 )
+                if (
+                    first.tangential_momentum_residuals_Pa is None
+                    or second.tangential_momentum_residuals_Pa is None
+                ):
+                    raise ValueError(
+                        "fixed-point response omitted tangential momentum"
+                    )
+                ####
+                maximum_tangential_momentum_change = max(
+                    maximum_tangential_momentum_change,
+                    _maximum_absolute_difference(
+                        first.tangential_momentum_residuals_Pa,
+                        second.tangential_momentum_residuals_Pa,
+                    ),
+                )
                 maximum_energy_change = max(
                     maximum_energy_change,
                     _maximum_absolute_difference(
@@ -472,6 +514,9 @@ def measure_moc_euler_two_sided_moving_interface_fixed_point(
                 maximum_update_change <= tolerances["update_change_tolerance_m"]
                 and maximum_mass_change <= tolerances["mass_residual_change_tolerance_kg_m2_s"]
                 and maximum_momentum_change <= tolerances["momentum_residual_change_tolerance_Pa"]
+                and maximum_tangential_momentum_change <= tolerances[
+                    "tangential_momentum_residual_change_tolerance_Pa"
+                ]
                 and maximum_energy_change <= tolerances["energy_residual_change_tolerance_W_m2"]
             )
         except (ArithmeticError, FloatingPointError, TypeError, ValueError):
@@ -508,6 +553,9 @@ def measure_moc_euler_two_sided_moving_interface_fixed_point(
         maximum_normal_update_change_m=maximum_update_change,
         maximum_mass_residual_change_kg_m2_s=maximum_mass_change,
         maximum_momentum_residual_change_Pa=maximum_momentum_change,
+        maximum_tangential_momentum_residual_change_Pa=(
+            maximum_tangential_momentum_change
+        ),
         maximum_energy_residual_change_W_m2=maximum_energy_change,
         maximum_final_normal_update_m=maximum_final_update,
         **tolerances,

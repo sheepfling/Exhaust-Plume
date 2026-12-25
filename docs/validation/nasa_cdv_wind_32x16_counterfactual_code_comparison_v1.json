@@ -1,0 +1,199 @@
+{
+  "accuracy_acceptance_thresholds": "not defined by this diagnostic; no accuracy pass/fail claim",
+  "baseline_metrics_reproduce_retained_terminal_report": true,
+  "baseline_state_sha256": "bae2cf988e656d71c126b4dd9f5def2a5ccecbe6604939bab36397b8c20a8423",
+  "baseline_terminal_state": {
+    "field_residual": 0.0003205532020929628,
+    "global_balance": 0.0014283333921287745,
+    "metrics": {
+      "axial_momentum_kg_m2_s": {
+        "maximum_absolute_error": 0.0806962801226625,
+        "volume_weighted_relative_l2": 0.0012005111390123969,
+        "volume_weighted_rmse": 0.03628141923323116
+      },
+      "density_kg_m3": {
+        "maximum_absolute_error": 0.001565992954063622,
+        "volume_weighted_relative_l2": 0.0021762235401613502,
+        "volume_weighted_rmse": 0.0003671013514724005
+      },
+      "mach": {
+        "maximum_absolute_error": 0.006800191380840648,
+        "volume_weighted_relative_l2": 0.0011826117704139486,
+        "volume_weighted_rmse": 0.001887921001925802
+      },
+      "radial_momentum_kg_m2_s": {
+        "maximum_absolute_error": 0.006462649448537083,
+        "volume_weighted_relative_l2": 0.003092087007544797,
+        "volume_weighted_rmse": 0.0018748986084848366
+      },
+      "static_pressure_Pa": {
+        "maximum_absolute_error": 27.680212314523033,
+        "volume_weighted_relative_l2": 0.0026236923370665946,
+        "volume_weighted_rmse": 5.0560748650862015
+      },
+      "total_energy_density_j_m3": {
+        "maximum_absolute_error": 54.56164034838912,
+        "volume_weighted_relative_l2": 0.0016425705982884326,
+        "volume_weighted_rmse": 12.31918242984599
+      }
+    }
+  },
+  "comparator_sha256": "250d9c05ce616d298b2a1cf357e63184aa4d67acb7232d99de0a5c224cd2687f",
+  "comparison_operator": "reuse the repository mapped-coordinate volume-average operator over the exact solver 32x16 piecewise-frustum annular cells; report volume-weighted relative L2, RMSE, and maximum absolute error",
+  "continuation_report_sha256": "82e40a85cd819a9b390cadd0ebb24ecda64811b6964dd11baf21c7c55a7cfe64",
+  "counterfactual_change_in_volume_weighted_relative_l2_percent": {
+    "axial_momentum_kg_m2_s": -25.12120768185362,
+    "density_kg_m3": -1.2091883628352784,
+    "mach": -4.639730393948149,
+    "radial_momentum_kg_m2_s": -4.385601501087999,
+    "static_pressure_Pa": -0.8750044609733831,
+    "total_energy_density_j_m3": -10.996007093626814
+  },
+  "counterfactual_state": {
+    "field_residual": 8.173200807244042e-06,
+    "global_balance": 1.1554223651758993e-08,
+    "metrics": {
+      "axial_momentum_kg_m2_s": {
+        "maximum_absolute_error": 0.04524993833508262,
+        "volume_weighted_relative_l2": 0.0008989282425373063,
+        "volume_weighted_rmse": 0.027167088557727176
+      },
+      "density_kg_m3": {
+        "maximum_absolute_error": 0.0015724547537230293,
+        "volume_weighted_relative_l2": 0.0021499088983644374,
+        "volume_weighted_rmse": 0.00036266240465058526
+      },
+      "mach": {
+        "maximum_absolute_error": 0.006837195295774867,
+        "volume_weighted_relative_l2": 0.0011277417726596444,
+        "volume_weighted_rmse": 0.00180032655738572
+      },
+      "radial_momentum_kg_m2_s": {
+        "maximum_absolute_error": 0.006506059764592589,
+        "volume_weighted_relative_l2": 0.0029564803933269657,
+        "volume_weighted_rmse": 0.0017926730269672477
+      },
+      "static_pressure_Pa": {
+        "maximum_absolute_error": 27.86088421684417,
+        "volume_weighted_relative_l2": 0.002600734912075045,
+        "volume_weighted_rmse": 5.011833984466543
+      },
+      "total_energy_density_j_m3": {
+        "maximum_absolute_error": 54.956289790681694,
+        "volume_weighted_relative_l2": 0.0014619534187828081,
+        "volume_weighted_rmse": 10.964564255983296
+      }
+    }
+  },
+  "counterfactual_state_sha256": "5ab5108a36df4ca059ac791335e17c3bf207b6f4f9116782e340ce82e8fc5a40",
+  "decision": "The counterfactual passes both local residual gates and modestly lowers volume-weighted relative-L2 error for all six reported conservative/derived fields. Maximum absolute errors are mixed, and no accuracy acceptance threshold is declared. The state remains a frozen counterfactual, not a solver-generated or accepted NASA source solution.",
+  "evidence_role": "same-support NASA WIND code-to-code comparison of the retained terminal state and explicitly seeded adaptive counterfactual; descriptive diagnostics, not plume/provider validation",
+  "global_coupling_verified": false,
+  "maximum_removed_swirl_momentum_fraction": 1.9143982409554453e-11,
+  "mesh": {
+    "axial_cells": 32,
+    "cell_volume_relative_max_difference": 2.0497061498494094e-15,
+    "radial_cells": 16,
+    "reference_and_solver_volumes_match": true
+  },
+  "model": "nasa-cdv-wind-32x16-counterfactual-state-comparison-v1",
+  "production_claim_allowed": false,
+  "reference_case_id": "nasa-cdv-wind-cp16-fine-v1",
+  "reference_fixture_bytes": 1052113,
+  "reference_fixture_integrity_verified": true,
+  "reference_fixture_path": "tests/fixtures/validity/nasa_cdv_wind_cp16_fine_v1.npz",
+  "reference_fixture_sha256": "4a5c6d547b2927d10949418961b03436343e33d325221d1ea4cd84c7acc6c108",
+  "reference_grid_dimensions_i_j": [
+    201,
+    121
+  ],
+  "reference_metadata_path": "tests/fixtures/validity/nasa_cdv_wind_cp16_fine_v1.json",
+  "reference_metadata_sha256": "610c03460a2338713b6ed35cb55153eb780ac3ee3ee38616502aa2c9ec263243",
+  "reference_projection": "remove NASA circumferential-momentum kinetic energy because the local four-state solver has no swirl equation",
+  "reference_solution_sha256": "693a7839d77710d84d21c16380f94d32d704a95a5f16c80c8d421045dd244919",
+  "reference_study_url": "https://www.grc.nasa.gov/WWW/wind/valid/cdv/cdv01/cdv01.html",
+  "request": {
+    "cfl_number": 0.4,
+    "contour_fingerprint": "ca3d0a92924e4f85f23638136f6f166725e86ecbf84b809cf11d999de7c6b6ec",
+    "gas": {
+      "gamma": 1.4,
+      "model_kind": "calorically-perfect",
+      "molar_mass_kg_per_mol": 0.0289647,
+      "species_mass_fractions": [
+        {
+          "mass_fraction": 1.0,
+          "species": "dry-air"
+        }
+      ]
+    },
+    "global_balance_tolerance": 1e-05,
+    "initial_conservative_states_by_axial_radial_cell": null,
+    "interior_flux_scheme": "log-entropy-parameter-minmod-reconstruction-plus-scaled-rusanov-dissipation",
+    "interior_reconstruction": "log-entropy-parameter-minmod-rusanov-v1",
+    "interior_rusanov_dissipation_scale": 1.0,
+    "max_iterations": 20000,
+    "model": "axisymmetric-nozzle-euler-solve-request-v1",
+    "normalized_field_tolerance": 1e-05,
+    "radial_face_fractions": [
+      0.0,
+      0.0625,
+      0.125,
+      0.1875,
+      0.25,
+      0.3125,
+      0.375,
+      0.4375,
+      0.5,
+      0.5625,
+      0.625,
+      0.6875,
+      0.75,
+      0.8125,
+      0.875,
+      0.9375,
+      1.0
+    ],
+    "total_pressure_Pa": 6894.757293168,
+    "total_temperature_K": 55.55555555555556,
+    "wall_trace_policy": "reconstructed-reflected-slip-wall-gauss2-v1",
+    "x_edges_m": [
+      0.127,
+      0.13096875,
+      0.1349375,
+      0.13890624999999998,
+      0.142875,
+      0.14684375,
+      0.1508125,
+      0.15478124999999998,
+      0.15875,
+      0.16271875,
+      0.1666875,
+      0.17065624999999998,
+      0.174625,
+      0.17859375,
+      0.1825625,
+      0.18653124999999998,
+      0.1905,
+      0.19446875,
+      0.1984375,
+      0.20240624999999998,
+      0.206375,
+      0.21034375,
+      0.2143125,
+      0.21828124999999998,
+      0.22225,
+      0.22621875,
+      0.2301875,
+      0.23415624999999998,
+      0.238125,
+      0.24209375,
+      0.2460625,
+      0.25003125,
+      0.254
+    ]
+  },
+  "solver_sha256": "8f850eb6ddd2d1a7e8267cd35bb532f230b53aee132d7ee2382839a391a75554",
+  "source_output_match_verified": false,
+  "source_report_sha256": "db7ef11062a5dace773ec9f60ca2b714059d13ee2b00fdad8f35ef0ba72c8f3f",
+  "sweep_request_sha256": "9d7c01d1997cfdbe476665ae214a4f9441e4df5bee456407c058d062b860da2f"
+}

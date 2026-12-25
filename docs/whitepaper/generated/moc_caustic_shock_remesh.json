@@ -1,0 +1,261 @@
+{
+  "case_builder": "tests.src.models.moc.test_caustic_terminal._fixture",
+  "case_id": "test-derived-source-strip-caustic-weak-shock-open-terminal-v1",
+  "caustic_event": {
+    "cell_kind": "source-interior-remesh",
+    "cell_vertices_m": [
+      [
+        0.4683482814625336,
+        0.07630592638927608
+      ],
+      [
+        0.49832052030771545,
+        0.08236594455174404
+      ],
+      [
+        0.9360187044349169,
+        0.012937496267543026
+      ],
+      [
+        0.9561643101842414,
+        0.02668231290616628
+      ]
+    ],
+    "crossing_edge_indices": [
+      [
+        1,
+        3
+      ]
+    ],
+    "crossing_point_m": [
+      0.6584201957653014,
+      0.056970655192732075
+    ],
+    "one_sided_states": [
+      {
+        "edge_index": 1,
+        "family": "C-",
+        "fraction": 0.36577642143257943,
+        "gamma_1": 1.4,
+        "geometry_residual_m": 3.914348629300345e-18,
+        "k_minus_1": 0.914804289395025,
+        "k_plus_1": -0.7897682386938105,
+        "mach_1": 2.9524960898197605,
+        "maximum_absolute_invariant_residual": 1.2176926134088717e-12,
+        "static_pressure_Pa": 58477.95657993019,
+        "theta_rad": 0.06251802535060723,
+        "x_m": 0.6584201957653014,
+        "y_m": 0.056970655192732075
+      },
+      {
+        "edge_index": 3,
+        "family": "C-",
+        "fraction": 0.6103614823792493,
+        "gamma_1": 1.4,
+        "geometry_residual_m": 3.5378437999061015e-18,
+        "k_minus_1": 0.979717233298448,
+        "k_plus_1": -0.7773765674048146,
+        "mach_1": 3.0302230997840525,
+        "maximum_absolute_invariant_residual": 2.681632693679603e-12,
+        "static_pressure_Pa": 52037.54678124949,
+        "theta_rad": 0.10117033294681665,
+        "x_m": 0.6584201957653014,
+        "y_m": 0.056970655192732075
+      }
+    ],
+    "source_index": 9,
+    "status": "caustic_detected"
+  },
+  "claim_ceiling": "One deterministic test-derived research path. The detected bounded crossing is not a continuum fold proof; the upstream simple-wave trace is a prescribed one-dimensional constant-invariant boundary, and the incoming downstream handoff is a separate test-constructed reference field. Local shock/zone/terminal gates pass, but physical cell closure is false and chain promotion remains blocked. No external validation is claimed.",
+  "post_shock_zone": {
+    "cell_count": 119,
+    "maximum_absolute_invariant_residual": 1.8545165403338615e-12,
+    "maximum_geometry_residual_m": 1.1153735118955764e-16,
+    "mesh_forms_closed_zone": true,
+    "node_count": 120,
+    "physical_closure_status": "open"
+  },
+  "result": {
+    "chain_promotion_blocked": true,
+    "chain_termination_decision": {
+      "diagnostics": {
+        "chain_promotion_blocked": true,
+        "downstream_zone_verified": true,
+        "event_point_m": [
+          0.6584201957653014,
+          0.056970655192732075
+        ],
+        "event_seam_verified": true,
+        "incoming_handoff_sample_count": 10,
+        "local_bridge_state_verified": true,
+        "physical_closure_verified": false,
+        "physical_terminal_verified": true,
+        "shock_prefix_verified": true,
+        "shock_sample_count": 16,
+        "simple_wave_trace_status": "converged_solver_owned_simple_wave_trace",
+        "terminal_verified": true,
+        "termination_model": "caustic-simple-wave-open-terminal-field",
+        "upstream_coupling_verified": true,
+        "zone_cell_count": 119
+      },
+      "message": "solver-owned simple-wave trace fed a fitted supersonic shock prefix, an open post-shock characteristic zone, and a typed normal-shock terminal; mixed-regime closure and chain promotion remain blocked",
+      "physical_termination": false,
+      "reason": "open-physical-closure"
+    },
+    "continuation": {
+      "converged": true,
+      "maximum_absolute_invariant_residual": 1.7699175458574246e-12,
+      "maximum_geometry_residual_m": 6.938893903907228e-18,
+      "segment_count": 16
+    },
+    "converged": true,
+    "downstream_zone_verified": true,
+    "event_point_m": [
+      0.6584201957653014,
+      0.056970655192732075
+    ],
+    "event_seam_verified": true,
+    "first_layer": {
+      "converged": true,
+      "crossing_count": 15,
+      "maximum_absolute_invariant_residual": 1.3674616994308053e-12,
+      "maximum_geometry_residual_m": 8.998878031629687e-18
+    },
+    "incoming_handoff_sample_count": 10,
+    "incoming_handoff_total_pressure_range_Pa": [
+      749635.1347251647,
+      764819.179280032
+    ],
+    "local_bridge_state_verified": true,
+    "message": "solver-owned simple-wave trace fed a fitted supersonic shock prefix, an open post-shock characteristic zone, and a typed normal-shock terminal; mixed-regime closure and chain promotion remain blocked",
+    "open_field_available": true,
+    "physical_closure_verified": false,
+    "physical_terminal_verified": true,
+    "shock": {
+      "converged": false,
+      "endpoint_m": [
+        0.8286623574808635,
+        0.003560665949545752
+      ],
+      "expansion_required": false,
+      "failed_point_m": [
+        0.8393491295340824,
+        0.0
+      ],
+      "failed_sample_index": 16,
+      "field": null,
+      "field_status": null,
+      "maximum_shock_angle_residual_rad": null,
+      "message": "sample 16 reaches the symmetry line with zero flow turn; the typed subsonic terminal model is outside the supersonic MOC lane",
+      "normal_shock_terminal": {
+        "converged": true,
+        "downstream_flow_angle_rad": 0.0,
+        "downstream_mach": 0.4673258661591901,
+        "downstream_pressure_Pa": 500395.5768771852,
+        "message": "",
+        "shock_normal_angle_rad": 1.5707963267948966,
+        "shock_point_m": [
+          0.8393491295340824,
+          0.0
+        ],
+        "static_pressure_ratio": 11.347426387307422,
+        "status": "converged",
+        "subsonic": true,
+        "total_pressure_ratio": 0.29058107572233255
+      },
+      "physical_closure_verified": false,
+      "sample_count": 16,
+      "status": "subsonic_terminal_required",
+      "subsonic_boundary_verified": false,
+      "subsonic_shock_boundary": null,
+      "subsonic_terminal_required": true
+    },
+    "shock_fit": {
+      "converged": true,
+      "maximum_shock_angle_residual_rad": 0.0011694847548827658,
+      "sample_count": 16
+    },
+    "shock_prefix_verified": true,
+    "status": "converged_open_simple_wave_terminal_field",
+    "terminal": {
+      "converged": true,
+      "downstream_flow_angle_rad": 0.0,
+      "downstream_mach": 0.4673258661591901,
+      "downstream_pressure_Pa": 500395.5768771852,
+      "message": "",
+      "shock_normal_angle_rad": 1.5707963267948966,
+      "shock_point_m": [
+        0.8393491295340824,
+        0.0
+      ],
+      "static_pressure_ratio": 11.347426387307422,
+      "status": "converged",
+      "subsonic": true,
+      "total_pressure_ratio": 0.29058107572233255
+    },
+    "terminal_verified": true,
+    "trace": {
+      "centerline_flow_angle_rad": 0.0,
+      "chain_promotion_blocked": true,
+      "converged": true,
+      "event_point_m": [
+        0.6584201957653014,
+        0.056970655192732075
+      ],
+      "event_state": {
+        "gamma": 1.4,
+        "mach": 2.9524960898197605,
+        "theta_rad": 0.06251802535060723,
+        "x_m": 0.6584201957653014,
+        "y_m": 0.056970655192732075
+      },
+      "event_static_pressure_Pa": 58477.95657993019,
+      "invariant_family": "C-",
+      "invariant_value": 0.914804289395025,
+      "maximum_x_m": null,
+      "message": "constant-invariant upstream simple-wave trace built from the exact caustic one-sided state; this is a research boundary condition",
+      "model": "solver-owned-constant-invariant-simple-wave-trace",
+      "physical_closure_verified": false,
+      "status": "converged_solver_owned_simple_wave_trace",
+      "target_centerline_y_m": 0.0,
+      "total_pressure_Pa": 2000000.0
+    },
+    "upstream_coupling_verified": true,
+    "zone": {
+      "axis_boundary_sample_count": 15,
+      "cell_count": 119,
+      "characteristic_count": 14,
+      "converged": true,
+      "downstream_total_pressure_range_Pa": [
+        1999995.9176687687,
+        1999999.998829599
+      ],
+      "maximum_absolute_invariant_residual": 1.8545165403338615e-12,
+      "maximum_geometry_residual_m": 1.1153735118955764e-16,
+      "maximum_post_shock_total_pressure_ratio": 0.9999999994147996,
+      "message": "post-shock characteristic zone assembled through the first downstream layer; fitted shock closure and physical first-cell closure remain pending",
+      "minimum_forward_margin_m": 1.3505411099012932e-05,
+      "minimum_post_shock_total_pressure_ratio": 0.9999979588343844,
+      "node_count": 120,
+      "physical_closure_status": "open",
+      "pressure_loss_verified": true,
+      "shock_boundary_sample_count": 16,
+      "shock_closure_status": "prescribed-boundary-first-layer",
+      "state_sampling_available": true,
+      "status": "converged_open",
+      "upstream_total_pressure_range_Pa": [
+        1999999.9999999981,
+        2000000.0000000012
+      ]
+    }
+  },
+  "selection": {
+    "attached_shock_branch": "weak",
+    "downstream_invariant_family": "C+",
+    "local_shock_invariant_residual": -9.419931501497558e-11,
+    "selected_edge_index": 1,
+    "selected_upstream_family": "C-",
+    "upstream_edge_state_slot": 0
+  },
+  "verification_test": "test_solver_owned_simple_wave_reaches_open_typed_terminal"
+}

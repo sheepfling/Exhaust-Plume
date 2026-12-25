@@ -61,6 +61,9 @@ class MocReflectedDomainGlobalMixedRegimeUpstreamCharacteristicEquationStatus(
   INTERFACE_REQUIRED = (
     'upstream-characteristic-equation-transonic-interface-required'
   )
+  FIELD_ENTROPY_TARGET_REQUIRED = (
+    'upstream-characteristic-equation-field-entropy-target-required'
+  )
   INTERFACE_AUDIT_REQUIRED = (
     'upstream-characteristic-equation-interface-audit-required'
   )
@@ -554,6 +557,23 @@ def admit_reflected_domain_global_mixed_regime_upstream_characteristic_equation(
   ####
   interface = request.transonic_interface
   audit = request.transonic_interface_audit
+  if not interface.interface_available:
+    return _failure(
+      status_type.INTERFACE_REQUIRED,
+      'upstream characteristic-equation admission requires an available '
+      'transonic interface result',
+      request=request,
+    )
+  ####
+  if not interface.field_entropy_target_residual_verified:
+    return _failure(
+      status_type.FIELD_ENTROPY_TARGET_REQUIRED,
+      'upstream characteristic-equation admission requires the field-to-target '
+      'entropy residual to be independently closed',
+      request=request,
+      interface_lineage_verified=True,
+    )
+  ####
   if not interface.converged:
     return _failure(
       status_type.INTERFACE_REQUIRED,

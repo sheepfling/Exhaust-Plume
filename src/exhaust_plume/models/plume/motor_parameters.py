@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+"""Legacy engine parameters with derived choked-throat and exit-flow states."""
 from __future__ import annotations
 
 from dataclasses import dataclass, fields

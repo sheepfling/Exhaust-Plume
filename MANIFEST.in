@@ -30,3 +30,4 @@ include docs/validation/source_rights_audit_v1.md
 include schemas/*.json
 include fixtures/contracts/*.json
 include fixtures/products/*.json
+include scripts/generate_fpa_detector_contract_assets.py

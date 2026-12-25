@@ -102,6 +102,7 @@ def _signed_channels_finite(response: MocEulerTwoSidedInterfaceResponse | None) 
   channels = (
     response.signed_mass_flux_residuals_kg_m2_s,
     response.signed_normal_momentum_residuals_Pa,
+    response.signed_tangential_momentum_residuals_Pa,
     response.signed_energy_flux_residuals_W_m2,
   )
   assert all(channel is not None for channel in channels)

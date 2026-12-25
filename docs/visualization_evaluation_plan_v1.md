@@ -275,13 +275,21 @@ transmittance when those fields are absent from the result.
 
 ### Downstream focal-plane lane
 
-The downstream boundary is now explicit through
+The downstream boundary is explicit through
 `exhaust_plume.validation.fpa_visualization` and the FPA workflow modules. It
 consumes an explicit `FpaPixelImage` plus a source-bound ray identity; it does
-not add FPA to the public provider capability union. The evaluation surface
-includes:
+not add FPA to the public provider capability union. FPA also conforms to the
+shared renderer-neutral dispatcher through
+`extract_canonical_visualization_data(inputs, fpa_view_spec=spec)`. The
+returned `CanonicalFpaVisualizationData` retains the exact view spec and its
+digest alongside the renderer projection. Every layer declares its quantity,
+unit, axes, and layer-aligned validity mask; pixel layers and the detector
+wavelength response curve use separate axis declarations. The pixel image
+stores detector-electron quantities; the incoming per-ray spectral-radiance
+matrix is not retained as a pixel spectral-radiance cube. The evaluation
+surface includes:
 
-- pixel-integrated radiance or expected-electron image;
+- expected-electron image;
 - detector spectral response and bandpass view;
 - exposure/time-integration view;
 - expected ADC image and deterministic digitization settings;
@@ -333,11 +341,63 @@ curved/washed integral, and planar-MOC/reflected-domain lanes to the common
 sectioned-tube display. It also retains unit-bearing channels, optional region
 polygons, named boundary paths, and lane-specific fidelity/promotion metadata.
 
+The supporting `plume.visual.model-lane@1` capability carries that full
+bundle alongside the canonical sectioned-tube result, binding both to the
+same provider, request, frame, and snapshot. All five lane adapters now emit
+this source-bound result through the common lifecycle. Each view remains
+conditional on the fields and geometry returned by its source; the bundle
+does not fill missing channels or infer physical structure.
+
+| Fidelity lane | Provider data retained | Canonical Visualization coverage |
+| --- | --- | --- |
+| Basic shock-cell | Solved zones, flow states, support bounds, reference area, and declared angle/region data | Source-bound model-lane bundle and common gallery; exact zone polygons and declared fields; a matched-flow result without finite zones has no region field; exploratory/unverified ceiling |
+| Reduced-order shock train | Calibrated train result, cell metrics, and declared zones/channels | Source-bound model-lane bundle and common gallery; retained zones or metric-derived core envelopes are labeled as calibrated cells, with claim limits visible |
+| Straight top-hat integral | Integral result with retained states, channels, paths, and generated display interval polygons | Dedicated straight-integral provider and common gallery; polygon temperature/pressure are endpoint arithmetic-mean display estimates, while section channels retain selected source-state values |
+| Curved/washed integral | Solved curved stations, centerline, and returned channels/paths | Source-bound model-lane bundle and common gallery; curved geometry is preserved; no polygon field is retained for radial slice or region-map values |
+| Planar MOC/reflected-domain | Retained cells, cell-associated flow samples, residual fields where present, and boundary paths | Source-bound model-lane bundle and common gallery; per-cell sample semantics and research-only ceiling remain explicit |
+
+The five-lane gallery-set fixture verifies one independent bundle and
+per-lane artifact manifest. Five provider parity modules compare provider
+results with the exact standardizer bundle, including sections, channels,
+fields, paths, diagnostics, and claims. The renderer reports unavailable
+views when a lane does not retain the needed field. This closes local
+provider-to-adapter and gallery coverage; agreement with independent physical
+observations remains a separate open gate.
+
+The planar-MOC bundle's inner tube is generated from the same visual request;
+its nested result digest, output frame, claims, provider identity, and snapshot
+are checked against the outer bundle result. This preserves the 2-D field and
+does not reinterpret its illustrative projected envelope as an axisymmetric
+solution.
+
+The standard model gallery accepts the public MOC result directly, exports
+that exact result beside its renderer bundle, and binds the view spec to both
+the renderer-bundle and source-result digests. Its default field panel selects
+the first declared physical field channel; explicit selections remain
+available. A rendered MOC cell/Mach panel and the illustrative overview were
+visually reviewed. They retain the research label and do not establish
+provider-observation agreement or physical acceptance.
+
 The planar-MOC result is shown as retained 2-D field cells and boundaries plus
-an explicitly illustrative projected envelope. This does not add a public MOC
-provider or authorize a production claim. See
+an explicitly illustrative projected envelope. The MOC provider now exposes
+the retained bundle through the supporting model-lane capability; this does
+not authorize a production claim. See
 [`model_visualization_standard_v1.md`](model_visualization_standard_v1.md) for
 the lane matrix and required views.
+
+The retained source-point Prandtl--Meyer expansion fan also has a dedicated
+`standardize_moc_expansion_fan_visualization` adapter into the same planar-MOC
+bundle and gallery. It preserves each triangular fan sector with explicit
+region labels and cell-centroid Mach, flow angle, static and total pressure,
+density, temperature, and velocity channels. The caller supplies total
+temperature and gas constant because the fan's characteristic state does not
+carry absolute temperature. The view retains both characteristic-compatibility
+and direct-ray centerline constructions plus the two retained rays that bound
+the displayed fan sectors. Its
+sectioned tube is an illustrative envelope around the 2-D fan cells; the
+adapter labels the fan open and keeps global closure and production claims
+false. A bundle digest binds the complete fan view, while canonical product
+evaluation still receives its caller-owned source snapshot metadata.
 
 ## Interaction model
 
@@ -487,6 +547,261 @@ evaluation layers for the four strict `ProductResult` families:
   and links its angular-bin heatmap, source pose in its own frame, validity
   counts, and result ID. The pose panel labels its x-z projection explicitly;
   the heatmap labels radiometric units and leaves empty bins visibly masked.
+- `exhaust_plume.contracts.visualization` now adapts canonical v1 visual,
+  Signature, and spectral ray-transfer results, plus axisymmetric zone,
+  conservative support, and projected-area capabilities. Signature and ray
+  views require their exact request/result pair because those result contracts
+  intentionally omit their direction/ray axes; masks, statuses, intervals,
+  uncertainty, and source lineage remain intact.
+
+## Shared API result coverage audit (2026-11-13)
+
+This matrix separates registered result contracts from renderer support and
+keeps unimplemented capability identities visible. Static and interactive
+refer to local evaluation surfaces; neither implies physical or measurement
+validation.
+
+| Public result or input family | Required binding | Renderer-neutral and rendered views | Current surface / remaining audit |
+| --- | --- | --- | --- |
+| `VisualSectionedTubeResult` (`plume.visual.sectioned-tube@1`) | Exact visual result metadata | Tube overview, orthographic projections, station inspector, declared channel plots, mesh QA; static and linked interactive gallery | Regions and shock features must be returned as declared data; never inferred from tessellation |
+| `SpectralRadiantIntensityResult` (`plume.signature.spectral-radiant-intensity@1`) | Exact `SpectralSignatureRequest` plus result | Spectrum, wavelength/direction heatmap, direction sphere, uncertainty and masks; static and linked interactive gallery | No invented scalar angle; time maps use compatible exact samples and do not interpolate |
+| `SpectralRayTransferResult` and canonical `CanonicalSpectralRayTransferData` (`plume.optical.spectral-ray-transfer@1`) | Exact `SpectralRayTransferRequest` plus result; canonical adapter verifies request digest and frame | Compatibility result: ray bundle and linked source-radiance/transmittance views. Canonical v1: exact requested `t_min`/`t_max` projections, separate source-radiance/transmittance spectra and fields, provider-supplied absolute-standard-uncertainty error bars/field, masked samples, and exact source export; static and linked interactive gallery | Compatibility result does not add uncertainty to its frozen DTO. Canonical v1 makes absent estimates explicit and does not infer hit masks, path intervals, or uncertainty. Canonical route browser interaction and provider-bound path/radiance comparison remain open |
+| `PlumeFluxSectionResult` (legacy compatibility witness) | Exact single-section result and envelope | Section pose, flux vector/scalar, second moment, species, residuals; legacy static and linked interactive gallery | Does not define a station collection or authorize a series view |
+| `EngineeringFluxSectionResult` (`plume.engineering.flux-section@1`) | Exact request/result digest, source snapshot time, output frame, centerline reference, ordered requested arc-length stations, and per-station status/sampling method | Source-bound station scatter plots plus a linked interactive quantity/station inspector for mass flow, species flow, vector components and magnitude, stagnation-enthalpy flux, pressure, pressure residual, second moments, area, and radius; exact status/field CSV and JSON exports | Uses requested stations only, with no interpolated display points. Failed rows remain blank; uncertainty payload is preserved without interpreting arbitrary producer fields. Provider evaluation and measurement validation remain pending |
+| `SpatialSupportResult` / `SpatialSupport` (`plume.spatial.support@1`) | Exact result metadata when available; payload-only adapter marks lineage unavailable | Declared support bounds in three orthographic views, characteristic extent, conservativeness; static gallery | No inferred plume geometry or flow; payload-only DTO has no provider/snapshot provenance |
+| `ProjectedAreaResult` / `ProjectedAreaCapability` (`plume.spatial.projected-area@1`) | Exact result metadata when available; payload-only adapter marks lineage unavailable | Declared area scalar and closed-zone count; static gallery | No shape, viewing direction, radiance, or detector-image inference |
+| `AxisymmetricZoneFieldResult` / `AxisymmetricZoneField` / `AxisymmetricZone` (`plume.spatial.axisymmetric-zone-field@1`) | Exact result metadata for result form; raw field form has only its declared fields | Separate axial/radial views for declared pressure, temperature, density, Mach, phase, and optional declared angles; JSON/CSV; static and linked interactive gallery with exact polygon/zone selection and quantity/phase selector | Bound view spec and source/data digests; selected-zone inspector and exact JSON/CSV exports. Raw payloads explicitly have no source provenance. No 3-D revolution, between-zone interpolation, or inferred regions. Focused renderer checks pass; browser runtime remains open |
+| `ModelLaneVisualizationResult` (`plume.visual.model-lane@1`) | Exact provider/request/snapshot bundle | Five independent fidelity galleries with declared geometry, fields, regions, paths, axial profiles, masks, and diagnostics; time views consume exact mission snapshots | Per-lane views are conditional on retained data; no cross-lane promotion or source-field inference |
+| `FpaVisualizationInput` (downstream operator result, not a primary plume provider) | Exact `FpaVisualizationSpec` bound to the complete input digest, including a pixel image bound to its exact source result | Pixel layers, detector spectral response, exposure, IFOV/FOV, declared PSF kernel/scope/edge policy, and digitization views; static and standalone interactive gallery | Missing/mismatched source-image or optics binding is rejected; invalid PSF support remains masked; no inferred camera rays, optical depth, detections, noise realization, or measured counts |
+| `plume.spatial.local-field@1` (`SpatialLocalFieldResult`) | Ordered `(x, r, 0)` points in the exact result frame, composite `<percent-encoded-field_id>/<percent-encoded-channel_id>` IDs, exact request digest, source-result/snapshot lineage; each channel declares semantic, unit, sampling method, per-point status, and optional source uncertainty | Equal-scale selectable XY/XZ/YZ exact-point maps, field selector, click or exact-point selector, per-point status/uncertainty inspector, point/status JSON and CSV; digest-bound static and linked interactive galleries | Containing-cell values are available for basic shock-cell, reduced-order shock-train, straight-integral, and planar-MOC results with retained polygons; no interpolation or extrapolation. Off-plane, unsupported, ambiguous, and missing samples fail closed or retain explicit statuses. Curved/washed integral has no cell field and does not advertise this capability. Provider measurement validation remains pending; manifest keeps `release_supported: false` |
+| `plume.image.spectral-radiance@1` (`SpectralRadianceImageResult`) | Exact ray request/result and pixel-geometry digests; per-pixel source radiance, separate background transmittance, validity, and wavelength axes | Source-radiance and transmittance maps at a selected wavelength; validity map; separate selected-pixel radiance and transmittance spectra; exact JSON/CSV; source-bound static gallery and linked interactive pixel/wavelength viewer | Implemented for exact pixel row/column coordinates; the shared canonical dispatcher passes the exact result to its digest-bound renderer. Invalid values remain masked and export blank in CSV. Pixel indices do not imply angles or physical coordinates. Provider sampling and measurement validation remain open. FPA views consume the downstream detector input; detector electrons are not source radiance |
+
+## VIZ-2 API/view conformance audit (2026-11-14)
+
+The audit matched every public result/input row above to its actual renderer
+entry point and focused software regression. It found one dispatch gap:
+axisymmetric zones had a dedicated renderer and canonical adapter, but the
+shared static dispatchers did not route the source-bound result or canonical
+DTO. `render_product_gallery` and `render_capability_gallery` now route both
+forms to the digest-bound zone gallery.
+
+| API/view family | Renderer path covered | Focused software evidence |
+| --- | --- | --- |
+| Sectioned-tube, Signature intensity, ray transfer, and legacy flux section | `render_product_gallery`; `write_interactive_product_gallery` for linked views | `tests/src/products/test_visualization_gallery.py`; Signature query and time behavior in `test_signature_mvp.py` and `test_signature_timeline.py` |
+| Engineering flux section series | `render_product_gallery`; `write_interactive_product_gallery` | `tests/src/products/test_engineering_flux_section_gallery.py` |
+| Spatial support and projected area | `render_product_gallery` / `render_capability_gallery` | `tests/src/products/test_visualization_gallery.py` |
+| Axisymmetric zone field | `render_product_gallery` / `render_capability_gallery`; `write_interactive_product_gallery` | `tests/src/products/test_zone_gallery.py`; `test_axisymmetric_zone_interactive_gallery.py` |
+| Five independent model lanes | `render_model_visualization_gallery` and gallery-set dispatcher | `tests/src/products/test_model_gallery.py`; `test_model_visualization.py` |
+| Downstream FPA input | `render_fpa_gallery`; `write_interactive_fpa_gallery`; canonical Visualization extraction with exact FPA spec | `tests/src/products/test_fpa_gallery.py`; `tests/src/validation/test_fpa_visualization.py` |
+| Spatial local field | `render_product_gallery`; `write_interactive_product_gallery` | `tests/src/products/test_spatial_local_field_gallery.py` |
+| Spectral radiance image | `render_product_gallery`; `write_interactive_product_gallery` | `tests/src/products/test_spectral_radiance_image_gallery.py` |
+
+The focused cross-family selection passes **113 tests**. Ruff passes, the
+canonical registry-to-matrix checker reports 10 IDs exactly once, and
+`git diff --check` passes. A local Chromium 140 run opened the standalone zone
+and local-field galleries: zone click and keyboard selection, phase selection,
+JSON/CSV/view-spec downloads, invalid local-field masking/status, point
+selection, and view-spec download all worked with zero page errors. Screenshot
+review corrected a duplicate polygon in the inspector and an overlapping
+radial-axis label. This browser check covers representative galleries only.
+Provider measurement agreement remains separate and unproven.
+
+The `CapabilityId` enum also names helper categories without independent
+typed request/result contracts, including `centerline-tube-field`,
+`local-flow-state`, `optical-medium`, `scene-radiance-renderer`, and
+`uncertainty`. They are explicitly outside the supported standard renderer
+input surface at this revision; reconsider them if standalone typed contracts
+are added.
+
+The distinct model gallery standardizes the five solver lanes through
+`StandardizedModelVisualization`; its field polygons, region labels, named
+paths, and claim metadata remain source-declared. The source-point expansion
+fan uses an explicit adapter into the planar-MOC lane and remains
+research-only. Signature timeline views consume exact compatible
+request/result samples and do not interpolate between them. These are
+renderer and contract capabilities, not physical validation evidence.
+
+The canonical axisymmetric-zone capability has static and linked interactive
+renderers for `AxisymmetricZoneFieldResult`, `AxisymmetricZoneField`, one
+`AxisymmetricZone`, and the canonical renderer-neutral projection.
+`render_product_gallery` and `render_capability_gallery` both route supported
+zone data to `render_axisymmetric_zone_gallery`. It emits
+separate axial/radial views for pressure, temperature, density, Mach, and the
+declared phase categories, plus exact JSON/CSV zone data and digest-bound view
+metadata. The linked view selects a declared physical quantity or phase and
+an exact polygon/zone, and exports the exact embedded zone values. It retains
+geometry status and the axis definition. The gallery
+does not revolve the supplied 2-D zones into 3-D, interpolate between zones,
+or invent provider/source provenance absent from the contract. Three focused
+renderer-specific tests pass, and the scalar and phase views were visually
+reviewed. Direct static renderers now cover both remaining capability
+payloads: support is shown as three orthographic projections of its declared
+AABB, with zero-width dimensions rendered as lines or points without added
+thickness, while projected area is shown only as a scalar plus closed-zone
+count. Canonical adapters accept matching `CanonicalVisualizationSourceContext`
+metadata; the view spec binds the separate payload and source-context digests,
+and the manifest records provider, result, snapshot, frame, time, and
+provenance. Payload-only legacy calls explicitly mark lineage unavailable.
+The public source-bound `SpatialSupportResult` and `ProjectedAreaResult`
+contracts now register versioned schemas and deterministic fixtures. The
+canonical basic shock-cell provider evaluates both through the shared
+snapshot lifecycle; exact request, snapshot, time, output frame, and provider
+lineage remain attached. Support is explicitly limited to the solver's x-r
+section embedded at z=0, and reference area is identified as the nozzle-exit
+disk rather than a view-dependent projection. Result claims remain
+engineering-approximate with radiation not applicable. Canonical visualization
+dispatch consumes the results directly; payload-only legacy inputs remain
+lineage incomplete. The focused contract, asset-generation, API-import,
+provider, and gallery suites pass (`67 passed`), Ruff passes, and
+`git diff --check` passes. The all-provider/fidelity view audit and
+provider-feature acceptance remain open.
+
+The five-lane gallery integration renders the overview, projections, channels,
+fields, field uncertainty, and diagnostics/claims views for representative
+result fixtures from every declared lane. The manifest preserves each
+independent bundle digest and non-production claim ceiling. The test passes
+(`1 passed` in `21.02 s`); Ruff and `git diff --check` pass. Its reduced-order,
+curved, and planar-MOC inputs are locally constructed fixtures, so this does
+not prove provider-output completeness or external feature agreement.
+
+The 2026-11-13 focused dispatch/gallery check passes **39 tests** across the
+public v1 contracts, standardized model visualization, FPA visualization, and
+expansion-fan gallery; Ruff passes. The expansion-fan gallery test now selects
+Matplotlib's noninteractive Agg backend itself, so the suite also passes
+without an environment override on macOS. The full gate remains open for the
+exhaustive per-view/per-lane acceptance review, browser-driven interaction,
+and provider-bound geometry/feature comparisons.
+
+The linked ray-transfer gallery now renders its declared 3-D ray origins and
+directions in XY, XZ, and YZ projections with equal metric scale. The selected
+ray is highlighted in all three views, while source-radiance and
+background-transmittance plots stay separate and linked to that ray. The
+focused gallery regression passes and the embedded JavaScript passes
+`node --check`; this closes the orthographic-view slice only. Browser
+interaction and provider-bound ray-path comparisons remain open.
+
+The basic shock-cell zone-field capability now has a source-bound v1 result
+carrying the exact snapshot metadata and the solver's retained polygons,
+labels, scalar states, and optional shock/turn angles. Its canonical gallery
+preserves lineage in the manifest and data payload, exports region labels and
+angle values/missingness to CSV, groups the phase view by declared region
+type, and renders an angle panel only when that angle is supplied. The canonical
+provider matches the raw-result adapter field-by-field. Matched-flow
+snapshots fail closed for this capability because they contain no finite
+zones. The focused contract/provider/gallery suite passes (`32 passed`), and
+the strengthened provider-to-gallery lineage/CSV regression passes (`1
+passed`); Ruff and `git diff --check` pass. This is basic-lane software
+conformance evidence; generated phase and angle panels were visually checked.
+It is not provider-observation or physical validation. The
+remaining provider/fidelity matrix and observation comparisons stay open.
+
+## Mission-time model Visualization gallery
+
+`write_interactive_model_visualization_timeline_gallery` writes one
+standardized static model gallery per exact `MissionVisualizationTimeline`
+sample and a standalone no-network page with a discrete sample selector.
+Each selection shows the overview, projections, channels, fields,
+axial-slices, regions, field-uncertainty, and diagnostics/claims views, plus
+the exact source pose, altitude, throttle, remaining propellant, ambient
+state, and continuous operating controls. The manifest records every sample's
+result and snapshot identity, model bundle and view-spec digests, frames,
+retained sectioned-tube arc-length extent, maximum section semiaxis, and
+relative artifact paths. Spatial plot bounds are computed over all exact
+samples and reused in each per-sample view, so geometry does not autoscale
+independently as time changes. Caller-supplied bounds must enclose all
+rendered bundle geometry.
+
+The linked geometry chart plots the two retained display-geometry measures
+against geopotential altitude only when all samples declare altitude;
+otherwise it uses mission time for every point. Points represent exact
+evaluated samples, are not connected or interpolated, and update the selected
+sample when activated by pointer or keyboard. The values are not validated
+physical plume boundaries. The chart does not apply source pose to the local
+geometry because the output-frame child relationship is not declared.
+
+The selector never interpolates visual geometry or field channels. Geometry
+stays in its declared Visualization output frame; the source pose remains
+metadata and is not applied again. The source-trajectory table labels the
+source-pose frame separately from the geometry/output frames. Focused gallery
+coverage passes for exact sample times, changing mission state, retained
+lineage, all declared static views, and relative artifact existence. The
+combined timeline/model-gallery suite passes (11 tests), Ruff passes, the
+inline JavaScript passes `node --check`, and a Node DOM-shim smoke advances the
+selector through both exact samples. Static image review exposed and corrected
+crowded 3D overview labels: the shared gallery now uses a horizontal color
+scale and a sparse z-axis tick locator while preserving physical bounds and
+aspect ratio. This is evaluation tooling and does not create physical,
+provider-validation, or production evidence. At this checkpoint, sandboxed
+Playwright launches with Chromium, Firefox, and WebKit terminated before a
+page could load (Chromium reported a denied Mach-port bootstrap and `SIGTRAP`);
+browser interaction was unverified at that time. A later offline Chromium run
+with the approved host-browser execution path is recorded below.
+
+The 2026-11-14 geometry-chart update adds an exact-sample series for retained
+sectioned-tube extent and maximum semiaxis, selected-point highlighting, and
+the altitude-to-time fallback. The complete focused mission-timeline module
+passes (33 tests); Ruff and Python compilation pass. This confirms local
+contract/rendering behavior only; provider-observation agreement, physical
+boundary validity, and real-browser interaction remain separate gates. The
+generated page's inline JavaScript passes `node --check`; a Node DOM-shim smoke
+confirms both metric series render, activating a sample selects its exact
+time, and both corresponding markers receive the selected highlight.
+
+## Signature trajectory and time-series explorer
+
+The Signature evaluation surface needs to show how angular emission changes
+over a sampled mission timeline, while making clear which source sample is
+being inspected. `write_interactive_signature_timeline_gallery` is exported
+from `exhaust_plume.products`. The current static review uses a deterministic
+two-sample fixture with valid, invalid-only, mixed-validity, and unsampled
+angular bins plus declared uncertainty. Invalid-bearing bins are hatched,
+unsampled bins remain blank, valid samples determine the shared color scale,
+and the direction trace keeps invalid times as gaps. The renderer exports
+per-bin direction membership and uncertainty to
+`signature_timeline_heatmap_cells.csv`; point error bars preserve uncertainty
+when it is declared at only one sample. The original exact-sample frames at
+`t=0` and `t=2 s` also confirm the source-position projection, units, and
+lineage.
+
+Its acceptance contract is:
+
+- Select only an exact timeline sample, wavelength, and sampled direction;
+  never interpolate a Signature result between times or directions.
+- Show a binned angular heat map for the selected exact sample and a separate
+  exact-direction trace over the retained timeline samples. Label both axes,
+  units, frame IDs, binning, and the selected sample.
+- Keep one color range across times for the selected wavelength so temporal
+  comparisons remain meaningful. Distinguish empty, invalid, and valid bins;
+  do not turn invalid samples into zero intensity.
+- Show the source position and its frame with the exact result, snapshot,
+  provider, and model-lineage identities. Carry validity and any declared
+  standard uncertainty into the view and its exported manifest/spec.
+- Label the plotted quantity as source spectral radiant intensity
+  (`W sr⁻¹ m⁻¹`). The view does not apply atmosphere, ray transfer, optics,
+  detector response, or a radiance measurement operator, and it is not
+  validation evidence.
+- Export a deterministic view-spec JSON that records the selected exact
+  sample, wavelength, direction, frames, source identities, binning, and
+  no-interpolation guardrail.
+
+The implementation is publicly exported; 11 focused Signature timeline
+tests pass, covering masks, uncertainty, lineage, units, and view-spec
+metadata. The per-bin CSV uses explicit LF line endings and has a regression
+that rejects platform-dependent CRLF output. The original two-sample
+table-provider HTML still passes `node
+--check`, and its exact-sample preview remains at
+`/private/tmp/signature-timeline-review.html`. The static mask/uncertainty
+review artifacts are in `/private/tmp/signature_timeline_mask_review/`.
+Visual inspection confirms invalid-only and mixed bins are hatched, unsampled
+bins remain blank, the shared color scale is retained, invalid trace samples
+are gaps, and isolated declared uncertainty appears as point error bars.
+At this checkpoint, browser-driven selector changes and view-spec export were
+unverified because sandboxed headless Chrome/Chromium exited with `SIGABRT`.
+The later offline Chromium audit below now exercises exact sample, wavelength,
+direction, mixed-validity bins, uncertainty, and export. These remain synthetic
+review artifacts, not physical or validation evidence. Any unsupported axis
+or missing uncertainty remains absent or masked; it must not be filled from a
+neighboring sample.
 
 The FPA boundary, renderer-neutral projections, static gallery, interactive
 explorer, and validation-readiness checker are implemented. Remaining FPA work
@@ -537,6 +852,18 @@ This first schema does not describe momentum-vector or second-moment
 uncertainty, and no uncertainty is inferred for the sectioned-tube or ray
 contracts when those contracts do not provide a declared numeric field.
 
+Standardized model-lane bundles likewise accept optional source-declared
+absolute uncertainty for station channels and polygon-field channels. The
+model gallery preserves per-sample missingness and renders only available
+station uncertainty as a masked display band; it does not infer a confidence
+level, fill missing values, or promote the lane's claim ceiling.
+
+The model-lane gallery also writes a source-bound `model.station-inspector`
+JSON artifact for the selected station. It carries the exact section pose,
+radii, declared channel values and uncertainties, selected path identities,
+bundle/view-spec digests, and claim ceiling so downstream renderers do not
+need to recover physical parameters from pixels.
+
 ## Milestones and exit gates
 
 ### M0 — Shared foundation
@@ -575,7 +902,9 @@ contracts when those contracts do not provide a declared numeric field.
   residual cards;
 - add collection wrappers only after a public multi-section/time contract is
   available;
-- add support/projected-area views when their public result contracts exist.
+- audit provider and capability coverage across all five fidelity lanes;
+  add source-bound views only for exact retained outputs and document each
+  lane's unsupported states and claim ceiling.
 
 ### M5 — Comparison and downstream composition
 
@@ -604,3 +933,196 @@ contracts when those contracts do not provide a declared numeric field.
 - Higher-fidelity comparisons never mutate or retrain the basic lane.
 - A display can expose a claim; it cannot create a claim absent from the
   result contract and validation evidence.
+
+## Spectral-radiance image gallery increment (2026-11-14)
+
+`render_product_gallery` and `write_interactive_product_gallery` now accept
+`SpectralRadianceImageResult`. The static gallery renders separate source
+radiance and background-transmittance maps, a validity map, and separate
+selected-pixel spectra for each quantity. It exports an exact result JSON,
+per-pixel/per-wavelength CSV, and a digest-bound view spec. Invalid pixels
+remain visibly masked and their CSV radiance/transmittance cells are blank;
+their declared status remains in the exports.
+
+The standalone linked viewer selects source radiance, transmittance, or
+validity, and allows wavelength and pixel selection by controls or by clicking
+the image. Raster display uses nearest source pixels. Axes identify zero-based
+pixel row and column; they do not imply angular or physical coordinates. The
+result and request lineage remain visible, and FPA detector outputs remain a
+separate contract.
+
+The synthetic fixture gallery was visually inspected. Image, generic gallery,
+and local-field regressions pass (`28 passed`); Ruff passes and the embedded
+viewer script passes `node --check`. These checks verify software behavior
+only. Provider-output parity and measurement-space validation remain open.
+
+## API-by-view regression sweep (2026-11-14)
+
+The focused cross-family selection passes **109 tests** across the standard
+product galleries, spectral-radiance images, local-field and zone galleries,
+five-lane model visualization, FPA views, mission-time visualization, Signature
+timeline maps, and FPA visualization contracts. It exercises the current
+static and linked-gallery dispatch paths and exact state/request bindings in
+these suites. The spectral-radiance image case now enters through
+`extract_canonical_visualization_data` before the standard gallery dispatcher.
+
+This is local software and fixture evidence. It does not establish runtime
+browser interaction quality, provider-output parity for every model lane,
+external observation agreement, or physical validity. Curved-lane spatial
+fields remain unsupported because the retained result has no cell polygons;
+engineering-flux contract resolution and the broader provider/fidelity
+acceptance matrix remain open.
+
+## Canonical API matrix synchronization (2026-11-14)
+
+Added `scripts/check_visualization_api_coverage.py` to compare the canonical
+public capability registry with the API-by-view matrix above. Running
+`python3 scripts/check_visualization_api_coverage.py` reports that all 10
+registered capability IDs appear exactly once, with no stale or unknown IDs.
+This closes the registry-to-matrix bookkeeping check. It does not establish
+that each renderer covers every retained field, that all five providers emit
+comparable data, that browser interactions work, or that any view agrees with
+physical observations. Those implementation and validation gates remain open.
+
+## Engineering-flux interactive station explorer (2026-11-14)
+
+`write_interactive_product_gallery` now accepts the canonical
+`EngineeringFluxSectionResult` and its result-bound
+`EngineeringFluxSectionGallerySpec`. The standalone no-network viewer selects
+a declared quantity and one exact requested station, plots values against
+centerline arc length, and shows the selected sample's status, sampling method,
+position, tangent, section quantities, species, uncertainty, and source
+lineage. It includes momentum components, advective and pressure-thrust
+components, second-moment entries, and separate stagnation-enthalpy and legacy
+total-energy quantities. Failed samples and absent species remain null gaps;
+the viewer performs no interpolation.
+
+The focused engineering-flux gallery selection passes (`4 passed`), Ruff
+passes, and the generated inline JavaScript passes `node --check`. This is
+local contract and renderer evidence. Browser-driven interaction and
+provider/measurement acceptance remain separate gates.
+
+## Spatial local-field interactive point explorer (2026-11-14)
+
+`write_interactive_product_gallery` now accepts a source-bound
+`SpatialLocalFieldResult` with its digest-bound `SpatialLocalFieldGallerySpec`.
+The standalone viewer selects among declared channels and allowed XY/XZ/YZ
+projections, plots exact query points at equal metric scale, and lets users
+select a point from the control or by clicking its marker. The inspector keeps
+the frame, coordinates, value, status, sampling method, and optional
+uncertainty together. Failed or unavailable samples use a separate neutral
+marker and remain null; no connecting surface, interpolation, path, or time
+axis is inferred.
+
+The focused local-field gallery selection passes (`4 passed`), Ruff passes,
+and the generated inline JavaScript passes `node --check`. This is local
+contract and renderer evidence; browser-driven interaction and provider
+measurement acceptance remain open.
+
+## Exact-zone inspector and responsive-layout increment (2026-11-14)
+
+The interactive axisymmetric-zone gallery now shows a compact selected-zone
+summary for the chosen quantity, cell, declared region and phase, geometry
+status, pressure, temperature, density, Mach, and supplied shock/turn angles.
+Exact polygon vertices remain available in a collapsed inspector, while the
+existing JSON and CSV exports retain the complete data. The selection summary
+announces updates to assistive technology, and long source digests wrap on
+narrow screens.
+
+The current 11-module Visualization gallery/timeline regression selection
+passes (`132 passed`); the focused zone gallery selection passes (`4 passed`).
+Chromium verified quantity and exact-zone controls, keyboard polygon
+selection, JSON download, and desktop/mobile layouts with zero page errors and
+no horizontal overflow at a 390-pixel viewport. Ruff, the canonical API
+coverage checker (10 IDs exactly once), and staged/unstaged whitespace checks
+pass. This closes one interactive UI slice; provider agreement, physical
+feature acceptance, and external measurement validation remain open.
+
+## Chromium interaction audit across interactive product galleries (2026-11-15)
+
+Headless Chromium exercised three standalone galleries generated from their
+contract-test fixtures. The radiance-image view rendered its default source
+radiance layer, changed to the validity layer and second wavelength, selected
+an invalid pixel, exposed its `invalid_sample` status and mask, and exported a
+view spec bound to the exact selected pixel and source digest. The FPA gallery
+changed detector layer, pixel column, and wavelength and exported the matching
+selection. The engineering-flux gallery changed quantity and selected an
+invalid requested station; the inspector preserved the null section and
+`interpolation_performed=false`, and the export retained that exact station
+and quantity.
+
+The browser audit found two radiance-image defects. The layer identifier
+`source_spectral_radiance` did not map to the retained payload field
+`source_spectral_radiance_W_m2_sr_m`, raising a JavaScript exception on the
+default view. The shared export handler also assumed a nested `source.frame`
+although this result carries `source.output_frame_id`. Both paths now handle
+the declared payloads, and the image regression checks cover the field mapping
+and frame fallback.
+
+All three galleries completed with no page errors, console errors, failed
+requests, or external network requests. Their focused Python selection passes
+(`13 passed`); Ruff and syntax compilation pass for the changed renderer and
+regression. This is local interaction, export, and contract evidence. Browser
+coverage alone does not establish provider agreement or external measurement
+validation; those acceptance gates remain open.
+
+The same offline browser run also exercised the Signature angular timeline,
+mission-time gallery, ray-transfer gallery, standard sectioned-tube,
+radiant-intensity, and legacy flux galleries, and the spatial local-field
+inspector. It selected the exact `t=2 s` angular sample and wavelength, exposed
+a mixed valid/invalid bin with its valid-sample uncertainty, showed the
+exact-direction trace with one valid sample out of two, and exported
+`temporal_interpolation=false`. Mission-chart clicks selected the exact
+`t=10 s` and `t=0 s` samples and loaded eight static views for the selected
+state. Ray selection and wavelength updated the linked views and exact source
+export. The standard tube, radiant-intensity, and flux pages changed their
+station/channel, direction/wavelength, and species selections and exported
+matching view specs. The local-field inspector selected an
+`outside_applicability` point, preserving its null value and uncertainty,
+frame, and no-interpolation status in the inspector and export.
+
+These seven additional pages also completed with zero page errors, console
+errors, failed requests, or external network requests. Together with the
+radiance-image, FPA, and engineering-flux checks above and the earlier
+axisymmetric-zone browser check, the current evidence covers the identified
+interactive product surfaces. It does not close the five-lane retained-field
+audit, provider geometry/feature comparisons, or any physical measurement
+validation.
+
+## Five-lane retained-field and view audit (2026-11-15)
+
+The five provider parity modules and representative standardizer/gallery
+checks pass (**30 passed**). Together they compare each provider result with
+its lane bundle and exercise the independent five-lane gallery manifests,
+per-lane view artifacts, and masked MOC field values. Ruff, Python syntax
+compilation, staged/unstaged `git diff --check`, and the 10-ID canonical
+Visualization coverage check pass.
+
+The audit records each lane's actual field/path availability and value
+association. Straight-integral polygon temperature and pressure are now
+identified as endpoint-mean display estimates; exact selected state samples
+remain in section channels. MOC profiles preserve cell-sample semantics,
+curved-integral profiles report missing polygon fields, and basic/reduced
+lanes retain their conditional region/envelope limits. The gallery labels
+polygon value association without implying all values are zone-constant.
+
+This closes local five-lane API/view and provider-to-adapter parity coverage.
+It does not establish independent observation agreement, physical field
+validity, or release readiness; those gates remain open in the product-suite
+roadmap.
+
+## Canonical v1 ray-transfer gallery and uncertainty (2026-11-15)
+
+`CanonicalSpectralRayTransferData` now dispatches through both standard gallery
+entry points. The static gallery renders the exact requested ray interval in
+XY/XZ/YZ views, separate radiance and transmittance plots/maps, and an
+uncertainty view/error bars only for explicitly supplied valid samples. The
+interactive payload retains the same request/result binding, interval
+endpoints, masks, and uncertainty values. CSV and JSON exports distinguish a
+provider that supplied no uncertainty matrix from a supplied matrix with no
+estimate for a particular sample.
+
+The canonical gallery, public contract, and existing visualization selection
+passes (**39 passed**); Ruff and `node --check` pass, and static ray geometry
+and spectra were visually inspected. Browser-driven interaction/export for
+this new canonical route and provider-bound physical comparison remain open.

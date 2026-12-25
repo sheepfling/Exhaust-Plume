@@ -1,0 +1,2078 @@
+{
+  "command": [
+    "/Library/Frameworks/Python.framework/Versions/3.12/bin/python3",
+    "scripts/generate_whitepaper_figures.py"
+  ],
+  "environment": {
+    "dependencies": {
+      "matplotlib": "3.10.8",
+      "numpy": "2.4.2",
+      "pydantic": "2.11.7",
+      "pyyaml": "6.0.2",
+      "scipy": "1.15.3"
+    },
+    "platform": {
+      "machine": "arm64",
+      "release": "25.6.0",
+      "system": "Darwin"
+    },
+    "python": "3.12.3",
+    "requirements_lock": {
+      "path": "docs/whitepaper/requirements.lock",
+      "sha256": "6d16c9bc45101d9b18fc830929fd15f8dc0d029e78fa911b44da3f05d4c22812"
+    }
+  },
+  "figures": [
+    {
+      "artifacts": [
+        {
+          "bytes": 142487,
+          "media_type": "image/png",
+          "path": "docs/whitepaper/generated/system_architecture.png",
+          "sha256": "45a2a0dc08e0be3fae1121d1b75044365cc438ac332eadc8e94c691c1ad7b9c0"
+        },
+        {
+          "bytes": 4610,
+          "media_type": "application/json",
+          "path": "docs/whitepaper/generated/system_architecture_graph.json",
+          "sha256": "6145891f30ec32fe5cc1704983a47b2e0325b4fa3c96c83542ecff8b4fe95d3f"
+        }
+      ],
+      "claim_ceiling": "Not a complete runtime call graph, claim of universal provider capability, or validation result.",
+      "details": {
+        "edge_count": 21,
+        "guardrails": [
+          "MOC is a research lane and not a general production provider.",
+          "Dashed edges do not imply every provider supports every lane or automatic claim promotion.",
+          "A visual envelope, table lookup, or ray result does not by itself establish a detector measurement."
+        ],
+        "node_count": 16
+      },
+      "evidence_class": "source-grounded architecture map with exact node/edge backing JSON",
+      "figure_id": "system-architecture",
+      "implementation_sources": [
+        {
+          "path": "src/exhaust_plume/api/v1.py",
+          "sha256": "71f6f972e0f520d6fcb166cb89428332529b06d531284dba472b93f3bf2cddfb"
+        },
+        {
+          "path": "src/exhaust_plume/contracts/lifecycle_v1.py",
+          "sha256": "256340b547882b52e195e5426c5fe8669b68238cfac9dec23435e19330936881"
+        },
+        {
+          "path": "src/exhaust_plume/products/model_signature.py",
+          "sha256": "668eb41fa2f10f7dc9e49bd12b5da410731e31bc0f5a6203927faac9f577dcc4"
+        },
+        {
+          "path": "src/exhaust_plume/providers/gray_ray_transfer.py",
+          "sha256": "7760f3c4ccd2adbfe20961e11d90e43ff9be59b627764c3749687244dfdd98db"
+        },
+        {
+          "path": "src/exhaust_plume/providers/signature_table.py",
+          "sha256": "c0f94e42e2874e79a06d20bf1826099b5e35ad953c685fdf5539b9eb91bdece0"
+        },
+        {
+          "path": "src/exhaust_plume/validation/fpa_operators.py",
+          "sha256": "d7be82beed49d0d5b88b0327ccc3fa565ad78f2c4b65f944a07ec419a85dddd0"
+        }
+      ],
+      "input_files": [
+        {
+          "path": "docs/whitepaper/system_architecture.md",
+          "sha256": "e870de65589aa6a937bc26aa5fcbaa6006f1d63a421bbd7ca62bfa2667d496f9"
+        }
+      ],
+      "model_status": "interface-and-workflow map",
+      "title": "System architecture and versioned product flow",
+      "units": {
+        "coordinates": "layout only; not physical axes"
+      },
+      "validity_and_masks": "Architecture/dataflow relation only; conditional edges are dashed and MOC is marked research-only.",
+      "view_spec": {
+        "claim": "simplified source-grounded architecture view; lane support is provider-specific",
+        "encoding": "solid arrows are implemented paths; dashed arrows are conditional adapters, consumers, or evidence links",
+        "layout": "four-column left-to-right system/data-flow map"
+      }
+    },
+    {
+      "artifacts": [
+        {
+          "bytes": 109080,
+          "media_type": "image/png",
+          "path": "docs/whitepaper/generated/simple_plume_zones.png",
+          "sha256": "33a2947aa82ff829d245cc271684ddd5edf213eb10d7e9bd8b4f2e8c07189dbb"
+        },
+        {
+          "bytes": 3949,
+          "media_type": "text/csv",
+          "path": "docs/whitepaper/generated/simple_plume_zones.csv",
+          "sha256": "adc00bec4ef0b2e483ef6f5fdd4af9e0bdcca4ac68bf7fa6b757674b4ea310f4"
+        }
+      ],
+      "claim_ceiling": "Historical migration anchor reproduced from source commit d1380f6ef352ab64b6b14b2db629e6392d035290 (package 0.1.0.a0); not a current-branch output or physical validation",
+      "details": {
+        "case_id": "legacy-underexpanded-m4p13",
+        "csv_uses_nonnegative_radius_half_plane": true,
+        "display_mirrored_across_symmetry_axis": true,
+        "fixture_comparison": {
+          "terminal_state_delta": {
+            "last_zone_mach": 0.0014462362058749179,
+            "last_zone_static_pressure_Pa": -110.07888153762906,
+            "last_zone_static_temperature_K": -0.5530548840728216
+          },
+          "terminal_state_expected": {
+            "last_zone_mach": 2.474708638586581,
+            "last_zone_static_pressure_Pa": 253058.81028661662,
+            "last_zone_static_temperature_K": 994.751119261631
+          },
+          "terminal_state_matches_at_rtol_1e-12_atol_1e-12": {
+            "last_zone_mach": false,
+            "last_zone_static_pressure_Pa": false,
+            "last_zone_static_temperature_K": false
+          },
+          "zone_count_matches": true,
+          "zone_types_match": true
+        },
+        "fixture_package_version": "0.1.0.a0",
+        "fixture_source_revision": "d1380f6ef352ab64b6b14b2db629e6392d035290",
+        "last_zone_mach": 2.476154874792456,
+        "last_zone_static_pressure_Pa": 252948.731405079,
+        "last_zone_static_temperature_K": 994.1980643775581,
+        "symmetry_axis_roundoff_snap_tolerance_m": 1.4210854715202004e-14,
+        "termination": "max_cell_limit",
+        "zone_count": 9,
+        "zone_types": [
+          "Isentropic",
+          "ObliqueShock",
+          "ObliqueShock",
+          "ExpansionFan",
+          "ExpansionFan",
+          "ExpansionFan",
+          "ExpansionFan",
+          "ObliqueShock",
+          "ObliqueShock"
+        ]
+      },
+      "evidence_class": "legacy regression case regenerated from fixture inputs",
+      "figure_id": "simple-plume",
+      "implementation_sources": [
+        {
+          "path": "src/exhaust_plume/models/plume/plume_solve.py",
+          "sha256": "34e28c7e082b6c1fe1cf75a8f057430273517cc8151bfe032fbaa3afe42aa429"
+        }
+      ],
+      "input_files": [
+        {
+          "path": "tests/fixtures/legacy_baseline/representative_underexpanded_case.json",
+          "sha256": "b9c48385d9f6222dfaa3a320a7f65e479e61526007b8cabe9374b1bdb6042e6e"
+        }
+      ],
+      "model_status": "overexpanded",
+      "title": "Legacy underexpanded zone and shock-cell construction",
+      "units": {
+        "mach_number_1": "1",
+        "radius_m": "m",
+        "static_pressure_Pa": "Pa",
+        "static_temperature_K": "K",
+        "x_m": "m"
+      },
+      "validity_and_masks": "The display mirrors finite polygons across the symmetry axis; the CSV stores the nonnegative-radius half-plane, snapping symmetry-axis residuals within the recorded roundoff tolerance to zero. Each corner row carries geometry_valid; non-finite legacy placeholder geometry is not plotted.",
+      "view_spec": {
+        "axes": {
+          "x": "axial coordinate [m]",
+          "y": "signed radial coordinate [m]"
+        },
+        "encoding": "axisymmetric meridional zone polygons mirrored across the symmetry axis for display; CSV retains the computed nonnegative-radius half-plane; invalid legacy geometry is not drawn",
+        "layout": "single axial-radius panel"
+      }
+    },
+    {
+      "artifacts": [
+        {
+          "bytes": 115312,
+          "media_type": "image/png",
+          "path": "docs/whitepaper/generated/straight_integral.png",
+          "sha256": "65637025a92e9313d91897542dddafd5d775ae107f9d8168a5d1c636e49f13eb"
+        },
+        {
+          "bytes": 3103,
+          "media_type": "text/csv",
+          "path": "docs/whitepaper/generated/straight_integral.csv",
+          "sha256": "351592799b0b1060522020cd97273ccb6929284efb9e3753e3e2aadab9570671"
+        }
+      ],
+      "claim_ceiling": "Frozen calorically-perfect, pressure-matched top-hat continuation; finite domain limit is not a physical plume endpoint.",
+      "details": {
+        "case_id": "pressure-matched-straight-entrainment",
+        "conservation_residuals": {
+          "momentum_relative": 0.0,
+          "total_enthalpy_relative": -2.630946153111039e-16
+        },
+        "station_count": 21
+      },
+      "evidence_class": "deterministic-model-demonstration",
+      "figure_id": "straight-integral",
+      "implementation_sources": [
+        {
+          "path": "src/exhaust_plume/models/integral/straight.py",
+          "sha256": "b7a3c306c82637c667e52694de02132ed139ea8b3acc8d4002dce771b87be156"
+        },
+        {
+          "path": "src/exhaust_plume/models/nozzle/exit_state.py",
+          "sha256": "09c5f7f8c9f71c4470d2c2c380411c682b7aeea26038b58a080b5eac88ebf43c"
+        }
+      ],
+      "input_files": [
+        {
+          "path": "fixtures/whitepaper/figure_cases_v1.json",
+          "sha256": "4d06299dfaaa903f1bb16a26aa59764c2f9002e76547ad08057d36528c1863c0"
+        }
+      ],
+      "model_status": "spatial-domain-limit; physical=False",
+      "title": "Straight integral plume profiles and conserved quantities",
+      "units": {
+        "density_kgpm3": "kg m^-3",
+        "mass_flow_rate_kg_s": "kg s^-1",
+        "momentum_flux_N": "N",
+        "pressure_Pa": "Pa",
+        "radius_m": "m",
+        "temperature_K": "K",
+        "total_enthalpy_flux_W": "W",
+        "velocity_mps": "m s^-1",
+        "x_m": "m"
+      },
+      "validity_and_masks": "All requested stations are model-valid samples; result termination_is_physical is false for the spatial-domain limit.",
+      "view_spec": {
+        "layout": "2x2 station profiles against axial coordinate",
+        "series": [
+          "mass flow rate",
+          "velocity",
+          "temperature",
+          "equivalent radius"
+        ],
+        "x_axis": "axial coordinate [m]"
+      }
+    },
+    {
+      "artifacts": [
+        {
+          "bytes": 153698,
+          "media_type": "image/png",
+          "path": "docs/whitepaper/generated/curved_integral.png",
+          "sha256": "67e18c5748cbb9b62c2ac60c63766d4e3b4ec8c782e80a855df180d55d17454d"
+        },
+        {
+          "bytes": 18571,
+          "media_type": "text/csv",
+          "path": "docs/whitepaper/generated/curved_integral.csv",
+          "sha256": "a636bb1dcc8de11116d706a5ce421e2880252671a95afcdd6d8b36f7d8d4b276"
+        }
+      ],
+      "claim_ceiling": "Synthetic constant-ambient and constant-entrainment solver case; no external curved-plume validation.",
+      "details": {
+        "case_id": "constant-ambient-curved-entrainment",
+        "function_evaluations": 1928,
+        "solver_message": "The solver successfully reached the end of the integration interval.",
+        "station_count": 81
+      },
+      "evidence_class": "deterministic-synthetic-closure-case",
+      "figure_id": "curved-integral",
+      "implementation_sources": [
+        {
+          "path": "src/exhaust_plume/models/plume/curved_plume_closures.py",
+          "sha256": "0ea862eedad082755cce4e48f1ac8837e5325534da5d49e794a69a61e4e329ab"
+        },
+        {
+          "path": "src/exhaust_plume/models/plume/curved_plume_solver.py",
+          "sha256": "28e3480c2a5fdde887d04c9f6647a820f82634de6e0b72609712a5928fab4087"
+        },
+        {
+          "path": "src/exhaust_plume/models/plume/curved_plume_state.py",
+          "sha256": "6ba49bca94c289f301a70f0f8e03fa218347d5392b352bf9dd64bf44ac0642b5"
+        }
+      ],
+      "input_files": [
+        {
+          "path": "fixtures/whitepaper/figure_cases_v1.json",
+          "sha256": "4d06299dfaaa903f1bb16a26aa59764c2f9002e76547ad08057d36528c1863c0"
+        }
+      ],
+      "model_status": "1",
+      "title": "Curved integral trajectory, state, and mixture-tracer profiles",
+      "units": {
+        "arc_length_m": "m",
+        "density_kgpm3": "kg m^-3",
+        "exhaust_mass_fraction_1": "1",
+        "mass_flow": "kg s^-1",
+        "position": "m",
+        "pressure_Pa": "Pa",
+        "temperature_K": "K",
+        "velocity": "m s^-1"
+      },
+      "validity_and_masks": "All solver-returned station states are retained; no event-based physical termination is enabled in this case.",
+      "view_spec": {
+        "arc_length_profiles": [
+          "temperature [K]",
+          "speed [m s^-1]",
+          "mass flow [kg s^-1]",
+          "exhaust-origin mass fraction [1]"
+        ],
+        "encoding": "planform color is temperature; separate axes for total mass flow and exhaust-origin mass fraction",
+        "layout": "planform plus three arc-length profile panels"
+      }
+    },
+    {
+      "artifacts": [
+        {
+          "bytes": 185157,
+          "media_type": "image/png",
+          "path": "docs/whitepaper/generated/gray_ray_transfer.png",
+          "sha256": "83a92c554af5c35fef1be927973b5bf0f6f910fdd3701b146c30e90a89f87bbf"
+        },
+        {
+          "bytes": 1097,
+          "media_type": "text/csv",
+          "path": "docs/whitepaper/generated/gray_ray_transfer.csv",
+          "sha256": "98d7ad4a999358d0f90d7496b56153c9c86dbaaf9fd2a22b20446f132f520d82"
+        }
+      ],
+      "claim_ceiling": "Blackbody gray source and absorption are explicit demonstration inputs; no chemistry, line-by-line model, atmosphere inference, or external spectral validation.",
+      "details": {
+        "absorption_coefficient_per_m": [
+          0.5,
+          1.0,
+          2.0
+        ],
+        "case_id": "explicit-gray-continuum-on-curved-integral-envelope",
+        "source_function_W_sr_m": [
+          112862.06964686826,
+          102482021.27748543,
+          415318325.4818965
+        ]
+      },
+      "evidence_class": "synthetic-caller-supplied-optics",
+      "figure_id": "gray-ray-transfer",
+      "implementation_sources": [
+        {
+          "path": "src/exhaust_plume/providers/gray_ray_transfer.py",
+          "sha256": "7760f3c4ccd2adbfe20961e11d90e43ff9be59b627764c3749687244dfdd98db"
+        },
+        {
+          "path": "src/exhaust_plume/radiation/gray.py",
+          "sha256": "29d9e6168d692b6858b3593f85ceda9b838661e6bd4aba347e45e1f21aaab014"
+        }
+      ],
+      "input_files": [
+        {
+          "path": "fixtures/whitepaper/figure_cases_v1.json",
+          "sha256": "4d06299dfaaa903f1bb16a26aa59764c2f9002e76547ad08057d36528c1863c0"
+        }
+      ],
+      "model_status": "explicit-gray-transfer-kernel",
+      "title": "Gray source and attenuation along declared rays",
+      "units": {
+        "background_transmittance_1": "1",
+        "chord_length_m": "m",
+        "optical_depth_1": "1",
+        "source_radiance_W_m2_sr_m": "W m^-2 sr^-1 m^-1",
+        "wavelength_m": "m",
+        "wavelength_um": "\u00b5m"
+      },
+      "validity_and_masks": "The ray hit and wavelength validity mask are preserved row by row; a geometric miss remains a valid zero-source/unit-transmission transfer result.",
+      "view_spec": {
+        "encoding": "solid ray is a hit, dotted ray is a miss; spectrum shows emergent source radiance and background transmittance",
+        "layout": "3-D support/ray geometry plus dual-axis spectrum",
+        "wavelength_display": "micrometres"
+      }
+    },
+    {
+      "artifacts": [
+        {
+          "bytes": 114213,
+          "media_type": "image/png",
+          "path": "docs/whitepaper/generated/ray_support_geometry.png",
+          "sha256": "43d9f2504892b9b6044438de524c3914037832c54d94eeb4a07d13df11671ff9"
+        },
+        {
+          "bytes": 1490,
+          "media_type": "text/csv",
+          "path": "docs/whitepaper/generated/ray_support_geometry.csv",
+          "sha256": "5f72c7e152127adc51041d33f8eb1ac8d5efc53beb4029d45fe452aceff979bb"
+        },
+        {
+          "bytes": 5220,
+          "media_type": "application/json",
+          "path": "docs/whitepaper/generated/ray_support_geometry.json",
+          "sha256": "b39b44b13d66d9b61b6e3f14b8b44a0a4af27e253bb97266ac7822fa47df2a01"
+        }
+      ],
+      "claim_ceiling": "Geometry-kernel illustration only: straight constant-radius support uses an exact finite cylinder; other sectioned supports use a segment-maximum capsule union. Ray windows and the implementation tolerance are shown, but the tolerance is not a unit-coherent geometric error bound, a flow solution, or physical validation.",
+      "details": {
+        "case_id": "exact-cylinder-and-conservative-capsule-ray-windows-v1",
+        "curved_support_policy": "union of segment-maximum capsules",
+        "exact_cylinder_policy": "straight constant-radius finite cylinder",
+        "hit_count": 4,
+        "intersection_tolerance_m": 1e-10,
+        "ray_count": 6,
+        "tolerance_is_unit_coherent_error_bound": false,
+        "window_truncation_count": 1
+      },
+      "evidence_class": "deterministic-geometry-kernel-diagnostic",
+      "figure_id": "ray-support-geometry",
+      "implementation_sources": [
+        {
+          "path": "src/exhaust_plume/geometry/ray_intervals.py",
+          "sha256": "edd26a6363871b540565b3de6dbcd05d70b65dafd27beace779c25d5244e8f7b"
+        }
+      ],
+      "input_files": [
+        {
+          "path": "fixtures/whitepaper/figure_cases_v1.json",
+          "sha256": "4d06299dfaaa903f1bb16a26aa59764c2f9002e76547ad08057d36528c1863c0"
+        }
+      ],
+      "model_status": "geometry-kernel-only",
+      "title": "Exact-cylinder and conservative-capsule ray-window geometry",
+      "units": {
+        "coordinates": "m in the declared x-y slice at z=0",
+        "intersection_tolerance_m": "m-named implementation input; reused across dimensionless and mixed-dimension guards, not a coherent error bound",
+        "path_length_m": "m",
+        "ray_parameter_m": "m because directions are unit length"
+      },
+      "validity_and_masks": "Hit is true only when at least one positive-length interval remains after clipping to the declared ray window and the implementation tolerance. A miss is explicitly retained in the CSV and JSON.",
+      "view_spec": {
+        "claim": "geometry-kernel diagnostic; the capsule union is conservative and the configured tolerance is not an error bound",
+        "encoding": "dashed finite ray windows, thick computed in-window intervals, and explicit hit/miss labels; interval endpoints are marked",
+        "layout": "two panels: exact finite cylinder and varying-radius sectioned support represented by segment-maximum capsules",
+        "plane": "x-y slice at z=0 [m]"
+      }
+    },
+    {
+      "artifacts": [
+        {
+          "bytes": 163624,
+          "media_type": "image/png",
+          "path": "docs/whitepaper/generated/planar_geometry_diagnostics.png",
+          "sha256": "6cab36fd4db102654bf2217b8ad26006d38061c4e2f61e7b93c3ed80e9412d2b"
+        },
+        {
+          "bytes": 1822,
+          "media_type": "text/csv",
+          "path": "docs/whitepaper/generated/planar_geometry_diagnostics.csv",
+          "sha256": "1486727e9a82600b9a32da3ef718908908fbb2f89ff9d132cc310a0767b7ed3d"
+        },
+        {
+          "bytes": 7784,
+          "media_type": "application/json",
+          "path": "docs/whitepaper/generated/planar_geometry_diagnostics.json",
+          "sha256": "61f27df409d4631ec9d8d47e53469c01f8b3e455637f867d9c9c7e9c2c8a17f8"
+        }
+      ],
+      "claim_ceiling": "Deterministic planar-geometry kernel examples exercised against repository implementations and unit-test cases. Intersection residuals are diagnostics rather than additional acceptance gates; the condition and polygon tolerances follow implementation policies and are not unit-coherent geometric error bounds. No flow-field, mesh-manifold, or physical-validation claim is implied.",
+      "details": {
+        "case_id": "planar-forward-intersections-parabola-and-polygon-validity-v1",
+        "forward_parabola_roots_m": [
+          1.0,
+          5.0
+        ],
+        "intersection_residual_is_acceptance_gate": false,
+        "parabola_case_count": 2,
+        "parabola_statuses": {
+          "all-parabola-roots-behind-ray": "no_forward_root",
+          "two-forward-roots-smallest-selected": "success"
+        },
+        "polygon_case_count": 5,
+        "polygon_statuses": {
+          "duplicate-adjacent-vertex": "duplicate_vertex",
+          "self-intersecting-bowtie": "self_intersection",
+          "valid-clockwise-square": "valid",
+          "valid-counterclockwise-square": "valid",
+          "zero-area-collinear": "zero_area"
+        },
+        "polygon_tolerance_is_unit_coherent_error_bound": false,
+        "ray_case_count": 3,
+        "ray_statuses": {
+          "intersection-behind-first-ray": "behind_first_ray",
+          "near-parallel-condition-rejection": "ill_conditioned",
+          "orthogonal-forward-crossing": "success"
+        },
+        "selected_forward_root_m": 1.0
+      },
+      "evidence_class": "deterministic-geometry-kernel-diagnostic",
+      "figure_id": "planar-geometry-diagnostics",
+      "implementation_sources": [
+        {
+          "path": "src/exhaust_plume/geometry/contracts.py",
+          "sha256": "30be8712788dbfc4edd8ed61c8b4970c8894793001123d5dec6ba8693daeb6f9"
+        },
+        {
+          "path": "src/exhaust_plume/geometry/intersections.py",
+          "sha256": "8722a9988c28e78f72755b99277d5fec32f3a8e956386b39cd9815e1111456d1"
+        },
+        {
+          "path": "src/exhaust_plume/geometry/polygons.py",
+          "sha256": "e35e742de3dd7f5c265e324212c7f0d189ee7b53aa7163fb69c9e4a2330795ba"
+        }
+      ],
+      "input_files": [
+        {
+          "path": "fixtures/whitepaper/figure_cases_v1.json",
+          "sha256": "4d06299dfaaa903f1bb16a26aa59764c2f9002e76547ad08057d36528c1863c0"
+        },
+        {
+          "path": "tests/src/geometry/test_intersections.py",
+          "sha256": "8755ae1cbc00c637940b5f0fdd4dffcbdb3c964a88445e06f290b6daef70c4b8"
+        },
+        {
+          "path": "tests/src/geometry/test_polygons.py",
+          "sha256": "99b94790dd1d4863b7d60bea0bfcfe1aaf57fc22333aaee08c50e8a710e52468"
+        }
+      ],
+      "model_status": "geometry-kernel-only; no flow/physical closure",
+      "title": "Forward-ray, ray/parabola, and polygon validity diagnostics",
+      "units": {
+        "condition_number": "1",
+        "coordinates": "m in the declared planar fixture",
+        "determinant": "1 for the 2x2 unit-direction solve",
+        "normalized_ray_parameters": "m because Ray2D normalizes direction vectors",
+        "parabola_residual": "1; normalized curve residual, not an acceptance gate",
+        "polygon_signed_area": "m^2 for the declared fixture coordinates",
+        "polygon_tolerance": "numeric implementation threshold reused across quantities with different dimensions",
+        "ray_residual": "1; normalized separation diagnostic, not an acceptance gate"
+      },
+      "validity_and_masks": "Results are the direct typed outputs of the repository geometry kernels. Nonfinite diagnostics and absent points are serialized as null/blank rather than valid intersections. Supporting-line crossings shown for rejected ray pairs are explicitly marked display-only; polygon tiles preserve each validator status and signed area.",
+      "view_spec": {
+        "claim": "deterministic planar geometry kernel diagnostics only; tolerances and residuals are not unit-coherent geometric error bounds or physical validation",
+        "encoding": "returned intersections and selected roots are distinguished from rejected supporting-line crossings and nonselected roots; polygon tiles report implementation status and signed area",
+        "layout": "three forward-ray status panels, one ray/parabola root-selection panel, and a five-case polygon validity gallery"
+      }
+    },
+    {
+      "artifacts": [
+        {
+          "bytes": 93964,
+          "media_type": "image/png",
+          "path": "docs/whitepaper/generated/gray_model_signature.png",
+          "sha256": "d12d2ec3843748694f873b861a06722c467f4bb14a810bf9bf248eec0b73219c"
+        },
+        {
+          "bytes": 438,
+          "media_type": "text/csv",
+          "path": "docs/whitepaper/generated/gray_model_signature.csv",
+          "sha256": "a8df8302840abba28584d85cb017dd6f563380c9cce42eeb36b7d5a62e84eb65"
+        },
+        {
+          "bytes": 4387,
+          "media_type": "application/json",
+          "path": "docs/whitepaper/generated/gray_model_signature.json",
+          "sha256": "b69dd0a8244f48527f4c95e57992f42fa8219d36327913b99e30b4ca6a128545"
+        }
+      ],
+      "claim_ceiling": "Blackbody gray source and absorption are explicit demonstration inputs; no chemistry, line-by-line model, atmosphere inference, or external spectral validation.",
+      "details": {
+        "case_id": "explicit-gray-continuum-on-curved-integral-envelope",
+        "flow_bundle_digest_sha256": "24d8ec2b54be731c4518892fc60a62bf7f31430976a60a5439d40b5826158e18",
+        "optical_profile_id": "whitepaper-gray-continuum-v1",
+        "sampling": {
+          "directions": [
+            [
+              1.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              1.0,
+              0.0
+            ]
+          ],
+          "plane_margin_fraction": 0.1,
+          "transverse_sample_count": 17
+        }
+      },
+      "evidence_class": "synthetic-caller-supplied-optics",
+      "figure_id": "gray-model-signature",
+      "implementation_sources": [
+        {
+          "path": "src/exhaust_plume/models/plume/curved_plume_closures.py",
+          "sha256": "0ea862eedad082755cce4e48f1ac8837e5325534da5d49e794a69a61e4e329ab"
+        },
+        {
+          "path": "src/exhaust_plume/models/plume/curved_plume_solver.py",
+          "sha256": "28e3480c2a5fdde887d04c9f6647a820f82634de6e0b72609712a5928fab4087"
+        },
+        {
+          "path": "src/exhaust_plume/models/plume/curved_plume_state.py",
+          "sha256": "6ba49bca94c289f301a70f0f8e03fa218347d5392b352bf9dd64bf44ac0642b5"
+        },
+        {
+          "path": "src/exhaust_plume/products/model_signature.py",
+          "sha256": "668eb41fa2f10f7dc9e49bd12b5da410731e31bc0f5a6203927faac9f577dcc4"
+        },
+        {
+          "path": "src/exhaust_plume/products/model_visualization.py",
+          "sha256": "f2e1422c7d97fdeb2ddd2ea490f1f74586a666f4ef3e9dab270182c6a14319b8"
+        },
+        {
+          "path": "src/exhaust_plume/providers/curved_gray_ray_transfer.py",
+          "sha256": "9d8e495c23c425d02a5096b40319c6fb826ad774f92b361c07af42e583d2378e"
+        },
+        {
+          "path": "src/exhaust_plume/radiation/far_field.py",
+          "sha256": "a82cc9eacc2517873fe88b58b6f079ef55d40044c0f2b4e235b2a613f24c3450"
+        }
+      ],
+      "input_files": [
+        {
+          "path": "fixtures/whitepaper/figure_cases_v1.json",
+          "sha256": "4d06299dfaaa903f1bb16a26aa59764c2f9002e76547ad08057d36528c1863c0"
+        }
+      ],
+      "model_status": "gray_approximate",
+      "title": "Curved-integral envelope through caller-bound gray transport to directional signature",
+      "units": {
+        "direction components": "1",
+        "radiant_intensity_W_sr_m": "W sr^-1 m^-1",
+        "wavelength_m": "m",
+        "wavelength_um": "\u00b5m"
+      },
+      "validity_and_masks": "Every direction/wavelength sample retains its provider validity flag and typed direction status.",
+      "view_spec": {
+        "layout": "directional spectral curves plus validity-aware direction/wavelength matrix",
+        "matrix": "masked samples are not replaced with valid values",
+        "wavelength_display": "micrometres"
+      }
+    },
+    {
+      "artifacts": [
+        {
+          "bytes": 99729,
+          "media_type": "image/png",
+          "path": "docs/whitepaper/generated/curved_integral_top_hat_profiles.png",
+          "sha256": "51c9a034e45fabef4bd3c4cfd4d07be30bf1cf39abd3f0b2ca4df841991626f9"
+        },
+        {
+          "bytes": 65135,
+          "media_type": "text/csv",
+          "path": "docs/whitepaper/generated/curved_integral_top_hat_profiles.csv",
+          "sha256": "3f40626fa03e60c5bf6ab22327ceb59705edcedcb84244351ce15d0b4d9db370"
+        }
+      ],
+      "claim_ceiling": "Closure illustration only; flat cross-stream profiles are imposed by the integral model and are not radial-flow predictions, species chemistry, or external validation.",
+      "details": {
+        "balance_residuals_max_relative": {
+          "area_continuity": 1.6821560979169102e-16,
+          "energy_balance": 6.349975096012695e-15,
+          "exhaust_tracer_flow": 0.0,
+          "mass_balance": 5.477100254817439e-15,
+          "momentum_balance": 8.404642013420035e-15
+        },
+        "case_id": "constant-ambient-curved-entrainment",
+        "chemical_species_resolved": false,
+        "exhaust_origin_tracer_flow_invariant_checked": true,
+        "radial_samples_per_station": 81,
+        "source_momentum_flux_invariant_checked": true,
+        "source_total_enthalpy_flux_invariant_checked": true,
+        "station_count": 3,
+        "station_indices": [
+          0,
+          40,
+          80
+        ],
+        "top_hat_assumption": true
+      },
+      "evidence_class": "synthetic curved-integral case with source-backed top-hat reconstruction and balance diagnostics",
+      "figure_id": "curved-integral-top-hat-profiles",
+      "implementation_sources": [
+        {
+          "path": "src/exhaust_plume/models/plume/curved_plume_closures.py",
+          "sha256": "0ea862eedad082755cce4e48f1ac8837e5325534da5d49e794a69a61e4e329ab"
+        },
+        {
+          "path": "src/exhaust_plume/models/plume/curved_plume_solver.py",
+          "sha256": "28e3480c2a5fdde887d04c9f6647a820f82634de6e0b72609712a5928fab4087"
+        },
+        {
+          "path": "src/exhaust_plume/models/plume/curved_plume_state.py",
+          "sha256": "6ba49bca94c289f301a70f0f8e03fa218347d5392b352bf9dd64bf44ac0642b5"
+        }
+      ],
+      "input_files": [
+        {
+          "path": "fixtures/whitepaper/figure_cases_v1.json",
+          "sha256": "4d06299dfaaa903f1bb16a26aa59764c2f9002e76547ad08057d36528c1863c0"
+        }
+      ],
+      "model_status": "1",
+      "title": "Curved integral cross-stream states and exhaust-origin tracer under the uniform top-hat closure",
+      "units": {
+        "arc_length_m": "m",
+        "cross_stream_n_m": "m in a local centerline-normal section",
+        "density_kgpm3": "kg m^-3",
+        "exhaust_origin_mass_fraction_1": "1; passive origin tracer, not chemical speciation",
+        "normalized_cross_stream_n_over_b": "1",
+        "relative balance residuals": "1; independently evaluated for the constant-ambient, constant-entrainment fixture",
+        "speed_mps": "m s^-1",
+        "temperature_K": "K"
+      },
+      "validity_and_masks": "Cross-stream values are constant within the modeled equivalent circular section by the explicit top-hat closure. No radial gradients, shear layer, chemical species field, or exterior ambient profile are solved.",
+      "view_spec": {
+        "claim": "synthetic closure reconstruction with independently evaluated mass, vector-momentum, energy, tracer, and area-continuity balances",
+        "cross_stream_coordinate": "signed local normal coordinate n / equivalent radius b [1], limited to the modeled circular section",
+        "encoding": "profiles are constant across each section by the uniform top-hat closure; they are not radially resolved predictions",
+        "layout": "four cross-stream profiles at three centerline stations: speed, temperature, density, and exhaust-origin tracer"
+      }
+    },
+    {
+      "artifacts": [
+        {
+          "bytes": 317711,
+          "media_type": "image/png",
+          "path": "docs/whitepaper/generated/curved_swept_mesh_frame.png",
+          "sha256": "c10d466c78787e5c5075955d6455ccc02475508d71dbeabd522639d8a87b36e8"
+        },
+        {
+          "bytes": 6584,
+          "media_type": "text/csv",
+          "path": "docs/whitepaper/generated/curved_swept_mesh_frames.csv",
+          "sha256": "3e9a6de9dcc7ae59ba7cad29f9d8c1acdc3350e4a92394f5f58b6aeb33f0857d"
+        },
+        {
+          "bytes": 81162,
+          "media_type": "text/csv",
+          "path": "docs/whitepaper/generated/curved_swept_mesh_vertices.csv",
+          "sha256": "35314a5996f44cf48fbd44b4a90585db147d0af710544e2cf049b75045a61e12"
+        },
+        {
+          "bytes": 28115,
+          "media_type": "text/csv",
+          "path": "docs/whitepaper/generated/curved_swept_mesh_faces.csv",
+          "sha256": "8da41354039aa53fca0caff519afde88b398f43172afa030698fcc4ef5a6c77f"
+        },
+        {
+          "bytes": 887,
+          "media_type": "application/json",
+          "path": "docs/whitepaper/generated/curved_swept_mesh_frame.json",
+          "sha256": "9eb0e2dd3ea20c07cf08b83ec9da90bba4f4bb2a8ffd46272ae037eaa92c7677"
+        }
+      ],
+      "claim_ceiling": "Synthetic solver/test geometry only. This render shows the sampled centerline/radii and discrete rotation-minimizing frame mesh; it does not certify a manifold or self-intersection-free continuous surface, bound interpolation error, validate fluid physics, or support radiometric claims.",
+      "details": {
+        "cap_ends": false,
+        "case_id": "test-derived-curved-plume-swept-mesh-frame-v1",
+        "continuous_surface_topology_verified": false,
+        "face_indices_valid": true,
+        "fluid_field_validated": false,
+        "maximum_absolute_ring_radius_error_m": 5.551115123125783e-17,
+        "maximum_absolute_ring_tangent_projection_m": 2.1872536545741476e-16,
+        "maximum_frame_orthogonality_residual_1": 6.386242243265039e-18,
+        "maximum_frame_unit_length_residual_1": 0.0,
+        "minimum_triangle_area_m2": 0.0032479035337418644,
+        "radiometric_claim": false,
+        "ring_vertex_count": 12,
+        "sampled_mesh_geometry_checks_pass": true,
+        "solver_function_evaluations": 914,
+        "solver_termination": "DOMAIN_LIMIT",
+        "solver_termination_code": 1,
+        "station_count": 31,
+        "triangle_count": 720,
+        "verification_test": "test_generate_curved_plume_mesh_uses_station_centerline_radius_and_tangent",
+        "vertex_count": 372
+      },
+      "evidence_class": "deterministic-synthetic-mesh-geometry-diagnostic",
+      "figure_id": "curved-swept-mesh-frame",
+      "implementation_sources": [
+        {
+          "path": "src/exhaust_plume/models/plume/curved_plume_closures.py",
+          "sha256": "0ea862eedad082755cce4e48f1ac8837e5325534da5d49e794a69a61e4e329ab"
+        },
+        {
+          "path": "src/exhaust_plume/models/plume/curved_plume_geometry.py",
+          "sha256": "24d47ab5fefb058d5a0e696ee944b4805c9bd6cc31ca424b5c41b7ef7ea93c70"
+        },
+        {
+          "path": "src/exhaust_plume/models/plume/curved_plume_solver.py",
+          "sha256": "28e3480c2a5fdde887d04c9f6647a820f82634de6e0b72609712a5928fab4087"
+        },
+        {
+          "path": "src/exhaust_plume/models/plume/curved_plume_state.py",
+          "sha256": "6ba49bca94c289f301a70f0f8e03fa218347d5392b352bf9dd64bf44ac0642b5"
+        }
+      ],
+      "input_files": [
+        {
+          "path": "fixtures/whitepaper/figure_cases_v1.json",
+          "sha256": "4d06299dfaaa903f1bb16a26aa59764c2f9002e76547ad08057d36528c1863c0"
+        },
+        {
+          "path": "tests/src/models/plume/test_curved_plume_geometry.py",
+          "sha256": "aede04a9bc5d4e98a4ed83dd9b1bdb6eff15726ebc9d46f5b3ccdc538dc3acac"
+        }
+      ],
+      "model_status": "DOMAIN_LIMIT; synthetic constant-density/constant-entrainment test input",
+      "title": "Curved plume sampled swept-tube mesh and rotation-minimizing frames",
+      "units": {
+        "centerline_position": "m",
+        "frame_vectors": "unitless orthonormal directions in the declared test frame",
+        "mesh_residuals": "m or unitless as named; direct sampled geometry checks, not continuous error bounds",
+        "radius": "m",
+        "ring_angle": "rad",
+        "triangle_area": "m^2 for discrete display facets"
+      },
+      "validity_and_masks": "Every solver station, ring vertex, and face index is retained in CSV tables. The direct radius/tangency/frame checks are sampled algebraic checks only; they do not test intersections between nonadjacent triangles or continuous surface behavior.",
+      "view_spec": {
+        "axes": {
+          "x": "position x [m]",
+          "y": "position y [m]",
+          "z": "position z [m]"
+        },
+        "claim": "synthetic test-derived sampled mesh geometry only; no continuous-surface topology guarantee or fluid/radiometric validation",
+        "encoding": "triangle faces are colored by centerline arc length; frame triads are sampled from the exact solver stations; residual panel reports direct ring-radius and orthogonality checks",
+        "layout": "sampled 3-D swept tube, x-z projection, local tangent/normal/binormal triads, and discrete geometry/topology checks"
+      }
+    },
+    {
+      "artifacts": [
+        {
+          "bytes": 3653,
+          "media_type": "application/json",
+          "path": "docs/whitepaper/generated/table_signature_result.json",
+          "sha256": "ec5fe73ae5ac57661c95e8956cf42cce6755ef2955e8c42e9961d1533147654c"
+        },
+        {
+          "bytes": 864,
+          "media_type": "text/csv",
+          "path": "docs/whitepaper/generated/table_signature_result.csv",
+          "sha256": "9c1c81941a7be0d99da6887ae47929ad5795d27347b0aaa07ebe561cc51da6a4"
+        },
+        {
+          "bytes": 81020,
+          "media_type": "image/png",
+          "path": "docs/whitepaper/generated/signature_spectrum.png",
+          "sha256": "475222ae3a87af84aa9ac7e4139ad1d2279de7580741f64600f4c867ac9fc7ec"
+        },
+        {
+          "bytes": 46631,
+          "media_type": "image/png",
+          "path": "docs/whitepaper/generated/signature_angular.png",
+          "sha256": "8f63295ef4b155bb50462778d76f55daf7d0fcfd9bf7ebbcdfd7cc6596896497"
+        },
+        {
+          "bytes": 34757,
+          "media_type": "image/png",
+          "path": "docs/whitepaper/generated/signature_heatmap.png",
+          "sha256": "b5d83aba2e47fa79c9f1b60bb6c3ed33bd9d55486904070555b358b05ff8f210"
+        }
+      ],
+      "claim_ceiling": "Lookup/interpolation workflow only; not a physics-generated source, resolved-flow signature, sensor measurement, or external validation.",
+      "details": {
+        "angular_interpolation": "linear",
+        "asset_id": "mvp-signature-table",
+        "invalid_sample_count": 3,
+        "operating_point_id": "reference-atmosphere",
+        "valid_sample_count": 9,
+        "wavelength_interpolation": "linear"
+      },
+      "evidence_class": "checked-in table asset plus explicit request",
+      "figure_id": "table-signature",
+      "implementation_sources": [
+        {
+          "path": "src/exhaust_plume/products/workflow_signature.py",
+          "sha256": "19aded264211c4bdc78f6ec7bf60dfc88f697167205924bf8b56442355af5cf5"
+        },
+        {
+          "path": "src/exhaust_plume/providers/signature_table.py",
+          "sha256": "c0f94e42e2874e79a06d20bf1826099b5e35ad953c685fdf5539b9eb91bdece0"
+        }
+      ],
+      "input_files": [
+        {
+          "path": "fixtures/products/signature_asset_v1.json",
+          "sha256": "0709e6b7294202807962f87eec77e625bb0c3892ea031ee7266af151dd22c165"
+        },
+        {
+          "path": "fixtures/whitepaper/table_signature_request_v1.json",
+          "sha256": "8c94cad2dbdbd4cc7de482b7238fa66ecf355add31e781bb7eb5458295ee1cab"
+        }
+      ],
+      "model_status": "tabulated",
+      "title": "Table-backed spectral signature lookup and directional interpolation",
+      "units": {
+        "direction cosine": "1",
+        "spectral_radiant_intensity": "W sr^-1 m^-1",
+        "wavelength_m": "m"
+      },
+      "validity_and_masks": "The table evaluator enforces its declared domain and no-extrapolation policy; the explicit partial request includes an out-of-domain row whose false validity mask is retained in JSON/CSV and omitted from plots.",
+      "view_spec": {
+        "domain": "request and interpolation-domain validity are retained by native result tables",
+        "layout": "native workflow spectrum, angular, and heatmap views"
+      }
+    },
+    {
+      "artifacts": [
+        {
+          "bytes": 8168,
+          "media_type": "application/json",
+          "path": "docs/whitepaper/generated/fpa/gallery_manifest.json",
+          "sha256": "4500e6ae41cf3d9c04d61b19c8bc635634821835b078bf32d31acba652bda7a1"
+        },
+        {
+          "bytes": 50556,
+          "media_type": "image/png",
+          "path": "docs/whitepaper/generated/fpa/fpa_expected_electrons.png",
+          "sha256": "cbb60e38a9df1d6ecec8c68f9a106a7326cfa5fabc9b17eacd882b498266859f"
+        },
+        {
+          "bytes": 49489,
+          "media_type": "image/png",
+          "path": "docs/whitepaper/generated/fpa/fpa_dark_electrons.png",
+          "sha256": "e4f46e2dbcca9ee99156e85251326155c451f9342a0131418289d3b0bc37848a"
+        },
+        {
+          "bytes": 49128,
+          "media_type": "image/png",
+          "path": "docs/whitepaper/generated/fpa/fpa_noise_variance.png",
+          "sha256": "cc17dd011758cd9b56df85771f1f0eacea9c0b7f545f441bbebf667256046564"
+        },
+        {
+          "bytes": 51231,
+          "media_type": "image/png",
+          "path": "docs/whitepaper/generated/fpa/fpa_digitized_counts.png",
+          "sha256": "cad8c1880c6ba28b9c544d2e46a016cd2ac28b735b60455c99c20aef83ed448b"
+        },
+        {
+          "bytes": 33802,
+          "media_type": "image/png",
+          "path": "docs/whitepaper/generated/fpa/fpa_validity_and_saturation.png",
+          "sha256": "561b217027fc002e3216b1fe082d102cbf1e55db9476c9a69d0a92f42360f3f2"
+        },
+        {
+          "bytes": 89271,
+          "media_type": "image/png",
+          "path": "docs/whitepaper/generated/fpa/fpa_detector_response.png",
+          "sha256": "ecb761a489c0f7abc6f7930cd6a350ddd4bb96e9239453b51eefac1862bd8327"
+        },
+        {
+          "bytes": 261,
+          "media_type": "text/csv",
+          "path": "docs/whitepaper/generated/fpa/fpa_pixel_values.csv",
+          "sha256": "60d390c312081df8e6e77078f99d2a29deaeb9dbba5237cf7b1c999cc15c38f5"
+        },
+        {
+          "bytes": 3185,
+          "media_type": "application/json",
+          "path": "docs/whitepaper/generated/fpa/visualization_spec.json",
+          "sha256": "c0d16720f83acd9a0d657bfe209cab34df7f852634e17016ecb353f60f70e053"
+        }
+      ],
+      "claim_ceiling": "Deterministic expected electrons and ADC counts for a synthetic ray/detector operator case; not measured imagery, a noise realization, a detection result, or external validation.",
+      "details": {
+        "case_id": "two-pixel-gray-ray-operator-demo",
+        "operator_ids": [
+          "op.sensor.fpa-pixel-detector",
+          "op.sensor.fpa-digitization"
+        ],
+        "source_provider_id": "plume.gray-ray-transfer"
+      },
+      "evidence_class": "synthetic-downstream-operator",
+      "figure_id": "fpa-operator",
+      "implementation_sources": [
+        {
+          "path": "src/exhaust_plume/products/workflow_fpa.py",
+          "sha256": "9605941c8ab11128b6e50da32dbdffe416a06ab9503e5c8bfa592473cf1811ed"
+        },
+        {
+          "path": "src/exhaust_plume/providers/gray_ray_transfer.py",
+          "sha256": "7760f3c4ccd2adbfe20961e11d90e43ff9be59b627764c3749687244dfdd98db"
+        },
+        {
+          "path": "src/exhaust_plume/radiation/gray.py",
+          "sha256": "29d9e6168d692b6858b3593f85ceda9b838661e6bd4aba347e45e1f21aaab014"
+        },
+        {
+          "path": "src/exhaust_plume/validation/fpa_operators.py",
+          "sha256": "d7be82beed49d0d5b88b0327ccc3fa565ad78f2c4b65f944a07ec419a85dddd0"
+        },
+        {
+          "path": "src/exhaust_plume/validation/fpa_visualization.py",
+          "sha256": "48ab0af7adb091c4dac13be135bfcf960ccdc4186c10cd30510f03b9115fe0f9"
+        }
+      ],
+      "input_files": [
+        {
+          "path": "fixtures/whitepaper/figure_cases_v1.json",
+          "sha256": "4d06299dfaaa903f1bb16a26aa59764c2f9002e76547ad08057d36528c1863c0"
+        }
+      ],
+      "model_status": "synthetic-operator-demonstration",
+      "title": "Synthetic ray-to-FPA expected electrons, validity, and ADC operator output",
+      "units": {
+        "collection_weight": "m^2 sr",
+        "digitized_counts": "count",
+        "expected_electrons": "electron",
+        "exposure_s": "s",
+        "noise_variance_e2": "electron^2"
+      },
+      "validity_and_masks": "The native FPA gallery emits pixel validity and saturation layers and includes per-pixel validity in its CSV; a valid ray miss contributes valid zero source radiance.",
+      "view_spec": {
+        "claim": "deterministic synthetic operator output, not measured imagery",
+        "layout": "native expected-electron, dark-electron, variance, ADC, validity/saturation, and detector-response views"
+      }
+    },
+    {
+      "artifacts": [
+        {
+          "bytes": 105103,
+          "media_type": "image/png",
+          "path": "docs/whitepaper/generated/moc_component_diagnostic.png",
+          "sha256": "0162521fabaff652f9b2706355b5f767fbb840dfff153ea400130a02733ad29e"
+        },
+        {
+          "bytes": 5043,
+          "media_type": "text/csv",
+          "path": "docs/whitepaper/generated/moc_component_diagnostic.csv",
+          "sha256": "89852ed83c9bdf6ab78791e200894e5a7c5348d0daf9e2a8e5c7c7fb751288cd"
+        }
+      ],
+      "claim_ceiling": "The report is not accepted: the field has no physical shock closure; source adapter assumptions and incomplete support coverage limit the quantified diagnostic.",
+      "details": {
+        "benchmark_id": "CJ-UEJ-001",
+        "comparison": {
+          "claim_status": "not_accepted",
+          "comparison_status": "quantified-diagnostic",
+          "coverage_fraction": 0.5263157894736842,
+          "internal_operator_id": "op.field.profile-probe",
+          "method": "ldv_total_temperature_assumption",
+          "metric_ids": [
+            "metric.profile.nrmse"
+          ],
+          "metrics": {
+            "digitization_uncertainty_weighted_rmse": 4.3848211582916035,
+            "maximum_absolute_error": 0.10336575286247518,
+            "mean_absolute_error": 0.057291249744650385,
+            "nrmse_by_observed_range": 0.21142303229006337,
+            "rmse": 0.06577231737437406
+          },
+          "observed_count": 19,
+          "observed_unit": "dimensionless",
+          "operator_id": "operator.sample.canonical_jet_probe_lines",
+          "predicted_count": 10,
+          "predicted_x_over_D_range": [
+            0.0533650502,
+            0.3170479225
+          ],
+          "profile_id": "centerline",
+          "quantity": "mach_number",
+          "skipped_rows": {
+            "outside_open_moc_support": 9
+          },
+          "source_shift_variant": false
+        },
+        "report_id": "exhaust-plume-cj-uej-moc-component-validation-v1",
+        "source_archive_sha256": "79c2a34dd4c43bd976ceb8773fdccd78a2592d903bf03ca57c2aef82f882e9aa"
+      },
+      "evidence_class": "checked-in component report bound to a verified source archive digest",
+      "figure_id": "moc-component-diagnostic",
+      "implementation_sources": [
+        {
+          "path": "scripts/validate_moc_cj_uej_component.py",
+          "sha256": "f804515c027ee97ce75d0b4ab97bdaeff85c94352aa69bab823cdfc49af6723a"
+        },
+        {
+          "path": "src/exhaust_plume/models/moc/reflected_domain.py",
+          "sha256": "e0f49715b8e112e7611da4b1fa5c4a09bbdf6c3623595b8b819012a4891d2708"
+        }
+      ],
+      "input_files": [
+        {
+          "path": "docs/validation/moc_cj_uej_component_validation_v1.json",
+          "sha256": "2b80ab90c051ffd051e87fdad4ed9e4095e8f8fbe68c346c8ddd7903ddbc78d9"
+        }
+      ],
+      "model_status": "converged; physical=open; shock=not_assembled; claim=not_accepted",
+      "title": "Open reflected-MOC centerline and refinement-status diagnostic",
+      "units": {
+        "mach_number_1": "1",
+        "maximum_boundary_radius_over_D_1": "1",
+        "pressure/tangent residuals": "local dimensionless implementation diagnostics only",
+        "x_over_D_1": "1"
+      },
+      "validity_and_masks": "Centerline values are the retained solver support; no out-of-support extrapolation or fabricated observation points are plotted.",
+      "view_spec": {
+        "claim": "component diagnostic only; physical and shock closure gates remain open",
+        "layout": "centerline Mach support plus open-boundary extent refinement diagnostic"
+      }
+    },
+    {
+      "artifacts": [
+        {
+          "bytes": 125508,
+          "media_type": "image/png",
+          "path": "docs/whitepaper/generated/moc_conservative_residual_history.png",
+          "sha256": "552f54d9006408fcf5c57cc90d702c4fc239d7f35369c44dc3d74843a18464bd"
+        },
+        {
+          "bytes": 6430,
+          "media_type": "text/csv",
+          "path": "docs/whitepaper/generated/moc_conservative_residual_history.csv",
+          "sha256": "3ae489843d270b5868fc020bea1a684d90f830a84a01fbcb4cde3ecd057e0008"
+        },
+        {
+          "bytes": 10524,
+          "media_type": "application/json",
+          "path": "docs/whitepaper/generated/moc_conservative_residual_history.json",
+          "sha256": "2b3d030ff9c01162320d9eba9bd7ecac1346b966a528da6bfeea22ccc4321bdb"
+        }
+      ],
+      "claim_ceiling": "One deterministic test-derived MOC research case with one accepted exact-field re-solve. The signed-residual RMS descends slightly, but the residual solver reaches its iteration limit, the independent audit does not establish local consistency, global physical/shock closure remains false, and promotion/production are blocked. This is solver-path evidence, not a general convergence result or physical validation.",
+      "details": {
+        "accepted_update_count": 1,
+        "audit_local_consistency_verified": false,
+        "audit_operator_id": "op.moc.euler-two-sided-conservative-residual-audit-v1",
+        "case_id": "test-derived-two-sided-conservative-residual-single-update-v1",
+        "chain_promotion_blocked": true,
+        "maximum_absolute_front_normal_displacement_m": 3.352457817507379e-08,
+        "physical_closure_verified": false,
+        "production_claim_allowed": false,
+        "residual_record_count": 1,
+        "residual_rms_after_1": 1885.4370576269469,
+        "residual_rms_before_1": 1885.4392483721638,
+        "residual_rms_reduction_fraction_1": 1.1619282980414618e-06,
+        "residual_solver_id": "op.moc.euler-two-sided-conservative-residual-line-search-v1",
+        "shock_closure_verified": false
+      },
+      "evidence_class": "deterministic solver-path diagnostic replayed from a named integration-test builder",
+      "figure_id": "moc-conservative-residual-history",
+      "implementation_sources": [
+        {
+          "path": "src/exhaust_plume/models/moc/euler_shock_boundary.py",
+          "sha256": "9aa95ce43a1c24d1ae0aa9992819113925bf5cf58fadc2676cfa9a44c1be9ec5"
+        },
+        {
+          "path": "src/exhaust_plume/models/moc/euler_two_sided_conservative_residual_solve.py",
+          "sha256": "a722994866cd36e4bfc248f1f47704f90bf33141aa1d0bf730de006bc2a5ce9e"
+        },
+        {
+          "path": "src/exhaust_plume/models/moc/euler_two_sided_field_iteration.py",
+          "sha256": "8e040ba5b12c60060fb307247656f0cad6ea637f26af22d02188f934391777d9"
+        },
+        {
+          "path": "src/exhaust_plume/models/moc/euler_two_sided_interface_law.py",
+          "sha256": "90fd790fa9b1546630f13464d9dbef5332deaf632f18b11a68035940af9cffe9"
+        },
+        {
+          "path": "src/exhaust_plume/models/moc/euler_two_sided_moving_interface.py",
+          "sha256": "05c03fa8a1ef3db2c66a7ec988b6a34f2058ef44540d9f45b84ed9cdf59a3686"
+        },
+        {
+          "path": "src/exhaust_plume/models/moc/global_two_sided_moving_interface.py",
+          "sha256": "488d34851c1fbb439cad87731873b2872c5648c9e9b2109d4f6113bc4fa3b9a4"
+        },
+        {
+          "path": "src/exhaust_plume/validation/moc_euler_two_sided_conservative_residual.py",
+          "sha256": "0f6bdf7785c01d33d3cca6dbcff50e5a52f8fa89d6183f051058607d8da9f652"
+        }
+      ],
+      "input_files": [
+        {
+          "path": "fixtures/whitepaper/figure_cases_v1.json",
+          "sha256": "4d06299dfaaa903f1bb16a26aa59764c2f9002e76547ad08057d36528c1863c0"
+        },
+        {
+          "path": "tests/src/models/moc/test_reflected_domain.py",
+          "sha256": "98a858dbef3f16f0d4d129f7f876cbf083b34e94b8c707620d858f18703f0859"
+        }
+      ],
+      "model_status": "global-two-sided-moving-interface-failure; residual=two-sided-conservative-iteration-limit; audit=two-sided-conservative-residual-audit-iteration-limit; physical-closure-open; promotion-blocked",
+      "title": "One-step two-sided conservative residual and front-displacement diagnostic",
+      "units": {
+        "family_tolerance_ratio": "1",
+        "front_normal_displacement": "m",
+        "full_vector_rms": "1",
+        "signed_energy_residual": "W m^-2",
+        "signed_mass_residual": "kg m^-2 s^-1",
+        "signed_normal_momentum_residual": "Pa",
+        "signed_tangential_momentum_residual": "Pa"
+      },
+      "validity_and_masks": "Both signed residual vectors are retained at all nine shock samples. The pre-update response is independently remeasured from the retained exact field; the after response is the solver-measured response after an exact field re-solve. The one accepted update is not a convergence study.",
+      "view_spec": {
+        "claim": "single accepted update only; the solver reaches its iteration limit, the independent audit fails local consistency, and global/production gates remain closed",
+        "encoding": "four dimensional family maxima are divided by their own tolerances; RMS is the solver descent metric, and the one-step trace remains test-derived research evidence",
+        "layout": "scaled conservative residual-family maxima before/after one exact-field update plus signed front-normal displacement"
+      }
+    },
+    {
+      "artifacts": [
+        {
+          "bytes": 128887,
+          "media_type": "image/png",
+          "path": "docs/whitepaper/generated/moc_entropy_continuation_projection_residual.png",
+          "sha256": "b2294bbbba67fb2ae59e49fae3526ff3a3258fc20a041c25a23ca45d69ccd4f4"
+        },
+        {
+          "bytes": 1423,
+          "media_type": "text/csv",
+          "path": "docs/whitepaper/generated/moc_entropy_continuation_projection_residual.csv",
+          "sha256": "3498ecaf1a09021c9351e51e4ee703822601a316bf0accec296acfcbd22c2da3"
+        },
+        {
+          "bytes": 172933,
+          "media_type": "application/json",
+          "path": "docs/whitepaper/generated/moc_entropy_continuation_projection_residual.json",
+          "sha256": "e72d856ca633ddd612915b1c1bb0bb91bf8f366b0f43cb7f501484a974e6a88a"
+        }
+      ],
+      "claim_ceiling": "One deterministic test-derived continuation band with barycentric state/pressure projection at four subdivision levels. The scalar cell residual mixes unlike Euler flux components and is not a unit-coherent physical error norm. The trend is not an observed convergence order or a newly solved characteristic net; characteristic re-closure, physical closure, external validation, and promotion remain false.",
+      "details": {
+        "audit_statuses": [
+          "entropy_characteristic_continuation_refinement_euler_residual_failure",
+          "entropy_characteristic_continuation_refinement_euler_residual_failure",
+          "converged_euler_ambient_first_wedge_entropy_characteristic_continuation_refinement_audit",
+          "converged_euler_ambient_first_wedge_entropy_characteristic_continuation_refinement_audit"
+        ],
+        "case_id": "test-derived-variable-entropy-continuation-projection-ladder-v1",
+        "chain_promotion_blocked": true,
+        "internal_characteristic_closure_verified": false,
+        "local_consistency_verified": true,
+        "maximum_cell_euler_residuals": [
+          0.018118661977470824,
+          0.017136795104423324,
+          0.0074528608694553805,
+          0.005767772361196004
+        ],
+        "physical_closure_verified": false,
+        "production_claim_allowed": false,
+        "projected_cell_counts": [
+          7,
+          112,
+          1008,
+          1792
+        ],
+        "residual_nonincreasing_verified": true,
+        "residual_threshold": 0.01,
+        "residual_threshold_pass_flags": [
+          false,
+          false,
+          true,
+          true
+        ],
+        "source_continuation_cell_count": 7,
+        "subdivision_side_counts": [
+          1,
+          4,
+          12,
+          16
+        ]
+      },
+      "evidence_class": "deterministic projection ladder replayed from the named variable-entropy integration-test builder",
+      "figure_id": "moc-entropy-continuation-projection-residual",
+      "implementation_sources": [
+        {
+          "path": "src/exhaust_plume/models/moc/euler_entropy_carry.py",
+          "sha256": "5579b657941431f1bb16477f3c9e37198acf0d1d57363d91625ca82eed11a41a"
+        },
+        {
+          "path": "src/exhaust_plume/models/moc/euler_entropy_characteristic_continuation.py",
+          "sha256": "fc7c9d7eee0b2107f341faa646104562700e66370ebc2833978dbb48030ce11c"
+        },
+        {
+          "path": "src/exhaust_plume/models/moc/euler_entropy_characteristic_continuation_refinement.py",
+          "sha256": "92d5f776f669ab948615648883cd1b44d3a7f39718070b8be34d063da06e8597"
+        },
+        {
+          "path": "src/exhaust_plume/models/moc/euler_entropy_characteristic_field.py",
+          "sha256": "1f0c596c8407e07f62104822c4c650d91167355c0d38b0e1d98502cebcb3ca15"
+        },
+        {
+          "path": "src/exhaust_plume/models/moc/euler_first_wedge_remesh.py",
+          "sha256": "bbf4592c7557de7dad37628099c8cd22b685692b010527eedda3ff7cb0f00289"
+        },
+        {
+          "path": "src/exhaust_plume/validation/moc_euler.py",
+          "sha256": "b81373ac5d6e4476c7a9d740ef5565c40548681b4f969d74249c6b74bb589d77"
+        },
+        {
+          "path": "src/exhaust_plume/validation/moc_euler_entropy_characteristic_continuation.py",
+          "sha256": "39c14de7c9c1d7f57c9df75febb1f05ddfebd7ae5001c91385b2f29c0c0f3db8"
+        },
+        {
+          "path": "src/exhaust_plume/validation/moc_euler_entropy_characteristic_continuation_refinement.py",
+          "sha256": "aceeeae952a981c1406d41f1c18d68ae9fda00f3e505a531cb79e79a83541c09"
+        }
+      ],
+      "input_files": [
+        {
+          "path": "fixtures/whitepaper/figure_cases_v1.json",
+          "sha256": "4d06299dfaaa903f1bb16a26aa59764c2f9002e76547ad08057d36528c1863c0"
+        },
+        {
+          "path": "tests/src/validation/test_moc_euler_entropy_characteristic_field.py",
+          "sha256": "e39e9358a05101eeba9ede9fb0c73a862cc5e653a079164792faabba0de4c473"
+        }
+      ],
+      "model_status": "converged_bounded_entropy_characteristic_continuation; ladder=converged_euler_ambient_first_wedge_entropy_characteristic_continuation_refinement_ladder; local projection audit passed; characteristic and physical closure open",
+      "title": "Variable-entropy continuation projection and residual ladder diagnostic",
+      "units": {
+        "axial_and_radial_coordinates": "m",
+        "cell_residual_threshold": "implementation comparison value, not a physical error bound",
+        "maximum_cell_residual": "reported scalar with dimensionally mixed flux components; no coherent physical unit",
+        "projected_cell_count": "1",
+        "subdivision_side_count": "1"
+      },
+      "validity_and_masks": "A single test-derived seven-cell entropy-characteristic continuation is reused at every subdivision level. Interior states and log-pressure are barycentrically projected; characteristic equations are not re-solved. Independent audits verify source lineage, topology, projection, and the declared scalar residual threshold.",
+      "view_spec": {
+        "axes": {
+          "geometry_x": "axial coordinate x [m]",
+          "geometry_y": "radial coordinate r [m]",
+          "residual_x": "projected cell count [1]",
+          "residual_y": "reported scalar cell flux residual [unit-incoherent implementation metric]"
+        },
+        "claim": "test-derived projection-residual trend only; not characteristic-net re-closure, observed convergence order, physical closure, or external validation",
+        "encoding": "same seven-cell source band is barycentrically projected at subdivision sides 1, 4, 12, and 16; marker shape/color shows the independent residual-threshold audit only",
+        "layout": "source continuation band and maximum returned cell residual versus projected cell count"
+      }
+    },
+    {
+      "artifacts": [
+        {
+          "bytes": 468965,
+          "media_type": "image/png",
+          "path": "docs/whitepaper/generated/moc_open_characteristic_mesh.png",
+          "sha256": "1c8e2965246cee49fa62760f648b1cd03ad39507460d180a50bb326ab08c165b"
+        },
+        {
+          "bytes": 994182,
+          "media_type": "text/csv",
+          "path": "docs/whitepaper/generated/moc_open_characteristic_mesh.csv",
+          "sha256": "ad475e7c6947572785a7446f9a6bda9c86660a90c1d4cc053259be2bdaa5e79d"
+        }
+      ],
+      "claim_ceiling": "Research-only open planar-MOC mesh; not an accepted physical plume field, shock-cell solution, global closure, or external validation result.",
+      "details": {
+        "benchmark_id": "CJ-UEJ-001",
+        "characteristic_count": 64,
+        "fan_cell_count": 64,
+        "free_boundary_point_count": 65,
+        "mach_encoding": "fan-cell state; arithmetic mean of reflected-cell corner states",
+        "maximum_pressure_residual": 0.0,
+        "maximum_tangent_residual": 0.0,
+        "node_count": 2145,
+        "reflected_cell_count": 2144,
+        "report_id": "exhaust-plume-cj-uej-moc-component-validation-v1",
+        "shock_curve_drawn": false,
+        "source_archive_sha256": "79c2a34dd4c43bd976ceb8773fdccd78a2592d903bf03ca57c2aef82f882e9aa"
+      },
+      "evidence_class": "recomputed component-level numerical geometry bound to a checked-in report and implementation sources",
+      "figure_id": "moc-open-characteristic-mesh",
+      "implementation_sources": [
+        {
+          "path": "scripts/validate_moc_cj_uej_component.py",
+          "sha256": "f804515c027ee97ce75d0b4ab97bdaeff85c94352aa69bab823cdfc49af6723a"
+        },
+        {
+          "path": "src/exhaust_plume/models/moc/boundary.py",
+          "sha256": "105ed82ca32745e9122998b79ebed2f5aec014e89868f5cd664af22766f8512e"
+        },
+        {
+          "path": "src/exhaust_plume/models/moc/fan.py",
+          "sha256": "2cef14524b86207c6f328fce6a470d0f29aa38a42269559dd9ca5315dcf36c8f"
+        },
+        {
+          "path": "src/exhaust_plume/models/moc/zone.py",
+          "sha256": "0218dcfdf912cbcae6ef78a618992db130f8b9af2fa91fa9f37adc09b149ea18"
+        }
+      ],
+      "input_files": [
+        {
+          "path": "docs/validation/moc_cj_uej_component_validation_v1.json",
+          "sha256": "2b80ab90c051ffd051e87fdad4ed9e4095e8f8fbe68c346c8ddd7903ddbc78d9"
+        }
+      ],
+      "model_status": "fan=converged; boundary=converged; zone=converged_open; physical=open; shock=not_assembled; claim=not_accepted",
+      "title": "Reconstructed open planar-MOC characteristic mesh and pressure-matched free boundary",
+      "units": {
+        "cell_average_mach_number": "1; arithmetic mean of characteristic-corner Mach states for reflected cells",
+        "pressure/tangent residuals": "dimensionless local solver diagnostics",
+        "r_over_D": "1",
+        "x_over_D": "1"
+      },
+      "validity_and_masks": "Mesh is deterministically recomputed from case/configuration values in the checked-in component report. The shock is absent because shock closure is not assembled; no downstream field is implied.",
+      "view_spec": {
+        "axes": {
+          "x": "axial coordinate / exit diameter [1]",
+          "y": "radius / exit diameter [1]"
+        },
+        "claim": "deterministic reconstruction from the checked-in component report case; shock closure is not assembled and no shock is drawn",
+        "layout": "axial/radial fan and reflected characteristic cells, colored by cell-average Mach, with the computed open free boundary"
+      }
+    },
+    {
+      "artifacts": [
+        {
+          "bytes": 114639,
+          "media_type": "image/png",
+          "path": "docs/whitepaper/generated/shock_train_diagnostic.png",
+          "sha256": "7145efbf039d00e0a05134c333229df8ba0c2e7ee3d7e7fdbc8b47e348da3725"
+        },
+        {
+          "bytes": 3114,
+          "media_type": "text/csv",
+          "path": "docs/whitepaper/generated/shock_train_diagnostic.csv",
+          "sha256": "481fc102d3b76830ba59b7a4ae87f83d91b9b67cf1f88919bc29f29b6aac2e2d"
+        }
+      ],
+      "claim_ceiling": "Not accepted for physical shock-cell validation; finite model termination and parameter sensitivity are research diagnostics.",
+      "details": {
+        "acceptance_blockers": [
+          "No disjoint calibration and validation cases are present for the closure coefficients.",
+          "The source is convergent/choked while the current first-cell contract uses an explicit near-sonic M>1 adapter.",
+          "The pressure-extrema spacing operator is diagnostic-only; it does not identify reduced-order cell centers, and no independent calibration/validation split is available.",
+          "The engineering seed supplies no calibrated parameter covariance; output uncertainty propagation is available only when a covariance-bearing calibration artifact is supplied.",
+          "The provider advertises visual geometry only and cannot promote this evidence to signature, ray, or FPA claims."
+        ],
+        "benchmark_id": "CJ-UEJ-001",
+        "report_id": "exhaust-plume-shock-train-component-validation-v1",
+        "validation_status": "partial_component_evidence"
+      },
+      "evidence_class": "checked-in component-validation report with diagnostic-only measurement operator",
+      "figure_id": "shock-train-diagnostic",
+      "implementation_sources": [
+        {
+          "path": "scripts/validate_shock_train_component.py",
+          "sha256": "904cdd5c0b020273180177bbda1bffd272692cca071563d180930493c33ab519"
+        },
+        {
+          "path": "src/exhaust_plume/models/shock_train/sensitivity.py",
+          "sha256": "b9eed8933ea204ffa53d9e6332a337b1c68afcc004c2b3a990a6efcafd2b4961"
+        },
+        {
+          "path": "src/exhaust_plume/models/shock_train/train.py",
+          "sha256": "b322a51e292a1ee1eacd55c5094e9644db129783568a5580854220f63b5af799"
+        }
+      ],
+      "input_files": [
+        {
+          "path": "docs/validation/shock_train_component_validation_v1.json",
+          "sha256": "978e60978e9e483479c3b8acfb6ac958435d58589c85211b0c8e7020973cc769"
+        }
+      ],
+      "model_status": "not_accepted",
+      "title": "Reduced-order shock-train finite continuation, sensitivity, and non-accepted spacing comparison",
+      "units": {
+        "final_pressure_amplitude_1": "1",
+        "mixing_layer_growth_rate_1": "1",
+        "spacing_over_D_1": "1",
+        "train_end_x_over_D_1": "1",
+        "uncertainty_over_D_1": "1"
+      },
+      "validity_and_masks": "Observed extrema and model spacings are shown only over their recorded overlapping prefix with source-declared uncertainties; no missing samples are interpolated.",
+      "view_spec": {
+        "claim": "spacing operator is diagnostic-only; not accepted for physical shock-cell validation",
+        "layout": "maximum/minimum same-phase spacing comparison plus parameter sensitivity"
+      }
+    },
+    {
+      "artifacts": [
+        {
+          "bytes": 211083,
+          "media_type": "image/png",
+          "path": "docs/whitepaper/generated/gas_mixture_nozzle_closure.png",
+          "sha256": "66c5e1f57d1da1d3572517605f7a938dbb61e97c921a849640bced86272ddc61"
+        },
+        {
+          "bytes": 178,
+          "media_type": "text/csv",
+          "path": "docs/whitepaper/generated/gas_mixture_nozzle_closure_mixture.csv",
+          "sha256": "c17fb1cb67fc65fdfaf1e64a877e8319208e1ce6e98794a697b0c6a1db19ec9f"
+        },
+        {
+          "bytes": 121638,
+          "media_type": "text/csv",
+          "path": "docs/whitepaper/generated/gas_mixture_nozzle_closure_nozzle.csv",
+          "sha256": "f41550f6db1b92de8076cece4778f695d47f9ff54c4256acc2391bea187010de"
+        },
+        {
+          "bytes": 9471,
+          "media_type": "application/json",
+          "path": "docs/whitepaper/generated/gas_mixture_nozzle_closure.json",
+          "sha256": "af433dd347ad8f809f89efb4319e3f65baf4d72c343b1efc458b068162664237"
+        }
+      ],
+      "claim_ceiling": "Test-derived local closure diagnostics only. Frozen-composition CHEM-0 properties and the calorically-perfect quasi-one-dimensional nozzle are separate model lanes; the mixture is not coupled into nozzle/MOC equations. No reaction, wall-loss, separation, noncircular, or external-validation claim is made.",
+      "details": {
+        "area_mach_round_trip_count": 5,
+        "case_id": "test-derived-frozen-mixture-and-isentropic-nozzle-closure-v1",
+        "frozen_mixture": {
+          "cp_JpkgK": 1003.4,
+          "cv_JpkgK": 717.6868533605345,
+          "density_kg_per_m3": 0.5250020930583269,
+          "enthalpy_inverse_residual_K": 2.091837814077735e-09,
+          "enthalpy_inverse_temperature_K": 1200.0000000020918,
+          "gamma_1": 1.3981028011055618,
+          "mass_fraction_sum_1": 1.0,
+          "mixture_id": "whitepaper-test-n2-o2-70-30",
+          "model_kind": "frozen-mixture",
+          "mole_fraction_sum_1": 1.0,
+          "molecular_weight_kg_per_mol": 0.029100735181237784,
+          "pressure_Pa": 180000.0,
+          "production_claim_allowed": false,
+          "reactions_enabled": false,
+          "specific_enthalpy_Jpkg": 904916.2899999999,
+          "specific_gas_constant_JpkgK": 285.7131466394654,
+          "temperature_K": 1200.0
+        },
+        "frozen_mixture_is_nozzle_gas": false,
+        "max_absolute_area_ratio_residual_1": 4.916884677186317e-09,
+        "max_absolute_relative_mass_flow_residual_1": 1.9667402680854458e-10,
+        "nozzle_geometry_case_count": 12,
+        "production_claim_allowed": false,
+        "reactions_enabled": false
+      },
+      "evidence_class": "deterministic-unit-test-derived-property-and-nozzle-closure",
+      "figure_id": "gas-mixture-nozzle-closure",
+      "implementation_sources": [
+        {
+          "path": "src/exhaust_plume/models/gas/contracts.py",
+          "sha256": "dc538af9363040b6c4f2823b6d4f4864a146a09446cd5157accd1579f8e474d0"
+        },
+        {
+          "path": "src/exhaust_plume/models/gas/frozen_mixture.py",
+          "sha256": "4ce77e14814db5b573f6d045288bc6a0c307286bdc0021596fbddaee39b82f65"
+        },
+        {
+          "path": "src/exhaust_plume/models/nozzle/area_mach.py",
+          "sha256": "a5558d13c175c50f1ca4053e59edbe17ba26d048019eafe5ffb95030e108b4e7"
+        },
+        {
+          "path": "src/exhaust_plume/models/nozzle/exit_state.py",
+          "sha256": "09c5f7f8c9f71c4470d2c2c380411c682b7aeea26038b58a080b5eac88ebf43c"
+        },
+        {
+          "path": "src/exhaust_plume/models/nozzle/geometry.py",
+          "sha256": "b452289b3a8dbdd1ab90d9c8fee9ae142629d5580cbdbd9811dfe8dc0372987f"
+        }
+      ],
+      "input_files": [
+        {
+          "path": "fixtures/whitepaper/figure_cases_v1.json",
+          "sha256": "4d06299dfaaa903f1bb16a26aa59764c2f9002e76547ad08057d36528c1863c0"
+        },
+        {
+          "path": "tests/src/models/gas/test_frozen_mixture.py",
+          "sha256": "c8f4aef2ae9a98469438f24db3cc28f15d7fa2fe75be6979b35afae762ee189d"
+        },
+        {
+          "path": "tests/src/models/nozzle/test_area_mach.py",
+          "sha256": "c601ddc8428df9de84e71754350e5962d381bb7a6eeadc30e63cca7a1520f1fe"
+        },
+        {
+          "path": "tests/src/models/nozzle/test_exit_state.py",
+          "sha256": "a38ff68a1009aff7a535991bb51cbb65588af293e221cd8194a9b8bba10bec9b"
+        },
+        {
+          "path": "tests/src/models/nozzle/test_geometry.py",
+          "sha256": "1acd8f9155c82b6d8eec50d08b3c6b7a2c3446d57148edc67871915dec77ca8b"
+        }
+      ],
+      "model_status": "local test-derived closure; research-only mixture primitive; no external validation",
+      "title": "Test-derived frozen-mixture property identities and branch-explicit quasi-one-dimensional nozzle closure",
+      "units": {
+        "Mach": "1",
+        "area_ratio": "1",
+        "density": "kg m^-3",
+        "mass_flow_rate": "kg s^-1",
+        "molecular_weight": "kg mol^-1",
+        "pressure": "Pa",
+        "specific_enthalpy": "J kg^-1",
+        "specific_gas_constant": "J kg^-1 K^-1",
+        "specific_heat": "J kg^-1 K^-1",
+        "temperature": "K"
+      },
+      "validity_and_masks": "Only declared normalized composition, its configured temperature interval, and tested supersonic equivalent-area cases are included; the subsonic plot is the explicitly tested inverse branch. No out-of-range values are extrapolated.",
+      "view_spec": {
+        "axes": {
+          "area_ratio": "exit or local area ratio A/A* [1]",
+          "mach": "Mach number M [1]"
+        },
+        "claim": "local test-derived closure illustration; frozen-mixture CHEM-0 properties are not coupled into the calorically-perfect nozzle or MOC model",
+        "encoding": "mixture conversions and state identities occupy a separate panel from the constant-gamma isentropic nozzle branches; tested area ratios are marked for three gamma values",
+        "layout": "frozen-mixture property-identity flow and branch-explicit area--Mach map with test-derived geometry markers"
+      }
+    },
+    {
+      "artifacts": [
+        {
+          "bytes": 271257,
+          "media_type": "image/png",
+          "path": "docs/whitepaper/generated/moc_caustic_shock_remesh.png",
+          "sha256": "6c435c0955ffd1fbc19f5691ce06702e78bacc8794144e7b6f002ecd3494079e"
+        },
+        {
+          "bytes": 1729,
+          "media_type": "text/csv",
+          "path": "docs/whitepaper/generated/moc_caustic_shock_remesh_geometry.csv",
+          "sha256": "e789e934f331f83d8cba9a1e94cfc29f9cc3aff34400ceb2251404b463b67d1e"
+        },
+        {
+          "bytes": 67394,
+          "media_type": "text/csv",
+          "path": "docs/whitepaper/generated/moc_caustic_shock_remesh.csv",
+          "sha256": "5bd8c37c37ba4b17bb50e06dbc628c84068eb34dc4c7e22011a3ceca3c153c12"
+        },
+        {
+          "bytes": 9404,
+          "media_type": "application/json",
+          "path": "docs/whitepaper/generated/moc_caustic_shock_remesh.json",
+          "sha256": "9457465ec52c54bd1017858eabe7abd4c07ed3efd6773be68bc6979e16e23285"
+        }
+      ],
+      "claim_ceiling": "One deterministic test-derived research path. The detected bounded crossing is not a continuum fold proof; the upstream simple-wave trace is a prescribed one-dimensional constant-invariant boundary, and the incoming downstream handoff is a separate test-constructed reference field. Local shock/zone/terminal gates pass, but physical cell closure is false and chain promotion remains blocked. No external validation is claimed.",
+      "details": {
+        "attached_shock_branch": "weak",
+        "case_id": "test-derived-source-strip-caustic-weak-shock-open-terminal-v1",
+        "chain_promotion_blocked": true,
+        "crossing_edge_indices": [
+          [
+            1,
+            3
+          ]
+        ],
+        "downstream_invariant_family": "C+",
+        "downstream_zone_verified": true,
+        "event_seam_verified": true,
+        "event_status": "caustic_detected",
+        "maximum_shock_angle_residual_rad": 0.0011694847548827658,
+        "mesh_forms_closed_zone": true,
+        "physical_closure_verified": false,
+        "post_shock_cell_count": 119,
+        "selected_edge_index": 1,
+        "shock_point_count": 16,
+        "shock_prefix_verified": true,
+        "simple_wave_is_imposed_boundary_model": true,
+        "terminal_downstream_mach_1": 0.4673258661591901,
+        "terminal_verified": true,
+        "test_reference_handoff_sample_count": 10
+      },
+      "evidence_class": "deterministic-moc-research-test-trace",
+      "figure_id": "moc-caustic-shock-remesh",
+      "implementation_sources": [
+        {
+          "path": "src/exhaust_plume/models/moc/caustic_bridge.py",
+          "sha256": "21b37946fd5af33613a042be25601dceee5d05a0264dec0dc08a3ede0e304b5d"
+        },
+        {
+          "path": "src/exhaust_plume/models/moc/caustic_remesh.py",
+          "sha256": "9c691da0bce8ee010ada46511fbcaeffd078ae822fd6912a0db4b7720e9180e6"
+        },
+        {
+          "path": "src/exhaust_plume/models/moc/caustic_restart.py",
+          "sha256": "35f2e48aea0a69f1b7a9ea566149b3a7c49392189ee9754dca1f75ac66b0acd5"
+        },
+        {
+          "path": "src/exhaust_plume/models/moc/caustic_shock.py",
+          "sha256": "eba263f379c34042a52d0788b916749fe895847bd74f9a24d64f227e1fb264ce"
+        },
+        {
+          "path": "src/exhaust_plume/models/moc/caustic_terminal.py",
+          "sha256": "f13e99f5f1c376e33347aebb19363f5a0b7875c780ccee58a86978a305fec0a9"
+        },
+        {
+          "path": "src/exhaust_plume/models/moc/compression.py",
+          "sha256": "48b8087812d41b696dfe366e9adaf57247ea648671a7a25b14360bab56f8645a"
+        },
+        {
+          "path": "src/exhaust_plume/models/moc/free_boundary.py",
+          "sha256": "e252044f1825a607dbc880d367a401944c344bcfc3ff2fa6cc0228c1f2eb13a9"
+        },
+        {
+          "path": "src/exhaust_plume/models/moc/post_shock.py",
+          "sha256": "e928944d9e57dd11106d3da2da9fd811d05471bee3acee704a67c5531734fb73"
+        },
+        {
+          "path": "src/exhaust_plume/models/moc/primitives.py",
+          "sha256": "f744387828377d8c828b693b5339fe2dc6627b8b77e99b5093f4909bb8982113"
+        },
+        {
+          "path": "src/exhaust_plume/models/moc/source_strip.py",
+          "sha256": "222ea32ea2b25e450df6147c028450474274fe9885bc50d1caa01a12766c31e6"
+        },
+        {
+          "path": "src/exhaust_plume/models/moc/zone.py",
+          "sha256": "0218dcfdf912cbcae6ef78a618992db130f8b9af2fa91fa9f37adc09b149ea18"
+        },
+        {
+          "path": "src/exhaust_plume/models/nozzle/exit_state.py",
+          "sha256": "09c5f7f8c9f71c4470d2c2c380411c682b7aeea26038b58a080b5eac88ebf43c"
+        }
+      ],
+      "input_files": [
+        {
+          "path": "fixtures/whitepaper/figure_cases_v1.json",
+          "sha256": "4d06299dfaaa903f1bb16a26aa59764c2f9002e76547ad08057d36528c1863c0"
+        },
+        {
+          "path": "tests/src/models/moc/test_caustic_terminal.py",
+          "sha256": "b8d16ceecc68f5db730930e692d3f0b33766123fde0cc5864bca489af8bc575b"
+        }
+      ],
+      "model_status": "test-derived open research path; physical closure false; chain promotion blocked",
+      "title": "Test-derived discrete caustic, selected weak-shock branch, and open post-shock remesh",
+      "units": {
+        "Mach": "1",
+        "characteristic_invariant": "rad",
+        "flow_angle": "rad",
+        "geometry_residual": "m",
+        "position": "m",
+        "shock_angle_residual": "rad",
+        "static_pressure": "Pa",
+        "total_pressure": "Pa"
+      },
+      "validity_and_masks": "Only the bounded crossed-edge event, reconstructed one-sided states, explicitly selected edge/invariant/shock branch, and solver-retained open-terminal remesh are plotted. The test-provided reference handoff and prescribed simple-wave trace remain explicit inputs.",
+      "view_spec": {
+        "axes": {
+          "geometry_x": "axial coordinate x [m]",
+          "geometry_y": "radial coordinate r [m]"
+        },
+        "claim": "one test-derived open research terminal path; the upstream simple-wave trace and separate test handoff are modeling inputs, not a physical closed cell",
+        "encoding": "opposite crossed source-cell edges are distinguished; the attached shock, typed subsonic terminal, and post-shock cell mesh are rendered from retained test-result coordinates",
+        "layout": "bounded source-strip caustic crossing and independently reconstructed edge states, selected weak-shock path, and zoomed open downstream characteristic zone"
+      }
+    }
+  ],
+  "generator_source_sha256": "4163208c56b21fd90a47839103a6566eef12f9e0ec111c22ed07e23bbaa88e09",
+  "guardrails": [
+    "generation proves repeatable artifact construction, not physical model accuracy",
+    "synthetic, lookup-backed, legacy, and research diagnostics retain distinct claim ceilings",
+    "unknown or unavailable validity is recorded rather than replaced with fabricated values"
+  ],
+  "output_directory": "docs/whitepaper/generated",
+  "repository": {
+    "revision": "49f39a73be2b88ee20e4907d9eee1bb634acb400",
+    "worktree_clean": false
+  },
+  "repository_state_capture": "before_output_generation",
+  "schema": "exhaust-plume.whitepaper.figure-manifest@2",
+  "source_files": [
+    {
+      "path": "docs/validation/moc_cj_uej_component_validation_v1.json",
+      "sha256": "2b80ab90c051ffd051e87fdad4ed9e4095e8f8fbe68c346c8ddd7903ddbc78d9"
+    },
+    {
+      "path": "docs/validation/shock_train_component_validation_v1.json",
+      "sha256": "978e60978e9e483479c3b8acfb6ac958435d58589c85211b0c8e7020973cc769"
+    },
+    {
+      "path": "docs/whitepaper/requirements.lock",
+      "sha256": "6d16c9bc45101d9b18fc830929fd15f8dc0d029e78fa911b44da3f05d4c22812"
+    },
+    {
+      "path": "docs/whitepaper/system_architecture.md",
+      "sha256": "e870de65589aa6a937bc26aa5fcbaa6006f1d63a421bbd7ca62bfa2667d496f9"
+    },
+    {
+      "path": "fixtures/products/signature_asset_v1.json",
+      "sha256": "0709e6b7294202807962f87eec77e625bb0c3892ea031ee7266af151dd22c165"
+    },
+    {
+      "path": "fixtures/whitepaper/figure_cases_v1.json",
+      "sha256": "4d06299dfaaa903f1bb16a26aa59764c2f9002e76547ad08057d36528c1863c0"
+    },
+    {
+      "path": "fixtures/whitepaper/table_signature_request_v1.json",
+      "sha256": "8c94cad2dbdbd4cc7de482b7238fa66ecf355add31e781bb7eb5458295ee1cab"
+    },
+    {
+      "path": "scripts/generate_whitepaper_figures.py",
+      "sha256": "4163208c56b21fd90a47839103a6566eef12f9e0ec111c22ed07e23bbaa88e09"
+    },
+    {
+      "path": "scripts/validate_moc_cj_uej_component.py",
+      "sha256": "f804515c027ee97ce75d0b4ab97bdaeff85c94352aa69bab823cdfc49af6723a"
+    },
+    {
+      "path": "scripts/validate_shock_train_component.py",
+      "sha256": "904cdd5c0b020273180177bbda1bffd272692cca071563d180930493c33ab519"
+    },
+    {
+      "path": "src/exhaust_plume/api/v1.py",
+      "sha256": "71f6f972e0f520d6fcb166cb89428332529b06d531284dba472b93f3bf2cddfb"
+    },
+    {
+      "path": "src/exhaust_plume/contracts/lifecycle_v1.py",
+      "sha256": "256340b547882b52e195e5426c5fe8669b68238cfac9dec23435e19330936881"
+    },
+    {
+      "path": "src/exhaust_plume/geometry/contracts.py",
+      "sha256": "30be8712788dbfc4edd8ed61c8b4970c8894793001123d5dec6ba8693daeb6f9"
+    },
+    {
+      "path": "src/exhaust_plume/geometry/intersections.py",
+      "sha256": "8722a9988c28e78f72755b99277d5fec32f3a8e956386b39cd9815e1111456d1"
+    },
+    {
+      "path": "src/exhaust_plume/geometry/polygons.py",
+      "sha256": "e35e742de3dd7f5c265e324212c7f0d189ee7b53aa7163fb69c9e4a2330795ba"
+    },
+    {
+      "path": "src/exhaust_plume/geometry/ray_intervals.py",
+      "sha256": "edd26a6363871b540565b3de6dbcd05d70b65dafd27beace779c25d5244e8f7b"
+    },
+    {
+      "path": "src/exhaust_plume/models/gas/contracts.py",
+      "sha256": "dc538af9363040b6c4f2823b6d4f4864a146a09446cd5157accd1579f8e474d0"
+    },
+    {
+      "path": "src/exhaust_plume/models/gas/frozen_mixture.py",
+      "sha256": "4ce77e14814db5b573f6d045288bc6a0c307286bdc0021596fbddaee39b82f65"
+    },
+    {
+      "path": "src/exhaust_plume/models/integral/straight.py",
+      "sha256": "b7a3c306c82637c667e52694de02132ed139ea8b3acc8d4002dce771b87be156"
+    },
+    {
+      "path": "src/exhaust_plume/models/moc/boundary.py",
+      "sha256": "105ed82ca32745e9122998b79ebed2f5aec014e89868f5cd664af22766f8512e"
+    },
+    {
+      "path": "src/exhaust_plume/models/moc/caustic_bridge.py",
+      "sha256": "21b37946fd5af33613a042be25601dceee5d05a0264dec0dc08a3ede0e304b5d"
+    },
+    {
+      "path": "src/exhaust_plume/models/moc/caustic_remesh.py",
+      "sha256": "9c691da0bce8ee010ada46511fbcaeffd078ae822fd6912a0db4b7720e9180e6"
+    },
+    {
+      "path": "src/exhaust_plume/models/moc/caustic_restart.py",
+      "sha256": "35f2e48aea0a69f1b7a9ea566149b3a7c49392189ee9754dca1f75ac66b0acd5"
+    },
+    {
+      "path": "src/exhaust_plume/models/moc/caustic_shock.py",
+      "sha256": "eba263f379c34042a52d0788b916749fe895847bd74f9a24d64f227e1fb264ce"
+    },
+    {
+      "path": "src/exhaust_plume/models/moc/caustic_terminal.py",
+      "sha256": "f13e99f5f1c376e33347aebb19363f5a0b7875c780ccee58a86978a305fec0a9"
+    },
+    {
+      "path": "src/exhaust_plume/models/moc/compression.py",
+      "sha256": "48b8087812d41b696dfe366e9adaf57247ea648671a7a25b14360bab56f8645a"
+    },
+    {
+      "path": "src/exhaust_plume/models/moc/euler_entropy_carry.py",
+      "sha256": "5579b657941431f1bb16477f3c9e37198acf0d1d57363d91625ca82eed11a41a"
+    },
+    {
+      "path": "src/exhaust_plume/models/moc/euler_entropy_characteristic_continuation.py",
+      "sha256": "fc7c9d7eee0b2107f341faa646104562700e66370ebc2833978dbb48030ce11c"
+    },
+    {
+      "path": "src/exhaust_plume/models/moc/euler_entropy_characteristic_continuation_refinement.py",
+      "sha256": "92d5f776f669ab948615648883cd1b44d3a7f39718070b8be34d063da06e8597"
+    },
+    {
+      "path": "src/exhaust_plume/models/moc/euler_entropy_characteristic_field.py",
+      "sha256": "1f0c596c8407e07f62104822c4c650d91167355c0d38b0e1d98502cebcb3ca15"
+    },
+    {
+      "path": "src/exhaust_plume/models/moc/euler_first_wedge_remesh.py",
+      "sha256": "bbf4592c7557de7dad37628099c8cd22b685692b010527eedda3ff7cb0f00289"
+    },
+    {
+      "path": "src/exhaust_plume/models/moc/euler_shock_boundary.py",
+      "sha256": "9aa95ce43a1c24d1ae0aa9992819113925bf5cf58fadc2676cfa9a44c1be9ec5"
+    },
+    {
+      "path": "src/exhaust_plume/models/moc/euler_two_sided_conservative_residual_solve.py",
+      "sha256": "a722994866cd36e4bfc248f1f47704f90bf33141aa1d0bf730de006bc2a5ce9e"
+    },
+    {
+      "path": "src/exhaust_plume/models/moc/euler_two_sided_field_iteration.py",
+      "sha256": "8e040ba5b12c60060fb307247656f0cad6ea637f26af22d02188f934391777d9"
+    },
+    {
+      "path": "src/exhaust_plume/models/moc/euler_two_sided_interface_law.py",
+      "sha256": "90fd790fa9b1546630f13464d9dbef5332deaf632f18b11a68035940af9cffe9"
+    },
+    {
+      "path": "src/exhaust_plume/models/moc/euler_two_sided_moving_interface.py",
+      "sha256": "05c03fa8a1ef3db2c66a7ec988b6a34f2058ef44540d9f45b84ed9cdf59a3686"
+    },
+    {
+      "path": "src/exhaust_plume/models/moc/fan.py",
+      "sha256": "2cef14524b86207c6f328fce6a470d0f29aa38a42269559dd9ca5315dcf36c8f"
+    },
+    {
+      "path": "src/exhaust_plume/models/moc/free_boundary.py",
+      "sha256": "e252044f1825a607dbc880d367a401944c344bcfc3ff2fa6cc0228c1f2eb13a9"
+    },
+    {
+      "path": "src/exhaust_plume/models/moc/global_two_sided_moving_interface.py",
+      "sha256": "488d34851c1fbb439cad87731873b2872c5648c9e9b2109d4f6113bc4fa3b9a4"
+    },
+    {
+      "path": "src/exhaust_plume/models/moc/post_shock.py",
+      "sha256": "e928944d9e57dd11106d3da2da9fd811d05471bee3acee704a67c5531734fb73"
+    },
+    {
+      "path": "src/exhaust_plume/models/moc/primitives.py",
+      "sha256": "f744387828377d8c828b693b5339fe2dc6627b8b77e99b5093f4909bb8982113"
+    },
+    {
+      "path": "src/exhaust_plume/models/moc/reflected_domain.py",
+      "sha256": "e0f49715b8e112e7611da4b1fa5c4a09bbdf6c3623595b8b819012a4891d2708"
+    },
+    {
+      "path": "src/exhaust_plume/models/moc/source_strip.py",
+      "sha256": "222ea32ea2b25e450df6147c028450474274fe9885bc50d1caa01a12766c31e6"
+    },
+    {
+      "path": "src/exhaust_plume/models/moc/zone.py",
+      "sha256": "0218dcfdf912cbcae6ef78a618992db130f8b9af2fa91fa9f37adc09b149ea18"
+    },
+    {
+      "path": "src/exhaust_plume/models/nozzle/area_mach.py",
+      "sha256": "a5558d13c175c50f1ca4053e59edbe17ba26d048019eafe5ffb95030e108b4e7"
+    },
+    {
+      "path": "src/exhaust_plume/models/nozzle/exit_state.py",
+      "sha256": "09c5f7f8c9f71c4470d2c2c380411c682b7aeea26038b58a080b5eac88ebf43c"
+    },
+    {
+      "path": "src/exhaust_plume/models/nozzle/geometry.py",
+      "sha256": "b452289b3a8dbdd1ab90d9c8fee9ae142629d5580cbdbd9811dfe8dc0372987f"
+    },
+    {
+      "path": "src/exhaust_plume/models/plume/curved_plume_closures.py",
+      "sha256": "0ea862eedad082755cce4e48f1ac8837e5325534da5d49e794a69a61e4e329ab"
+    },
+    {
+      "path": "src/exhaust_plume/models/plume/curved_plume_geometry.py",
+      "sha256": "24d47ab5fefb058d5a0e696ee944b4805c9bd6cc31ca424b5c41b7ef7ea93c70"
+    },
+    {
+      "path": "src/exhaust_plume/models/plume/curved_plume_solver.py",
+      "sha256": "28e3480c2a5fdde887d04c9f6647a820f82634de6e0b72609712a5928fab4087"
+    },
+    {
+      "path": "src/exhaust_plume/models/plume/curved_plume_state.py",
+      "sha256": "6ba49bca94c289f301a70f0f8e03fa218347d5392b352bf9dd64bf44ac0642b5"
+    },
+    {
+      "path": "src/exhaust_plume/models/plume/plume_solve.py",
+      "sha256": "34e28c7e082b6c1fe1cf75a8f057430273517cc8151bfe032fbaa3afe42aa429"
+    },
+    {
+      "path": "src/exhaust_plume/models/shock_train/sensitivity.py",
+      "sha256": "b9eed8933ea204ffa53d9e6332a337b1c68afcc004c2b3a990a6efcafd2b4961"
+    },
+    {
+      "path": "src/exhaust_plume/models/shock_train/train.py",
+      "sha256": "b322a51e292a1ee1eacd55c5094e9644db129783568a5580854220f63b5af799"
+    },
+    {
+      "path": "src/exhaust_plume/products/model_signature.py",
+      "sha256": "668eb41fa2f10f7dc9e49bd12b5da410731e31bc0f5a6203927faac9f577dcc4"
+    },
+    {
+      "path": "src/exhaust_plume/products/model_visualization.py",
+      "sha256": "f2e1422c7d97fdeb2ddd2ea490f1f74586a666f4ef3e9dab270182c6a14319b8"
+    },
+    {
+      "path": "src/exhaust_plume/products/workflow_fpa.py",
+      "sha256": "9605941c8ab11128b6e50da32dbdffe416a06ab9503e5c8bfa592473cf1811ed"
+    },
+    {
+      "path": "src/exhaust_plume/products/workflow_signature.py",
+      "sha256": "19aded264211c4bdc78f6ec7bf60dfc88f697167205924bf8b56442355af5cf5"
+    },
+    {
+      "path": "src/exhaust_plume/providers/curved_gray_ray_transfer.py",
+      "sha256": "9d8e495c23c425d02a5096b40319c6fb826ad774f92b361c07af42e583d2378e"
+    },
+    {
+      "path": "src/exhaust_plume/providers/gray_ray_transfer.py",
+      "sha256": "7760f3c4ccd2adbfe20961e11d90e43ff9be59b627764c3749687244dfdd98db"
+    },
+    {
+      "path": "src/exhaust_plume/providers/signature_table.py",
+      "sha256": "c0f94e42e2874e79a06d20bf1826099b5e35ad953c685fdf5539b9eb91bdece0"
+    },
+    {
+      "path": "src/exhaust_plume/radiation/far_field.py",
+      "sha256": "a82cc9eacc2517873fe88b58b6f079ef55d40044c0f2b4e235b2a613f24c3450"
+    },
+    {
+      "path": "src/exhaust_plume/radiation/gray.py",
+      "sha256": "29d9e6168d692b6858b3593f85ceda9b838661e6bd4aba347e45e1f21aaab014"
+    },
+    {
+      "path": "src/exhaust_plume/validation/fpa_operators.py",
+      "sha256": "d7be82beed49d0d5b88b0327ccc3fa565ad78f2c4b65f944a07ec419a85dddd0"
+    },
+    {
+      "path": "src/exhaust_plume/validation/fpa_visualization.py",
+      "sha256": "48ab0af7adb091c4dac13be135bfcf960ccdc4186c10cd30510f03b9115fe0f9"
+    },
+    {
+      "path": "src/exhaust_plume/validation/moc_euler.py",
+      "sha256": "b81373ac5d6e4476c7a9d740ef5565c40548681b4f969d74249c6b74bb589d77"
+    },
+    {
+      "path": "src/exhaust_plume/validation/moc_euler_entropy_characteristic_continuation.py",
+      "sha256": "39c14de7c9c1d7f57c9df75febb1f05ddfebd7ae5001c91385b2f29c0c0f3db8"
+    },
+    {
+      "path": "src/exhaust_plume/validation/moc_euler_entropy_characteristic_continuation_refinement.py",
+      "sha256": "aceeeae952a981c1406d41f1c18d68ae9fda00f3e505a531cb79e79a83541c09"
+    },
+    {
+      "path": "src/exhaust_plume/validation/moc_euler_two_sided_conservative_residual.py",
+      "sha256": "0f6bdf7785c01d33d3cca6dbcff50e5a52f8fa89d6183f051058607d8da9f652"
+    },
+    {
+      "path": "tests/fixtures/legacy_baseline/representative_underexpanded_case.json",
+      "sha256": "b9c48385d9f6222dfaa3a320a7f65e479e61526007b8cabe9374b1bdb6042e6e"
+    },
+    {
+      "path": "tests/src/geometry/test_intersections.py",
+      "sha256": "8755ae1cbc00c637940b5f0fdd4dffcbdb3c964a88445e06f290b6daef70c4b8"
+    },
+    {
+      "path": "tests/src/geometry/test_polygons.py",
+      "sha256": "99b94790dd1d4863b7d60bea0bfcfe1aaf57fc22333aaee08c50e8a710e52468"
+    },
+    {
+      "path": "tests/src/models/gas/test_frozen_mixture.py",
+      "sha256": "c8f4aef2ae9a98469438f24db3cc28f15d7fa2fe75be6979b35afae762ee189d"
+    },
+    {
+      "path": "tests/src/models/moc/test_caustic_terminal.py",
+      "sha256": "b8d16ceecc68f5db730930e692d3f0b33766123fde0cc5864bca489af8bc575b"
+    },
+    {
+      "path": "tests/src/models/moc/test_reflected_domain.py",
+      "sha256": "98a858dbef3f16f0d4d129f7f876cbf083b34e94b8c707620d858f18703f0859"
+    },
+    {
+      "path": "tests/src/models/nozzle/test_area_mach.py",
+      "sha256": "c601ddc8428df9de84e71754350e5962d381bb7a6eeadc30e63cca7a1520f1fe"
+    },
+    {
+      "path": "tests/src/models/nozzle/test_exit_state.py",
+      "sha256": "a38ff68a1009aff7a535991bb51cbb65588af293e221cd8194a9b8bba10bec9b"
+    },
+    {
+      "path": "tests/src/models/nozzle/test_geometry.py",
+      "sha256": "1acd8f9155c82b6d8eec50d08b3c6b7a2c3446d57148edc67871915dec77ca8b"
+    },
+    {
+      "path": "tests/src/models/plume/test_curved_plume_geometry.py",
+      "sha256": "aede04a9bc5d4e98a4ed83dd9b1bdb6eff15726ebc9d46f5b3ccdc538dc3acac"
+    },
+    {
+      "path": "tests/src/validation/test_moc_euler_entropy_characteristic_field.py",
+      "sha256": "e39e9358a05101eeba9ede9fb0c73a862cc5e653a079164792faabba0de4c473"
+    }
+  ],
+  "working_directory": "."
+}

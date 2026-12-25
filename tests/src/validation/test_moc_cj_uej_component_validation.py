@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import json
 from math import cos
+from pathlib import Path
 from types import SimpleNamespace
 
 from pytest import approx
@@ -9,8 +11,10 @@ from exhaust_plume.models.gas.calorically_perfect import CaloricallyPerfectGas
 from exhaust_plume.models.moc.primitives import CharacteristicState
 from scripts.validate_moc_cj_uej_component import (
   MocCJRunConfiguration,
+  _case_from_metadata,
   _sample_moc_profile,
   _sample_centerline_mach,
+  _solver_summary,
   _score_samples,
   _typed_claim,
 )
@@ -22,6 +26,59 @@ def test_moc_configuration_keeps_explicit_adapter_and_refinement_counts() -> Non
   assert configuration.near_sonic_exit_mach == approx(1.000001)
   assert configuration.characteristic_count == 64
   assert configuration.refinement_counts == (16, 32, 64)
+####
+
+
+def test_moc_same_case_characteristic_refinement_replays_open_geometry_only() -> None:
+  repo_root = Path(__file__).resolve().parents[3]
+  report = json.loads(
+    (repo_root / 'docs/validation/moc_cj_uej_component_validation_v1.json')
+    .read_text(encoding='utf-8')
+  )
+  recorded_case = report['case']
+  recorded_refinement = report['refinement']['cases']
+  solver_case = {
+    'exit_diameter_m': recorded_case['exit_diameter_m'],
+    'ideally_expanded_jet_mach': recorded_case['source_ideally_expanded_jet_mach'],
+    'nozzle_pressure_ratio': recorded_case['source_nozzle_pressure_ratio_p0_over_pa'],
+  }
+  configuration = MocCJRunConfiguration(
+    gamma=float(recorded_case['adapter_gamma']),
+    ambient_pressure_Pa=float(recorded_case['ambient_pressure_Pa']),
+    ambient_temperature_K=float(recorded_case['ambient_temperature_K']),
+    total_temperature_K=float(recorded_case['adapter_total_temperature_K']),
+    near_sonic_exit_mach=float(recorded_case['adapter_exit_mach']),
+    characteristic_count=int(recorded_case['characteristic_count']),
+    refinement_counts=tuple(int(item['characteristic_count']) for item in recorded_refinement),
+  )
+  assert configuration.refinement_counts == (16, 32, 64)
+
+  for expected in recorded_refinement:
+    fan, boundary, zone, model_case = _case_from_metadata(
+      {'case': solver_case},
+      configuration,
+      characteristic_count=int(expected['characteristic_count']),
+    )
+    assert fan.converged and boundary.converged and zone.converged
+    summary = _solver_summary(fan, boundary, zone, diameter_m=float(model_case['exit_diameter_m']))
+    assert summary['characteristic_count'] == expected['characteristic_count']
+    assert summary['node_count'] == expected['node_count']
+    assert summary['cell_count'] == expected['cell_count']
+    assert summary['centerline_support_x_over_D'][1] == approx(
+      expected['centerline_endpoint_x_over_D'], abs=1.0e-12,
+    )
+    assert summary['open_boundary_extent_x_over_D'] == approx(
+      expected['open_boundary_extent_x_over_D'], abs=1.0e-12,
+    )
+    assert summary['maximum_boundary_radius_over_D'] == approx(
+      expected['maximum_boundary_radius_over_D'], abs=1.0e-12,
+    )
+    assert summary['physical_closure_status'] == 'open'
+    assert summary['shock_closure_status'] == 'not_assembled'
+    assert expected['status'] == 'converged_open'
+  ####
+  assert report['refinement']['status'] == 'diagnostic-open-lattice-only'
+  assert report['claim_status'] == 'not_accepted'
 ####
 
 

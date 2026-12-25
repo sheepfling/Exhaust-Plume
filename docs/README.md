@@ -10,10 +10,14 @@ and versioned `plume.*` contracts remain stable.
 
 ## Start here
 
+- [Unified branch and verification status](product_suite_candidate_reconciliation_v1.md)
+  covers the December integration and outstanding checks.
 - [Product suite master plan](product_suite_master_plan_v1.md) — program sequence,
   product boundaries, fidelity policy, dependencies, and release criteria.
 - [Product suite execution roadmap](product_suite_execution_roadmap_v1.md) —
   the live technical queue, current status, and next work packet.
+- [Visualization survey](visualization_survey_v1.md) — plume products and the views they support.
+- [Visualization demo backlog](visualization_demo_backlog_v1.md) — demo build and walkthrough.
 - [Radiant Plume capability family](radiant_plume.md) — branding, scope, the product and capability map, naming policy, and maturity boundaries.
 - [MVP product alignment](mvp_product_alignment.md) — canonical product/code boundaries and allowed derivations.
 - [Interface contracts v1](interface_contracts_v1.md) — technical capability identities and lifecycle semantics.

@@ -12,6 +12,7 @@ import argparse
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+import shlex
 import subprocess
 import sys
 
@@ -90,13 +91,17 @@ TEST_LANES = (
             "tests/src/models/shock_train/test_*.py",
             "tests/src/providers/test_shock_train_visual.py",
             "tests/src/validation/test_shock_train_comparisons.py",
+            "tests/src/validation/test_shock_train_external_comparisons.py",
         ),
     ),
     TestLane(
         lane_id="straight-integral-v1",
         purpose="Straight integral plume conservation and bounded-domain behavior.",
         claim_boundary="Integral/reference flow evidence only; it does not create a radiation or detector claim.",
-        patterns=("tests/src/models/integral/test_*.py",),
+        patterns=(
+            "tests/src/models/integral/test_*.py",
+            "tests/src/providers/test_straight_integral_visual.py",
+        ),
     ),
     TestLane(
         lane_id="washed-integral-v1",
@@ -114,7 +119,7 @@ TEST_LANES = (
             "tests/src/validation/test_moc_*.py",
         ),
         exclude_patterns=(
-            "tests/src/models/moc/test_axisymmetric_rotational_characteristics.py",
+            "tests/src/models/moc/test_axisymmetric_*.py",
         ),
     ),
     TestLane(
@@ -122,7 +127,8 @@ TEST_LANES = (
         purpose="Axisymmetric perfect-gas rotational MOC primitives and meridional characteristic residuals.",
         claim_boundary="Local research primitive evidence only; no source-profile consumption, field closure, plume provider, or production claim.",
         patterns=(
-            "tests/src/models/moc/test_axisymmetric_rotational_characteristics.py",
+            "tests/src/validation/test_nasa_cdv_wind_cell_averaging.py",
+            "tests/src/models/moc/test_axisymmetric_*.py",
         ),
     ),
     TestLane(
@@ -130,6 +136,14 @@ TEST_LANES = (
         purpose="Renderer-neutral visual products, standardization, and galleries.",
         claim_boundary="Visualization integrity only; tests retain source-lane claim ceilings.",
         patterns=(
+            "tests/src/products/test_axisymmetric_zone_interactive_gallery.py",
+            "tests/src/products/test_canonical_ray_transfer_gallery.py",
+            "tests/src/products/test_engineering_flux_section_gallery.py",
+            "tests/src/products/test_expansion_fan_visualization.py",
+            "tests/src/products/test_model_lane_local_field.py",
+            "tests/src/products/test_spatial_local_field_gallery.py",
+            "tests/src/products/test_spectral_radiance_image_gallery.py",
+            "tests/src/products/test_zone_gallery.py",
             "tests/src/products/test_model_visualization.py",
             "tests/src/products/test_model_gallery.py",
             "tests/src/products/test_moc_axisymmetric_visualization.py",
@@ -183,9 +197,12 @@ TEST_LANES = (
     ),
     TestLane(
         lane_id="governance-and-validation-v1",
-        purpose="Lane boundaries, release evidence, validation corpus, and cross-product governance.",
-        claim_boundary="Governance and acceptance logic only; it does not replace lane-local physics validation.",
+        purpose="Lane boundaries, release evidence, reproducible whitepaper artifacts, validation corpus, and cross-product governance.",
+        claim_boundary="Governance and artifact reproducibility only; it does not replace lane-local physics validation.",
         patterns=(
+            "tests/src/products/test_whitepaper_figure_workflow.py",
+            "tests/src/products/test_whitepaper_sensitivity_workflow.py",
+            "tests/test_whitepaper_tex_integrity.py",
             "tests/src/providers/test_solver_fidelity_boundaries.py",
             "tests/src/validation/test_api_freeze.py",
             "tests/src/validation/test_build_source_snapshot.py",
@@ -338,6 +355,61 @@ def pytest_command(
 ####
 
 
+def lane_pytest_commands(
+    lane_ids: Iterable[str],
+    *,
+    python: str = sys.executable,
+    extra_pytest_args: Sequence[str] = (),
+) -> tuple[tuple[str, ...], ...]:
+    """Build one pytest command per lane, preserving the claim boundary."""
+
+    selected = tuple(lane_ids)
+    if not selected:
+        raise ValueError("at least one test lane is required")
+    ####
+    return tuple(
+        pytest_command(
+            (lane_id,),
+            python=python,
+            extra_pytest_args=extra_pytest_args,
+        )
+        for lane_id in selected
+    )
+####
+
+
+def run_test_lanes(
+    lane_ids: Iterable[str],
+    *,
+    python: str = sys.executable,
+    extra_pytest_args: Sequence[str] = (),
+) -> int:
+    """Run each selected lane independently and return the first failure code."""
+
+    selected = tuple(lane_ids)
+    commands = lane_pytest_commands(
+        selected,
+        python=python,
+        extra_pytest_args=extra_pytest_args,
+    )
+    failures: list[tuple[str, int]] = []
+    for lane_id, command in zip(selected, commands, strict=True):
+        print(f"\n[{lane_id}] $ {shlex.join(command)}", flush=True)
+        result = subprocess.run(command, cwd=REPO_ROOT, check=False)
+        if result.returncode:
+            failures.append((lane_id, result.returncode))
+        ####
+    ####
+    if failures:
+        summary = ", ".join(f"{lane_id}={code}" for lane_id, code in failures)
+        print(f"\nlane failures: {summary}", flush=True)
+        return failures[0][1]
+    ####
+    print(f"\nall {len(commands)} selected test lanes passed", flush=True)
+    return 0
+####
+
+
 def _print_lanes() -> None:
     for lane in TEST_LANES:
         print(f"{lane.lane_id}: {lane.purpose}")
@@ -376,9 +448,7 @@ def main(argv: Sequence[str] = ()) -> int:
     if not lane_ids:
         parser.error("choose --lane, --all, --list, or --check")
     ####
-    command = pytest_command(lane_ids, extra_pytest_args=tuple(args.pytest_args))
-    print("$ " + " ".join(command))
-    return subprocess.run(command, cwd=REPO_ROOT, check=False).returncode
+    return run_test_lanes(lane_ids, extra_pytest_args=tuple(args.pytest_args))
 ####
 
 

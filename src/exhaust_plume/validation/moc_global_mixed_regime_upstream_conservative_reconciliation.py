@@ -19,7 +19,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import Enum
-from math import isfinite, log
+from math import hypot, isfinite, log
 from typing import Any
 
 from exhaust_plume.models.moc.field_continuation import (
@@ -224,17 +224,41 @@ def _contains(
   polygon: tuple[tuple[float, float], ...],
   tolerance_m: float,
 ) -> bool:
-  crosses = tuple(
-    (second[0] - first[0]) * (point[1] - first[1])
-    - (second[1] - first[1]) * (point[0] - first[0])
+  """Test convex-cell inclusion using a signed perpendicular-distance tolerance."""
+
+  if not isfinite(tolerance_m) or tolerance_m < 0.0:
+    raise ValueError('tolerance_m must be finite and nonnegative')
+  ####
+  if len(polygon) < 3:
+    return False
+  ####
+  origin_x, origin_y = polygon[0]
+  signed_area_twice = sum(
+    (first[0] - origin_x) * (second[1] - origin_y)
+    - (second[0] - origin_x) * (first[1] - origin_y)
     for first, second in zip(polygon, (*polygon[1:], polygon[0]))
   )
-  return bool(
-    crosses
-    and (
-      min(crosses) >= -tolerance_m
-      or max(crosses) <= tolerance_m
+  if not isfinite(signed_area_twice) or signed_area_twice == 0.0:
+    return False
+  ####
+  orientation = 1.0 if signed_area_twice > 0.0 else -1.0
+  signed_edge_distances_m: list[float] = []
+  for first, second in zip(polygon, (*polygon[1:], polygon[0])):
+    edge_x = second[0] - first[0]
+    edge_y = second[1] - first[1]
+    edge_length_m = hypot(edge_x, edge_y)
+    if edge_length_m == 0.0:
+      continue
+    ####
+    cross_m2 = (
+      edge_x * (point[1] - first[1])
+      - edge_y * (point[0] - first[0])
     )
+    signed_edge_distances_m.append(orientation * cross_m2 / edge_length_m)
+  ####
+  return bool(
+    len(signed_edge_distances_m) >= 3
+    and min(signed_edge_distances_m) >= -tolerance_m
   )
 ####
 

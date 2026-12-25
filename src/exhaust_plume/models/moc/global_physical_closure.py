@@ -101,22 +101,42 @@ def _pressure_log_residual(actual: float, expected: float) -> float:
 ####
 
 
-def _state_residual(
+def _state_lineage_matches(
   actual: Any,
   expected: Any,
-) -> float:
-  """Compare the state components carried across a solver-owned seam."""
+  *,
+  position_tolerance_m: float,
+  tangent_tolerance_rad: float,
+  invariant_tolerance: float,
+) -> bool:
+  """Compare each seam-state component with a tolerance in its own units."""
 
   try:
-    return max(
-      hypot(actual.x_m - expected.x_m, actual.y_m - expected.y_m),
-      abs(actual.theta_rad - expected.theta_rad),
-      abs(actual.mach - expected.mach),
-      abs(actual.gamma - expected.gamma),
+    position_residual_m = hypot(
+      actual.x_m - expected.x_m,
+      actual.y_m - expected.y_m,
     )
+    tangent_residual_rad = abs(actual.theta_rad - expected.theta_rad)
+    mach_residual = abs(actual.mach - expected.mach)
+    gamma_residual = abs(actual.gamma - expected.gamma)
   except (AttributeError, TypeError, ValueError):
-    return float('inf')
+    return False
   ####
+  residuals = (
+    position_residual_m,
+    tangent_residual_rad,
+    mach_residual,
+    gamma_residual,
+  )
+  if not all(isfinite(residual) for residual in residuals):
+    return False
+  ####
+  return bool(
+    position_residual_m <= position_tolerance_m
+    and tangent_residual_rad <= tangent_tolerance_rad
+    and mach_residual <= invariant_tolerance
+    and gamma_residual <= invariant_tolerance
+  )
 ####
 
 
@@ -125,6 +145,8 @@ def _variable_entropy_transport_audit(
   global_result: MocReflectedDomainGlobalEulerShockBoundaryResult,
   *,
   position_tolerance_m: float,
+  tangent_tolerance_rad: float,
+  invariant_tolerance: float,
   pressure_tolerance: float,
 ) -> tuple[bool, float | None, str]:
   """Verify per-shock-sample entropy lineage through the closed field.
@@ -202,10 +224,22 @@ def _variable_entropy_transport_audit(
     field_state = field.post_shock_boundary_states[index]
     field_pressure = field.post_shock_boundary_total_pressure_Pa[index]
     if (
-      _state_residual(source_state, upstream_state) > position_tolerance_m
+      not _state_lineage_matches(
+        source_state,
+        upstream_state,
+        position_tolerance_m=position_tolerance_m,
+        tangent_tolerance_rad=tangent_tolerance_rad,
+        invariant_tolerance=invariant_tolerance,
+      )
       or _pressure_log_residual(source_pressure, upstream_pressure)
       > pressure_tolerance
-      or _state_residual(field_state, downstream_state) > position_tolerance_m
+      or not _state_lineage_matches(
+        field_state,
+        downstream_state,
+        position_tolerance_m=position_tolerance_m,
+        tangent_tolerance_rad=tangent_tolerance_rad,
+        invariant_tolerance=invariant_tolerance,
+      )
       or _pressure_log_residual(
         field_pressure,
         curve.downstream_total_pressure_Pa[index],
@@ -275,6 +309,8 @@ def _audit_global_variable_entropy_transport(
   global_result: MocReflectedDomainGlobalEulerShockBoundaryResult,
   *,
   position_tolerance_m: float,
+  tangent_tolerance_rad: float,
+  invariant_tolerance: float,
   pressure_tolerance: float,
 ) -> tuple[bool, float | None, str, Any | None]:
   """Combine boundary lineage with an independent in-field transport trace."""
@@ -284,6 +320,8 @@ def _audit_global_variable_entropy_transport(
       source_band,
       global_result,
       position_tolerance_m=position_tolerance_m,
+      tangent_tolerance_rad=tangent_tolerance_rad,
+      invariant_tolerance=invariant_tolerance,
       pressure_tolerance=pressure_tolerance,
     )
   )
@@ -881,15 +919,1165 @@ def _build_downstream_boundary_result(
 ####
 
 
+def _fingerprint_enum(value: Any) -> Any:
+  """Return a JSON-safe value for an enum-like result field."""
+
+  if value is None:
+    return None
+  ####
+  return getattr(value, 'value', value)
+####
+
+
+def _fingerprint_state(state: Any) -> tuple[float, float, float, float, float] | None:
+  """Capture the primitive identity of one characteristic state."""
+
+  if state is None:
+    return None
+  ####
+  return (
+    float(state.x_m),
+    float(state.y_m),
+    float(state.theta_rad),
+    float(state.mach),
+    float(state.gamma),
+  )
+####
+
+
+def _fingerprint_states(states: Sequence[Any]) -> tuple[Any, ...]:
+  return tuple(_fingerprint_state(state) for state in states)
+####
+
+
+def _fingerprint_points(points: Sequence[Any]) -> tuple[tuple[float, float], ...]:
+  return tuple((float(point[0]), float(point[1])) for point in points)
+####
+
+
+def _fingerprint_scalars(values: Sequence[Any]) -> tuple[float, ...]:
+  return tuple(float(value) for value in values)
+####
+
+
+def _fingerprint_handoff(samples: Sequence[Any]) -> tuple[Any, ...]:
+  return tuple(
+    (
+      _fingerprint_state(sample.state),
+      float(sample.total_pressure_Pa),
+    )
+    for sample in samples
+  )
+####
+
+
+def _fingerprint_boundary_samples(samples: Sequence[Any]) -> tuple[Any, ...]:
+  return tuple(
+    (
+      (float(sample.point_m[0]), float(sample.point_m[1])),
+      _fingerprint_state(sample.state),
+      float(sample.total_pressure_Pa),
+    )
+    for sample in samples
+  )
+####
+
+
+def _fingerprint_topology(topology: Any) -> Any:
+  if topology is None:
+    return None
+  ####
+  return {
+    'status': _fingerprint_enum(getattr(topology, 'status', None)),
+    'connected': getattr(topology, 'connected', None),
+    'forms_closed_zone': getattr(topology, 'forms_closed_zone', None),
+    'boundary_edge_count': getattr(topology, 'boundary_edge_count', None),
+    'boundary_component_count': getattr(
+      topology,
+      'boundary_component_count',
+      None,
+    ),
+    'nonmanifold_edge_count': getattr(
+      topology,
+      'nonmanifold_edge_count',
+      None,
+    ),
+  }
+####
+
+
+def _fingerprint_point_result(result: Any) -> Any:
+  if result is None:
+    return None
+  ####
+  return {
+    'status': _fingerprint_enum(getattr(result, 'status', None)),
+    'state': _fingerprint_state(getattr(result, 'state', None)),
+    'point_m': (
+      None
+      if getattr(result, 'point_m', None) is None
+      else _fingerprint_points((result.point_m,))[0]
+    ),
+    'invariant_residual_plus': getattr(result, 'invariant_residual_plus', None),
+    'invariant_residual_minus': getattr(result, 'invariant_residual_minus', None),
+    'geometry_residual': getattr(result, 'geometry_residual', None),
+    'iterations': getattr(result, 'iterations', None),
+    'intersection_status': getattr(result, 'intersection_status', None),
+    'message': getattr(result, 'message', ''),
+  }
+####
+
+
+def _fingerprint_point_results(results: Sequence[Any]) -> tuple[Any, ...]:
+  return tuple(_fingerprint_point_result(result) for result in results)
+####
+
+
+def _fingerprint_ambient_boundary(boundary: Any) -> Any:
+  if boundary is None:
+    return None
+  ####
+  return {
+    'status': _fingerprint_enum(getattr(boundary, 'status', None)),
+    'points_m': _fingerprint_points(getattr(boundary, 'points_m', ())),
+    'states': _fingerprint_states(getattr(boundary, 'states', ())),
+    'total_pressure_Pa': _fingerprint_scalars(
+      getattr(boundary, 'total_pressure_Pa', ())
+    ),
+    'static_pressure_Pa': _fingerprint_scalars(
+      getattr(boundary, 'static_pressure_Pa', ())
+    ),
+    'pressure_residuals': _fingerprint_scalars(
+      getattr(boundary, 'pressure_residuals', ())
+    ),
+    'tangent_residuals': _fingerprint_scalars(
+      getattr(boundary, 'tangent_residuals', ())
+    ),
+    'ambient_pressure_Pa': getattr(boundary, 'ambient_pressure_Pa', None),
+    'ambient_pressure_profile_Pa': _fingerprint_scalars(
+      getattr(boundary, 'ambient_pressure_profile_Pa', ())
+    ),
+    'ambient_pressure_target_source': getattr(
+      boundary,
+      'ambient_pressure_target_source',
+      None,
+    ),
+    'maximum_absolute_pressure_residual': getattr(
+      boundary,
+      'maximum_absolute_pressure_residual',
+      None,
+    ),
+    'maximum_absolute_tangent_residual': getattr(
+      boundary,
+      'maximum_absolute_tangent_residual',
+      None,
+    ),
+    'message': getattr(boundary, 'message', ''),
+  }
+####
+
+
+def _fingerprint_source_band_reference(source_band: Any) -> Any:
+  """Capture a bounded reference used by nested trial results."""
+
+  if source_band is None:
+    return None
+  ####
+  centerline = tuple(getattr(source_band, 'centerline_source_states', ()))
+  outer = tuple(getattr(source_band, 'outer_source_states', ()))
+  centerline_pressure = tuple(
+    getattr(source_band, 'centerline_total_pressure_Pa', ())
+  )
+  outer_pressure = tuple(getattr(source_band, 'outer_total_pressure_Pa', ()))
+  return {
+    'status': _fingerprint_enum(getattr(source_band, 'status', None)),
+    'centerline_count': len(centerline),
+    'outer_count': len(outer),
+    'centerline_endpoints': _fingerprint_states(
+      (*centerline[:1], *centerline[-1:]) if centerline else ()
+    ),
+    'outer_endpoints': _fingerprint_states(
+      (*outer[:1], *outer[-1:]) if outer else ()
+    ),
+    'centerline_pressure_endpoints': tuple(
+      (*centerline_pressure[:1], *centerline_pressure[-1:])
+      if centerline_pressure
+      else ()
+    ),
+    'outer_pressure_endpoints': tuple(
+      (*outer_pressure[:1], *outer_pressure[-1:])
+      if outer_pressure
+      else ()
+    ),
+    'topology': _fingerprint_topology(getattr(source_band, 'topology', None)),
+    'message': getattr(source_band, 'message', ''),
+  }
+####
+
+
+def _fingerprint_source_band(source_band: Any) -> Any:
+  if source_band is None:
+    return None
+  ####
+  return {
+    'reference': _fingerprint_source_band_reference(source_band),
+    'reflection_anchor_verified': getattr(
+      source_band,
+      'reflection_anchor_verified',
+      None,
+    ),
+    'alternating_seam_verified': getattr(
+      source_band,
+      'alternating_seam_verified',
+      None,
+    ),
+    'centerline_source_states': _fingerprint_states(
+      getattr(source_band, 'centerline_source_states', ())
+    ),
+    'outer_source_states': _fingerprint_states(
+      getattr(source_band, 'outer_source_states', ())
+    ),
+    'centerline_total_pressure_Pa': _fingerprint_scalars(
+      getattr(source_band, 'centerline_total_pressure_Pa', ())
+    ),
+    'outer_total_pressure_Pa': _fingerprint_scalars(
+      getattr(source_band, 'outer_total_pressure_Pa', ())
+    ),
+    'outer_seed_state': _fingerprint_state(
+      getattr(source_band, 'outer_seed_state', None)
+    ),
+    'outer_seed_total_pressure_Pa': getattr(
+      source_band,
+      'outer_seed_total_pressure_Pa',
+      None,
+    ),
+    'ambient_pressure_Pa': getattr(source_band, 'ambient_pressure_Pa', None),
+    'centerline_results': _fingerprint_point_results(
+      getattr(source_band, 'centerline_results', ())
+    ),
+    'point_results': _fingerprint_point_results(
+      getattr(source_band, 'point_results', ())
+    ),
+    'ambient_boundary': _fingerprint_ambient_boundary(
+      getattr(source_band, 'ambient_boundary', None)
+    ),
+    'topology': _fingerprint_topology(getattr(source_band, 'topology', None)),
+    'target_centerline_y_m': getattr(source_band, 'target_centerline_y_m', None),
+    'target_centerline_flow_angle_rad': getattr(
+      source_band,
+      'target_centerline_flow_angle_rad',
+      None,
+    ),
+    'position_tolerance_m': getattr(source_band, 'position_tolerance_m', None),
+    'trace_forward_tolerance_m': getattr(
+      source_band,
+      'trace_forward_tolerance_m',
+      None,
+    ),
+    'invariant_tolerance': getattr(source_band, 'invariant_tolerance', None),
+    'pressure_tolerance': getattr(source_band, 'pressure_tolerance', None),
+    'incoming_handoff': _fingerprint_handoff(
+      getattr(source_band, 'incoming_handoff', ())
+    ),
+    'ambient_pressure_target': (
+      None
+      if getattr(source_band, 'ambient_pressure_target', None) is None
+      else {
+        'source_id': getattr(
+          source_band.ambient_pressure_target,
+          'source_id',
+          None,
+        ),
+        'source_closure_fingerprint': getattr(
+          source_band.ambient_pressure_target,
+          'source_closure_fingerprint',
+          None,
+        ),
+        'source_proposal_fingerprint': getattr(
+          source_band.ambient_pressure_target,
+          'source_proposal_fingerprint',
+          None,
+        ),
+      }
+    ),
+    'ambient_pressure_target_geometry_consumed': getattr(
+      source_band,
+      'ambient_pressure_target_geometry_consumed',
+      None,
+    ),
+    'message': getattr(source_band, 'message', ''),
+  }
+####
+
+
+def _fingerprint_shock_curve(curve: Any) -> Any:
+  if curve is None:
+    return None
+  ####
+  return {
+    'status': _fingerprint_enum(getattr(curve, 'status', None)),
+    'upstream_states': _fingerprint_states(
+      getattr(curve, 'upstream_states', ())
+    ),
+    'downstream_states': _fingerprint_states(
+      getattr(curve, 'downstream_states', ())
+    ),
+    'shock_points_m': _fingerprint_points(
+      getattr(curve, 'shock_points_m', ())
+    ),
+    'shock_angles_rad': _fingerprint_scalars(
+      getattr(curve, 'shock_angles_rad', ())
+    ),
+    'beta_rad': _fingerprint_scalars(getattr(curve, 'beta_rad', ())),
+    'target_downstream_flow_angles_rad': _fingerprint_scalars(
+      getattr(curve, 'target_downstream_flow_angles_rad', ())
+    ),
+    'upstream_static_pressure_Pa': _fingerprint_scalars(
+      getattr(curve, 'upstream_static_pressure_Pa', ())
+    ),
+    'upstream_total_pressure_Pa': _fingerprint_scalars(
+      getattr(curve, 'upstream_total_pressure_Pa', ())
+    ),
+    'downstream_static_pressure_Pa': _fingerprint_scalars(
+      getattr(curve, 'downstream_static_pressure_Pa', ())
+    ),
+    'downstream_total_pressure_Pa': _fingerprint_scalars(
+      getattr(curve, 'downstream_total_pressure_Pa', ())
+    ),
+    'shock_jump_mass_residuals': _fingerprint_scalars(
+      getattr(curve, 'shock_jump_mass_residuals', ())
+    ),
+    'shock_jump_momentum_residuals': _fingerprint_scalars(
+      getattr(curve, 'shock_jump_momentum_residuals', ())
+    ),
+    'shock_jump_energy_residuals': _fingerprint_scalars(
+      getattr(curve, 'shock_jump_energy_residuals', ())
+    ),
+    'tangent_residuals_rad': _fingerprint_scalars(
+      getattr(curve, 'tangent_residuals_rad', ())
+    ),
+    'orientations': tuple(
+      _fingerprint_enum(value)
+      for value in getattr(curve, 'orientations', ())
+    ),
+    'orientation': _fingerprint_enum(getattr(curve, 'orientation', None)),
+    'maximum_shock_jump_residual': getattr(
+      curve,
+      'maximum_shock_jump_residual',
+      None,
+    ),
+    'maximum_tangent_residual_rad': getattr(
+      curve,
+      'maximum_tangent_residual_rad',
+      None,
+    ),
+    'residual_tolerance': getattr(curve, 'residual_tolerance', None),
+    'shock_angle_tolerance_rad': getattr(
+      curve,
+      'shock_angle_tolerance_rad',
+      None,
+    ),
+    'canonical_free_boundary_verified': getattr(
+      curve,
+      'canonical_free_boundary_verified',
+      None,
+    ),
+    'canonical_euler_verified': getattr(
+      curve,
+      'canonical_euler_verified',
+      None,
+    ),
+    'physical_closure_verified': getattr(
+      curve,
+      'physical_closure_verified',
+      None,
+    ),
+    'zero_strength_endpoints_allowed': getattr(
+      curve,
+      'zero_strength_endpoints_allowed',
+      None,
+    ),
+    'message': getattr(curve, 'message', ''),
+  }
+####
+
+
+def _fingerprint_legacy_shock(shock: Any) -> Any:
+  if shock is None:
+    return None
+  ####
+  return {
+    'status': _fingerprint_enum(getattr(shock, 'status', None)),
+    'shock_points_m': _fingerprint_points(
+      getattr(shock, 'shock_points_m', ())
+    ),
+    'upstream_states': _fingerprint_states(
+      getattr(shock, 'upstream_states', ())
+    ),
+    'downstream_states': _fingerprint_states(
+      getattr(shock, 'downstream_states', ())
+    ),
+    'upstream_total_pressure_Pa': _fingerprint_scalars(
+      getattr(shock, 'upstream_total_pressure_Pa', ())
+    ),
+    'downstream_total_pressure_Pa': _fingerprint_scalars(
+      getattr(shock, 'downstream_total_pressure_Pa', ())
+    ),
+    'shock_angle_residuals_rad': _fingerprint_scalars(
+      getattr(shock, 'shock_angle_residuals_rad', ())
+    ),
+    'maximum_shock_angle_residual_rad': getattr(
+      shock,
+      'maximum_shock_angle_residual_rad',
+      None,
+    ),
+    'message': getattr(shock, 'message', ''),
+  }
+####
+
+
+def _fingerprint_legacy_ambient_march(march: Any) -> Any:
+  if march is None:
+    return None
+  ####
+  return {
+    'status': _fingerprint_enum(getattr(march, 'status', None)),
+    'ambient_pressure_Pa': getattr(march, 'ambient_pressure_Pa', None),
+    'boundary_samples': _fingerprint_boundary_samples(
+      getattr(march, 'boundary_samples', ())
+    ),
+    'ambient_boundary': _fingerprint_ambient_boundary(
+      getattr(march, 'ambient_boundary', None)
+    ),
+    'incoming_k_plus_residuals': _fingerprint_scalars(
+      getattr(march, 'incoming_k_plus_residuals', ())
+    ),
+    'attachment_relative_pressure_residual': getattr(
+      march,
+      'attachment_relative_pressure_residual',
+      None,
+    ),
+    'maximum_geometry_residual_m': getattr(
+      march,
+      'maximum_geometry_residual_m',
+      None,
+    ),
+    'maximum_absolute_pressure_residual': getattr(
+      march,
+      'maximum_absolute_pressure_residual',
+      None,
+    ),
+    'maximum_absolute_invariant_residual': getattr(
+      march,
+      'maximum_absolute_invariant_residual',
+      None,
+    ),
+    'physical_closure_verified': getattr(
+      march,
+      'physical_closure_verified',
+      None,
+    ),
+    'message': getattr(march, 'message', ''),
+  }
+####
+
+
+def _fingerprint_legacy_attachment(attachment: Any) -> Any:
+  if attachment is None:
+    return None
+  ####
+  return {
+    'status': _fingerprint_enum(getattr(attachment, 'status', None)),
+    'shock': _fingerprint_legacy_shock(getattr(attachment, 'shock', None)),
+    'ambient_march': _fingerprint_legacy_ambient_march(
+      getattr(attachment, 'ambient_march', None)
+    ),
+    'ambient_pressure_Pa': getattr(attachment, 'ambient_pressure_Pa', None),
+    'outer_downstream_flow_angle_rad': getattr(
+      attachment,
+      'outer_downstream_flow_angle_rad',
+      None,
+    ),
+    'outer_flow_angle_bracket': getattr(
+      attachment,
+      'outer_flow_angle_bracket',
+      None,
+    ),
+    'attachment_pressure_residual': getattr(
+      attachment,
+      'attachment_pressure_residual',
+      None,
+    ),
+    'shooting_iterations': getattr(attachment, 'shooting_iterations', None),
+    'zero_strength_attachment': getattr(
+      attachment,
+      'zero_strength_attachment',
+      None,
+    ),
+    'continuation_law': getattr(attachment, 'continuation_law', None),
+    'compression_amplitude_rad': getattr(
+      attachment,
+      'compression_amplitude_rad',
+      None,
+    ),
+    'message': getattr(attachment, 'message', ''),
+  }
+####
+
+
+def _fingerprint_post_shock_field(field: Any) -> Any:
+  if field is None:
+    return None
+  ####
+  topology = getattr(field, 'topology', None)
+  return {
+    'status': _fingerprint_enum(getattr(field, 'status', None)),
+    'characteristic_layer_count': getattr(
+      field,
+      'characteristic_layer_count',
+      None,
+    ),
+    'node_count': len(getattr(field, 'nodes', ())),
+    'cell_count': len(getattr(field, 'cells', ())),
+    'topology': _fingerprint_topology(topology),
+    'shock_boundary_points_m': _fingerprint_points(
+      getattr(field, 'shock_boundary_points_m', ())
+    ),
+    'ambient_boundary_points_m': _fingerprint_points(
+      getattr(field, 'ambient_boundary_points_m', ())
+    ),
+    'centerline_boundary_points_m': _fingerprint_points(
+      getattr(field, 'centerline_boundary_points_m', ())
+    ),
+    'centerline_boundary_states': _fingerprint_states(
+      getattr(field, 'centerline_boundary_states', ())
+    ),
+    'centerline_boundary_total_pressure_Pa': _fingerprint_scalars(
+      getattr(field, 'centerline_boundary_total_pressure_Pa', ())
+    ),
+    'ambient_boundary': _fingerprint_ambient_boundary(
+      getattr(field, 'ambient_boundary', None)
+    ),
+    'maximum_geometry_residual_m': getattr(
+      field,
+      'maximum_geometry_residual_m',
+      None,
+    ),
+    'maximum_absolute_invariant_residual': getattr(
+      field,
+      'maximum_absolute_invariant_residual',
+      None,
+    ),
+    'minimum_post_shock_total_pressure_ratio': getattr(
+      field,
+      'minimum_post_shock_total_pressure_ratio',
+      None,
+    ),
+    'maximum_post_shock_total_pressure_ratio': getattr(
+      field,
+      'maximum_post_shock_total_pressure_ratio',
+      None,
+    ),
+    'characteristic_family_orientation_verified': getattr(
+      field,
+      'characteristic_family_orientation_verified',
+      None,
+    ),
+    'incoming_handoff_states': _fingerprint_states(
+      getattr(field, 'incoming_handoff_states', ())
+    ),
+    'incoming_handoff_total_pressure_Pa': _fingerprint_scalars(
+      getattr(field, 'incoming_handoff_total_pressure_Pa', ())
+    ),
+    'upstream_shock_boundary_states': _fingerprint_states(
+      getattr(field, 'upstream_shock_boundary_states', ())
+    ),
+    'upstream_shock_boundary_total_pressure_Pa': _fingerprint_scalars(
+      getattr(field, 'upstream_shock_boundary_total_pressure_Pa', ())
+    ),
+    'post_shock_boundary_states': _fingerprint_states(
+      getattr(field, 'post_shock_boundary_states', ())
+    ),
+    'post_shock_boundary_total_pressure_Pa': _fingerprint_scalars(
+      getattr(field, 'post_shock_boundary_total_pressure_Pa', ())
+    ),
+    'zero_strength_shock_start_allowed': getattr(
+      field,
+      'zero_strength_shock_start_allowed',
+      None,
+    ),
+    'zero_strength_shock_endpoints_allowed': getattr(
+      field,
+      'zero_strength_shock_endpoints_allowed',
+      None,
+    ),
+    'message': getattr(field, 'message', ''),
+  }
+####
+
+
+def _fingerprint_legacy_field_result(field_result: Any) -> Any:
+  if field_result is None:
+    return None
+  ####
+  axis_shoot = getattr(field_result, 'axis_closure_shoot', None)
+  return {
+    'status': _fingerprint_enum(getattr(field_result, 'status', None)),
+    'field': _fingerprint_post_shock_field(
+      getattr(field_result, 'field', None)
+    ),
+    'ambient_attachment': _fingerprint_legacy_attachment(
+      getattr(field_result, 'ambient_attachment', None)
+    ),
+    'axis_closure_shoot': (
+      None
+      if axis_shoot is None
+      else {
+        'status': _fingerprint_enum(getattr(axis_shoot, 'status', None)),
+        'selected_trial_index': getattr(axis_shoot, 'selected_trial_index', None),
+        'selected_outer_flow_angle_rad': getattr(
+          axis_shoot,
+          'selected_outer_flow_angle_rad',
+          None,
+        ),
+        'closure_residual': getattr(axis_shoot, 'closure_residual', None),
+        'shooting_iterations': getattr(axis_shoot, 'shooting_iterations', None),
+        'trial_count': len(getattr(axis_shoot, 'trials', ())),
+        'message': getattr(axis_shoot, 'message', ''),
+      }
+    ),
+    'message': getattr(field_result, 'message', ''),
+  }
+####
+
+
+def _fingerprint_alternating_physical_field(field: Any) -> Any:
+  if field is None:
+    return None
+  ####
+  return {
+    'status': _fingerprint_enum(getattr(field, 'status', None)),
+    'field_result': _fingerprint_legacy_field_result(
+      getattr(field, 'field_result', None)
+    ),
+    'start_point_m': getattr(field, 'start_point_m', None),
+    'outer_source_index': getattr(field, 'outer_source_index', None),
+    'compression_amplitude_rad': getattr(
+      field,
+      'compression_amplitude_rad',
+      None,
+    ),
+    'sample_count': getattr(field, 'sample_count', None),
+    'outer_flow_angle_bracket': getattr(
+      field,
+      'outer_flow_angle_bracket',
+      None,
+    ),
+    'incoming_handoff': _fingerprint_handoff(
+      getattr(field, 'incoming_handoff', ())
+    ),
+    'continuation_law': getattr(field, 'continuation_law', None),
+    'attachment_source': getattr(field, 'attachment_source', None),
+    'use_trace_referenced_profile': getattr(
+      field,
+      'use_trace_referenced_profile',
+      None,
+    ),
+    'compression_envelope_skew': getattr(
+      field,
+      'compression_envelope_skew',
+      None,
+    ),
+    'position_tolerance_m': getattr(field, 'position_tolerance_m', None),
+    'shock_angle_tolerance_rad': getattr(
+      field,
+      'shock_angle_tolerance_rad',
+      None,
+    ),
+    'message': getattr(field, 'message', ''),
+  }
+####
+
+
+def _fingerprint_alternating_physical_field_summary(field: Any) -> Any:
+  """Capture bounded identity data for a non-selected first-cell trial.
+
+  Retained first-cell searches can contain many failed trials, each with a
+  complete physical-field object.  A closure lineage fingerprint needs to
+  distinguish those trials without serializing every node, cell, and boundary
+  sample in every one of them.  The selected trial still receives the full
+  fingerprint; this summary is for the other retained trials only.
+  """
+
+  if field is None:
+    return None
+  ####
+  raw_field = getattr(field, 'field', None)
+  field_result = getattr(field, 'field_result', None)
+  return {
+    'status': _fingerprint_enum(getattr(field, 'status', None)),
+    'start_point_m': getattr(field, 'start_point_m', None),
+    'outer_source_index': getattr(field, 'outer_source_index', None),
+    'compression_amplitude_rad': getattr(
+      field,
+      'compression_amplitude_rad',
+      None,
+    ),
+    'sample_count': getattr(field, 'sample_count', None),
+    'field_status': _fingerprint_enum(getattr(field_result, 'status', None)),
+    'field_node_count': len(getattr(raw_field, 'nodes', ())),
+    'field_cell_count': len(getattr(raw_field, 'cells', ())),
+    'shock_boundary_point_count': len(
+      getattr(raw_field, 'shock_boundary_points_m', ())
+    ),
+    'converged': getattr(field, 'converged', None),
+    'physical_closure_verified': getattr(
+      field,
+      'physical_closure_verified',
+      None,
+    ),
+    'state_sampling_available': getattr(
+      field,
+      'state_sampling_available',
+      None,
+    ),
+    'upstream_coupling_verified': getattr(
+      field,
+      'upstream_coupling_verified',
+      None,
+    ),
+    'message': getattr(field, 'message', ''),
+  }
+####
+
+
+def _fingerprint_first_cell(
+  result: Any,
+  *,
+  include_trial_fields: bool = True,
+  include_selected_field: bool = True,
+) -> Any:
+  if result is None:
+    return None
+  ####
+  trials = []
+  for trial in getattr(result, 'trials', ()):
+    trials.append({
+      'compression_amplitude_rad': getattr(
+        trial,
+        'compression_amplitude_rad',
+        None,
+      ),
+      'physical_field': (
+        _fingerprint_alternating_physical_field(
+          getattr(trial, 'physical_field', None)
+        )
+        if include_trial_fields
+        else _fingerprint_alternating_physical_field_summary(
+          getattr(trial, 'physical_field', None)
+        )
+      ),
+      'endpoint_m': getattr(trial, 'endpoint_m', None),
+      'residual_m': getattr(trial, 'residual_m', None),
+      'message': getattr(trial, 'message', ''),
+    })
+  ####
+  return {
+    'status': _fingerprint_enum(getattr(result, 'status', None)),
+    'outer_source_index': getattr(result, 'outer_source_index', None),
+    'target_centerline_index': getattr(
+      result,
+      'target_centerline_index',
+      None,
+    ),
+    'target_centerline_point_m': getattr(
+      result,
+      'target_centerline_point_m',
+      None,
+    ),
+    'compression_amplitude_bracket': getattr(
+      result,
+      'compression_amplitude_bracket',
+      None,
+    ),
+    'selected_trial_index': getattr(result, 'selected_trial_index', None),
+    'selected_compression_amplitude_rad': getattr(
+      result,
+      'selected_compression_amplitude_rad',
+      None,
+    ),
+    'selected_physical_field': (
+      _fingerprint_alternating_physical_field(
+        getattr(result, 'selected_physical_field', None)
+      )
+      if include_selected_field
+      else _fingerprint_alternating_physical_field_summary(
+        getattr(result, 'selected_physical_field', None)
+      )
+    ),
+    'closure_residual_m': getattr(result, 'closure_residual_m', None),
+    'shooting_iterations': getattr(result, 'shooting_iterations', None),
+    'trials': tuple(trials),
+    'bracket_scan_sample_count': getattr(
+      result,
+      'bracket_scan_sample_count',
+      None,
+    ),
+    'compression_envelope_skew': getattr(
+      result,
+      'compression_envelope_skew',
+      None,
+    ),
+    'use_trace_referenced_profile': getattr(
+      result,
+      'use_trace_referenced_profile',
+      None,
+    ),
+    'message': getattr(result, 'message', ''),
+  }
+####
+
+
+def _fingerprint_global_remesh_header(result: Any) -> Any:
+  if result is None:
+    return None
+  ####
+  return {
+    'status': _fingerprint_enum(getattr(result, 'status', None)),
+    'selected_attempt_index': getattr(result, 'selected_attempt_index', None),
+    'selected_residual_m': getattr(result, 'selected_residual_m', None),
+    'outer_source_indices': tuple(
+      getattr(result, 'outer_source_indices', ())
+    ),
+    'target_centerline_indices': tuple(
+      getattr(result, 'target_centerline_indices', ())
+    ),
+    'compression_envelope_skews': tuple(
+      getattr(result, 'compression_envelope_skews', ())
+    ),
+    'use_trace_referenced_profile': getattr(
+      result,
+      'use_trace_referenced_profile',
+      None,
+    ),
+    'message': getattr(result, 'message', ''),
+  }
+####
+
+
+def _fingerprint_global_remesh(result: Any) -> Any:
+  if result is None:
+    return None
+  ####
+  attempts = []
+  selected_attempt_index = getattr(result, 'selected_attempt_index', None)
+  for attempt_index, attempt in enumerate(getattr(result, 'attempts', ())):
+    attempts.append({
+      'outer_source_index': getattr(attempt, 'outer_source_index', None),
+      'target_centerline_index': getattr(
+        attempt,
+        'target_centerline_index',
+        None,
+      ),
+      'compression_envelope_skew': getattr(
+        attempt,
+        'compression_envelope_skew',
+        None,
+      ),
+      'first_cell_result': _fingerprint_first_cell(
+        getattr(attempt, 'first_cell_result', None),
+        include_trial_fields=attempt_index == selected_attempt_index,
+        include_selected_field=attempt_index == selected_attempt_index,
+      ),
+    })
+  ####
+  return {
+    'header': _fingerprint_global_remesh_header(result),
+    'source_band': _fingerprint_source_band(
+      getattr(result, 'source_band', None)
+    ),
+    'attempts': tuple(attempts),
+  }
+####
+
+
+def _fingerprint_global_euler(result: Any) -> Any:
+  if result is None:
+    return None
+  ####
+  return {
+    'status': _fingerprint_enum(getattr(result, 'status', None)),
+    'global_remesh': _fingerprint_global_remesh_header(
+      getattr(result, 'global_remesh', None)
+    ),
+    'selected_attempt_index': getattr(result, 'selected_attempt_index', None),
+    'outer_source_index': getattr(result, 'outer_source_index', None),
+    'target_centerline_index': getattr(
+      result,
+      'target_centerline_index',
+      None,
+    ),
+    'initial_shock_points_m': _fingerprint_points(
+      getattr(result, 'initial_shock_points_m', ())
+    ),
+    'remeshed_shock_points_m': _fingerprint_points(
+      getattr(result, 'remeshed_shock_points_m', ())
+    ),
+    'shock_boundary': _fingerprint_shock_curve(
+      getattr(result, 'shock_boundary', None)
+    ),
+    'physical_field': _fingerprint_post_shock_field(
+      None
+      if getattr(result, 'physical_field', None) is None
+      else getattr(result.physical_field, 'field', None)
+    ),
+    'physical_field_result': (
+      None
+      if getattr(result, 'physical_field', None) is None
+      else {
+        'status': _fingerprint_enum(
+          getattr(result.physical_field, 'status', None)
+        ),
+        'ambient_pressure_Pa': getattr(
+          result.physical_field,
+          'ambient_pressure_Pa',
+          None,
+        ),
+        'entropy_residuals': _fingerprint_scalars(
+          getattr(result.physical_field, 'entropy_residuals', ())
+        ),
+        'maximum_entropy_residual': getattr(
+          result.physical_field,
+          'maximum_entropy_residual',
+          None,
+        ),
+        'shock_boundary_verified': getattr(
+          result.physical_field,
+          'shock_boundary_verified',
+          None,
+        ),
+        'ambient_boundary_verified': getattr(
+          result.physical_field,
+          'ambient_boundary_verified',
+          None,
+        ),
+        'entropy_lineage_verified': getattr(
+          result.physical_field,
+          'entropy_lineage_verified',
+          None,
+        ),
+        'physical_field_verified': getattr(
+          result.physical_field,
+          'physical_field_verified',
+          None,
+        ),
+        'shock_boundary': _fingerprint_shock_curve(
+          getattr(result.physical_field, 'shock_boundary', None)
+        ),
+        'ambient_march': _fingerprint_legacy_ambient_march(
+          getattr(result.physical_field, 'ambient_march', None)
+        ),
+        'message': getattr(result.physical_field, 'message', ''),
+      }
+    ),
+    'source_frontier_state': _fingerprint_state(
+      getattr(result, 'source_frontier_state', None)
+    ),
+    'source_frontier_total_pressure_Pa': getattr(
+      result,
+      'source_frontier_total_pressure_Pa',
+      None,
+    ),
+    'source_frontier_verified': getattr(
+      result,
+      'source_frontier_verified',
+      None,
+    ),
+    'first_endpoint_tangent_residual_rad': getattr(
+      result,
+      'first_endpoint_tangent_residual_rad',
+      None,
+    ),
+    'last_endpoint_tangent_residual_rad': getattr(
+      result,
+      'last_endpoint_tangent_residual_rad',
+      None,
+    ),
+    'message': getattr(result, 'message', ''),
+  }
+####
+
+
+def _fingerprint_downstream_boundary(boundary: Any) -> Any:
+  if boundary is None:
+    return None
+  ####
+  return {
+    'status': _fingerprint_enum(getattr(boundary, 'status', None)),
+    'model': getattr(boundary, 'model', None),
+    'boundary_points_m': _fingerprint_points(
+      getattr(boundary, 'boundary_points_m', ())
+    ),
+    'boundary_states': _fingerprint_states(
+      getattr(boundary, 'boundary_states', ())
+    ),
+    'boundary_total_pressure_Pa': _fingerprint_scalars(
+      getattr(boundary, 'boundary_total_pressure_Pa', ())
+    ),
+    'boundary_static_pressure_Pa': _fingerprint_scalars(
+      getattr(boundary, 'boundary_static_pressure_Pa', ())
+    ),
+    'pressure_residuals': _fingerprint_scalars(
+      getattr(boundary, 'pressure_residuals', ())
+    ),
+    'tangent_residuals': _fingerprint_scalars(
+      getattr(boundary, 'tangent_residuals', ())
+    ),
+    'coordinate_residuals_m': _fingerprint_scalars(
+      getattr(boundary, 'coordinate_residuals_m', ())
+    ),
+    'solver_owned': getattr(boundary, 'solver_owned', None),
+    'boundary_condition_verified': getattr(
+      boundary,
+      'boundary_condition_verified',
+      None,
+    ),
+    'mixed_regime_field_verified': getattr(
+      boundary,
+      'mixed_regime_field_verified',
+      None,
+    ),
+    'position_tolerance_m': getattr(boundary, 'position_tolerance_m', None),
+    'residual_tolerance': getattr(boundary, 'residual_tolerance', None),
+    'ambient_pressure_Pa': getattr(boundary, 'ambient_pressure_Pa', None),
+    'ambient_pressure_profile_Pa': _fingerprint_scalars(
+      getattr(boundary, 'ambient_pressure_profile_Pa', ())
+    ),
+    'ambient_pressure_target_source': getattr(
+      boundary,
+      'ambient_pressure_target_source',
+      None,
+    ),
+    'ambient_pressure_target_consumed': getattr(
+      boundary,
+      'ambient_pressure_target_consumed',
+      None,
+    ),
+    'ambient_pressure_target_geometry_consumed': getattr(
+      boundary,
+      'ambient_pressure_target_geometry_consumed',
+      None,
+    ),
+    'message': getattr(boundary, 'message', ''),
+  }
+####
+
+
+def _fingerprint_audit(audit: Any, *, depth: int = 0) -> Any:
+  if audit is None:
+    return None
+  ####
+  scalar_names = (
+    'status',
+    'operator_id',
+    'solver_status',
+    'result_status',
+    'boundary_status',
+    'model',
+    'converged',
+    'local_consistency_verified',
+    'local_euler_consistency_verified',
+    'physical_closure_verified',
+    'source_field_verified',
+    'selected_attempt_verified',
+    'initial_geometry_verified',
+    'remeshed_geometry_verified',
+    'source_frontier_verified',
+    'endpoint_tangents_verified',
+    'upstream_sampling_verified',
+    'incoming_handoff_verified',
+    'shock_boundary_verified',
+    'ambient_boundary_verified',
+    'physical_field_verified',
+    'entropy_lineage_verified',
+    'cell_euler_residuals_verified',
+    'chain_promotion_blocked',
+    'production_claim_allowed',
+    'fidelity_isolation_verified',
+    'source_frontier_sampling_verified',
+    'model_verified',
+    'status_verified',
+    'solver_owned_verified',
+    'sample_geometry_verified',
+    'pressure_lineage_verified',
+    'tangent_lineage_verified',
+    'reported_residuals_verified',
+    'research_only_verified',
+    'ambient_pressure_Pa',
+    'shock_sample_count',
+    'field_cell_count',
+    'source_frontier_sample_count',
+    'source_frontier_x_m',
+    'maximum_source_frontier_state_residual',
+    'maximum_source_frontier_static_pressure_residual_Pa',
+    'maximum_source_frontier_total_pressure_residual_Pa',
+    'first_endpoint_tangent_residual_rad',
+    'last_endpoint_tangent_residual_rad',
+    'maximum_shock_jump_mass_residual',
+    'maximum_shock_jump_momentum_residual',
+    'maximum_shock_jump_energy_residual',
+    'maximum_cell_euler_residual',
+    'maximum_coordinate_residual_m',
+    'maximum_static_pressure_residual_Pa',
+    'maximum_pressure_residual',
+    'maximum_tangent_residual',
+  )
+  payload = {
+    name: _fingerprint_enum(getattr(audit, name, None))
+    for name in scalar_names
+    if hasattr(audit, name)
+  }
+  payload['ambient_pressure_profile_Pa'] = _fingerprint_scalars(
+    getattr(audit, 'ambient_pressure_profile_Pa', ())
+  )
+  payload['message'] = getattr(audit, 'message', '')
+  if depth < 1:
+    for name in ('source_measurement', 'field_euler_measurement'):
+      nested = getattr(audit, name, None)
+      if nested is not None:
+        payload[name] = _fingerprint_audit(nested, depth=depth + 1)
+      ####
+    ####
+  ####
+  return payload
+####
+
+
+def _fingerprint_digest(payload: Any) -> str:
+  serialized = json.dumps(
+    payload,
+    sort_keys=True,
+    separators=(',', ':'),
+    ensure_ascii=True,
+    default=str,
+  )
+  return sha256(serialized.encode('utf-8')).hexdigest()
+####
+
+
 def moc_reflected_domain_global_physical_closure_fingerprint(
   closure: MocReflectedDomainGlobalPhysicalClosureResult,
 ) -> str:
   """Return the stable identity of a closure before promotion evidence.
 
-  Promotion metadata and the human-readable message are intentionally not
-  part of this identity.  The retained solver outputs, independent audits,
-  local gate inputs, and entropy residual are included so binding evidence to
-  a different field or altered local result fails closed.
+  Promotion metadata and the human-readable top-level message are
+  intentionally not part of this identity.  The retained solver outputs,
+  independent audit scalars, local gate inputs, and entropy residual are
+  included so binding evidence to a different field or altered local result
+  fails closed.  The identity is assembled from primitive result fields
+  rather than nested ``as_report`` calls: reports may traverse every cell and
+  recompute expensive closure gates, while a lineage fingerprint must remain
+  cheap enough to use inside bounded continuation searches.
   """
 
   if not isinstance(closure, MocReflectedDomainGlobalPhysicalClosureResult):
@@ -899,36 +2087,22 @@ def moc_reflected_domain_global_physical_closure_fingerprint(
   ####
   payload = {
     'status': closure.status.value,
-    'source_band': (
-      None if closure.source_band is None else closure.source_band.as_report()
+    'source_band': _fingerprint_source_band(closure.source_band),
+    'global_remesh': _fingerprint_global_remesh(closure.global_remesh),
+    'global_euler': _fingerprint_global_euler(closure.global_euler),
+    'downstream_boundary': _fingerprint_downstream_boundary(
+      closure.downstream_boundary
     ),
-    'global_remesh': (
-      None if closure.global_remesh is None else closure.global_remesh.as_report()
-    ),
-    'global_euler': (
-      None if closure.global_euler is None else closure.global_euler.as_report()
-    ),
-    'downstream_boundary': (
-      None
-      if closure.downstream_boundary is None
-      else closure.downstream_boundary.as_report()
-    ),
-    'downstream_boundary_audit': (
-      None
-      if closure.downstream_boundary_audit is None
-      else closure.downstream_boundary_audit.as_report()
-    ),
-    'global_audit': (
-      None if closure.global_audit is None else closure.global_audit.as_report()
-    ),
-    'field_audit': (
-      None if closure.field_audit is None else closure.field_audit.as_report()
+    'downstream_boundary_audit': _fingerprint_audit(
+      closure.downstream_boundary_audit
     ),
     'streamline_total_pressure_audit': (
       None
       if closure.streamline_total_pressure_audit is None
       else closure.streamline_total_pressure_audit.as_report()
     ),
+    'global_audit': _fingerprint_audit(closure.global_audit),
+    'field_audit': _fingerprint_audit(closure.field_audit),
     'local_gates': {
       'source_frontier_verified': closure.source_frontier_verified,
       'incoming_handoff_verified': closure.incoming_handoff_verified,
@@ -954,14 +2128,7 @@ def moc_reflected_domain_global_physical_closure_fingerprint(
       ),
     },
   }
-  serialized = json.dumps(
-    payload,
-    sort_keys=True,
-    separators=(',', ':'),
-    ensure_ascii=True,
-    default=str,
-  )
-  return sha256(serialized.encode('utf-8')).hexdigest()
+  return _fingerprint_digest(payload)
 ####
 
 
@@ -2013,6 +3180,8 @@ def solve_reflected_domain_global_physical_closure(
       source_band,
       global_euler,
       position_tolerance_m=position_tolerance_m,
+      tangent_tolerance_rad=tangent_tolerance,
+      invariant_tolerance=invariant_tolerance,
       pressure_tolerance=pressure_tolerance,
   )
   cell_residuals_verified = bool(
@@ -2516,6 +3685,8 @@ def consume_reflected_domain_global_shock_geometry_response(
       source_band,
       updated_global_euler,
       position_tolerance_m=resolved_position_tolerance,
+      tangent_tolerance_rad=resolved_tangent_tolerance,
+      invariant_tolerance=resolved_invariant_tolerance,
       pressure_tolerance=resolved_pressure_tolerance,
   )
   cell_residuals_verified = bool(

@@ -1,0 +1,206 @@
+{
+  "digitization_id": "rw_ige_001_velocity_profiles_primary_v1",
+  "digitization_script_sha256": "e73f4b10f1def094fdd7745b1f3e0a15f8b49ba2173228c1366525bd5abb990b",
+  "benchmark_id": "RW-IGE-001",
+  "case_id": "rw_ige_001_ct0p008_psi180",
+  "status": "primary_figure10_digitized_ground_pressure_pending",
+  "primary_source": {
+    "title": "Experimental Investigation of Rotorcraft Outwash in Ground Effect",
+    "authors": [
+      "P. E. Tanner",
+      "A. D. Overmeyer",
+      "L. N. Jenkins",
+      "C.-S. Yao",
+      "S. M. Bartram"
+    ],
+    "report_identifier": "NASA/TM-2016-219008",
+    "ntrs_record": "https://ntrs.nasa.gov/citations/20160006428",
+    "original_figure": "Figure 10",
+    "printed_page": 19,
+    "rights_notice": "NASA NTRS reports Public Use Permitted; the report identifies itself as a U.S. Government work not subject to copyright protection in the U.S.; AMRDEC Public Release Control Number PR1615.",
+    "source_pdf_sha256": "00b2e9dcb1fcf09f8961205a0b708085fb6d423077ce7fcabd81eba881f09d21",
+    "source_figure_raster_sha256": "34ce1019683c4771a1b7d1f057789f93be348c327038f4529ccdcc8073ab3889",
+    "source_figure_raster_shape_px": [
+      1430,
+      1221
+    ]
+  },
+  "supersedes": {
+    "digitization_id": "rw_ige_001_velocity_profiles_v1",
+    "prior_source": "Jacob et al. (2025), secondary Figure 7 reproduction",
+    "note": "Values in this revision were digitized from the NASA primary Figure 10, not copied from the secondary-derived CSV."
+  },
+  "test_condition": {
+    "thrust_coefficient": 0.008,
+    "observation_azimuth_deg": 180.0,
+    "velocity_normalization": "V_h, the ideal hover induced velocity, per the primary report nomenclature."
+  },
+  "coordinates": {
+    "radial_stations_r_over_R": [
+      1.0,
+      1.25,
+      1.5,
+      1.6,
+      1.7,
+      1.8,
+      2.0,
+      2.5
+    ],
+    "rotor_heights_z_over_R_as_plotted": [
+      0.87,
+      1.14,
+      1.5,
+      1.79,
+      2.09
+    ],
+    "probe_heights_h_over_R": [
+      0.0075,
+      0.017,
+      0.047,
+      0.077,
+      0.107,
+      0.137,
+      0.197,
+      0.258,
+      0.348
+    ],
+    "x_axis_range_velocity_over_Vh": [
+      0.0,
+      2.0
+    ],
+    "y_axis_range_h_over_R": [
+      0.0,
+      0.4
+    ],
+    "missing_plotted_marker": {
+      "radial_station_r_over_R": 1.0,
+      "probe_height_h_over_R": 0.348,
+      "applies_to_all_rotor_height_series": true
+    }
+  },
+  "panel_axis_calibration_px": [
+    {
+      "radial_station_r_over_R": 1.0,
+      "left": 72.5,
+      "right": 461.5,
+      "top": 32.0,
+      "bottom": 348.5
+    },
+    {
+      "radial_station_r_over_R": 1.25,
+      "left": 552.5,
+      "right": 940.5,
+      "top": 32.0,
+      "bottom": 348.5
+    },
+    {
+      "radial_station_r_over_R": 1.5,
+      "left": 1032.5,
+      "right": 1421.5,
+      "top": 32.0,
+      "bottom": 348.5
+    },
+    {
+      "radial_station_r_over_R": 1.6,
+      "left": 72.5,
+      "right": 461.5,
+      "top": 442.0,
+      "bottom": 758.5
+    },
+    {
+      "radial_station_r_over_R": 1.7,
+      "left": 552.5,
+      "right": 940.5,
+      "top": 442.0,
+      "bottom": 758.5
+    },
+    {
+      "radial_station_r_over_R": 1.8,
+      "left": 1032.5,
+      "right": 1421.5,
+      "top": 442.0,
+      "bottom": 758.5
+    },
+    {
+      "radial_station_r_over_R": 2.0,
+      "left": 72.5,
+      "right": 461.5,
+      "top": 851.5,
+      "bottom": 1168.5
+    },
+    {
+      "radial_station_r_over_R": 2.5,
+      "left": 552.5,
+      "right": 940.5,
+      "top": 851.5,
+      "bottom": 1168.5
+    }
+  ],
+  "series_colors_rgb": {
+    "0.87": [
+      0,
+      85,
+      170
+    ],
+    "1.14": [
+      255,
+      127,
+      0
+    ],
+    "1.50": [
+      0,
+      0,
+      0
+    ],
+    "1.79": [
+      170,
+      170,
+      0
+    ],
+    "2.09": [
+      0,
+      255,
+      255
+    ]
+  },
+  "method": {
+    "colored_markers": "Primary figure raster: chroma-mask each colored series and take the median x coordinate in a +/-3 px band around each expected probe height; axis calibration is recorded above.",
+    "black_markers": "Primary figure raster: locate the hollow-square outline with a 15x15 px ring score; remove the black plot baseline from the search mask.",
+    "connecting_curves": "Not treated as independent measurements; only source plot markers are digitized.",
+    "reconstructions": [
+      {
+        "radial_station_r_over_R": 1.8,
+        "rotor_height_z_over_R": 1.5,
+        "probe_height_h_over_R": 0.137,
+        "method": "shape-preserving cubic interpolation from neighboring primary-source black markers"
+      }
+    ],
+    "left_axis_censoring": "Markers hidden at or beyond Vr/Vh=0 are retained at the plotted lower bound and flagged edge-clipped."
+  },
+  "uncertainty_model": {
+    "digitized_marker_abs_velocity_over_Vh": 0.04,
+    "overlap_or_edge_clipped_abs_velocity_over_Vh": 0.06,
+    "author_reconstructed_abs_velocity_over_Vh": 0.08,
+    "scope": "Digitization uncertainty only; instrument uncertainty is reported separately in the primary study/configuration and is not combined here."
+  },
+  "record_count": 355,
+  "quality_flag_counts": {
+    "digitized_marker": 331,
+    "digitized_marker_overlap": 16,
+    "digitized_marker_edge_clipped": 7,
+    "author_reconstructed_occluded_marker": 1
+  },
+  "ground_pressure_status": {
+    "status": "pending_primary_or_high_resolution_figure_acquisition",
+    "reason": "This member covers Figure 10 velocity profiles only; ground-pressure profiles are not digitized."
+  },
+  "limitations": [
+    "This is a digitization of published Figure 10 markers, not raw experimental data.",
+    "One black marker is occluded and reconstructed; the row is explicitly flagged.",
+    "Markers at the left plot boundary are censored at the plotted lower bound.",
+    "Digitization uncertainty is separate from experiment/instrument uncertainty."
+  ],
+  "peak_summary_definition": "The peak table records the maximum among digitized markers at the plotted probe heights; it is a sampled maximum, not a continuous radial or vertical extremum.",
+  "primary_text_consistency_note": "The report prose says peak mean outwash occurs around r/R=1.7-1.8 regardless of rotor height. In the digitized Figure 10 samples, z/R=2.09 has its highest sampled marker at r/R=1.5. Preserve this apparent figure/prose discrepancy; do not treat the sparse-marker peak summary as a resolved continuous maximum.",
+  "retrieval_date_utc": "2026-11-16"
+}

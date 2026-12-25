@@ -11,8 +11,10 @@ An attached compression shock cannot lower static pressure below the retained
 upstream pressure.  When the requested target is below that floor, the
 operator returns the best retained in-domain placement and a typed stop; it
 does not run a lower-fidelity fallback, hold an endpoint, extrapolate a state,
-or fabricate a profile.  A future expansion/mixed-regime solver can consume
-this contract without changing the claim ceiling of the existing lanes.
+or fabricate a profile. The pressure-lowering branch retains a local open
+point-source expansion fan from the independently audited interface profile;
+that fan does not change the claim ceiling of the existing lanes or close the
+global free boundary.
 """
 
 from __future__ import annotations
@@ -26,6 +28,7 @@ from typing import Any
 
 from exhaust_plume.models.moc.coupled_euler_free_boundary import (
   MocReflectedDomainCoupledEulerInletBoundaryMode,
+  MocReflectedDomainCoupledEulerOutletBoundaryMode,
 )
 from exhaust_plume.models.moc.euler_entropy_carry import (
   MocEulerAmbientFirstWedgeEntropyCarryResult,
@@ -56,11 +59,17 @@ from exhaust_plume.models.moc.global_physical_closure import (
   MocReflectedDomainGlobalPhysicalClosureResult,
   moc_reflected_domain_global_physical_closure_fingerprint,
 )
+from exhaust_plume.models.moc.fan import (
+  MocExpansionFanResult,
+  solve_source_point_expansion_fan,
+)
 from exhaust_plume.models.moc.mixed_wave import (
   MocMixedWavePathResult,
   solve_mixed_wave_pressure_target_path,
 )
+from exhaust_plume.models.moc.primitives import CharacteristicState
 from exhaust_plume.models.moc.transonic_interface import (
+  MocTransonicShockInterfaceProfile,
   MocTransonicShockInterfaceFieldPlacementResult,
   MocTransonicShockInterfaceFieldPlacementStatus,
 )
@@ -71,6 +80,14 @@ from exhaust_plume.validation.moc_global_transonic_interface import (
 from exhaust_plume.validation.moc_global_transonic_mixed_wave_interface import (
   MocReflectedDomainGlobalTransonicMixedWaveInterfaceResult,
   solve_reflected_domain_global_transonic_mixed_wave_interface,
+)
+from exhaust_plume.validation.moc_global_transonic_mixed_wave_terminal_patch_physical_field import (
+  MocReflectedDomainGlobalTransonicMixedWaveTerminalPatchPhysicalFieldResult,
+  solve_reflected_domain_global_transonic_mixed_wave_terminal_patch_physical_field,
+)
+from exhaust_plume.validation.moc_global_transonic_mixed_wave_terminal_probe import (
+  MocReflectedDomainGlobalTransonicMixedWaveTerminalProbeResult,
+  probe_reflected_domain_global_transonic_mixed_wave_terminal_continuation,
 )
 from exhaust_plume.validation.moc_transonic_interface import (
   MocTransonicShockInterfaceProfileBuildAudit,
@@ -225,6 +242,9 @@ class MocReflectedDomainGlobalTransonicClosureRequest:
     MocReflectedDomainCoupledEulerInletBoundaryMode
     .SOLVER_OWNED_INTERIOR_SHOCK_INTERFACE_PROFILE
   )
+  outlet_boundary_mode: MocReflectedDomainCoupledEulerOutletBoundaryMode = (
+    MocReflectedDomainCoupledEulerOutletBoundaryMode.PRESSURE_GHOST_RUSANOV
+  )
 
   def __post_init__(self) -> None:
     if not isinstance(
@@ -303,6 +323,25 @@ class MocReflectedDomainGlobalTransonicClosureRequest:
         ),
       )
     ####
+    if not isinstance(
+      self.outlet_boundary_mode,
+      MocReflectedDomainCoupledEulerOutletBoundaryMode,
+    ):
+      raise TypeError(
+        'outlet_boundary_mode must be a '
+        'MocReflectedDomainCoupledEulerOutletBoundaryMode'
+      )
+    ####
+    if (
+      self.outlet_boundary_mode
+      is MocReflectedDomainCoupledEulerOutletBoundaryMode
+      .CHARACTERISTIC_PRESSURE_RESEARCH
+      and self.outlet_static_pressure_Pa is None
+    ):
+      raise ValueError(
+        'characteristic pressure outlet requires outlet_static_pressure_Pa'
+      )
+    ####
     for name, expected in (
       ('station_policy_id', GLOBAL_TRANSONIC_CLOSURE_STATION_POLICY_ID),
       ('frame_policy_id', GLOBAL_TRANSONIC_CLOSURE_FRAME_POLICY_ID),
@@ -365,6 +404,7 @@ class MocReflectedDomainGlobalTransonicClosureRequest:
       'max_pseudo_iterations': self.max_pseudo_iterations,
       'max_shape_iterations': self.max_shape_iterations,
       'outlet_static_pressure_Pa': self.outlet_static_pressure_Pa,
+      'outlet_boundary_mode': self.outlet_boundary_mode.value,
       'station_policy_id': self.station_policy_id,
       'frame_policy_id': self.frame_policy_id,
       'inlet_boundary_mode': self.inlet_boundary_mode.value,
@@ -399,9 +439,14 @@ class MocReflectedDomainGlobalTransonicExpansionAttempt:
   This result deliberately stops short of a global expansion/free-boundary
   solve.  It carries the retained global physical field through the existing
   solver-owned terminal wedge, entropy-carry, and characteristic-band lanes,
-  then records where the compression-only continuation path fails.  No
-  pressure, state, geometry, or endpoint is synthesized when that path cannot
-  satisfy the target.
+  then exercises the explicitly enabled reflected descending-shock
+  convention in its local continuation path. When the exact audited interface
+  profile is supplied, it also retains an open point-source Prandtl--Meyer fan
+  from the outermost pressure-floor sample. A locally converged band or fan
+  still does not solve the global pressure-floor expansion/free-boundary
+  problem or authorize downstream-field admission. No pressure, state,
+  geometry, or endpoint is synthesized when a local path cannot satisfy its
+  target.
   """
 
   status: MocReflectedDomainGlobalTransonicExpansionAttemptStatus
@@ -418,10 +463,25 @@ class MocReflectedDomainGlobalTransonicExpansionAttempt:
   ) = None
   mixed_wave_path: MocMixedWavePathResult | None = None
   mixed_wave_path_verified: bool = False
+  source_expansion_profile: MocTransonicShockInterfaceProfile | None = None
+  source_expansion_profile_audit: MocTransonicShockInterfaceProfileBuildAudit | None = None
+  source_expansion_sample_index: int | None = None
+  source_expansion_fan: MocExpansionFanResult | None = None
+  source_expansion_profile_floor_verified: bool = False
+  source_expansion_fan_verified: bool = False
   mixed_wave_interface: (
     MocReflectedDomainGlobalTransonicMixedWaveInterfaceResult | None
   ) = None
   mixed_wave_interface_verified: bool = False
+  terminal_probe: (
+    MocReflectedDomainGlobalTransonicMixedWaveTerminalProbeResult | None
+  ) = None
+  terminal_patch_physical_field: (
+    MocReflectedDomainGlobalTransonicMixedWaveTerminalPatchPhysicalFieldResult
+    | None
+  ) = None
+  terminal_patch_physical_field_attempted: bool = False
+  terminal_patch_attempt_message: str = ''
   outer_flow_angle_bracket: tuple[float, float] | None = None
   minimum_upstream_static_pressure_Pa: float | None = None
   target_pressure_Pa: float | None = None
@@ -483,12 +543,116 @@ class MocReflectedDomainGlobalTransonicExpansionAttempt:
     ):
       raise TypeError('mixed_wave_path must be typed or None')
     ####
+    if self.source_expansion_profile is not None and not isinstance(
+      self.source_expansion_profile,
+      MocTransonicShockInterfaceProfile,
+    ):
+      raise TypeError('source_expansion_profile must be typed or None')
+    ####
+    if self.source_expansion_profile_audit is not None and not isinstance(
+      self.source_expansion_profile_audit,
+      MocTransonicShockInterfaceProfileBuildAudit,
+    ):
+      raise TypeError('source_expansion_profile_audit must be typed or None')
+    ####
+    if self.source_expansion_sample_index is not None and (
+      isinstance(self.source_expansion_sample_index, bool)
+      or not isinstance(self.source_expansion_sample_index, int)
+      or self.source_expansion_sample_index < 0
+    ):
+      raise ValueError('source_expansion_sample_index must be nonnegative or None')
+    ####
+    if self.source_expansion_fan is not None and not isinstance(
+      self.source_expansion_fan,
+      MocExpansionFanResult,
+    ):
+      raise TypeError('source_expansion_fan must be typed or None')
+    ####
+    if self.source_expansion_fan is not None:
+      if (
+        self.source_expansion_profile is None
+        or self.source_expansion_sample_index is None
+        or self.source_expansion_sample_index
+        >= len(self.source_expansion_profile.upstream_samples)
+      ):
+        raise ValueError(
+          'source expansion fan requires its retained source profile sample'
+        )
+      ####
+      source_sample = self.source_expansion_profile.upstream_samples[
+        self.source_expansion_sample_index
+      ]
+      if self.source_expansion_fan.source_point_m != source_sample.point_m:
+        raise ValueError(
+          'source expansion fan must retain the exact profile source point'
+        )
+      ####
+    elif self.source_expansion_fan_verified:
+      raise ValueError(
+        'source_expansion_fan_verified requires a retained fan result'
+      )
+    ####
     if self.mixed_wave_interface is not None and not isinstance(
       self.mixed_wave_interface,
       MocReflectedDomainGlobalTransonicMixedWaveInterfaceResult,
     ):
       raise TypeError('mixed_wave_interface must be typed or None')
     ####
+    if self.terminal_probe is not None and not isinstance(
+      self.terminal_probe,
+      MocReflectedDomainGlobalTransonicMixedWaveTerminalProbeResult,
+    ):
+      raise TypeError('terminal_probe must be typed or None')
+    ####
+    if self.terminal_probe is not None and (
+      self.mixed_wave_interface is None
+      or self.terminal_probe.interface is not self.mixed_wave_interface
+    ):
+      raise ValueError(
+        "terminal_probe must consume this attempt's exact mixed-wave interface"
+      )
+    ####
+    if self.terminal_patch_physical_field is not None and not isinstance(
+      self.terminal_patch_physical_field,
+      MocReflectedDomainGlobalTransonicMixedWaveTerminalPatchPhysicalFieldResult,
+    ):
+      raise TypeError('terminal_patch_physical_field must be typed or None')
+    ####
+    if self.terminal_patch_physical_field is not None and (
+      self.terminal_probe is None
+      or self.terminal_patch_physical_field.interface
+      is not self.mixed_wave_interface
+      or self.terminal_patch_physical_field.terminal_probe
+      is not self.terminal_probe
+    ):
+      raise ValueError(
+        "terminal-patch field must consume this attempt's exact interface "
+        'and probe'
+      )
+    ####
+    if self.terminal_patch_physical_field_attempted and not (
+      self.mixed_wave_interface_verified
+      and self.terminal_probe is not None
+      and self.outer_flow_angle_bracket is not None
+    ):
+      raise ValueError(
+        'terminal-patch field attempt requires the verified interface, '
+        'typed probe, and declared angle bracket'
+      )
+    ####
+    if (
+      self.terminal_patch_physical_field is not None
+      and not self.terminal_patch_physical_field_attempted
+    ):
+      raise ValueError(
+        'terminal-patch field output requires a recorded field attempt'
+      )
+    ####
+    object.__setattr__(
+      self,
+      'terminal_patch_attempt_message',
+      str(self.terminal_patch_attempt_message),
+    )
     if self.outer_flow_angle_bracket is not None:
       bracket = tuple(float(value) for value in self.outer_flow_angle_bracket)
       if len(bracket) != 2 or not all(isfinite(value) for value in bracket):
@@ -518,7 +682,10 @@ class MocReflectedDomainGlobalTransonicExpansionAttempt:
       'source_field_consumed',
       'local_entropy_band_verified',
       'mixed_wave_path_verified',
+      'source_expansion_profile_floor_verified',
+      'source_expansion_fan_verified',
       'mixed_wave_interface_verified',
+      'terminal_patch_physical_field_attempted',
       'mixed_regime_closure_verified',
       'canonical_closure_verified',
       'chain_promotion_blocked',
@@ -543,6 +710,84 @@ class MocReflectedDomainGlobalTransonicExpansionAttempt:
       raise ValueError(
         'mixed_wave_path_verified requires a converged mixed-wave path'
       )
+    ####
+    if self.source_expansion_profile_floor_verified and (
+      self.source_expansion_profile is None
+      or self.source_expansion_sample_index is None
+      or self.source_expansion_sample_index
+      != len(self.source_expansion_profile.upstream_samples) - 1
+      or self.minimum_upstream_static_pressure_Pa is None
+    ):
+      raise ValueError(
+        'source expansion pressure-floor verification requires the exact '
+        'outermost profile sample and pressure floor'
+      )
+    ####
+    if self.source_expansion_profile_floor_verified:
+      upstream = self.source_expansion_profile.upstream_samples
+      floor_index = min(
+        range(len(upstream)),
+        key=lambda index: upstream[index].static_pressure_Pa,
+      )
+      floor_pressure = min(sample.static_pressure_Pa for sample in upstream)
+      floor_scale = max(
+        abs(floor_pressure),
+        abs(self.minimum_upstream_static_pressure_Pa),
+        1.0,
+      )
+      if (
+        floor_index != self.source_expansion_sample_index
+        or abs(floor_pressure - self.minimum_upstream_static_pressure_Pa)
+        > self.source_expansion_profile.pressure_tolerance * floor_scale
+      ):
+        raise ValueError(
+          'verified source expansion sample must independently reproduce '
+          'the exact upstream pressure floor'
+        )
+      ####
+    ####
+    if self.source_expansion_fan_verified and not (
+      self.request is not None
+      and self.source_expansion_profile is not None
+      and self.source_expansion_sample_index is not None
+      and self.source_expansion_fan is not None
+      and self.source_expansion_fan.converged
+      and self.source_expansion_profile_floor_verified
+      and self.source_expansion_profile_audit is not None
+      and self.source_expansion_profile_audit.converged
+      and self.source_expansion_profile_audit.profile_audit is not None
+      and self.source_expansion_profile_audit.profile_audit.profile
+      == self.source_expansion_profile
+    ):
+      raise ValueError(
+        'source expansion fan verification requires a converged fan and '
+        'verified source pressure floor'
+      )
+    ####
+    if self.source_expansion_fan_verified:
+      sample = self.source_expansion_profile.upstream_samples[
+        self.source_expansion_sample_index
+      ]
+      fan = self.source_expansion_fan
+      pressure_tolerance = self.source_expansion_profile.pressure_tolerance
+      source_scale = max(abs(sample.static_pressure_Pa), 1.0)
+      target_pressure = self.request.ambient_pressure_Pa
+      target_scale = max(abs(target_pressure), 1.0)
+      if (
+        fan.ambient_pressure_Pa != target_pressure
+        or fan.terminal_pressure_Pa is None
+        or abs(fan.exit_pressure_Pa - sample.static_pressure_Pa)
+        > pressure_tolerance * source_scale
+        or abs(fan.terminal_pressure_Pa - target_pressure)
+        > pressure_tolerance * target_scale
+        or fan.terminal_pressure_residual is None
+        or abs(fan.terminal_pressure_residual) > pressure_tolerance
+      ):
+        raise ValueError(
+          'verified source expansion fan must replay its source and ambient '
+          'pressure targets'
+        )
+      ####
     ####
     if self.mixed_wave_interface_verified and (
       self.mixed_wave_interface is None
@@ -583,6 +828,19 @@ class MocReflectedDomainGlobalTransonicExpansionAttempt:
     )
   ####
 
+  @property
+  def terminal_patch_local_field_verified(self) -> bool:
+    """Whether the nested terminal patch passed its local field audit."""
+
+    return bool(
+      self.terminal_patch_physical_field is not None
+      and self.terminal_patch_physical_field.local_physical_field_verified
+      and not self.mixed_regime_closure_verified
+      and self.chain_promotion_blocked
+      and not self.production_claim_allowed
+    )
+  ####
+
   def as_report(self) -> dict[str, Any]:
     return {
       'model': 'op.moc.reflected-domain.global-transonic-expansion-attempt',
@@ -594,6 +852,12 @@ class MocReflectedDomainGlobalTransonicExpansionAttempt:
       'local_entropy_band_verified': self.local_entropy_band_verified,
       'mixed_wave_path_verified': self.mixed_wave_path_verified,
       'mixed_wave_interface_verified': self.mixed_wave_interface_verified,
+      'terminal_patch_local_field_verified': (
+        self.terminal_patch_local_field_verified
+      ),
+      'terminal_patch_physical_field_attempted': (
+        self.terminal_patch_physical_field_attempted
+      ),
       'mixed_regime_closure_verified': self.mixed_regime_closure_verified,
       'canonical_closure_verified': self.canonical_closure_verified,
       'chain_promotion_blocked': self.chain_promotion_blocked,
@@ -604,6 +868,58 @@ class MocReflectedDomainGlobalTransonicExpansionAttempt:
       ),
       'target_pressure_Pa': self.target_pressure_Pa,
       'pressure_lowering_required': self.pressure_lowering_required,
+      'source_expansion_fan': (
+        None
+        if self.source_expansion_fan is None
+        else {
+          'profile_id': (
+            None
+            if self.source_expansion_profile is None
+            else self.source_expansion_profile.profile_id
+          ),
+          'source_sample_index': self.source_expansion_sample_index,
+          'source_sample': (
+            None
+            if self.source_expansion_profile is None
+            or self.source_expansion_sample_index is None
+            else self.source_expansion_profile.upstream_samples[
+              self.source_expansion_sample_index
+            ].as_report()
+          ),
+          'source_pressure_floor_verified': (
+            self.source_expansion_profile_floor_verified
+          ),
+          'source_profile_audit': (
+            None
+            if self.source_expansion_profile_audit is None
+            else self.source_expansion_profile_audit.as_report()
+          ),
+          'fan_verified': self.source_expansion_fan_verified,
+          'status': self.source_expansion_fan.status.value,
+          'source_point_m': (
+            None
+            if self.source_expansion_fan.source_point_m is None
+            else list(self.source_expansion_fan.source_point_m)
+          ),
+          'source_static_pressure_Pa': (
+            self.source_expansion_fan.exit_pressure_Pa
+          ),
+          'ambient_pressure_Pa': self.source_expansion_fan.ambient_pressure_Pa,
+          'terminal_pressure_Pa': (
+            self.source_expansion_fan.terminal_pressure_Pa
+          ),
+          'terminal_pressure_residual': (
+            self.source_expansion_fan.terminal_pressure_residual
+          ),
+          'characteristic_count': len(self.source_expansion_fan.states),
+          'cell_count': len(self.source_expansion_fan.cells),
+          'centerline_points_m': [
+            list(point)
+            for point in self.source_expansion_fan.centerline_points_m
+          ],
+          'message': self.source_expansion_fan.message,
+        }
+      ),
       'source_field': (
         None if self.source_field is None else self.source_field.as_report()
       ),
@@ -633,8 +949,18 @@ class MocReflectedDomainGlobalTransonicExpansionAttempt:
         if self.mixed_wave_interface is None
         else self.mixed_wave_interface.as_report()
       ),
+      'terminal_probe': (
+        None if self.terminal_probe is None else self.terminal_probe.as_report()
+      ),
+      'terminal_patch_physical_field': (
+        None
+        if self.terminal_patch_physical_field is None
+        else self.terminal_patch_physical_field.as_report()
+      ),
+      'terminal_patch_attempt_message': self.terminal_patch_attempt_message,
       'claim_status': (
-        'exact-source-research-band-only; expansion/free-boundary closure, '
+        'exact-source-research-evidence-only; terminal-patch local field '
+        'evidence does not establish global expansion/free-boundary closure; '
         'stable refinement, physical shock-cell acceptance, external '
         'validation, and production promotion remain open'
       ),
@@ -646,13 +972,19 @@ class MocReflectedDomainGlobalTransonicExpansionAttempt:
 
 @dataclass(frozen=True, slots=True)
 class MocReflectedDomainGlobalTransonicPressureBudget:
-  """Independent pressure feasibility evidence for the retained interface."""
+  """Independent shock-jump evidence plus an ambient-pressure diagnostic.
+
+  Ambient pressure is applied on the plume's outer boundary. It is not a
+  required pressure immediately downstream of an interior shock.
+  """
 
   target_pressure_Pa: float
   minimum_upstream_static_pressure_Pa: float
   maximum_upstream_static_pressure_Pa: float
   minimum_derived_downstream_static_pressure_Pa: float
   maximum_derived_downstream_static_pressure_Pa: float
+  minimum_post_shock_sonic_static_pressure_Pa: float
+  maximum_post_shock_sonic_static_pressure_Pa: float
   minimum_static_pressure_jump_Pa: float
   target_minus_upstream_pressure_floor_Pa: float
   target_minus_compression_pressure_floor_Pa: float
@@ -669,6 +1001,8 @@ class MocReflectedDomainGlobalTransonicPressureBudget:
       'maximum_upstream_static_pressure_Pa',
       'minimum_derived_downstream_static_pressure_Pa',
       'maximum_derived_downstream_static_pressure_Pa',
+      'minimum_post_shock_sonic_static_pressure_Pa',
+      'maximum_post_shock_sonic_static_pressure_Pa',
     ):
       object.__setattr__(self, name, _finite_positive(name, getattr(self, name)))
     ####
@@ -703,13 +1037,17 @@ class MocReflectedDomainGlobalTransonicPressureBudget:
     return bool(
       self.independent_profile_verified
       and self.compression_pressure_increase_verified
-      and not self.target_below_upstream_pressure_floor
     )
   ####
 
   @property
   def hard_stop_required(self) -> bool:
-    return self.target_below_upstream_pressure_floor
+    """Whether the retained shock profile itself failed its physical audit."""
+
+    return bool(
+      not self.independent_profile_verified
+      or not self.compression_pressure_increase_verified
+    )
   ####
 
   def as_report(self) -> dict[str, Any]:
@@ -727,6 +1065,12 @@ class MocReflectedDomainGlobalTransonicPressureBudget:
       'maximum_derived_downstream_static_pressure_Pa': (
         self.maximum_derived_downstream_static_pressure_Pa
       ),
+      'minimum_post_shock_sonic_static_pressure_Pa': (
+        self.minimum_post_shock_sonic_static_pressure_Pa
+      ),
+      'maximum_post_shock_sonic_static_pressure_Pa': (
+        self.maximum_post_shock_sonic_static_pressure_Pa
+      ),
       'minimum_static_pressure_jump_Pa': self.minimum_static_pressure_jump_Pa,
       'target_minus_upstream_pressure_floor_Pa': (
         self.target_minus_upstream_pressure_floor_Pa
@@ -743,6 +1087,18 @@ class MocReflectedDomainGlobalTransonicPressureBudget:
       ),
       'target_below_compression_pressure_floor': (
         self.target_below_compression_pressure_floor
+      ),
+      'target_below_post_shock_sonic_pressure_floor': (
+        self.target_pressure_Pa
+        < self.minimum_post_shock_sonic_static_pressure_Pa
+      ),
+      'post_shock_sonic_pressure_role': (
+        'isentropic subsonic reachability diagnostic; a lower ambient target '
+        'requires a downstream regime or entropy transition'
+      ),
+      'target_pressure_role': (
+        'outer-boundary ambient diagnostic; not an interior shock pressure '
+        'constraint'
       ),
       'compression_floor_passes': self.compression_floor_passes,
       'hard_stop_required': self.hard_stop_required,
@@ -896,6 +1252,16 @@ class MocReflectedDomainGlobalTransonicClosureResult:
     return False
   ####
 
+  @property
+  def research_terminal_patch_field_attempted(self) -> bool:
+    """Whether expansion evidence includes a noncanonical terminal field try."""
+
+    return bool(
+      self.expansion_attempt is not None
+      and self.expansion_attempt.terminal_patch_physical_field_attempted
+    )
+  ####
+
   def as_report(self) -> dict[str, Any]:
     return {
       'model': MOC_REFLECTED_DOMAIN_GLOBAL_TRANSONIC_CLOSURE_OPERATOR_ID,
@@ -906,6 +1272,9 @@ class MocReflectedDomainGlobalTransonicClosureResult:
       'source_lineage_verified': self.source_lineage_verified,
       'placement_lineage_verified': self.placement_lineage_verified,
       'downstream_field_attempted': self.downstream_field_attempted,
+      'research_terminal_patch_field_attempted': (
+        self.research_terminal_patch_field_attempted
+      ),
       'joint_interface_consumption_verified': (
         self.joint_interface_consumption_verified
       ),
@@ -1006,6 +1375,18 @@ def _build_pressure_budget(
   maximum_upstream = max(upstream)
   minimum_downstream = min(downstream)
   maximum_downstream = max(downstream)
+  post_shock_sonic_pressures = tuple(
+    sample.total_pressure_Pa
+    / (1.0 + 0.5 * (sample.gamma - 1.0))
+    ** (sample.gamma / (sample.gamma - 1.0))
+    for sample in profile.downstream_samples
+  )
+  if any(
+    not isfinite(value) or value <= 0.0
+    for value in post_shock_sonic_pressures
+  ):
+    return None
+  ####
   jumps = tuple(
     downstream_value - upstream_value
     for upstream_value, downstream_value in zip(upstream, downstream, strict=True)
@@ -1021,6 +1402,12 @@ def _build_pressure_budget(
     maximum_upstream_static_pressure_Pa=maximum_upstream,
     minimum_derived_downstream_static_pressure_Pa=minimum_downstream,
     maximum_derived_downstream_static_pressure_Pa=maximum_downstream,
+    minimum_post_shock_sonic_static_pressure_Pa=min(
+      post_shock_sonic_pressures
+    ),
+    maximum_post_shock_sonic_static_pressure_Pa=max(
+      post_shock_sonic_pressures
+    ),
     minimum_static_pressure_jump_Pa=minimum_jump,
     target_minus_upstream_pressure_floor_Pa=target_pressure_Pa - minimum_upstream,
     target_minus_compression_pressure_floor_Pa=(
@@ -1031,14 +1418,11 @@ def _build_pressure_budget(
     target_below_upstream_pressure_floor=target_below_upstream,
     target_below_compression_pressure_floor=target_below_compression,
     message=(
-      'attached compression pressure budget is feasible at the retained '
-      'profile'
-      if not target_below_compression
-      else (
-        'requested target is below the currently retained normal-shock '
-        'profile pressure; a future joint solver may need a different '
-        'compression/expansion law'
-      )
+      'the retained normal-shock profile has an independently verified '
+      'positive pressure jump; ambient-to-post-shock pressure difference '
+      'remains a downstream-field and outer-boundary residual'
+      if compression_increase and profile_audit.converged
+      else 'the retained normal-shock profile did not verify a positive pressure jump'
     ),
   )
 ####
@@ -1075,19 +1459,124 @@ def _joint_interface_consumption_verified(
 ####
 
 
+def _source_point_expansion_packet(
+    profile: MocTransonicShockInterfaceProfile | None,
+    *,
+    ambient_pressure_Pa: float,
+    pressure_floor_Pa: float,
+) -> tuple[int | None, MocExpansionFanResult | None, bool, bool]:
+  """Build a local fan from the exact outer edge of the audited source profile."""
+
+  if profile is None:
+    return None, None, False, False
+  ####
+  sample_index = len(profile.upstream_samples) - 1
+  sample = profile.upstream_samples[sample_index]
+  minimum_index = min(
+    range(len(profile.upstream_samples)),
+    key=lambda index: profile.upstream_samples[index].static_pressure_Pa,
+  )
+  measured_floor = min(
+    value.static_pressure_Pa for value in profile.upstream_samples
+  )
+  pressure_scale = max(abs(measured_floor), abs(pressure_floor_Pa), 1.0)
+  floor_verified = bool(
+    minimum_index == sample_index
+    and abs(measured_floor - pressure_floor_Pa)
+    <= profile.pressure_tolerance * pressure_scale
+  )
+  source_state = CharacteristicState(
+    x_m=sample.point_m[0],
+    y_m=sample.point_m[1],
+    theta_rad=sample.flow_angle_rad,
+    mach=sample.mach,
+    gamma=sample.gamma,
+  )
+  fan = solve_source_point_expansion_fan(
+    source_state,
+    sample.total_pressure_Pa,
+    ambient_pressure_Pa,
+    characteristic_count=8,
+    geometric_tolerance_m=profile.position_tolerance_m,
+    pressure_tolerance=profile.pressure_tolerance,
+    source_static_pressure_Pa=sample.static_pressure_Pa,
+  )
+  if fan.terminal_pressure_Pa is None or not fan.source_states:
+    return sample_index, fan, floor_verified, False
+  ####
+  source_pressure_residual = abs(
+    fan.exit_pressure_Pa - sample.static_pressure_Pa
+  ) / max(abs(sample.static_pressure_Pa), 1.0)
+  terminal_pressure_residual = abs(
+    fan.terminal_pressure_Pa - ambient_pressure_Pa
+  ) / max(abs(ambient_pressure_Pa), 1.0)
+  source_k_plus = fan.source_states[0].k_plus
+  compatibility_verified = bool(
+    all(
+      abs(state.k_plus - source_k_plus) <= profile.state_tolerance
+      for state in fan.source_states
+    )
+    and all(
+      abs(centerline.k_minus - source.k_minus) <= profile.state_tolerance
+      for source, centerline in zip(
+        fan.source_states,
+        fan.centerline_states,
+        strict=True,
+      )
+    )
+  )
+  geometry_verified = bool(
+    fan.source_point_m == sample.point_m
+    and fan.matches_source_ray_geometry(
+      position_tolerance_m=profile.position_tolerance_m,
+    )
+    and len(fan.centerline_points_m) == len(fan.centerline_states)
+    and all(
+      point == (state.x_m, state.y_m)
+      and point[0] > sample.point_m[0]
+      and abs(point[1]) <= profile.position_tolerance_m
+      for point, state in zip(
+        fan.centerline_points_m,
+        fan.centerline_states,
+        strict=True,
+      )
+    )
+    and all(
+      right[0] > left[0]
+      for left, right in zip(
+        fan.centerline_points_m,
+        fan.centerline_points_m[1:],
+      )
+    )
+  )
+  fan_verified = bool(
+    floor_verified
+    and fan.converged
+    and source_pressure_residual <= profile.pressure_tolerance
+    and terminal_pressure_residual <= profile.pressure_tolerance
+    and compatibility_verified
+    and geometry_verified
+  )
+  return sample_index, fan, floor_verified, fan_verified
+####
+
+
 def run_reflected_domain_global_transonic_expansion_attempt(
   request: MocReflectedDomainGlobalTransonicClosureRequest,
   *,
   pressure_floor_Pa: float | None = None,
+  source_interface_placement: MocTransonicShockInterfaceFieldPlacementResult | None = None,
+  source_interface_profile_audit: MocTransonicShockInterfaceProfileBuildAudit | None = None,
 ) -> MocReflectedDomainGlobalTransonicExpansionAttempt:
   """Carry the exact global field into the bounded mixed-regime research lane.
 
-  The existing entropy-characteristic continuation is the highest-fidelity
-  pressure-lowering path currently available to this gate.  It is consumed
-  only from the exact retained global Euler field.  If the continuation still
-  asks the compression-only boundary marcher to handle a negative turn, the
-  result is a typed ``EXPANSION_REQUIRED`` stop; no endpoint or pressure is
-  invented and the global closure remains open.
+  The exact retained global Euler field supplies the local entropy band. If
+  the audited interface placement is provided, its outermost upstream sample
+  also seeds an open point-source fan and must reproduce the pressure floor.
+  Neither local result closes the global contact/free boundary. If the
+  continuation still asks the compression-only marcher to handle a negative
+  turn, the result is a typed ``EXPANSION_REQUIRED`` stop; no endpoint or
+  pressure is invented and global closure remains open.
   """
 
   status_type = MocReflectedDomainGlobalTransonicExpansionAttemptStatus
@@ -1141,6 +1630,60 @@ def run_reflected_domain_global_transonic_expansion_attempt(
       ),
     )
   ####
+  if source_interface_placement is not None and not isinstance(
+    source_interface_placement,
+    MocTransonicShockInterfaceFieldPlacementResult,
+  ):
+    return MocReflectedDomainGlobalTransonicExpansionAttempt(
+      status=status_type.INVALID_INPUT,
+      request=request,
+      source_field=source_field,
+      source_field_consumed=True,
+      message='source_interface_placement must be a typed interface placement',
+    )
+  ####
+  if source_interface_profile_audit is not None and not isinstance(
+    source_interface_profile_audit,
+    MocTransonicShockInterfaceProfileBuildAudit,
+  ):
+    return MocReflectedDomainGlobalTransonicExpansionAttempt(
+      status=status_type.INVALID_INPUT,
+      request=request,
+      source_field=source_field,
+      source_field_consumed=True,
+      message='source_interface_profile_audit must be a typed audit',
+    )
+  ####
+  source_interface_profile = (
+    None
+    if source_interface_placement is None
+    else source_interface_placement.profile
+  )
+  if source_interface_placement is not None and not (
+    source_interface_placement.field is exact_field
+    and source_interface_placement.request.field is exact_field
+    and source_interface_placement.field_lineage_verified
+    and source_interface_placement.cross_section_verified
+    and source_interface_placement.profile_result is not None
+    and source_interface_placement.profile_result.converged
+    and source_interface_profile is not None
+    and source_interface_profile_audit is not None
+    and source_interface_profile_audit.converged
+    and source_interface_profile_audit.profile_audit is not None
+    and source_interface_profile_audit.profile_audit.profile
+    == source_interface_profile
+  ):
+    return MocReflectedDomainGlobalTransonicExpansionAttempt(
+      status=status_type.SOURCE_FIELD_FAILURE,
+      request=request,
+      source_field=source_field,
+      source_field_consumed=True,
+      message=(
+        'source expansion fan requires the independently audited interface '
+        'profile from this exact retained physical field'
+      ),
+    )
+  ####
   curve = None if global_euler is None else global_euler.shock_boundary
   upstream_static = () if curve is None else tuple(curve.upstream_static_pressure_Pa)
   if pressure_floor_Pa is not None:
@@ -1185,6 +1728,22 @@ def run_reflected_domain_global_transonic_expansion_attempt(
   pressure_lowering_required = bool(
     request.ambient_pressure_Pa < minimum_upstream - pressure_tolerance
   )
+  source_expansion_sample_index: int | None = None
+  source_expansion_fan: MocExpansionFanResult | None = None
+  source_expansion_profile_floor_verified = False
+  source_expansion_fan_verified = False
+  if pressure_lowering_required and source_interface_profile is not None:
+    (
+      source_expansion_sample_index,
+      source_expansion_fan,
+      source_expansion_profile_floor_verified,
+      source_expansion_fan_verified,
+    ) = _source_point_expansion_packet(
+      source_interface_profile,
+      ambient_pressure_Pa=request.ambient_pressure_Pa,
+      pressure_floor_Pa=minimum_upstream,
+    )
+  ####
   common = {
     'request': request,
     'source_field': source_field,
@@ -1192,6 +1751,22 @@ def run_reflected_domain_global_transonic_expansion_attempt(
     'target_pressure_Pa': request.ambient_pressure_Pa,
     'pressure_lowering_required': pressure_lowering_required,
     'source_field_consumed': physical is closure.global_euler.physical_field,
+    'source_expansion_profile': (
+      source_interface_profile
+      if pressure_lowering_required
+      else None
+    ),
+    'source_expansion_profile_audit': (
+      source_interface_profile_audit
+      if pressure_lowering_required
+      else None
+    ),
+    'source_expansion_sample_index': source_expansion_sample_index,
+    'source_expansion_fan': source_expansion_fan,
+    'source_expansion_profile_floor_verified': (
+      source_expansion_profile_floor_verified
+    ),
+    'source_expansion_fan_verified': source_expansion_fan_verified,
   }
   try:
     terminal_wedge = solve_euler_ambient_first_wedge_characteristic_remesh(
@@ -1341,6 +1916,38 @@ def run_reflected_domain_global_transonic_expansion_attempt(
     min(state.theta_rad for state in boundary_states) - 0.2,
     max(state.theta_rad for state in boundary_states) + 0.2,
   )
+  terminal_probe: (
+    MocReflectedDomainGlobalTransonicMixedWaveTerminalProbeResult | None
+  ) = None
+  terminal_patch_physical_field: (
+    MocReflectedDomainGlobalTransonicMixedWaveTerminalPatchPhysicalFieldResult
+    | None
+  ) = None
+  terminal_patch_physical_field_attempted = False
+  terminal_patch_attempt_message = ''
+  if mixed_wave_interface_verified and mixed_wave_interface is not None:
+    try:
+      terminal_probe = (
+        probe_reflected_domain_global_transonic_mixed_wave_terminal_continuation(
+          mixed_wave_interface,
+        )
+      )
+      terminal_patch_physical_field_attempted = True
+      terminal_patch_physical_field = (
+        solve_reflected_domain_global_transonic_mixed_wave_terminal_patch_physical_field(
+          mixed_wave_interface,
+          terminal_probe,
+          outer_flow_angle_bracket=angle_bracket,
+          sample_count=request.sample_count,
+        )
+      )
+      terminal_patch_attempt_message = terminal_patch_physical_field.message
+    except (ArithmeticError, FloatingPointError, TypeError, ValueError) as error:
+      terminal_patch_attempt_message = (
+        f'exact-source terminal-patch field attempt raised: {error}'
+      )
+    ####
+  ####
   try:
     continuation_closure = (
       solve_euler_ambient_first_wedge_entropy_characteristic_continuation_closure(
@@ -1357,6 +1964,10 @@ def run_reflected_domain_global_transonic_expansion_attempt(
         allow_zero_strength_attachment=True,
         allow_zero_strength_endpoints=True,
         use_outgoing_frontier_bridge=True,
+        # This upper-half reflected research lane uses the documented
+        # descending-shock sign convention. Generic continuation callers
+        # keep negative turns disabled.
+        allow_negative_turn=True,
       )
     )
   except (ArithmeticError, FloatingPointError, TypeError, ValueError) as error:
@@ -1373,6 +1984,12 @@ def run_reflected_domain_global_transonic_expansion_attempt(
       mixed_wave_path_verified=mixed_wave_path_verified,
       mixed_wave_interface=mixed_wave_interface,
       mixed_wave_interface_verified=mixed_wave_interface_verified,
+      terminal_probe=terminal_probe,
+      terminal_patch_physical_field=terminal_patch_physical_field,
+      terminal_patch_physical_field_attempted=(
+        terminal_patch_physical_field_attempted
+      ),
+      terminal_patch_attempt_message=terminal_patch_attempt_message,
       outer_flow_angle_bracket=angle_bracket,
       message=f'exact-source mixed-regime continuation raised: {error}',
       **common,
@@ -1389,6 +2006,12 @@ def run_reflected_domain_global_transonic_expansion_attempt(
       mixed_wave_path_verified=mixed_wave_path_verified,
       mixed_wave_interface=mixed_wave_interface,
       mixed_wave_interface_verified=mixed_wave_interface_verified,
+      terminal_probe=terminal_probe,
+      terminal_patch_physical_field=terminal_patch_physical_field,
+      terminal_patch_physical_field_attempted=(
+        terminal_patch_physical_field_attempted
+      ),
+      terminal_patch_attempt_message=terminal_patch_attempt_message,
       outer_flow_angle_bracket=angle_bracket,
       local_entropy_band_verified=True,
       mixed_regime_closure_verified=False,
@@ -1414,6 +2037,12 @@ def run_reflected_domain_global_transonic_expansion_attempt(
     mixed_wave_path_verified=mixed_wave_path_verified,
     mixed_wave_interface=mixed_wave_interface,
     mixed_wave_interface_verified=mixed_wave_interface_verified,
+    terminal_probe=terminal_probe,
+    terminal_patch_physical_field=terminal_patch_physical_field,
+    terminal_patch_physical_field_attempted=(
+      terminal_patch_physical_field_attempted
+    ),
+    terminal_patch_attempt_message=terminal_patch_attempt_message,
     outer_flow_angle_bracket=angle_bracket,
     local_entropy_band_verified=True,
     message=(
@@ -1431,12 +2060,12 @@ def run_reflected_domain_global_transonic_closure(
 ) -> MocReflectedDomainGlobalTransonicClosureResult:
   """Run the bounded joint interface/field closure gate.
 
-  The current operator intentionally stops before the coupled solve when the
-  attached-compression pressure budget is impossible.  If that gate passes,
-  the existing coupled-Euler lane is invoked with the exact solver-owned
-  placement and the result is independently audited.  The returned evidence
-  remains research-only until the missing centerline/free-boundary/global
-  feedback and refinement gates are closed.
+  The exact retained field selects the interior shock profile. Ambient
+  pressure remains a separate outer-boundary condition; a pressure difference
+  across the shock does not stop the downstream solve. The retained shock
+  profile, downstream field, and boundary result are independently audited.
+  Evidence remains research-only until global feedback and refinement gates
+  close.
   """
 
   if not isinstance(
@@ -1483,10 +2112,6 @@ def run_reflected_domain_global_transonic_closure(
       request.closure,
       sample_count=request.sample_count,
       post_shock_fraction=request.post_shock_fraction,
-      target_downstream_static_pressure_Pa=request.ambient_pressure_Pa,
-      target_pressure_tolerance_fraction=(
-        request.target_pressure_tolerance_fraction
-      ),
     )
   except (ArithmeticError, FloatingPointError, TypeError, ValueError) as error:
     return _result(
@@ -1555,6 +2180,56 @@ def run_reflected_domain_global_transonic_closure(
       ),
     )
   ####
+  expansion_attempt = None
+  if pressure_budget.target_below_compression_pressure_floor:
+    # Retain the former ambient-matching placement as a research diagnostic
+    # only. It may seed the local expansion attempt, but it does not select
+    # the interior shock used by the coupled downstream solve.
+    try:
+      ambient_target_placement = (
+        build_reflected_domain_global_solver_owned_transonic_interface_placement(
+          request.closure,
+          sample_count=request.sample_count,
+          post_shock_fraction=request.post_shock_fraction,
+          target_downstream_static_pressure_Pa=request.ambient_pressure_Pa,
+          target_pressure_tolerance_fraction=(
+            request.target_pressure_tolerance_fraction
+          ),
+        )
+      )
+      diagnostic_profile_build = (
+        None
+        if ambient_target_placement.profile_result is None
+        else ambient_target_placement.profile_result.profile_build
+      )
+      if diagnostic_profile_build is not None:
+        diagnostic_profile_audit = (
+          measure_moc_transonic_shock_interface_profile_build(
+            diagnostic_profile_build
+          )
+        )
+        if (
+          diagnostic_profile_audit.converged
+          and ambient_target_placement.profile is not None
+        ):
+          diagnostic_pressure_floor = min(
+            sample.static_pressure_Pa
+            for sample in ambient_target_placement.profile.upstream_samples
+          )
+          expansion_attempt = (
+            run_reflected_domain_global_transonic_expansion_attempt(
+              request,
+              pressure_floor_Pa=diagnostic_pressure_floor,
+              source_interface_placement=ambient_target_placement,
+              source_interface_profile_audit=diagnostic_profile_audit,
+            )
+          )
+        ####
+      ####
+    except (ArithmeticError, FloatingPointError, TypeError, ValueError):
+      expansion_attempt = None
+    ####
+  ####
   if (
     placement.status is (
       MocTransonicShockInterfaceFieldPlacementStatus
@@ -1562,12 +2237,8 @@ def run_reflected_domain_global_transonic_closure(
     )
     or pressure_budget.hard_stop_required
   ):
-    expansion_attempt = run_reflected_domain_global_transonic_expansion_attempt(
-      request,
-      pressure_floor_Pa=pressure_budget.minimum_upstream_static_pressure_Pa,
-    )
     return _result(
-      MocReflectedDomainGlobalTransonicClosureStatus.INTERFACE_TARGET_UNREACHABLE,
+      MocReflectedDomainGlobalTransonicClosureStatus.INTERFACE_PROFILE_AUDIT_FAILURE,
       request,
       placement=placement,
       pressure_budget=pressure_budget,
@@ -1576,14 +2247,9 @@ def run_reflected_domain_global_transonic_closure(
       source_lineage_verified=True,
       placement_lineage_verified=placement_lineage_verified,
       message=(
-        'solver-owned compression interface target is unreachable at the '
-        f'retained field: target={request.ambient_pressure_Pa:.6g} Pa, '
-      f'upstream pressure floor='
-        f'{pressure_budget.minimum_upstream_static_pressure_Pa:.6g} Pa, '
-        f'derived normal-shock pressure='
-        f'{pressure_budget.minimum_derived_downstream_static_pressure_Pa:.6g} '
-        'Pa; no downstream field was attempted, and an expansion/mixed-regime '
-        'joint solve is required'
+        'the field-derived shock profile failed its independent compression '
+        'or placement gate; ambient pressure remains a separate outer-boundary '
+        f'condition: {pressure_budget.message}'
       ),
     )
   ####
@@ -1593,6 +2259,7 @@ def run_reflected_domain_global_transonic_closure(
       request,
       placement=placement,
       pressure_budget=pressure_budget,
+      expansion_attempt=expansion_attempt,
       interface_profile_build_audit=profile_audit,
       source_lineage_verified=True,
       placement_lineage_verified=placement_lineage_verified,
@@ -1619,6 +2286,7 @@ def run_reflected_domain_global_transonic_closure(
       max_shape_iterations=request.max_shape_iterations,
       inlet_boundary_mode=request.inlet_boundary_mode,
       outlet_static_pressure_Pa=request.outlet_static_pressure_Pa,
+      outlet_boundary_mode=request.outlet_boundary_mode,
       transonic_shock_interface_field_placement=placement,
     )
   except (ArithmeticError, FloatingPointError, TypeError, ValueError) as error:
@@ -1627,6 +2295,7 @@ def run_reflected_domain_global_transonic_closure(
       request,
       placement=placement,
       pressure_budget=pressure_budget,
+      expansion_attempt=expansion_attempt,
       interface_profile_build_audit=profile_audit,
       source_lineage_verified=True,
       placement_lineage_verified=placement_lineage_verified,
@@ -1645,6 +2314,7 @@ def run_reflected_domain_global_transonic_closure(
       request,
       placement=placement,
       pressure_budget=pressure_budget,
+      expansion_attempt=expansion_attempt,
       interface_profile_build_audit=profile_audit,
       candidate=candidate,
       source_lineage_verified=True,
@@ -1667,6 +2337,7 @@ def run_reflected_domain_global_transonic_closure(
       request,
       placement=placement,
       pressure_budget=pressure_budget,
+      expansion_attempt=expansion_attempt,
       interface_profile_build_audit=profile_audit,
       candidate=candidate,
       source_lineage_verified=True,
@@ -1682,6 +2353,7 @@ def run_reflected_domain_global_transonic_closure(
       request,
       placement=placement,
       pressure_budget=pressure_budget,
+      expansion_attempt=expansion_attempt,
       interface_profile_build_audit=profile_audit,
       candidate=candidate,
       interface_audit=interface_audit,
@@ -1713,6 +2385,7 @@ def run_reflected_domain_global_transonic_closure(
       request,
       placement=placement,
       pressure_budget=pressure_budget,
+      expansion_attempt=expansion_attempt,
       interface_profile_build_audit=profile_audit,
       candidate=candidate,
       interface_audit=interface_audit,
@@ -1722,7 +2395,8 @@ def run_reflected_domain_global_transonic_closure(
       joint_interface_consumption_verified=True,
       message=(
         'joint downstream field did not close all independently audited '
-        f'boundaries: {interface_audit.message}'
+        'boundaries; ambient pressure is enforced on the outer boundary, '
+        f'separately from interior shock pressure: {interface_audit.message}'
       ),
     )
   ####
@@ -1732,6 +2406,7 @@ def run_reflected_domain_global_transonic_closure(
     request,
     placement=placement,
     pressure_budget=pressure_budget,
+    expansion_attempt=expansion_attempt,
     interface_profile_build_audit=profile_audit,
     candidate=candidate,
     interface_audit=interface_audit,

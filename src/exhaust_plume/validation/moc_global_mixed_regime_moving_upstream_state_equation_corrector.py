@@ -52,6 +52,7 @@ from exhaust_plume.validation.moc_global_mixed_regime_moving_state_coupled_step 
 __all__ = (
   'MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_MOVING_UPSTREAM_STATE_EQUATION_CORRECTOR_OPERATOR_ID',
   'MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_MOVING_UPSTREAM_STATE_EQUATION_RESIDUAL_NAMES',
+  'MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_MOVING_UPSTREAM_STATE_EQUATION_PHYSICAL_RESIDUAL_NAMES',
   'MocReflectedDomainGlobalMixedRegimeMovingUpstreamStateEquationCorrectorStatus',
   'MocReflectedDomainGlobalMixedRegimeMovingUpstreamStateEquationCorrectorResult',
   'run_reflected_domain_global_mixed_regime_moving_upstream_state_equation_corrector',
@@ -80,7 +81,27 @@ MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_MOVING_UPSTREAM_STATE_EQUATION_RESIDUAL
   'downstream_shape',
   'downstream_entropy',
 )
+MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_MOVING_UPSTREAM_STATE_EQUATION_PHYSICAL_RESIDUAL_NAMES = (
+  'upstream_mass',
+  'upstream_streamwise_momentum',
+  'upstream_transverse_momentum',
+  'upstream_energy',
+  'upstream_euler',
+  'upstream_target_entropy',
+  'upstream_entropy_flux',
+  'downstream_density',
+  'downstream_streamwise_momentum',
+  'downstream_transverse_momentum',
+  'downstream_energy',
+  'downstream_euler',
+  'downstream_pressure',
+  'downstream_normal_velocity',
+  'downstream_centerline_boundary_equation',
+  'downstream_shape',
+  'downstream_entropy',
+)
 _ENTROPY_FLUX_TOLERANCE = 1.0e-8
+_RESIDUAL_COMPARISON_TOLERANCE = 1.0e-12
 
 
 class MocReflectedDomainGlobalMixedRegimeMovingUpstreamStateEquationCorrectorStatus(
@@ -140,7 +161,7 @@ def _componentwise_descent(
   ):
     return False
   ####
-  tolerance = 1.0e-12
+  tolerance = _RESIDUAL_COMPARISON_TOLERANCE
   nonincreasing = all(
     next_value
     <= current_value + tolerance * max(1.0, abs(current_value))
@@ -155,13 +176,75 @@ def _componentwise_descent(
 ####
 
 
+def _worsening_indices(
+  before: tuple[float, ...],
+  after: tuple[float, ...],
+) -> tuple[int, ...]:
+  """Return channels that fail the unchanged component-wise gate."""
+
+  if len(before) != len(after):
+    return ()
+  ####
+  tolerance = _RESIDUAL_COMPARISON_TOLERANCE
+  return tuple(
+    index
+    for index, (current, next_value) in enumerate(
+      zip(before, after, strict=True)
+    )
+    if next_value > current + tolerance * max(1.0, abs(current))
+  )
+####
+
+
+def _strict_descent_indices(
+  before: tuple[float, ...],
+  after: tuple[float, ...],
+) -> tuple[int, ...]:
+  """Return channels with a strict decrease beyond the comparison floor."""
+
+  if len(before) != len(after):
+    return ()
+  ####
+  tolerance = _RESIDUAL_COMPARISON_TOLERANCE
+  return tuple(
+    index
+    for index, (current, next_value) in enumerate(
+      zip(before, after, strict=True)
+    )
+    if next_value < current - tolerance * max(1.0, abs(current))
+  )
+####
+
+
+def _maximum_worsening(
+  before: tuple[float, ...],
+  after: tuple[float, ...],
+) -> float:
+  """Return the largest positive residual increase in declared units."""
+
+  if len(before) != len(after):
+    return 0.0
+  ####
+  return max(
+    (next_value - current for current, next_value in zip(before, after, strict=True)),
+    default=0.0,
+  )
+####
+
+
 def _downstream_vector(
   downstream: MocReflectedDomainGlobalCoupledDownstreamResult | None,
+  *,
+  use_physical_centerline_boundary_equation: bool = False,
 ) -> tuple[float, ...]:
   if downstream is None:
     return ()
   ####
-  value = downstream.normalized_coupled_state_residual_vector
+  value = (
+    downstream.normalized_physical_coupled_state_residual_vector
+    if use_physical_centerline_boundary_equation
+    else downstream.normalized_coupled_state_residual_vector
+  )
   if value is None:
     return ()
   ####
@@ -326,6 +409,7 @@ class MocReflectedDomainGlobalMixedRegimeMovingUpstreamStateEquationCorrectorRes
   upstream_componentwise_residual_descent_verified: bool = False
   combined_componentwise_residual_descent_verified: bool = False
   require_componentwise_residual_descent: bool = True
+  physical_centerline_boundary_equation_requested: bool = False
   upstream_state_equation_consumed: bool = False
   global_coupling_verified: bool = False
   canonical_free_boundary_verified: bool = False
@@ -404,6 +488,7 @@ class MocReflectedDomainGlobalMixedRegimeMovingUpstreamStateEquationCorrectorRes
       'upstream_componentwise_residual_descent_verified',
       'combined_componentwise_residual_descent_verified',
       'require_componentwise_residual_descent',
+      'physical_centerline_boundary_equation_requested',
       'upstream_state_equation_consumed',
       'global_coupling_verified',
       'canonical_free_boundary_verified',
@@ -480,13 +565,60 @@ class MocReflectedDomainGlobalMixedRegimeMovingUpstreamStateEquationCorrectorRes
     return self.research_corrector_verified
   ####
 
+  @property
+  def combined_componentwise_worsening_indices(self) -> tuple[int, ...]:
+    """Return retained combined channels that fail non-worsening."""
+
+    return _worsening_indices(
+      self.initial_combined_residual_vector,
+      self.final_combined_residual_vector,
+    )
+  ####
+
+  @property
+  def combined_componentwise_strict_descent_indices(self) -> tuple[int, ...]:
+    """Return retained combined channels with strict admitted descent."""
+
+    return _strict_descent_indices(
+      self.initial_combined_residual_vector,
+      self.final_combined_residual_vector,
+    )
+  ####
+
+  @property
+  def combined_componentwise_worsening_channel_names(self) -> tuple[str, ...]:
+    """Return names for every combined channel that worsened."""
+
+    channel_names = (
+      MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_MOVING_UPSTREAM_STATE_EQUATION_PHYSICAL_RESIDUAL_NAMES
+      if self.physical_centerline_boundary_equation_requested
+      else MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_MOVING_UPSTREAM_STATE_EQUATION_RESIDUAL_NAMES
+    )
+    return tuple(
+      channel_names[index]
+      for index in self.combined_componentwise_worsening_indices
+    )
+  ####
+
+  @property
+  def combined_componentwise_maximum_worsening(self) -> float:
+    """Return the largest retained combined residual increase."""
+
+    return _maximum_worsening(
+      self.initial_combined_residual_vector,
+      self.final_combined_residual_vector,
+    )
+  ####
+
   def as_report(self) -> dict[str, Any]:
     return {
       'operator_id': (
         MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_MOVING_UPSTREAM_STATE_EQUATION_CORRECTOR_OPERATOR_ID
       ),
       'residual_channel_names': (
-        MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_MOVING_UPSTREAM_STATE_EQUATION_RESIDUAL_NAMES
+        MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_MOVING_UPSTREAM_STATE_EQUATION_PHYSICAL_RESIDUAL_NAMES
+        if self.physical_centerline_boundary_equation_requested
+        else MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_MOVING_UPSTREAM_STATE_EQUATION_RESIDUAL_NAMES
       ),
       'status': self.status.value,
       'converged': self.converged,
@@ -498,6 +630,18 @@ class MocReflectedDomainGlobalMixedRegimeMovingUpstreamStateEquationCorrectorRes
       'final_downstream_residual_vector': self.final_downstream_residual_vector,
       'initial_combined_residual_vector': self.initial_combined_residual_vector,
       'final_combined_residual_vector': self.final_combined_residual_vector,
+      'combined_componentwise_worsening_indices': (
+        self.combined_componentwise_worsening_indices
+      ),
+      'combined_componentwise_worsening_channel_names': (
+        self.combined_componentwise_worsening_channel_names
+      ),
+      'combined_componentwise_strict_descent_indices': (
+        self.combined_componentwise_strict_descent_indices
+      ),
+      'combined_componentwise_maximum_worsening': (
+        self.combined_componentwise_maximum_worsening
+      ),
       'source_lineage_verified': self.source_lineage_verified,
       'initial_equation_consumption_verified': (
         self.initial_equation_consumption_verified
@@ -517,6 +661,9 @@ class MocReflectedDomainGlobalMixedRegimeMovingUpstreamStateEquationCorrectorRes
       ),
       'require_componentwise_residual_descent': (
         self.require_componentwise_residual_descent
+      ),
+      'physical_centerline_boundary_equation_requested': (
+        self.physical_centerline_boundary_equation_requested
       ),
       'upstream_state_equation_consumed': self.upstream_state_equation_consumed,
       'global_coupling_verified': False,
@@ -581,6 +728,7 @@ def _failure(
   source_closure: MocReflectedDomainGlobalPhysicalClosureResult | None = None,
   source_downstream: MocReflectedDomainGlobalCoupledDownstreamResult | None = None,
   require_componentwise_residual_descent: bool = True,
+  physical_centerline_boundary_equation_requested: bool = False,
   **kwargs: Any,
 ) -> MocReflectedDomainGlobalMixedRegimeMovingUpstreamStateEquationCorrectorResult:
   return MocReflectedDomainGlobalMixedRegimeMovingUpstreamStateEquationCorrectorResult(
@@ -588,6 +736,9 @@ def _failure(
     source_closure=source_closure,
     source_downstream=source_downstream,
     require_componentwise_residual_descent=require_componentwise_residual_descent,
+    physical_centerline_boundary_equation_requested=(
+      physical_centerline_boundary_equation_requested
+    ),
     message=message,
     **kwargs,
   )
@@ -611,8 +762,16 @@ def run_reflected_domain_global_mixed_regime_moving_upstream_state_equation_corr
     'research-global-mixed-regime-moving-upstream-state-equation-corrector-v1'
   ),
   require_componentwise_residual_descent: bool = True,
+  use_physical_centerline_boundary_equation: bool = False,
+  refresh_state_profile_after_geometry: bool = True,
 ) -> MocReflectedDomainGlobalMixedRegimeMovingUpstreamStateEquationCorrectorResult:
-  """Run one exact upstream-equation-aware moving/global research correction."""
+  """Run one exact upstream-equation-aware moving/global research correction.
+
+  The physical centerline option is opt-in and research-only.  When enabled,
+  the combined residual comparison consumes the independently audited
+  material-wall face equation; the legacy cell-centered centerline diagnostic
+  remains the default compatibility path.
+  """
 
   status_type = (
     MocReflectedDomainGlobalMixedRegimeMovingUpstreamStateEquationCorrectorStatus
@@ -633,6 +792,24 @@ def run_reflected_domain_global_mixed_regime_moving_upstream_state_equation_corr
       'require_componentwise_residual_descent must be a bool',
       source_closure=closure,
       source_downstream=downstream,
+    )
+  ####
+  if not isinstance(use_physical_centerline_boundary_equation, bool):
+    return _failure(
+      status_type.INVALID_INPUT,
+      'use_physical_centerline_boundary_equation must be a bool',
+      source_closure=closure,
+      source_downstream=downstream,
+      require_componentwise_residual_descent=require_componentwise_residual_descent,
+    )
+  ####
+  if not isinstance(refresh_state_profile_after_geometry, bool):
+    return _failure(
+      status_type.INVALID_INPUT,
+      'refresh_state_profile_after_geometry must be a bool',
+      source_closure=closure,
+      source_downstream=downstream,
+      require_componentwise_residual_descent=require_componentwise_residual_descent,
     )
   ####
   try:
@@ -758,7 +935,12 @@ def run_reflected_domain_global_mixed_regime_moving_upstream_state_equation_corr
   )
   initial_replay = bool(initial_audit.converged)
   initial_upstream = _upstream_vector(initial_equation)
-  initial_downstream = _downstream_vector(downstream)
+  initial_downstream = _downstream_vector(
+    downstream,
+    use_physical_centerline_boundary_equation=(
+      use_physical_centerline_boundary_equation
+    ),
+  )
   initial_combined = _combined_vector(initial_upstream, initial_downstream)
   if not (initial_consumption and initial_replay and initial_combined):
     return _failure(
@@ -787,11 +969,16 @@ def run_reflected_domain_global_mixed_regime_moving_upstream_state_equation_corr
       correction_fraction=resolved_correction_fraction,
       consumer_id=f'{resolved_consumer_id}:moving',
       require_componentwise_residual_descent=False,
+      upstream_state_equation=initial_equation,
       state_resolve_options=resolved_state_options,
       state_boundary_condition_options=resolved_boundary_options,
       moving_interface_options=resolved_moving_options,
       downstream_options=resolved_downstream_options,
       geometry_response_options=resolved_geometry_options,
+      use_physical_centerline_boundary_equation=(
+        use_physical_centerline_boundary_equation
+      ),
+      refresh_state_profile_after_geometry=refresh_state_profile_after_geometry,
     )
   except (ArithmeticError, FloatingPointError, TypeError, ValueError) as error:
     return _failure(
@@ -822,6 +1009,8 @@ def run_reflected_domain_global_mixed_regime_moving_upstream_state_equation_corr
     and moving_global_step.moving_global_physical_field_consumed
     and moving_global_step.moving_geometry_reconciliation_verified
     and moving_global_step.final_trace_audit_verified
+    and moving_global_step.upstream_state_equation_target_frame_verified
+    and moving_global_step.upstream_state_equation_downstream_consumed
     and final_closure is not None
     and final_downstream is not None
     and final_consumer is not None
@@ -933,7 +1122,12 @@ def run_reflected_domain_global_mixed_regime_moving_upstream_state_equation_corr
   )
   final_replay = bool(final_audit.converged)
   final_upstream = _upstream_vector(final_equation)
-  final_downstream_vector = _downstream_vector(final_downstream)
+  final_downstream_vector = _downstream_vector(
+    final_downstream,
+    use_physical_centerline_boundary_equation=(
+      use_physical_centerline_boundary_equation
+    ),
+  )
   final_combined = _combined_vector(final_upstream, final_downstream_vector)
   if not (final_consumption and final_replay and final_combined):
     return _failure(
@@ -999,6 +1193,9 @@ def run_reflected_domain_global_mixed_regime_moving_upstream_state_equation_corr
     combined_componentwise_residual_descent_verified=combined_descent,
     upstream_state_equation_consumed=bool(initial_consumption and final_consumption),
     require_componentwise_residual_descent=require_componentwise_residual_descent,
+    physical_centerline_boundary_equation_requested=(
+      use_physical_centerline_boundary_equation
+    ),
   )
   if require_componentwise_residual_descent and not combined_descent:
     return _failure(

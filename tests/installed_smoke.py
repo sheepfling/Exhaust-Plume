@@ -160,7 +160,15 @@ def main() -> None:
     ),
   ),))
   assert mission.sample_at(0.0).source_pose.frame_id == 'world'
+  source = FpaSourceReference(
+    capability_id='plume.optical.spectral-ray-transfer@1',
+    schema_version='1.0.0', provider_id='synthetic-smoke',
+    session_id='smoke-session', snapshot_id='smoke-snapshot',
+    content_sha256='c' * 64, frame_id='sensor', source_status='OK',
+    source_applicability={'supported': True},
+  )
   image = FpaPixelImage(
+    source_binding=source.ray_source_binding,
     width_px=1,
     height_px=1,
     wavelengths_m=(1.0e-6, 2.0e-6),
@@ -303,15 +311,7 @@ def main() -> None:
   assert validity_cli is not None, 'The installed validity console script was not found.'
   with tempfile.TemporaryDirectory() as working_directory:
     working_path = Path(working_directory)
-    fpa_input = FpaVisualizationInput(
-      image=image,
-      source=FpaSourceReference(
-        capability_id='plume.optical.spectral-ray-transfer@1',
-        schema_version='1.0.0', provider_id='synthetic-smoke',
-        session_id='smoke-session', snapshot_id='smoke-snapshot',
-        content_sha256='c' * 64, frame_id='sensor', source_status='OK',
-      ),
-    )
+    fpa_input = FpaVisualizationInput(image=image, source=source)
     interactive = write_interactive_fpa_gallery(fpa_input, working_path / 'fpa.html')
     assert 'plume.visualization.fpa-interactive@2' in interactive.read_text(encoding='utf-8')
     fpa_spec = FpaVisualizationSpec.for_input(fpa_input)

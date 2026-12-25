@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import csv
+import json
+
 import pytest
 
 from exhaust_plume.api.v1 import (
@@ -15,11 +18,13 @@ from exhaust_plume.products import (
     SignatureTimelineQuery,
     SignatureTimelineSample,
     SignatureTimelineSelectionError,
+    SIGNATURE_TIMELINE_INTERACTIVE_SCHEMA,
     build_signature_angular_heatmap,
     build_signature_direction_series,
     direction_to_azimuth_elevation,
     evaluate_signature_table_asset,
     render_signature_timeline_gallery,
+    write_interactive_signature_timeline_gallery,
 )
 from exhaust_plume.providers.signature_table import (
     SignatureTableConfiguration,
@@ -206,7 +211,7 @@ def test_timeline_rejects_result_paired_with_same_shape_different_spectral_axes(
         update={"wavelengths_m": (1.1e-6, 2.0e-6)}
     )
 
-    with pytest.raises(ValueError, match="request digest must match the exact request"):
+    with pytest.raises(ValueError, match="request digest must exactly match the supplied request"):
         SignatureTimelineSample(mismatched_request, timeline.samples[0].result)
     ####
 ####
@@ -292,6 +297,21 @@ def test_timeline_rejects_changed_direction_or_wavelength_axes() -> None:
 
     with pytest.raises(ValueError, match="one wavelength axis"):
         SignatureTimeline((timeline.samples[0], changed_sample))
+    ####
+####
+
+
+def test_timeline_sample_rejects_result_bound_to_a_different_request() -> None:
+    timeline = _timeline()
+    changed_request = _request().model_copy(
+        update={"wavelengths_m": (1.0e-6, 1.5e-6)}
+    )
+
+    with pytest.raises(ValueError, match="request digest"):
+        SignatureTimelineSample(
+            request=changed_request,
+            result=timeline.samples[1].result,
+        )
     ####
 ####
 
@@ -401,4 +421,199 @@ def test_direction_projection_rejects_numeric_overflow() -> None:
     with pytest.raises(TypeError, match='must be numeric'):
         direction_to_azimuth_elevation((10 ** 1000, 0.0, 0.0))
     ####
+####
+
+
+def test_signature_timeline_gallery_distinguishes_invalid_and_unsampled_bins(
+    tmp_path,
+) -> None:
+    timeline = _timeline()
+    payload = timeline.samples[1].result.model_dump(mode="python")
+    payload["spectral_radiant_intensity"] = (
+        (0.0, 0.0),
+        (6.0, 8.0),
+        (0.0, 0.0),
+        (6.0, 8.0),
+        (10.0, 12.0),
+    )
+    payload["validity_mask"] = (
+        (False, False),
+        (True, True),
+        (False, False),
+        (True, True),
+        (True, True),
+    )
+    payload["direction_status"] = (
+        SampleStatus(code=SampleStatusCode.OUTSIDE_APPLICABILITY),
+        SampleStatus(code=SampleStatusCode.OK),
+        SampleStatus(code=SampleStatusCode.OUTSIDE_APPLICABILITY),
+        SampleStatus(code=SampleStatusCode.OK),
+        SampleStatus(code=SampleStatusCode.OK),
+    )
+    payload["absolute_standard_uncertainty"] = (
+        (0.0, 0.0),
+        (1.0, 2.0),
+        (0.0, 0.0),
+        (1.0, 2.0),
+        (1.0, 2.0),
+    )
+    result = SpectralSignatureResult.model_validate(payload)
+    timeline = SignatureTimeline((
+        timeline.samples[0],
+        SignatureTimelineSample(timeline.samples[1].request, result),
+    ))
+
+    manifest = render_signature_timeline_gallery(
+        timeline,
+        tmp_path,
+        wavelength_index=1,
+        binning=SignatureAngularBinning(azimuth_bin_count=8, elevation_bin_count=1),
+    )
+
+    assert "invalid_angular_samples_are_hatched_and_unsampled_bins_remain_blank" in (
+        manifest.guardrails
+    )
+    assert (tmp_path / "signature_timeline_heatmaps.png").is_file()
+    heatmap_cells_bytes = (
+        tmp_path / "signature_timeline_heatmap_cells.csv"
+    ).read_bytes()
+    assert b"\r\n" not in heatmap_cells_bytes
+    assert heatmap_cells_bytes.endswith(b"\n")
+    with (tmp_path / "signature_timeline_heatmap_cells.csv").open(
+        newline="",
+        encoding="utf-8",
+    ) as handle:
+        cells = tuple(csv.DictReader(handle))
+    ####
+    with (tmp_path / "signature_timeline_direction_series.csv").open(
+        newline="",
+        encoding="utf-8",
+    ) as handle:
+        traces = tuple(csv.DictReader(handle))
+    ####
+    selected = {
+        int(cell["azimuth_bin_index"]): cell
+        for cell in cells
+        if cell["time_s"] == "2.0" and cell["elevation_bin_index"] == "0"
+    }
+
+    assert selected[0]["sampled_direction_indices_json"] == "[0]"
+    assert selected[0]["valid_direction_indices_json"] == "[]"
+    assert selected[0]["invalid_direction_indices_json"] == "[0]"
+    assert selected[1]["sampled_direction_indices_json"] == "[]"
+    assert selected[1]["mean_valid_spectral_radiant_intensity_W_sr_m"] == ""
+    assert selected[4]["sampled_direction_indices_json"] == "[2,4]"
+    assert selected[4]["valid_direction_indices_json"] == "[4]"
+    assert selected[4]["invalid_direction_indices_json"] == "[2]"
+    assert selected[4]["valid_direction_standard_uncertainty_W_sr_m_json"] == "[2.0]"
+    assert any(
+        trace["time_s"] == "2.0"
+        and trace["direction_index"] == "4"
+        and trace["absolute_standard_uncertainty_w_sr_m"] == "2.0"
+        and trace["valid"] == "True"
+        for trace in traces
+    )
+    assert any(
+        trace["time_s"] == "2.0"
+        and trace["direction_index"] == "0"
+        and trace["spectral_radiant_intensity_w_sr_m"] == ""
+        and trace["valid"] == "False"
+        for trace in traces
+    )
+####
+
+
+def test_interactive_signature_timeline_gallery_preserves_masks_uncertainty_and_lineage(
+    tmp_path,
+) -> None:
+    timeline = _timeline()
+    result_payload = timeline.samples[1].result.model_dump(mode="python")
+    result_payload["spectral_radiant_intensity"] = (
+        (2.0, 4.0),
+        (6.0, 8.0),
+        (0.0, 0.0),
+        (6.0, 8.0),
+        (6.0, 8.0),
+    )
+    result_payload["validity_mask"] = (
+        (True, True),
+        (True, True),
+        (False, False),
+        (True, True),
+        (True, True),
+    )
+    result_payload["direction_status"] = (
+        SampleStatus(code=SampleStatusCode.OK),
+        SampleStatus(code=SampleStatusCode.OK),
+        SampleStatus(code=SampleStatusCode.OUTSIDE_APPLICABILITY),
+        SampleStatus(code=SampleStatusCode.OK),
+        SampleStatus(code=SampleStatusCode.OK),
+    )
+    result_payload["absolute_standard_uncertainty"] = (
+        (0.1, 0.2),
+        (0.1, 0.2),
+        (0.0, 0.0),
+        (0.1, 0.2),
+        (0.1, 0.2),
+    )
+    result = SpectralSignatureResult.model_validate(result_payload)
+    timeline = SignatureTimeline(
+        (
+            timeline.samples[0],
+            SignatureTimelineSample(timeline.samples[1].request, result),
+        )
+    )
+
+    output = write_interactive_signature_timeline_gallery(
+        timeline,
+        tmp_path / "signature_timeline.html",
+        binning=SignatureAngularBinning(azimuth_bin_count=4, elevation_bin_count=2),
+    )
+    html = output.read_text(encoding="utf-8")
+    embedded = html.split('<script id="timeline-data" type="application/json">', 1)[1]
+    payload = json.loads(embedded.split("</script>", 1)[0])
+    manifest = json.loads(
+        (tmp_path / "signature_timeline_interactive_manifest.json").read_text(
+            encoding="utf-8"
+        )
+    )
+
+    assert output.is_file()
+    assert payload["schema"] == SIGNATURE_TIMELINE_INTERACTIVE_SCHEMA
+    assert payload["quantity"] == "spectral_radiant_intensity"
+    assert payload["units"] == "W sr^-1 m^-1"
+    assert payload["angular_coordinate_convention"] == {
+        "azimuth": "atan2(y, x), in [-180, 180) degrees",
+        "elevation": "atan2(z, hypot(x, y)), in [-90, 90] degrees",
+        "positive_azimuth": "+X toward +Y",
+        "positive_elevation": "XY plane toward +Z",
+        "pole_azimuth_display_deg": 0,
+    }
+    assert payload["samples"][1]["validity_mask"][2] == [False, False]
+    assert payload["samples"][1]["values_W_sr_m"][2] == [0.0, 0.0]
+    assert payload["samples"][1]["absolute_standard_uncertainty_W_sr_m"][0] == [0.1, 0.2]
+    assert payload["samples"][1]["absolute_standard_uncertainty_W_sr_m"][2] == [0.0, 0.0]
+    assert manifest["source_samples"][1]["result_id"] == result.metadata.result_id
+    assert manifest["source_samples"][1]["snapshot_id"] == result.metadata.snapshot.snapshot_id
+    assert manifest["angular_coordinate_convention"] == payload[
+        "angular_coordinate_convention"
+    ]
+    assert manifest["source_samples"][1]["provider_id"] == result.metadata.provenance.provider_id
+    assert manifest["source_samples"][1]["validity_mask"][2] == [False, False]
+    assert manifest["source_samples"][1]["absolute_standard_uncertainty_W_sr_m"][0] == [
+        0.1,
+        0.2,
+    ]
+    assert "temporal_interpolation:false" in html
+    assert "direction_trace_interpolation:false" in html
+    assert "angular_validity_mask" in html
+    assert "standard_uncertainty_W_sr_m_by_sample" in html
+    assert "exact position samples; X-Z projection, points only" in html
+    assert "bars = declared standard uncertainty where available" in html
+    assert "without solid-angle weighting" in html
+    assert "blank cells have no sampled direction" in html
+    assert "azimuth [deg; +X→+Y]" in html
+    assert "elevation [deg; XY→+Z]" in html
+    assert "Atmosphere, ray transfer, optics, and detector response are not applied" in html
+    assert "this_gallery_is_not_external_validation_evidence" in payload["guardrails"]
 ####

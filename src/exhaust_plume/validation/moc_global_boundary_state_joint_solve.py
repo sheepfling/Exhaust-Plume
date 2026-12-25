@@ -67,6 +67,12 @@ __all__ = (
 MOC_REFLECTED_DOMAIN_GLOBAL_BOUNDARY_STATE_JOINT_SOLVE_OPERATOR_ID = (
   'op.moc.reflected-domain.global-boundary-state-joint-solve-v1'
 )
+# Keep the default exact replay bounded.  The full response is always tried;
+# the single conservative backtrack is enough for the current near-front
+# research lane, while callers that need a finer study can pass an explicit
+# descending scale tuple.
+_DEFAULT_GEOMETRY_RESPONSE_SCALES = (1.0, 0.1)
+_DEFAULT_GEOMETRY_RESPONSE_ITERATIONS = 3
 
 
 class MocReflectedDomainGlobalBoundaryStateJointSolveStatus(str, Enum):
@@ -114,6 +120,7 @@ def _signed_channels_finite(response: MocEulerTwoSidedInterfaceResponse | None) 
   channels = (
     response.signed_mass_flux_residuals_kg_m2_s,
     response.signed_normal_momentum_residuals_Pa,
+    response.signed_tangential_momentum_residuals_Pa,
     response.signed_energy_flux_residuals_W_m2,
   )
   assert all(channel is not None for channel in channels)
@@ -127,8 +134,8 @@ def _signed_channels_finite(response: MocEulerTwoSidedInterfaceResponse | None) 
 def _dimensioned_channel_maxima(
   response: MocEulerTwoSidedInterfaceResponse | None,
   request: MocReflectedDomainGlobalTwoSidedMovingInterfaceRequest | None,
-) -> tuple[float, float, float] | None:
-  """Return normalized maxima for the three signed conservative channels."""
+) -> tuple[float, ...] | None:
+  """Return normalized maxima for all signed conservative channels."""
 
   if response is None or request is None or not response.signed_residuals_available:
     return None
@@ -136,18 +143,25 @@ def _dimensioned_channel_maxima(
   channels = (
     response.signed_mass_flux_residuals_kg_m2_s,
     response.signed_normal_momentum_residuals_Pa,
+    response.signed_tangential_momentum_residuals_Pa,
     response.signed_energy_flux_residuals_W_m2,
   )
   tolerances = (
     request.mass_flux_tolerance_kg_m2_s,
     request.normal_momentum_tolerance_Pa,
+    request.tangential_momentum_tolerance_Pa,
     request.energy_flux_tolerance_W_m2,
   )
   if any(channel is None for channel in channels):
     return None
   ####
   assert all(channel is not None for channel in channels)
-  if not (len(channels[0]) == len(channels[1]) == len(channels[2])):
+  if not (
+    len(channels[0])
+    == len(channels[1])
+    == len(channels[2])
+    == len(channels[3])
+  ):
     return None
   ####
   if any(not isfinite(float(value)) or value <= 0.0 for value in tolerances):
@@ -165,8 +179,8 @@ def _dimensioned_channel_maxima(
 
 
 def _dimensioned_channel_descent(
-  before: tuple[float, float, float] | None,
-  after: tuple[float, float, float] | None,
+  before: tuple[float, ...] | None,
+  after: tuple[float, ...] | None,
 ) -> bool:
   """Require no normalized channel worsening and one strict decrease."""
 
@@ -232,6 +246,80 @@ def _strict_descent(
 ####
 
 
+def _geometry_response_scales(
+  values: tuple[float, ...],
+) -> tuple[float, ...]:
+  """Validate the bounded full-step-to-damped-step geometry line search."""
+
+  try:
+    scales = tuple(float(value) for value in values)
+  except (TypeError, ValueError) as error:
+    raise ValueError(
+      'geometry_response_scales must contain numeric values'
+    ) from error
+  ####
+  if not scales:
+    raise ValueError('geometry_response_scales must not be empty')
+  ####
+  if any(not isfinite(value) or value <= 0.0 or value > 1.0 for value in scales):
+    raise ValueError(
+      'geometry_response_scales must contain finite values in the interval (0, 1]'
+    )
+  ####
+  if any(second >= first for first, second in zip(scales, scales[1:])):
+    raise ValueError(
+      'geometry_response_scales must be strictly descending so the full '
+      'solver-owned response is tried before damping'
+    )
+  ####
+  return scales
+####
+
+
+def _geometry_response_iterations(value: object) -> int:
+  """Validate the bounded number of fresh geometry/state replays."""
+
+  if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+    raise ValueError(
+      'geometry_response_iterations must be a positive integer'
+    )
+  ####
+  return value
+####
+
+
+def _scaled_geometry_response(
+  response: MocEulerShockBoundaryCurveResult,
+  reference_points: tuple[tuple[float, float], ...],
+  scale: float,
+) -> MocEulerShockBoundaryCurveResult:
+  """Return one exact geometry response, damped in its retained point frame."""
+
+  response_points = tuple(response.shock_points_m)
+  if len(response_points) != len(reference_points) or len(response_points) < 3:
+    raise ValueError(
+      'geometry response and reference shock boundary must retain the same '
+      'three-point minimum geometry sample count'
+    )
+  ####
+  if scale == 1.0:
+    return response
+  ####
+  points = tuple(
+    (
+      reference[0] + scale * (response_point[0] - reference[0]),
+      reference[1] + scale * (response_point[1] - reference[1]),
+    )
+    for reference, response_point in zip(
+      reference_points,
+      response_points,
+      strict=True,
+    )
+  )
+  return replace(response, shock_points_m=points)
+####
+
+
 @dataclass(frozen=True, slots=True)
 class MocReflectedDomainGlobalBoundaryStateJointSolveResult:
   """Evidence from one handoff-consuming global/state replay."""
@@ -247,6 +335,10 @@ class MocReflectedDomainGlobalBoundaryStateJointSolveResult:
   conservative_residual_audit: MocEulerTwoSidedConservativeResidualAudit | None = None
   shock_geometry_response: MocEulerShockBoundaryCurveResult | None = None
   geometry_response_closure: MocReflectedDomainGlobalPhysicalClosureResult | None = None
+  geometry_response_scale: float | None = None
+  geometry_response_scales_attempted: tuple[float, ...] = ()
+  geometry_response_trial_norms: tuple[float, ...] = ()
+  geometry_response_iterations_attempted: int = 0
   baseline_residual_norm: float | None = None
   refreshed_residual_norm: float | None = None
   baseline_dimensioned_channel_maxima: tuple[float, ...] = ()
@@ -342,15 +434,77 @@ class MocReflectedDomainGlobalBoundaryStateJointSolveResult:
       raise TypeError('geometry_response_closure must be typed or None')
     ####
     for name in (
+      'geometry_response_scales_attempted',
+      'geometry_response_trial_norms',
+    ):
+      values = tuple(float(value) for value in getattr(self, name))
+      if name == 'geometry_response_scales_attempted':
+        invalid = any(
+          not isfinite(value) or value <= 0.0 or value > 1.0
+          for value in values
+        )
+      else:
+        invalid = any(not isfinite(value) or value < 0.0 for value in values)
+      ####
+      if invalid:
+        raise ValueError(
+          f'{name} must contain finite values in its declared bounded domain'
+        )
+      ####
+      object.__setattr__(self, name, values)
+    ####
+    if self.geometry_response_scale is not None:
+      scale = float(self.geometry_response_scale)
+      if not isfinite(scale) or scale <= 0.0 or scale > 1.0:
+        raise ValueError(
+          'geometry_response_scale must be finite and in the interval (0, 1]'
+        )
+      ####
+      object.__setattr__(self, 'geometry_response_scale', scale)
+    ####
+    if len(self.geometry_response_scales_attempted) != len(
+      self.geometry_response_trial_norms
+    ):
+      raise ValueError(
+        'geometry response scales and trial norms must have equal lengths'
+      )
+    ####
+    if (
+      isinstance(self.geometry_response_iterations_attempted, bool)
+      or not isinstance(self.geometry_response_iterations_attempted, int)
+      or self.geometry_response_iterations_attempted < 0
+    ):
+      raise ValueError(
+        'geometry_response_iterations_attempted must be a nonnegative integer'
+      )
+    ####
+    if self.geometry_response_iterations_attempted and (
+      self.geometry_response_iterations_attempted
+      < len(self.geometry_response_trial_norms)
+    ):
+      raise ValueError(
+        'geometry_response_iterations_attempted cannot be smaller than the '
+        'retained trial count'
+      )
+    ####
+    if self.geometry_response_scale is not None and (
+      self.geometry_response_scale
+      not in self.geometry_response_scales_attempted
+    ):
+      raise ValueError(
+        'selected geometry response scale must be retained in attempted scales'
+      )
+    ####
+    for name in (
       'baseline_dimensioned_channel_maxima',
       'refreshed_dimensioned_channel_maxima',
     ):
       values = tuple(float(value) for value in getattr(self, name))
       if values and (
-        len(values) != 3
+        len(values) != 4
         or any(not isfinite(value) or value < 0.0 for value in values)
       ):
-        raise ValueError(f'{name} must contain three finite nonnegative values')
+        raise ValueError(f'{name} must contain four finite nonnegative values')
       ####
       object.__setattr__(self, name, values)
     ####
@@ -408,11 +562,11 @@ class MocReflectedDomainGlobalBoundaryStateJointSolveResult:
       raise ValueError('converged joint update must pass consumption and descent gates')
     ####
     if self.dimensioned_channels_verified and not (
-      len(self.baseline_dimensioned_channel_maxima) == 3
-      and len(self.refreshed_dimensioned_channel_maxima) == 3
+      len(self.baseline_dimensioned_channel_maxima) == 4
+      and len(self.refreshed_dimensioned_channel_maxima) == 4
     ):
       raise ValueError(
-        'dimensioned_channels_verified requires three baseline and refreshed '
+        'dimensioned_channels_verified requires four baseline and refreshed '
         'channel maxima'
       )
     ####
@@ -505,6 +659,12 @@ class MocReflectedDomainGlobalBoundaryStateJointSolveResult:
         None
         if self.shock_geometry_response is None
         else self.shock_geometry_response.as_report()
+      ),
+      'geometry_response_scale': self.geometry_response_scale,
+      'geometry_response_scales_attempted': self.geometry_response_scales_attempted,
+      'geometry_response_trial_norms': self.geometry_response_trial_norms,
+      'geometry_response_iterations_attempted': (
+        self.geometry_response_iterations_attempted
       ),
       'geometry_response_closure_fingerprint': (
         None
@@ -603,6 +763,8 @@ def run_reflected_domain_global_boundary_state_joint_solve(
   *,
   boundary_condition_options: Mapping[str, Any] | None = None,
   consumer_id: str = 'moc-global-boundary-state-joint-consumer-v1',
+  geometry_response_scales: tuple[float, ...] = _DEFAULT_GEOMETRY_RESPONSE_SCALES,
+  geometry_response_iterations: int = _DEFAULT_GEOMETRY_RESPONSE_ITERATIONS,
 ) -> MocReflectedDomainGlobalBoundaryStateJointSolveResult:
   """Consume one exact handoff through a fresh global/stateful solve.
 
@@ -620,9 +782,15 @@ def run_reflected_domain_global_boundary_state_joint_solve(
       MocReflectedDomainGlobalBoundaryStateJointSolveStatus.INVALID_INPUT,
       None,
       'handoff must be a typed global boundary-state feedback handoff',
-    )
+  )
   ####
   try:
+    resolved_geometry_response_scales = _geometry_response_scales(
+      geometry_response_scales
+    )
+    resolved_geometry_response_iterations = _geometry_response_iterations(
+      geometry_response_iterations
+    )
     options = _options(boundary_condition_options)
     resolved_consumer_id = str(consumer_id)
     if not resolved_consumer_id:
@@ -721,18 +889,19 @@ def run_reflected_domain_global_boundary_state_joint_solve(
       target_geometry_consumption_verified=target_geometry_consumed,
     )
   ####
-  try:
-    geometry_response_closure = (
-      consume_reflected_domain_global_shock_geometry_response(
-        candidate,
-        geometry_response,
-      )
-    )
-  except (ArithmeticError, FloatingPointError, TypeError, ValueError) as error:
+  baseline_norm = float(handoff.final_residual_norm)
+  reference_points = tuple(
+    candidate.global_euler.shock_boundary.shock_points_m
+    if candidate.global_euler is not None
+    and candidate.global_euler.shock_boundary is not None
+    else ()
+  )
+  if len(reference_points) < 3:
     return _result(
       MocReflectedDomainGlobalBoundaryStateJointSolveStatus.GLOBAL_CONSUMER_FAILURE,
       handoff,
-      f'global shock geometry response consumer raised: {error}',
+      'fresh global target consumption retained no complete reference shock '
+      'geometry for the solver-owned response line search',
       source_closure=source,
       frontier_request=request,
       consumed_target=target,
@@ -745,6 +914,228 @@ def run_reflected_domain_global_boundary_state_joint_solve(
       target_geometry_consumption_verified=target_geometry_consumed,
     )
   ####
+  selected_geometry_response: MocEulerShockBoundaryCurveResult | None = None
+  selected_geometry_response_scale: float | None = None
+  geometry_response_closure: MocReflectedDomainGlobalPhysicalClosureResult | None = None
+  state_request: MocReflectedDomainGlobalTwoSidedMovingInterfaceRequest | None = None
+  state_result: MocReflectedDomainGlobalTwoSidedMovingInterfaceResult | None = None
+  best_norm: float | None = None
+  attempted_scales: list[float] = []
+  trial_norms: list[float] = []
+  attempted_iterations = 0
+  state_solver_invoked = False
+  last_trial_message = ''
+  admitted = False
+  for scale in resolved_geometry_response_scales:
+    continuation_closure = candidate
+    continuation_response: MocEulerShockBoundaryCurveResult | None = geometry_response
+    for response_iteration in range(resolved_geometry_response_iterations):
+      if continuation_response is None:
+        break
+      ####
+      try:
+        trial_geometry_response = (
+          _scaled_geometry_response(
+            continuation_response,
+            reference_points,
+            scale,
+          )
+          if response_iteration == 0
+          else continuation_response
+        )
+        trial_geometry_closure = (
+          consume_reflected_domain_global_shock_geometry_response(
+            continuation_closure,
+            trial_geometry_response,
+          )
+        )
+        corrected_global_euler = trial_geometry_closure.global_euler
+        trial_geometry_consumed = bool(
+          trial_geometry_closure.converged
+          and trial_geometry_closure.physical_closure_verified
+          and trial_geometry_closure is not continuation_closure
+          and corrected_global_euler is not None
+          and corrected_global_euler.shock_boundary is not None
+          and corrected_global_euler.shock_boundary is not trial_geometry_response
+          and tuple(corrected_global_euler.remeshed_shock_points_m)
+          == tuple(trial_geometry_response.shock_points_m)
+        )
+        trial_geometry_lineage = bool(
+          trial_geometry_consumed
+          and trial_geometry_closure.source_band is continuation_closure.source_band
+          and trial_geometry_closure.global_remesh
+          is continuation_closure.global_remesh
+          and trial_geometry_closure.source_pressure_target_source
+          == continuation_closure.source_pressure_target_source
+        )
+        if not trial_geometry_consumed or not trial_geometry_lineage:
+          last_trial_message = (
+            f'geometry response scale {scale:.12g}, iteration '
+            f'{response_iteration + 1} did not retain exact '
+            'source-band/global-remesh lineage'
+          )
+          break
+        ####
+        trial_state_request = replace(
+          handoff.two_sided_result.request,
+          closure=trial_geometry_closure,
+          source=(
+            f'{resolved_consumer_id}-state-replay-'
+            f'{response_iteration + 1}-v1'
+          ),
+        )
+        state_solver_invoked = True
+        trial_state_result = solve_reflected_domain_global_two_sided_moving_interface(
+          trial_state_request
+        )
+        trial_residual = trial_state_result.conservative_residual_result
+        trial_audit = trial_state_result.conservative_residual_audit
+        trial_response = _response(trial_state_result)
+        trial_norm = (
+          None
+          if trial_residual is None
+          else trial_residual.final_residual_norm
+        )
+        if trial_norm is None or trial_response is None:
+          last_trial_message = (
+            f'geometry response scale {scale:.12g}, iteration '
+            f'{response_iteration + 1} retained no complete conservative '
+            'residual norm'
+          )
+          break
+        ####
+        numeric_trial_norm = float(trial_norm)
+        attempted_iterations += 1
+        attempted_scales.append(scale)
+        trial_norms.append(numeric_trial_norm)
+        trial_baseline_channels = _dimensioned_channel_maxima(
+          initial_response,
+          trial_state_request,
+        )
+        trial_refreshed_channels = _dimensioned_channel_maxima(
+          trial_response,
+          trial_state_request,
+        )
+        trial_dimensioned_verified = bool(
+          trial_baseline_channels is not None
+          and trial_refreshed_channels is not None
+        )
+        trial_dimensioned_descent = _dimensioned_channel_descent(
+          trial_baseline_channels,
+          trial_refreshed_channels,
+        )
+        trial_state_lineage = bool(
+          trial_state_result.request is trial_state_request
+          and trial_state_result.source_closure_fingerprint
+          == _fingerprint(trial_geometry_closure)
+        )
+        trial_signed = _signed_channels_finite(trial_response)
+        trial_independent_audit = bool(
+          isinstance(trial_audit, MocEulerTwoSidedConservativeResidualAudit)
+          and trial_audit.local_consistency_verified
+        )
+        trial_moving = bool(
+          trial_residual is not None
+          and trial_residual.converged
+          and trial_state_result.status
+          is MocReflectedDomainGlobalTwoSidedMovingInterfaceStatus
+          .CONVERGED_RESEARCH_INTERFACE
+          and trial_state_request.require_interface_motion
+          and not trial_state_request.allow_stationary_equilibrium
+          and not trial_response.stationary_equilibrium_candidate
+          and trial_response.maximum_normal_displacement_m
+          > trial_state_request.position_tolerance_m
+        )
+        trial_descent = _strict_descent(
+          baseline_norm,
+          numeric_trial_norm,
+          trial_state_request.minimum_residual_descent_fraction,
+        )
+        trial_ready = bool(
+          trial_geometry_consumed
+          and trial_geometry_lineage
+          and trial_dimensioned_verified
+          and trial_dimensioned_descent
+          and trial_state_lineage
+          and trial_signed
+          and trial_independent_audit
+          and trial_moving
+        )
+        if best_norm is None or numeric_trial_norm < best_norm:
+          best_norm = numeric_trial_norm
+          selected_geometry_response = trial_geometry_response
+          selected_geometry_response_scale = scale
+          geometry_response_closure = trial_geometry_closure
+          state_request = trial_state_request
+          state_result = trial_state_result
+        ####
+        if trial_ready and trial_descent:
+          selected_geometry_response = trial_geometry_response
+          selected_geometry_response_scale = scale
+          geometry_response_closure = trial_geometry_closure
+          state_request = trial_state_request
+          state_result = trial_state_result
+          admitted = True
+          break
+        ####
+        last_trial_message = (
+          f'geometry response scale {scale:.12g}, iteration '
+          f'{response_iteration + 1} retained a valid but non-admitted '
+          f'residual ({numeric_trial_norm:.12g} from {baseline_norm:.12g})'
+        )
+        next_response = trial_response.next_shock_boundary
+        if next_response is None:
+          break
+        ####
+        continuation_closure = trial_geometry_closure
+        continuation_response = next_response
+      except (ArithmeticError, FloatingPointError, TypeError, ValueError) as error:
+        last_trial_message = (
+          f'geometry response scale {scale:.12g}, iteration '
+          f'{response_iteration + 1} failed during exact geometry/state '
+          f'replay: {error}'
+        )
+        break
+      ####
+    ####
+    if admitted:
+      break
+    ####
+  ####
+  if (
+    selected_geometry_response is None
+    or geometry_response_closure is None
+    or state_request is None
+    or state_result is None
+  ):
+    status = (
+      MocReflectedDomainGlobalBoundaryStateJointSolveStatus.STATE_REPLAY_FAILURE
+      if state_solver_invoked
+      else MocReflectedDomainGlobalBoundaryStateJointSolveStatus.GLOBAL_CONSUMER_FAILURE
+    )
+    return _result(
+      status,
+      handoff,
+      'no bounded solver-owned geometry response scale produced a complete '
+      f'joint replay: {last_trial_message}',
+      source_closure=source,
+      frontier_request=request,
+      consumed_target=target,
+      boundary_condition=boundary_condition,
+      shock_geometry_response=geometry_response,
+      geometry_response_scales_attempted=tuple(attempted_scales),
+      geometry_response_trial_norms=tuple(trial_norms),
+      geometry_response_iterations_attempted=attempted_iterations,
+      handoff_lineage_verified=True,
+      global_consumer_invoked=True,
+      fresh_global_solve_verified=False,
+      target_consumption_verified=target_consumed,
+      target_geometry_consumption_verified=target_geometry_consumed,
+      state_solver_invoked=state_solver_invoked,
+      baseline_residual_norm=baseline_norm,
+    )
+  ####
+  shock_geometry_response = selected_geometry_response
   corrected_global_euler = geometry_response_closure.global_euler
   shock_geometry_response_consumed = bool(
     geometry_response_closure.converged
@@ -752,9 +1143,9 @@ def run_reflected_domain_global_boundary_state_joint_solve(
     and geometry_response_closure is not candidate
     and corrected_global_euler is not None
     and corrected_global_euler.shock_boundary is not None
-    and corrected_global_euler.shock_boundary is not geometry_response
+    and corrected_global_euler.shock_boundary is not shock_geometry_response
     and tuple(corrected_global_euler.remeshed_shock_points_m)
-    == tuple(geometry_response.shock_points_m)
+    == tuple(shock_geometry_response.shock_points_m)
   )
   shock_geometry_response_lineage_verified = bool(
     shock_geometry_response_consumed
@@ -763,74 +1154,17 @@ def run_reflected_domain_global_boundary_state_joint_solve(
     and geometry_response_closure.source_pressure_target_source
     == candidate.source_pressure_target_source
   )
-  if not shock_geometry_response_consumed or not shock_geometry_response_lineage_verified:
-    return _result(
-      MocReflectedDomainGlobalBoundaryStateJointSolveStatus.GLOBAL_CONSUMER_FAILURE,
-      handoff,
-      'solver-owned shock geometry response was not independently consumed '
-      'with the exact source-band/global-remesh lineage: '
-      f'{geometry_response_closure.message}',
-      source_closure=source,
-      frontier_request=request,
-      consumed_target=target,
-      boundary_condition=boundary_condition,
-      shock_geometry_response=geometry_response,
-      geometry_response_closure=geometry_response_closure,
-      handoff_lineage_verified=True,
-      global_consumer_invoked=True,
-      fresh_global_solve_verified=False,
-      target_consumption_verified=target_consumed,
-      target_geometry_consumption_verified=target_geometry_consumed,
-      shock_geometry_response_consumed=shock_geometry_response_consumed,
-      shock_geometry_response_lineage_verified=shock_geometry_response_lineage_verified,
-    )
-  ####
   fresh_global_with_geometry = bool(
     fresh_global
     and shock_geometry_response_consumed
     and shock_geometry_response_lineage_verified
   )
-  baseline_norm = float(handoff.final_residual_norm)
-  state_request = replace(
-    handoff.two_sided_result.request,
-    closure=geometry_response_closure,
-    source=f'{resolved_consumer_id}-state-replay-v1',
-  )
-  try:
-    state_result = solve_reflected_domain_global_two_sided_moving_interface(
-      state_request
-    )
-  except (ArithmeticError, FloatingPointError, TypeError, ValueError) as error:
-    return _result(
-      MocReflectedDomainGlobalBoundaryStateJointSolveStatus.STATE_REPLAY_FAILURE,
-      handoff,
-      f'fresh conservative state replay raised: {error}',
-      source_closure=source,
-      frontier_request=request,
-      consumed_target=target,
-      boundary_condition=boundary_condition,
-      state_request=state_request,
-      shock_geometry_response=geometry_response,
-      geometry_response_closure=geometry_response_closure,
-      handoff_lineage_verified=True,
-      global_consumer_invoked=True,
-      fresh_global_solve_verified=fresh_global_with_geometry,
-      target_consumption_verified=target_consumed,
-      target_geometry_consumption_verified=target_geometry_consumed,
-      shock_geometry_response_consumed=shock_geometry_response_consumed,
-      shock_geometry_response_lineage_verified=shock_geometry_response_lineage_verified,
-      baseline_dimensioned_channel_maxima=(
-        _dimensioned_channel_maxima(initial_response, state_request) or ()
-      ),
-      state_solver_invoked=True,
-      baseline_residual_norm=baseline_norm,
-    )
-  ####
   residual = state_result.conservative_residual_result
   audit = state_result.conservative_residual_audit
   response = _response(state_result)
-  baseline_dimensioned_channel_maxima = (
-    _dimensioned_channel_maxima(initial_response, state_request)
+  baseline_dimensioned_channel_maxima = _dimensioned_channel_maxima(
+    initial_response,
+    state_request,
   )
   refreshed_dimensioned_channel_maxima = _dimensioned_channel_maxima(
     response,
@@ -879,8 +1213,11 @@ def run_reflected_domain_global_boundary_state_joint_solve(
       state_request=state_request,
       state_result=state_result,
       conservative_residual_audit=audit,
-      shock_geometry_response=geometry_response,
+      shock_geometry_response=shock_geometry_response,
       geometry_response_closure=geometry_response_closure,
+      geometry_response_scales_attempted=tuple(attempted_scales),
+      geometry_response_trial_norms=tuple(trial_norms),
+      geometry_response_iterations_attempted=attempted_iterations,
       handoff_lineage_verified=True,
       global_consumer_invoked=True,
       fresh_global_solve_verified=fresh_global_with_geometry,
@@ -917,8 +1254,12 @@ def run_reflected_domain_global_boundary_state_joint_solve(
     state_request=state_request,
     state_result=state_result,
     conservative_residual_audit=audit,
-    shock_geometry_response=geometry_response,
+    shock_geometry_response=shock_geometry_response,
     geometry_response_closure=geometry_response_closure,
+    geometry_response_scale=selected_geometry_response_scale,
+    geometry_response_scales_attempted=tuple(attempted_scales),
+    geometry_response_trial_norms=tuple(trial_norms),
+    geometry_response_iterations_attempted=attempted_iterations,
     handoff_lineage_verified=True,
     global_consumer_invoked=True,
     fresh_global_solve_verified=fresh_global_with_geometry,

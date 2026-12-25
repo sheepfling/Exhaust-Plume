@@ -287,9 +287,55 @@ def validate_characteristic_trace(
     trace[0].state.k_plus if family is CharacteristicFamily.PLUS
     else trace[0].state.k_minus
   )
-  invariant_residuals: list[float] = []
-  geometry_residuals: list[float] = []
-  forward_margins: list[float] = []
+  # Report residual extrema for the complete supplied trace, even when the
+  # status below stops at the first failed segment.
+  invariant_residuals_all = tuple(
+    (
+      second.state.k_plus if family is CharacteristicFamily.PLUS
+      else second.state.k_minus
+    ) - reference_invariant
+    for second in trace[1:]
+  )
+  geometry_residuals_all: list[float] = []
+  forward_margins_all: list[float] = []
+  for first, second in zip(trace[:-1], trace[1:], strict=True):
+    displacement = (
+      second.state.x_m - first.state.x_m,
+      second.state.y_m - first.state.y_m,
+    )
+    first_direction = first.state.direction(family)
+    second_direction = second.state.direction(family)
+    averaged_direction = (
+      0.5 * (first_direction[0] + second_direction[0]),
+      0.5 * (first_direction[1] + second_direction[1]),
+    )
+    direction_norm = sqrt(
+      averaged_direction[0] ** 2 + averaged_direction[1] ** 2
+    )
+    if direction_norm <= forward_tolerance:
+      continue
+    ####
+    unit_direction = (
+      averaged_direction[0] / direction_norm,
+      averaged_direction[1] / direction_norm,
+    )
+    forward_margins_all.append(
+      displacement[0] * unit_direction[0]
+      + displacement[1] * unit_direction[1]
+    )
+    geometry_residuals_all.append(
+      abs(
+        displacement[0] * unit_direction[1]
+        - displacement[1] * unit_direction[0]
+      )
+    )
+  ####
+  maximum_absolute_invariant_residual = max(
+    (abs(value) for value in invariant_residuals_all),
+    default=None,
+  )
+  maximum_geometry_residual = max(geometry_residuals_all, default=None)
+  minimum_forward_margin = min(forward_margins_all, default=None)
   for index, (first, second) in enumerate(zip(trace[:-1], trace[1:], strict=True)):
     first_state = first.state
     second_state = second.state
@@ -298,9 +344,9 @@ def validate_characteristic_trace(
         status=MocCharacteristicTraceStatus.INVALID_INPUT,
         family=family,
         samples=trace,
-        maximum_absolute_invariant_residual=max(map(abs, invariant_residuals), default=None),
-        maximum_geometry_residual_m=max(geometry_residuals, default=None),
-        minimum_forward_margin_m=min(forward_margins, default=None),
+        maximum_absolute_invariant_residual=maximum_absolute_invariant_residual,
+        maximum_geometry_residual_m=maximum_geometry_residual,
+        minimum_forward_margin_m=minimum_forward_margin,
         message=f'trace sample {index + 1} uses a different gamma',
       )
     ####
@@ -308,15 +354,14 @@ def validate_characteristic_trace(
       second_state.k_plus if family is CharacteristicFamily.PLUS
       else second_state.k_minus
     ) - reference_invariant
-    invariant_residuals.append(invariant)
     if abs(invariant) > invariant_tolerance:
       return MocCharacteristicTraceResult(
         status=MocCharacteristicTraceStatus.INVARIANT_FAILURE,
         family=family,
         samples=trace,
-        maximum_absolute_invariant_residual=max(map(abs, invariant_residuals)),
-        maximum_geometry_residual_m=max(geometry_residuals, default=None),
-        minimum_forward_margin_m=min(forward_margins, default=None),
+        maximum_absolute_invariant_residual=maximum_absolute_invariant_residual,
+        maximum_geometry_residual_m=maximum_geometry_residual,
+        minimum_forward_margin_m=minimum_forward_margin,
         message=(
           f'trace sample {index + 1} does not preserve the '
           f'{family.value} invariant'
@@ -332,9 +377,9 @@ def validate_characteristic_trace(
         status=MocCharacteristicTraceStatus.GEOMETRY_FAILURE,
         family=family,
         samples=trace,
-        maximum_absolute_invariant_residual=max(map(abs, invariant_residuals)),
-        maximum_geometry_residual_m=max(geometry_residuals, default=None),
-        minimum_forward_margin_m=min(forward_margins, default=None),
+        maximum_absolute_invariant_residual=maximum_absolute_invariant_residual,
+        maximum_geometry_residual_m=maximum_geometry_residual,
+        minimum_forward_margin_m=minimum_forward_margin,
         message=(
           f'trace sample {index + 1} is not strictly downstream in x'
         ),
@@ -354,9 +399,9 @@ def validate_characteristic_trace(
         status=MocCharacteristicTraceStatus.GEOMETRY_FAILURE,
         family=family,
         samples=trace,
-        maximum_absolute_invariant_residual=max(map(abs, invariant_residuals)),
-        maximum_geometry_residual_m=max(geometry_residuals, default=None),
-        minimum_forward_margin_m=min(forward_margins, default=None),
+        maximum_absolute_invariant_residual=maximum_absolute_invariant_residual,
+        maximum_geometry_residual_m=maximum_geometry_residual,
+        minimum_forward_margin_m=minimum_forward_margin,
         message=f'trace segment {index} has an undefined averaged direction',
       )
     ####
@@ -372,17 +417,32 @@ def validate_characteristic_trace(
       displacement[0] * unit_direction[1]
       - displacement[1] * unit_direction[0]
     )
-    geometry_residuals.append(geometry_residual)
-    forward_margins.append(forward_margin)
-    if forward_margin <= forward_tolerance or geometry_residual > position_tolerance_m:
+    if forward_margin <= forward_tolerance:
       return MocCharacteristicTraceResult(
         status=MocCharacteristicTraceStatus.GEOMETRY_FAILURE,
         family=family,
         samples=trace,
-        maximum_absolute_invariant_residual=max(map(abs, invariant_residuals)),
-        maximum_geometry_residual_m=max(geometry_residuals),
-        minimum_forward_margin_m=min(forward_margins),
-        message=f'trace segment {index} is not a forward {family.value} characteristic',
+        maximum_absolute_invariant_residual=maximum_absolute_invariant_residual,
+        maximum_geometry_residual_m=maximum_geometry_residual,
+        minimum_forward_margin_m=minimum_forward_margin,
+        message=(
+          f'trace segment {index} has forward margin {forward_margin} m, '
+          f'not greater than tolerance {forward_tolerance} m'
+        ),
+      )
+    ####
+    if geometry_residual > position_tolerance_m:
+      return MocCharacteristicTraceResult(
+        status=MocCharacteristicTraceStatus.GEOMETRY_FAILURE,
+        family=family,
+        samples=trace,
+        maximum_absolute_invariant_residual=maximum_absolute_invariant_residual,
+        maximum_geometry_residual_m=maximum_geometry_residual,
+        minimum_forward_margin_m=minimum_forward_margin,
+        message=(
+          f'trace segment {index} geometry residual {geometry_residual} m '
+          f'exceeded tolerance {position_tolerance_m} m'
+        ),
       )
     ####
   ####
@@ -390,9 +450,9 @@ def validate_characteristic_trace(
     status=MocCharacteristicTraceStatus.CONVERGED,
     family=family,
     samples=trace,
-    maximum_absolute_invariant_residual=max(map(abs, invariant_residuals), default=None),
-    maximum_geometry_residual_m=max(geometry_residuals, default=None),
-    minimum_forward_margin_m=min(forward_margins, default=None),
+    maximum_absolute_invariant_residual=maximum_absolute_invariant_residual,
+    maximum_geometry_residual_m=maximum_geometry_residual,
+    minimum_forward_margin_m=minimum_forward_margin,
   )
 ####
 

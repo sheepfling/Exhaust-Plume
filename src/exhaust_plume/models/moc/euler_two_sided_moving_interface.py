@@ -166,11 +166,12 @@ def compute_moc_euler_two_sided_interface_normal_displacements(
 class MocEulerTwoSidedInterfaceResponse:
   """One solver-owned residual/update packet for the moving shock curve.
 
-  The three flux channels are magnitudes of the mismatch between the current
-  downstream field and the proposed interface state.  Their units are kept
-  explicit so a caller cannot collapse unrelated residuals into one arbitrary
-  dimensionless score.  Solver-owned responses may additionally retain the
-  complete signed conservative residual vector for a future coupled solve.
+  The four conservative flux channels are magnitudes of the mismatch between
+  the current downstream field and the proposed interface state.  Their units
+  are kept explicit so a caller cannot collapse unrelated residuals into one
+  arbitrary dimensionless score.  Solver-owned responses may additionally
+  retain the complete signed conservative residual vector for a future coupled
+  solve.
   """
 
   prior_shock_boundary: MocEulerShockBoundaryCurveResult
@@ -180,6 +181,7 @@ class MocEulerTwoSidedInterfaceResponse:
   mass_flux_residuals_kg_m2_s: tuple[float, ...]
   normal_momentum_residuals_Pa: tuple[float, ...]
   energy_flux_residuals_W_m2: tuple[float, ...]
+  tangential_momentum_residuals_Pa: tuple[float, ...] | None = None
   response_source: str = (
     'solver-owned-two-sided-euler-moving-interface-response-v1'
   )
@@ -189,6 +191,7 @@ class MocEulerTwoSidedInterfaceResponse:
   signed_mass_flux_residuals_kg_m2_s: tuple[float, ...] | None = None
   signed_normal_momentum_residuals_Pa: tuple[float, ...] | None = None
   signed_energy_flux_residuals_W_m2: tuple[float, ...] | None = None
+  signed_tangential_momentum_residuals_Pa: tuple[float, ...] | None = None
   # Entropy is retained as a signed log transition ratio rather than folded
   # into the dimensional Rankine--Hugoniot equality residuals.  The physical
   # gate is an inequality: the downstream entropy proxy may increase, but may
@@ -276,10 +279,29 @@ class MocEulerTwoSidedInterfaceResponse:
       ####
       object.__setattr__(self, name, residuals)
     ####
+    tangential_residuals = self.tangential_momentum_residuals_Pa
+    if tangential_residuals is not None:
+      tangential_residuals = _finite_residuals(
+        tangential_residuals,
+        'tangential_momentum_residuals_Pa',
+      )
+      if len(tangential_residuals) != sample_count:
+        raise ValueError(
+          'tangential_momentum_residuals_Pa must align with the next shock '
+          'boundary'
+        )
+      ####
+      object.__setattr__(
+        self,
+        'tangential_momentum_residuals_Pa',
+        tangential_residuals,
+      )
+    ####
     signed_fields = (
       'signed_mass_flux_residuals_kg_m2_s',
       'signed_normal_momentum_residuals_Pa',
       'signed_energy_flux_residuals_W_m2',
+      'signed_tangential_momentum_residuals_Pa',
     )
     signed_presence = tuple(
       getattr(self, name) is not None for name in signed_fields
@@ -302,10 +324,19 @@ class MocEulerTwoSidedInterfaceResponse:
         'signed_energy_flux_residuals_W_m2',
         'energy_flux_residuals_W_m2',
       ),
+      (
+        'signed_tangential_momentum_residuals_Pa',
+        'tangential_momentum_residuals_Pa',
+      ),
     ):
       signed_values = getattr(self, signed_name)
       if signed_values is None:
         continue
+      ####
+      if getattr(self, magnitude_name) is None:
+        raise ValueError(
+          f'{magnitude_name} is required when {signed_name} is supplied'
+        )
       ####
       signed_residuals = tuple(float(value) for value in signed_values)
       if len(signed_residuals) != sample_count or any(
@@ -400,13 +431,19 @@ class MocEulerTwoSidedInterfaceResponse:
   ####
 
   @property
+  def maximum_tangential_momentum_residual_Pa(self) -> float:
+    return max(self.tangential_momentum_residuals_Pa or (), default=0.0)
+  ####
+
+  @property
   def signed_residuals_available(self) -> bool:
-    """Whether the complete signed conservative residual vector is retained."""
+    """Whether all four signed conservative flux channels are retained."""
 
     return bool(
       self.signed_mass_flux_residuals_kg_m2_s is not None
       and self.signed_normal_momentum_residuals_Pa is not None
       and self.signed_energy_flux_residuals_W_m2 is not None
+      and self.signed_tangential_momentum_residuals_Pa is not None
     )
   ####
 
@@ -420,6 +457,7 @@ class MocEulerTwoSidedInterfaceResponse:
       'mass_flux_residuals_kg_m2_s': self.mass_flux_residuals_kg_m2_s,
       'normal_momentum_residuals_Pa': self.normal_momentum_residuals_Pa,
       'energy_flux_residuals_W_m2': self.energy_flux_residuals_W_m2,
+      'tangential_momentum_residuals_Pa': self.tangential_momentum_residuals_Pa,
       'signed_mass_flux_residuals_kg_m2_s': (
         self.signed_mass_flux_residuals_kg_m2_s
       ),
@@ -428,6 +466,9 @@ class MocEulerTwoSidedInterfaceResponse:
       ),
       'signed_energy_flux_residuals_W_m2': (
         self.signed_energy_flux_residuals_W_m2
+      ),
+      'signed_tangential_momentum_residuals_Pa': (
+        self.signed_tangential_momentum_residuals_Pa
       ),
       'entropy_transition_log_ratios': self.entropy_transition_log_ratios,
       'entropy_transition_verified': self.entropy_transition_verified,
@@ -440,6 +481,9 @@ class MocEulerTwoSidedInterfaceResponse:
       ),
       'maximum_energy_flux_residual_W_m2': (
         self.maximum_energy_flux_residual_W_m2
+      ),
+      'maximum_tangential_momentum_residual_Pa': (
+        self.maximum_tangential_momentum_residual_Pa
       ),
       'response_source': self.response_source,
       'law_id': self.law_id,
@@ -464,6 +508,7 @@ class MocEulerTwoSidedMovingInterfaceRequest:
   position_tolerance_m: float = 1.0e-8
   mass_flux_tolerance_kg_m2_s: float = 1.0e-3
   normal_momentum_tolerance_Pa: float = 1.0e-2
+  tangential_momentum_tolerance_Pa: float = 1.0e-2
   energy_flux_tolerance_W_m2: float = 1.0e-1
   require_interface_motion: bool = True
   allow_stationary_equilibrium: bool = False
@@ -494,6 +539,7 @@ class MocEulerTwoSidedMovingInterfaceRequest:
       'position_tolerance_m',
       'mass_flux_tolerance_kg_m2_s',
       'normal_momentum_tolerance_Pa',
+      'tangential_momentum_tolerance_Pa',
       'energy_flux_tolerance_W_m2',
     ):
       object.__setattr__(
@@ -526,6 +572,9 @@ class MocEulerTwoSidedMovingInterfaceRequest:
       'position_tolerance_m': self.position_tolerance_m,
       'mass_flux_tolerance_kg_m2_s': self.mass_flux_tolerance_kg_m2_s,
       'normal_momentum_tolerance_Pa': self.normal_momentum_tolerance_Pa,
+      'tangential_momentum_tolerance_Pa': (
+        self.tangential_momentum_tolerance_Pa
+      ),
       'energy_flux_tolerance_W_m2': self.energy_flux_tolerance_W_m2,
       'require_interface_motion': self.require_interface_motion,
       'allow_stationary_equilibrium': self.allow_stationary_equilibrium,
@@ -948,10 +997,14 @@ def _response_residuals_verified(
   request: MocEulerTwoSidedMovingInterfaceRequest,
 ) -> bool:
   return bool(
-    response.maximum_mass_flux_residual_kg_m2_s
+    response.tangential_momentum_residuals_Pa is not None
+    and response.signed_tangential_momentum_residuals_Pa is not None
+    and response.maximum_mass_flux_residual_kg_m2_s
     <= request.mass_flux_tolerance_kg_m2_s
     and response.maximum_normal_momentum_residual_Pa
     <= request.normal_momentum_tolerance_Pa
+    and response.maximum_tangential_momentum_residual_Pa
+    <= request.tangential_momentum_tolerance_Pa
     and response.maximum_energy_flux_residual_W_m2
     <= request.energy_flux_tolerance_W_m2
   )
@@ -1166,7 +1219,8 @@ def solve_euler_two_sided_moving_interface(
         field_re_solve_verified=False,
         message=(
           'strict moving-interface mode rejected a response without verified '
-          'mass, normal-momentum, and energy conservative-flux closure; no '
+          'mass, normal/tangential-momentum, and energy conservative-flux '
+          'closure; no '
           'geometry update was consumed'
         ),
       )

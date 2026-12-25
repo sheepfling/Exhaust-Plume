@@ -1072,7 +1072,9 @@ def _solve_ambient_pressure_profile_point(
         pressure_residual=None,
         message=(
           'pressure target does not cover the solver-produced boundary '
-          'station; no extrapolation was attempted'
+          f'station x={result.point_m[0]:.12g} m; declared target domain is '
+          f'[{target.x_stations_m[0]:.12g}, '
+          f'{target.x_stations_m[-1]:.12g}] m; no extrapolation was attempted'
         ),
       )
     ####

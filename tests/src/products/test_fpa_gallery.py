@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+from exhaust_plume.contracts.common_v1 import ApplicabilityReport
+from exhaust_plume.contracts.common_v1 import ApplicabilityStatus
+from exhaust_plume.validation import FpaPointSpreadFunction
 import csv
 import hashlib
 import json
@@ -25,6 +28,7 @@ from exhaust_plume.api.v1 import canonical_digest
 from exhaust_plume.providers import CurvedGrayRayTransferProvider
 from exhaust_plume.validation import (
   AtmosphericPathLayer,
+  FPA_PINHOLE_RECTILINEAR_PROJECTION_MODEL_ID,
   DetectorResponse,
   FpaCameraOptics,
   FpaCameraPose,
@@ -41,13 +45,19 @@ from exhaust_plume.validation import (
 )
 
 
-def _inputs() -> FpaVisualizationInput:
+def _inputs(
+    *,
+    snapshot_id: str = 'snapshot-gallery-test',
+    point_spread_function: FpaPointSpreadFunction | None = None,
+) -> FpaVisualizationInput:
   camera = FpaCameraOptics(
     camera_id='camera-gallery-test',
     focal_length_m=0.05,
     pixel_pitch_m=(5.0e-6, 5.0e-6),
     principal_point_px=(0.5, 0.5),
     aperture_area_m2=1.0e-4,
+    angular_projection_model_id=FPA_PINHOLE_RECTILINEAR_PROJECTION_MODEL_ID,
+    point_spread_function=point_spread_function,
   )
   geometry = FpaPixelGeometry(
     width_px=2,
@@ -75,6 +85,18 @@ def _inputs() -> FpaVisualizationInput:
     expected_electrons=((1000.0, 1_000_000.0),),
     noise_variance_e2=((1000.0, 1_000_000.0),),
   )
+  source = FpaSourceReference(
+    capability_id='plume.optical.spectral-ray-transfer@1',
+    schema_version='1.0.0',
+    provider_id='provider-gallery-test',
+    session_id='session-gallery-test',
+    snapshot_id=snapshot_id,
+    content_sha256='c' * 64,
+    frame_id='sensor',
+    source_status='OK',
+    source_applicability={'supported': True},
+  )
+  image = replace(image, source_binding=source.ray_source_binding)
   policy = FpaDigitizationPolicy(
     electrons_per_count=1.0e10,
     bit_depth=12,
@@ -84,16 +106,7 @@ def _inputs() -> FpaVisualizationInput:
   sampled_digitized = digitize_fpa_noise_realization(noise, policy=policy)
   return FpaVisualizationInput(
     image=image,
-    source=FpaSourceReference(
-      capability_id='plume.optical.spectral-ray-transfer@1',
-      schema_version='1.0.0',
-      provider_id='provider-gallery-test',
-      session_id='session-gallery-test',
-      snapshot_id='snapshot-gallery-test',
-      content_sha256='c' * 64,
-      frame_id='sensor',
-      source_status='OK',
-    ),
+    source=source,
     detector_response=detector,
     digitized=digitize_expected_electrons(image, policy=policy),
     noise_realization=noise,
@@ -189,7 +202,7 @@ def test_fpa_gallery_verification_rejects_changed_files_and_lineage(tmp_path: Pa
   artifact = loaded.artifacts[0]
   (tmp_path / artifact.path).write_bytes(b'changed')
   assert verify_fpa_gallery_artifacts(loaded) == (f'artifact digest mismatch: {artifact.path}',)
-  changed = replace(inputs, source=inputs.source.model_copy(update={'snapshot_id': 'other'}))
+  changed = _inputs(snapshot_id='other')
   assert verify_fpa_gallery_source(loaded, changed)
   unsafe = replace(loaded, artifacts=(replace(artifact, path='../outside'),))
   assert any('unsafe artifact path' in error for error in verify_fpa_gallery_artifacts(unsafe))
@@ -437,6 +450,94 @@ def test_direct_fpa_ray_adapter_composes_result_background_and_explicit_path() -
       result,
       geometry=wrong_geometry,
       detector=detector,
+      exposure_s=1.0,
+    )
+  ####
+####
+
+
+def test_static_fpa_gallery_exposes_exact_psf_and_operator_lineage(tmp_path: Path) -> None:
+  os.environ['MPLCONFIGDIR'] = str(tmp_path / 'mplconfig')
+  import matplotlib
+  matplotlib.use('Agg')
+  psf = FpaPointSpreadFunction(
+    model_id='gallery-delta-psf-v1',
+    kernel_weights=((1.0,),),
+  )
+
+  manifest = render_fpa_gallery(
+    _inputs(point_spread_function=psf),
+    tmp_path / 'fpa-psf-gallery',
+  )
+  payload = json.loads(manifest.manifest_path.read_text(encoding='utf-8'))
+
+  camera_psf = payload['source']['camera_optics']['point_spread_function']
+  assert camera_psf['model_id'] == psf.model_id
+  assert camera_psf['digest_sha256'] == psf.digest_sha256
+  assert camera_psf['kernel_weights'] == [[1.0]]
+  assert camera_psf['spectral_scope'] == 'achromatic'
+  assert camera_psf['edge_policy'] == 'mask-incomplete-support'
+  assert payload['source']['image']['point_spread_operator_id'] == 'op.sensor.fpa-point-spread'
+  assert payload['source']['operator_ids'][:2] == [
+    'op.sensor.fpa-point-spread',
+    'op.sensor.fpa-pixel-detector',
+  ]
+####
+
+
+
+def test_direct_fpa_ray_adapter_rejects_outside_applicability_result() -> None:
+  from tests.src.providers.test_curved_gray_ray_transfer import _definition
+
+  session = CurvedGrayRayTransferProvider().create_session(definition=_definition())
+  snapshot = session.create_snapshot(
+    time_s=4.0,
+    source_pose=Pose(frame_id='world', translation_m=(0.0, 0.0, 0.0), rotation_xyzw=(0.0, 0.0, 0.0, 1.0)),
+    dynamic_state={'throttle_fraction': 0.5},
+    ambient_state={'altitude_m': 1000.0},
+  )
+  try:
+    request = SpectralRayTransferRequest(
+      ray_frame_id='sensor',
+      ray_origins_m=((-1.0, 0.0, 0.0),),
+      ray_directions=((1.0, 0.0, 0.0),),
+      ray_t_min_m=(0.0,),
+      ray_t_max_m=(5.0,),
+      wavelengths_m=(1.0e-6, 2.0e-6),
+    )
+    result = snapshot.evaluate(SPECTRAL_RAY_TRANSFER_V1, request)
+  finally:
+    session.close()
+  ####
+
+  outside_metadata = result.metadata.model_copy(
+    update={
+      'applicability': ApplicabilityReport(
+        status=ApplicabilityStatus.OUTSIDE,
+        reasons=('outside fixture applicability',),
+      )
+    }
+  )
+  outside_result = result.model_copy(update={'metadata': outside_metadata})
+  base = _inputs()
+
+  with pytest.raises(ValueError, match='outside-applicability'):
+    integrate_spectral_ray_result_to_fpa(
+      request,
+      outside_result,
+      geometry=FpaPixelGeometry(
+        width_px=1,
+        height_px=1,
+        ray_pixel_indices_row_col=((0, 0),),
+        ray_collection_weights_m2_sr=(1.0e-6,),
+        camera_optics=base.camera_optics,
+        ray_request_digest_sha256=canonical_digest(request),
+      ),
+      detector=DetectorResponse(
+        wavelengths_m=(1.0e-6, 2.0e-6),
+        quantum_efficiency=(0.5, 0.5),
+        optical_throughput=(1.0, 1.0),
+      ),
       exposure_s=1.0,
     )
   ####

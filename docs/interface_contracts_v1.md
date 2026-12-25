@@ -15,8 +15,24 @@ as supporting and used at the downstream FPA boundary.
 | --- | --- | --- |
 | `plume.visual.sectioned-tube@1` | visual sectioned-tube geometry | oriented sections, radii, optional feature channels, and visual bounds |
 | `plume.signature.spectral-radiant-intensity@1` | unresolved spectral intensity | `J_lambda` in `W sr^-1 m^-1` over directions and wavelengths |
-| `plume.optical.spectral-ray-transfer@1` | resolved spectral ray transfer | source radiance and background transmittance over rays and wavelengths |
-| `plume.image.spectral-radiance@1` | downstream image capability | spectral image quantities with explicit camera and detector composition metadata |
+| `plume.optical.spectral-ray-transfer@1` | resolved spectral ray transfer | source radiance, optional absolute standard uncertainty, and background transmittance over rays and wavelengths |
+
+The supporting `plume.image.spectral-radiance@1` contract maps exact ray
+results to a pixel grid while retaining radiance units and ray lineage. It is
+a pre-detector derived result, separate from the downstream FPA detector-frame
+contract. Its standard view and provider-bound measurement validation remain
+pending.
+
+The supporting `plume.engineering.flux-section@1` contract queries ordered
+centerline arc-length stations from an explicit source reference and output
+frame. Results echo and digest-bind the request, snapshot time, frame, and
+centerline reference. Each sample reports its centerline position and tangent,
+whether the value came from a native station or permitted provider
+interpolation, and the conservative flux-section payload. Partial failures
+must be requested explicitly and contain no plausible placeholder flux. The
+request/result schemas are registered; a provider evaluator and
+provider-observation validation are still pending, so this capability is not
+release-supported.
 
 Each capability has its own result contract. Support for one capability
 does not imply support for the others. FPA acceptance requires an eligible
@@ -54,6 +70,10 @@ claims, applicability, provenance, and warnings.
   length, and feature channels have one value per section.
 - A valid ray miss is distinct from a failed ray: a miss has zero source
   radiance, unit transmittance, and a true validity row.
+- Ray results may carry an absolute standard uncertainty for each
+  ray/wavelength source-radiance sample. A null sample means the provider did
+  not supply an estimate; failed samples must remain null. Uncertainty is not
+  inferred from optical depth or background transmittance.
 - Partial batches are opt-in. Failed samples use neutral placeholders plus an
   explicit non-OK status and all-false validity row.
 - Visual geometry claims never imply radiometric correctness or conservative

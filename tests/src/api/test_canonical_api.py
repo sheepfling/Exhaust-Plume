@@ -55,6 +55,19 @@ def test_v1_facade_is_aliases_not_a_second_wire_model_tree() -> None:
   assert v1.SpectralRayTransferResult is contracts.VersionedSpectralRayTransferResult
   assert v1.ProviderDescriptor is contracts.ProviderDescriptor
   assert v1.ResultMetadata is contracts.ResultMetadata
+  assert v1.SpatialSupportResult is contracts.SpatialSupportResult
+  assert v1.ProjectedAreaResult is contracts.ProjectedAreaResult
+  assert v1.SpatialSupportRequest is contracts.SpatialSupportRequest
+  assert v1.ProjectedAreaRequest is contracts.ProjectedAreaRequest
+  assert v1.AxisymmetricZoneFieldRequest is contracts.AxisymmetricZoneFieldRequest
+  assert v1.AxisymmetricZoneFieldResult is contracts.AxisymmetricZoneFieldResult
+  assert v1.AxisymmetricZoneData is contracts.AxisymmetricZoneData
+  assert v1.SPATIAL_SUPPORT_V1 is contracts.SPATIAL_SUPPORT_V1
+  assert v1.SPATIAL_PROJECTED_AREA_V1 is contracts.SPATIAL_PROJECTED_AREA_V1
+  assert v1.SPATIAL_AXISYMMETRIC_ZONE_FIELD_V1 is contracts.SPATIAL_AXISYMMETRIC_ZONE_FIELD_V1
+  assert v1.bind_axisymmetric_zone_field_result is contracts.bind_axisymmetric_zone_field_result
+  assert v1.extract_axisymmetric_zone_result_data is contracts.extract_axisymmetric_zone_result_data
+  assert v1.CanonicalAxisymmetricZoneFieldData is contracts.CanonicalAxisymmetricZoneFieldData
   assert v1.PUBLIC_CONTRACT_MODELS is contracts.PUBLIC_CONTRACT_MODELS
   assert v1.export_public_schemas is contracts.export_public_schemas
   assert v1.VISUAL_SECTIONED_TUBE_V1 is contracts.VISUAL_SECTIONED_TUBE_V1
@@ -67,7 +80,7 @@ def test_v1_facade_is_aliases_not_a_second_wire_model_tree() -> None:
 
 
 def test_canonical_registry_owns_primary_and_supporting_identities() -> None:
-  assert len(v1.CANONICAL_CAPABILITY_REGISTRY) == 9
+  assert len(v1.CANONICAL_CAPABILITY_REGISTRY) == 10
   assert tuple(v1.CANONICAL_CAPABILITY_REGISTRY) == tuple(
     capability.wire_id for capability in v1.CANONICAL_CAPABILITY_IDENTITIES
   )

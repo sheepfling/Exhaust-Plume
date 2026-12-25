@@ -1,10 +1,50 @@
 # Product suite candidate reconciliation v1
 
-Snapshot date: 2026-12-15 (local worktree and GitHub PR search)
+Historical inventory started on 2026-12-15. Integration updated on 2026-12-25.
 
 Purpose: map the current integration work to product contracts, fidelity
 lanes, validation evidence, and remaining handoffs. This is an integration
 inventory, not a release audit.
+
+## Unified local branch — 2026-12-25
+
+Use `integration/unified` for further work. The inventory entries below describe
+earlier snapshots. The following table identifies the sources of this merge.
+
+| Source | Commit | Disposition |
+| --- | --- | --- |
+| `feature/global-state-feedback` | `84881d3d` | December checkpoint and first parent. Includes all eight fetched pull request heads. |
+| `upstream/feature/visualization-demo` | `4d877d38` | Independent second parent. The demo now binds mission snapshots and detector data to the matching source requests. |
+| `upstream/main` | `f7c8b5ab` | Already contained in the December checkpoint. |
+| Local `main` | `dd4d5761` | Already contained in the December checkpoint. |
+| `work/washed-integral-visual` | `49f39a73` | Committed history already included. Reconciled the later local edits and untracked solver, product, validation and whitepaper work separately. |
+
+The merge also includes the 38 supplemental validation files from the
+December worktree. The original checkout is backed up locally in stash
+`76158b5d`, including its index and untracked files. Generated review PDFs
+remain outside the source tree. The original branches and tags are unchanged.
+
+### Checks and outstanding work
+
+- Build the distributions and exercise the installed wheel with
+  `python3 -m scripts.check_build --offline --source-commit HEAD`.
+- Check the partition with `python3 -m scripts.test_lanes --check` and
+  run the local product checks with `python3 -m scripts.validate_product_lanes`.
+  Independent comparisons remain pending. Production release remains blocked.
+- Rebuild the interactive demo with
+  `python3 scripts/generate_visualization_demo.py --skip-stills`.
+  Open `build/visualization-demo/index.html` locally.
+- Eleven lanes passed together on Python 3.12 with 1,146 tests. The remaining
+  lanes are `planar-moc-primitives-v1` and `governance-and-validation-v1`.
+  Eight targeted planar solver modules reproduced 90 failures on the December
+  checkpoint. The reflected-domain suite was only partially run. Keep signed
+  shock geometry, conservation thresholds and the physical admission gates
+  intact when investigating the remaining cases.
+- The archived whitepaper figure payloads match their historical manifest.
+  Reproduction with the merged sources stops when the moving-interface solver
+  rejects the expected residual update. The archived source hashes therefore
+  differ from this checkout. Use an isolated output directory for experiments.
+  The sensitivity study has its own regenerated manifest.
 
 ## Inventory refresh — 2026-12-16
 

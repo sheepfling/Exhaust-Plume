@@ -3,11 +3,15 @@
 The physical mixed-regime frontier already measures mass, normal/tangential
 momentum, energy, and entropy-proxy flux mismatches.  Earlier consumers only
 replayed those channels after a global update.  This module makes the next
-research seam explicit: use the signed normal-momentum channel to propose a
+research seam explicit: use the signed normal-momentum channel, or an
+explicitly scaled combination of all five signed channels, to propose a
 bounded shock-normal geometry trial, refit the exact Euler shock, rebuild the
 global physical field, and rerun the frontier closure.  The trial is admitted
 only when every frontier component is non-worsening and at least one component
-strictly improves.
+strictly improves.  An explicit opt-in no-op outcome is also available when
+the source packet is already within every declared component tolerance; that
+outcome retains the exact closure without pretending that a geometry update
+improved it.
 
 This is not a canonical free-boundary solver.  The geometry trial is a
 bounded research control, the operator remains promotion-blocked, and failed
@@ -21,7 +25,7 @@ from dataclasses import dataclass
 from enum import Enum
 from hashlib import sha256
 import json
-from math import copysign, hypot, isfinite
+from math import copysign, hypot, isfinite, sqrt
 from typing import Any
 
 from exhaust_plume.models.moc.euler_shock_boundary import (
@@ -41,9 +45,16 @@ from exhaust_plume.validation.moc_global_mixed_regime_shock_frontier_refinement 
 
 __all__ = (
   'MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_FRONTIER_RESIDUAL_EXCHANGE_OPERATOR_ID',
+  'FRONTIER_RESIDUAL_FRAME_ID',
+  'FRONTIER_RESIDUAL_DISCRETIZATION_ID',
+  'FRONTIER_RESIDUAL_GEOMETRY_PARAMETERIZATION_ID',
+  'FRONTIER_RESIDUAL_COMPONENT_UNITS',
+  'FRONTIER_RESIDUAL_GEOMETRY_DIRECTION_MODES',
+  'MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_FULL_RESIDUAL_VECTOR_CONTROL_ID',
   'MocReflectedDomainGlobalMixedRegimeFrontierResidualExchangeStatus',
   'MocReflectedDomainGlobalMixedRegimeFrontierResidualExchangeAdmissionReason',
   'MocReflectedDomainGlobalMixedRegimeFrontierResidualPacket',
+  'MocReflectedDomainGlobalMixedRegimeFullResidualVectorControl',
   'MocReflectedDomainGlobalMixedRegimeFrontierResidualExchangeRequest',
   'MocReflectedDomainGlobalMixedRegimeFrontierResidualExchangeIteration',
   'MocReflectedDomainGlobalMixedRegimeFrontierResidualExchangeResult',
@@ -58,6 +69,13 @@ __all__ = (
 MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_FRONTIER_RESIDUAL_EXCHANGE_OPERATOR_ID = (
   'op.moc.reflected-domain.global-mixed-regime-frontier-residual-exchange-v1'
 )
+FRONTIER_RESIDUAL_FRAME_ID = 'moc-reflected-domain-frontier-cartesian-x-y-v1'
+FRONTIER_RESIDUAL_DISCRETIZATION_ID = (
+  'moc-two-sided-normal-closure-flux-difference-per-sample-v1'
+)
+FRONTIER_RESIDUAL_GEOMETRY_PARAMETERIZATION_ID = (
+  'shock-front-point-normal-displacement-v1'
+)
 FRONTIER_RESIDUAL_COMPONENT_NAMES = (
   'mass_flux',
   'normal_momentum_flux',
@@ -65,9 +83,24 @@ FRONTIER_RESIDUAL_COMPONENT_NAMES = (
   'energy_flux',
   'entropy_proxy_flux',
 )
+FRONTIER_RESIDUAL_COMPONENT_UNITS = (
+  'kg m^-2 s^-1',
+  'Pa',
+  'Pa',
+  'W m^-2',
+  'model-entropy-proxy-flux',
+)
 FRONTIER_RESIDUAL_UPDATE_MODES = (
   'normal',
   'attachment-tangent',
+  'simultaneous',
+)
+FRONTIER_RESIDUAL_GEOMETRY_DIRECTION_MODES = (
+  'normal-momentum',
+  'signed-frontier',
+)
+MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_FULL_RESIDUAL_VECTOR_CONTROL_ID = (
+  'control.moc.reflected-domain.global-mixed-regime.full-residual-vector-relaxation-v1'
 )
 
 
@@ -101,6 +134,7 @@ class MocReflectedDomainGlobalMixedRegimeFrontierResidualExchangeAdmissionReason
   NO_VALID_TRIAL_GEOMETRY = 'no-valid-trial-geometry'
   COMPONENT_WORSENING = 'component-worsening'
   NO_STRICT_COMPONENT_DESCENT = 'no-strict-component-descent'
+  ALREADY_WITHIN_COMPONENT_TOLERANCE = 'already-within-component-tolerance'
 ####
 
 
@@ -136,6 +170,124 @@ def _digest(value: object, name: str) -> str:
     raise ValueError(f'{name} must be a lowercase SHA-256 digest')
   ####
   return digest
+####
+
+
+def _full_residual_vector_control_fingerprint(
+  control: 'MocReflectedDomainGlobalMixedRegimeFullResidualVectorControl',
+) -> str:
+  payload = {
+    'control_id': MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_FULL_RESIDUAL_VECTOR_CONTROL_ID,
+    'source': control.source,
+    'source_closure_fingerprint': control.source_closure_fingerprint,
+    'channel_names': control.channel_names,
+    'residual_vector': control.residual_vector,
+    'minimum_relaxation_scale': control.minimum_relaxation_scale,
+  }
+  serialized = json.dumps(
+    payload,
+    sort_keys=True,
+    separators=(',', ':'),
+    ensure_ascii=True,
+    default=str,
+  )
+  return sha256(serialized.encode('utf-8')).hexdigest()
+####
+
+
+@dataclass(frozen=True, slots=True)
+class MocReflectedDomainGlobalMixedRegimeFullResidualVectorControl:
+  """Bounded lagged control derived from the complete residual packet.
+
+  The vector is dimensionless only after each source seam has normalized its
+  own residual in declared tolerance units.  It therefore controls damping,
+  not a physical Jacobian: every retained channel contributes to the RMS
+  scale, while the local five-channel frontier packet still determines the
+  direction of the geometry trial.
+  """
+
+  channel_names: tuple[str, ...]
+  residual_vector: tuple[float, ...]
+  source_closure_fingerprint: str
+  minimum_relaxation_scale: float = 0.25
+  source: str = (
+    'research-global-mixed-regime-full-residual-vector-relaxation-v1'
+  )
+
+  def __post_init__(self) -> None:
+    names = tuple(str(value) for value in self.channel_names)
+    values = tuple(float(value) for value in self.residual_vector)
+    if not names or len(names) != len(values):
+      raise ValueError(
+        'full residual vector control requires aligned non-empty channel names '
+        'and values'
+      )
+    ####
+    if any(not name for name in names) or len(set(names)) != len(names):
+      raise ValueError('full residual vector control channel names must be unique')
+    ####
+    if any(not isfinite(value) or value < 0.0 for value in values):
+      raise ValueError(
+        'full residual vector control values must be finite and nonnegative'
+      )
+    ####
+    minimum = float(self.minimum_relaxation_scale)
+    if not isfinite(minimum) or minimum <= 0.0 or minimum > 1.0:
+      raise ValueError('minimum_relaxation_scale must be in (0, 1]')
+    ####
+    source = str(self.source)
+    if not source:
+      raise ValueError('source must be non-empty')
+    ####
+    object.__setattr__(
+      self,
+      'source_closure_fingerprint',
+      _digest(self.source_closure_fingerprint, 'source_closure_fingerprint'),
+    )
+    object.__setattr__(self, 'channel_names', names)
+    object.__setattr__(self, 'residual_vector', values)
+    object.__setattr__(self, 'minimum_relaxation_scale', minimum)
+    object.__setattr__(self, 'source', source)
+  ####
+
+  @property
+  def residual_rms(self) -> float:
+    return sqrt(
+      sum(value * value for value in self.residual_vector)
+      / len(self.residual_vector)
+    )
+  ####
+
+  @property
+  def relaxation_scale(self) -> float:
+    """Return a bounded damping factor using every retained channel."""
+
+    return max(
+      self.minimum_relaxation_scale,
+      1.0 / (1.0 + self.residual_rms),
+    )
+  ####
+
+  @property
+  def fingerprint(self) -> str:
+    return _full_residual_vector_control_fingerprint(self)
+  ####
+
+  def as_report(self) -> dict[str, Any]:
+    return {
+      'control_id': MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_FULL_RESIDUAL_VECTOR_CONTROL_ID,
+      'source': self.source,
+      'source_closure_fingerprint': self.source_closure_fingerprint,
+      'channel_names': self.channel_names,
+      'residual_vector': self.residual_vector,
+      'residual_rms': self.residual_rms,
+      'minimum_relaxation_scale': self.minimum_relaxation_scale,
+      'relaxation_scale': self.relaxation_scale,
+      'fingerprint': self.fingerprint,
+      'research_only': True,
+      'production_claim_allowed': False,
+    }
+  ####
 ####
 
 
@@ -176,6 +328,10 @@ def _packet_fingerprint(
     'sample_indices': packet.sample_indices,
     'sample_count': packet.sample_count,
     'source_closure_fingerprint': packet.source_closure_fingerprint,
+    'frame_id': packet.frame_id,
+    'discretization_id': packet.discretization_id,
+    'geometry_parameterization': packet.geometry_parameterization,
+    'component_units': packet.component_units,
     'point_m': packet.point_m,
     'signed_mass_flux_residuals_kg_m2_s': packet.signed_mass_flux_residuals_kg_m2_s,
     'signed_normal_momentum_residuals_Pa': packet.signed_normal_momentum_residuals_Pa,
@@ -213,6 +369,10 @@ class MocReflectedDomainGlobalMixedRegimeFrontierResidualPacket:
   signed_entropy_proxy_flux_residuals: tuple[float, ...]
   component_residuals: tuple[tuple[float, ...], ...]
   component_tolerance: float
+  frame_id: str = FRONTIER_RESIDUAL_FRAME_ID
+  discretization_id: str = FRONTIER_RESIDUAL_DISCRETIZATION_ID
+  geometry_parameterization: str = FRONTIER_RESIDUAL_GEOMETRY_PARAMETERIZATION_ID
+  component_units: tuple[str, ...] = FRONTIER_RESIDUAL_COMPONENT_UNITS
 
   def __post_init__(self) -> None:
     case_id = str(self.case_id)
@@ -265,6 +425,34 @@ class MocReflectedDomainGlobalMixedRegimeFrontierResidualPacket:
       raise ValueError('component residuals must be finite and nonnegative')
     ####
     tolerance = _positive(self.component_tolerance, 'component_tolerance')
+    frame_id = str(self.frame_id)
+    if frame_id != FRONTIER_RESIDUAL_FRAME_ID:
+      raise ValueError(
+        'frontier residual packet frame_id must be '
+        f'{FRONTIER_RESIDUAL_FRAME_ID!r}'
+      )
+    ####
+    discretization_id = str(self.discretization_id)
+    if discretization_id != FRONTIER_RESIDUAL_DISCRETIZATION_ID:
+      raise ValueError(
+        'frontier residual packet discretization_id must be '
+        f'{FRONTIER_RESIDUAL_DISCRETIZATION_ID!r}'
+      )
+    ####
+    geometry_parameterization = str(self.geometry_parameterization)
+    if geometry_parameterization != FRONTIER_RESIDUAL_GEOMETRY_PARAMETERIZATION_ID:
+      raise ValueError(
+        'frontier residual packet geometry_parameterization must be '
+        f'{FRONTIER_RESIDUAL_GEOMETRY_PARAMETERIZATION_ID!r}'
+      )
+    ####
+    component_units = tuple(str(value) for value in self.component_units)
+    if component_units != FRONTIER_RESIDUAL_COMPONENT_UNITS:
+      raise ValueError(
+        'frontier residual packet component_units must match the declared '
+        'five-channel contract'
+      )
+    ####
     object.__setattr__(self, 'case_id', case_id)
     object.__setattr__(self, 'source_closure_fingerprint', _digest(
       self.source_closure_fingerprint,
@@ -279,6 +467,10 @@ class MocReflectedDomainGlobalMixedRegimeFrontierResidualPacket:
     object.__setattr__(self, 'signed_entropy_proxy_flux_residuals', channels[4])
     object.__setattr__(self, 'component_residuals', residuals)
     object.__setattr__(self, 'component_tolerance', tolerance)
+    object.__setattr__(self, 'frame_id', frame_id)
+    object.__setattr__(self, 'discretization_id', discretization_id)
+    object.__setattr__(self, 'geometry_parameterization', geometry_parameterization)
+    object.__setattr__(self, 'component_units', component_units)
   ####
 
   @property
@@ -317,6 +509,9 @@ class MocReflectedDomainGlobalMixedRegimeFrontierResidualPacket:
       'sample_indices': self.sample_indices,
       'sample_count': self.sample_count,
       'source_closure_fingerprint': self.source_closure_fingerprint,
+      'frame_id': self.frame_id,
+      'discretization_id': self.discretization_id,
+      'geometry_parameterization': self.geometry_parameterization,
       'point_m': self.point_m,
       'signed_mass_flux_residuals_kg_m2_s': self.signed_mass_flux_residuals_kg_m2_s,
       'signed_normal_momentum_residuals_Pa': self.signed_normal_momentum_residuals_Pa,
@@ -324,6 +519,7 @@ class MocReflectedDomainGlobalMixedRegimeFrontierResidualPacket:
       'signed_energy_flux_residuals_W_m2': self.signed_energy_flux_residuals_W_m2,
       'signed_entropy_proxy_flux_residuals': self.signed_entropy_proxy_flux_residuals,
       'component_names': FRONTIER_RESIDUAL_COMPONENT_NAMES,
+      'component_units': self.component_units,
       'component_residuals': self.component_residuals,
       'maximum_by_component': self.maximum_by_component,
       'component_tolerance': self.component_tolerance,
@@ -414,11 +610,24 @@ class MocReflectedDomainGlobalMixedRegimeFrontierResidualExchangeRequest:
   )
   try_opposite_direction: bool = True
   allow_attachment_tangent_update: bool = True
+  allow_simultaneous_dimensioned_controls: bool = False
+  geometry_direction_mode: str = 'normal-momentum'
+  signed_frontier_component_weights: tuple[float, ...] | None = None
+  signed_frontier_component_scales: tuple[float, ...] | None = None
+  allow_converged_noop: bool = False
+  retain_non_admitted_trial: bool = False
   branch: ShockBranch = ShockBranch.WEAK
   position_tolerance_m: float = 1.0e-8
   invariant_tolerance: float = 1.0e-8
   pressure_tolerance: float = 1.0e-8
   tangent_tolerance: float = 1.0e-8
+  dimensioned_geometry_control_displacements_m: tuple[float, ...] | None = None
+  dimensioned_attachment_tangent_displacement_m: float | None = None
+  dimensioned_geometry_control_packet_fingerprint: str | None = None
+  dimensioned_geometry_control_frame_id: str | None = None
+  full_residual_vector_control: (
+    MocReflectedDomainGlobalMixedRegimeFullResidualVectorControl | None
+  ) = None
   source: str = 'research-global-mixed-regime-frontier-residual-exchange-v1'
 
   def __post_init__(self) -> None:
@@ -468,11 +677,17 @@ class MocReflectedDomainGlobalMixedRegimeFrontierResidualExchangeRequest:
     if self.probe_displacement_m > self.maximum_displacement_m:
       raise ValueError('probe_displacement_m cannot exceed maximum_displacement_m')
     ####
-    scales = tuple(float(value) for value in self.line_search_scales)
-    if not scales or any(not isfinite(value) or value <= 0.0 or value > 1.0 for value in scales):
+    line_search_scales = tuple(float(value) for value in self.line_search_scales)
+    if not line_search_scales or any(
+      not isfinite(value) or value <= 0.0 or value > 1.0
+      for value in line_search_scales
+    ):
       raise ValueError('line_search_scales must contain finite values in (0, 1]')
     ####
-    if any(right >= left for left, right in zip(scales, scales[1:])):
+    if any(
+      right >= left
+      for left, right in zip(line_search_scales, line_search_scales[1:])
+    ):
       raise ValueError('line_search_scales must be strictly decreasing')
     ####
     if not isinstance(self.try_opposite_direction, bool):
@@ -480,6 +695,210 @@ class MocReflectedDomainGlobalMixedRegimeFrontierResidualExchangeRequest:
     ####
     if not isinstance(self.allow_attachment_tangent_update, bool):
       raise TypeError('allow_attachment_tangent_update must be a bool')
+    ####
+    if not isinstance(self.allow_simultaneous_dimensioned_controls, bool):
+      raise TypeError('allow_simultaneous_dimensioned_controls must be a bool')
+    ####
+    direction_mode = str(self.geometry_direction_mode)
+    if direction_mode not in FRONTIER_RESIDUAL_GEOMETRY_DIRECTION_MODES:
+      raise ValueError(
+        'geometry_direction_mode must be one of '
+        f'{FRONTIER_RESIDUAL_GEOMETRY_DIRECTION_MODES}'
+      )
+    ####
+    weights = self.signed_frontier_component_weights
+    component_scales = self.signed_frontier_component_scales
+    if direction_mode == 'normal-momentum':
+      if weights is not None or component_scales is not None:
+        raise ValueError(
+          'signed frontier component weights and scales require '
+          "geometry_direction_mode='signed-frontier'"
+        )
+      ####
+    else:
+      if component_scales is None:
+        raise ValueError(
+          'signed-frontier geometry direction requires explicit component scales'
+        )
+      ####
+      resolved_scales = tuple(float(value) for value in component_scales)
+      if len(resolved_scales) != len(FRONTIER_RESIDUAL_COMPONENT_NAMES):
+        raise ValueError(
+          'signed_frontier_component_scales must contain one value for each '
+          'declared frontier channel'
+        )
+      ####
+      if any(not isfinite(value) or value <= 0.0 for value in resolved_scales):
+        raise ValueError(
+          'signed_frontier_component_scales must contain finite positive values'
+        )
+      ####
+      resolved_weights = (
+        tuple(1.0 for _ in FRONTIER_RESIDUAL_COMPONENT_NAMES)
+        if weights is None
+        else tuple(float(value) for value in weights)
+      )
+      if len(resolved_weights) != len(FRONTIER_RESIDUAL_COMPONENT_NAMES):
+        raise ValueError(
+          'signed_frontier_component_weights must contain one value for each '
+          'declared frontier channel'
+        )
+      ####
+      if any(not isfinite(value) or value < 0.0 for value in resolved_weights):
+        raise ValueError(
+          'signed_frontier_component_weights must contain finite nonnegative values'
+        )
+      ####
+      if not any(value > 0.0 for value in resolved_weights):
+        raise ValueError(
+          'signed_frontier_component_weights must retain at least one positive channel'
+        )
+      ####
+      object.__setattr__(self, 'signed_frontier_component_scales', resolved_scales)
+      object.__setattr__(self, 'signed_frontier_component_weights', resolved_weights)
+    ####
+    object.__setattr__(self, 'geometry_direction_mode', direction_mode)
+    if not isinstance(self.allow_converged_noop, bool):
+      raise TypeError('allow_converged_noop must be a bool')
+    ####
+    if not isinstance(self.retain_non_admitted_trial, bool):
+      raise TypeError('retain_non_admitted_trial must be a bool')
+    ####
+    normal_displacement_control = self.dimensioned_geometry_control_displacements_m
+    tangent_displacement_control = self.dimensioned_attachment_tangent_displacement_m
+    simultaneous_dimensioned_controls = (
+      normal_displacement_control is not None
+      and tangent_displacement_control is not None
+    )
+    if simultaneous_dimensioned_controls and not self.allow_simultaneous_dimensioned_controls:
+      raise ValueError(
+        'normal and attachment-tangent dimensioned controls require explicit '
+        'simultaneous opt-in'
+      )
+    ####
+    if self.allow_simultaneous_dimensioned_controls and not simultaneous_dimensioned_controls:
+      raise ValueError(
+        'simultaneous dimensioned controls require both normal and '
+        'attachment-tangent controls'
+      )
+    ####
+    dimensioned_control_enabled = any(
+      value is not None
+      for value in (
+        normal_displacement_control,
+        tangent_displacement_control,
+        self.dimensioned_geometry_control_packet_fingerprint,
+        self.dimensioned_geometry_control_frame_id,
+      )
+    )
+    if dimensioned_control_enabled and (
+      self.dimensioned_geometry_control_packet_fingerprint is None
+      or self.dimensioned_geometry_control_frame_id is None
+      or normal_displacement_control is None and tangent_displacement_control is None
+    ):
+      raise ValueError(
+        'dimensioned geometry control requires one or two explicit controls, '
+        'packet fingerprint, and frame identity'
+      )
+    ####
+    if dimensioned_control_enabled:
+      if tangent_displacement_control is not None:
+        if not self.allow_attachment_tangent_update:
+          raise ValueError(
+            'dimensioned attachment-tangent control requires attachment-tangent updates'
+          )
+        ####
+        tangent_displacement = float(tangent_displacement_control)
+        if (
+          not isfinite(tangent_displacement)
+          or abs(tangent_displacement) <= 0.0
+        ):
+          raise ValueError(
+            'dimensioned attachment-tangent displacement must be finite and non-zero'
+          )
+        ####
+        if abs(tangent_displacement) > self.maximum_displacement_m + 1.0e-15 * max(
+          1.0,
+          self.maximum_displacement_m,
+        ):
+          raise ValueError(
+            'dimensioned attachment-tangent displacement exceeds the declared bound'
+          )
+        ####
+        object.__setattr__(
+          self,
+          'dimensioned_attachment_tangent_displacement_m',
+          tangent_displacement,
+        )
+      ####
+      if normal_displacement_control is not None:
+        if (
+          self.allow_attachment_tangent_update
+          and not self.allow_simultaneous_dimensioned_controls
+        ):
+          raise ValueError(
+            'dimensioned normal geometry control cannot be combined with '
+            'attachment-tangent updates'
+          )
+        ####
+        displacements = tuple(
+          float(value) for value in normal_displacement_control or ()
+        )
+        if any(not isfinite(value) for value in displacements):
+          raise ValueError('dimensioned geometry control displacements must be finite')
+        ####
+        source_packet = build_reflected_domain_global_mixed_regime_frontier_residual_packet(
+          self.source_frontier_step
+        )
+        if len(displacements) != source_packet.sample_count:
+          raise ValueError(
+            'dimensioned geometry control displacements must align with the source packet'
+          )
+        ####
+        if any(
+          abs(value) > self.maximum_displacement_m
+          + 1.0e-15 * max(1.0, self.maximum_displacement_m)
+          for value in displacements
+        ):
+          raise ValueError('dimensioned geometry control displacements exceed the declared bound')
+        ####
+        object.__setattr__(self, 'dimensioned_geometry_control_displacements_m', displacements)
+      ####
+      source_packet = build_reflected_domain_global_mixed_regime_frontier_residual_packet(
+        self.source_frontier_step
+      )
+      if _digest(
+        self.dimensioned_geometry_control_packet_fingerprint,
+        'dimensioned_geometry_control_packet_fingerprint',
+      ) != source_packet.fingerprint:
+        raise ValueError(
+          'dimensioned geometry control packet fingerprint does not match the source packet'
+        )
+      ####
+      if self.dimensioned_geometry_control_frame_id != FRONTIER_RESIDUAL_FRAME_ID:
+        raise ValueError(
+          'dimensioned geometry control frame identity does not match the packet contract'
+        )
+      ####
+      object.__setattr__(
+        self,
+        'dimensioned_geometry_control_packet_fingerprint',
+        str(self.dimensioned_geometry_control_packet_fingerprint),
+      )
+      object.__setattr__(
+        self,
+        'dimensioned_geometry_control_frame_id',
+        str(self.dimensioned_geometry_control_frame_id),
+      )
+    ####
+    if self.full_residual_vector_control is not None and not isinstance(
+      self.full_residual_vector_control,
+      MocReflectedDomainGlobalMixedRegimeFullResidualVectorControl,
+    ):
+      raise TypeError(
+        'full_residual_vector_control must be a typed full residual vector '
+        'control or None'
+      )
     ####
     if not isinstance(self.branch, ShockBranch):
       raise TypeError('branch must be a ShockBranch')
@@ -489,7 +908,7 @@ class MocReflectedDomainGlobalMixedRegimeFrontierResidualExchangeRequest:
       raise ValueError('source must be non-empty')
     ####
     object.__setattr__(self, 'relaxation', relaxation)
-    object.__setattr__(self, 'line_search_scales', scales)
+    object.__setattr__(self, 'line_search_scales', line_search_scales)
     object.__setattr__(self, 'source', source)
   ####
 
@@ -505,17 +924,52 @@ class MocReflectedDomainGlobalMixedRegimeFrontierResidualExchangeRequest:
       'line_search_scales': self.line_search_scales,
       'try_opposite_direction': self.try_opposite_direction,
       'allow_attachment_tangent_update': self.allow_attachment_tangent_update,
+      'allow_simultaneous_dimensioned_controls': (
+        self.allow_simultaneous_dimensioned_controls
+      ),
+      'geometry_direction_mode': self.geometry_direction_mode,
+      'signed_frontier_component_weights': self.signed_frontier_component_weights,
+      'signed_frontier_component_scales': self.signed_frontier_component_scales,
+      'signed_frontier_component_scale_units': FRONTIER_RESIDUAL_COMPONENT_UNITS,
+      'allow_converged_noop': self.allow_converged_noop,
+      'retain_non_admitted_trial': self.retain_non_admitted_trial,
       'branch': self.branch.value,
       'position_tolerance_m': self.position_tolerance_m,
       'invariant_tolerance': self.invariant_tolerance,
       'pressure_tolerance': self.pressure_tolerance,
       'tangent_tolerance': self.tangent_tolerance,
+      'dimensioned_geometry_control_displacements_m': (
+        self.dimensioned_geometry_control_displacements_m
+      ),
+      'dimensioned_attachment_tangent_displacement_m': (
+        self.dimensioned_attachment_tangent_displacement_m
+      ),
+      'dimensioned_geometry_control_packet_fingerprint': (
+        self.dimensioned_geometry_control_packet_fingerprint
+      ),
+      'dimensioned_geometry_control_frame_id': self.dimensioned_geometry_control_frame_id,
+      'full_residual_vector_control': (
+        None
+        if self.full_residual_vector_control is None
+        else self.full_residual_vector_control.as_report()
+      ),
+      'effective_relaxation': self.effective_relaxation,
       'source_closure_fingerprint': self.source_frontier_step.source_closure_fingerprint,
       'target_closure_fingerprint': moc_reflected_domain_global_physical_closure_fingerprint(self.target_closure),
       'source_frontier_step': self.source_frontier_step.as_report(),
       'research_only': True,
       'production_claim_allowed': False,
     }
+  ####
+
+  @property
+  def effective_relaxation(self) -> float:
+    """Return base relaxation reduced by the optional full-vector control."""
+
+    if self.full_residual_vector_control is None:
+      return self.relaxation
+    ####
+    return self.relaxation * self.full_residual_vector_control.relaxation_scale
   ####
 ####
 
@@ -662,6 +1116,7 @@ class MocReflectedDomainGlobalMixedRegimeFrontierResidualExchangeResult:
   geometry_update_consumed: bool = False
   componentwise_non_worsening: bool = False
   strict_component_descent: bool = False
+  converged_without_geometry_update: bool = False
   independent_audit_verified: bool = False
   global_coupling_verified: bool = False
   canonical_free_boundary_verified: bool = False
@@ -700,6 +1155,7 @@ class MocReflectedDomainGlobalMixedRegimeFrontierResidualExchangeResult:
       'geometry_update_consumed',
       'componentwise_non_worsening',
       'strict_component_descent',
+      'converged_without_geometry_update',
       'independent_audit_verified',
       'global_coupling_verified',
       'canonical_free_boundary_verified',
@@ -713,6 +1169,17 @@ class MocReflectedDomainGlobalMixedRegimeFrontierResidualExchangeResult:
     if self.global_coupling_verified or self.canonical_free_boundary_verified:
       raise ValueError('residual exchange cannot claim canonical closure')
     ####
+    if self.converged_without_geometry_update and (
+      self.geometry_update_attempted
+      or self.geometry_update_consumed
+      or self.strict_component_descent
+      or not self.componentwise_non_worsening
+    ):
+      raise ValueError(
+        'a converged no-op cannot report a consumed or strictly improving '
+        'geometry update'
+      )
+    ####
     if not self.chain_promotion_blocked or self.production_claim_allowed:
       raise ValueError('residual exchange must remain promotion-blocked')
     ####
@@ -723,14 +1190,47 @@ class MocReflectedDomainGlobalMixedRegimeFrontierResidualExchangeResult:
   def converged(self) -> bool:
     return bool(
       self.status is MocReflectedDomainGlobalMixedRegimeFrontierResidualExchangeStatus.CONVERGED_RESEARCH_FRONTIER_RESIDUAL_EXCHANGE
-      and self.geometry_update_attempted
-      and self.geometry_update_consumed
       and self.componentwise_non_worsening
-      and self.strict_component_descent
       and self.independent_audit_verified
       and self.chain_promotion_blocked
       and not self.global_coupling_verified
       and not self.canonical_free_boundary_verified
+      and not self.production_claim_allowed
+      and (
+        (
+          self.geometry_update_attempted
+          and self.geometry_update_consumed
+          and self.strict_component_descent
+          and not self.converged_without_geometry_update
+        )
+        or (
+          self.converged_without_geometry_update
+          and not self.geometry_update_attempted
+          and not self.geometry_update_consumed
+          and self.request is not None
+          and self.request.allow_converged_noop
+        )
+      )
+    )
+  ####
+
+  @property
+  def probe_completed(self) -> bool:
+    """Return whether an explicit non-admitted research probe was retained."""
+
+    return bool(
+      self.status
+      is MocReflectedDomainGlobalMixedRegimeFrontierResidualExchangeStatus
+      .COMPLETED_RESEARCH_FRONTIER_RESIDUAL_EXCHANGE_WITH_OPEN_RESIDUAL
+      and self.request is not None
+      and self.request.retain_non_admitted_trial
+      and self.iterations
+      and self.iterations[-1].trial_packet is not None
+      and self.iterations[-1].trial_closure is not None
+      and self.iterations[-1].trial_frontier_step is not None
+      and self.final_packet is not None
+      and self.final_closure is not None
+      and self.chain_promotion_blocked
       and not self.production_claim_allowed
     )
   ####
@@ -740,6 +1240,7 @@ class MocReflectedDomainGlobalMixedRegimeFrontierResidualExchangeResult:
       'operator_id': MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_FRONTIER_RESIDUAL_EXCHANGE_OPERATOR_ID,
       'status': self.status.value,
       'converged': self.converged,
+      'probe_completed': self.probe_completed,
       'source_packet': None if self.source_packet is None else self.source_packet.as_report(),
       'final_packet': None if self.final_packet is None else self.final_packet.as_report(),
       'source_closure_fingerprint': (
@@ -752,6 +1253,7 @@ class MocReflectedDomainGlobalMixedRegimeFrontierResidualExchangeResult:
       'geometry_update_consumed': self.geometry_update_consumed,
       'componentwise_non_worsening': self.componentwise_non_worsening,
       'strict_component_descent': self.strict_component_descent,
+      'converged_without_geometry_update': self.converged_without_geometry_update,
       'independent_audit_verified': self.independent_audit_verified,
       'global_coupling_verified': False,
       'canonical_free_boundary_verified': False,
@@ -874,6 +1376,43 @@ def _comparison(
 ####
 
 
+def _geometry_direction_residual(
+  packet: MocReflectedDomainGlobalMixedRegimeFrontierResidualPacket,
+  local_index: int,
+  request: MocReflectedDomainGlobalMixedRegimeFrontierResidualExchangeRequest,
+) -> float:
+  """Return the signed scalar consumed by the bounded geometry direction.
+
+  The normal-momentum path is the historical default and is intentionally
+  exact.  The signed-frontier path is a research control only: each channel is
+  first divided by a caller-declared physical scale before the nonnegative
+  weights combine it, so unit-bearing channels are never added raw.
+  """
+
+  if request.geometry_direction_mode == 'normal-momentum':
+    return packet.signed_normal_momentum_residuals_Pa[local_index]
+  ####
+  channels = (
+    packet.signed_mass_flux_residuals_kg_m2_s[local_index],
+    packet.signed_normal_momentum_residuals_Pa[local_index],
+    packet.signed_tangential_momentum_residuals_Pa[local_index],
+    packet.signed_energy_flux_residuals_W_m2[local_index],
+    packet.signed_entropy_proxy_flux_residuals[local_index],
+  )
+  weights = request.signed_frontier_component_weights
+  scales = request.signed_frontier_component_scales
+  if weights is None or scales is None:
+    raise ValueError(
+      'signed-frontier geometry direction retained no declared weights/scales'
+    )
+  ####
+  return sum(
+    weight * residual / scale
+    for weight, residual, scale in zip(weights, channels, scales, strict=True)
+  )
+####
+
+
 def _trial_points(
   closure: MocReflectedDomainGlobalPhysicalClosureResult,
   packet: MocReflectedDomainGlobalMixedRegimeFrontierResidualPacket,
@@ -899,9 +1438,12 @@ def _trial_points(
   ####
   normals = _normals(points)
   updated = [list(point) for point in points]
-  for local_index, signed_residual in enumerate(
-    packet.signed_normal_momentum_residuals_Pa
-  ):
+  for local_index in range(packet.sample_count):
+    direction_residual = _geometry_direction_residual(
+      packet,
+      local_index,
+      request,
+    )
     global_index = packet.sample_start_index + local_index
     if update_mode == 'attachment-tangent':
       if global_index != 1 or not request.allow_attachment_tangent_update:
@@ -926,22 +1468,38 @@ def _trial_points(
       else:
         next_spacing = endpoint_length
       ####
-      step = min(
-        request.probe_displacement_m,
-        request.maximum_displacement_m,
-        0.25 * endpoint_length,
-        0.25 * next_spacing,
-      ) * request.relaxation * step_scale
-      if not isfinite(step) or step <= request.position_tolerance_m:
+      if request.dimensioned_attachment_tangent_displacement_m is not None:
+        step = (
+          request.dimensioned_attachment_tangent_displacement_m
+          * direction_multiplier
+          * step_scale
+        )
+      else:
+        step = min(
+          request.probe_displacement_m,
+          request.maximum_displacement_m,
+          0.25 * endpoint_length,
+          0.25 * next_spacing,
+        ) * request.effective_relaxation * step_scale
+      ####
+      if not isfinite(step) or abs(step) <= request.position_tolerance_m:
         continue
       ####
       endpoint_unit = (
         (second[0] - first[0]) / endpoint_length,
         (second[1] - first[1]) / endpoint_length,
       )
-      direction = direction_multiplier * copysign(1.0, signed_residual)
-      updated[global_index][0] += direction * step * endpoint_unit[0]
-      updated[global_index][1] += direction * step * endpoint_unit[1]
+      if request.dimensioned_attachment_tangent_displacement_m is not None:
+        updated[global_index][0] += step * endpoint_unit[0]
+        updated[global_index][1] += step * endpoint_unit[1]
+      else:
+        if abs(direction_residual) <= 0.0:
+          continue
+        ####
+        direction = direction_multiplier * copysign(1.0, direction_residual)
+        updated[global_index][0] += direction * step * endpoint_unit[0]
+        updated[global_index][1] += direction * step * endpoint_unit[1]
+      ####
       continue
     ####
     if global_index <= 1 or global_index >= len(points) - 2:
@@ -951,7 +1509,17 @@ def _trial_points(
       # a zero-strength attachment condition.
       continue
     ####
-    if abs(signed_residual) <= 0.0:
+    if request.dimensioned_geometry_control_displacements_m is not None:
+      displacement = request.dimensioned_geometry_control_displacements_m[local_index]
+      if abs(displacement) <= 0.0:
+        continue
+      ####
+      scaled_displacement = direction_multiplier * step_scale * displacement
+      updated[global_index][0] += scaled_displacement * normals[global_index][0]
+      updated[global_index][1] += scaled_displacement * normals[global_index][1]
+      continue
+    ####
+    if abs(direction_residual) <= 0.0:
       continue
     ####
     previous = points[global_index - 1]
@@ -964,13 +1532,56 @@ def _trial_points(
       request.probe_displacement_m,
       request.maximum_displacement_m,
       0.25 * spacing,
-    ) * request.relaxation * step_scale
+    ) * request.effective_relaxation * step_scale
     if not isfinite(step) or step <= request.position_tolerance_m:
       continue
     ####
-    direction = direction_multiplier * -copysign(1.0, signed_residual)
+    direction = direction_multiplier * -copysign(1.0, direction_residual)
     updated[global_index][0] += direction * step * normals[global_index][0]
     updated[global_index][1] += direction * step * normals[global_index][1]
+  ####
+  if update_mode == 'simultaneous':
+    if not (
+      request.allow_simultaneous_dimensioned_controls
+      and request.dimensioned_geometry_control_displacements_m is not None
+      and request.dimensioned_attachment_tangent_displacement_m is not None
+    ):
+      raise ValueError(
+        'simultaneous update mode requires explicit normal and '
+        'attachment-tangent dimensioned controls'
+      )
+    ####
+    if not (
+      packet.sample_start_index <= 1
+      and packet.sample_start_index + packet.sample_count > 1
+    ):
+      raise ValueError(
+        'simultaneous update mode requires the attachment sample in the '
+        'frontier packet'
+      )
+    ####
+    first = points[0]
+    second = points[1]
+    endpoint_length = hypot(
+      second[0] - first[0],
+      second[1] - first[1],
+    )
+    if not isfinite(endpoint_length) or endpoint_length <= request.position_tolerance_m:
+      raise ValueError('simultaneous update requires a finite attachment ray')
+    ####
+    step = (
+      request.dimensioned_attachment_tangent_displacement_m
+      * direction_multiplier
+      * step_scale
+    )
+    if isfinite(step) and abs(step) > request.position_tolerance_m:
+      endpoint_unit = (
+        (second[0] - first[0]) / endpoint_length,
+        (second[1] - first[1]) / endpoint_length,
+      )
+      updated[1][0] += step * endpoint_unit[0]
+      updated[1][1] += step * endpoint_unit[1]
+    ####
   ####
   return tuple((point[0], point[1]) for point in updated)
 ####
@@ -1105,6 +1716,64 @@ def run_reflected_domain_global_mixed_regime_frontier_residual_exchange(
   except (ArithmeticError, FloatingPointError, TypeError, ValueError) as error:
     return _failure(status_type.INPUT_FAILURE, f'frontier residual packet failed: {error}', request=request)
   ####
+  if request.allow_converged_noop and source_packet.residual_norm <= 1.0:
+    independent = bool(request.source_frontier_step.independent_audits_verified)
+    message = (
+      'frontier residual packet is already within every declared component '
+      'tolerance; the explicit no-op convergence policy retained the exact '
+      'closure without attempting a geometry update'
+      if independent
+      else (
+        'frontier residual packet is within tolerance, but the explicit '
+        'no-op convergence policy could not close because independent '
+        'frontier audits were not retained'
+      )
+    )
+    iteration = MocReflectedDomainGlobalMixedRegimeFrontierResidualExchangeIteration(
+      iteration_index=0,
+      source_packet=source_packet,
+      trial_packet=None,
+      source_closure=request.target_closure,
+      trial_closure=None,
+      trial_frontier_step=None,
+      trial_points_m=(),
+      componentwise_non_worsening=True,
+      strict_component_descent=False,
+      geometry_update_attempted=False,
+      geometry_update_consumed=False,
+      accepted=False,
+      candidate_count=0,
+      admission_reason=(
+        MocReflectedDomainGlobalMixedRegimeFrontierResidualExchangeAdmissionReason
+        .ALREADY_WITHIN_COMPONENT_TOLERANCE
+      ),
+      message=message,
+    )
+    return MocReflectedDomainGlobalMixedRegimeFrontierResidualExchangeResult(
+      status=(
+        status_type.CONVERGED_RESEARCH_FRONTIER_RESIDUAL_EXCHANGE
+        if independent
+        else status_type.RESIDUAL_REJECTION
+      ),
+      request=request,
+      source_packet=source_packet,
+      final_packet=source_packet,
+      source_closure=request.target_closure,
+      final_closure=request.target_closure,
+      iterations=(iteration,),
+      geometry_update_attempted=False,
+      geometry_update_consumed=False,
+      componentwise_non_worsening=True,
+      strict_component_descent=False,
+      converged_without_geometry_update=independent,
+      independent_audit_verified=independent,
+      global_coupling_verified=False,
+      canonical_free_boundary_verified=False,
+      chain_promotion_blocked=True,
+      production_claim_allowed=False,
+      message=message,
+    )
+  ####
   current_closure = request.target_closure
   current_step = request.source_frontier_step
   current_packet = source_packet
@@ -1117,9 +1786,13 @@ def run_reflected_domain_global_mixed_regime_frontier_residual_exchange(
       and current_packet.sample_start_index + current_packet.sample_count > 1
     )
     update_modes = (
-      ('attachment-tangent', 'normal')
-      if attachment_sample_active
-      else ('normal',)
+      ('simultaneous',)
+      if request.allow_simultaneous_dimensioned_controls
+      else (
+        ('attachment-tangent', 'normal')
+        if attachment_sample_active
+        else ('normal',)
+      )
     )
     candidates: list[Any] = []
     failures: list[str] = []
@@ -1292,16 +1965,21 @@ def run_reflected_domain_global_mixed_regime_frontier_residual_exchange(
     )
     retained.append(iteration)
     if not accepted:
+      probe_completed = bool(request.retain_non_admitted_trial)
       return MocReflectedDomainGlobalMixedRegimeFrontierResidualExchangeResult(
-        status=status_type.RESIDUAL_REJECTION,
+        status=(
+          status_type.COMPLETED_RESEARCH_FRONTIER_RESIDUAL_EXCHANGE_WITH_OPEN_RESIDUAL
+          if probe_completed
+          else status_type.RESIDUAL_REJECTION
+        ),
         request=request,
         source_packet=source_packet,
-        final_packet=current_packet,
+        final_packet=trial_packet if probe_completed else current_packet,
         source_closure=request.target_closure,
-        final_closure=current_closure,
+        final_closure=trial_closure if probe_completed else current_closure,
         iterations=tuple(retained),
         geometry_update_attempted=True,
-        geometry_update_consumed=True,
+        geometry_update_consumed=not probe_completed,
         componentwise_non_worsening=non_worsening,
         strict_component_descent=strict,
         independent_audit_verified=bool(trial_step.independent_audits_verified),
@@ -1309,7 +1987,15 @@ def run_reflected_domain_global_mixed_regime_frontier_residual_exchange(
         canonical_free_boundary_verified=False,
         chain_promotion_blocked=True,
         production_claim_allowed=False,
-        message=iteration.message,
+        message=(
+          iteration.message
+          + (
+            '; explicit non-admitted trial retained as a research probe; '
+            'the trial was not consumed into the solver chain'
+            if probe_completed
+            else ''
+          )
+        ),
       )
     ####
     current_closure = trial_closure
@@ -1388,6 +2074,7 @@ def audit_reflected_domain_global_mixed_regime_frontier_residual_exchange(
   update_replayed = bool(
     replay.geometry_update_attempted == result.geometry_update_attempted
     and replay.geometry_update_consumed == result.geometry_update_consumed
+    and replay.converged_without_geometry_update == result.converged_without_geometry_update
     and replay.status is result.status
   )
   response_replayed = bool(

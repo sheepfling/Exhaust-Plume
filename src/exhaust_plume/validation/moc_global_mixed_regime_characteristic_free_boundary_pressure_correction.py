@@ -246,9 +246,16 @@ def _build_pressure_overlay(
   source_closure_fingerprint: str,
   source_proposal_fingerprint: str,
 ) -> MocPhysicalFieldEulerBoundaryPressureTarget:
-  """Relax the local characteristic pressure onto the full outer frame seam."""
+  """Relax the local trace and anchor it at the solver-owned outer endpoint.
 
-  del closure  # The closure is retained in the fingerprints and exact request.
+  The characteristic trace is an interior pressure correction.  If its last
+  sample stops before the global Euler field's terminal station, composing it
+  with the base target creates an interpolation ramp that can leave the
+  actual global-field endpoint at a non-ambient pressure.  Retaining one
+  solver-owned terminal anchor makes the outer ambient law explicit without
+  consuming characteristic geometry or extrapolating the local trace.
+  """
+
   source_id = (
     f'{MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_CHARACTERISTIC_FREE_BOUNDARY_PRESSURE_CORRECTION_MODEL}'
     f':{step.case_id}:fraction:{_fraction_token(fraction)}'
@@ -276,6 +283,35 @@ def _build_pressure_overlay(
       raise ValueError('relaxed pressure overlay must remain finite and positive')
     ####
     pressures.append(float(pressure))
+  ####
+  global_field = (
+    None
+    if closure.global_euler is None
+    else closure.global_euler.physical_field
+  )
+  global_field_data = None if global_field is None else global_field.field
+  if global_field_data is not None:
+    global_terminal_x = float(global_field_data.ambient_boundary.points_m[-1][0])
+    if global_terminal_x > pressure_frame[-1][0] + 1.0e-8:
+      if global_terminal_x > base_frame.x_stations_m[-1] + 1.0e-8:
+        raise ValueError(
+          'solver-owned global terminal station lies outside the complete '
+          'source-band target; no endpoint extrapolation is allowed'
+        )
+      ####
+      terminal_pressure = base_frame.pressure_at_x(
+        global_terminal_x,
+        position_tolerance_m=1.0e-8,
+      )
+      if terminal_pressure is None:
+        raise ValueError(
+          'solver-owned global terminal station is not covered by the '
+          'complete source-band target'
+        )
+      ####
+      pressures.append(float(terminal_pressure))
+      pressure_frame = (*pressure_frame, (global_terminal_x, terminal_pressure))
+    ####
   ####
   return MocPhysicalFieldEulerBoundaryPressureTarget(
     x_stations_m=tuple(x_value for x_value, _pressure in pressure_frame),

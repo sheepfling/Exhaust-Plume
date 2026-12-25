@@ -5,6 +5,7 @@ from math import exp
 import pytest
 
 from exhaust_plume.radiation import (
+  GrayTransferResult,
   HomogeneousSegment,
   compose_homogeneous_segments,
   homogeneous_segment_transfer,
@@ -47,4 +48,24 @@ def test_optically_thin_and_thick_limits_are_bounded() -> None:
   assert thin.source_radiance_w_sr_m[0] == pytest.approx(4.0e-8, rel=1.0e-5)
   assert thick.background_transmittance[0] == pytest.approx(0.0, abs=1.0e-12)
   assert thick.source_radiance_w_sr_m[0] == pytest.approx(4.0, rel=1.0e-12)
+####
+
+
+def test_gray_transfer_contract_rejects_boolean_numeric_inputs() -> None:
+  with pytest.raises(ValueError, match='source_function_w_sr_m must be finite'):
+    HomogeneousSegment((True,), (0.5,), 1.0)
+  ####
+  with pytest.raises(ValueError, match='absorption_coefficient_per_m must be finite'):
+    HomogeneousSegment((1.0,), (True,), 1.0)
+  ####
+  with pytest.raises(ValueError, match='segment length_m must be finite'):
+    HomogeneousSegment((1.0,), (0.5,), True)
+  ####
+  with pytest.raises(ValueError, match='background_transmittance must be finite'):
+    GrayTransferResult(
+      source_radiance_w_sr_m=(1.0,),
+      background_transmittance=(True,),
+      optical_depth=(0.5,),
+    )
+  ####
 ####

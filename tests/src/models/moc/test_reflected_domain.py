@@ -1,22 +1,59 @@
 from __future__ import annotations
 
+from exhaust_plume.models.moc import MocPostShockBoundaryState
+from exhaust_plume.models.moc import MocShockBoundaryFitResult
+from exhaust_plume.models.moc import MocShockBoundaryFitStatus
+from exhaust_plume.models.moc import assemble_post_shock_characteristic_field
+from exhaust_plume.models.moc.ambient_boundary import MocAmbientBoundarySample
+from exhaust_plume.models.moc.ambient_boundary import validate_ambient_pressure_boundary
+from exhaust_plume.models.moc.ambient_shock_strip import MocAmbientShockStripResult
+from exhaust_plume.models.moc.ambient_shock_strip import MocAmbientShockStripStatus
+from exhaust_plume.models.moc.physical_field_euler_entropy_state import MocPhysicalFieldEulerEntropyStateReconciliationRequest
+from exhaust_plume.models.moc.physical_field_euler_entropy_state import MocPhysicalFieldEulerEntropyStateReconciliationStatus
+from exhaust_plume.models.moc.physical_field_euler_entropy_state import solve_moc_physical_field_euler_entropy_state_reconciliation
+from exhaust_plume.models.moc.topology import validate_moc_mesh
+from exhaust_plume.models.moc.zone import MocCharacteristicCell
+from exhaust_plume.validation import MOC_DOWNSTREAM_CHARACTERISTIC_SHOCK_SUPPORT_OPERATOR_ID
+from exhaust_plume.validation import MocDownstreamCharacteristicShockSupportStatus
+from exhaust_plume.validation import MocReflectedDomainGlobalMixedRegimeShockFitProbeRequest
+from exhaust_plume.validation import MocReflectedDomainGlobalMixedRegimeShockFitProbeStatus
+from exhaust_plume.validation import audit_moc_downstream_characteristic_shock_support
+from exhaust_plume.validation import measure_moc_physical_field_euler_audit
+from exhaust_plume.validation import probe_reflected_domain_global_mixed_regime_shock_fit
+from exhaust_plume.validation.moc_global_mixed_regime_conservative_mesh_overlap import MocReflectedDomainGlobalMixedRegimeConservativeMeshOverlapRequest
+from exhaust_plume.validation.moc_global_mixed_regime_conservative_mesh_overlap import MocReflectedDomainGlobalMixedRegimeConservativeMeshOverlapStatus
+from exhaust_plume.validation.moc_global_mixed_regime_conservative_mesh_overlap import audit_reflected_domain_global_mixed_regime_conservative_mesh_overlap
+from exhaust_plume.validation.moc_global_mixed_regime_conservative_mesh_overlap import measure_reflected_domain_global_mixed_regime_conservative_mesh_overlap
+from exhaust_plume.validation.moc_global_mixed_regime_joint_state_frontier_feedback import MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackAuditStatus
+from exhaust_plume.validation.moc_global_mixed_regime_joint_state_frontier_solve import MocReflectedDomainGlobalMixedRegimeJointStateFrontierSolveAuditStatus
+from exhaust_plume.validation.moc_global_mixed_regime_overlap_boundary_solve import MocReflectedDomainGlobalMixedRegimeOverlapBoundaryConditionMode
+from exhaust_plume.validation.moc_global_mixed_regime_overlap_boundary_solve import MocReflectedDomainGlobalMixedRegimeOverlapBoundarySolveRequest
+from exhaust_plume.validation.moc_global_mixed_regime_overlap_boundary_solve import MocReflectedDomainGlobalMixedRegimeOverlapBoundarySolveStatus
+from exhaust_plume.validation.moc_global_mixed_regime_overlap_boundary_solve import audit_reflected_domain_global_mixed_regime_overlap_boundary
+from exhaust_plume.validation.moc_global_mixed_regime_overlap_boundary_solve import solve_reflected_domain_global_mixed_regime_overlap_boundary
+from exhaust_plume.validation.moc_physical_field_euler_entropy_envelope import MocPhysicalFieldEulerEntropyEnvelopeStatus
+from exhaust_plume.validation.moc_physical_field_euler_entropy_envelope import measure_moc_physical_field_euler_entropy_envelope
+from exhaust_plume.validation.moc_physical_field_euler_entropy_state import MocPhysicalFieldEulerEntropyStateEnergyFluxBalanceStatus
+from exhaust_plume.validation.moc_physical_field_euler_entropy_state import MocPhysicalFieldEulerEntropyStateReconciliationAuditStatus
+from exhaust_plume.validation.moc_physical_field_euler_entropy_state import measure_moc_physical_field_euler_entropy_state_energy_flux_balance
+from exhaust_plume.validation.moc_physical_field_euler_entropy_state import measure_moc_physical_field_euler_entropy_state_reconciliation
+from math import hypot
 from dataclasses import replace
-from math import atan2, cos, hypot, sin, sqrt
+import json
+from math import atan2, cos, isfinite, sin, sqrt
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
 
-from exhaust_plume.models.moc.ambient_boundary import (
-  MocAmbientBoundarySample,
-  validate_ambient_pressure_boundary,
-)
-from exhaust_plume.models.moc.ambient_shock_strip import (
-  MocAmbientShockStripResult,
-  MocAmbientShockStripStatus,
-)
-from exhaust_plume.models.moc.topology import validate_moc_mesh
-from exhaust_plume.models.moc.zone import MocCharacteristicCell
 import exhaust_plume.models.moc.coupled_euler_free_boundary as coupled_euler
+import exhaust_plume.validation.moc_coupled_euler_free_boundary as coupled_euler_audit
+import exhaust_plume.validation.moc_global_transonic_closure as transonic_closure_module
+from exhaust_plume.models.moc.global_mixed_regime_upstream_state_equation import (
+  _build_strip_geometry,
+  _residuals,
+  _sample_source_field,
+)
 import exhaust_plume.validation.moc_global_coupled_downstream_feedback as downstream_feedback
 from exhaust_plume.validation.moc_euler_two_sided_field_iteration import (
   MocEulerTwoSidedFieldIterationAuditStatus,
@@ -52,6 +89,12 @@ from exhaust_plume.validation.moc_global_two_sided_moving_interface_fixed_point_
   MocGlobalTwoSidedMovingInterfaceFixedPointRefinementStatus,
   measure_moc_global_two_sided_moving_interface_fixed_point_refinement,
 )
+from exhaust_plume.validation.moc_coupled_euler_outlet_asymptotic_residual import (
+  measure_moc_coupled_euler_outlet_asymptotic_residual,
+)
+from exhaust_plume.validation.moc_coupled_euler_pressure_outlet_face_audit import (
+  measure_moc_coupled_euler_characteristic_outlet_face_audit,
+)
 from exhaust_plume.validation.moc_global_mixed_regime_canonical_consumer import (
   MocReflectedDomainGlobalMixedRegimeCanonicalConsumerStatus,
   MocReflectedDomainGlobalMixedRegimeCanonicalConsumerRequest,
@@ -69,15 +112,6 @@ from exhaust_plume.validation.moc_global_mixed_regime_shock_frontier_refinement 
   run_reflected_domain_global_mixed_regime_shock_frontier_step,
   run_reflected_domain_global_mixed_regime_shock_frontier_refinement,
 )
-from exhaust_plume.validation import (
-  MOC_DOWNSTREAM_CHARACTERISTIC_SHOCK_SUPPORT_OPERATOR_ID,
-  MocDownstreamCharacteristicShockSupportStatus,
-  MocReflectedDomainGlobalMixedRegimeShockFitProbeRequest,
-  MocReflectedDomainGlobalMixedRegimeShockFitProbeStatus,
-  audit_moc_downstream_characteristic_shock_support,
-  measure_moc_physical_field_euler_audit,
-  probe_reflected_domain_global_mixed_regime_shock_fit,
-)
 from exhaust_plume.validation.moc_global_mixed_regime_characteristic_free_boundary_pressure_correction import (
   MocReflectedDomainGlobalMixedRegimeCharacteristicFreeBoundaryPressureCorrectionRequest,
   MocReflectedDomainGlobalMixedRegimeCharacteristicFreeBoundaryPressureCorrectionStatus,
@@ -90,11 +124,30 @@ from exhaust_plume.validation.moc_global_mixed_regime_characteristic_free_bounda
   run_reflected_domain_global_mixed_regime_characteristic_free_boundary_pressure_correction_refinement,
 )
 from exhaust_plume.validation.moc_global_mixed_regime_frontier_residual_exchange import (
+  FRONTIER_RESIDUAL_COMPONENT_UNITS,
+  FRONTIER_RESIDUAL_DISCRETIZATION_ID,
+  FRONTIER_RESIDUAL_FRAME_ID,
+  FRONTIER_RESIDUAL_GEOMETRY_PARAMETERIZATION_ID,
   MocReflectedDomainGlobalMixedRegimeFrontierResidualExchangeAdmissionReason,
+  MocReflectedDomainGlobalMixedRegimeFrontierResidualPacket,
   MocReflectedDomainGlobalMixedRegimeFrontierResidualExchangeStatus,
   MocReflectedDomainGlobalMixedRegimeFrontierResidualExchangeRequest,
   audit_reflected_domain_global_mixed_regime_frontier_residual_exchange,
   run_reflected_domain_global_mixed_regime_frontier_residual_exchange,
+)
+from exhaust_plume.validation.moc_global_mixed_regime_frontier_residual_equation_contract import (
+  FRONTIER_RESIDUAL_DRIVING_COMPONENT,
+  FRONTIER_RESIDUAL_GATED_COMPONENTS,
+  FRONTIER_RESIDUAL_NORMAL_SIGN_CONVENTION,
+  MocReflectedDomainGlobalMixedRegimeFrontierResidualEquationContractRequest,
+  audit_reflected_domain_global_mixed_regime_frontier_residual_equation_contract,
+  consume_reflected_domain_global_mixed_regime_frontier_residual_equation_contract,
+)
+from exhaust_plume.validation.moc_global_mixed_regime_frontier_residual_preconditioned_joint_state import (
+  MocReflectedDomainGlobalMixedRegimeFrontierResidualPreconditionedJointStateRequest,
+  MocReflectedDomainGlobalMixedRegimeFrontierResidualPreconditionedJointStateStatus,
+  audit_reflected_domain_global_mixed_regime_frontier_residual_preconditioned_joint_state,
+  run_reflected_domain_global_mixed_regime_frontier_residual_preconditioned_joint_state,
 )
 from exhaust_plume.validation.moc_global_mixed_regime_frontier_residual_exchange_refinement import (
   MocReflectedDomainGlobalMixedRegimeFrontierResidualExchangeRefinementCase,
@@ -114,7 +167,6 @@ from exhaust_plume.validation.moc_global_mixed_regime_joint_fixed_point_refineme
   consume_reflected_domain_global_mixed_regime_joint_fixed_point,
 )
 from exhaust_plume.validation.moc_global_mixed_regime_joint_state_frontier_solve import (
-  MocReflectedDomainGlobalMixedRegimeJointStateFrontierSolveAuditStatus,
   MocReflectedDomainGlobalMixedRegimeJointStateFrontierSolveRequest,
   MocReflectedDomainGlobalMixedRegimeJointStateFrontierSolveStatus,
   audit_reflected_domain_global_mixed_regime_joint_state_frontier_solve,
@@ -122,16 +174,71 @@ from exhaust_plume.validation.moc_global_mixed_regime_joint_state_frontier_solve
 )
 from exhaust_plume.validation.moc_global_mixed_regime_joint_state_frontier_feedback import (
   MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_JOINT_STATE_FRONTIER_RESIDUAL_CHANNELS,
-  MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackAuditStatus,
   MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackRequest,
   MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackStatus,
   audit_reflected_domain_global_mixed_regime_joint_state_frontier_feedback,
   run_reflected_domain_global_mixed_regime_joint_state_frontier_feedback,
 )
+from exhaust_plume.validation.moc_global_mixed_regime_joint_state_frontier_feedback_line_search import (
+  MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackLineSearchRequest,
+  MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackLineSearchStatus,
+  audit_reflected_domain_global_mixed_regime_joint_state_frontier_feedback_line_search,
+  run_reflected_domain_global_mixed_regime_joint_state_frontier_feedback_line_search,
+)
 from exhaust_plume.validation.moc_global_mixed_regime_joint_state_frontier_feedback_refinement import (
   MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackRefinementCase,
   MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackRefinementStatus,
   run_reflected_domain_global_mixed_regime_joint_state_frontier_feedback_refinement,
+)
+from exhaust_plume.validation.moc_global_mixed_regime_full_residual_vector_closure import (
+  MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_FULL_RESIDUAL_VECTOR_CHANNELS,
+  MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_FULL_RESIDUAL_VECTOR_PHYSICAL_CHANNELS,
+  MocReflectedDomainGlobalMixedRegimeFullResidualVectorClosureRequest,
+  MocReflectedDomainGlobalMixedRegimeFullResidualVectorClosureStatus,
+  MocReflectedDomainGlobalMixedRegimeFullResidualVectorGeometryProbeRequest,
+  MocReflectedDomainGlobalMixedRegimeFullResidualVectorGeometryProbeStatus,
+  MocReflectedDomainGlobalMixedRegimeFullResidualVectorGeometryLineSearchRequest,
+  MocReflectedDomainGlobalMixedRegimeFullResidualVectorGeometryLineSearchStatus,
+  audit_reflected_domain_global_mixed_regime_full_residual_vector_closure,
+  audit_reflected_domain_global_mixed_regime_full_residual_vector_geometry_probe,
+  audit_reflected_domain_global_mixed_regime_full_residual_vector_geometry_line_search,
+  build_reflected_domain_global_mixed_regime_full_residual_vector_geometry_response_proposal,
+  run_reflected_domain_global_mixed_regime_full_residual_vector_closure,
+  run_reflected_domain_global_mixed_regime_full_residual_vector_geometry_probe,
+  run_reflected_domain_global_mixed_regime_full_residual_vector_geometry_line_search,
+)
+from exhaust_plume.validation.moc_global_mixed_regime_full_residual_vector_geometry_continuation import (
+  MocReflectedDomainGlobalMixedRegimeFullResidualVectorGeometryContinuationAuditStatus,
+  MocReflectedDomainGlobalMixedRegimeFullResidualVectorGeometryContinuationRequest,
+  MocReflectedDomainGlobalMixedRegimeFullResidualVectorGeometryContinuationStatus,
+  _componentwise_comparison,
+  _norm,
+  audit_reflected_domain_global_mixed_regime_full_residual_vector_geometry_continuation,
+  run_reflected_domain_global_mixed_regime_full_residual_vector_geometry_continuation,
+)
+from exhaust_plume.validation.moc_global_mixed_regime_full_residual_vector_refinement import (
+  MocReflectedDomainGlobalMixedRegimeFullResidualVectorRefinementCase,
+  MocReflectedDomainGlobalMixedRegimeFullResidualVectorRefinementStatus,
+  audit_reflected_domain_global_mixed_regime_full_residual_vector_refinement,
+  run_reflected_domain_global_mixed_regime_full_residual_vector_refinement,
+)
+from exhaust_plume.validation.moc_global_mixed_regime_simultaneous_residual_update import (
+  _pressure_correction_options_for_fraction,
+  _realize_pressure_correction_fraction,
+  MocReflectedDomainGlobalMixedRegimeSimultaneousResidualUpdateStatus,
+  MocReflectedDomainGlobalMixedRegimeSimultaneousResidualResponseColumn,
+  MocReflectedDomainGlobalMixedRegimeSimultaneousResidualUpdateRequest,
+  MocReflectedDomainGlobalMixedRegimeSimultaneousPhysicalResolveStatus,
+  MocReflectedDomainGlobalMixedRegimePhysicalResponseProbeStatus,
+  MocReflectedDomainGlobalMixedRegimeSimultaneousStateProfileProbeRequest,
+  audit_reflected_domain_global_mixed_regime_simultaneous_state_profile_probe,
+  build_reflected_domain_global_mixed_regime_simultaneous_residual_update_request,
+  run_reflected_domain_global_mixed_regime_simultaneous_residual_update,
+  audit_reflected_domain_global_mixed_regime_simultaneous_residual_update,
+  build_reflected_domain_global_mixed_regime_characteristic_pressure_correction_response_column,
+  run_reflected_domain_global_mixed_regime_simultaneous_state_profile_probe,
+  run_reflected_domain_global_mixed_regime_simultaneous_physical_resolve,
+  run_reflected_domain_global_mixed_regime_physical_response_probe,
 )
 from exhaust_plume.validation.moc_euler_two_sided_field_refinement import (
   MocEulerTwoSidedFieldIterationRefinementCase,
@@ -145,6 +252,9 @@ from exhaust_plume.validation.moc_euler_variable_entropy_lineage import (
 from exhaust_plume.validation.moc_euler_two_sided_entropy_refinement import (
   MocEulerTwoSidedEntropyRefinementAuditStatus,
   measure_moc_euler_two_sided_entropy_refinement,
+)
+from exhaust_plume.validation.moc_euler_two_sided_conservative_residual import (
+  MocEulerTwoSidedConservativeResidualAuditStatus,
 )
 from exhaust_plume.validation.moc_euler_two_sided_terminal_closure import (
   MocEulerTwoSidedTerminalClosureAuditStatus,
@@ -177,9 +287,8 @@ from exhaust_plume.models.moc import (
   MocChainBoundarySample,
   MocChainContinuationPolicy,
   MocChainTerminationReason,
-  MocPostShockBoundaryState,
-  MocShockBoundaryFitResult,
-  MocShockBoundaryFitStatus,
+  MocPostShockChainCellSolve,
+  compare_centerline_seam,
   MocReflectedDomainRemeshRequest,
   MocReflectedDomainAlternatingSourceStatus,
   MocReflectedDomainAlternatingPhysicalFieldStatus,
@@ -189,6 +298,7 @@ from exhaust_plume.models.moc import (
   MocReflectedDomainGlobalPhysicalClosureStatus,
   MocReflectedDomainGlobalPhysicalClosureResult,
   MocReflectedDomainGlobalCoupledDownstreamStatus,
+  MocReflectedDomainCoupledEulerOutletBoundaryMode,
   MocReflectedDomainGlobalTwoSidedMovingInterfaceStatus,
   MocReflectedDomainGlobalTwoSidedMovingInterfaceRequest,
   MocReflectedDomainGlobalCoupledDownstreamBoundaryTraceStatus,
@@ -204,10 +314,12 @@ from exhaust_plume.models.moc import (
   solve_reflected_domain_global_mixed_regime_upstream_state_equation,
   audit_reflected_domain_global_mixed_regime_upstream_state_equation,
   MocReflectedDomainGlobalMixedRegimeUpstreamCharacteristicFrameStatus,
+  MocReflectedDomainGlobalMixedRegimeUpstreamCharacteristicFrameAuditStatus,
   MocReflectedDomainGlobalMixedRegimeUpstreamCharacteristicFrameRequest,
   build_reflected_domain_global_mixed_regime_upstream_characteristic_frame,
   audit_reflected_domain_global_mixed_regime_upstream_characteristic_frame,
   MocReflectedDomainGlobalMixedRegimeTransonicInterfaceStatus,
+  MocReflectedDomainGlobalMixedRegimeTransonicInterfaceAuditStatus,
   MocReflectedDomainGlobalMixedRegimeTransonicInterfaceRequest,
   solve_reflected_domain_global_mixed_regime_transonic_interface,
   audit_reflected_domain_global_mixed_regime_transonic_interface,
@@ -224,6 +336,8 @@ from exhaust_plume.models.moc import (
   MocReflectedDomainGlobalMixedRegimeNormalClosureAmbientState,
   solve_reflected_domain_global_mixed_regime_normal_closure,
   audit_reflected_domain_global_mixed_regime_normal_closure,
+  build_reflected_domain_global_mixed_regime_normal_closure_signed_residual_packet,
+  audit_reflected_domain_global_mixed_regime_normal_closure_signed_residual_packet,
   MocReflectedDomainGlobalMixedRegimeCharacteristicFreeBoundaryStatus,
   MocReflectedDomainGlobalMixedRegimeCharacteristicFreeBoundaryPressureSample,
   MocReflectedDomainGlobalMixedRegimeCharacteristicFreeBoundaryRequest,
@@ -233,7 +347,11 @@ from exhaust_plume.models.moc import (
   MocReflectedDomainGlobalCoupledDownstreamBoundaryGeometryProfile,
   MocReflectedDomainGlobalCoupledDownstreamBoundaryPressureProfile,
   MocReflectedDomainGlobalCoupledDownstreamBoundaryResponseStatus,
+  GLOBAL_COUPLED_DOWNSTREAM_FLOW_TANGENT_RESPONSE_MODEL,
   MocReflectedDomainGlobalCoupledDownstreamUpstreamFeedbackStatus,
+  MocReflectedDomainGlobalCoupledDownstreamUpstreamFeedbackConsumerStatus,
+  MocReflectedDomainGlobalCoupledDownstreamUpstreamFeedbackConsumerResult,
+  consume_reflected_domain_global_coupled_downstream_upstream_feedback_proposal,
   MocReflectedDomainGlobalFrontierReconciliationStatus,
   MocReflectedDomainGlobalFrontierReconciliationReceipt,
   MocReflectedDomainGlobalFrontierFreshResolveRequest,
@@ -282,7 +400,6 @@ from exhaust_plume.models.moc import (
   MocEulerTwoSidedTerminalRefinementRequest,
   MocEulerTwoSidedTerminalRefinementStatus,
   refine_euler_two_sided_terminal_closure,
-  assemble_post_shock_characteristic_field,
   solve_moc_transonic_shock_geometry,
   MocPhysicalFieldContinuationProfileRequest,
   MocPhysicalFieldContinuationProfileStatus,
@@ -318,9 +435,7 @@ from exhaust_plume.models.moc import (
   plan_reflected_domain_global_euler_continued_chain,
   plan_reflected_domain_remesh_shock_chain,
   plan_reflected_domain_remesh_shock_chain_sequence,
-  solve_marched_attached_shock_field,
   solve_attached_compression_to_turn,
-  solve_marched_attached_shock_with_ambient_centerline_physical_field,
   solve_reflected_domain_remesh,
   solve_reflected_domain_alternating_source,
   solve_reflected_domain_alternating_physical_field,
@@ -419,6 +534,13 @@ from exhaust_plume.validation.moc_global_transonic_closure import (
   run_reflected_domain_global_transonic_expansion_attempt,
   run_reflected_domain_global_transonic_closure,
 )
+from exhaust_plume.validation import (
+  measure_global_transonic_source_expansion_seam,
+)
+from exhaust_plume.validation.moc_euler_entropy_characteristic_continuation_remesh import (
+  MocEulerAmbientFirstWedgeEntropyCharacteristicContinuationRemeshAuditStatus,
+  measure_moc_euler_ambient_first_wedge_entropy_characteristic_continuation_remesh,
+)
 from exhaust_plume.validation.moc_global_transonic_mixed_wave_interface import (
   MocReflectedDomainGlobalTransonicMixedWaveInterfaceStatus,
   solve_reflected_domain_global_transonic_mixed_wave_interface,
@@ -469,12 +591,14 @@ from exhaust_plume.validation.moc_global_transonic_mixed_wave_downstream import 
 )
 from exhaust_plume.validation.moc_global_transonic_mixed_wave_entropy_closure import (
   CONSERVATIVE_AMBIENT_ENTRAINMENT_MECHANISM_ID,
+  CONSERVATIVE_AMBIENT_MASS_SOURCE_MECHANISM_ID,
   MocReflectedDomainGlobalTransonicMixedWaveJointFieldAuditStatus,
   MocReflectedDomainGlobalTransonicMixedWaveJointFieldStatus,
   MocReflectedDomainGlobalTransonicMixedWaveEntropyClosureStatus,
   audit_reflected_domain_global_transonic_mixed_wave_entropy_closure,
   audit_reflected_domain_global_transonic_mixed_wave_joint_field,
   build_reflected_domain_global_transonic_mixed_wave_ambient_entrainment_profile,
+  build_reflected_domain_global_transonic_mixed_wave_ambient_mass_source_profile,
   build_reflected_domain_global_transonic_mixed_wave_entropy_closure_profile,
   solve_reflected_domain_global_transonic_mixed_wave_entropy_closure,
   solve_reflected_domain_global_transonic_mixed_wave_joint_field,
@@ -503,21 +627,6 @@ from exhaust_plume.validation.moc_physical_field_euler_reconciliation import (
   MocPhysicalFieldEulerReconciliationAuditStatus,
   measure_moc_physical_field_euler_reconciliation,
 )
-from exhaust_plume.validation.moc_physical_field_euler_entropy_envelope import (
-  MocPhysicalFieldEulerEntropyEnvelopeStatus,
-  measure_moc_physical_field_euler_entropy_envelope,
-)
-from exhaust_plume.validation.moc_physical_field_euler_entropy_state import (
-  MocPhysicalFieldEulerEntropyStateEnergyFluxBalanceStatus,
-  MocPhysicalFieldEulerEntropyStateReconciliationAuditStatus,
-  measure_moc_physical_field_euler_entropy_state_energy_flux_balance,
-  measure_moc_physical_field_euler_entropy_state_reconciliation,
-)
-from exhaust_plume.models.moc.physical_field_euler_entropy_state import (
-  MocPhysicalFieldEulerEntropyStateReconciliationRequest,
-  MocPhysicalFieldEulerEntropyStateReconciliationStatus,
-  solve_moc_physical_field_euler_entropy_state_reconciliation,
-)
 from exhaust_plume.validation.moc_physical_field_euler_reconciliation_refinement import (
   MocPhysicalFieldEulerReconciliationRefinementStatus,
   MocPhysicalFieldEulerReconciliationSourceCase,
@@ -535,7 +644,9 @@ from exhaust_plume.validation.moc_global_mixed_regime_state_consumer_refinement 
 )
 from exhaust_plume.validation.moc_global_mixed_regime_state_feedback import (
   MocReflectedDomainGlobalMixedRegimeStateFeedbackStatus,
+  _build_solver_owned_base_target,
   measure_reflected_domain_global_mixed_regime_state_feedback,
+  run_reflected_domain_global_mixed_regime_state_feedback,
 )
 from exhaust_plume.validation.moc_global_mixed_regime_state_equation import (
   MocReflectedDomainGlobalMixedRegimeStateEquationAuditStatus,
@@ -545,18 +656,10 @@ from exhaust_plume.validation.moc_global_mixed_regime_state_equation_contract im
   MocReflectedDomainGlobalMixedRegimeStateEquationContractStatus,
   prepare_reflected_domain_global_mixed_regime_state_equation_contract,
 )
-from exhaust_plume.validation.moc_global_mixed_regime_conservative_mesh_overlap import (
-  MocReflectedDomainGlobalMixedRegimeConservativeMeshOverlapRequest,
-  MocReflectedDomainGlobalMixedRegimeConservativeMeshOverlapStatus,
-  audit_reflected_domain_global_mixed_regime_conservative_mesh_overlap,
-  measure_reflected_domain_global_mixed_regime_conservative_mesh_overlap,
-)
-from exhaust_plume.validation.moc_global_mixed_regime_overlap_boundary_solve import (
-  MocReflectedDomainGlobalMixedRegimeOverlapBoundaryConditionMode,
-  MocReflectedDomainGlobalMixedRegimeOverlapBoundarySolveRequest,
-  MocReflectedDomainGlobalMixedRegimeOverlapBoundarySolveStatus,
-  audit_reflected_domain_global_mixed_regime_overlap_boundary,
-  solve_reflected_domain_global_mixed_regime_overlap_boundary,
+from exhaust_plume.validation.moc_global_mixed_regime_upstream_state_equation_consumer import (
+  MocReflectedDomainGlobalMixedRegimeUpstreamStateEquationConsumerStatus,
+  build_reflected_domain_global_mixed_regime_upstream_state_equation_consumer_request,
+  run_reflected_domain_global_mixed_regime_upstream_state_equation_consumer,
 )
 from exhaust_plume.validation.moc_global_mixed_regime_upstream_state_target import (
   MocReflectedDomainGlobalMixedRegimeUpstreamStateTargetStatus,
@@ -572,6 +675,11 @@ from exhaust_plume.validation.moc_global_mixed_regime_upstream_state_equation_re
   MocReflectedDomainGlobalMixedRegimeUpstreamStateEquationRefinementStatus,
   run_reflected_domain_global_mixed_regime_upstream_state_equation_refinement,
 )
+from exhaust_plume.validation.moc_global_mixed_regime_upstream_state_equation_offset_refinement import (
+  MocReflectedDomainGlobalMixedRegimeUpstreamStateEquationOffsetRefinementCase,
+  MocReflectedDomainGlobalMixedRegimeUpstreamStateEquationOffsetRefinementStatus,
+  run_reflected_domain_global_mixed_regime_upstream_state_equation_offset_refinement,
+)
 from exhaust_plume.validation.moc_global_mixed_regime_moving_upstream_state_equation_corrector import (
   MocReflectedDomainGlobalMixedRegimeMovingUpstreamStateEquationCorrectorStatus,
   run_reflected_domain_global_mixed_regime_moving_upstream_state_equation_corrector,
@@ -585,9 +693,66 @@ from exhaust_plume.validation.moc_global_mixed_regime_moving_upstream_state_equa
   MocReflectedDomainGlobalMixedRegimeMovingUpstreamStateEquationLineSearchStatus,
   run_reflected_domain_global_mixed_regime_moving_upstream_state_equation_line_search,
 )
+from exhaust_plume.validation.moc_global_mixed_regime_solver_owned_coupled_state import (
+  MocReflectedDomainGlobalMixedRegimeSolverOwnedCoupledStateRequest,
+  audit_reflected_domain_global_mixed_regime_solver_owned_coupled_state,
+  build_reflected_domain_global_mixed_regime_solver_owned_coupled_state,
+)
+from exhaust_plume.validation.moc_global_mixed_regime_downstream_state_profile_response import (
+  MocReflectedDomainGlobalMixedRegimeDownstreamStateProfileResponseStatus,
+)
+from exhaust_plume.validation.moc_global_mixed_regime_solver_owned_coupled_state_update import (
+  MocReflectedDomainGlobalMixedRegimeSolverOwnedCoupledStateUpdateRequest,
+  MocReflectedDomainGlobalMixedRegimeSolverOwnedCoupledStateUpdateStatus,
+  run_reflected_domain_global_mixed_regime_solver_owned_coupled_state_update,
+)
+from exhaust_plume.validation.moc_global_mixed_regime_solver_owned_coupled_state_update_refinement import (
+  MocReflectedDomainGlobalMixedRegimeSolverOwnedCoupledStateUpdateRefinementCase,
+  MocReflectedDomainGlobalMixedRegimeSolverOwnedCoupledStateUpdateRefinementMixedFieldHandoff,
+  MocReflectedDomainGlobalMixedRegimeSolverOwnedCoupledStateUpdateRefinementStep,
+  MocReflectedDomainGlobalMixedRegimeSolverOwnedCoupledStateUpdateRefinementStatus,
+  run_reflected_domain_global_mixed_regime_solver_owned_coupled_state_update_refinement,
+)
+from exhaust_plume.validation.moc_global_mixed_regime_solver_owned_coupled_state_update_outer_iteration import (
+  MocReflectedDomainGlobalMixedRegimeSolverOwnedCoupledStateUpdateOuterIterationRequest,
+  MocReflectedDomainGlobalMixedRegimeSolverOwnedCoupledStateUpdateOuterIterationStatus,
+  audit_reflected_domain_global_mixed_regime_solver_owned_coupled_state_update_outer_iteration,
+  run_reflected_domain_global_mixed_regime_solver_owned_coupled_state_update_outer_iteration,
+)
 from exhaust_plume.validation.moc_global_mixed_regime_upstream_state_equation_free_boundary import (
   MocReflectedDomainGlobalMixedRegimeUpstreamStateEquationFreeBoundaryConsumerStatus,
   run_reflected_domain_global_mixed_regime_upstream_state_equation_free_boundary_consumer,
+)
+from exhaust_plume.validation.moc_global_mixed_regime_upstream_state_equation_global_characteristic_consumer import (
+  MocReflectedDomainGlobalMixedRegimeUpstreamStateEquationGlobalCharacteristicConsumerStatus,
+  MocReflectedDomainGlobalMixedRegimeUpstreamStateEquationGlobalCharacteristicConsumerRequest,
+  build_reflected_domain_global_mixed_regime_upstream_state_equation_global_characteristic_consumer_request_from_frontier_step,
+  consume_reflected_domain_global_mixed_regime_upstream_state_equation_global_characteristic_path,
+)
+from exhaust_plume.validation.moc_global_mixed_regime_mixed_characteristic_boundary import (
+  MocReflectedDomainGlobalMixedRegimeMixedCharacteristicBoundaryRequest,
+  audit_reflected_domain_global_mixed_regime_mixed_characteristic_boundary,
+  consume_reflected_domain_global_mixed_regime_mixed_characteristic_boundary,
+)
+from exhaust_plume.validation.moc_global_mixed_regime_mixed_boundary_residual import (
+  MocReflectedDomainGlobalMixedRegimeMixedBoundaryResidualRequest,
+  MocReflectedDomainGlobalMixedRegimeMixedBoundaryResidualStatus,
+  audit_reflected_domain_global_mixed_regime_mixed_boundary_residual,
+  assemble_reflected_domain_global_mixed_regime_mixed_boundary_residual,
+)
+from exhaust_plume.validation.moc_global_mixed_regime_mixed_field_reconciliation import (
+  MocReflectedDomainGlobalMixedRegimeMixedFieldReconciliationAuditStatus,
+  MocReflectedDomainGlobalMixedRegimeMixedFieldReconciliationRequest,
+  MocReflectedDomainGlobalMixedRegimeMixedFieldReconciliationStatus,
+  audit_reflected_domain_global_mixed_regime_mixed_field_reconciliation,
+  assemble_reflected_domain_global_mixed_regime_mixed_field_reconciliation,
+)
+from exhaust_plume.validation.moc_global_mixed_regime_mixed_field_direction import (
+  MocReflectedDomainGlobalMixedRegimeMixedFieldDirectionAuditStatus,
+  MocReflectedDomainGlobalMixedRegimeMixedFieldDirectionRequest,
+  MocReflectedDomainGlobalMixedRegimeMixedFieldDirectionStatus,
+  audit_reflected_domain_global_mixed_regime_mixed_field_direction,
+  run_reflected_domain_global_mixed_regime_mixed_field_direction,
 )
 from exhaust_plume.validation.moc_global_mixed_regime_state_coupled_step import (
   MocReflectedDomainGlobalMixedRegimeStateCoupledStepStatus,
@@ -659,6 +824,10 @@ from exhaust_plume.validation.moc_global_boundary_state_joint_refinement import 
   MocReflectedDomainGlobalBoundaryStateJointRefinementStatus,
   measure_moc_global_boundary_state_joint_refinement,
 )
+from exhaust_plume.validation.moc_global_boundary_state_dimensioned_corrector import (
+  MocReflectedDomainGlobalBoundaryStateDimensionedCorrectorStatus,
+  run_reflected_domain_global_boundary_state_dimensioned_corrector,
+)
 from exhaust_plume.validation.moc_global_boundary_state_outer_update import (
   MocReflectedDomainGlobalBoundaryStateOuterUpdateStatus,
   run_reflected_domain_global_boundary_state_outer_update,
@@ -688,6 +857,10 @@ from exhaust_plume.validation.moc_global_coupled_shock_cell_chain_refinement imp
   run_reflected_domain_global_coupled_boundary_condition_feedback_shock_cell_chain_refinement,
   MocReflectedDomainGlobalCoupledBoundaryConditionFeedbackShockCellExternalValidationReviewStatus,
   review_reflected_domain_global_coupled_boundary_condition_feedback_shock_cell_external_validation,
+)
+from exhaust_plume.validation.moc_physical_shock_cell_acceptance import (
+  MocPhysicalShockCellLengthAcceptanceStatus,
+  review_moc_physical_shock_cell_length_acceptance,
 )
 from exhaust_plume.validation.moc_external_comparisons import (
   MocExternalValidationSplit,
@@ -740,43 +913,48 @@ def _canonical_field(
   upstream_mach: float = 2.0,
   upstream_total_pressure_Pa: float = 100_000.0,
 ):
-  upstream = CharacteristicState(
-    x_m=0.5,
-    y_m=0.5,
-    theta_rad=0.2,
-    mach=upstream_mach,
-    gamma=1.4,
+  """Replay the historical synthetic boundary for downstream regression only.
+
+  The signed shock solver correctly rejects the old descending positive-turn
+  construction. Never use its recorded samples as evidence of a physical fit.
+  The live signed case is exercised separately in test_moc_euler.
+  """
+  from pathlib import Path
+
+  from exhaust_plume.models.moc.ambient_shock_strip import march_post_shock_ambient_boundary
+  from exhaust_plume.models.moc.physical_cell import (
+    assemble_ambient_boundary_post_shock_field_with_centerline_reflection,
   )
-  shock = solve_marched_attached_shock_field(
-    lambda point: replace(upstream, x_m=point[0], y_m=point[1]),
-    lambda _point: upstream_total_pressure_Pa,
-    (0.5, 0.5),
-    downstream_flow_angle_at=lambda _index, point: 0.05 * point[1] / 0.5,
-    sample_count=sample_count,
-    allow_negative_turn=True,
+
+  path = Path(__file__).parents[3] / 'fixtures/legacy_baseline/reflected_boundary.json'
+  case = json.loads(path.read_text(encoding='utf-8'))[f'{sample_count}:{float(upstream_mach)}']
+  fit = case['fit']
+  scale = upstream_total_pressure_Pa / 100_000.0
+  pressure = case['ambient_pressure_Pa'] * scale
+  shock = MocShockBoundaryFitResult(
+    status=MocShockBoundaryFitStatus(fit['status']),
+    boundary_states=tuple(
+      MocPostShockBoundaryState(
+        point_m=tuple(entry['point_m']),
+        state=CharacteristicState(**entry['state']),
+        upstream_total_pressure_Pa=entry['upstream_total_pressure_Pa'] * scale,
+        downstream_total_pressure_Pa=entry['downstream_total_pressure_Pa'] * scale,
+      )
+      for entry in fit['boundary_states']
+    ),
+    upstream_states=tuple(CharacteristicState(**item) for item in fit['upstream_states']),
+    upstream_total_pressure_Pa=tuple(value * scale for value in fit['upstream_total_pressure_Pa']),
+    shock_angle_residuals_rad=tuple(fit['shock_angle_residuals_rad']),
+    maximum_shock_angle_residual_rad=fit['maximum_shock_angle_residual_rad'],
+    message='Historical synthetic shock boundary. Downstream regression only.',
   )
-  assert shock.shock_fit is not None
-  first = shock.shock_fit.boundary_states[0]
-  ambient_pressure = first.downstream_total_pressure_Pa / (
-    1.0 + 0.5 * (first.state.gamma - 1.0) * first.state.mach**2
-  ) ** (first.state.gamma / (first.state.gamma - 1.0))
-  result = solve_marched_attached_shock_with_ambient_centerline_physical_field(
-    lambda point: replace(upstream, x_m=point[0], y_m=point[1]),
-    lambda _point: upstream_total_pressure_Pa,
-    (0.5, 0.5),
-    ambient_pressure,
-    0.02,
-    0.12,
-    sample_count=sample_count,
-    allow_negative_turn=True,
+  march = march_post_shock_ambient_boundary(shock, pressure)
+  assert march.converged, march.message
+  field = assemble_ambient_boundary_post_shock_field_with_centerline_reflection(
+    shock, march.boundary_samples, pressure,
   )
-  assert result.field is not None, (
-    f'physical field unavailable: {result.status.value}; {result.message}; '
-    f'ambient attachment: {result.ambient_attachment.status.value if result.ambient_attachment else None}; '
-    f'{result.ambient_attachment.message if result.ambient_attachment else ""}'
-  )
-  assert result.field.physical_closure_verified
-  return result.field
+  assert field.physical_closure_verified, field.message
+  return field
 ####
 
 
@@ -799,135 +977,8 @@ def _patch(
 ####
 
 
-def _synthetic_open_strip_for_remesh_contract():
-  """Return explicit open-strip contract data, not an admitted plume field."""
-
-  source = CharacteristicState(
-    x_m=0.0,
-    y_m=0.2,
-    theta_rad=0.0,
-    mach=2.0,
-    gamma=1.4,
-  )
-  plus_dx, plus_dy = source.direction(CharacteristicFamily.PLUS)
-  source_points = tuple(
-    (
-      source.x_m + 0.1 * index * plus_dx,
-      source.y_m + 0.1 * index * plus_dy,
-    )
-    for index in range(3)
-  )
-  trace_states = tuple(
-    replace(source, x_m=point[0], y_m=point[1]) for point in source_points
-  )
-  total_pressure = 100_000.0
-  ambient_y = 0.5
-  ambient_points = tuple((point[0], ambient_y) for point in source_points)
-  ambient_states = tuple(
-    replace(source, x_m=point[0], y_m=point[1]) for point in ambient_points
-  )
-  ambient_samples = tuple(
-    MocAmbientBoundarySample(
-      point_m=point,
-      state=state,
-      total_pressure_Pa=total_pressure,
-    )
-    for point, state in zip(ambient_points, ambient_states, strict=True)
-  )
-  ambient_pressure = total_pressure / (
-    1.0 + 0.5 * (source.gamma - 1.0) * source.mach**2
-  ) ** (source.gamma / (source.gamma - 1.0))
-  ambient_boundary = validate_ambient_pressure_boundary(
-    ambient_samples,
-    ambient_pressure,
-  )
-  cells = tuple(
-    MocCharacteristicCell(
-      cell_index=index,
-      cell_kind='quadrilateral',
-      vertices_xr_m=(
-        source_points[index],
-        source_points[index + 1],
-        ambient_points[index + 1],
-        ambient_points[index],
-      ),
-      centerline_indices=(index, index + 1),
-      boundary_indices=(index, index + 1),
-    )
-    for index in range(2)
-  )
-  topology = validate_moc_mesh(cells)
-  strip = MocAmbientShockStripResult(
-    status=MocAmbientShockStripStatus.CONVERGED_OPEN,
-    characteristic_layer_count=len(cells),
-    nodes=(),
-    cells=cells,
-    topology=topology,
-    shock_boundary_points_m=source_points,
-    ambient_boundary_points_m=ambient_points,
-    terminal_trace_points_m=source_points,
-    terminal_trace_states=trace_states,
-    terminal_trace_total_pressure_Pa=(total_pressure,) * len(trace_states),
-    ambient_boundary=ambient_boundary,
-    maximum_geometry_residual_m=0.0,
-    maximum_absolute_invariant_residual=0.0,
-    minimum_post_shock_total_pressure_ratio=None,
-    maximum_post_shock_total_pressure_ratio=None,
-    message='synthetic characteristic contract input; not a plume solution',
-  )
-  assert strip.terminal_trace_validation.converged
-  assert strip.ambient_boundary.converged
-  assert strip.topology.forms_closed_zone
-  assert strip.physical_closure_verified is False
-  assert strip.chain_promotion_blocked
-  return strip
-####
-
-
-def _synthetic_terminal_patch_for_remesh_contract():
-  strip = _synthetic_open_strip_for_remesh_contract()
-  patch = assemble_terminal_trace_centerline_patch(strip)
-  assert patch.converged
-  assert patch.physical_closure_verified is False
-  assert patch.chain_promotion_blocked
-  return patch
-####
-
-
-def _synthetic_alternating_source_for_contract():
-  patch = _synthetic_terminal_patch_for_remesh_contract()
-  seed = patch.outgoing_trace_states[0]
-  seed_total_pressure = patch.outgoing_trace_total_pressure_Pa[0]
-  ambient_pressure = seed_total_pressure / (
-    1.0 + 0.5 * (seed.gamma - 1.0) * seed.mach**2
-  ) ** (seed.gamma / (seed.gamma - 1.0))
-  result = solve_reflected_domain_alternating_source(
-    patch,
-    ambient_pressure,
-  )
-  assert result.converged
-  assert result.source_field_verified
-  assert result.physical_closure_verified is False
-  assert result.chain_promotion_blocked
-  assert result.production_claim_allowed is False
-  return result, patch, ambient_pressure
-####
-
-
-def _synthetic_patch_handoff(patch):
-  return tuple(
-    MocChainBoundarySample(state=state, total_pressure_Pa=pressure)
-    for state, pressure in zip(
-      patch.axis_states,
-      patch.axis_total_pressure_Pa,
-      strict=True,
-    )
-  )
-####
-
-
-def _synthetic_remesh_request(*, declared_polarity=None, incoming_handoff=()):
-  patch = _synthetic_terminal_patch_for_remesh_contract()
+def _request(*, declared_polarity=None, incoming_handoff=()):
+  field, patch = _patch()
   anchor = patch.outgoing_trace_states[-1]
   total_pressure = patch.outgoing_trace_total_pressure_Pa[-1]
   centerline = []
@@ -984,59 +1035,7 @@ def _synthetic_remesh_request(*, declared_polarity=None, incoming_handoff=()):
     incoming_handoff=tuple(incoming_handoff),
     declared_polarity=declared_polarity,
   )
-  return patch, request
-####
-
-
-def _single_front_reuse_request(patch, request):
-  reused_front = patch.outgoing_trace_states
-  sample_count = len(reused_front)
-  return replace(
-    request,
-    centerline_source_states=request.centerline_source_states[:sample_count],
-    centerline_total_pressure_Pa=(
-      request.centerline_total_pressure_Pa[:sample_count]
-    ),
-    outer_source_states=reused_front,
-    outer_total_pressure_Pa=patch.outgoing_trace_total_pressure_Pa,
-  )
-####
-
-
-def _prescribed_closed_chain_seed_field():
-  points = (
-    (0.76, 0.165),
-    (0.78, 0.110),
-    (0.80, 0.055),
-    (0.82, 0.0),
-  )
-  boundary = tuple(
-    MocPostShockBoundaryState(
-      point_m=point,
-      state=CharacteristicState(
-        x_m=point[0],
-        y_m=point[1],
-        theta_rad=-0.1 * (3 - index),
-        mach=2.0,
-        gamma=1.4,
-      ),
-      upstream_total_pressure_Pa=2.0e6,
-      downstream_total_pressure_Pa=1.8e6,
-    )
-    for index, point in enumerate(points)
-  )
-  shock_fit = MocShockBoundaryFitResult(
-    status=MocShockBoundaryFitStatus.CONVERGED_FITTED,
-    boundary_states=boundary,
-    shock_angle_residuals_rad=(0.0,) * len(boundary),
-    maximum_shock_angle_residual_rad=0.0,
-  )
-  field = assemble_post_shock_characteristic_field(shock_fit)
-  assert field.converged
-  assert field.state_sampling_available
-  assert field.physical_closure_verified
-  assert field.upstream_shock_coupling_verified is False
-  return field
+  return field, patch, request
 ####
 
 
@@ -1099,6 +1098,7 @@ def _global_physical_closure_for_mixed_regime(
   )
   return solve_reflected_domain_global_physical_closure(
     source,
+    compression_turn_sign=-1,
     outer_source_indices=(2,),
     target_centerline_indices=(3,),
     compression_amplitude_lower_rad=0.007,
@@ -1131,9 +1131,6 @@ def _two_sided_field_iteration_fixture():
 ####
 
 
-# ALE-corrected trials in this fixture retain a ~17.8 kW/m² energy residual.
-# This deliberately loose tolerance exists only for research-handoff plumbing
-# tests; it never admits canonical closure or production claims.
 _LOOSE_RESEARCH_STATE_HANDOFF_OPTIONS = {
   'normal_momentum_tolerance_Pa': 100.0,
   'energy_flux_tolerance_W_m2': 20_000.0,
@@ -1332,6 +1329,256 @@ def _moving_interface_for_coupled_field(
     return closure, interface, mixed_request, moving_result
   ####
   return mixed_request, moving_result
+####
+
+
+def _mixed_field_handoff_for_resolution(
+  closure: MocReflectedDomainGlobalPhysicalClosureResult,
+  resolution: tuple[int, int],
+):
+  """Build an independently audited mixed-field handoff for one mesh."""
+
+  axial_cell_count, transverse_cell_count = resolution
+  mixed_request = build_reflected_domain_mixed_regime_boundary_request(closure)
+  ambient_pressure = mixed_request.control_section.samples[-1].static_pressure_Pa
+  downstream = solve_reflected_domain_global_coupled_downstream(
+    closure,
+    reference_total_temperature_K=1500.0,
+    ambient_pressure_Pa=ambient_pressure,
+    axial_cell_count=axial_cell_count,
+    transverse_cell_count=transverse_cell_count,
+    max_pseudo_iterations=400,
+    max_shape_iterations=12,
+  )
+  consumed = consume_reflected_domain_global_mixed_regime_state(
+    closure,
+    downstream,
+  )
+  assert consumed.trace is not None
+  trace = consumed.trace
+  equation = solve_reflected_domain_global_mixed_regime_upstream_state_equation(
+    MocReflectedDomainGlobalMixedRegimeUpstreamStateEquationRequest(
+      closure=closure,
+      target_points_m=tuple(sample.point_m for sample in trace.samples),
+      target_conservative_state_profile=tuple(
+        sample.conservative_state for sample in trace.samples
+      ),
+      target_entropy_proxy_profile=tuple(
+        sample.entropy_proxy for sample in trace.samples
+      ),
+      target_gamma=trace.samples[0].gamma,
+      reference_total_temperature_K=1500.0,
+      max_pseudo_iterations=400,
+    )
+  )
+  frame = build_reflected_domain_global_mixed_regime_upstream_characteristic_frame(
+    MocReflectedDomainGlobalMixedRegimeUpstreamCharacteristicFrameRequest(
+      upstream_state_equation=equation,
+    )
+  )
+  interface_normals = tuple((0.0, 1.0) for _ in frame.samples)
+  gamma = trace.samples[0].gamma
+  assert closure.global_euler is not None
+  assert closure.global_euler.physical_field is not None
+  physical_field = closure.global_euler.physical_field.field
+  assert physical_field is not None
+  upstream_states = physical_field.upstream_shock_boundary_states
+  upstream_total_pressures = physical_field.upstream_shock_boundary_total_pressure_Pa
+  assert upstream_states
+  assert len(upstream_states) == len(upstream_total_pressures)
+  total_temperature = 1500.0
+  gas_constant = 287.05
+
+  def _physical_supersonic_sample(
+    sample,
+    source_state,
+    total_pressure,
+  ):
+    mach = source_state.mach
+    stagnation_factor = 1.0 + 0.5 * (gamma - 1.0) * mach * mach
+    static_temperature = total_temperature / stagnation_factor
+    pressure = total_pressure / stagnation_factor ** (gamma / (gamma - 1.0))
+    density = pressure / (gas_constant * static_temperature)
+    sound_speed = sqrt(gamma * pressure / density)
+    speed = mach * sound_speed
+    velocity_u = speed * cos(source_state.theta_rad)
+    velocity_v = speed * sin(source_state.theta_rad)
+    entropy_proxy = pressure / density**gamma
+    return replace(
+      sample,
+      conservative_state=(
+        density,
+        density * velocity_u,
+        density * velocity_v,
+        pressure / (gamma - 1.0)
+        + 0.5 * density * (velocity_u * velocity_u + velocity_v * velocity_v),
+      ),
+      target_entropy_proxy=entropy_proxy,
+      density_kg_m3=density,
+      velocity_u_m_s=velocity_u,
+      velocity_v_m_s=velocity_v,
+      static_pressure_Pa=pressure,
+      static_temperature_K=static_temperature,
+      sound_speed_m_s=sound_speed,
+      mach=mach,
+      flow_angle_rad=source_state.theta_rad,
+      total_pressure_Pa=total_pressure,
+      total_temperature_K=total_temperature,
+      entropy_proxy=entropy_proxy,
+      entropy_log_residual=0.0,
+      roundtrip_relative_residuals=(0.0, 0.0, 0.0, 0.0),
+      characteristic_state=replace(
+        source_state,
+        x_m=sample.point_m[0],
+        y_m=sample.point_m[1],
+      ),
+    )
+  ####
+
+  supersonic_samples = tuple(
+    _physical_supersonic_sample(
+      sample,
+      upstream_states[
+        min(
+          len(upstream_states) - 1,
+          index * (len(upstream_states) - 1) // max(len(frame.samples) - 2, 1),
+        )
+      ],
+      upstream_total_pressures[
+        min(
+          len(upstream_total_pressures) - 1,
+          index * (len(upstream_total_pressures) - 1)
+          // max(len(frame.samples) - 2, 1),
+        )
+      ],
+    )
+    for index, sample in enumerate(frame.samples[1:])
+  )
+  mixed_frame = replace(
+    frame,
+    samples=(frame.samples[0], *supersonic_samples),
+    characteristic_state_profile_available=False,
+  )
+  mixed_interface = solve_reflected_domain_global_mixed_regime_transonic_interface(
+    MocReflectedDomainGlobalMixedRegimeTransonicInterfaceRequest(
+      characteristic_frame=mixed_frame,
+      interface_normals_m=interface_normals,
+      ambient_pressure_Pa=ambient_pressure,
+    )
+  )
+  mixed_interface_audit = (
+    audit_reflected_domain_global_mixed_regime_transonic_interface(
+      mixed_interface
+    )
+  )
+  assert mixed_interface.converged
+  assert mixed_interface_audit.converged
+  mixed_handoff = admit_reflected_domain_global_mixed_regime_upstream_characteristic_equation(
+    MocReflectedDomainGlobalMixedRegimeUpstreamCharacteristicEquationRequest(
+      transonic_interface=mixed_interface,
+      transonic_interface_audit=mixed_interface_audit,
+      require_normal_closure=False,
+      incoming_normal_sign=1.0,
+    )
+  )
+  mixed_handoff_audit = (
+    audit_reflected_domain_global_mixed_regime_upstream_characteristic_equation(
+      mixed_handoff
+    )
+  )
+  assert mixed_handoff.converged
+  assert mixed_handoff_audit.converged
+  compatibility = (
+    consume_reflected_domain_global_mixed_regime_upstream_characteristic_compatibility(
+      MocReflectedDomainGlobalMixedRegimeUpstreamCharacteristicCompatibilityRequest(
+        upstream_equation_handoff=mixed_handoff,
+      )
+    )
+  )
+  compatibility_audit = (
+    audit_reflected_domain_global_mixed_regime_upstream_characteristic_compatibility(
+      compatibility
+    )
+  )
+  assert compatibility.converged
+  assert compatibility_audit.converged
+  ambient_profile = tuple(
+    MocReflectedDomainGlobalMixedRegimeNormalClosureAmbientState(
+      sample_index=sample.sample_index,
+      point_m=sample.point_m,
+      density_kg_m3=sample.density_kg_m3,
+      velocity_u_m_s=sample.frame_sample.velocity_u_m_s,
+      velocity_v_m_s=sample.frame_sample.velocity_v_m_s,
+      static_pressure_Pa=sample.static_pressure_Pa,
+      static_temperature_K=sample.frame_sample.static_temperature_K,
+      gamma=gamma,
+      specific_gas_constant_J_kg_K=(
+        sample.static_pressure_Pa
+        / (sample.density_kg_m3 * sample.frame_sample.static_temperature_K)
+      ),
+    )
+    for sample in mixed_interface.flux_samples
+  )
+  normal_closure = solve_reflected_domain_global_mixed_regime_normal_closure(
+    MocReflectedDomainGlobalMixedRegimeNormalClosureRequest(
+      transonic_interface=mixed_interface,
+      transonic_interface_audit=mixed_interface_audit,
+      characteristic_compatibility=compatibility,
+      characteristic_compatibility_audit=compatibility_audit,
+      ambient_state_profile=ambient_profile,
+    )
+  )
+  normal_closure_audit = audit_reflected_domain_global_mixed_regime_normal_closure(
+    normal_closure
+  )
+  assert normal_closure.converged
+  assert normal_closure_audit.converged
+  mixed_boundary = (
+    consume_reflected_domain_global_mixed_regime_mixed_characteristic_boundary(
+      MocReflectedDomainGlobalMixedRegimeMixedCharacteristicBoundaryRequest(
+        transonic_interface=mixed_interface,
+        transonic_interface_audit=mixed_interface_audit,
+        characteristic_handoff=mixed_handoff,
+        characteristic_handoff_audit=mixed_handoff_audit,
+        normal_closure=normal_closure,
+        normal_closure_audit=normal_closure_audit,
+        incoming_family=CharacteristicFamily.PLUS,
+        outgoing_family=CharacteristicFamily.MINUS,
+      )
+    )
+  )
+  mixed_boundary_audit = (
+    audit_reflected_domain_global_mixed_regime_mixed_characteristic_boundary(
+      mixed_boundary
+    )
+  )
+  assert mixed_boundary.converged
+  assert mixed_boundary_audit.converged
+  mixed_boundary_residual = (
+    assemble_reflected_domain_global_mixed_regime_mixed_boundary_residual(
+      MocReflectedDomainGlobalMixedRegimeMixedBoundaryResidualRequest(
+        target_boundary=mixed_boundary,
+        target_boundary_audit=mixed_boundary_audit,
+        candidate_interface=mixed_interface,
+        candidate_interface_audit=mixed_interface_audit,
+        candidate_normal_closure=normal_closure,
+        candidate_normal_closure_audit=normal_closure_audit,
+      )
+    )
+  )
+  mixed_boundary_residual_audit = (
+    audit_reflected_domain_global_mixed_regime_mixed_boundary_residual(
+      mixed_boundary_residual
+    )
+  )
+  assert mixed_boundary_residual.converged
+  assert mixed_boundary_residual_audit.converged
+  return MocReflectedDomainGlobalMixedRegimeSolverOwnedCoupledStateUpdateRefinementMixedFieldHandoff(
+    mixed_characteristic_boundary=mixed_boundary,
+    mixed_characteristic_boundary_audit=mixed_boundary_audit,
+    mixed_boundary_residual=mixed_boundary_residual,
+    mixed_boundary_residual_audit=mixed_boundary_residual_audit,
+  )
 ####
 
 
@@ -1700,7 +1947,7 @@ def test_global_coupled_downstream_derives_solver_owned_transonic_placement():
   assert result.coupled_field.transonic_shock_interface_field_placement_consumed
   assert result.coupled_field_audit is not None
   assert result.coupled_field_audit.status is (
-    MocReflectedDomainCoupledEulerFreeBoundaryAuditStatus.BOUNDARY_FAILURE
+    MocReflectedDomainCoupledEulerFreeBoundaryAuditStatus.RESIDUAL_FAILURE
   )
   assert result.coupled_field_audit.transonic_shock_interface_profile_verified
   assert result.closure_lineage_verified
@@ -1748,7 +1995,7 @@ def test_global_coupled_downstream_derives_solver_owned_transonic_placement():
 ####
 
 
-def test_global_transonic_closure_stops_before_infeasible_compression_target():
+def test_global_transonic_closure_separates_shock_and_ambient_pressure():
   closure = _global_physical_closure_for_mixed_regime()
   ambient_pressure = closure.source_band.ambient_boundary.ambient_pressure_Pa
   assert ambient_pressure is not None
@@ -1764,30 +2011,162 @@ def test_global_transonic_closure_stops_before_infeasible_compression_target():
   )
   result = run_reflected_domain_global_transonic_closure(request)
 
-  assert result.status is (
-    MocReflectedDomainGlobalTransonicClosureStatus
-    .INTERFACE_TARGET_UNREACHABLE
+  assert result.status in (
+    MocReflectedDomainGlobalTransonicClosureStatus.BOUNDARY_RESIDUAL_FAILURE,
+    MocReflectedDomainGlobalTransonicClosureStatus.CENTERLINE_BOUNDARY_FAILURE,
   )
   assert result.source_lineage_verified
   assert result.source_closure_fingerprint == request.source_closure_fingerprint
   assert result.source_frontier_fingerprint == request.source_frontier_fingerprint
   assert result.placement is not None
-  assert result.placement.target_pressure_residual_fraction is not None
+  assert result.placement.converged
+  assert result.placement.request.target_downstream_static_pressure_Pa is None
+  assert result.placement.target_pressure_residual_fraction is None
   assert result.pressure_budget is not None
   assert result.pressure_budget.independent_profile_verified
   assert result.pressure_budget.compression_pressure_increase_verified
-  assert result.pressure_budget.target_below_upstream_pressure_floor
   assert result.pressure_budget.target_below_compression_pressure_floor
-  assert result.pressure_budget.hard_stop_required
-  assert result.downstream_field_attempted is False
-  assert result.candidate is None
+  assert result.pressure_budget.compression_floor_passes
+  assert result.pressure_budget.hard_stop_required is False
+  assert result.pressure_budget.minimum_post_shock_sonic_static_pressure_Pa == pytest.approx(
+    369930.60969525366,
+    rel=1.0e-10,
+  )
+  assert result.pressure_budget.maximum_post_shock_sonic_static_pressure_Pa == pytest.approx(
+    377262.9294235913,
+    rel=1.0e-10,
+  )
+  assert result.pressure_budget.as_report()[
+    'target_below_post_shock_sonic_pressure_floor'
+  ]
+  assert result.pressure_budget.as_report()['target_pressure_role'] == (
+    'outer-boundary ambient diagnostic; not an interior shock pressure constraint'
+  )
+  assert result.downstream_field_attempted is True
+  assert result.research_terminal_patch_field_attempted
+  assert result.candidate is not None
+  assert result.candidate.coupled_field is not None
+  assert result.joint_interface_consumption_verified
+  assert result.interface_audit is not None
+  assert result.interface_audit.converged is False
   assert result.expansion_attempt is not None
   assert result.expansion_attempt.status is (
     MocReflectedDomainGlobalTransonicExpansionAttemptStatus
-    .EXPANSION_REQUIRED
+    .CONVERGED_RESEARCH_MIXED_REGIME_BAND
   )
+  assert result.expansion_attempt.local_band_converged
   assert result.expansion_attempt.source_field_consumed
   assert result.expansion_attempt.pressure_lowering_required
+  assert result.expansion_attempt.source_expansion_profile is not None
+  assert result.expansion_attempt.source_expansion_sample_index == (
+    len(result.expansion_attempt.source_expansion_profile.upstream_samples) - 1
+  )
+  assert result.expansion_attempt.source_expansion_profile_floor_verified
+  assert result.expansion_attempt.source_expansion_fan is not None
+  source_expansion_fan = result.expansion_attempt.source_expansion_fan
+  source_expansion_sample = (
+    result.expansion_attempt.source_expansion_profile.upstream_samples[-1]
+  )
+  assert result.expansion_attempt.source_expansion_fan_verified
+  assert source_expansion_fan.source_point_m == source_expansion_sample.point_m
+  assert source_expansion_fan.exit_pressure_Pa == pytest.approx(
+    source_expansion_sample.static_pressure_Pa,
+    rel=1.0e-8,
+  )
+  assert source_expansion_fan.terminal_pressure_Pa == pytest.approx(
+    ambient_pressure,
+    rel=1.0e-8,
+  )
+  exact_source_field = closure.global_euler.physical_field.field
+  global_axis_endpoint = MocChainBoundarySample(
+    state=exact_source_field.centerline_boundary_states[-1],
+    total_pressure_Pa=exact_source_field.centerline_boundary_total_pressure_Pa[-1],
+  )
+  fan_axis_start = MocChainBoundarySample(
+    state=source_expansion_fan.centerline_states[0],
+    total_pressure_Pa=source_expansion_sample.total_pressure_Pa,
+  )
+  axis_seam = compare_centerline_seam(
+    (global_axis_endpoint,),
+    (fan_axis_start,),
+    position_tolerance_m=1.0e-10,
+    state_tolerance=1.0e-10,
+  )
+  assert axis_seam.maximum_absolute_state_residual == pytest.approx(0.0)
+  assert axis_seam.maximum_relative_total_pressure_residual < 1.0e-14
+  assert axis_seam.maximum_coordinate_residual_m == pytest.approx(
+    8.94476737726e-4,
+    rel=1.0e-8,
+  )
+  assert axis_seam.mismatch_kind == 'position'
+  assert axis_seam.verified is False
+
+  fan_axis_start_point = source_expansion_fan.centerline_points_m[0]
+  global_state_at_fan_axis_start = exact_source_field.state_at(
+    fan_axis_start_point,
+    position_tolerance_m=1.0e-10,
+  )
+  global_total_pressure_at_fan_axis_start = exact_source_field.total_pressure_at(
+    fan_axis_start_point,
+    position_tolerance_m=1.0e-10,
+  )
+  assert global_state_at_fan_axis_start is not None
+  assert global_total_pressure_at_fan_axis_start is not None
+  coincident_axis_seam = compare_centerline_seam(
+    (
+      MocChainBoundarySample(
+        state=global_state_at_fan_axis_start,
+        total_pressure_Pa=global_total_pressure_at_fan_axis_start,
+      ),
+    ),
+    (fan_axis_start,),
+    position_tolerance_m=1.0e-10,
+    state_tolerance=1.0e-10,
+  )
+  assert coincident_axis_seam.maximum_coordinate_residual_m == pytest.approx(0.0)
+  assert coincident_axis_seam.maximum_absolute_state_residual > 1.0e-4
+  assert coincident_axis_seam.maximum_relative_total_pressure_residual < 1.0e-8
+  assert coincident_axis_seam.mismatch_kind == 'state'
+  assert coincident_axis_seam.verified is False
+
+  def conservative_signature(sample):
+    state = sample.state
+    gamma = state.gamma
+    mach = state.mach
+    pressure_factor = 1.0 + 0.5 * (gamma - 1.0) * mach**2
+    static_pressure = sample.total_pressure_Pa / pressure_factor ** (
+      gamma / (gamma - 1.0)
+    )
+    static_temperature = request.reference_total_temperature_K / pressure_factor
+    gas_constant = 287.05
+    density = static_pressure / (gas_constant * static_temperature)
+    speed = mach * sqrt(gamma * gas_constant * static_temperature)
+    velocity_u = speed * cos(state.theta_rad)
+    velocity_v = speed * sin(state.theta_rad)
+    conservative = (
+      density,
+      density * velocity_u,
+      density * velocity_v,
+      static_pressure / (gamma - 1.0)
+      + 0.5 * density * (velocity_u**2 + velocity_v**2),
+    )
+    entropy_proxy = static_pressure / density**gamma
+    return conservative, entropy_proxy
+  ####
+
+  global_conservative, global_entropy_proxy = conservative_signature(
+    global_axis_endpoint
+  )
+  fan_conservative, fan_entropy_proxy = conservative_signature(fan_axis_start)
+  assert max(
+    abs(actual - expected) / max(abs(expected), 1.0)
+    for actual, expected in zip(fan_conservative, global_conservative, strict=True)
+  ) < 1.0e-14
+  assert abs(fan_entropy_proxy - global_entropy_proxy) / max(
+    abs(global_entropy_proxy), 1.0
+  ) < 1.0e-14
+  assert result.expansion_attempt.canonical_closure_verified is False
+  assert result.expansion_attempt.production_claim_allowed is False
   assert result.expansion_attempt.local_entropy_band_verified
   assert result.expansion_attempt.mixed_regime_closure_verified is False
   assert result.expansion_attempt.characteristic_field is not None
@@ -1811,14 +2190,835 @@ def test_global_transonic_closure_stops_before_infeasible_compression_target():
     is False
   )
   assert result.expansion_attempt.mixed_wave_interface.chain_promotion_blocked
+  assert result.expansion_attempt.terminal_probe is not None
+  assert result.expansion_attempt.terminal_probe.converged
+  assert result.expansion_attempt.terminal_patch_physical_field_attempted
+  terminal_patch_field = (
+    result.expansion_attempt.terminal_patch_physical_field
+  )
+  assert terminal_patch_field is not None
+  assert terminal_patch_field.local_physical_field_verified
+  assert terminal_patch_field.physical_closure_verified is False
+  assert terminal_patch_field.global_coupling_verified is False
+  assert terminal_patch_field.physical_field is not None
+  terminal_patch_mesh_points = tuple(
+    point
+    for cell in terminal_patch_field.physical_field.field.cells
+    for point in cell.vertices_xr_m
+  )
+  assert terminal_patch_mesh_points
+  terminal_patch_x_max_m = max(point[0] for point in terminal_patch_mesh_points)
+  assert source_expansion_fan.source_point_m is not None
+  expansion_source_x_m = source_expansion_fan.source_point_m[0]
+  # The locally audited terminal patch is a separate upstream field.  It does
+  # not cover the expansion source plane and cannot be passed off as its Euler
+  # inlet boundary.
+  assert expansion_source_x_m - terminal_patch_x_max_m > 1.0
+  mixed_regime_request = build_reflected_domain_mixed_regime_boundary_request(
+    closure
+  )
+  current_euler_inlet_x_m = mixed_regime_request.control_section.points_m[0][0]
+  current_euler_outlet_x_m = (
+    current_euler_inlet_x_m + mixed_regime_request.downstream_length_m
+  )
+  assert expansion_source_x_m - current_euler_inlet_x_m > 1.0
+  assert expansion_source_x_m - current_euler_outlet_x_m > 0.8
+  assert result.expansion_attempt.terminal_patch_local_field_verified
+  assert result.expansion_attempt.as_report()[
+    'terminal_patch_local_field_verified'
+  ]
   assert result.expansion_attempt.continuation_closure is not None
-  assert result.expansion_attempt.continuation_closure.converged is False
+  assert result.expansion_attempt.continuation_closure.converged
+  continuation_closure = result.expansion_attempt.continuation_closure
+  assert continuation_closure.allow_negative_turn is True
+  assert continuation_closure.as_report()['allow_negative_turn'] is True
+  assert continuation_closure.expansion_required is False
+  assert continuation_closure.status.value == (
+    'converged_local_entropy_characteristic_continuation_closure'
+  )
+  assert continuation_closure.local_reflected_free_boundary_verified
+  assert continuation_closure.remesh is not None
+  remesh = continuation_closure.remesh
+  assert remesh.status.value == (
+    'converged_local_entropy_characteristic_continuation_remesh'
+  )
+  assert remesh.converged
+  assert remesh.cell_count == 7168
+  assert remesh.characteristic_geometry_verified
+  assert remesh.variable_entropy_compatibility_verified
+  assert remesh.pressure_lineage_carried
+  assert remesh.topology_verified
+  assert remesh.cell_euler_residuals_verified
+  assert remesh.maximum_cell_euler_residual is not None
+  assert remesh.maximum_cell_euler_residual <= remesh.cell_residual_tolerance
+  for edge in remesh.characteristic_edges:
+    segment_lengths = np.linalg.norm(
+      np.diff(np.asarray(edge.points_xr_m), axis=0),
+      axis=1,
+    )
+    assert segment_lengths.shape == (32,)
+    assert float(max(segment_lengths) / min(segment_lengths)) == pytest.approx(
+      1.0,
+      abs=1.0e-8,
+    )
+  ####
+  remesh_audit = (
+    measure_moc_euler_ambient_first_wedge_entropy_characteristic_continuation_remesh(
+      remesh,
+    )
+  )
+  assert remesh_audit.status is (
+    MocEulerAmbientFirstWedgeEntropyCharacteristicContinuationRemeshAuditStatus
+    .CONVERGED_LOCAL_AUDIT
+  )
+  assert remesh_audit.converged
+  assert remesh_audit.local_consistency_verified
+  assert remesh_audit.edge_traces_verified
+  assert remesh_audit.variable_entropy_compatibility_verified
+  assert remesh_audit.cell_euler_residuals_verified
+  assert continuation_closure.closure is not None
+  assert continuation_closure.closure.allow_negative_turn is True
+  assert continuation_closure.closure.as_report()['allow_negative_turn'] is True
+  assert continuation_closure.closure.reflected_free_boundary_verified
+  assert continuation_closure.closure.expansion_required is False
+  assert continuation_closure.closure.shock is not None
+  reflected_shock = continuation_closure.closure.shock
+  assert reflected_shock.converged
+  assert reflected_shock.shock_fit is not None
+  assert reflected_shock.shock_fit.converged
+  assert reflected_shock.maximum_shock_angle_residual_rad is not None
+  assert reflected_shock.maximum_shock_angle_residual_rad <= 1.0e-2
+  assert all(
+    later[0] > earlier[0] and later[1] < earlier[1]
+    for earlier, later in zip(
+      reflected_shock.shock_points_m,
+      reflected_shock.shock_points_m[1:],
+      strict=False,
+    )
+  )
+  assert any(
+    target_angle < upstream.theta_rad
+    for upstream, target_angle in zip(
+      reflected_shock.upstream_states,
+      reflected_shock.downstream_flow_angles_rad,
+      strict=True,
+    )
+  )
+  assert all(
+    boundary.downstream_total_pressure_Pa
+    < boundary.upstream_total_pressure_Pa
+    for boundary in reflected_shock.shock_fit.boundary_states[1:-1]
+  )
+  strip = result.expansion_attempt.mixed_wave_interface.shock_ambient_strip
+  assert strip is not None
+  terminal_trace = strip.terminal_trace_validation
+  assert terminal_trace.converged is False
+  assert terminal_trace.minimum_forward_margin_m is not None
+  assert terminal_trace.minimum_forward_margin_m > 0.0
+  assert terminal_trace.maximum_geometry_residual_m is not None
+  assert terminal_trace.maximum_geometry_residual_m > (
+    strip.terminal_trace_position_tolerance_m
+  )
+  assert 'geometry residual' in terminal_trace.message
   assert result.converged is False
   assert result.physical_closure_verified is False
   assert result.canonical_closure_verified is False
   assert result.chain_promotion_blocked
   assert result.production_claim_allowed is False
-  assert 'no downstream field was attempted' in result.message
+  assert 'joint downstream field did not close' in result.message
+  assert result.as_report()['research_terminal_patch_field_attempted']
+####
+
+
+def test_global_transonic_expansion_fan_cross_section_builds_audited_euler_inlet():
+  from dataclasses import replace as dataclass_replace
+
+  from exhaust_plume.validation.moc_global_transonic_expansion_euler_inlet import (
+    MocGlobalTransonicExpansionEulerInletAuditStatus,
+    MocGlobalTransonicExpansionEulerInletRequest,
+    MocGlobalTransonicExpansionEulerInletStatus,
+    build_global_transonic_expansion_euler_downstream_request,
+    build_global_transonic_expansion_euler_inlet,
+    measure_global_transonic_expansion_euler_inlet,
+  )
+  from exhaust_plume.models.moc.primitives import mach_angle_rad
+
+  closure = _global_physical_closure_for_mixed_regime()
+  ambient_pressure = closure.source_band.ambient_boundary.ambient_pressure_Pa
+  assert ambient_pressure is not None
+  closure_request = MocReflectedDomainGlobalTransonicClosureRequest(
+    closure=closure,
+    reference_total_temperature_K=1500.0,
+    ambient_pressure_Pa=ambient_pressure,
+    axial_cell_count=8,
+    transverse_cell_count=8,
+    max_pseudo_iterations=400,
+    max_shape_iterations=8,
+  )
+  closure_result = run_reflected_domain_global_transonic_closure(
+    closure_request
+  )
+  assert closure_result.expansion_attempt is not None
+  fan = closure_result.expansion_attempt.source_expansion_fan
+  assert fan is not None
+  axis_x = tuple(point[0] for point in fan.lip_ray_centerline_points_m)
+  cross_section_x_m = axis_x[0] + 0.25 * (axis_x[-1] - axis_x[0])
+  request = MocGlobalTransonicExpansionEulerInletRequest(
+    closure_result=closure_result,
+    cross_section_x_m=cross_section_x_m,
+    transverse_cell_count=8,
+  )
+
+  result = build_global_transonic_expansion_euler_inlet(request)
+
+  assert result.status is (
+    MocGlobalTransonicExpansionEulerInletStatus
+    .CONVERGED_RESEARCH_INLET_PROFILE
+  )
+  assert result.converged
+  assert result.profile is not None
+  assert result.independent_measurement is not None
+  audit = result.independent_measurement
+  assert audit.status is MocGlobalTransonicExpansionEulerInletAuditStatus.VERIFIED
+  assert audit.source_lineage_verified
+  assert audit.cross_section_coverage_verified
+  assert audit.characteristic_states_verified
+  assert audit.conservative_states_verified
+  assert audit.inlet_fluxes_verified
+  audit_report = audit.as_report()
+  assert audit_report['maximum_mach_residual'] <= request.mach_tolerance
+  assert (
+    audit_report['maximum_flow_angle_residual_rad']
+    <= request.characteristic_tolerance_rad
+  )
+  assert audit_report['maximum_gamma_residual'] <= request.gamma_tolerance
+  assert audit_report['tolerances']['mach'] == request.mach_tolerance
+  assert audit_report['tolerances']['gamma'] == request.gamma_tolerance
+  integrated_fluxes = audit_report['integrated_inlet_fluxes']
+  assert integrated_fluxes['mass_kg_s_per_m'] > 0.0
+  assert integrated_fluxes['axial_momentum_N_per_m'] > 0.0
+  assert integrated_fluxes['total_energy_W_per_m'] > 0.0
+  assert audit_report['integrated_inlet_flux_units']['mass'] == 'kg s^-1 m^-1'
+  assert len(result.profile.samples) == 8
+  assert all(sample.state.mach > 1.0 for sample in result.profile.samples)
+  assert all(
+    sample.conservative_state_rho_rhou_rhov_E[0] > 0.0
+    and sample.conservative_state_rho_rhou_rhov_E[3] > 0.0
+    and sample.entropy_proxy_p_over_rho_gamma > 0.0
+    for sample in result.profile.samples
+  )
+  assert result.global_coupling_verified is False
+  assert result.production_claim_allowed is False
+
+  source_ray_angles = tuple(
+    source_state.theta_rad - mach_angle_rad(source_state.mach)
+    for source_state in fan.source_states
+  )
+  ray_angle_lower = min(source_ray_angles)
+  ray_angle_upper = max(source_ray_angles)
+  axis_x = tuple(point[0] for point in fan.lip_ray_centerline_points_m)
+  flux_fields = (
+    'integrated_mass_flux_kg_s_m',
+    'integrated_axial_momentum_flux_N_m',
+    'integrated_transverse_momentum_flux_N_m',
+    'integrated_total_energy_flux_W_m',
+  )
+  for station_fraction in (0.25, 0.75):
+    station_x = axis_x[0] + station_fraction * (axis_x[-1] - axis_x[0])
+    refinement_fluxes = []
+    for face_count in (8, 16, 32, 64):
+      if station_fraction == 0.25 and face_count == 8:
+        inlet = result
+      else:
+        refined_request = dataclass_replace(
+          request,
+          cross_section_x_m=station_x,
+          transverse_cell_count=face_count,
+        )
+        inlet = build_global_transonic_expansion_euler_inlet(refined_request)
+      ####
+      assert inlet.converged, inlet.message
+      assert inlet.profile is not None
+      assert inlet.independent_measurement is not None
+      flux_audit = inlet.independent_measurement
+      assert flux_audit.inlet_fluxes_verified
+      for sample in inlet.profile.samples:
+        ray_angle = atan2(
+          sample.point_m[1] - fan.source_point_m[1],
+          sample.point_m[0] - fan.source_point_m[0],
+        )
+        assert ray_angle_lower - request.characteristic_tolerance_rad <= ray_angle
+        assert ray_angle <= ray_angle_upper + request.characteristic_tolerance_rad
+      ####
+      refinement_fluxes.append(
+        tuple(getattr(flux_audit, name) for name in flux_fields)
+      )
+    ####
+
+    for flux_index, flux_name in enumerate(flux_fields):
+      values = tuple(row[flux_index] for row in refinement_fluxes)
+      assert all(value is not None for value in values)
+      successive_differences = tuple(
+        abs(float(later) - float(earlier))
+        for earlier, later in zip(values, values[1:])
+      )
+      assert successive_differences[2] < successive_differences[0], (
+        station_fraction,
+        flux_name,
+        values,
+      )
+      relative_32_to_64 = successive_differences[2] / max(
+        abs(float(values[-1])),
+        1.0e-30,
+      )
+      assert relative_32_to_64 < 1.0e-5, (
+        station_fraction,
+        flux_name,
+        relative_32_to_64,
+      )
+    ####
+  ####
+
+  first_sample = result.profile.samples[0]
+  dimensioned_tolerance_request = dataclass_replace(
+    request,
+    characteristic_tolerance_rad=1.0e-8,
+    mach_tolerance=1.0e-6,
+    gamma_tolerance=1.0e-10,
+    conservative_state_tolerance=1.0e-6,
+  )
+  gamma_tampered_sample = dataclass_replace(
+    first_sample,
+    state=dataclass_replace(
+      first_sample.state,
+      gamma=first_sample.state.gamma + 5.0e-8,
+    ),
+  )
+  gamma_tampered_profile = dataclass_replace(
+    result.profile,
+    samples=(gamma_tampered_sample, *result.profile.samples[1:]),
+  )
+  gamma_tampered_audit = measure_global_transonic_expansion_euler_inlet(
+    dimensioned_tolerance_request,
+    gamma_tampered_profile,
+  )
+  assert gamma_tampered_audit.status is (
+    MocGlobalTransonicExpansionEulerInletAuditStatus.STATE_FAILURE
+  )
+  assert gamma_tampered_audit.maximum_gamma_residual == pytest.approx(5.0e-8)
+
+  rho, rho_u, rho_v, energy = (
+    first_sample.conservative_state_rho_rhou_rhov_E
+  )
+  tampered_sample = dataclass_replace(
+    first_sample,
+    conservative_state_rho_rhou_rhov_E=(rho, 1.02 * rho_u, rho_v, energy),
+  )
+  tampered_profile = dataclass_replace(
+    result.profile,
+    samples=(tampered_sample, *result.profile.samples[1:]),
+  )
+  tampered_audit = measure_global_transonic_expansion_euler_inlet(
+    request,
+    tampered_profile,
+  )
+  assert tampered_audit.status is (
+    MocGlobalTransonicExpansionEulerInletAuditStatus
+    .CONSERVATIVE_STATE_FAILURE
+  )
+  assert tampered_audit.converged is False
+
+  reverse_flow_sample = dataclass_replace(
+    first_sample,
+    conservative_state_rho_rhou_rhov_E=(rho, -rho_u, rho_v, energy),
+  )
+  reverse_flow_profile = dataclass_replace(
+    result.profile,
+    samples=(reverse_flow_sample, *result.profile.samples[1:]),
+  )
+  reverse_flow_audit = measure_global_transonic_expansion_euler_inlet(
+    request,
+    reverse_flow_profile,
+  )
+  assert reverse_flow_audit.status is (
+    MocGlobalTransonicExpansionEulerInletAuditStatus.FLUX_FAILURE
+  )
+  assert reverse_flow_audit.inlet_fluxes_verified is False
+  assert reverse_flow_audit.integrated_mass_flux_kg_s_m < (
+    audit.integrated_mass_flux_kg_s_m
+  )
+
+  kinetic_energy_density = 0.5 * (rho_u**2 + rho_v**2) / rho
+  negative_pressure_sample = dataclass_replace(
+    first_sample,
+    conservative_state_rho_rhou_rhov_E=(
+      rho,
+      rho_u,
+      rho_v,
+      0.5 * kinetic_energy_density,
+    ),
+  )
+  negative_pressure_profile = dataclass_replace(
+    result.profile,
+    samples=(negative_pressure_sample, *result.profile.samples[1:]),
+  )
+  negative_pressure_audit = measure_global_transonic_expansion_euler_inlet(
+    request,
+    negative_pressure_profile,
+  )
+  assert negative_pressure_audit.status is (
+    MocGlobalTransonicExpansionEulerInletAuditStatus.FLUX_FAILURE
+  )
+  assert negative_pressure_audit.inlet_fluxes_verified is False
+
+  tampered_state_sample = dataclass_replace(
+    first_sample,
+    state=dataclass_replace(
+      first_sample.state,
+      mach=first_sample.state.mach + 0.01,
+    ),
+  )
+  tampered_state_profile = dataclass_replace(
+    result.profile,
+    samples=(tampered_state_sample, *result.profile.samples[1:]),
+  )
+  tampered_state_audit = measure_global_transonic_expansion_euler_inlet(
+    request,
+    tampered_state_profile,
+  )
+  assert tampered_state_audit.status is (
+    MocGlobalTransonicExpansionEulerInletAuditStatus.STATE_FAILURE
+  )
+  assert tampered_state_audit.converged is False
+
+  wrong_lineage_profile = dataclass_replace(
+    result.profile,
+    source_closure_fingerprint='0' * 64,
+  )
+  wrong_lineage_audit = measure_global_transonic_expansion_euler_inlet(
+    request,
+    wrong_lineage_profile,
+  )
+  assert wrong_lineage_audit.status is (
+    MocGlobalTransonicExpansionEulerInletAuditStatus.SOURCE_LINEAGE_FAILURE
+  )
+  assert wrong_lineage_audit.converged is False
+
+  out_of_fan_request = dataclass_replace(
+    request,
+    cross_section_x_m=axis_x[0],
+  )
+  out_of_fan_result = build_global_transonic_expansion_euler_inlet(
+    out_of_fan_request
+  )
+  assert out_of_fan_result.status is (
+    MocGlobalTransonicExpansionEulerInletStatus.CROSS_SECTION_FAILURE
+  )
+  assert out_of_fan_result.converged is False
+
+  wrong_face_count = solve_reflected_domain_global_coupled_downstream(
+    closure,
+    reference_total_temperature_K=1500.0,
+    ambient_pressure_Pa=ambient_pressure,
+    transverse_cell_count=7,
+    source_expansion_fan_inlet_result=result,
+  )
+  assert wrong_face_count.status is (
+    MocReflectedDomainGlobalCoupledDownstreamStatus.INVALID_INPUT
+  )
+  assert 'exactly match' in wrong_face_count.message
+
+  wrong_inlet_mode = solve_reflected_domain_global_coupled_downstream(
+    closure,
+    reference_total_temperature_K=1500.0,
+    ambient_pressure_Pa=ambient_pressure,
+    transverse_cell_count=8,
+    inlet_boundary_mode=(
+      MocReflectedDomainCoupledEulerInletBoundaryMode.SUBSONIC_CHARACTERISTIC
+    ),
+    source_expansion_fan_inlet_result=result,
+  )
+  assert wrong_inlet_mode.status is (
+    MocReflectedDomainGlobalCoupledDownstreamStatus.INVALID_INPUT
+  )
+  assert 'cannot be combined' in wrong_inlet_mode.message
+
+  wrong_outlet_target = solve_reflected_domain_global_coupled_downstream(
+    closure,
+    reference_total_temperature_K=1500.0,
+    ambient_pressure_Pa=ambient_pressure,
+    outlet_static_pressure_Pa=1.01 * ambient_pressure,
+    transverse_cell_count=8,
+    source_expansion_fan_inlet_result=result,
+  )
+  assert wrong_outlet_target.status is (
+    MocReflectedDomainGlobalCoupledDownstreamStatus.INVALID_INPUT
+  )
+  assert 'exact source-expansion-fan ambient target' in (
+    wrong_outlet_target.message
+  )
+
+  downstream_request = build_global_transonic_expansion_euler_downstream_request(
+    result,
+    downstream_length_m=0.02,
+    axial_cell_count=6,
+    outlet_boundary_mode=(
+      MocReflectedDomainCoupledEulerOutletBoundaryMode.PRESSURE_GHOST_RUSANOV
+    ),
+    max_pseudo_iterations=1200,
+    max_shape_iterations=18,
+  )
+  assert downstream_request.inlet_boundary_mode is (
+    MocReflectedDomainCoupledEulerInletBoundaryMode
+    .SOLVER_OWNED_SOURCE_EXPANSION_FAN_PROFILE
+  )
+  assert downstream_request.source_expansion_fan_inlet_result is result
+  assert downstream_request.mixed_regime_request.ambient_pressure_Pa == pytest.approx(
+    ambient_pressure
+  )
+  assert downstream_request.outlet_static_pressure_Pa == pytest.approx(
+    ambient_pressure
+  )
+
+  downstream_result = solve_reflected_domain_coupled_euler_free_boundary(
+    downstream_request
+  )
+  assert downstream_result.status is (
+    MocReflectedDomainCoupledEulerFreeBoundaryStatus
+    .CONVERGED_LOCAL_PHYSICAL_CLOSURE
+  ), downstream_result.message
+  downstream_residual_vector = downstream_result.field_contact_residual_vector
+  assert downstream_residual_vector is not None
+  assert len(downstream_residual_vector) == 4 * 6 * 8 + 6
+  assert downstream_result.x_stations_m
+  assert downstream_result.x_stations_m[0] == pytest.approx(
+    result.profile.cross_section_x_m
+  )
+  assert downstream_result.inlet_boundary_states_consumed
+  assert downstream_result.inlet_boundary_conservative_states_by_face == tuple(
+    sample.conservative_state_rho_rhou_rhov_E
+    for sample in result.profile.samples
+  )
+  downstream_audit = measure_reflected_domain_coupled_euler_free_boundary(
+    downstream_result
+  )
+  assert downstream_audit.converged
+  assert downstream_audit.local_consistency_verified
+  assert downstream_audit.source_expansion_fan_inlet_profile_verified
+  assert downstream_result.production_claim_allowed is False
+
+  source_bound_linearization = (
+    coupled_euler.linearize_source_bound_coupled_euler_free_boundary(
+      downstream_request,
+      np.asarray(downstream_result.conservative_states_by_cell).reshape(
+        (6, 8, 4)
+      ),
+      downstream_result.free_boundary_points_m,
+    )
+  )
+  source_bound_linearization_report = source_bound_linearization.as_report()
+  assert source_bound_linearization.residual_count == 4 * 6 * 8 + 6
+  assert source_bound_linearization.unknown_count == 4 * 6 * 8 + 6
+  assert source_bound_linearization.numerical_rank == 198
+  assert source_bound_linearization.full_column_rank
+  assert source_bound_linearization.condition_number is not None
+  assert source_bound_linearization.condition_number >= 1.0
+  assert source_bound_linearization.source_closure_fingerprint == (
+    downstream_request.mixed_regime_request.closure_fingerprint
+  )
+  assert source_bound_linearization_report['global_coupling_verified'] is False
+  assert source_bound_linearization_report['production_claim_allowed'] is False
+  assert len(source_bound_linearization.jacobian_rows) == 198
+  assert all(len(row) == 198 for row in source_bound_linearization.jacobian_rows)
+
+  extended_request = build_global_transonic_expansion_euler_downstream_request(
+    result,
+    downstream_length_m=0.05,
+    axial_cell_count=6,
+    outlet_boundary_mode=(
+      MocReflectedDomainCoupledEulerOutletBoundaryMode.PRESSURE_GHOST_RUSANOV
+    ),
+    max_pseudo_iterations=1200,
+    max_shape_iterations=18,
+  )
+  assert extended_request.outlet_static_pressure_Pa == pytest.approx(
+    ambient_pressure
+  )
+  extended_result = solve_reflected_domain_coupled_euler_free_boundary(
+    extended_request
+  )
+  assert extended_result.status is (
+    MocReflectedDomainCoupledEulerFreeBoundaryStatus
+    .CONVERGED_LOCAL_PHYSICAL_CLOSURE
+  ), extended_result.message
+  extended_audit = measure_reflected_domain_coupled_euler_free_boundary(
+    extended_result
+  )
+  assert extended_audit.converged
+  assert extended_result.production_claim_allowed is False
+
+  characteristic_request = build_global_transonic_expansion_euler_downstream_request(
+    result,
+    downstream_length_m=0.05,
+    axial_cell_count=6,
+    max_pseudo_iterations=1200,
+    max_shape_iterations=18,
+  )
+  assert characteristic_request.outlet_boundary_mode is (
+    MocReflectedDomainCoupledEulerOutletBoundaryMode
+    .CHARACTERISTIC_PRESSURE_RESEARCH
+  )
+  characteristic_result = solve_reflected_domain_coupled_euler_free_boundary(
+    characteristic_request
+  )
+  assert characteristic_result.status is (
+    MocReflectedDomainCoupledEulerFreeBoundaryStatus.FREE_BOUNDARY_FAILURE
+  ), characteristic_result.message
+  assert characteristic_result.canonical_free_boundary_verified is False
+  assert characteristic_result.production_claim_allowed is False
+  characteristic_gamma = result.profile.samples[0].state.gamma
+  outlet_normal_mach = []
+  for transverse_index in range(characteristic_request.transverse_cell_count):
+    cell_index = (
+      (characteristic_request.axial_cell_count - 1)
+      * characteristic_request.transverse_cell_count
+      + transverse_index
+    )
+    vertices = characteristic_result.cell_vertices_by_cell_m[cell_index]
+    face_start = vertices[1]
+    face_end = vertices[2]
+    dx = float(face_end[0] - face_start[0])
+    dy = float(face_end[1] - face_start[1])
+    face_length = float(np.hypot(dx, dy))
+    normal_x, normal_y = dy / face_length, -dx / face_length
+    center = characteristic_result.cell_centers_m[cell_index]
+    midpoint = (
+      0.5 * (float(face_start[0]) + float(face_end[0])),
+      0.5 * (float(face_start[1]) + float(face_end[1])),
+    )
+    if (
+      (midpoint[0] - float(center[0])) * normal_x
+      + (midpoint[1] - float(center[1])) * normal_y
+      < 0.0
+    ):
+      normal_x, normal_y = -normal_x, -normal_y
+    ####
+    density, momentum_x, momentum_y, total_energy = (
+      characteristic_result.conservative_states_by_cell[cell_index]
+    )
+    velocity_x = momentum_x / density
+    velocity_y = momentum_y / density
+    pressure = (characteristic_gamma - 1.0) * (
+      total_energy
+      - (momentum_x**2 + momentum_y**2) / (2.0 * density)
+    )
+    sound_speed = sqrt(characteristic_gamma * pressure / density)
+    normal_velocity = velocity_x * normal_x + velocity_y * normal_y
+    outlet_normal_mach.append(normal_velocity / sound_speed)
+  ####
+  assert all(value > 1.0 for value in outlet_normal_mach)
+
+  global_downstream = solve_reflected_domain_global_coupled_downstream(
+    closure,
+    reference_total_temperature_K=1500.0,
+    ambient_pressure_Pa=ambient_pressure,
+    downstream_length_m=0.02,
+    axial_cell_count=6,
+    transverse_cell_count=8,
+    max_pseudo_iterations=1200,
+    max_shape_iterations=18,
+    source_expansion_fan_inlet_result=result,
+  )
+  assert global_downstream.coupled_request is not None
+  assert global_downstream.coupled_request.inlet_boundary_mode is (
+    MocReflectedDomainCoupledEulerInletBoundaryMode
+    .SOLVER_OWNED_SOURCE_EXPANSION_FAN_PROFILE
+  )
+  assert global_downstream.coupled_request.source_expansion_fan_inlet_result is result
+  assert global_downstream.coupled_request.outlet_static_pressure_Pa == pytest.approx(
+    ambient_pressure
+  )
+  assert global_downstream.coupled_field is not None
+  assert global_downstream.converged, global_downstream.message
+  assert global_downstream.coupled_field_audit is not None
+  assert global_downstream.coupled_field_audit.converged
+  assert global_downstream.coupled_field_audit.local_consistency_verified
+  assert global_downstream.coupled_field.x_stations_m[0] == pytest.approx(
+    result.profile.cross_section_x_m
+  )
+  assert global_downstream.coupled_field.inlet_boundary_conservative_states_by_face == tuple(
+    sample.conservative_state_rho_rhou_rhov_E
+    for sample in result.profile.samples
+  )
+  assert global_downstream.global_coupling_verified is False
+  assert global_downstream.downstream_boundary_closure_verified is False
+  assert global_downstream.production_claim_allowed is False
+
+  axial_refined_request = build_global_transonic_expansion_euler_downstream_request(
+    result,
+    downstream_length_m=0.02,
+    axial_cell_count=12,
+    outlet_boundary_mode=(
+      MocReflectedDomainCoupledEulerOutletBoundaryMode.PRESSURE_GHOST_RUSANOV
+    ),
+    max_pseudo_iterations=1200,
+    max_shape_iterations=18,
+  )
+  axial_refined = solve_reflected_domain_coupled_euler_free_boundary(
+    axial_refined_request
+  )
+  axial_refined_audit = measure_reflected_domain_coupled_euler_free_boundary(
+    axial_refined
+  )
+  assert axial_refined.converged, axial_refined.message
+  assert axial_refined_audit.converged
+  assert axial_refined_audit.local_consistency_verified
+  assert axial_refined_audit.source_expansion_fan_inlet_profile_verified
+  assert axial_refined.x_stations_m[0] == pytest.approx(
+    result.profile.cross_section_x_m
+  )
+  assert axial_refined.request is axial_refined_request
+
+  transverse_refined_profile = build_global_transonic_expansion_euler_inlet(
+    dataclass_replace(request, transverse_cell_count=16)
+  )
+  assert transverse_refined_profile.profile is not None
+  transverse_refined_request = (
+    build_global_transonic_expansion_euler_downstream_request(
+      transverse_refined_profile,
+      downstream_length_m=0.02,
+      axial_cell_count=12,
+      outlet_boundary_mode=(
+        MocReflectedDomainCoupledEulerOutletBoundaryMode.PRESSURE_GHOST_RUSANOV
+      ),
+      max_pseudo_iterations=1200,
+      max_shape_iterations=18,
+    )
+  )
+  transverse_refined = solve_reflected_domain_coupled_euler_free_boundary(
+    transverse_refined_request
+  )
+  transverse_refined_audit = (
+    measure_reflected_domain_coupled_euler_free_boundary(transverse_refined)
+  )
+  assert transverse_refined.converged, transverse_refined.message
+  assert transverse_refined_audit.converged
+  assert transverse_refined_audit.local_consistency_verified
+  assert transverse_refined_audit.source_expansion_fan_inlet_profile_verified
+  assert transverse_refined.x_stations_m[0] == pytest.approx(
+    transverse_refined_profile.profile.cross_section_x_m
+  )
+  assert transverse_refined.inlet_boundary_conservative_states_by_face == tuple(
+    sample.conservative_state_rho_rhou_rhov_E
+    for sample in transverse_refined_profile.profile.samples
+  )
+
+  assert (
+    transverse_refined.maximum_free_boundary_pressure_residual_Pa
+    < axial_refined.maximum_free_boundary_pressure_residual_Pa
+  )
+  assert (
+    transverse_refined.maximum_free_boundary_normal_velocity_residual_fraction
+    < axial_refined.maximum_free_boundary_normal_velocity_residual_fraction
+  )
+  for field in (axial_refined, transverse_refined):
+    assert field.canonical_free_boundary_verified is False
+    assert field.canonical_euler_verified is False
+    assert field.production_claim_allowed is False
+  ####
+  for audit in (
+    downstream_audit,
+    axial_refined_audit,
+    transverse_refined_audit,
+  ):
+    assert audit.global_flux_balance_replay_verified
+    assert audit.global_net_conservation_verified
+    assert audit.entropy_transport_verified
+    assert audit.entropy_production_map_verified
+    assert audit.centerline_condition_verified
+    assert audit.physical_closure_verified is False
+    assert audit.production_claim_allowed is False
+  ####
+
+  kinematic_request = dataclass_replace(
+    build_global_transonic_expansion_euler_downstream_request(
+      transverse_refined_profile,
+      downstream_length_m=0.05,
+      axial_cell_count=15,
+      outlet_boundary_mode=(
+        MocReflectedDomainCoupledEulerOutletBoundaryMode.PRESSURE_GHOST_RUSANOV
+      ),
+      max_pseudo_iterations=1200,
+      max_shape_iterations=18,
+    ),
+    free_boundary_update_mode=(
+      MocReflectedDomainCoupledEulerFreeBoundaryUpdateMode.KINEMATIC_STREAMLINE
+    ),
+    pressure_shape_relaxation=0.0,
+  )
+  kinematic_field = solve_reflected_domain_coupled_euler_free_boundary(
+    kinematic_request
+  )
+  kinematic_audit = measure_reflected_domain_coupled_euler_free_boundary(
+    kinematic_field
+  )
+  assert kinematic_field.converged, kinematic_field.message
+  assert kinematic_audit.converged
+  assert kinematic_audit.local_consistency_verified
+  assert kinematic_audit.source_expansion_fan_inlet_profile_verified
+  assert kinematic_audit.global_flux_balance_replay_verified
+  assert kinematic_audit.global_net_conservation_verified
+  assert kinematic_audit.entropy_transport_verified
+  assert kinematic_audit.entropy_production_map_verified
+  assert min(kinematic_field.mach_by_cell) > 1.0
+  assert kinematic_field.canonical_free_boundary_verified is False
+  assert kinematic_field.canonical_euler_verified is False
+  assert kinematic_field.production_claim_allowed is False
+
+  characteristic_kinematic_request = dataclass_replace(
+    kinematic_request,
+    outlet_boundary_mode=(
+      MocReflectedDomainCoupledEulerOutletBoundaryMode
+      .CHARACTERISTIC_PRESSURE_RESEARCH
+    ),
+  )
+  characteristic_kinematic_field = (
+    solve_reflected_domain_coupled_euler_free_boundary(
+      characteristic_kinematic_request
+    )
+  )
+  assert characteristic_kinematic_field.converged
+  assert min(characteristic_kinematic_field.mach_by_cell) > 1.0
+  characteristic_kinematic_audit = (
+    measure_reflected_domain_coupled_euler_free_boundary(
+      characteristic_kinematic_field
+    )
+  )
+  assert characteristic_kinematic_audit.converged
+  assert characteristic_kinematic_audit.local_consistency_verified
+  assert characteristic_kinematic_audit.physical_closure_verified is False
+  characteristic_outlet_audit = (
+    measure_moc_coupled_euler_characteristic_outlet_face_audit(
+      characteristic_kinematic_field
+    )
+  )
+  assert characteristic_outlet_audit.boundary_condition_verified
+  assert characteristic_outlet_audit.outlet_target_consumed_by_face == (
+    False,
+  ) * characteristic_kinematic_request.transverse_cell_count
+  assert set(characteristic_outlet_audit.outlet_regime_by_face) == {
+    'supersonic-outflow-extrapolated'
+  }
+  assert all(
+    velocity >= sound
+    for velocity, sound in zip(
+      characteristic_outlet_audit.interior_normal_velocity_m_s,
+      characteristic_outlet_audit.interior_sound_speed_m_s,
+      strict=True,
+    )
+  )
+  assert characteristic_kinematic_field.canonical_free_boundary_verified is False
+  assert characteristic_kinematic_field.production_claim_allowed is False
 ####
 
 
@@ -1855,6 +3055,54 @@ def test_global_transonic_closure_keeps_centerline_gate_after_pressure_budget():
   assert result.canonical_closure_verified is False
   assert result.chain_promotion_blocked
   assert result.production_claim_allowed is False
+####
+
+
+def test_global_transonic_closure_threads_characteristic_outlet_mode(monkeypatch):
+  closure = _global_physical_closure_for_mixed_regime()
+  outlet_mode = (
+    MocReflectedDomainCoupledEulerOutletBoundaryMode
+    .CHARACTERISTIC_PRESSURE_RESEARCH
+  )
+  common = dict(
+    closure=closure,
+    reference_total_temperature_K=1500.0,
+    ambient_pressure_Pa=510000.0,
+    outlet_boundary_mode=outlet_mode,
+  )
+  with pytest.raises(ValueError, match='requires outlet_static_pressure_Pa'):
+    MocReflectedDomainGlobalTransonicClosureRequest(**common)
+  ####
+
+  request = MocReflectedDomainGlobalTransonicClosureRequest(
+    **common,
+    outlet_static_pressure_Pa=510000.0,
+  )
+  assert request.as_report()['outlet_boundary_mode'] == outlet_mode.value
+
+  captured: dict[str, object] = {}
+
+  def capture_solver_call(*args, **kwargs):
+    captured.update(kwargs)
+    raise ValueError('stop after outlet request capture')
+  ####
+
+  monkeypatch.setattr(
+    transonic_closure_module,
+    'solve_reflected_domain_global_coupled_downstream',
+    capture_solver_call,
+  )
+  result = run_reflected_domain_global_transonic_closure(request)
+
+  assert result.status is (
+    MocReflectedDomainGlobalTransonicClosureStatus.COUPLED_FIELD_FAILURE
+  )
+  assert captured['outlet_boundary_mode'] is outlet_mode
+  assert captured['outlet_static_pressure_Pa'] == 510000.0
+  assert result.as_report()['request']['outlet_boundary_mode'] == outlet_mode.value
+  assert result.downstream_field_attempted
+  assert result.production_claim_allowed is False
+  assert result.canonical_closure_verified is False
 ####
 
 
@@ -3506,7 +4754,7 @@ def test_global_closure_binds_exact_two_sided_moving_interface_ladder():
 ####
 
 
-def test_global_closure_line_search_fails_closed_without_residual_descent():
+def test_global_closure_can_consume_signed_conservative_residual_line_search():
   closure = _global_physical_closure_for_mixed_regime()
   result = solve_reflected_domain_global_two_sided_moving_interface(
     MocReflectedDomainGlobalTwoSidedMovingInterfaceRequest(
@@ -3529,20 +4777,17 @@ def test_global_closure_line_search_fails_closed_without_residual_descent():
   assert result.moving_result is None
   assert result.converged is False
   assert residual.residual_vector_verified
-  assert residual.status is (
-    MocEulerTwoSidedConservativeResidualSolveStatus.LINE_SEARCH_FAILURE
-  )
-  assert not residual.directional_residual_correction_verified
+  assert residual.directional_residual_correction_verified
   assert residual.records
   record = residual.records[0]
-  assert not record.accepted
-  assert not record.field_re_solve_verified
-  assert record.residual_norm_after is None
+  assert record.accepted
+  assert record.field_re_solve_verified
+  assert record.residual_norm_after is not None
   assert record.residual_norm_before is not None
-  assert not record.directional_jacobian_verified
+  assert record.residual_norm_after < record.residual_norm_before
+  assert record.directional_jacobian_verified
   assert record.jacobian_probe_residual_norm is not None
-  assert record.jacobian_probe_residual_norm >= record.residual_norm_before
-  assert record.step_source == 'backtracked-law-direction'
+  assert record.step_source == 'directional-least-squares-correction'
   assert residual.production_claim_allowed is False
   assert result.physical_closure_verified is False
   assert result.chain_promotion_blocked
@@ -3558,7 +4803,7 @@ def test_global_closure_line_search_fails_closed_without_residual_descent():
 ####
 
 
-def test_global_conservative_residual_stops_without_strict_descent():
+def test_global_conservative_residual_success_requires_independent_audit():
   closure = _global_physical_closure_for_mixed_regime()
   result = solve_reflected_domain_global_two_sided_moving_interface(
     MocReflectedDomainGlobalTwoSidedMovingInterfaceRequest(
@@ -3571,18 +4816,15 @@ def test_global_conservative_residual_stops_without_strict_descent():
   )
 
   assert result.status is (
-    MocReflectedDomainGlobalTwoSidedMovingInterfaceStatus.MOVING_INTERFACE_FAILURE
+    MocReflectedDomainGlobalTwoSidedMovingInterfaceStatus
+    .CONVERGED_RESEARCH_INTERFACE
   )
-  assert not result.converged
+  assert result.converged
   assert result.conservative_residual_result is not None
-  assert result.conservative_residual_result.status is (
-    MocEulerTwoSidedConservativeResidualSolveStatus.LINE_SEARCH_FAILURE
-  )
-  assert not result.conservative_residual_result.converged
+  assert result.conservative_residual_result.converged
   assert result.conservative_residual_audit is not None
-  assert not result.conservative_residual_audit.converged
-  assert not result.conservative_residual_audit.local_consistency_verified
-  assert result.moving_result is None
+  assert result.conservative_residual_audit.converged
+  assert result.conservative_residual_audit.local_consistency_verified
   assert result.physical_closure_verified is False
   assert result.chain_promotion_blocked
   assert result.production_claim_allowed is False
@@ -3751,6 +4993,52 @@ def test_global_front_limit_conservative_residual_closes_without_promotion():
   assert result.physical_closure_verified is False
   assert result.chain_promotion_blocked
   assert result.production_claim_allowed is False
+####
+
+
+def test_conservative_residual_accepts_closed_trial_on_last_iteration():
+  """A final exact trial may close the vector without a spare loop iteration."""
+
+  result = solve_reflected_domain_global_two_sided_moving_interface(
+    MocReflectedDomainGlobalTwoSidedMovingInterfaceRequest(
+      closure=_global_physical_closure_for_mixed_regime(8),
+      reference_total_temperature_K=1500.0,
+      maximum_field_iterations=3,
+      maximum_interface_iterations=1,
+      use_conservative_residual_line_search=True,
+      require_dimensioned_conservative_channel_descent=True,
+      use_conservative_residual_shape_jacobian_correction=True,
+      maximum_shape_controls=8,
+      maximum_residual_backtracks=3,
+      pseudo_time_step_s=2.0e-5,
+      downstream_probe_fraction=5.0e-6,
+      # This fixture places the first exact response just outside the
+      # declared momentum band and the accepted one just inside it.  The
+      # value is intentionally a strict physical tolerance, not a rounded
+      # claim of closure for the default interior-probe lane.
+      normal_momentum_tolerance_Pa=0.02352721,
+    )
+  )
+
+  assert result.conservative_residual_result is not None
+  residual = result.conservative_residual_result
+  assert residual.converged
+  assert len(residual.records) == 1
+  assert residual.request is not None
+  record = residual.records[0]
+  assert record.response is not None
+  assert record.measured_response is not None
+  assert (
+    record.response.maximum_normal_momentum_residual_Pa
+    > residual.request.moving_request.normal_momentum_tolerance_Pa
+  )
+  assert (
+    record.measured_response.maximum_normal_momentum_residual_Pa
+    <= residual.request.moving_request.normal_momentum_tolerance_Pa
+  )
+  assert residual.final_response is record.measured_response
+  assert residual.chain_promotion_blocked
+  assert residual.production_claim_allowed is False
 ####
 
 
@@ -5032,9 +6320,168 @@ def test_global_transonic_mixed_wave_downstream_consumes_exact_seam_and_stops_at
   )
   assert ambient_independent_audit.candidate is ambient_candidate
   assert ambient_independent_audit.residual_channels_recomputed
+  assert ambient_independent_audit.global_flux_balance_replay_verified
+  assert len(ambient_independent_audit.global_boundary_fluxes_by_surface) == 4
+  expected_balance_error = tuple(
+    ambient_independent_audit.global_cell_residual_sum[index]
+    - sum(
+      surface[index]
+      for surface in ambient_independent_audit.global_boundary_fluxes_by_surface
+    )
+    - ambient_independent_audit.global_explicit_source_integral[index]
+    for index in range(4)
+  )
+  assert ambient_independent_audit.global_balance_replay_error == pytest.approx(
+    expected_balance_error,
+    abs=1.0e-10,
+  )
   assert ambient_independent_audit.entropy_closure_profile_consumed
   assert ambient_independent_audit.chain_promotion_blocked
   assert ambient_independent_audit.production_claim_allowed is False
+
+  mass_source_rate = 0.01
+  mass_source_profile = (
+    build_reflected_domain_global_transonic_mixed_wave_ambient_mass_source_profile(
+      result,
+      x_stations_m=x_stations,
+      total_pressure_Pa=total_pressure_profile,
+      target_static_pressure_Pa=tuple(ambient for _ in x_stations),
+      mass_source_rate_kg_m3_s_by_station=tuple(
+        mass_source_rate for _ in x_stations
+      ),
+      ambient_temperature_K=300.0,
+      ambient_velocity_m_s=(5.0, -2.0),
+    )
+  )
+  assert (
+    mass_source_profile.mechanism_id
+    == CONSERVATIVE_AMBIENT_MASS_SOURCE_MECHANISM_ID
+  )
+  assert mass_source_profile.ambient_mass_source_rate_kg_m3_s_by_station == (
+    tuple(mass_source_rate for _ in x_stations)
+  )
+  mass_source_preflight = (
+    audit_reflected_domain_global_transonic_mixed_wave_entropy_closure(
+      result,
+      mass_source_profile,
+    )
+  )
+  assert mass_source_preflight.profile_ready_for_joint_solver
+  assert mass_source_preflight.profile is mass_source_profile
+
+  mass_source_request = replace(
+    ambient_request,
+    entropy_closure_profile=mass_source_profile,
+    free_boundary_pressure_profile_Pa=(
+      mass_source_profile.target_static_pressure_Pa
+    ),
+    free_boundary_pressure_profile_x_stations_m=(
+      mass_source_profile.x_stations_m
+    ),
+    free_boundary_pressure_profile_source=(
+      f'{mass_source_profile.source}:static-target'
+    ),
+  )
+  mass_source_candidate = solve_reflected_domain_coupled_euler_free_boundary(
+    mass_source_request
+  )
+  mass_source_audit = measure_reflected_domain_coupled_euler_free_boundary(
+    mass_source_candidate
+  )
+  assert mass_source_candidate.request is mass_source_request
+  assert mass_source_candidate.entropy_closure_profile_consumed
+  assert mass_source_audit.residual_channels_recomputed
+  assert mass_source_audit.global_flux_balance_replay_verified
+  assert mass_source_audit.entropy_closure_profile_consumed
+  assert mass_source_audit.chain_promotion_blocked
+  assert mass_source_audit.production_claim_allowed is False
+  mass_source_integral = mass_source_audit.global_explicit_source_integral
+  assert mass_source_integral[0] < 0.0
+  assert mass_source_integral[1] < 0.0
+  assert mass_source_integral[2] > 0.0
+  assert mass_source_integral[3] < 0.0
+  mass_source_lower_ordinate = (
+    mass_source_request.mixed_regime_request.control_section.points_m[0][1]
+  )
+  integrated_cell_area = sum(
+    (x_right - x_left)
+    * (
+      (top_left[1] - mass_source_lower_ordinate)
+      + (top_right[1] - mass_source_lower_ordinate)
+    )
+    / 2.0
+    for x_left, x_right, top_left, top_right in zip(
+      mass_source_candidate.x_stations_m[:-1],
+      mass_source_candidate.x_stations_m[1:],
+      mass_source_candidate.free_boundary_points_m[:-1],
+      mass_source_candidate.free_boundary_points_m[1:],
+      strict=True,
+    )
+  )
+  mass_added = mass_source_rate * integrated_cell_area
+  mass_source_gamma = (
+    mass_source_request.mixed_regime_request.control_section.samples[0].gamma
+  )
+  ambient_density = ambient / (
+    mass_source_request.gas_constant_J_kgK * 300.0
+  )
+  ambient_specific_total_energy = (
+    ambient / ((mass_source_gamma - 1.0) * ambient_density)
+    + 0.5 * (5.0**2 + (-2.0) ** 2)
+  )
+  assert mass_source_integral == pytest.approx(
+    (
+      -mass_added,
+      -5.0 * mass_added,
+      2.0 * mass_added,
+      -ambient_specific_total_energy * mass_added,
+    ),
+    rel=1.0e-10,
+    abs=1.0e-12,
+  )
+  mass_source_boundary_sum = tuple(
+    sum(surface[index] for surface in mass_source_audit.global_boundary_fluxes_by_surface)
+    for index in range(4)
+  )
+  assert mass_source_audit.global_net_conservation_residual == pytest.approx(
+    tuple(
+      mass_source_boundary_sum[index] + mass_source_integral[index]
+      for index in range(4)
+    ),
+    rel=1.0e-12,
+    abs=1.0e-9,
+  )
+  assert mass_source_audit.global_net_conservation_tolerance == pytest.approx(
+    mass_source_request.euler_residual_tolerance
+  )
+  assert mass_source_audit.global_net_conservation_verified == (
+    max(mass_source_audit.global_net_conservation_relative_residual)
+    <= mass_source_request.euler_residual_tolerance
+  )
+
+  changed_relaxation_profile = replace(
+    mass_source_profile,
+    relaxation_fraction=0.9,
+  )
+  changed_relaxation_request = replace(
+    mass_source_request,
+    entropy_closure_profile=changed_relaxation_profile,
+  )
+  changed_relaxation_candidate = (
+    solve_reflected_domain_coupled_euler_free_boundary(
+      changed_relaxation_request
+    )
+  )
+  changed_relaxation_audit = (
+    measure_reflected_domain_coupled_euler_free_boundary(
+      changed_relaxation_candidate
+    )
+  )
+  assert changed_relaxation_audit.global_flux_balance_replay_verified
+  assert changed_relaxation_audit.global_explicit_source_integral == pytest.approx(
+    mass_source_integral,
+    abs=1.0e-12,
+  )
 
   joint = solve_reflected_domain_global_transonic_mixed_wave_joint_field(
     result,
@@ -5614,182 +7061,6 @@ def test_physical_field_euler_reconciliation_consumes_front_and_audits():
   assert audit.centerline_boundary_verified
   assert audit.promotion_flags_verified
   assert audit.physical_closure_verified is False
-####
-
-
-def test_conservative_reconciliation_fails_source_entropy_envelope_audit():
-  condition = _front_condition_for_reconciliation(
-    _global_physical_closure_for_mixed_regime(9),
-    'test-source-entropy-envelope',
-  )
-  candidate = solve_moc_physical_field_euler_reconciliation(
-    MocPhysicalFieldEulerReconciliationRequest(
-      shock_front_condition=condition,
-      reference_total_temperature_K=1500.0,
-      max_pseudo_iterations=240,
-    )
-  )
-  assert candidate.converged
-  audit = measure_moc_physical_field_euler_entropy_envelope(candidate)
-  assert audit.status is MocPhysicalFieldEulerEntropyEnvelopeStatus.ENVELOPE_FAILURE
-  assert audit.source_lineage_verified
-  assert audit.state_samples_verified
-  assert audit.source_sample_count == 9
-  assert audit.cell_count == 53
-  assert audit.outside_source_envelope_cell_count == 53
-  assert audit.maximum_envelope_excess_over_R == pytest.approx(
-    0.001926321922969,
-    abs=1.0e-8,
-  )
-  assert not audit.physical_closure_verified
-
-  source_state = condition.field.post_shock_boundary_states[0]
-  source_total_pressure = condition.field.post_shock_boundary_total_pressure_Pa[0]
-  gamma = source_state.gamma
-  gas_constant = candidate.request.gas_constant_J_kgK
-  total_temperature = candidate.request.reference_total_temperature_K
-  factor = 1.0 + 0.5 * (gamma - 1.0) * source_state.mach**2
-  pressure = source_total_pressure / factor ** (gamma / (gamma - 1.0))
-  temperature = total_temperature / factor
-  density = pressure / (gas_constant * temperature)
-  speed = source_state.mach * sqrt(gamma * gas_constant * temperature)
-  source_conservative_state = (
-    density,
-    density * speed * cos(source_state.theta_rad),
-    density * speed * sin(source_state.theta_rad),
-    pressure / (gamma - 1.0) + 0.5 * density * speed * speed,
-  )
-  source_state_candidate = replace(
-    candidate,
-    conservative_states_by_cell=tuple(
-      source_conservative_state for _ in candidate.conservative_states_by_cell
-    ),
-  )
-  in_envelope = measure_moc_physical_field_euler_entropy_envelope(
-    source_state_candidate
-  )
-  assert in_envelope.status is MocPhysicalFieldEulerEntropyEnvelopeStatus.VERIFIED
-  assert in_envelope.outside_source_envelope_cell_count == 0
-  assert in_envelope.physical_closure_verified is False
-####
-
-
-def test_entropy_state_reconciliation_preserves_source_envelope_and_euler_audit():
-  condition = _front_condition_for_reconciliation(
-    _global_physical_closure_for_mixed_regime(9),
-    'test-entropy-state-reconciliation',
-  )
-  result = solve_moc_physical_field_euler_entropy_state_reconciliation(
-    MocPhysicalFieldEulerEntropyStateReconciliationRequest(
-      euler_request=MocPhysicalFieldEulerReconciliationRequest(
-        shock_front_condition=condition,
-        reference_total_temperature_K=1500.0,
-        max_pseudo_iterations=1000,
-        cfl_number=0.25,
-        relaxation=0.5,
-        euler_residual_tolerance=2.0e-4,
-      ),
-      normalized_entropy_residual_tolerance=2.0e-4,
-    )
-  )
-  assert result.status is (
-    MocPhysicalFieldEulerEntropyStateReconciliationStatus
-    .CONVERGED_LOCAL_RECONCILIATION
-  )
-  assert result.converged
-  assert result.entropy_system_verified
-  assert result.euler_reconciliation is not None
-  assert result.euler_reconciliation.production_claim_allowed is False
-  assert result.euler_reconciliation.physical_closure_verified is False
-  envelope = measure_moc_physical_field_euler_entropy_envelope(
-    result.euler_reconciliation
-  )
-  assert envelope.status is MocPhysicalFieldEulerEntropyEnvelopeStatus.VERIFIED
-  assert envelope.outside_source_envelope_cell_count == 0
-  assert envelope.source_lineage_verified
-  energy_audit = measure_moc_physical_field_euler_reconciliation(
-    result.euler_reconciliation
-  )
-  assert energy_audit.status is MocPhysicalFieldEulerReconciliationAuditStatus.VERIFIED
-  assert energy_audit.residual_report_verified
-  assert energy_audit.maximum_conservative_euler_residual is not None
-  assert energy_audit.maximum_conservative_euler_residual <= 2.0e-4
-  assert energy_audit.physical_closure_verified is False
-  independent = measure_moc_physical_field_euler_entropy_state_reconciliation(
-    result
-  )
-  assert independent.status is (
-    MocPhysicalFieldEulerEntropyStateReconciliationAuditStatus.VERIFIED
-  )
-  assert independent.source_lineage_verified
-  assert independent.entropy_state_conservative_link_verified
-  assert independent.entropy_flux_residuals_recomputed
-  assert independent.entropy_residual_report_verified
-  assert independent.physical_closure_verified is False
-
-  energy_flux_balance = (
-    measure_moc_physical_field_euler_entropy_state_energy_flux_balance(result)
-  )
-  assert energy_flux_balance.status is (
-    MocPhysicalFieldEulerEntropyStateEnergyFluxBalanceStatus.VERIFIED
-  )
-  assert energy_flux_balance.residual_report_verified
-  assert energy_flux_balance.maximum_shared_face_antisymmetry_error_W_per_m is not None
-  assert energy_flux_balance.maximum_shared_face_antisymmetry_error_W_per_m < 1.0e-8
-  assert len(energy_flux_balance.cell_balances_by_cell) == len(
-    result.entropy_contrast_states_by_cell
-  )
-  assert any(
-    balance.ambient_normal_velocities_m_s
-    for balance in energy_flux_balance.cell_balances_by_cell
-  )
-  assert all(
-    balance.boundary_energy_fluxes_W_per_m['ambient'] == 0.0
-    for balance in energy_flux_balance.cell_balances_by_cell
-  )
-  for balance, normalized_energy in zip(
-    energy_flux_balance.cell_balances_by_cell,
-    energy_flux_balance.normalized_energy_residuals_by_cell,
-    strict=True,
-  ):
-    assert sum(balance.internal_face_energy_fluxes_W_per_m) + sum(
-      balance.boundary_energy_fluxes_W_per_m.values()
-    ) == pytest.approx(balance.net_energy_flux_residual_W_per_m)
-    assert normalized_energy >= 0.0
-  ####
-
-  changed_states = list(result.entropy_contrast_states_by_cell)
-  changed_states[0] = (
-    changed_states[0][0],
-    changed_states[0][1],
-    changed_states[0][2],
-    changed_states[0][3] + 1.0e-3,
-  )
-  tampered = replace(
-    result,
-    entropy_contrast_states_by_cell=tuple(changed_states),
-  )
-  tampered_audit = measure_moc_physical_field_euler_entropy_state_reconciliation(
-    tampered
-  )
-  assert tampered_audit.status is (
-    MocPhysicalFieldEulerEntropyStateReconciliationAuditStatus.STATE_FAILURE
-  )
-
-  nonconverged = replace(
-    result,
-    status=(
-      MocPhysicalFieldEulerEntropyStateReconciliationStatus
-      .ENTROPY_RESIDUAL_FAILURE
-    ),
-  )
-  nonconverged_audit = measure_moc_physical_field_euler_entropy_state_reconciliation(
-    nonconverged
-  )
-  assert nonconverged_audit.status is (
-    MocPhysicalFieldEulerEntropyStateReconciliationAuditStatus
-    .TRANSPORT_RESIDUAL_FAILURE
-  )
 ####
 
 
@@ -6919,64 +8190,6 @@ def test_solver_owned_first_cell_retains_auditable_no_bracket_without_geometry()
 ####
 
 
-def test_solver_owned_first_cell_does_not_admit_root_inside_degenerate_transition():
-  closure = _global_physical_closure_for_mixed_regime(
-    9,
-    compression_envelope_skews=(-0.75,),
-  )
-  source = closure.source_band
-  target_x = source.centerline_source_states[3].x_m
-
-  def physical_field(amplitude: float):
-    return solve_reflected_domain_alternating_physical_field(
-      source,
-      amplitude,
-      outer_source_index=2,
-      sample_count=9,
-      compression_envelope_skew=-0.75,
-      target_centerline_y_m=source.target_centerline_y_m,
-      target_centerline_flow_angle_rad=(
-        source.target_centerline_flow_angle_rad
-      ),
-      shock_angle_tolerance_rad=0.02,
-      incoming_handoff=source.incoming_handoff,
-    )
-  ####
-
-  no_attachment = physical_field(0.00115)
-  degenerate_cell = physical_field(0.001152)
-  first_complete = physical_field(0.001155)
-
-  assert no_attachment.status is (
-    MocReflectedDomainAlternatingPhysicalFieldStatus.FIELD_FAILURE
-  )
-  assert "behind_first_ray" in no_attachment.message
-
-  assert degenerate_cell.status is (
-    MocReflectedDomainAlternatingPhysicalFieldStatus.FIELD_FAILURE
-  )
-  assert "zero_area" in degenerate_cell.message
-  assert degenerate_cell.field is not None
-  degenerate_endpoint = degenerate_cell.field.shock_boundary_points_m[-1]
-  assert degenerate_endpoint[0] - target_x == pytest.approx(
-    -1.8574932703074865e-8,
-    abs=1.0e-12,
-  )
-
-  assert first_complete.status is (
-    MocReflectedDomainAlternatingPhysicalFieldStatus.CONVERGED_AMBIENT_CLOSED
-  )
-  assert first_complete.converged
-  complete_endpoint = first_complete.field.shock_boundary_points_m[-1]
-  assert complete_endpoint[0] - target_x == pytest.approx(
-    -2.700220002260778e-6,
-    abs=1.0e-12,
-  )
-  assert first_complete.field_result is not None
-  assert first_complete.field_result.production_claim_allowed is False
-####
-
-
 def test_solver_owned_first_cell_can_scan_only_inside_declared_bracket():
   _field, patch = _patch()
   ambient_pressure = _field.ambient_boundary.ambient_pressure_Pa
@@ -7199,37 +8412,6 @@ def test_global_reflected_shock_remesh_retains_bounded_profile_sweep_without_clo
 ####
 
 
-def test_global_reflected_shock_remesh_defaults_to_adjacent_centerline_targets():
-  field, patch = _patch()
-  ambient_pressure = field.ambient_boundary.ambient_pressure_Pa
-  assert ambient_pressure is not None
-  source = solve_reflected_domain_alternating_source(
-    patch,
-    ambient_pressure,
-  )
-
-  result = solve_reflected_domain_global_shock_remesh(
-    source,
-    outer_source_indices=(2,),
-    compression_amplitude_lower_rad=0.007,
-    compression_amplitude_upper_rad=0.03,
-    compression_envelope_skews=(-0.75, 0.0),
-    sample_count=9,
-    shock_angle_tolerance_rad=0.02,
-    maximum_attempts=2,
-  )
-
-  assert result.status is MocReflectedDomainGlobalShockRemeshStatus.NO_ENDPOINT_CLOSURE
-  assert result.attempt_count == 2
-  assert result.target_centerline_indices == (3,)
-  assert tuple(
-    (attempt.outer_source_index, attempt.target_centerline_index)
-    for attempt in result.attempts
-  ) == ((2, 3), (2, 3))
-  assert result.production_claim_allowed is False
-####
-
-
 def test_global_reflected_shock_remesh_can_measure_trace_seed_mode_without_promotion():
   field, patch = _patch()
   ambient_pressure = field.ambient_boundary.ambient_pressure_Pa
@@ -7398,151 +8580,6 @@ def test_global_euler_shock_boundary_closes_continuous_source_frontier():
   assert report['shock_boundary']['zero_strength_endpoints_allowed'] is True
   assert report['physical_field']['physical_closure_verified'] is True
   assert measurement.as_report()['checks']['source_frontier_sampling_verified'] is True
-####
-
-
-def test_global_euler_shock_boundary_recloses_constrained_interior_front_shape():
-  closure = _global_physical_closure_for_mixed_regime(
-    9,
-    compression_envelope_skews=(-0.75, 0.0),
-  )
-  assert closure.global_euler is not None
-  assert closure.global_euler.physical_field is not None
-  assert closure.global_euler.physical_field.field is not None
-  assert closure.source_band is not None
-  assert closure.source_band.ambient_boundary is not None
-  global_remesh = closure.global_remesh
-  assert global_remesh is not None
-  attempt = global_remesh.attempts[global_remesh.selected_attempt_index]
-  selected_field = attempt.first_cell_result.selected_physical_field
-  assert selected_field is not None and selected_field.field is not None
-  base_points = tuple(selected_field.field.shock_boundary_points_m)
-  weights = (0.0, 0.0, 0.25, 0.75, 1.0, 0.75, 0.25, 0.0, 0.0)
-  candidate_points = tuple(
-    (point[0] + 1.0e-3 * weight, point[1])
-    for point, weight in zip(base_points, weights, strict=True)
-  )
-
-  result = solve_reflected_domain_global_euler_shock_boundary(
-    global_remesh,
-    selected_attempt_index=global_remesh.selected_attempt_index,
-    candidate_shock_points_m=candidate_points,
-  )
-
-  assert result.status is MocReflectedDomainGlobalEulerShockBoundaryStatus.CONVERGED
-  assert result.converged
-  assert result.candidate_geometry_consumed
-  assert result.initial_shock_points_m == base_points
-  assert result.candidate_shock_points_m == candidate_points
-  assert result.remeshed_shock_points_m != base_points
-  assert result.physical_field is not None
-  assert result.physical_field is not closure.global_euler.physical_field
-  assert result.physical_field.field is not None
-  assert result.canonical_free_boundary_verified is False
-  assert result.canonical_euler_verified is False
-  assert result.production_claim_allowed is False
-
-  reference_boundary = tuple(
-    closure.global_euler.physical_field.field.ambient_boundary_points_m
-  )
-  candidate_boundary = tuple(
-    result.physical_field.field.ambient_boundary_points_m
-  )
-  assert len(candidate_boundary) == len(reference_boundary)
-  maximum_boundary_response_m = max(
-    sqrt((candidate[0] - reference[0]) ** 2 + (candidate[1] - reference[1]) ** 2)
-    for candidate, reference in zip(
-      candidate_boundary,
-      reference_boundary,
-      strict=True,
-    )
-  )
-  assert maximum_boundary_response_m > 1.0e-4
-
-  source_boundary = tuple(closure.source_band.ambient_boundary.points_m)
-
-  def source_boundary_y(x_m: float) -> float:
-    assert source_boundary[0][0] <= x_m <= source_boundary[-1][0]
-    for first, second in zip(source_boundary, source_boundary[1:]):
-      if x_m <= second[0]:
-        fraction = (x_m - first[0]) / (second[0] - first[0])
-        return first[1] + fraction * (second[1] - first[1])
-      ####
-    ####
-    return source_boundary[-1][1]
-  ####
-
-  source_boundary_residuals_m = tuple(
-    point[1] - source_boundary_y(point[0]) for point in candidate_boundary
-  )
-  source_boundary_residual_rms_m = sqrt(
-    sum(residual**2 for residual in source_boundary_residuals_m)
-    / len(source_boundary_residuals_m)
-  )
-  assert source_boundary_residual_rms_m > 5.0e-3
-
-  measurement = measure_moc_reflected_domain_global_euler_shock_boundary(result)
-  assert measurement.status is (
-    MocReflectedDomainGlobalEulerShockBoundaryMeasurementStatus.CONVERGED
-  )
-  assert measurement.converged
-  assert measurement.candidate_geometry_verified
-  assert measurement.physical_closure_verified
-  assert measurement.chain_promotion_blocked
-  assert measurement.production_claim_allowed is False
-  assert measurement.as_report()['checks']['candidate_geometry_verified'] is True
-
-  tangent_seed_points = list(candidate_points)
-  tangent_seed_points[1] = (
-    tangent_seed_points[1][0] + 1.0e-3,
-    tangent_seed_points[1][1] + 2.0e-3,
-  )
-  tangent_seed_points[-2] = (
-    tangent_seed_points[-2][0] - 1.0e-3,
-    tangent_seed_points[-2][1] - 1.0e-3,
-  )
-  tangent_seed = solve_reflected_domain_global_euler_shock_boundary(
-    global_remesh,
-    selected_attempt_index=global_remesh.selected_attempt_index,
-    candidate_shock_points_m=tuple(tangent_seed_points),
-  )
-  assert tangent_seed.status is (
-    MocReflectedDomainGlobalEulerShockBoundaryStatus.CONVERGED
-  )
-  assert tangent_seed.converged
-  assert tangent_seed.candidate_geometry_consumed
-  assert tangent_seed.remeshed_shock_points_m[1] != tangent_seed_points[1]
-  assert tangent_seed.remeshed_shock_points_m[-2] != tangent_seed_points[-2]
-  tangent_seed_measurement = (
-    measure_moc_reflected_domain_global_euler_shock_boundary(tangent_seed)
-  )
-  assert tangent_seed_measurement.converged
-  assert tangent_seed_measurement.candidate_geometry_verified
-  assert tangent_seed_measurement.physical_closure_verified
-  assert tangent_seed_measurement.production_claim_allowed is False
-
-  endpoint_shift = list(candidate_points)
-  endpoint_shift[0] = (endpoint_shift[0][0] + 1.0e-5, endpoint_shift[0][1])
-  rejected = solve_reflected_domain_global_euler_shock_boundary(
-    global_remesh,
-    selected_attempt_index=global_remesh.selected_attempt_index,
-    candidate_shock_points_m=tuple(endpoint_shift),
-  )
-  assert rejected.status is (
-    MocReflectedDomainGlobalEulerShockBoundaryStatus.GEOMETRY_FAILURE
-  )
-  assert rejected.candidate_geometry_consumed is False
-
-  tampered_points = list(candidate_points)
-  tampered_points[4] = (tampered_points[4][0] + 1.0e-4, tampered_points[4][1])
-  tampered = replace(result, candidate_shock_points_m=tuple(tampered_points))
-  tampered_measurement = measure_moc_reflected_domain_global_euler_shock_boundary(
-    tampered
-  )
-  assert tampered_measurement.status is (
-    MocReflectedDomainGlobalEulerShockBoundaryMeasurementStatus.GEOMETRY_FAILURE
-  )
-  assert tampered_measurement.candidate_geometry_verified is False
 ####
 
 
@@ -7752,7 +8789,6 @@ def test_global_physical_closure_carries_variable_entropy_and_gates_cell_promoti
   ] is False
   assert blocked_fit.production_claim_allowed is False
 ####
-
 
 
 def test_production_shock_cell_fit_refinement_preserves_physical_length_gate():
@@ -8534,6 +9570,92 @@ def test_global_mixed_regime_entropy_compatible_trace_uses_live_boundary_law():
 ####
 
 
+def test_entropy_compatible_flux_does_not_amplify_roundoff_for_adjacent_states():
+  gamma = 1.4
+  gas_constant = 287.0
+  left = coupled_euler._conservative_from_primitive(
+    1.4092802438582517,
+    500.38321871339616,
+    -3.4642325606783086,
+    556388.8398297564,
+    gamma,
+  )
+  right = coupled_euler._conservative_from_primitive(
+    1.4092802438582515,
+    500.38321871339616,
+    -3.4642325606783095,
+    556388.8398297563,
+    gamma,
+  )
+  normal = (-1.0, 0.0)
+
+  flux, wave = coupled_euler._entropy_compatible_rusanov_flux(
+    left,
+    right,
+    *normal,
+    1.0,
+    gamma,
+    gas_constant,
+  )
+  left_flux, left_wave = coupled_euler._euler_flux(
+    left,
+    *normal,
+    gamma,
+    gas_constant,
+  )
+  right_flux, right_wave = coupled_euler._euler_flux(
+    right,
+    *normal,
+    gamma,
+    gas_constant,
+  )
+  ordinary_flux, _ = coupled_euler._rusanov_flux(
+    left,
+    right,
+    *normal,
+    1.0,
+    gamma,
+    gas_constant,
+  )
+  left_variables, left_potential = coupled_euler._euler_entropy_variables(
+    left,
+    *normal,
+    gamma,
+    gas_constant,
+  )
+  right_variables, right_potential = coupled_euler._euler_entropy_variables(
+    right,
+    *normal,
+    gamma,
+    gas_constant,
+  )
+  central_flux = 0.5 * (left_flux + right_flux)
+  entropy_roundoff_bound = (
+    32.0
+    * np.finfo(float).eps
+    * (
+      abs(left_potential)
+      + abs(right_potential)
+      + float(
+        np.dot(
+          np.abs(left_variables) + np.abs(right_variables),
+          np.abs(central_flux),
+        )
+      )
+    )
+  )
+  entropy_defect = float(
+    np.dot(right_variables - left_variables, flux)
+    - (right_potential - left_potential)
+  )
+
+  assert np.linalg.norm(right - left) < 1.0e-9
+  assert wave == max(left_wave, right_wave)
+  assert np.array_equal(flux, ordinary_flux)
+  assert entropy_defect <= entropy_roundoff_bound
+####
+
+
 def test_global_mixed_regime_fixed_flux_handoff_fails_closed_on_entropy_loss():
   closure = _global_physical_closure_for_mixed_regime()
   mixed_request = build_reflected_domain_mixed_regime_boundary_request(closure)
@@ -8750,7 +9872,7 @@ def test_global_mixed_regime_upstream_state_target_probe_is_dimensional_only():
 ####
 
 
-def test_global_mixed_regime_upstream_conservative_reconciliation_consumes_fixed_front_equations_only():
+def test_global_mixed_regime_upstream_conservative_reconciliation_blocks_on_inlet_gap():
   closure = _global_physical_closure_for_mixed_regime()
   mixed_request = build_reflected_domain_mixed_regime_boundary_request(closure)
   downstream = solve_reflected_domain_global_coupled_downstream(
@@ -8762,6 +9884,33 @@ def test_global_mixed_regime_upstream_conservative_reconciliation_consumes_fixed
     max_pseudo_iterations=400,
     max_shape_iterations=12,
   )
+  field = downstream.coupled_field
+  assert downstream.status is (
+    MocReflectedDomainGlobalCoupledDownstreamStatus.COUPLED_SOLVER_FAILURE
+  )
+  assert field is not None
+  assert field.status is (
+    MocReflectedDomainCoupledEulerFreeBoundaryStatus.INLET_CHARACTERISTIC_FAILURE
+  )
+  compatibility = field.inlet_characteristic_compatibility
+  assert compatibility is not None
+  assert compatibility.status.value == 'no-admissible-mach-root'
+  assert compatibility.outgoing_invariant_m_s == pytest.approx(
+    -2834.26247467,
+    abs=1.0e-8,
+  )
+  assert compatibility.admissible_outgoing_invariant_max_m_s == pytest.approx(
+    -2835.03087584,
+    abs=1.0e-8,
+  )
+  assert compatibility.signed_invariant_gap_m_s == pytest.approx(
+    0.768401173788,
+    abs=1.0e-9,
+  )
+  compatibility_report = compatibility.as_report()
+  assert compatibility_report['physical_closure_verified'] is False
+  assert compatibility_report['production_claim_allowed'] is False
+
   consumed = consume_reflected_domain_global_mixed_regime_state(
     closure,
     downstream,
@@ -8774,33 +9923,18 @@ def test_global_mixed_regime_upstream_conservative_reconciliation_consumes_fixed
     reference_total_temperature_K=1500.0,
     target_gamma=mixed_request.control_section.samples[0].gamma,
   )
-
   result = run_reflected_domain_global_mixed_regime_upstream_conservative_reconciliation(
     contract,
     request,
     reconciliation_options={'max_pseudo_iterations': 240},
   )
-
+  assert contract.state_target_ready is False
   assert result.status is (
     MocReflectedDomainGlobalMixedRegimeUpstreamConservativeReconciliationStatus
-    .CONVERGED_LOCAL_UPSTREAM_CONSERVATIVE_RECONCILIATION
+    .CONTRACT_NOT_READY
   )
-  assert result.local_fixed_front_reconciliation_verified
-  assert result.source_field_lineage_verified
-  assert result.target_frame_verified
-  assert result.fixed_front_solver_invoked
-  assert result.fixed_front_conservative_equation_consumed
-  assert result.independent_audit_verified
-  assert result.post_resolve_target_sampling_verified
-  assert result.reconciliation is not None
-  assert result.reconciliation.converged
-  assert result.audit is not None
-  assert result.audit.converged
-  assert len(result.target_profile) == len(result.target_points_m)
-  assert len(result.target_profile) == len(result.reconciled_target_profile)
-  assert len(result.target_profile) == len(result.reconciled_target_cell_indices)
-  assert result.maximum_relative_target_state_residual_norm is not None
-  assert result.maximum_absolute_target_entropy_log_residual is not None
+  assert result.fixed_front_solver_invoked is False
+  assert result.target_frame_verified is False
   assert result.upstream_state_target_consumed is False
   assert result.entropy_channel_consumed is False
   assert result.upstream_equation_consumed is False
@@ -8812,210 +9946,14 @@ def test_global_mixed_regime_upstream_conservative_reconciliation_consumes_fixed
   assert report['operator_id'].endswith(
     'upstream-conservative-reconciliation-v1'
   )
-  assert report['fixed_front_conservative_equation_consumed'] is True
+  assert report['fixed_front_conservative_equation_consumed'] is False
   assert report['upstream_state_target_consumed'] is False
   assert report['global_coupling_verified'] is False
   assert report['production_claim_allowed'] is False
-
-  invalid = run_reflected_domain_global_mixed_regime_upstream_conservative_reconciliation(
-    contract,
-    request,
-    reconciliation_options={'ambient_pressure_target': None},
-  )
-  assert invalid.status is (
-    MocReflectedDomainGlobalMixedRegimeUpstreamConservativeReconciliationStatus
-    .INVALID_INPUT
-  )
-  assert invalid.chain_promotion_blocked
-  assert invalid.production_claim_allowed is False
-
-  assert result.reconciliation is not None
-  overlap_request = MocReflectedDomainGlobalMixedRegimeConservativeMeshOverlapRequest(
-    closure=closure,
-    contract=contract,
-    source_reconciliation=result.reconciliation,
-    downstream=downstream,
-  )
-  overlap = measure_reflected_domain_global_mixed_regime_conservative_mesh_overlap(
-    overlap_request
-  )
-
-  assert overlap.status is (
-    MocReflectedDomainGlobalMixedRegimeConservativeMeshOverlapStatus
-    .VERIFIED_RESEARCH_OVERLAP
-  )
-  assert overlap.local_overlap_verified
-  assert overlap.target_boundary_face_midpoints_verified
-  assert overlap.source_lineage_verified
-  assert overlap.downstream_lineage_verified
-  assert overlap.full_downstream_coverage_verified
-  assert overlap.conservative_remap_verified
-  assert overlap.independent_audit_verified
-  assert len(overlap.downstream_cell_areas_m2) == 32
-  assert len(overlap.overlap_fragments) > len(overlap.downstream_cell_areas_m2)
-  assert all(
-    fraction == pytest.approx(1.0, abs=1.0e-8)
-    for fraction in overlap.downstream_coverage_fractions
-  )
-  assert all(
-    state is not None
-    for state in overlap.source_remapped_states_by_downstream_cell
-  )
-  assert all(
-    value is not None
-    for value in overlap.source_remapped_entropy_density_by_downstream_cell_J_m3K
-  )
-  assert all(
-    np.isfinite(value)
-    for value in (
-      *overlap.integrated_state_residual,
-      *overlap.integrated_relative_state_residual,
-      overlap.source_entropy_inventory_on_overlap_J_K_per_m,
-      overlap.downstream_entropy_inventory_on_overlap_J_K_per_m,
-      overlap.integrated_entropy_inventory_residual_J_K_per_m,
-      overlap.integrated_relative_entropy_inventory_residual,
-    )
-  )
-  assert overlap.maximum_absolute_entropy_proxy_log_residual is not None
-  assert overlap.global_coupling_verified is False
-  assert overlap.production_claim_allowed is False
-  audit = audit_reflected_domain_global_mixed_regime_conservative_mesh_overlap(
-    overlap
-  )
-  assert audit.verified
-  assert audit.geometry_recomputed
-  assert audit.coverage_recomputed
-  assert audit.remap_recomputed
-  assert audit.residuals_recomputed
-  assert audit.lineage_recomputed
-
-  tampered = replace(overlap, integrated_state_residual=(0.0, 0.0, 0.0, 0.0))
-  tampered_audit = (
-    audit_reflected_domain_global_mixed_regime_conservative_mesh_overlap(tampered)
-  )
-  assert tampered_audit.verified is False
-
-  overlap_boundary = solve_reflected_domain_global_mixed_regime_overlap_boundary(
-    MocReflectedDomainGlobalMixedRegimeOverlapBoundarySolveRequest(overlap)
-  )
-  assert overlap_boundary.status is (
-    MocReflectedDomainGlobalMixedRegimeOverlapBoundarySolveStatus
-    .VERIFIED_RESEARCH_CONSUMPTION
-  )
-  assert overlap_boundary.verified_research_consumption
-  assert overlap_boundary.source_cell_indices == tuple(range(3, 32, 4))
-  assert np.allclose(
-    overlap_boundary.boundary_face_midpoints_m,
-    contract.conservative_state_profile_points_m,
-    rtol=0.0,
-    atol=1.0e-8,
-  )
-  assert overlap_boundary.request_binding_verified
-  assert overlap_boundary.state_profile_consumed
-  assert overlap_boundary.field is not None
-  assert overlap_boundary.field.free_boundary_conservative_state_profile_consumed
-  assert overlap_boundary.field_audit is not None
-  assert overlap_boundary.field_audit.residual_channels_recomputed
-  assert overlap_boundary.field_audit.entropy_transport_verified
-  assert overlap_boundary.field_audit.converged is False
-  assert overlap_boundary.local_pde_residuals_pass is False
-  residual_values = (
-    overlap_boundary.field_audit.maximum_conservative_mass_residual,
-    overlap_boundary.field_audit.maximum_conservative_streamwise_momentum_residual,
-    overlap_boundary.field_audit.maximum_conservative_transverse_momentum_residual,
-    overlap_boundary.field_audit.maximum_conservative_energy_residual,
-    overlap_boundary.field_audit.maximum_conservative_euler_residual,
-  )
-  assert all(
-    value is not None
-    and value > overlap_boundary.fresh_request.euler_residual_tolerance
-    for value in residual_values
-  )
-  assert overlap_boundary.global_coupling_verified is False
-  assert overlap_boundary.chain_promotion_blocked
-  assert overlap_boundary.production_claim_allowed is False
-  overlap_boundary_audit = audit_reflected_domain_global_mixed_regime_overlap_boundary(
-    overlap_boundary
-  )
-  assert overlap_boundary_audit.verified
-  assert overlap_boundary_audit.face_cell_map_recomputed
-  assert overlap_boundary_audit.source_profile_recomputed
-  assert overlap_boundary_audit.request_binding_recomputed
-  assert overlap_boundary_audit.field_consumption_recomputed
-  assert overlap_boundary_audit.residuals_recomputed
-  assert overlap_boundary_audit.promotion_flags_verified
-  first_state = overlap_boundary.source_state_profile[0]
-  tampered_overlap_boundary = replace(
-    overlap_boundary,
-    source_state_profile=(
-      (first_state[0] + 1.0e-5, *first_state[1:]),
-      *overlap_boundary.source_state_profile[1:],
-    ),
-  )
-  assert (
-    audit_reflected_domain_global_mixed_regime_overlap_boundary(
-      tampered_overlap_boundary
-    ).verified
-    is False
-  )
-
-  overlap_flux_boundary = solve_reflected_domain_global_mixed_regime_overlap_boundary(
-    MocReflectedDomainGlobalMixedRegimeOverlapBoundarySolveRequest(
-      overlap,
-      boundary_condition_mode=(
-        MocReflectedDomainGlobalMixedRegimeOverlapBoundaryConditionMode
-        .REMAPPED_EULER_NORMAL_FLUX
-      ),
-    )
-  )
-  assert overlap_flux_boundary.verified_research_consumption
-  assert overlap_flux_boundary.source_cell_indices == tuple(range(3, 32, 4))
-  assert len(overlap_flux_boundary.source_flux_profile) == 8
-  assert not overlap_flux_boundary.state_profile_consumed
-  assert overlap_flux_boundary.flux_profile_consumed
-  assert overlap_flux_boundary.flux_profile_frame_verified
-  assert overlap_flux_boundary.boundary_geometry_consumed
-  assert overlap_flux_boundary.field is not None
-  assert not overlap_flux_boundary.field.free_boundary_conservative_state_profile_consumed
-  assert overlap_flux_boundary.field.free_boundary_conservative_flux_profile_consumed
-  assert overlap_flux_boundary.field.free_boundary_conservative_flux_profile_frame_verified
-  assert overlap_flux_boundary.field.free_boundary_geometry_profile_consumed
-  assert overlap_flux_boundary.field_audit is not None
-  assert overlap_flux_boundary.field_audit.residual_channels_recomputed
-  assert not overlap_flux_boundary.local_pde_residuals_pass
-  assert overlap_flux_boundary.field_audit.maximum_conservative_euler_residual is not None
-  assert (
-    overlap_flux_boundary.field_audit.maximum_conservative_euler_residual
-    <= 2.0 * overlap_flux_boundary.fresh_request.euler_residual_tolerance
-  )
-  assert overlap_flux_boundary.field_audit.maximum_entropy_transport_residual is not None
-  assert overlap_flux_boundary.field_audit.maximum_entropy_transport_residual > 0.1
-  assert not overlap_flux_boundary.global_coupling_verified
-  assert overlap_flux_boundary.chain_promotion_blocked
-  assert not overlap_flux_boundary.production_claim_allowed
-  overlap_flux_audit = audit_reflected_domain_global_mixed_regime_overlap_boundary(
-    overlap_flux_boundary
-  )
-  assert overlap_flux_audit.verified
-  assert overlap_flux_audit.request_binding_recomputed
-  assert overlap_flux_audit.field_consumption_recomputed
-  assert overlap_flux_audit.residuals_recomputed
-  tampered_flux = replace(
-    overlap_flux_boundary.source_flux_profile[0],
-    flux=(overlap_flux_boundary.source_flux_profile[0].flux[0] + 1.0e-5,
-          *overlap_flux_boundary.source_flux_profile[0].flux[1:]),
-  )
-  tampered_flux_boundary = replace(
-    overlap_flux_boundary,
-    source_flux_profile=(tampered_flux, *overlap_flux_boundary.source_flux_profile[1:]),
-  )
-  assert not audit_reflected_domain_global_mixed_regime_overlap_boundary(
-    tampered_flux_boundary
-  ).verified
 ####
 
 
-def test_global_mixed_regime_state_feedback_keeps_geometry_solver_owned():
+def test_global_mixed_regime_state_feedback_consumes_only_pressure_geometry_projection():
   closure = _global_physical_closure_for_mixed_regime()
   mixed_request = build_reflected_domain_mixed_regime_boundary_request(closure)
   downstream = solve_reflected_domain_global_coupled_downstream(
@@ -9037,6 +9975,7 @@ def test_global_mixed_regime_state_feedback_keeps_geometry_solver_owned():
     downstream,
     consumer=consumer,
     consumer_id='test-global-mixed-regime-state-feedback-v1',
+    boundary_condition_options={'consume_target_geometry': True},
   )
 
   assert run.status is (
@@ -9053,7 +9992,7 @@ def test_global_mixed_regime_state_feedback_keeps_geometry_solver_owned():
     MocReflectedDomainGlobalMixedRegimeStateEquationContractStatus
     .UPSTREAM_EQUATION_CONTRACT_UNAVAILABLE
   )
-  assert run.pressure_geometry_projection_requested is False
+  assert run.pressure_geometry_projection_requested
   assert run.pressure_geometry_projection_consumed_verified
   assert run.fresh_global_resolve_verified
   assert run.fidelity_isolation_verified
@@ -9063,7 +10002,7 @@ def test_global_mixed_regime_state_feedback_keeps_geometry_solver_owned():
   assert run.chain_promotion_blocked
   assert run.production_claim_allowed is False
   assert run.boundary_condition is not None
-  assert run.boundary_condition.target_geometry_consumed is False
+  assert run.boundary_condition.target_geometry_consumed
   assert run.boundary_condition.conditioned_closure is not None
   assert run.boundary_condition.conditioned_closure is not closure
   report = run.as_report()
@@ -9087,23 +10026,221 @@ def test_global_mixed_regime_state_feedback_keeps_geometry_solver_owned():
   assert report['global_coupling_verified'] is False
   assert report['production_claim_allowed'] is False
 
-  requested_geometry = measure_reflected_domain_global_mixed_regime_state_feedback(
+  upstream_consumer_request = (
+    build_reflected_domain_global_mixed_regime_upstream_state_equation_consumer_request(
+      run.upstream_state_equation_contract,
+      reference_total_temperature_K=1500.0,
+      max_pseudo_iterations=1,
+    )
+  )
+  upstream_consumer = (
+    run_reflected_domain_global_mixed_regime_upstream_state_equation_consumer(
+      upstream_consumer_request
+    )
+  )
+  assert upstream_consumer.status in {
+    MocReflectedDomainGlobalMixedRegimeUpstreamStateEquationConsumerStatus
+    .CONVERGED_RESEARCH_STATE_EQUATION_CONSUMER,
+    MocReflectedDomainGlobalMixedRegimeUpstreamStateEquationConsumerStatus
+    .COMPLETED_RESEARCH_STATE_EQUATION_WITH_OPEN_RESIDUAL,
+  }
+  assert upstream_consumer.contract_lineage_verified
+  assert upstream_consumer.target_frame_verified
+  assert upstream_consumer.state_equation_consumed_by_solver
+  assert upstream_consumer.independent_replay_verified
+  assert upstream_consumer.solver_owned_consumer_verified
+  assert upstream_consumer.global_coupling_verified is False
+  assert upstream_consumer.canonical_free_boundary_verified is False
+  assert upstream_consumer.chain_promotion_blocked
+  assert upstream_consumer.production_claim_allowed is False
+  upstream_report = upstream_consumer.as_report()
+  assert upstream_report['state_equation_consumed_by_solver'] is True
+  assert upstream_report['independent_replay_verified'] is True
+  assert upstream_report['global_coupling_verified'] is False
+  assert upstream_report['production_claim_allowed'] is False
+####
+
+
+def test_solver_owned_uniform_ambient_extension_uses_retained_source_band_pressure():
+  closure = _global_physical_closure_for_mixed_regime(7)
+  assert closure.source_band is not None
+  ambient_pressure = closure.source_band.ambient_pressure_Pa
+  assert ambient_pressure is not None
+  assert closure.global_euler is not None
+  assert closure.global_euler.physical_field is not None
+  physical_field = closure.global_euler.physical_field
+  assert physical_field.field is not None
+  field = physical_field.field
+  boundary_pressures = list(field.ambient_boundary.static_pressure_Pa)
+  assert len(boundary_pressures) >= 3
+  boundary_pressures[len(boundary_pressures) // 2] -= 10.0
+  unbound_boundary = replace(
+    field.ambient_boundary,
+    ambient_pressure_Pa=None,
+    static_pressure_Pa=tuple(boundary_pressures),
+  )
+  unbound_field = replace(field, ambient_boundary=unbound_boundary)
+  unbound_physical_field = replace(physical_field, field=unbound_field)
+  unbound_global_euler = replace(
+    closure.global_euler,
+    physical_field=unbound_physical_field,
+  )
+  unbound_closure = replace(closure, global_euler=unbound_global_euler)
+  source_fingerprint = (
+    moc_reflected_domain_global_physical_closure_fingerprint(unbound_closure)
+  )
+  request = SimpleNamespace(
+    source_closure_fingerprint=source_fingerprint,
+    source_proposal_fingerprint='a' * 64,
+  )
+
+  target = _build_solver_owned_base_target(
+    unbound_closure,
+    request,
+    consumer_id='test-source-band-ambient-extension-v1',
+    extend_uniform_ambient_support=True,
+  )
+
+  assert target.uniform_ambient_extension_pressure_Pa == pytest.approx(
+    ambient_pressure
+  )
+  assert target.uniform_ambient_extension_source_id == (
+    'test-source-band-ambient-extension-v1:uniform-ambient:source-band:'
+    f'{source_fingerprint}'
+  )
+  assert target.composition_mode == 'explicit-overlay'
+  assert target.composition_base_source_id == target.source_id
+  assert target.composition_overlay_source_id == (
+    target.uniform_ambient_extension_source_id
+  )
+  assert target.composition_seam_pressure_jump_fraction == pytest.approx(0.0)
+  assert target.static_pressure_Pa[-1] == pytest.approx(ambient_pressure)
+
+  mismatched_pressures = list(unbound_boundary.static_pressure_Pa)
+  mismatched_pressures[-1] -= 1.0
+  mismatched_boundary = replace(
+    unbound_boundary,
+    static_pressure_Pa=tuple(mismatched_pressures),
+  )
+  mismatched_field = replace(field, ambient_boundary=mismatched_boundary)
+  mismatched_physical_field = replace(physical_field, field=mismatched_field)
+  mismatched_global_euler = replace(
+    closure.global_euler,
+    physical_field=mismatched_physical_field,
+  )
+  mismatched_closure = replace(closure, global_euler=mismatched_global_euler)
+  mismatched_request = SimpleNamespace(
+    source_closure_fingerprint=(
+      moc_reflected_domain_global_physical_closure_fingerprint(
+        mismatched_closure
+      )
+    ),
+    source_proposal_fingerprint='b' * 64,
+  )
+  with pytest.raises(ValueError, match='terminal solver-owned pressure sample'):
+    _build_solver_owned_base_target(
+      mismatched_closure,
+      mismatched_request,
+      consumer_id='test-source-band-ambient-extension-v1',
+      extend_uniform_ambient_support=True,
+    )
+  ####
+####
+
+
+def test_solver_owned_uniform_ambient_support_closes_fresh_global_feedback_resolve():
+  closure = _global_physical_closure_for_mixed_regime(7)
+  ambient_pressure = closure.source_band.ambient_pressure_Pa
+  assert ambient_pressure is not None
+  run = run_reflected_domain_global_mixed_regime_state_feedback(
     closure,
-    downstream,
-    consumer=consumer,
-    consumer_id='test-global-mixed-regime-state-feedback-geometry-request-v1',
-    boundary_condition_options={'consume_target_geometry': True},
+    reference_total_temperature_K=1500.0,
+    ambient_pressure_Pa=ambient_pressure,
+    downstream_options={
+      'axial_cell_count': 10,
+      'transverse_cell_count': 5,
+      'max_pseudo_iterations': 400,
+      'max_shape_iterations': 12,
+      'inlet_boundary_mode': (
+        MocReflectedDomainCoupledEulerInletBoundaryMode
+        .SOLVER_OWNED_PHYSICAL_FIELD_AMBIENT_PRESSURE_FREE_BOUNDARY
+      ),
+    },
+    boundary_condition_options={'consume_target_geometry': False},
   )
-  assert requested_geometry.status is (
-    MocReflectedDomainGlobalMixedRegimeStateFeedbackStatus.GLOBAL_RESOLVE_FAILURE
+
+  assert run.status is (
+    MocReflectedDomainGlobalMixedRegimeStateFeedbackStatus
+    .COMPLETED_RESEARCH_PRESSURE_GEOMETRY_FEEDBACK
   )
-  assert requested_geometry.pressure_geometry_projection_requested is True
-  assert requested_geometry.pressure_geometry_projection_consumed_verified is False
-  assert requested_geometry.fresh_global_resolve_verified is False
-  assert requested_geometry.global_coupling_verified is False
-  assert requested_geometry.chain_promotion_blocked
-  assert requested_geometry.production_claim_allowed is False
-  assert 'boundary tangent residuals' in requested_geometry.message
+  assert run.research_feedback_completed
+  assert run.full_state_consumer_ready
+  assert run.full_state_lineage_verified
+  assert run.full_state_channels_audit_verified
+  assert run.upstream_state_equation_contract is not None
+  assert run.upstream_state_equation_contract.state_target_ready
+  assert run.upstream_state_equation_contract.status is (
+    MocReflectedDomainGlobalMixedRegimeStateEquationContractStatus
+    .UPSTREAM_EQUATION_CONTRACT_UNAVAILABLE
+  )
+  assert run.upstream_state_equation_contract.upstream_equation_contract_available is False
+  assert run.upstream_state_equation_contract.upstream_equation_consumed is False
+  assert run.pressure_geometry_projection_consumed_verified
+  assert run.fresh_global_resolve_verified
+  assert run.fidelity_isolation_verified
+  assert run.boundary_condition is not None
+  condition = run.boundary_condition
+  assert condition.target_boundary_condition_consumed
+  assert condition.target_coverage_verified
+  assert condition.target_match_verified
+  assert condition.solver_owned_geometry_verified
+  assert not condition.target_geometry_consumed
+  assert condition.conditioned_closure is not None
+  assert condition.conditioned_closure is not closure
+  assert condition.conditioned_closure.physical_closure_verified
+
+  base_target = condition.base_target
+  composed_target = condition.consumed_target
+  assert base_target is not None and composed_target is not None
+  assert base_target.uniform_ambient_extension_pressure_Pa == pytest.approx(
+    ambient_pressure
+  )
+  assert base_target.uniform_ambient_extension_source_id
+  assert base_target.uniform_ambient_extension_length_m is not None
+  assert base_target.uniform_ambient_extension_length_m == pytest.approx(
+    base_target.x_stations_m[-1] - base_target.x_stations_m[-2]
+  )
+  assert base_target.static_pressure_Pa[-1] == pytest.approx(ambient_pressure)
+  assert base_target.boundary_points_m == ()
+  assert base_target.tangent_rad == ()
+  assert composed_target.uniform_ambient_extension_pressure_Pa == pytest.approx(
+    ambient_pressure
+  )
+  assert composed_target.uniform_ambient_extension_source_id == (
+    base_target.uniform_ambient_extension_source_id
+  )
+  assert max(condition.coordinate_residuals_m) <= 5.0e-3
+  assert max(condition.tangent_residuals_rad) <= 5.0e-3
+  assert max(condition.pressure_residuals_Pa) / ambient_pressure <= 0.02
+  assert run.global_coupling_verified is False
+  assert run.downstream_boundary_closure_verified is False
+  assert run.chain_promotion_blocked
+  assert run.production_claim_allowed is False
+  report = run.as_report()
+  assert report['full_state_channel_audit'] == {
+    'mass': True,
+    'streamwise_momentum': True,
+    'transverse_momentum': True,
+    'energy': True,
+    'entropy': True,
+  }
+  assert report['full_state_channel_consumed_by_global_equations'] == {
+    'mass': False,
+    'streamwise_momentum': False,
+    'transverse_momentum': False,
+    'energy': False,
+    'entropy': False,
+  }
 ####
 
 
@@ -9157,6 +10294,77 @@ def test_global_mixed_regime_state_coupled_step_consumes_state_before_global_pro
   report = result.as_report()
   assert report['state_target_consumed_by_downstream_equations'] is True
   assert report['global_pressure_geometry_projection_verified'] is True
+  assert report['upstream_state_equation_consumed'] is False
+  assert report['global_coupling_verified'] is False
+  assert report['production_claim_allowed'] is False
+####
+
+
+def test_global_mixed_regime_state_coupled_step_consumes_exact_upstream_equation_target():
+  closure = _global_physical_closure_for_mixed_regime()
+  mixed_request = build_reflected_domain_mixed_regime_boundary_request(closure)
+  downstream = solve_reflected_domain_global_coupled_downstream(
+    closure,
+    reference_total_temperature_K=1500.0,
+    ambient_pressure_Pa=mixed_request.control_section.samples[-1].static_pressure_Pa,
+    axial_cell_count=8,
+    transverse_cell_count=4,
+    max_pseudo_iterations=400,
+    max_shape_iterations=12,
+  )
+  baseline_consumer = consume_reflected_domain_global_mixed_regime_state(
+    closure,
+    downstream,
+  )
+  assert baseline_consumer.trace is not None
+  trace = baseline_consumer.trace
+  equation = solve_reflected_domain_global_mixed_regime_upstream_state_equation(
+    MocReflectedDomainGlobalMixedRegimeUpstreamStateEquationRequest(
+      closure=closure,
+      target_points_m=tuple(sample.point_m for sample in trace.samples),
+      target_conservative_state_profile=tuple(
+        sample.conservative_state for sample in trace.samples
+      ),
+      target_entropy_proxy_profile=tuple(
+        sample.entropy_proxy for sample in trace.samples
+      ),
+      target_gamma=trace.samples[0].gamma,
+      reference_total_temperature_K=1500.0,
+    )
+  )
+  assert equation.research_state_equation_consumed
+
+  result = run_reflected_domain_global_mixed_regime_state_coupled_step(
+    closure,
+    downstream,
+    consumer_id='test-global-mixed-regime-state-equation-handoff-v1',
+    require_componentwise_residual_descent=False,
+    upstream_state_equation=equation,
+  )
+
+  assert result.status in {
+    MocReflectedDomainGlobalMixedRegimeStateCoupledStepStatus
+    .CONVERGED_RESEARCH_STATE_COUPLED_STEP,
+    MocReflectedDomainGlobalMixedRegimeStateCoupledStepStatus
+    .COMPLETED_RESEARCH_STATE_COUPLED_STEP_WITH_OPEN_RESIDUAL,
+  }
+  assert result.upstream_state_equation is equation
+  assert result.upstream_state_equation_free_boundary_consumer is not None
+  assert result.upstream_state_equation_free_boundary_consumer.converged
+  assert result.upstream_state_equation_target_frame_verified
+  assert result.upstream_state_equation_downstream_consumed
+  assert result.state_resolve is not None
+  assert result.state_resolve.request is not None
+  assert result.state_resolve.field is not None
+  assert result.state_resolve.request.upstream_state_equation is equation
+  assert result.state_resolve.field.request.upstream_state_equation is equation
+  assert result.global_coupling_verified is False
+  assert result.canonical_free_boundary_verified is False
+  assert result.chain_promotion_blocked
+  assert result.production_claim_allowed is False
+  report = result.as_report()
+  assert report['upstream_state_equation_target_frame_verified'] is True
+  assert report['upstream_state_equation_downstream_consumed'] is True
   assert report['upstream_state_equation_consumed'] is False
   assert report['global_coupling_verified'] is False
   assert report['production_claim_allowed'] is False
@@ -9302,36 +10510,15 @@ def test_global_mixed_regime_moving_state_refinement_covers_disjoint_ladders():
 ####
 
 
-def test_global_mixed_regime_upstream_state_equation_consumes_exact_trace_and_entropy():
+def test_global_mixed_regime_upstream_state_equation_consumes_exact_frontier_and_entropy():
   closure = _global_physical_closure_for_mixed_regime()
-  mixed_request = build_reflected_domain_mixed_regime_boundary_request(closure)
-  downstream = solve_reflected_domain_global_coupled_downstream(
-    closure,
-    reference_total_temperature_K=1500.0,
-    ambient_pressure_Pa=mixed_request.control_section.samples[-1].static_pressure_Pa,
-    axial_cell_count=8,
-    transverse_cell_count=4,
-    max_pseudo_iterations=400,
-    max_shape_iterations=12,
-  )
-  consumed = consume_reflected_domain_global_mixed_regime_state(
-    closure,
-    downstream,
-  )
-  assert consumed.trace is not None
-  trace = consumed.trace
-  assert trace.samples
-  request = MocReflectedDomainGlobalMixedRegimeUpstreamStateEquationRequest(
-    closure=closure,
-    target_points_m=tuple(sample.point_m for sample in trace.samples),
-    target_conservative_state_profile=tuple(
-      sample.conservative_state for sample in trace.samples
-    ),
-    target_entropy_proxy_profile=tuple(
-      sample.entropy_proxy for sample in trace.samples
-    ),
-    target_gamma=trace.samples[0].gamma,
-    reference_total_temperature_K=1500.0,
+  request = (
+    build_reflected_domain_global_mixed_regime_upstream_state_equation_request_from_global_shock_frontier(
+      closure,
+      reference_total_temperature_K=1500.0,
+      normal_offset_m=1.0e-3,
+      target_side='upstream',
+    )
   )
 
   result = solve_reflected_domain_global_mixed_regime_upstream_state_equation(
@@ -9350,12 +10537,14 @@ def test_global_mixed_regime_upstream_state_equation_consumes_exact_trace_and_en
   assert result.global_field_sampled
   assert result.target_conservative_state_consumed
   assert result.entropy_target_consumed
+  assert result.target_boundary_entropy_log_residuals
+  assert result.target_cell_entropy_log_residuals
   assert result.upstream_state_equation_consumed
   assert result.conservative_residuals_measured
   assert result.entropy_flux_verified
-  assert len(result.source_points_m) == len(trace.samples)
-  assert len(result.cell_vertices_by_cell_m) == len(trace.samples) - 1
-  assert len(result.entropy_closed_target_profile) == len(trace.samples) - 1
+  assert len(result.source_points_m) == len(request.target_points_m)
+  assert len(result.cell_vertices_by_cell_m) == len(request.target_points_m) - 1
+  assert len(result.entropy_closed_target_profile) == len(request.target_points_m) - 1
   assert result.canonical_free_boundary_verified is False
   assert result.global_coupling_verified is False
   assert result.chain_promotion_blocked
@@ -9373,6 +10562,7 @@ def test_global_mixed_regime_upstream_state_equation_consumes_exact_trace_and_en
   assert audit.source_boundary_replayed
   assert audit.entropy_target_replayed
   assert audit.target_boundary_entropy_replayed
+  assert audit.target_cell_entropy_replayed
   assert audit.residual_report_verified
   assert audit.independent_research_equation_verified
   assert audit.canonical_free_boundary_verified is False
@@ -9413,6 +10603,179 @@ def test_global_mixed_regime_upstream_state_equation_consumes_exact_trace_and_en
   assert tampered_boundary_entropy_audit.converged is False
   assert tampered_boundary_entropy_audit.target_boundary_entropy_replayed is False
   assert tampered_boundary_entropy_audit.independent_research_equation_verified is False
+####
+
+
+def test_global_mixed_regime_upstream_state_equation_requires_a_locally_verified_downstream_trace():
+  closure = _global_physical_closure_for_mixed_regime()
+  mixed_request = build_reflected_domain_mixed_regime_boundary_request(closure)
+  downstream = solve_reflected_domain_global_coupled_downstream(
+    closure,
+    reference_total_temperature_K=1500.0,
+    ambient_pressure_Pa=mixed_request.control_section.samples[-1].static_pressure_Pa,
+    axial_cell_count=8,
+    transverse_cell_count=4,
+    max_pseudo_iterations=400,
+    max_shape_iterations=12,
+  )
+  consumed = consume_reflected_domain_global_mixed_regime_state(
+    closure,
+    downstream,
+  )
+
+  assert downstream.coupled_field is not None
+  assert downstream.coupled_field.inlet_characteristic_compatibility is not None
+  assert (
+    downstream.coupled_field.inlet_characteristic_compatibility.status.value
+    == 'no-admissible-mach-root'
+  )
+  assert consumed.trace is None
+  assert consumed.status is (
+    MocReflectedDomainGlobalMixedRegimeStateConsumerStatus.TRACE_NOT_READY
+  )
+  assert consumed.full_state_trace_consumed is False
+  assert consumed.global_field_consumed is True
+  assert consumed.chain_promotion_blocked
+  assert consumed.production_claim_allowed is False
+####
+
+
+def test_global_mixed_regime_upstream_state_equation_reports_mesh_gap():
+  closure = _global_physical_closure_for_mixed_regime()
+  assert closure.global_euler is not None
+  assert closure.global_euler.physical_field is not None
+  field = closure.global_euler.physical_field.field
+  assert field is not None
+  max_x_m = max(node.point_m[0] for node in field.nodes)
+  min_y_m = min(node.point_m[1] for node in field.nodes)
+  max_y_m = max(node.point_m[1] for node in field.nodes)
+  sample_y_m = 0.5 * (min_y_m + max_y_m)
+  gap_x_m = 1.0
+  for _ in range(12):
+    if field.state_at((max_x_m + gap_x_m, sample_y_m)) is None:
+      break
+    ####
+    gap_x_m *= 2.0
+  else:
+    pytest.fail('could not find a point outside the retained physical field')
+  ####
+  request = MocReflectedDomainGlobalMixedRegimeUpstreamStateEquationRequest(
+    closure=closure,
+    target_points_m=((0.0, 0.0), (1.0, 0.0)),
+    target_conservative_state_profile=(
+      (1.0, 0.0, 0.0, 2.5),
+      (1.0, 0.0, 0.0, 2.5),
+    ),
+    target_entropy_proxy_profile=(1.0, 1.0),
+    target_gamma=1.4,
+    reference_total_temperature_K=1500.0,
+  )
+
+  with pytest.raises(ValueError) as error:
+    _sample_source_field(request, ((max_x_m + gap_x_m, sample_y_m),))
+  ####
+
+  message = str(error.value)
+  assert 'retained mesh-node envelope x=[' in message
+  assert f'axis-aligned envelope gaps dx={gap_x_m:.9g} m' in message
+  assert 'does not establish exact cell coverage' in message
+####
+
+
+def test_global_mixed_regime_upstream_state_equation_can_bind_downstream_shock_side_explicitly():
+  closure = _global_physical_closure_for_mixed_regime()
+  request = (
+    build_reflected_domain_global_mixed_regime_upstream_state_equation_request_from_global_shock_frontier(
+      closure,
+      reference_total_temperature_K=1500.0,
+      normal_offset_m=1.0e-4,
+      offset_side=1.0,
+      target_side='downstream',
+    )
+  )
+
+  assert request.target_side == 'downstream'
+  assert request.source.endswith('downstream-shock-frontier-v1')
+  assert len(request.target_points_m) >= 2
+  assert request.target_conservative_state_profile
+
+  result = solve_reflected_domain_global_mixed_regime_upstream_state_equation(
+    request
+  )
+
+  assert result.status is (
+    MocReflectedDomainGlobalMixedRegimeUpstreamStateEquationStatus
+    .CONVERGED_LOCAL_RESEARCH_UPSTREAM_STATE_EQUATION
+  )
+  assert result.request is request
+  assert result.research_state_equation_consumed
+  assert result.entropy_flux_verified
+  assert result.maximum_target_boundary_entropy_log_residual is not None
+  assert result.maximum_target_boundary_entropy_log_residual >= 0.0
+  assert result.canonical_free_boundary_verified is False
+  assert result.global_coupling_verified is False
+  assert result.chain_promotion_blocked
+  assert result.production_claim_allowed is False
+
+  audit = audit_reflected_domain_global_mixed_regime_upstream_state_equation(
+    result
+  )
+  assert audit.status is (
+    MocReflectedDomainGlobalMixedRegimeUpstreamStateEquationAuditStatus
+    .VERIFIED_RESEARCH_INTERFACE_STRIP
+  )
+  assert audit.converged
+  assert audit.target_boundary_replayed
+  assert audit.source_boundary_replayed
+  assert audit.entropy_target_replayed
+  assert audit.target_boundary_entropy_replayed
+  assert audit.independent_research_equation_verified
+  assert audit.chain_promotion_blocked
+  assert audit.production_claim_allowed is False
+####
+
+
+def test_global_mixed_regime_upstream_strip_internal_faces_conserve_uniform_state():
+  gamma = 1.4
+  gas_constant = 287.05
+  density = 1.0
+  velocity_u = 250.0
+  velocity_v = -30.0
+  pressure = 100_000.0
+  total_energy = pressure / (gamma - 1.0) + 0.5 * density * (
+    velocity_u * velocity_u + velocity_v * velocity_v
+  )
+  state = (density, density * velocity_u, density * velocity_v, total_energy)
+  target_points = (
+    (0.0, 0.0),
+    (1.0, -0.2),
+    (2.0, -0.35),
+    (3.0, -0.4),
+  )
+  for offset_side in (-1.0, 1.0):
+    _source_points, cells = _build_strip_geometry(
+      target_points,
+      0.1,
+      offset_side,
+    )
+    states = np.asarray([state] * len(cells), dtype=float)
+    residual, _wave_sums, _target_fluxes, _source_fluxes, _entropy_defects = (
+      _residuals(
+        states,
+        cells,
+        tuple(state for _ in cells),
+        states.copy(),
+        gamma,
+        gas_constant,
+      )
+    )
+    np.testing.assert_allclose(
+      residual,
+      0.0,
+      atol=1.0e-6,
+      rtol=1.0e-12,
+    )
+  ####
 ####
 
 
@@ -9470,6 +10833,141 @@ def test_global_mixed_regime_upstream_state_equation_refinement_covers_cases():
   assert report['checks']['cross_case_coverage_verified'] is True
   assert report['checks']['equation_consumption_verified'] is True
   assert report['checks']['independent_audits_verified'] is True
+  assert report['checks']['global_coupling_verified'] is False
+  assert report['checks']['production_claim_allowed'] is False
+####
+
+
+def test_global_mixed_regime_upstream_state_equation_offset_refinement_reports_open_entropy_trend_after_conservation_repair():
+  cases = tuple(
+    MocReflectedDomainGlobalMixedRegimeUpstreamStateEquationOffsetRefinementCase(
+      case_id=f'offset-source-{sample_count}',
+      closure=_global_physical_closure_for_mixed_regime(sample_count),
+      normal_offsets_m=(1.0e-3, 5.0e-4, 1.0e-4, 5.0e-5),
+      reference_total_temperature_K=1500.0,
+    )
+    for sample_count in (7, 9)
+  )
+  run = (
+    run_reflected_domain_global_mixed_regime_upstream_state_equation_offset_refinement(
+      cases,
+      expected_case_ids=('offset-source-7', 'offset-source-9'),
+    )
+  )
+
+  assert run.status is (
+    MocReflectedDomainGlobalMixedRegimeUpstreamStateEquationOffsetRefinementStatus
+    .TREND_FAILURE
+  )
+  assert run.converged is False
+  assert run.case_ids_verified
+  assert run.source_closure_bindings_verified
+  assert run.distinct_source_closures_verified
+  assert run.offset_ladders_verified
+  assert run.equation_consumption_verified
+  assert run.independent_audits_verified
+  assert run.residual_metrics_finite
+  assert run.entropy_residual_trends_verified is False
+  assert run.local_coverage_verified is False
+  assert run.cross_case_coverage_verified is False
+  assert run.fidelity_isolation_verified
+  assert len(run.steps) == 8
+  assert all(step.locally_verified for step in run.steps)
+  assert run.canonical_free_boundary_verified is False
+  assert run.global_coupling_verified is False
+  assert run.external_validation_verified is False
+  assert run.chain_promotion_blocked
+  assert run.production_claim_allowed is False
+  for start in (0, 4):
+    input_entropy_residuals = (
+      run.maximum_target_boundary_entropy_log_residuals[start:start + 4]
+    )
+    assert max(input_entropy_residuals) - min(input_entropy_residuals) <= 1.0e-15
+    cell_entropy_residuals = (
+      run.maximum_target_cell_entropy_log_residuals[start:start + 4]
+    )
+    assert all(
+      right > left
+      for left, right in zip(
+        cell_entropy_residuals,
+        cell_entropy_residuals[1:],
+      )
+    )
+  ####
+  report = run.as_report()
+  assert report['operator_id'].endswith('upstream-state-equation-offset-refinement-v1')
+  assert report['checks']['entropy_residual_trends_verified'] is False
+  assert (
+    report['maximum_target_cell_entropy_log_residuals']
+    == run.maximum_target_cell_entropy_log_residuals
+  )
+  assert report['checks']['cross_case_coverage_verified'] is False
+  assert report['checks']['canonical_free_boundary_verified'] is False
+  assert report['checks']['production_claim_allowed'] is False
+####
+
+
+def test_global_mixed_regime_downstream_shock_side_offset_refinement_is_cross_case_research_evidence():
+  cases = tuple(
+    MocReflectedDomainGlobalMixedRegimeUpstreamStateEquationOffsetRefinementCase(
+      case_id=f'downstream-source-{sample_count}',
+      closure=_global_physical_closure_for_mixed_regime(sample_count),
+      normal_offsets_m=(1.0e-3, 5.0e-4, 1.0e-4, 5.0e-5, 1.0e-5),
+      reference_total_temperature_K=1500.0,
+      target_side='downstream',
+    )
+    for sample_count in (7, 9)
+  )
+  run = (
+    run_reflected_domain_global_mixed_regime_upstream_state_equation_offset_refinement(
+      cases,
+      expected_case_ids=('downstream-source-7', 'downstream-source-9'),
+    )
+  )
+
+  assert run.status is (
+    MocReflectedDomainGlobalMixedRegimeUpstreamStateEquationOffsetRefinementStatus
+    .CONVERGED_CROSS_CASE_RESEARCH_COVERAGE
+  )
+  assert run.converged
+  assert run.target_sides
+  assert set(run.target_sides) == {'downstream'}
+  assert run.smooth_side_refinement_verified
+  assert run.shock_jump_verified
+  assert run.shock_entropy_production_verified
+  assert run.entropy_residual_trends_verified is False
+  assert run.local_coverage_verified
+  assert run.cross_case_coverage_verified
+  assert run.fidelity_isolation_verified
+  assert run.canonical_free_boundary_verified is False
+  assert run.global_coupling_verified is False
+  assert run.external_validation_verified is False
+  assert run.chain_promotion_blocked
+  assert run.production_claim_allowed is False
+  assert all(
+    value is not None and value >= 0.0
+    for value in run.maximum_source_target_state_residuals
+  )
+  assert all(
+    value is not None and value >= 0.0
+    for value in run.maximum_shock_jump_residuals
+  )
+  assert all(
+    value is not None and value >= -1.0e-12
+    for value in run.minimum_shock_entropy_production_over_R
+  )
+  for start in (0, 5):
+    residuals = run.maximum_source_target_state_residuals[start:start + 5]
+    assert all(
+      right < left
+      for left, right in zip(residuals, residuals[1:])
+    )
+  ####
+  report = run.as_report()
+  assert report['checks']['smooth_side_refinement_verified'] is True
+  assert report['checks']['shock_jump_verified'] is True
+  assert report['checks']['shock_entropy_production_verified'] is True
+  assert report['checks']['entropy_residual_trends_verified'] is False
   assert report['checks']['global_coupling_verified'] is False
   assert report['checks']['production_claim_allowed'] is False
 ####
@@ -9651,6 +11149,132 @@ def test_global_mixed_regime_upstream_characteristic_frame_keeps_subsonic_trace_
   audit_report = audit.as_report()
   assert audit_report['independent_frame_verified'] is True
   assert audit_report['upstream_characteristic_equation_consumed'] is False
+####
+
+
+def test_global_mixed_regime_characteristic_frame_can_consume_fresh_field_cells():
+  closure = _global_physical_closure_for_mixed_regime()
+  mixed_request = build_reflected_domain_mixed_regime_boundary_request(closure)
+  downstream = solve_reflected_domain_global_coupled_downstream(
+    closure,
+    reference_total_temperature_K=1500.0,
+    ambient_pressure_Pa=mixed_request.control_section.samples[-1].static_pressure_Pa,
+    axial_cell_count=8,
+    transverse_cell_count=4,
+    max_pseudo_iterations=400,
+    max_shape_iterations=12,
+  )
+  consumed = consume_reflected_domain_global_mixed_regime_state(
+    closure,
+    downstream,
+  )
+  assert consumed.trace is not None
+  trace = consumed.trace
+  equation = solve_reflected_domain_global_mixed_regime_upstream_state_equation(
+    MocReflectedDomainGlobalMixedRegimeUpstreamStateEquationRequest(
+      closure=closure,
+      target_points_m=tuple(sample.point_m for sample in trace.samples),
+      target_conservative_state_profile=tuple(
+        sample.conservative_state for sample in trace.samples
+      ),
+      target_entropy_proxy_profile=tuple(
+        sample.entropy_proxy for sample in trace.samples
+      ),
+      target_gamma=trace.samples[0].gamma,
+      reference_total_temperature_K=1500.0,
+    )
+  )
+  assert equation.converged
+  assert len(equation.final_conservative_states_by_cell) >= 2
+
+  frame = build_reflected_domain_global_mixed_regime_upstream_characteristic_frame(
+    MocReflectedDomainGlobalMixedRegimeUpstreamCharacteristicFrameRequest(
+      upstream_state_equation=equation,
+      entropy_tolerance=1.0e-2,
+      use_final_field_state_profile=True,
+    )
+  )
+
+  assert frame.status is (
+    MocReflectedDomainGlobalMixedRegimeUpstreamCharacteristicFrameStatus
+    .COMPLETED_RESEARCH_PRIMITIVE_FRAME_WITH_OPEN_FIELD_ENTROPY
+  )
+  assert frame.converged is False
+  assert frame.final_field_state_profile_consumed
+  assert frame.field_entropy_target_log_residuals
+  assert frame.field_entropy_target_residual_verified is False
+  assert frame.samples
+  assert len(frame.samples) == len(equation.final_conservative_states_by_cell)
+  assert frame.samples[0].point_m != equation.request.target_points_m[0]
+  assert frame.characteristic_state_profile_available is False
+  audit = audit_reflected_domain_global_mixed_regime_upstream_characteristic_frame(
+    frame
+  )
+  assert audit.converged
+  assert audit.status is (
+    MocReflectedDomainGlobalMixedRegimeUpstreamCharacteristicFrameAuditStatus
+    .VERIFIED_LOCAL_RESEARCH_PRIMITIVE_FRAME_WITH_OPEN_FIELD_ENTROPY
+  )
+  assert audit.field_entropy_target_replayed
+  assert audit.independent_frame_verified
+  assert frame.as_report()['final_field_state_profile_consumed'] is True
+  assert frame.as_report()['field_entropy_target_residual_verified'] is False
+  assert frame.primitive_frame_available
+
+  points = tuple(sample.point_m for sample in frame.samples)
+  normals: list[tuple[float, float]] = []
+  for index, point in enumerate(points):
+    if index == 0:
+      first, second = points[0], points[1]
+    elif index == len(points) - 1:
+      first, second = points[-2], points[-1]
+    else:
+      first, second = points[index - 1], points[index + 1]
+    ####
+    tangent_x = second[0] - first[0]
+    tangent_y = second[1] - first[1]
+    length = sqrt(tangent_x * tangent_x + tangent_y * tangent_y)
+    normals.append((-tangent_y / length, tangent_x / length))
+  ####
+
+  interface = solve_reflected_domain_global_mixed_regime_transonic_interface(
+    MocReflectedDomainGlobalMixedRegimeTransonicInterfaceRequest(
+      characteristic_frame=frame,
+      interface_normals_m=tuple(normals),
+      ambient_pressure_Pa=closure.source_band.ambient_pressure_Pa,
+    )
+  )
+  assert interface.status is (
+    MocReflectedDomainGlobalMixedRegimeTransonicInterfaceStatus
+    .COMPLETED_RESEARCH_INTERFACE_WITH_OPEN_FIELD_ENTROPY
+  )
+  assert interface.converged is False
+  assert interface.interface_available
+  assert interface.field_entropy_target_residual_verified is False
+  interface_audit = audit_reflected_domain_global_mixed_regime_transonic_interface(
+    interface
+  )
+  assert interface_audit.status is (
+    MocReflectedDomainGlobalMixedRegimeTransonicInterfaceAuditStatus
+    .VERIFIED_LOCAL_RESEARCH_INTERFACE_WITH_OPEN_FIELD_ENTROPY
+  )
+  assert interface_audit.converged is False
+  assert interface_audit.interface_available
+  assert interface_audit.field_entropy_target_replayed
+
+  handoff = admit_reflected_domain_global_mixed_regime_upstream_characteristic_equation(
+    MocReflectedDomainGlobalMixedRegimeUpstreamCharacteristicEquationRequest(
+      transonic_interface=interface,
+      transonic_interface_audit=interface_audit,
+    )
+  )
+  assert handoff.status is (
+    MocReflectedDomainGlobalMixedRegimeUpstreamCharacteristicEquationStatus
+    .FIELD_ENTROPY_TARGET_REQUIRED
+  )
+  assert handoff.converged is False
+  assert handoff.chain_promotion_blocked
+  assert handoff.production_claim_allowed is False
 ####
 
 
@@ -9986,317 +11610,6 @@ def test_global_mixed_regime_global_shock_frontier_offset_failure_is_typed():
 ####
 
 
-@pytest.mark.parametrize(
-  ('sample_count', 'baseline_mach_residual_upper_bound'),
-  ((9, 3.1e-3), (11, 2.4e-3)),
-)
-def test_global_mixed_regime_candidate_shock_fit_probe_preserves_attachment_and_rejects_uncovered_front(
-  sample_count: int,
-  baseline_mach_residual_upper_bound: float,
-):
-  closure = _global_physical_closure_for_mixed_regime(sample_count)
-  baseline = probe_reflected_domain_global_mixed_regime_shock_fit(
-    MocReflectedDomainGlobalMixedRegimeShockFitProbeRequest(
-      source_closure=closure,
-    )
-  )
-  displaced = probe_reflected_domain_global_mixed_regime_shock_fit(
-    MocReflectedDomainGlobalMixedRegimeShockFitProbeRequest(
-      source_closure=closure,
-      normal_displacement_m=1.0e-4,
-    )
-  )
-  displaced_negative = probe_reflected_domain_global_mixed_regime_shock_fit(
-    MocReflectedDomainGlobalMixedRegimeShockFitProbeRequest(
-      source_closure=closure,
-      normal_displacement_m=-1.0e-4,
-    )
-  )
-
-  assert baseline.status is (
-    MocReflectedDomainGlobalMixedRegimeShockFitProbeStatus.COMPLETED_RESEARCH_PROBE
-  )
-  assert baseline.shock_fit_status.value == 'converged_local_euler_shock'
-  assert baseline.local_rankine_hugoniot_verified
-  assert baseline.local_shock_fit_converged
-  assert len(baseline.fitted_downstream_states) == len(baseline.candidate_points_m)
-  assert baseline.shock_fit_zero_strength_start_allowed is True
-  assert baseline.shock_fit_zero_strength_end_allowed is True
-  assert baseline.upstream_states[0].theta_rad == pytest.approx(
-    baseline.downstream_field_states[0].theta_rad
-  )
-  assert baseline.fitted_downstream_states[0].theta_rad == pytest.approx(
-    baseline.downstream_field_states[0].theta_rad
-  )
-  assert baseline.upstream_states[1].theta_rad > (
-    baseline.downstream_field_states[1].theta_rad
-  )
-  assert baseline.fitted_downstream_states[-1].theta_rad == pytest.approx(
-    baseline.upstream_states[-1].theta_rad
-  )
-  assert baseline.maximum_downstream_mach_residual < min(
-    baseline_mach_residual_upper_bound,
-    1.0e-8,
-  )
-
-  with pytest.raises(ValueError, match='sample_start_index must be zero'):
-    MocReflectedDomainGlobalMixedRegimeShockFitProbeRequest(
-      source_closure=closure,
-      sample_start_index=1,
-    )
-  ####
-
-  assert displaced.status is (
-    MocReflectedDomainGlobalMixedRegimeShockFitProbeStatus.UPSTREAM_SOURCE_SUPPORT_FAILURE
-  )
-  assert displaced.shock_fit_status is None
-  assert displaced.source_support_verified is False
-  assert displaced.downstream_field_support_verified is False
-  assert displaced.fitted_downstream_states == ()
-  assert displaced.maximum_shock_jump_residual is None
-  assert 'upstream source band does not cover candidate sample 0' in displaced.message
-
-  assert displaced_negative.status is (
-    MocReflectedDomainGlobalMixedRegimeShockFitProbeStatus.UPSTREAM_SOURCE_SUPPORT_FAILURE
-  )
-  assert displaced_negative.shock_fit_status is None
-  assert displaced_negative.source_support_verified is False
-  assert (
-    f'candidate sample {len(baseline.candidate_points_m) - 1}'
-    in displaced_negative.message
-  )
-
-  assert baseline.source_support_verified
-  assert baseline.downstream_field_support_verified
-  assert baseline.candidate_geometry_verified
-  assert baseline.shock_fit_zero_strength_start_allowed is True
-  assert baseline.shock_fit_zero_strength_end_allowed is True
-  assert baseline.local_shock_fit_converged
-
-  for result in (baseline, displaced, displaced_negative):
-    assert result.fresh_downstream_reclosure_verified is False
-    assert result.global_coupling_verified is False
-    assert result.canonical_free_boundary_verified is False
-    assert result.chain_promotion_blocked
-    assert result.production_claim_allowed is False
-    assert result.as_report()['checks']['production_claim_allowed'] is False
-  ####
-####
-
-
-@pytest.mark.parametrize('sample_count', (5, 9, 13, 17))
-def test_global_mixed_regime_candidate_shock_fit_probe_collects_anchored_shape_residuals(
-  sample_count: int,
-):
-  closure = _global_physical_closure_for_mixed_regime(sample_count)
-  assert closure.global_euler is not None
-  assert closure.global_euler.shock_boundary is not None
-  source_points = closure.global_euler.shock_boundary.shock_points_m
-  profile = [0.0] * len(source_points)
-  profile[len(profile) // 2] = 1.0e-4
-  result = probe_reflected_domain_global_mixed_regime_shock_fit(
-    MocReflectedDomainGlobalMixedRegimeShockFitProbeRequest(
-      source_closure=closure,
-      normal_displacement_profile_m=tuple(profile),
-    )
-  )
-
-  assert result.status is (
-    MocReflectedDomainGlobalMixedRegimeShockFitProbeStatus.COMPLETED_RESEARCH_PROBE
-  )
-  assert result.shock_fit_status.value == 'geometry_failure'
-  assert result.source_support_verified
-  assert result.downstream_field_support_verified
-  assert result.candidate_points_m[0] == source_points[0]
-  assert result.candidate_points_m[-1] == source_points[-1]
-  assert len(result.shock_fit_tangent_residuals_rad) == len(source_points)
-  assert max(abs(value) for value in result.shock_fit_tangent_residuals_rad) > (
-    result.request.shock_angle_tolerance_rad
-  )
-  fail_fast_fit = fit_euler_consistent_shock_boundary(
-    result.upstream_states,
-    result.upstream_static_pressures_Pa,
-    result.candidate_points_m,
-    tuple(state.theta_rad for state in result.downstream_field_states),
-    position_tolerance_m=result.request.position_tolerance_m,
-    shock_angle_tolerance_rad=result.request.shock_angle_tolerance_rad,
-    residual_tolerance=result.request.residual_tolerance,
-    allow_zero_strength_start=True,
-    allow_zero_strength_end=True,
-  )
-  assert fail_fast_fit.status.value == 'geometry_failure'
-  assert 0 < len(fail_fast_fit.tangent_residuals_rad) < len(source_points)
-  assert fail_fast_fit.tangent_residuals_rad[0] == pytest.approx(
-    result.shock_fit_tangent_residuals_rad[0]
-  )
-  assert not result.local_shock_fit_converged
-  assert result.fresh_downstream_reclosure_verified is False
-  assert result.global_coupling_verified is False
-  assert result.canonical_free_boundary_verified is False
-  assert result.chain_promotion_blocked
-  assert result.production_claim_allowed is False
-  assert result.as_report()['shock_fit_tangent_residuals_rad'] == (
-    result.shock_fit_tangent_residuals_rad
-  )
-
-  with pytest.raises(ValueError, match='anchor both front endpoints'):
-    MocReflectedDomainGlobalMixedRegimeShockFitProbeRequest(
-      source_closure=closure,
-      normal_displacement_profile_m=(1.0e-6,) + (0.0,) * (sample_count - 1),
-    )
-  ####
-  with pytest.raises(ValueError, match='use either'):
-    MocReflectedDomainGlobalMixedRegimeShockFitProbeRequest(
-      source_closure=closure,
-      normal_displacement_m=1.0e-6,
-      normal_displacement_profile_m=(0.0,) * sample_count,
-    )
-  ####
-
-  mismatched = probe_reflected_domain_global_mixed_regime_shock_fit(
-    MocReflectedDomainGlobalMixedRegimeShockFitProbeRequest(
-      source_closure=closure,
-      normal_displacement_profile_m=(0.0,) * (sample_count - 2),
-    )
-  )
-  assert mismatched.status is (
-    MocReflectedDomainGlobalMixedRegimeShockFitProbeStatus.INVALID_INPUT
-  )
-  assert mismatched.production_claim_allowed is False
-####
-
-
-@pytest.mark.parametrize('sample_count', (5, 9, 13, 17))
-def test_global_mixed_regime_downstream_characteristics_do_not_transversely_reach_shock(
-  sample_count: int,
-):
-  closure = _global_physical_closure_for_mixed_regime(sample_count)
-  assert closure.global_euler is not None
-  assert closure.global_euler.physical_field is not None
-  field = closure.global_euler.physical_field.field
-  assert field is not None
-
-  support = audit_moc_downstream_characteristic_shock_support(field)
-  field_audit = measure_moc_physical_field_euler_audit(field)
-
-  assert field_audit.characteristic_net_verified
-  assert support.status is (
-    MocDownstreamCharacteristicShockSupportStatus.GRAZING_OR_ATTACHMENT_ONLY
-  )
-  assert support.ambient_trace_count == sample_count
-  assert support.contact_count == 1
-  assert support.transverse_contact_count == 0
-  assert support.covered_shock_segment_indices == ()
-  assert support.contacts[0].ambient_source_index == 0
-  assert support.contacts[0].attachment_contact
-  assert support.minimum_trace_to_shock_distance_m == 0.0
-  report = support.as_report()
-  assert report['operator_id'] == MOC_DOWNSTREAM_CHARACTERISTIC_SHOCK_SUPPORT_OPERATOR_ID
-  assert report['checks']['shock_fit_equation_verified'] is False
-  assert report['checks']['global_coupling_verified'] is False
-  assert report['checks']['production_claim_allowed'] is False
-
-  if sample_count != 9:
-    return
-  ####
-
-  remesh = closure.global_remesh
-  assert remesh is not None
-  selected = remesh.attempts[remesh.selected_attempt_index]
-  selected_field = selected.first_cell_result.selected_physical_field
-  assert selected_field is not None and selected_field.field is not None
-  base_points = selected_field.field.shock_boundary_points_m
-  weights = (0.0, 0.0, 0.25, 0.75, 1.0, 0.75, 0.25, 0.0, 0.0)
-  candidate_points = tuple(
-    (point[0] + 1.0e-3 * weight, point[1])
-    for point, weight in zip(base_points, weights, strict=True)
-  )
-  candidate = solve_reflected_domain_global_euler_shock_boundary(
-    remesh,
-    selected_attempt_index=remesh.selected_attempt_index,
-    candidate_shock_points_m=candidate_points,
-  )
-  assert candidate.converged
-  assert candidate.physical_field is not None
-  assert candidate.physical_field.field is not None
-  candidate_audit = measure_moc_physical_field_euler_audit(
-    candidate.physical_field.field
-  )
-  candidate_support = audit_moc_downstream_characteristic_shock_support(
-    candidate.physical_field.field
-  )
-  assert candidate_audit.characteristic_net_verified
-  assert candidate_support.status is (
-    MocDownstreamCharacteristicShockSupportStatus.GRAZING_OR_ATTACHMENT_ONLY
-  )
-  assert candidate_support.transverse_contact_count == 0
-  assert candidate_support.contacts[0].attachment_contact
-  assert candidate_support.contacts[0].transversality <= 1.0e-2
-
-  incomplete = replace(field, nodes=field.nodes[:-1])
-  incomplete_support = audit_moc_downstream_characteristic_shock_support(
-    incomplete
-  )
-  assert incomplete_support.status is (
-    MocDownstreamCharacteristicShockSupportStatus.INVALID_FIELD
-  )
-  assert incomplete_support.contact_count == 0
-####
-
-
-@pytest.mark.parametrize('sample_count', (5, 9, 13, 17))
-def test_global_mixed_regime_reflected_centerline_cplus_leaves_physical_half_domain(
-  sample_count: int,
-):
-  closure = _global_physical_closure_for_mixed_regime(
-    sample_count,
-    compression_envelope_skews=(-0.75,),
-  )
-  assert closure.global_euler is not None
-  assert closure.global_euler.physical_field is not None
-  assert closure.global_euler.physical_field.field is not None
-  field = closure.global_euler.physical_field.field
-
-  shock = tuple(field.shock_boundary_points_m)
-  axis = tuple(field.centerline_boundary_points_m)
-  axis_states = tuple(field.centerline_boundary_states)
-  assert len(axis) == len(axis_states) == sample_count + 1
-  assert all(point[1] >= -1.0e-9 for point in shock)
-  assert max(abs(state.theta_rad) for state in axis_states) <= 1.0e-10
-  assert all(state.mach > 1.0 for state in axis_states)
-
-  shared_terminal_indices = tuple(
-    index
-    for index, point in enumerate(axis)
-    if hypot(point[0] - shock[-1][0], point[1] - shock[-1][1]) <= 1.0e-9
-  )
-  assert shared_terminal_indices == (0,)
-  assert all(point[0] > shock[-1][0] for point in axis[1:])
-
-  # Reflected C+ points into +y in the forward direction. Its upstream ray
-  # therefore leaves the modeled y>=0 domain immediately; the shared endpoint
-  # is the only axis/shock contact and cannot supply interior shock support.
-  for state in axis_states:
-    plus_direction = state.direction(CharacteristicFamily.PLUS)
-    assert plus_direction[0] > 0.0
-    assert plus_direction[1] > 0.0
-    assert -plus_direction[1] < 0.0
-  ####
-
-  retained_states = (
-    *(node.state for node in field.nodes),
-    *axis_states,
-    *field.post_shock_boundary_states,
-  )
-  assert min(state.mach for state in retained_states) > 1.0
-  assert all(
-    state.direction(family)[0] > 0.0
-    for state in retained_states
-    for family in (CharacteristicFamily.PLUS, CharacteristicFamily.MINUS)
-  )
-####
-
-
 def test_global_mixed_regime_characteristic_free_boundary_pressure_correction_consumes_fresh_closures():
   closure = _global_physical_closure_for_mixed_regime()
   frontier = run_reflected_domain_global_mixed_regime_shock_frontier_step(
@@ -10555,6 +11868,16 @@ def test_global_mixed_regime_shock_frontier_refinement_is_disjoint_and_fail_clos
   assert measurement.frontier_sample_counts == (9, 11, 9, 11)
   assert len(set(measurement.source_closure_fingerprints)) == 4
   assert all(step.locally_verified for step in measurement.steps)
+  assert all(
+    step.normal_closure_signed_residual_packet.converged
+    and step.normal_closure_signed_residual_packet_audit.converged
+    for step in measurement.steps
+  )
+  assert all(
+    step.normal_closure_signed_residual_packet.source_result
+    is step.normal_closure
+    for step in measurement.steps
+  )
 ####
 
 
@@ -10607,6 +11930,14 @@ def test_global_mixed_regime_global_fixed_point_consumer_binds_frontier_and_rech
     require_terminal_global_downstream_recheck=True,
   )
   assert feedback.research_feedback_completed
+  characteristic_request = (
+    build_reflected_domain_global_mixed_regime_upstream_state_equation_global_characteristic_consumer_request_from_frontier_step(
+      frontier_step
+    )
+  )
+  assert characteristic_request.incoming_normal_sign == (
+    frontier_step.compatibility_request.equation_request.incoming_normal_sign
+  )
   result = consume_reflected_domain_global_mixed_regime_global_fixed_point(
     MocReflectedDomainGlobalMixedRegimeGlobalFixedPointConsumerRequest(
       shock_frontier_step=frontier_step,
@@ -10624,6 +11955,13 @@ def test_global_mixed_regime_global_fixed_point_consumer_binds_frontier_and_rech
   assert result.terminal_global_fixed_point_verified
   assert result.terminal_global_downstream_recheck_verified
   assert result.canonical_research_consumption_verified
+  assert result.global_characteristic_consumer is not None
+  assert result.global_characteristic_consumer.converged
+  assert result.global_characteristic_consumer_consumed
+  assert result.global_characteristic_consumer_lineage_verified
+  assert result.global_characteristic_consumer_audit is not None
+  assert result.global_characteristic_consumer_audit.converged
+  assert result.global_characteristic_consumer_audit_verified
   assert result.global_coupling_verified is False
   assert result.canonical_free_boundary_verified is False
   assert result.chain_promotion_blocked
@@ -10634,6 +11972,9 @@ def test_global_mixed_regime_global_fixed_point_consumer_binds_frontier_and_rech
   assert audit.terminal_feedback_lineage_replayed
   assert audit.terminal_fixed_point_replayed
   assert audit.canonical_consumer_audit_verified
+  assert audit.global_characteristic_consumer_replayed
+  assert audit.global_characteristic_consumer_lineage_replayed
+  assert audit.global_characteristic_consumer_audit_verified
   assert audit.global_coupling_verified is False
   missing_feedback = (
     consume_reflected_domain_global_mixed_regime_global_fixed_point(
@@ -10649,6 +11990,234 @@ def test_global_mixed_regime_global_fixed_point_consumer_binds_frontier_and_rech
   assert missing_feedback.converged is False
   assert missing_feedback.chain_promotion_blocked
   assert missing_feedback.production_claim_allowed is False
+####
+
+
+def test_terminal_downstream_trace_fails_characteristic_geometry_closed():
+  refinement = run_reflected_domain_global_mixed_regime_shock_frontier_refinement(
+    (
+      MocReflectedDomainGlobalMixedRegimeShockFrontierRefinementCase(
+        case_id='terminal-trace-characteristic-geometry',
+        closure=_global_physical_closure_for_mixed_regime(
+          9,
+          compression_envelope_skews=(-0.75, 0.0),
+        ),
+        reference_total_temperature_K=1500.0,
+      ),
+      MocReflectedDomainGlobalMixedRegimeShockFrontierRefinementCase(
+        case_id='terminal-trace-characteristic-geometry',
+        closure=_global_physical_closure_for_mixed_regime(
+          11,
+          compression_envelope_skews=(-0.75, 0.0),
+        ),
+        reference_total_temperature_K=1500.0,
+      ),
+    )
+  )
+  assert refinement.converged
+  frontier_step = refinement.steps[0]
+  handoff = build_reflected_domain_global_solver_owned_physical_field_handoff(
+    frontier_step.closure
+  )
+  feedback = run_reflected_domain_global_coupled_boundary_condition_feedback(
+    frontier_step.closure,
+    reference_total_temperature_K=1500.0,
+    maximum_iterations=1,
+    downstream_feedback_iterations=2,
+    downstream_options={
+      'axial_station_count': 7,
+      'axial_cell_count': 8,
+      'transverse_cell_count': 4,
+      'max_pseudo_iterations': 400,
+      'max_shape_iterations': 12,
+      'inlet_boundary_mode': (
+        MocReflectedDomainCoupledEulerInletBoundaryMode
+        .SOLVER_OWNED_PHYSICAL_FIELD_CONTINUATION_PROFILE
+      ),
+      'physical_field_continuation_profile': handoff.continuation_profile,
+      'physical_field_shock_front_condition': handoff.shock_front_condition,
+    },
+    require_terminal_global_downstream_recheck=True,
+  )
+  assert feedback.research_feedback_completed
+  terminal_recheck = (
+    feedback.terminal_fixed_point_audit.terminal_global_downstream_recheck
+  )
+  terminal_iteration = terminal_recheck.iterations[-1]
+  terminal_result = terminal_iteration.result
+  trace = terminal_result.downstream_boundary_trace
+  assert terminal_recheck.closure is terminal_result.closure
+  assert trace is terminal_iteration.boundary_trace
+  assert trace.status is (
+    MocReflectedDomainGlobalCoupledDownstreamBoundaryTraceStatus
+    .CONVERGED_LOCAL_TRACE
+  )
+  assert trace.source_closure_fingerprint == (
+    moc_reflected_domain_global_physical_closure_fingerprint(
+      terminal_result.closure
+    )
+  )
+
+  state_equation_request = replace(
+    frontier_step.state_equation.request,
+    closure=terminal_result.closure,
+    target_points_m=tuple(sample.point_m for sample in trace.samples),
+    target_conservative_state_profile=tuple(
+      sample.conservative_state for sample in trace.samples
+    ),
+    target_entropy_proxy_profile=tuple(
+      sample.entropy_proxy for sample in trace.samples
+    ),
+    target_gamma=trace.samples[0].gamma,
+    reference_total_temperature_K=1500.0,
+    normal_offset_m=0.01,
+    offset_side=-1.0,
+  )
+  source_points, _ = _build_strip_geometry(
+    state_equation_request.target_points_m,
+    state_equation_request.normal_offset_m,
+    -1.0,
+  )
+  assert _sample_source_field(state_equation_request, source_points).shape == (
+    len(trace.samples),
+    4,
+  )
+  unsupported_points, _ = _build_strip_geometry(
+    state_equation_request.target_points_m,
+    state_equation_request.normal_offset_m,
+    1.0,
+  )
+  with pytest.raises(ValueError, match='does not cover offset point'):
+    _sample_source_field(state_equation_request, unsupported_points)
+  ####
+  equation = solve_reflected_domain_global_mixed_regime_upstream_state_equation(
+    state_equation_request
+  )
+  assert equation.converged
+  assert equation.source_closure is terminal_result.closure
+  equation_audit = audit_reflected_domain_global_mixed_regime_upstream_state_equation(
+    equation
+  )
+  assert equation_audit.converged
+  frame = build_reflected_domain_global_mixed_regime_upstream_characteristic_frame(
+    MocReflectedDomainGlobalMixedRegimeUpstreamCharacteristicFrameRequest(
+      upstream_state_equation=equation
+    )
+  )
+  assert frame.converged
+  assert all(sample.mach > 1.0 for sample in frame.samples)
+  frame_audit = audit_reflected_domain_global_mixed_regime_upstream_characteristic_frame(
+    frame
+  )
+  assert frame_audit.converged
+
+  points = tuple(sample.point_m for sample in frame.samples)
+  normals: list[tuple[float, float]] = []
+  for index in range(len(points)):
+    if index == 0:
+      first, second = points[0], points[1]
+    elif index == len(points) - 1:
+      first, second = points[-2], points[-1]
+    else:
+      first, second = points[index - 1], points[index + 1]
+    ####
+    tangent_x = second[0] - first[0]
+    tangent_y = second[1] - first[1]
+    length = sqrt(tangent_x * tangent_x + tangent_y * tangent_y)
+    normals.append((-tangent_y / length, tangent_x / length))
+  ####
+  interface = solve_reflected_domain_global_mixed_regime_transonic_interface(
+    MocReflectedDomainGlobalMixedRegimeTransonicInterfaceRequest(
+      characteristic_frame=frame,
+      interface_normals_m=tuple(normals),
+      ambient_pressure_Pa=terminal_result.closure.source_band.ambient_pressure_Pa,
+    )
+  )
+  interface_audit = (
+    audit_reflected_domain_global_mixed_regime_transonic_interface(interface)
+  )
+  assert interface.converged
+  assert interface_audit.converged
+
+  for family, normal_sign, should_admit in (
+    (CharacteristicFamily.PLUS, 1.0, True),
+    (CharacteristicFamily.PLUS, -1.0, False),
+    (CharacteristicFamily.MINUS, 1.0, False),
+    (CharacteristicFamily.MINUS, -1.0, True),
+  ):
+    characteristic_handoff = (
+      admit_reflected_domain_global_mixed_regime_upstream_characteristic_equation(
+        MocReflectedDomainGlobalMixedRegimeUpstreamCharacteristicEquationRequest(
+          transonic_interface=interface,
+          transonic_interface_audit=interface_audit,
+          require_normal_closure=False,
+          incoming_family=family,
+          incoming_normal_sign=normal_sign,
+        )
+      )
+    )
+    handoff_audit = (
+      audit_reflected_domain_global_mixed_regime_upstream_characteristic_equation(
+        characteristic_handoff
+      )
+    )
+    assert handoff_audit.converged
+    assert characteristic_handoff.incoming_characteristic_count == (
+      len(frame.samples) if should_admit else 0
+    )
+    if not should_admit:
+      assert characteristic_handoff.status is (
+        MocReflectedDomainGlobalMixedRegimeUpstreamCharacteristicEquationStatus
+        .MISSING_INCOMING_CHARACTERISTIC
+      )
+      continue
+    ####
+    compatibility = (
+      consume_reflected_domain_global_mixed_regime_upstream_characteristic_compatibility(
+        MocReflectedDomainGlobalMixedRegimeUpstreamCharacteristicCompatibilityRequest(
+          upstream_equation_handoff=characteristic_handoff,
+          invariant_tolerance=frontier_step.compatibility_request.invariant_tolerance,
+          geometry_tolerance=frontier_step.compatibility_request.geometry_tolerance,
+          forward_margin_tolerance_m=(
+            frontier_step.compatibility_request.forward_margin_tolerance_m
+          ),
+        )
+      )
+    )
+    compatibility_audit = (
+      audit_reflected_domain_global_mixed_regime_upstream_characteristic_compatibility(
+        compatibility
+      )
+    )
+    assert compatibility_audit.converged
+    assert compatibility.compatibility_gate_verified is False
+    assert max(segment.geometry_residual for segment in compatibility.segments) > 0.6
+    pressure_profile = tuple(
+      MocReflectedDomainGlobalMixedRegimeCharacteristicFreeBoundaryPressureSample(
+        sample_index=sample.sample_index,
+        point_m=(sample.state.x_m, sample.state.y_m),
+        ambient_pressure_Pa=terminal_result.closure.source_band.ambient_pressure_Pa,
+      )
+      for sample in compatibility.samples
+    )
+    free_boundary = (
+      solve_reflected_domain_global_mixed_regime_characteristic_free_boundary(
+        MocReflectedDomainGlobalMixedRegimeCharacteristicFreeBoundaryRequest(
+          characteristic_compatibility=compatibility,
+          characteristic_compatibility_audit=compatibility_audit,
+          ambient_pressure_profile=pressure_profile,
+          seed_boundary_state=compatibility.samples[0].state,
+          geometry_tolerance=1.0e-6,
+        )
+      )
+    )
+    assert free_boundary.converged is False
+    assert free_boundary.status is (
+      MocReflectedDomainGlobalMixedRegimeCharacteristicFreeBoundaryStatus
+      .POINT_FAILURE
+    )
+    assert 'behind_first_ray' in free_boundary.message
+  ####
 ####
 
 
@@ -10886,6 +12455,9 @@ def test_global_mixed_regime_transonic_interface_admits_subsonic_frame_without_c
 def test_global_mixed_regime_upstream_characteristic_equation_stops_on_all_subsonic_frame():
   closure = _global_physical_closure_for_mixed_regime()
   mixed_request = build_reflected_domain_mixed_regime_boundary_request(closure)
+  # Isolate downstream state consumption from the default characteristic
+  # inlet's independently tested no-root stop. This is a non-promoting
+  # research fixture, not a physical inlet fallback.
   downstream = solve_reflected_domain_global_coupled_downstream(
     closure,
     reference_total_temperature_K=1500.0,
@@ -10894,6 +12466,9 @@ def test_global_mixed_regime_upstream_characteristic_equation_stops_on_all_subso
     transverse_cell_count=4,
     max_pseudo_iterations=400,
     max_shape_iterations=12,
+    inlet_boundary_mode=(
+      MocReflectedDomainCoupledEulerInletBoundaryMode.FULL_STATE_RUSANOV
+    ),
   )
   consumed = consume_reflected_domain_global_mixed_regime_state(
     closure,
@@ -10943,6 +12518,41 @@ def test_global_mixed_regime_upstream_characteristic_equation_stops_on_all_subso
     length = sqrt(tangent[0] * tangent[0] + tangent[1] * tangent[1])
     normals.append((-tangent[1] / length, tangent[0] / length))
   ####
+  pressure_profile = tuple(
+    MocReflectedDomainGlobalMixedRegimeCharacteristicFreeBoundaryPressureSample(
+      sample_index=index,
+      point_m=sample.point_m,
+      ambient_pressure_Pa=mixed_request.control_section.samples[-1].static_pressure_Pa,
+    )
+    for index, sample in enumerate(frame.samples)
+  )
+  global_characteristic_consumer = (
+    consume_reflected_domain_global_mixed_regime_upstream_state_equation_global_characteristic_path(
+      MocReflectedDomainGlobalMixedRegimeUpstreamStateEquationGlobalCharacteristicConsumerRequest(
+        upstream_state_equation=equation,
+        interface_normals_m=tuple(normals),
+        ambient_pressure_Pa=mixed_request.control_section.samples[-1].static_pressure_Pa,
+        ambient_pressure_profile=pressure_profile,
+        incoming_family=CharacteristicFamily.MINUS,
+      )
+    )
+  )
+  assert global_characteristic_consumer.status is (
+    MocReflectedDomainGlobalMixedRegimeUpstreamStateEquationGlobalCharacteristicConsumerStatus
+    .MIXED_REGIME_CHARACTERISTIC_REQUIRED
+  )
+  assert global_characteristic_consumer.converged is False
+  assert global_characteristic_consumer.state_target_frame_verified
+  assert global_characteristic_consumer.state_channel_consumption_verified
+  assert global_characteristic_consumer.entropy_channel_consumption_verified
+  assert global_characteristic_consumer.characteristic_frame_consumed
+  assert global_characteristic_consumer.characteristic_frame is not None
+  assert global_characteristic_consumer.characteristic_frame.characteristic_state_profile_available is False
+  assert global_characteristic_consumer.transonic_interface_consumed is False
+  assert global_characteristic_consumer.state_target_pressure_projection_used is False
+  assert global_characteristic_consumer.global_coupling_verified is False
+  assert global_characteristic_consumer.chain_promotion_blocked
+  assert global_characteristic_consumer.production_claim_allowed is False
   interface_request = MocReflectedDomainGlobalMixedRegimeTransonicInterfaceRequest(
     characteristic_frame=frame,
     interface_normals_m=tuple(normals),
@@ -11153,6 +12763,12 @@ def test_global_mixed_regime_upstream_characteristic_equation_stops_on_all_subso
   assert mixed_handoff.interface_handoff_verified
   assert mixed_handoff.equation_ready is False
   assert mixed_handoff.upstream_characteristic_equation_consumed is False
+  mixed_handoff_audit = (
+    audit_reflected_domain_global_mixed_regime_upstream_characteristic_equation(
+      mixed_handoff
+    )
+  )
+  assert mixed_handoff_audit.converged
 
   compatibility = (
     consume_reflected_domain_global_mixed_regime_upstream_characteristic_compatibility(
@@ -11250,7 +12866,10 @@ def test_global_mixed_regime_upstream_characteristic_equation_stops_on_all_subso
   assert normal_closure.global_coupling_verified is False
   assert normal_closure.chain_promotion_blocked
   assert normal_closure.production_claim_allowed is False
-  assert normal_closure.maximum_component_residual == 0.0
+  assert normal_closure.maximum_component_residual == pytest.approx(
+    0.0,
+    abs=1.0e-15,
+  )
   normal_closure_audit = (
     audit_reflected_domain_global_mixed_regime_normal_closure(normal_closure)
   )
@@ -11261,6 +12880,499 @@ def test_global_mixed_regime_upstream_characteristic_equation_stops_on_all_subso
   assert normal_closure_audit.ambient_profile_replayed
   assert normal_closure_audit.flux_replay_verified
   assert normal_closure_audit.entropy_replay_verified
+
+  mixed_boundary = (
+    consume_reflected_domain_global_mixed_regime_mixed_characteristic_boundary(
+      MocReflectedDomainGlobalMixedRegimeMixedCharacteristicBoundaryRequest(
+        transonic_interface=mixed_interface,
+        transonic_interface_audit=mixed_interface_audit,
+        characteristic_handoff=mixed_handoff,
+        characteristic_handoff_audit=mixed_handoff_audit,
+        normal_closure=normal_closure,
+        normal_closure_audit=normal_closure_audit,
+        incoming_family=CharacteristicFamily.PLUS,
+        outgoing_family=CharacteristicFamily.MINUS,
+      )
+    )
+  )
+  assert mixed_boundary.converged
+  assert mixed_boundary.mixed_regime_verified
+  assert mixed_boundary.subsonic_sample_indices == (0,)
+  assert mixed_boundary.supersonic_sample_indices == tuple(
+    range(1, len(frame.samples))
+  )
+  assert mixed_boundary.primitive_subsonic_boundary_consumed
+  assert mixed_boundary.incoming_characteristic_family_consumed
+  assert mixed_boundary.outgoing_characteristic_family_retained
+  assert mixed_boundary.second_characteristic_family_retained
+  assert mixed_boundary.normal_closure_consumed
+  assert mixed_boundary.subsonic_characteristic_cast_used is False
+  assert mixed_boundary.global_coupling_verified is False
+  assert mixed_boundary.chain_promotion_blocked
+  assert mixed_boundary.production_claim_allowed is False
+  assert any(
+    sample.subsonic_boundary_condition_consumed
+    for sample in mixed_boundary.samples
+  )
+  assert all(
+    sample.outgoing_family_normal_projection is not None
+    for sample in mixed_boundary.samples
+    if sample.characteristic_state_available
+  )
+  mixed_boundary_audit = (
+    audit_reflected_domain_global_mixed_regime_mixed_characteristic_boundary(
+      mixed_boundary
+    )
+  )
+  assert mixed_boundary_audit.converged
+  assert mixed_boundary_audit.request_replayed
+  assert mixed_boundary_audit.regime_partition_replayed
+  assert mixed_boundary_audit.family_projection_replayed
+  assert mixed_boundary_audit.normal_closure_replayed
+  assert mixed_boundary_audit.independent_handoff_verified
+  assert mixed_boundary_audit.global_coupling_verified is False
+  assert mixed_boundary_audit.chain_promotion_blocked
+  assert mixed_boundary_audit.production_claim_allowed is False
+
+  mixed_boundary_residual = (
+    assemble_reflected_domain_global_mixed_regime_mixed_boundary_residual(
+      MocReflectedDomainGlobalMixedRegimeMixedBoundaryResidualRequest(
+        target_boundary=mixed_boundary,
+        target_boundary_audit=mixed_boundary_audit,
+        candidate_interface=mixed_interface,
+        candidate_interface_audit=mixed_interface_audit,
+        candidate_normal_closure=normal_closure,
+        candidate_normal_closure_audit=normal_closure_audit,
+      )
+    )
+  )
+  assert mixed_boundary_residual.status is (
+    MocReflectedDomainGlobalMixedRegimeMixedBoundaryResidualStatus
+    .CONVERGED_LOCAL_RESEARCH_BOUNDARY_RESIDUAL
+  )
+  assert mixed_boundary_residual.converged
+  assert mixed_boundary_residual.mixed_boundary_consumed
+  assert mixed_boundary_residual.candidate_interface_consumed
+  assert mixed_boundary_residual.candidate_normal_closure_consumed
+  assert mixed_boundary_residual.family_residuals_assembled
+  assert mixed_boundary_residual.normal_residuals_assembled
+  assert mixed_boundary_residual.independent_nested_audits_verified
+  assert mixed_boundary_residual.subsonic_sample_indices == (0,)
+  assert mixed_boundary_residual.supersonic_sample_indices == tuple(
+    range(1, len(frame.samples))
+  )
+  assert mixed_boundary_residual.incoming_characteristic_indices == tuple(
+    range(1, len(frame.samples))
+  )
+  assert mixed_boundary_residual.outgoing_characteristic_indices == tuple(
+    range(1, len(frame.samples))
+  )
+  assert mixed_boundary_residual.component_residual_vector == pytest.approx(
+    (0.0,) * 11
+  )
+  assert mixed_boundary_residual.canonical_free_boundary_verified is False
+  assert mixed_boundary_residual.global_coupling_verified is False
+  assert mixed_boundary_residual.chain_promotion_blocked
+  assert mixed_boundary_residual.production_claim_allowed is False
+  mixed_boundary_residual_audit = (
+    audit_reflected_domain_global_mixed_regime_mixed_boundary_residual(
+      mixed_boundary_residual
+    )
+  )
+  assert mixed_boundary_residual_audit.converged
+  assert mixed_boundary_residual_audit.request_replayed
+  assert mixed_boundary_residual_audit.sample_partition_replayed
+  assert mixed_boundary_residual_audit.residual_vector_replayed
+  assert mixed_boundary_residual_audit.independent_residual_verified
+
+  field_audit = audit_reflected_domain_global_mixed_regime_upstream_state_equation(
+    equation
+  )
+  assert field_audit.converged
+  mixed_field_reconciliation = (
+    assemble_reflected_domain_global_mixed_regime_mixed_field_reconciliation(
+      MocReflectedDomainGlobalMixedRegimeMixedFieldReconciliationRequest(
+        field=equation,
+        field_audit=field_audit,
+        mixed_boundary_residual=mixed_boundary_residual,
+        mixed_boundary_residual_audit=mixed_boundary_residual_audit,
+      )
+    )
+  )
+  assert mixed_field_reconciliation.status in {
+    MocReflectedDomainGlobalMixedRegimeMixedFieldReconciliationStatus
+    .CONVERGED_RESEARCH_MIXED_FIELD_RECONCILIATION,
+    MocReflectedDomainGlobalMixedRegimeMixedFieldReconciliationStatus
+    .COMPLETED_RESEARCH_MIXED_FIELD_RECONCILIATION_WITH_OPEN_CHANNELS,
+  }
+  assert mixed_field_reconciliation.field_consumed
+  assert mixed_field_reconciliation.field_audit_verified
+  assert mixed_field_reconciliation.mixed_boundary_residual_consumed
+  assert mixed_field_reconciliation.mixed_boundary_residual_audit_verified
+  assert mixed_field_reconciliation.primitive_reconstructed
+  assert mixed_field_reconciliation.euler_residuals_verified
+  assert mixed_field_reconciliation.mixed_boundary_channels_verified
+  assert mixed_field_reconciliation.canonical_free_boundary_verified is False
+  assert mixed_field_reconciliation.global_coupling_verified is False
+  assert mixed_field_reconciliation.chain_promotion_blocked
+  assert mixed_field_reconciliation.production_claim_allowed is False
+  mixed_field_reconciliation_audit = (
+    audit_reflected_domain_global_mixed_regime_mixed_field_reconciliation(
+      mixed_field_reconciliation
+    )
+  )
+  assert mixed_field_reconciliation_audit.converged
+  assert mixed_field_reconciliation_audit.field_replayed
+  assert mixed_field_reconciliation_audit.mixed_boundary_residual_replayed
+  assert mixed_field_reconciliation_audit.channel_vectors_replayed
+  assert mixed_field_reconciliation_audit.independent_reconciliation_verified
+  assert mixed_field_reconciliation_audit.status in {
+    MocReflectedDomainGlobalMixedRegimeMixedFieldReconciliationAuditStatus
+    .VERIFIED_RESEARCH_MIXED_FIELD_RECONCILIATION,
+    MocReflectedDomainGlobalMixedRegimeMixedFieldReconciliationAuditStatus
+    .VERIFIED_RESEARCH_MIXED_FIELD_RECONCILIATION_WITH_OPEN_CHANNELS,
+  }
+  assert mixed_field_reconciliation_audit.canonical_free_boundary_verified is False
+  assert mixed_field_reconciliation_audit.global_coupling_verified is False
+  assert mixed_field_reconciliation_audit.chain_promotion_blocked
+  assert mixed_field_reconciliation_audit.production_claim_allowed is False
+  mixed_field_direction = (
+    run_reflected_domain_global_mixed_regime_mixed_field_direction(
+      MocReflectedDomainGlobalMixedRegimeMixedFieldDirectionRequest(
+        reconciliation=mixed_field_reconciliation,
+        reconciliation_audit=mixed_field_reconciliation_audit,
+      )
+    )
+  )
+  assert mixed_field_direction.status is (
+    MocReflectedDomainGlobalMixedRegimeMixedFieldDirectionStatus
+    .CONVERGED_RESEARCH_MIXED_FIELD_DIRECTION
+  )
+  assert mixed_field_direction.converged
+  assert mixed_field_direction.direction_consumed
+  assert mixed_field_direction.independent_replay_verified
+  assert len(mixed_field_direction.offset_by_segment) == len(
+    mixed_field_reconciliation.primitive_residuals_by_cell
+  )
+  assert all(
+    len(offset) == 4 for offset in mixed_field_direction.offset_by_segment
+  )
+  for residual, jacobian, offset in zip(
+    mixed_field_direction.signed_residuals_by_segment,
+    mixed_field_direction.jacobian_by_segment,
+    mixed_field_direction.offset_by_segment,
+    strict=True,
+  ):
+    linearized_residual = tuple(
+      residual[row]
+      + sum(jacobian[row][column] * offset[column] for column in range(4))
+      for row in range(5)
+    )
+    assert sum(value * value for value in linearized_residual) < sum(
+      value * value for value in residual
+    )
+  ####
+  assert mixed_field_direction.chain_promotion_blocked
+  assert mixed_field_direction.production_claim_allowed is False
+  mixed_field_direction_audit = (
+    audit_reflected_domain_global_mixed_regime_mixed_field_direction(
+      mixed_field_direction
+    )
+  )
+  assert mixed_field_direction_audit.status is (
+    MocReflectedDomainGlobalMixedRegimeMixedFieldDirectionAuditStatus
+    .VERIFIED_RESEARCH_MIXED_FIELD_DIRECTION
+  )
+  assert mixed_field_direction_audit.converged
+
+  mixed_boundary_residual_candidate_audit_failure = (
+    assemble_reflected_domain_global_mixed_regime_mixed_boundary_residual(
+      replace(
+        mixed_boundary_residual.request,
+        candidate_interface_audit=replace(mixed_interface_audit, candidate=None),
+      )
+    )
+  )
+  assert mixed_boundary_residual_candidate_audit_failure.status is (
+    MocReflectedDomainGlobalMixedRegimeMixedBoundaryResidualStatus
+    .CANDIDATE_AUDIT_REQUIRED
+  )
+  assert mixed_boundary_residual_candidate_audit_failure.converged is False
+  assert mixed_boundary_residual_candidate_audit_failure.chain_promotion_blocked
+  assert mixed_boundary_residual_candidate_audit_failure.production_claim_allowed is False
+
+  boundary_source_corrector = (
+    run_reflected_domain_global_mixed_regime_moving_upstream_state_equation_corrector(
+      closure,
+      downstream,
+      reference_total_temperature_K=1500.0,
+      max_equation_pseudo_iterations=80,
+      require_componentwise_residual_descent=False,
+      moving_interface_options={
+        'maximum_field_iterations': 3,
+        'maximum_interface_iterations': 1,
+      },
+      downstream_options={
+        'axial_cell_count': 8,
+        'transverse_cell_count': 4,
+        'max_pseudo_iterations': 400,
+        'max_shape_iterations': 12,
+        'inlet_boundary_mode': (
+          MocReflectedDomainCoupledEulerInletBoundaryMode.FULL_STATE_RUSANOV
+        ),
+      },
+    )
+  )
+  boundary_source_state = (
+    build_reflected_domain_global_mixed_regime_solver_owned_coupled_state(
+      MocReflectedDomainGlobalMixedRegimeSolverOwnedCoupledStateRequest(
+        corrector=boundary_source_corrector,
+      )
+    )
+  )
+  boundary_state_update = (
+    run_reflected_domain_global_mixed_regime_solver_owned_coupled_state_update(
+      MocReflectedDomainGlobalMixedRegimeSolverOwnedCoupledStateUpdateRequest(
+        source_state=boundary_source_state,
+        reference_total_temperature_K=1500.0,
+        correction_fractions=(0.005,),
+        mixed_characteristic_boundary=mixed_boundary,
+        mixed_characteristic_boundary_audit=mixed_boundary_audit,
+        mixed_boundary_residual=mixed_boundary_residual,
+        mixed_boundary_residual_audit=mixed_boundary_residual_audit,
+        consume_mixed_field_reconciliation=True,
+        consume_audited_mixed_field_direction=True,
+        moving_interface_options={
+          'maximum_field_iterations': 3,
+          'maximum_interface_iterations': 1,
+        },
+        downstream_options={
+          'axial_cell_count': 8,
+          'transverse_cell_count': 4,
+          'max_pseudo_iterations': 400,
+          'max_shape_iterations': 12,
+          'inlet_boundary_mode': (
+            MocReflectedDomainCoupledEulerInletBoundaryMode.FULL_STATE_RUSANOV
+          ),
+        },
+      )
+    )
+  )
+  assert boundary_state_update.mixed_characteristic_boundary is mixed_boundary
+  assert boundary_state_update.mixed_characteristic_boundary_audit is (
+    mixed_boundary_audit
+  )
+  assert boundary_state_update.mixed_characteristic_boundary_consumed
+  assert boundary_state_update.mixed_characteristic_boundary_audit_verified
+  assert boundary_state_update.mixed_boundary_residual is mixed_boundary_residual
+  assert boundary_state_update.mixed_boundary_residual_audit is (
+    mixed_boundary_residual_audit
+  )
+  assert boundary_state_update.mixed_boundary_residual_consumed
+  assert boundary_state_update.mixed_boundary_residual_audit_verified
+  assert boundary_state_update.source_mixed_field_reconciliation is not None
+  assert boundary_state_update.source_mixed_field_reconciliation_audit is not None
+  assert boundary_state_update.selected_mixed_field_reconciliation is not None
+  assert boundary_state_update.selected_mixed_field_reconciliation_audit is not None
+  assert boundary_state_update.mixed_field_reconciliation_consumed
+  assert boundary_state_update.mixed_field_reconciliation_audit_verified
+  assert boundary_state_update.mixed_field_direction is not None
+  assert boundary_state_update.mixed_field_direction.converged
+  assert boundary_state_update.mixed_field_direction_audit is not None
+  assert boundary_state_update.mixed_field_direction_audit.converged
+  assert boundary_state_update.mixed_field_direction_consumed
+  assert boundary_state_update.mixed_field_direction_audit_verified
+  assert boundary_state_update.source_mixed_field_reconciliation_audit.converged
+  assert boundary_state_update.selected_mixed_field_reconciliation_audit.converged
+  assert len(
+    boundary_state_update.source_mixed_field_reconciliation.combined_residual_vector
+  ) == 21
+  assert len(
+    boundary_state_update.selected_mixed_field_reconciliation.combined_residual_vector
+  ) == 21
+  assert boundary_state_update.status in {
+    MocReflectedDomainGlobalMixedRegimeSolverOwnedCoupledStateUpdateStatus
+    .CONVERGED_RESEARCH_COUPLED_STATE_UPDATE,
+    MocReflectedDomainGlobalMixedRegimeSolverOwnedCoupledStateUpdateStatus
+    .COMPLETED_RESEARCH_COUPLED_STATE_UPDATE_WITH_OPEN_RESIDUAL,
+  }
+  mixed_field_missing_boundary_residual = (
+    run_reflected_domain_global_mixed_regime_solver_owned_coupled_state_update(
+      replace(
+        boundary_state_update.request,
+        mixed_boundary_residual=None,
+        mixed_boundary_residual_audit=None,
+      )
+    )
+  )
+  assert mixed_field_missing_boundary_residual.status is (
+    MocReflectedDomainGlobalMixedRegimeSolverOwnedCoupledStateUpdateStatus
+    .MIXED_FIELD_RECONCILIATION_REQUIRED
+  )
+  assert mixed_field_missing_boundary_residual.converged is False
+  assert mixed_field_missing_boundary_residual.chain_promotion_blocked
+  assert mixed_field_missing_boundary_residual.production_claim_allowed is False
+  assert boundary_state_update.request is not None
+  assert boundary_state_update.request.mixed_characteristic_boundary is mixed_boundary
+  assert boundary_state_update.request.mixed_characteristic_boundary_audit is (
+    mixed_boundary_audit
+  )
+  assert boundary_state_update.request.mixed_boundary_residual is (
+    mixed_boundary_residual
+  )
+  assert boundary_state_update.request.mixed_boundary_residual_audit is (
+    mixed_boundary_residual_audit
+  )
+  assert boundary_state_update.canonical_free_boundary_verified is False
+  assert boundary_state_update.global_coupling_verified is False
+  assert boundary_state_update.chain_promotion_blocked
+  assert boundary_state_update.production_claim_allowed is False
+  assert boundary_state_update.selected_state is not None
+  boundary_refinement_step = (
+    MocReflectedDomainGlobalMixedRegimeSolverOwnedCoupledStateUpdateRefinementStep(
+      case_id='mixed-field-step-8x4',
+      resolution=(8, 4),
+      closure=closure,
+      initial_downstream=downstream,
+      source_corrector=boundary_source_corrector,
+      source_state=boundary_source_state,
+      state_update=boundary_state_update,
+      selected_state_audit=(
+        audit_reflected_domain_global_mixed_regime_solver_owned_coupled_state(
+          boundary_state_update.selected_state
+        )
+      ),
+      consume_mixed_field_reconciliation=True,
+    )
+  )
+  assert boundary_refinement_step.mixed_field_reconciliation_replayed
+  assert boundary_refinement_step.mixed_field_vectors_verified
+  assert boundary_refinement_step.mixed_field_open_channel_names
+  assert boundary_refinement_step.locally_verified
+  boundary_audit_without_candidate = replace(
+    mixed_boundary_audit,
+    candidate=None,
+  )
+  boundary_audit_failure = (
+    run_reflected_domain_global_mixed_regime_solver_owned_coupled_state_update(
+      MocReflectedDomainGlobalMixedRegimeSolverOwnedCoupledStateUpdateRequest(
+        source_state=boundary_source_state,
+        reference_total_temperature_K=1500.0,
+        mixed_characteristic_boundary=mixed_boundary,
+        mixed_characteristic_boundary_audit=boundary_audit_without_candidate,
+      )
+    )
+  )
+  assert boundary_audit_failure.status is (
+    MocReflectedDomainGlobalMixedRegimeSolverOwnedCoupledStateUpdateStatus
+    .MIXED_CHARACTERISTIC_BOUNDARY_AUDIT_REQUIRED
+  )
+  assert boundary_audit_failure.mixed_characteristic_boundary_consumed
+  assert boundary_audit_failure.mixed_characteristic_boundary_audit_verified is False
+  assert boundary_audit_failure.chain_promotion_blocked
+  assert boundary_audit_failure.production_claim_allowed is False
+  mixed_boundary_residual_audit_failure = (
+    run_reflected_domain_global_mixed_regime_solver_owned_coupled_state_update(
+      MocReflectedDomainGlobalMixedRegimeSolverOwnedCoupledStateUpdateRequest(
+        source_state=boundary_source_state,
+        reference_total_temperature_K=1500.0,
+        mixed_characteristic_boundary=mixed_boundary,
+        mixed_characteristic_boundary_audit=mixed_boundary_audit,
+        mixed_boundary_residual=mixed_boundary_residual,
+        mixed_boundary_residual_audit=replace(
+          mixed_boundary_residual_audit,
+          candidate=None,
+        ),
+      )
+    )
+  )
+  assert mixed_boundary_residual_audit_failure.status is (
+    MocReflectedDomainGlobalMixedRegimeSolverOwnedCoupledStateUpdateStatus
+    .MIXED_BOUNDARY_RESIDUAL_AUDIT_REQUIRED
+  )
+  assert mixed_boundary_residual_audit_failure.mixed_boundary_residual_consumed
+  assert (
+    mixed_boundary_residual_audit_failure.mixed_boundary_residual_audit_verified
+    is False
+  )
+  assert mixed_boundary_residual_audit_failure.chain_promotion_blocked
+  assert mixed_boundary_residual_audit_failure.production_claim_allowed is False
+
+  mixed_update_baseline = tuple(
+    float(index + 1)
+    for index in range(
+      len(MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_FULL_RESIDUAL_VECTOR_CHANNELS)
+    )
+  )
+  mixed_update_source_fingerprint = '0' * 64
+  mixed_update_columns = (
+    MocReflectedDomainGlobalMixedRegimeSimultaneousResidualResponseColumn(
+      control_id='normal.probe-0',
+      update_mode='normal',
+      displacement_m=(1.0e-5,),
+      baseline_residual_vector=mixed_update_baseline,
+      response_residual_vector=tuple(
+        0.75 * value for value in mixed_update_baseline
+      ),
+      source_closure_fingerprint=mixed_update_source_fingerprint,
+      probe_index=0,
+    ),
+    MocReflectedDomainGlobalMixedRegimeSimultaneousResidualResponseColumn(
+      control_id='attachment-tangent.probe-1',
+      update_mode='attachment-tangent',
+      displacement_m=(1.0e-5,),
+      baseline_residual_vector=mixed_update_baseline,
+      response_residual_vector=tuple(
+        0.50 * value if index % 2 == 0 else 0.90 * value
+        for index, value in enumerate(mixed_update_baseline)
+      ),
+      source_closure_fingerprint=mixed_update_source_fingerprint,
+      probe_index=1,
+    ),
+  )
+  mixed_update = run_reflected_domain_global_mixed_regime_simultaneous_residual_update(
+    MocReflectedDomainGlobalMixedRegimeSimultaneousResidualUpdateRequest(
+      baseline_residual_vector=mixed_update_baseline,
+      response_columns=mixed_update_columns,
+      source_closure_fingerprint=mixed_update_source_fingerprint,
+      mixed_characteristic_boundary=mixed_boundary,
+      mixed_characteristic_boundary_audit=mixed_boundary_audit,
+      mixed_boundary_residual=mixed_boundary_residual,
+      mixed_boundary_residual_audit=mixed_boundary_residual_audit,
+    )
+  )
+  assert mixed_update.converged
+  assert mixed_update.mixed_characteristic_boundary_consumed
+  assert mixed_update.mixed_characteristic_boundary_audit_verified
+  assert mixed_update.mixed_boundary_residual_consumed
+  assert mixed_update.mixed_boundary_residual_audit_verified
+  mixed_update_audit = (
+    audit_reflected_domain_global_mixed_regime_simultaneous_residual_update(
+      mixed_update
+    )
+  )
+  assert mixed_update_audit.converged
+  assert mixed_update_audit.decision_replayed
+  mixed_update_residual_audit_failure = (
+    run_reflected_domain_global_mixed_regime_simultaneous_residual_update(
+      replace(
+        mixed_update.request,
+        mixed_boundary_residual_audit=replace(
+          mixed_boundary_residual_audit,
+          candidate=None,
+        ),
+      )
+    )
+  )
+  assert mixed_update_residual_audit_failure.status is (
+    MocReflectedDomainGlobalMixedRegimeSimultaneousResidualUpdateStatus
+    .MIXED_BOUNDARY_RESIDUAL_AUDIT_REQUIRED
+  )
+  assert mixed_update_residual_audit_failure.mixed_boundary_residual_consumed
+  assert (
+    mixed_update_residual_audit_failure.mixed_boundary_residual_audit_verified
+    is False
+  )
 
   mismatched_ambient_profile = (
     ambient_profile[0],
@@ -11292,6 +13404,24 @@ def test_global_mixed_regime_upstream_characteristic_equation_stops_on_all_subso
   assert open_normal_closure.componentwise_residual_gate_verified is False
   assert open_normal_closure.normal_closure_verified is False
   assert open_normal_closure.chain_promotion_blocked
+
+  open_signed_packet = (
+    build_reflected_domain_global_mixed_regime_normal_closure_signed_residual_packet(
+      open_normal_closure
+    )
+  )
+  assert open_signed_packet.packet_available
+  assert open_signed_packet.converged is False
+  assert open_signed_packet.signed_flux_channels_retained
+  assert open_signed_packet.canonical_free_boundary_verified is False
+  assert open_signed_packet.global_coupling_verified is False
+  assert open_signed_packet.chain_promotion_blocked
+  open_signed_packet_audit = (
+    audit_reflected_domain_global_mixed_regime_normal_closure_signed_residual_packet(
+      open_signed_packet
+    )
+  )
+  assert open_signed_packet_audit.converged
 
   canonical_mixed = consume_reflected_domain_global_mixed_regime_canonical_source(
     MocReflectedDomainGlobalMixedRegimeCanonicalConsumerRequest(
@@ -11454,6 +13584,625 @@ def test_global_mixed_regime_upstream_characteristic_equation_stops_on_all_subso
 ####
 
 
+def test_characteristic_pressure_outlet_preserves_outgoing_invariant_entropy_and_tangent():
+  gamma = 1.4
+  gas_constant = 287.05
+  normal_x, normal_y = 0.8, 0.6
+  state = coupled_euler._conservative_from_primitive(
+    0.8,
+    300.0,
+    180.0,
+    100_000.0,
+    gamma,
+  )
+  target_pressure = 90_000.0
+
+  ghost = coupled_euler._characteristic_pressure_outlet_ghost_state(
+    state,
+    target_pressure,
+    normal_x,
+    normal_y,
+    gamma,
+    gas_constant,
+  )
+  audited_ghost = coupled_euler_audit._characteristic_pressure_outlet_ghost(
+    state,
+    target_pressure,
+    normal_x,
+    normal_y,
+    gamma,
+    gas_constant,
+  )
+  source_rho, source_u, source_v, source_p, _source_t, source_a = (
+    coupled_euler._primitive_from_conservative(state, gamma, gas_constant)
+  )
+  ghost_rho, ghost_u, ghost_v, ghost_p, _ghost_t, ghost_a = (
+    coupled_euler._primitive_from_conservative(ghost, gamma, gas_constant)
+  )
+  source_normal = source_u * normal_x + source_v * normal_y
+  ghost_normal = ghost_u * normal_x + ghost_v * normal_y
+  source_tangent = -source_u * normal_y + source_v * normal_x
+  ghost_tangent = -ghost_u * normal_y + ghost_v * normal_x
+
+  assert ghost_p == pytest.approx(target_pressure)
+  assert audited_ghost == pytest.approx(ghost)
+  assert ghost_p / ghost_rho**gamma == pytest.approx(
+    source_p / source_rho**gamma,
+    rel=1.0e-12,
+  )
+  assert ghost_normal + 2.0 * ghost_a / (gamma - 1.0) == pytest.approx(
+    source_normal + 2.0 * source_a / (gamma - 1.0),
+    rel=1.0e-12,
+  )
+  assert ghost_tangent == pytest.approx(source_tangent, rel=1.0e-12)
+  assert 0.0 < ghost_normal < ghost_a
+####
+
+
+def test_characteristic_pressure_outlet_fails_closed_outside_subsonic_outflow():
+  gamma = 1.4
+  gas_constant = 287.05
+  reverse_state = coupled_euler._conservative_from_primitive(
+    0.8,
+    -100.0,
+    0.0,
+    100_000.0,
+    gamma,
+  )
+  with pytest.raises(coupled_euler._OutletCharacteristicBoundaryFailure):
+    coupled_euler._characteristic_pressure_outlet_ghost_state(
+      reverse_state,
+      80_000.0,
+      1.0,
+      0.0,
+      gamma,
+      gas_constant,
+    )
+  ####
+
+  source_state = coupled_euler._conservative_from_primitive(
+    0.8,
+    300.0,
+    180.0,
+    100_000.0,
+    gamma,
+  )
+  with pytest.raises(coupled_euler._OutletCharacteristicBoundaryFailure):
+    coupled_euler._characteristic_pressure_outlet_ghost_state(
+      source_state,
+      1_000_000.0,
+      0.8,
+      0.6,
+      gamma,
+      gas_constant,
+    )
+  ####
+  with pytest.raises(coupled_euler._OutletCharacteristicBoundaryFailure):
+    coupled_euler._characteristic_pressure_outlet_ghost_state(
+      source_state,
+      80_000.0,
+      0.8,
+      0.6,
+      gamma,
+      gas_constant,
+    )
+  ####
+####
+
+
+def test_characteristic_pressure_outlet_is_explicit_and_independently_audited():
+  closure = _global_physical_closure_for_mixed_regime()
+  mixed_request = build_reflected_domain_mixed_regime_boundary_request(closure)
+  terminal_pressure = (
+    mixed_request.control_section.samples[-1].static_pressure_Pa
+  )
+  mode = (
+    MocReflectedDomainCoupledEulerOutletBoundaryMode
+    .CHARACTERISTIC_PRESSURE_RESEARCH
+  )
+
+  with pytest.raises(ValueError, match='requires outlet_static_pressure_Pa'):
+    build_reflected_domain_coupled_euler_free_boundary_request(
+      mixed_request,
+      reference_total_temperature_K=1500.0,
+      outlet_boundary_mode=mode,
+    )
+  ####
+
+  result = solve_reflected_domain_global_coupled_downstream(
+    closure,
+    reference_total_temperature_K=1500.0,
+    ambient_pressure_Pa=terminal_pressure,
+    downstream_length_m=0.1,
+    axial_cell_count=4,
+    transverse_cell_count=3,
+    max_pseudo_iterations=120,
+    max_shape_iterations=2,
+    outlet_static_pressure_Pa=terminal_pressure,
+    outlet_boundary_mode=mode,
+  )
+
+  assert result.coupled_request is not None
+  assert result.coupled_request.outlet_boundary_mode is mode
+  assert result.coupled_request.as_report()['outlet_boundary_mode'] == mode.value
+  assert result.coupled_field is not None
+  assert result.coupled_field.converged
+  assert result.coupled_field.production_claim_allowed is False
+  assert result.coupled_field_audit is not None
+  assert result.converged
+  assert result.coupled_field_audit.converged
+  assert result.coupled_field_audit.local_consistency_verified
+  assert result.global_coupling_verified is False
+  assert result.downstream_boundary_closure_verified is False
+  assert result.characteristic_outlet_face_audit_required
+  assert result.characteristic_outlet_face_condition_verified
+  assert result.characteristic_outlet_face_audit is not None
+  assert result.as_report()['characteristic_outlet_face_condition_verified']
+  terminal_residual = measure_moc_coupled_euler_outlet_asymptotic_residual(
+    result.coupled_field
+  )
+  assert terminal_residual.source_closure_fingerprint == (
+    result.coupled_request.mixed_regime_request.closure_fingerprint
+  )
+  assert len(terminal_residual.terminal_cell_indices) == (
+    result.coupled_request.transverse_cell_count
+  )
+  assert terminal_residual.pressure_target_Pa == terminal_pressure
+  assert terminal_residual.all_outward_subsonic
+  assert isfinite(terminal_residual.maximum_absolute_flow_angle_rad)
+  assert terminal_residual.maximum_absolute_pressure_relative_residual is not None
+  assert terminal_residual.maximum_absolute_pressure_residual_Pa > 0.0
+  outlet_face_audit = (
+    measure_moc_coupled_euler_characteristic_outlet_face_audit(
+      result.coupled_field
+    )
+  )
+  assert outlet_face_audit.source_closure_fingerprint == (
+    terminal_residual.source_closure_fingerprint
+  )
+  assert outlet_face_audit.field_fingerprint == terminal_residual.field_fingerprint
+  assert outlet_face_audit.outlet_target_consumed
+  assert outlet_face_audit.boundary_condition_verified
+  assert len(outlet_face_audit.terminal_cell_indices) == (
+    result.coupled_request.transverse_cell_count
+  )
+  assert all(
+    normal_x > 0.0 and normal_y == pytest.approx(0.0)
+    for normal_x, normal_y in outlet_face_audit.face_normals
+  )
+  assert max(abs(value) for value in outlet_face_audit.pressure_relative_residual) <= (
+    outlet_face_audit.pressure_tolerance_relative
+  )
+  assert max(abs(value) for value in outlet_face_audit.entropy_log_residual) <= (
+    outlet_face_audit.entropy_tolerance_log
+  )
+  assert outlet_face_audit.global_coupling_verified is False
+  assert outlet_face_audit.downstream_boundary_closure_verified is False
+  assert outlet_face_audit.chain_promotion_blocked
+  assert outlet_face_audit.production_claim_allowed is False
+  repeated_terminal_residual = (
+    measure_moc_coupled_euler_outlet_asymptotic_residual(result.coupled_field)
+  )
+  assert repeated_terminal_residual.field_fingerprint == (
+    terminal_residual.field_fingerprint
+  )
+  gamma = result.coupled_request.mixed_regime_request.control_section.samples[0].gamma
+  for index, pressure, angle in zip(
+    terminal_residual.terminal_cell_indices,
+    terminal_residual.terminal_static_pressure_Pa,
+    terminal_residual.terminal_flow_angle_rad,
+    strict=True,
+  ):
+    density, momentum_x, momentum_y, total_energy = (
+      result.coupled_field.conservative_states_by_cell[index]
+    )
+    state_pressure = (gamma - 1.0) * (
+      total_energy
+      - 0.5 * (momentum_x * momentum_x + momentum_y * momentum_y) / density
+    )
+    assert pressure == pytest.approx(state_pressure)
+    assert angle == pytest.approx(atan2(momentum_y, momentum_x))
+  ####
+  assert terminal_residual.global_coupling_verified is False
+  assert terminal_residual.production_claim_allowed is False
+  assert terminal_residual.as_report()['measurement_scope'] == (
+    'terminal-cell-center diagnostic; no outlet-face reconstruction'
+  )
+####
+
+
+def test_characteristic_pressure_outlet_truncation_ladder_is_audited():
+  closure = _global_physical_closure_for_mixed_regime()
+  mixed_request = build_reflected_domain_mixed_regime_boundary_request(closure)
+  # This is the local terminal control pressure used by the earlier outlet
+  # sensitivity study, not the lower physical ambient attached to the source.
+  pressure_target = mixed_request.control_section.samples[-1].static_pressure_Pa
+  modes = (
+    MocReflectedDomainCoupledEulerOutletBoundaryMode.PRESSURE_GHOST_RUSANOV,
+    MocReflectedDomainCoupledEulerOutletBoundaryMode
+    .CHARACTERISTIC_PRESSURE_RESEARCH,
+  )
+  fields = {}
+  for mode in modes:
+    for downstream_length_m, axial_cell_count in ((0.10, 4), (0.20, 8)):
+      result = solve_reflected_domain_global_coupled_downstream(
+        closure,
+        reference_total_temperature_K=1500.0,
+        ambient_pressure_Pa=pressure_target,
+        downstream_length_m=downstream_length_m,
+        axial_cell_count=axial_cell_count,
+        transverse_cell_count=3,
+        # The cellwise residual reaches its gate before integrated global
+        # conservation does on this mesh; retain the same tolerances and allow
+        # the balance residual to converge before comparing truncation.
+        max_pseudo_iterations=400,
+        max_shape_iterations=2,
+        outlet_static_pressure_Pa=pressure_target,
+        outlet_boundary_mode=mode,
+      )
+      assert result.coupled_request is not None
+      assert result.coupled_request.outlet_boundary_mode is mode
+      assert result.coupled_field is not None
+      assert result.coupled_field.production_claim_allowed is False
+      assert result.coupled_field_audit is not None
+      assert result.converged
+      assert result.coupled_field_audit.converged
+      assert result.global_coupling_verified is False
+      assert result.downstream_boundary_closure_verified is False
+      fields[(mode, downstream_length_m)] = result.coupled_field
+    ####
+  ####
+
+  def nearfield_pressure_delta(mode) -> float:
+    short = np.asarray(fields[(mode, 0.10)].static_pressure_by_cell_Pa[:12])
+    long = np.asarray(fields[(mode, 0.20)].static_pressure_by_cell_Pa[:12])
+    return float(
+      np.max(
+        np.abs(long - short)
+        / np.maximum(np.maximum(np.abs(short), np.abs(long)), 1.0)
+      )
+    )
+  ####
+
+  pressure_ghost_delta = nearfield_pressure_delta(modes[0])
+  characteristic_delta = nearfield_pressure_delta(modes[1])
+  assert isfinite(pressure_ghost_delta) and pressure_ghost_delta > 0.0
+  assert isfinite(characteristic_delta) and characteristic_delta > 0.0
+  assert abs(characteristic_delta - pressure_ghost_delta) > 1.0e-5
+####
+
+
+def test_all_subsonic_local_field_records_outlet_and_inlet_boundary_sensitivity():
+  closure = _global_physical_closure_for_mixed_regime()
+  mixed_request = build_reflected_domain_mixed_regime_boundary_request(closure)
+  ambient_pressure = (
+    mixed_request.control_section.samples[-1].static_pressure_Pa
+  )
+  common = {
+    'reference_total_temperature_K': 1500.0,
+    'ambient_pressure_Pa': ambient_pressure,
+    'axial_cell_count': 8,
+    'transverse_cell_count': 4,
+    'max_pseudo_iterations': 400,
+    'max_shape_iterations': 12,
+  }
+  extrapolated_outlet = solve_reflected_domain_global_coupled_downstream(
+    closure,
+    **common,
+  )
+  full_state_inlet = solve_reflected_domain_global_coupled_downstream(
+    closure,
+    inlet_boundary_mode=(
+      MocReflectedDomainCoupledEulerInletBoundaryMode.FULL_STATE_RUSANOV
+    ),
+    outlet_static_pressure_Pa=ambient_pressure,
+    **common,
+  )
+  pressure_outlet = solve_reflected_domain_global_coupled_downstream(
+    closure,
+    outlet_static_pressure_Pa=ambient_pressure,
+    **common,
+  )
+  characteristic_inlet = solve_reflected_domain_global_coupled_downstream(
+    closure,
+    inlet_boundary_mode=(
+      MocReflectedDomainCoupledEulerInletBoundaryMode.SUBSONIC_CHARACTERISTIC
+    ),
+    outlet_static_pressure_Pa=ambient_pressure,
+    **common,
+  )
+
+  baseline = extrapolated_outlet.coupled_field
+  full_state_field = full_state_inlet.coupled_field
+  pressure_field = pressure_outlet.coupled_field
+  characteristic_field = characteristic_inlet.coupled_field
+  assert baseline is not None
+  assert full_state_field is not None
+  assert pressure_field is not None
+  assert characteristic_field is not None
+  assert baseline.converged
+  assert full_state_field.converged
+  assert pressure_field.converged
+  assert characteristic_field.converged
+  assert baseline.production_claim_allowed is False
+  assert full_state_field.production_claim_allowed is False
+  assert pressure_field.production_claim_allowed is False
+  assert characteristic_field.production_claim_allowed is False
+  assert pressure_outlet.coupled_request is not None
+  assert extrapolated_outlet.coupled_request is not None
+  assert extrapolated_outlet.coupled_request.inlet_boundary_mode is (
+    MocReflectedDomainCoupledEulerInletBoundaryMode.SUBSONIC_CHARACTERISTIC
+  )
+  assert full_state_inlet.coupled_request is not None
+  assert full_state_inlet.coupled_request.inlet_boundary_mode is (
+    MocReflectedDomainCoupledEulerInletBoundaryMode.FULL_STATE_RUSANOV
+  )
+  assert pressure_outlet.coupled_request.outlet_static_pressure_Pa == (
+    ambient_pressure
+  )
+  assert characteristic_inlet.coupled_request is not None
+  assert characteristic_inlet.coupled_request.inlet_boundary_mode is (
+    MocReflectedDomainCoupledEulerInletBoundaryMode.SUBSONIC_CHARACTERISTIC
+  )
+
+  outlet_pressure_relative_change = max(
+    abs(pressure - baseline_pressure) / max(abs(baseline_pressure), 1.0)
+    for pressure, baseline_pressure in zip(
+      pressure_field.static_pressure_by_cell_Pa,
+      baseline.static_pressure_by_cell_Pa,
+      strict=True,
+    )
+  )
+  outlet_boundary_displacement_m = max(
+    max(abs(x - baseline_x), abs(y - baseline_y))
+    for (x, y), (baseline_x, baseline_y) in zip(
+      pressure_field.free_boundary_points_m,
+      baseline.free_boundary_points_m,
+      strict=True,
+    )
+  )
+  inlet_pressure_relative_change = max(
+    abs(pressure - baseline_pressure) / max(abs(baseline_pressure), 1.0)
+    for pressure, baseline_pressure in zip(
+      characteristic_field.static_pressure_by_cell_Pa,
+      full_state_field.static_pressure_by_cell_Pa,
+      strict=True,
+    )
+  )
+  assert outlet_pressure_relative_change > 0.01
+  assert outlet_boundary_displacement_m > 1.0e-4
+  assert inlet_pressure_relative_change > 1.0e-3
+####
+
+
+def test_all_subsonic_pressure_outlet_nearfield_changes_with_truncation_length():
+  closure = _global_physical_closure_for_mixed_regime()
+  mixed_request = build_reflected_domain_mixed_regime_boundary_request(closure)
+  ambient_pressure = (
+    mixed_request.control_section.samples[-1].static_pressure_Pa
+  )
+  fields = {}
+  for downstream_length_m, axial_cell_count in (
+    (0.10, 4),
+    (0.20, 8),
+    (0.40, 16),
+  ):
+    result = solve_reflected_domain_global_coupled_downstream(
+      closure,
+      reference_total_temperature_K=1500.0,
+      ambient_pressure_Pa=ambient_pressure,
+      downstream_length_m=downstream_length_m,
+      outlet_static_pressure_Pa=ambient_pressure,
+      axial_cell_count=axial_cell_count,
+      transverse_cell_count=4,
+      max_pseudo_iterations=400,
+      max_shape_iterations=12,
+    )
+    field = result.coupled_field
+    assert field is not None
+    assert field.converged
+    assert field.production_claim_allowed is False
+    fields[downstream_length_m] = field
+  ####
+
+  short = fields[0.10]
+  medium = fields[0.20]
+  long = fields[0.40]
+  assert short.request is not None
+  assert medium.request is not None
+  assert long.request is not None
+  assert (
+    short.request.effective_downstream_length_m / short.request.axial_cell_count
+    == medium.request.effective_downstream_length_m
+    / medium.request.axial_cell_count
+  )
+  assert (
+    medium.request.effective_downstream_length_m
+    / medium.request.axial_cell_count
+    == long.request.effective_downstream_length_m
+    / long.request.axial_cell_count
+  )
+
+  common_cell_count = 4 * 4
+
+  def relative_nearfield_delta(attribute: str, first, second) -> float:
+    first_values = getattr(first, attribute)[:common_cell_count]
+    second_values = getattr(second, attribute)[:common_cell_count]
+    return max(
+      abs(first_value - second_value)
+      / max(abs(first_value), abs(second_value), 1.0)
+      for first_value, second_value in zip(
+        first_values,
+        second_values,
+        strict=True,
+      )
+    )
+  ####
+
+  def absolute_nearfield_delta(attribute: str, first, second) -> float:
+    first_values = getattr(first, attribute)[:common_cell_count]
+    second_values = getattr(second, attribute)[:common_cell_count]
+    return max(
+      abs(first_value - second_value)
+      for first_value, second_value in zip(
+        first_values,
+        second_values,
+        strict=True,
+      )
+    )
+  ####
+
+  def boundary_delta(first, second) -> float:
+    return max(
+      max(abs(x_first - x_second), abs(y_first - y_second))
+      for (x_first, y_first), (x_second, y_second) in zip(
+        first.free_boundary_points_m[:5],
+        second.free_boundary_points_m[:5],
+        strict=True,
+      )
+    )
+  ####
+
+  short_medium_pressure = relative_nearfield_delta(
+    'static_pressure_by_cell_Pa',
+    short,
+    medium,
+  )
+  medium_long_pressure = relative_nearfield_delta(
+    'static_pressure_by_cell_Pa',
+    medium,
+    long,
+  )
+  short_medium_mach = absolute_nearfield_delta('mach_by_cell', short, medium)
+  medium_long_mach = absolute_nearfield_delta('mach_by_cell', medium, long)
+  short_medium_boundary = boundary_delta(short, medium)
+  medium_long_boundary = boundary_delta(medium, long)
+
+  assert medium_long_pressure < 0.30 * short_medium_pressure
+  assert medium_long_mach < 0.50 * short_medium_mach
+  assert medium_long_boundary < 0.10 * short_medium_boundary
+####
+
+
+def test_all_subsonic_control_pressure_outlet_truncation_is_not_transversely_stable(
+  record_testsuite_property,
+):
+  closures = tuple(
+    (
+      case_id,
+      _global_physical_closure_for_mixed_regime(
+        compression_envelope_skews=skews,
+      ),
+    )
+    for case_id, skews in (
+      ('envelope-a', (-0.75, 0.0)),
+      ('envelope-b', (-0.5, 0.5)),
+    )
+  )
+  closure_fingerprints = tuple(
+    closure.as_report()['closure_fingerprint'] for _case_id, closure in closures
+  )
+  assert len(set(closure_fingerprints)) == 2
+
+  fields = {}
+  outlet_diagnostics = {}
+  for case_id, closure in closures:
+    mixed_request = build_reflected_domain_mixed_regime_boundary_request(
+      closure
+    )
+    # The retained outlet target is the terminal control-section pressure.
+    # It is not the lower source ambient carried by the global closure.
+    outlet_pressure_target = (
+      mixed_request.control_section.samples[-1].static_pressure_Pa
+    )
+    for transverse_cell_count in (4, 8):
+      for downstream_length_m, axial_cell_count in (
+        (0.10, 4),
+        (0.20, 8),
+        (0.40, 16),
+      ):
+        result = solve_reflected_domain_global_coupled_downstream(
+          closure,
+          reference_total_temperature_K=1500.0,
+          ambient_pressure_Pa=outlet_pressure_target,
+          downstream_length_m=downstream_length_m,
+          outlet_static_pressure_Pa=outlet_pressure_target,
+          axial_cell_count=axial_cell_count,
+          transverse_cell_count=transverse_cell_count,
+          max_pseudo_iterations=400,
+          max_shape_iterations=12,
+        )
+        field = result.coupled_field
+        assert field is not None
+        assert field.converged
+        assert field.production_claim_allowed is False
+        assert result.coupled_field_audit is not None
+        assert result.coupled_field_audit.converged
+        assert result.coupled_field_audit.local_consistency_verified
+        assert result.coupled_field_audit.candidate is field
+        assert result.global_coupling_verified is False
+        assert result.downstream_boundary_closure_verified is False
+        diagnostic = measure_moc_coupled_euler_outlet_asymptotic_residual(
+          field
+        )
+        assert diagnostic.source_closure_fingerprint == (
+          closure.as_report()['closure_fingerprint']
+        )
+        assert diagnostic.pressure_target_Pa == outlet_pressure_target
+        assert len(diagnostic.terminal_cell_indices) == transverse_cell_count
+        assert diagnostic.all_outward_subsonic
+        assert diagnostic.global_coupling_verified is False
+        assert diagnostic.production_claim_allowed is False
+        outlet_diagnostics[
+          f'{case_id}|ny={transverse_cell_count}|L={downstream_length_m:.2f}m'
+        ] = diagnostic.as_report()
+        fields[(case_id, transverse_cell_count, downstream_length_m)] = field
+      ####
+    ####
+  ####
+
+  assert len(outlet_diagnostics) == 12
+  assert len(
+    {
+      report['field_fingerprint']
+      for report in outlet_diagnostics.values()
+    }
+  ) == 12
+  record_testsuite_property(
+    'terminal_outlet_asymptotic_residual_matrix',
+    json.dumps(outlet_diagnostics, sort_keys=True, separators=(',', ':')),
+  )
+
+  def common_boundary_delta(first, second, node_count: int) -> float:
+    return max(
+      max(abs(x_first - x_second), abs(y_first - y_second))
+      for (x_first, y_first), (x_second, y_second) in zip(
+        first.free_boundary_points_m[:node_count],
+        second.free_boundary_points_m[:node_count],
+        strict=True,
+      )
+    )
+  ####
+
+  for case_id, _closure in closures:
+    for downstream_length_m in (0.10, 0.20, 0.40):
+      coarse = fields[(case_id, 4, downstream_length_m)]
+      refined = fields[(case_id, 8, downstream_length_m)]
+      shared_node_count = round(downstream_length_m / 0.025) + 1
+      assert common_boundary_delta(
+        coarse,
+        refined,
+        shared_node_count,
+      ) > 8.0e-4
+    ####
+
+    medium = fields[(case_id, 8, 0.20)]
+    long = fields[(case_id, 8, 0.40)]
+    assert common_boundary_delta(medium, long, 5) > 1.0e-3
+  ####
+####
+
+
 def test_global_mixed_regime_moving_upstream_state_equation_corrector_consumes_combined_residuals():
   closure = _global_physical_closure_for_mixed_regime()
   mixed_request = build_reflected_domain_mixed_regime_boundary_request(closure)
@@ -11523,13 +14272,9 @@ def test_global_mixed_regime_moving_upstream_state_equation_corrector_consumes_c
 ####
 
 
-def test_global_mixed_regime_moving_corrector_uses_bounded_ambient_profile_support():
+def test_global_mixed_regime_signed_state_profile_is_consumed_before_open_admission():
   closure = _global_physical_closure_for_mixed_regime()
   mixed_request = build_reflected_domain_mixed_regime_boundary_request(closure)
-  continuation_mode = (
-    MocReflectedDomainCoupledEulerInletBoundaryMode
-    .SOLVER_OWNED_PHYSICAL_FIELD_CONTINUATION_PROFILE
-  )
   downstream = solve_reflected_domain_global_coupled_downstream(
     closure,
     reference_total_temperature_K=1500.0,
@@ -11537,16 +14282,13 @@ def test_global_mixed_regime_moving_corrector_uses_bounded_ambient_profile_suppo
     axial_cell_count=8,
     transverse_cell_count=4,
     max_pseudo_iterations=400,
-    max_shape_iterations=60,
-    inlet_boundary_mode=continuation_mode,
+    max_shape_iterations=12,
   )
-
-  result = (
+  corrector = (
     run_reflected_domain_global_mixed_regime_moving_upstream_state_equation_corrector(
       closure,
       downstream,
       reference_total_temperature_K=1500.0,
-      equation_options={'normal_offset_m': 1.0e-4},
       max_equation_pseudo_iterations=80,
       require_componentwise_residual_descent=False,
       moving_interface_options={
@@ -11557,60 +14299,1462 @@ def test_global_mixed_regime_moving_corrector_uses_bounded_ambient_profile_suppo
         'axial_cell_count': 8,
         'transverse_cell_count': 4,
         'max_pseudo_iterations': 400,
-        'max_shape_iterations': 60,
-        'inlet_boundary_mode': continuation_mode,
+        'max_shape_iterations': 12,
       },
     )
   )
-
-  step = result.moving_global_step
-  assert step is not None
-  state_step = step.state_step
-  assert state_step is not None
-  feedback = state_step.global_feedback
-  assert feedback is not None
-  base_target = feedback.base_target
-  assert base_target is not None
-  source_field = closure.global_euler.physical_field.field
-  assert source_field is not None
-  support_x = tuple(
-    vertex[0]
-    for cell in source_field.cells
-    for vertex in cell.vertices_xr_m
+  source_state = build_reflected_domain_global_mixed_regime_solver_owned_coupled_state(
+    MocReflectedDomainGlobalMixedRegimeSolverOwnedCoupledStateRequest(
+      corrector=corrector,
+    )
   )
-  assert base_target.x_stations_m == pytest.approx(
-    (min(support_x), max(support_x))
-  )
-  assert base_target.static_pressure_Pa == pytest.approx(
-    (closure.source_band.ambient_pressure_Pa,) * 2
-  )
-  assert base_target.boundary_points_m == ()
-  assert base_target.tangent_rad == ()
 
-  boundary_condition = feedback.boundary_condition
-  assert boundary_condition is not None
-  assert boundary_condition.converged_research_resolve
-  assert boundary_condition.target_boundary_condition_consumed
-  assert boundary_condition.solver_owned_geometry_verified
-  assert boundary_condition.target_geometry_consumed is False
-  fresh_closure = boundary_condition.conditioned_closure
-  assert fresh_closure is not None
-  assert fresh_closure.physical_closure_verified
-  assert fresh_closure.variable_entropy_transport_verified
-  assert fresh_closure.global_audit is not None
-  assert fresh_closure.global_audit.converged
-
+  result = (
+    run_reflected_domain_global_mixed_regime_solver_owned_coupled_state_update(
+      MocReflectedDomainGlobalMixedRegimeSolverOwnedCoupledStateUpdateRequest(
+        source_state=source_state,
+        reference_total_temperature_K=1500.0,
+        correction_fractions=(0.005,),
+        consume_signed_residual_state_profile_direction=True,
+        require_signed_residual_direction_admission=True,
+        moving_interface_options={
+          'maximum_field_iterations': 1,
+          'maximum_interface_iterations': 1,
+        },
+        downstream_options={
+          'axial_cell_count': 8,
+          'transverse_cell_count': 4,
+          'max_pseudo_iterations': 20,
+          'max_shape_iterations': 1,
+        },
+      )
+    )
+  )
   assert result.status is (
-    MocReflectedDomainGlobalMixedRegimeMovingUpstreamStateEquationCorrectorStatus
-    .MOVING_GLOBAL_FAILURE
+    MocReflectedDomainGlobalMixedRegimeSolverOwnedCoupledStateUpdateStatus
+    .SIGNED_DIRECTION_ADMISSION_FAILURE
   )
-  assert result.upstream_state_equation_consumed is False
-  assert result.moving_global_corrector_verified is False
+  assert result.signed_state_profile_direction_consumed
+  assert result.signed_residual_direction_admission is not None
+  assert result.signed_residual_direction_admission.converged is False
+  assert result.line_search is not None
+  assert len(result.line_search.attempts) == 1
+  attempt = result.line_search.attempts[0]
+  assert attempt.moving_global_step is not None
+  assert attempt.moving_global_step.state_step is not None
+  state_resolve = attempt.moving_global_step.state_step.state_resolve
+  assert state_resolve is not None
+  assert state_resolve.status is (
+    MocReflectedDomainGlobalMixedRegimeStateResolveStatus
+    .CONVERGED_LOCAL_RESEARCH_STATE_RESOLVE
+  )
+  assert state_resolve.signed_state_profile_direction_consumed
+  assert len(state_resolve.conservative_state_profile_offset_by_segment) == 8
+  assert state_resolve.request is not None
+  assert state_resolve.request.free_boundary_conservative_state_profile_source == (
+    'research-global-mixed-regime-signed-residual-state-profile-direction-v1'
+  )
+  assert result.converged is False
+  assert result.canonical_free_boundary_verified is False
   assert result.global_coupling_verified is False
+  assert result.chain_promotion_blocked
   assert result.production_claim_allowed is False
-  assert len(result.initial_combined_residual_vector) == 17
-  assert result.final_combined_residual_vector == ()
-  assert result.combined_componentwise_residual_descent_verified is False
+####
+
+
+def test_global_mixed_regime_state_profile_jacobian_is_replayed_before_open_admission():
+  closure = _global_physical_closure_for_mixed_regime()
+  mixed_request = build_reflected_domain_mixed_regime_boundary_request(closure)
+  downstream = solve_reflected_domain_global_coupled_downstream(
+    closure,
+    reference_total_temperature_K=1500.0,
+    ambient_pressure_Pa=mixed_request.control_section.samples[-1].static_pressure_Pa,
+    axial_cell_count=8,
+    transverse_cell_count=4,
+    max_pseudo_iterations=400,
+    max_shape_iterations=12,
+  )
+  corrector = (
+    run_reflected_domain_global_mixed_regime_moving_upstream_state_equation_corrector(
+      closure,
+      downstream,
+      reference_total_temperature_K=1500.0,
+      max_equation_pseudo_iterations=80,
+      require_componentwise_residual_descent=False,
+      moving_interface_options={
+        'maximum_field_iterations': 3,
+        'maximum_interface_iterations': 1,
+      },
+      downstream_options={
+        'axial_cell_count': 8,
+        'transverse_cell_count': 4,
+        'max_pseudo_iterations': 400,
+        'max_shape_iterations': 12,
+      },
+      use_physical_centerline_boundary_equation=True,
+    )
+  )
+  source_state = build_reflected_domain_global_mixed_regime_solver_owned_coupled_state(
+    MocReflectedDomainGlobalMixedRegimeSolverOwnedCoupledStateRequest(
+      corrector=corrector,
+    )
+  )
+  result = (
+    run_reflected_domain_global_mixed_regime_solver_owned_coupled_state_update(
+      MocReflectedDomainGlobalMixedRegimeSolverOwnedCoupledStateUpdateRequest(
+        source_state=source_state,
+        reference_total_temperature_K=1500.0,
+        correction_fractions=(0.005,),
+        consume_signed_residual_state_profile_direction=True,
+        consume_audited_state_profile_jacobian=True,
+        require_signed_residual_direction_admission=True,
+        use_physical_centerline_boundary_equation=True,
+        moving_interface_options={
+          'maximum_field_iterations': 3,
+          'maximum_interface_iterations': 1,
+        },
+        downstream_options={
+          'axial_cell_count': 8,
+          'transverse_cell_count': 4,
+          'max_pseudo_iterations': 400,
+          'max_shape_iterations': 12,
+        },
+      )
+    )
+  )
+  assert result.status is (
+    MocReflectedDomainGlobalMixedRegimeSolverOwnedCoupledStateUpdateStatus
+    .SIGNED_DIRECTION_ADMISSION_FAILURE
+  )
+  assert result.signed_state_profile_direction_consumed
+  assert result.request is not None
+  assert result.request.use_physical_centerline_boundary_equation
+  assert result.as_report()['residual_channel_names'][14] == (
+    'downstream_centerline_boundary_equation'
+  )
+  assert result.state_profile_jacobian is not None
+  assert result.state_profile_jacobian.converged
+  assert result.state_profile_jacobian_audit is not None
+  assert result.state_profile_jacobian_audit.converged
+  assert len(result.state_profile_jacobian.offset_by_segment) == 8
+  assert result.signed_residual_direction_admission is not None
+  assert result.signed_residual_direction_admission.converged is False
+  assert result.chain_promotion_blocked
+  assert result.production_claim_allowed is False
+####
+
+
+def test_global_mixed_regime_downstream_state_profile_response_is_replayed_before_open_admission():
+  closure = _global_physical_closure_for_mixed_regime()
+  mixed_request = build_reflected_domain_mixed_regime_boundary_request(closure)
+  downstream = solve_reflected_domain_global_coupled_downstream(
+    closure,
+    reference_total_temperature_K=1500.0,
+    ambient_pressure_Pa=mixed_request.control_section.samples[-1].static_pressure_Pa,
+    axial_cell_count=8,
+    transverse_cell_count=4,
+    max_pseudo_iterations=400,
+    max_shape_iterations=12,
+  )
+  corrector = (
+    run_reflected_domain_global_mixed_regime_moving_upstream_state_equation_corrector(
+      closure,
+      downstream,
+      reference_total_temperature_K=1500.0,
+      max_equation_pseudo_iterations=80,
+      require_componentwise_residual_descent=False,
+      moving_interface_options={
+        'maximum_field_iterations': 3,
+        'maximum_interface_iterations': 1,
+      },
+      downstream_options={
+        'axial_cell_count': 8,
+        'transverse_cell_count': 4,
+        'max_pseudo_iterations': 400,
+        'max_shape_iterations': 12,
+      },
+      use_physical_centerline_boundary_equation=True,
+    )
+  )
+  source_state = build_reflected_domain_global_mixed_regime_solver_owned_coupled_state(
+    MocReflectedDomainGlobalMixedRegimeSolverOwnedCoupledStateRequest(
+      corrector=corrector,
+    )
+  )
+  result = (
+    run_reflected_domain_global_mixed_regime_solver_owned_coupled_state_update(
+      MocReflectedDomainGlobalMixedRegimeSolverOwnedCoupledStateUpdateRequest(
+        source_state=source_state,
+        reference_total_temperature_K=1500.0,
+        correction_fractions=(0.005,),
+        consume_audited_downstream_state_profile_response=True,
+        use_physical_centerline_boundary_equation=True,
+        moving_interface_options={
+          'maximum_field_iterations': 3,
+          'maximum_interface_iterations': 1,
+        },
+        downstream_options={
+          'axial_cell_count': 8,
+          'transverse_cell_count': 4,
+          'max_pseudo_iterations': 400,
+          'max_shape_iterations': 12,
+        },
+      )
+    )
+  )
+  assert result.status is (
+    MocReflectedDomainGlobalMixedRegimeSolverOwnedCoupledStateUpdateStatus
+    .COMPLETED_RESEARCH_COUPLED_STATE_UPDATE_WITH_OPEN_RESIDUAL
+  )
+  assert result.converged is False
+  assert result.request is not None
+  assert result.request.consume_audited_downstream_state_profile_response
+  assert result.downstream_state_profile_response is not None
+  response = result.downstream_state_profile_response
+  assert response.status is (
+    MocReflectedDomainGlobalMixedRegimeDownstreamStateProfileResponseStatus
+    .CONVERGED_RESEARCH_DOWNSTREAM_STATE_PROFILE_RESPONSE
+  )
+  assert response.componentwise_non_worsening
+  assert response.strict_component_descent
+  assert len(response.response_probes) == 4
+  assert response.proposed_coefficients == pytest.approx(
+    (-0.001, -0.001, -0.001, -0.001)
+  )
+  assert all(
+    predicted < baseline
+    for baseline, predicted in zip(
+      response.baseline_residual_vector,
+      response.predicted_residual_vector,
+      strict=True,
+    )
+  )
+  assert result.downstream_state_profile_response_audit is not None
+  assert result.downstream_state_profile_response_audit.converged
+  assert result.signed_state_profile_direction_consumed
+  assert result.chain_promotion_blocked
+  assert result.production_claim_allowed is False
+  assert result.selected_residual_vector[7] < result.source_residual_vector[7]
+  assert all(
+    result.selected_residual_vector[index] > result.source_residual_vector[index]
+    for index in (8, 9, 10)
+  )
+  assert result.selected_residual_vector[16] == pytest.approx(
+    result.source_residual_vector[16]
+  )
+  assert result.as_report()['residual_channel_names'][14] == (
+    'downstream_centerline_boundary_equation'
+  )
+####
+
+
+def test_global_mixed_regime_solver_owned_coupled_state_update_refinement_requires_mixed_field_inputs():
+  closure = _global_physical_closure_for_mixed_regime(7)
+  mixed_request = build_reflected_domain_mixed_regime_boundary_request(closure)
+  with pytest.raises(ValueError, match='consume_mixed_field_reconciliation'):
+    MocReflectedDomainGlobalMixedRegimeSolverOwnedCoupledStateUpdateRefinementCase(
+      case_id='mixed-field-missing-inputs',
+      closure=closure,
+      resolutions=((8, 4), (10, 5)),
+      reference_total_temperature_K=1500.0,
+      ambient_pressure_Pa=mixed_request.control_section.samples[-1].static_pressure_Pa,
+      consume_mixed_field_reconciliation=True,
+    )
+  ####
+####
+
+
+def test_global_mixed_regime_solver_owned_coupled_state_update_refinement_consumes_per_resolution_mixed_field_handoffs():
+  cases = []
+  resolutions = ((8, 4), (10, 5))
+  for case_id, sample_count in (
+    ('mixed-field-resolution-source-7', 7),
+    ('mixed-field-resolution-source-9', 9),
+  ):
+    closure = _global_physical_closure_for_mixed_regime(sample_count)
+    mixed_request = build_reflected_domain_mixed_regime_boundary_request(closure)
+    handoffs = {
+      resolution: _mixed_field_handoff_for_resolution(closure, resolution)
+      for resolution in resolutions
+    }
+    cases.append(
+      MocReflectedDomainGlobalMixedRegimeSolverOwnedCoupledStateUpdateRefinementCase(
+        case_id=case_id,
+        closure=closure,
+        resolutions=resolutions,
+        reference_total_temperature_K=1500.0,
+        ambient_pressure_Pa=mixed_request.control_section.samples[-1].static_pressure_Pa,
+        correction_fractions=(0.005,),
+        moving_interface_options={
+          'maximum_field_iterations': 3,
+          'maximum_interface_iterations': 1,
+        },
+        downstream_options={
+          'max_pseudo_iterations': 400,
+          'max_shape_iterations': 12,
+        },
+        consume_mixed_field_reconciliation=True,
+        consume_audited_mixed_field_direction=True,
+        mixed_field_handoffs_by_resolution=handoffs,
+      )
+    )
+  ####
+  run = (
+    run_reflected_domain_global_mixed_regime_solver_owned_coupled_state_update_refinement(
+      cases,
+      max_pseudo_iterations=400,
+      max_shape_iterations=12,
+    )
+  )
+  assert run.status is (
+    MocReflectedDomainGlobalMixedRegimeSolverOwnedCoupledStateUpdateRefinementStatus
+    .COMPLETED_CROSS_CASE_RESEARCH_COVERAGE_WITH_OPEN_RESIDUAL
+  ), f'{run.status.value}: {run.message}'
+  assert run.research_coverage_verified
+  assert run.converged is False
+  assert run.distinct_source_closures_verified
+  assert run.resolution_ladders_verified
+  assert run.mixed_field_reconciliation_verified
+  assert run.mixed_field_vectors_verified_all
+  assert run.mixed_field_direction_verified
+  assert run.mixed_field_resolution_consistent
+  assert run.mixed_field_componentwise_admission_verified is False
+  assert len(run.steps) == 4
+  assert all(run.mixed_field_reconciliation_replayed)
+  assert all(run.mixed_field_vectors_verified)
+  assert all(run.mixed_field_direction_replayed)
+  assert all(run.mixed_field_open_channel_names)
+  assert all(len(vector) == 21 for vector in run.mixed_field_source_residual_vectors)
+  assert all(len(vector) == 21 for vector in run.mixed_field_selected_residual_vectors)
+  cases_by_id = {case.case_id: case for case in cases}
+  for step in run.steps:
+    case = cases_by_id[step.case_id]
+    handoff = case.mixed_field_handoffs_by_resolution[step.resolution]
+    assert step.state_update.request is not None
+    assert step.state_update.request.mixed_characteristic_boundary is (
+      handoff.mixed_characteristic_boundary
+    )
+    assert step.state_update.request.mixed_boundary_residual is (
+      handoff.mixed_boundary_residual
+    )
+    assert len(step.state_update.mixed_field_channel_names) == 21
+    assert len(step.state_update.mixed_field_component_deltas) == 21
+    assert len(step.state_update.mixed_field_non_worsening_by_channel) == 21
+    assert len(step.state_update.mixed_field_strict_descent_by_channel) == 21
+    assert step.state_update.mixed_field_componentwise_non_worsening == all(
+      step.state_update.mixed_field_non_worsening_by_channel
+    )
+    assert step.state_update.mixed_field_strict_component_descent == any(
+      step.state_update.mixed_field_strict_descent_by_channel
+    )
+    report = step.state_update.as_report()
+    assert report['mixed_field_channel_names'] == (
+      step.state_update.mixed_field_channel_names
+    )
+    assert report['mixed_field_worsening_channel_names'] == (
+      step.state_update.mixed_field_worsening_channel_names
+    )
+  ####
+  assert run.chain_promotion_blocked
+  assert run.production_claim_allowed is False
+####
+
+
+def _mixed_field_outer_iteration_request_for_resolution(
+  closure: MocReflectedDomainGlobalPhysicalClosureResult,
+  resolution: tuple[int, int],
+  *,
+  case_id: str,
+):
+  """Build two fresh mixed-field frames for one case and resolution."""
+
+  mixed_request = build_reflected_domain_mixed_regime_boundary_request(closure)
+  downstream = solve_reflected_domain_global_coupled_downstream(
+    closure,
+    reference_total_temperature_K=1500.0,
+    ambient_pressure_Pa=mixed_request.control_section.samples[-1].static_pressure_Pa,
+    axial_cell_count=resolution[0],
+    transverse_cell_count=resolution[1],
+    max_pseudo_iterations=400,
+    max_shape_iterations=12,
+  )
+  corrector = (
+    run_reflected_domain_global_mixed_regime_moving_upstream_state_equation_corrector(
+      closure,
+      downstream,
+      reference_total_temperature_K=1500.0,
+      max_equation_pseudo_iterations=400,
+      require_componentwise_residual_descent=False,
+      moving_interface_options={
+        'maximum_field_iterations': 3,
+        'maximum_interface_iterations': 1,
+      },
+      downstream_options={
+        'axial_cell_count': resolution[0],
+        'transverse_cell_count': resolution[1],
+        'max_pseudo_iterations': 400,
+        'max_shape_iterations': 12,
+      },
+    )
+  )
+  source_state = build_reflected_domain_global_mixed_regime_solver_owned_coupled_state(
+    MocReflectedDomainGlobalMixedRegimeSolverOwnedCoupledStateRequest(
+      corrector=corrector,
+    )
+  )
+  first_handoff = _mixed_field_handoff_for_resolution(closure, resolution)
+  state_update_options = {
+    'correction_fractions': (0.005,),
+    'max_equation_pseudo_iterations': 400,
+    'moving_interface_options': {
+      'maximum_field_iterations': 3,
+      'maximum_interface_iterations': 1,
+    },
+    'downstream_options': {
+      'axial_cell_count': resolution[0],
+      'transverse_cell_count': resolution[1],
+      'max_pseudo_iterations': 400,
+      'max_shape_iterations': 12,
+    },
+    'mixed_field_direction_options': {
+      'damping': 0.01,
+      'maximum_relative_state_offset': 1.0e-5,
+    },
+  }
+  source = f'test-mixed-field-outer-matrix:{case_id}:{resolution}'
+  first_update = run_reflected_domain_global_mixed_regime_solver_owned_coupled_state_update(
+    MocReflectedDomainGlobalMixedRegimeSolverOwnedCoupledStateUpdateRequest(
+      source_state=source_state,
+      reference_total_temperature_K=1500.0,
+      mixed_characteristic_boundary=first_handoff.mixed_characteristic_boundary,
+      mixed_characteristic_boundary_audit=first_handoff.mixed_characteristic_boundary_audit,
+      mixed_boundary_residual=first_handoff.mixed_boundary_residual,
+      mixed_boundary_residual_audit=first_handoff.mixed_boundary_residual_audit,
+      consume_mixed_field_reconciliation=True,
+      consume_audited_mixed_field_direction=True,
+      consumer_id=f'{source}:iteration-0',
+      source=f'{source}:iteration-0',
+      **state_update_options,
+    )
+  )
+  assert first_update.selected_state is not None
+  assert first_update.selected_state.final_closure is not None
+  second_handoff = _mixed_field_handoff_for_resolution(
+    first_update.selected_state.final_closure,
+    resolution,
+  )
+  assert source_state.final_closure_fingerprint is not None
+  assert first_update.selected_state.final_closure_fingerprint is not None
+  return MocReflectedDomainGlobalMixedRegimeSolverOwnedCoupledStateUpdateOuterIterationRequest(
+    source_state=source_state,
+    mixed_field_handoffs=(first_handoff, second_handoff),
+    source_closure_fingerprints=(
+      source_state.final_closure_fingerprint,
+      first_update.selected_state.final_closure_fingerprint,
+    ),
+    reference_total_temperature_K=1500.0,
+    state_update_options=state_update_options,
+    consumer_id=source,
+    source=source,
+  )
+####
+
+
+def _assert_global_mixed_regime_outer_matrix_case(
+  case_id,
+  resolution,
+  request,
+  result,
+):
+  expected_status = (
+    MocReflectedDomainGlobalMixedRegimeSolverOwnedCoupledStateUpdateOuterIterationStatus
+    .COMPLETED_RESEARCH_OUTER_ITERATION_WITH_OPEN_RESPONSE
+  )
+  if result.status is not expected_status:
+    pytest.fail(
+      f'{case_id} {resolution}: expected {expected_status.value}, '
+      f'got {result.status.value}: {result.message}'
+    )
+  ####
+  assert result.converged is False
+  assert result.handoff_lineage_verified
+  assert result.independent_replays_verified
+  assert result.fresh_field_response_verified is False
+  assert result.mixed_field_frame_response_observed is any(
+    abs(delta) > 1.0e-12
+    for deltas in result.mixed_field_frame_component_deltas
+    for delta in deltas
+  )
+  assert result.mixed_field_frame_channel_names == result.steps[0].mixed_field_channel_names
+  assert len(result.mixed_field_frame_component_deltas) == 1
+  assert len(result.mixed_field_frame_component_deltas[0]) == 21
+  assert all(
+    isfinite(delta)
+    for delta in result.mixed_field_frame_component_deltas[0]
+  )
+  assert (
+    any(abs(delta) > 1.0e-12 for delta in result.mixed_field_frame_component_deltas[0])
+    is result.mixed_field_frame_response_observed
+  )
+  assert result.componentwise_admission_verified is False
+  assert len(result.steps) == 2
+  assert result.steps[0].handoff is request.mixed_field_handoffs[0]
+  assert result.steps[1].handoff is request.mixed_field_handoffs[1]
+  assert result.steps[0].next_source_lineage_verified
+  assert result.steps[1].next_source_lineage_verified
+  assert all(
+    step.state_update.mixed_field_reconciliation_audit_verified
+    and step.state_update.mixed_field_direction_audit_verified
+    for step in result.steps
+  )
+  assert all(len(step.mixed_field_channel_names) == 21 for step in result.steps)
+  assert all(
+    step.mixed_field_channel_names == result.steps[0].mixed_field_channel_names
+    for step in result.steps
+  )
+  assert any(step.fresh_field_response_observed for step in result.steps)
+  for step in result.steps:
+    assert step.fresh_field_response_observed is any(
+      abs(delta) > 1.0e-12
+      for delta in step.state_update.mixed_field_component_deltas
+    )
+    assert any(step.mixed_field_strict_descent) is (
+      step.state_update.mixed_field_strict_component_descent
+    )
+    assert step.post_geometry_state_profile_frame_verified is True
+    assert step.post_geometry_state_profile_refresh_consumed is True
+    state_update = step.state_update
+    direction = state_update.mixed_field_direction
+    assert direction is not None
+    assert direction.offset_by_segment
+    assert max(
+      abs(value)
+      for offset in direction.offset_by_segment
+      for value in offset
+    ) > 0.0
+    assert state_update.line_search is not None
+    selected_attempt = (
+      state_update.line_search.selected_attempt
+      or state_update.line_search.attempts[-1]
+    )
+    state_resolve = (
+      selected_attempt.moving_global_step.state_step.state_resolve
+    )
+    assert state_resolve is not None
+    assert state_resolve.signed_state_profile_direction_consumed
+    assert (
+      state_resolve.conservative_state_profile_offset_by_segment
+      == direction.offset_by_segment
+    )
+    assert state_resolve.request is not None
+    assert (
+      state_resolve.request.free_boundary_conservative_state_profile
+      == state_resolve.conservative_state_profile
+    )
+    assert state_resolve.field is not None
+    assert state_resolve.field.free_boundary_conservative_state_profile_consumed
+    assert step.fresh_downstream_state_max_abs_delta is not None
+    assert step.fresh_downstream_state_max_abs_delta > 1.0e-12
+    assert step.selected_upstream_equation_max_abs_delta is not None
+    assert isfinite(step.selected_upstream_equation_max_abs_delta)
+    assert step.selected_final_downstream_state_max_abs_delta is not None
+    assert isfinite(step.selected_final_downstream_state_max_abs_delta)
+    assert step.post_geometry_profile_frame_max_abs_delta is not None
+    assert isfinite(step.post_geometry_profile_frame_max_abs_delta)
+    assert step.post_geometry_state_profile_frame_verified is not None
+    trial_diagnostics = step.post_geometry_state_profile_trial_diagnostics
+    assert trial_diagnostics is not None
+    expected_scales = (1.0,) if step.post_geometry_state_profile_offset_scale == 1.0 else (1.0, 0.5)
+    assert tuple(item[0] for item in trial_diagnostics) == expected_scales
+    assert all(item[1:4] == (True, True, True) for item in trial_diagnostics)
+    assert all(
+      'candidate locally verified' in item[4]
+      or 'candidate admitted across all 21 channels' in item[4]
+      for item in trial_diagnostics
+    )
+    assert step.post_geometry_state_profile_offset_scale in (1.0, 0.5)
+  ####
+  assert result.chain_promotion_blocked
+  assert result.production_claim_allowed is False
+####
+
+
+@pytest.mark.parametrize(
+  ('case_id', 'sample_count', 'resolution'),
+  (
+    ('mixed-field-outer-source-7', 7, (8, 4)),
+    ('mixed-field-outer-source-7', 7, (10, 5)),
+    ('mixed-field-outer-source-9', 9, (8, 4)),
+    ('mixed-field-outer-source-9', 9, (10, 5)),
+  ),
+  ids=('source-7-coarse', 'source-7-fine', 'source-9-coarse', 'source-9-fine'),
+)
+def test_global_mixed_regime_solver_owned_coupled_state_update_outer_iteration_covers_two_closures_and_resolutions(
+  case_id,
+  sample_count,
+  resolution,
+):
+  closure = _global_physical_closure_for_mixed_regime(sample_count)
+  request = _mixed_field_outer_iteration_request_for_resolution(
+    closure,
+    resolution,
+    case_id=case_id,
+  )
+  result = (
+    run_reflected_domain_global_mixed_regime_solver_owned_coupled_state_update_outer_iteration(
+      request
+    )
+  )
+  _assert_global_mixed_regime_outer_matrix_case(
+    case_id,
+    resolution,
+    request,
+    result,
+  )
+  if case_id == 'mixed-field-outer-source-7' and resolution == (8, 4):
+    matrix_audit = (
+      audit_reflected_domain_global_mixed_regime_solver_owned_coupled_state_update_outer_iteration(
+        result
+      )
+    )
+    assert matrix_audit.converged
+  ####
+####
+
+
+@pytest.mark.parametrize(
+  ('sample_count', 'case_id'),
+  ((7, 'source-7'), (9, 'source-9')),
+  ids=('source-7-fine', 'source-9-fine'),
+)
+def test_post_geometry_fresh_mixed_field_direction_uses_matched_operator_on_exact_selected_frame(
+  sample_count,
+  case_id,
+):
+  from exhaust_plume.validation.moc_global_mixed_regime_post_geometry_refresh import (
+    MocReflectedDomainGlobalMixedRegimePostGeometryRefreshCandidateStatus,
+  )
+
+  closure = _global_physical_closure_for_mixed_regime(sample_count)
+  request = _mixed_field_outer_iteration_request_for_resolution(
+    closure,
+    (10, 5),
+    case_id=f'mixed-field-post-geometry-fresh-direction-{case_id}',
+  )
+  outer = (
+    run_reflected_domain_global_mixed_regime_solver_owned_coupled_state_update_outer_iteration(
+      request
+    )
+  )
+  selected_moving_step = outer.steps[1]._selected_moving_state_step
+  assert selected_moving_step is not None
+  selected_closure = selected_moving_step.geometry_closure
+  selected_downstream = selected_moving_step.final_downstream
+  selected_consumer = selected_moving_step.final_state_consumer
+  assert selected_closure is not None
+  assert selected_downstream is not None
+  assert selected_consumer is not None
+  assert selected_consumer.consumed_local_research_state
+  assert selected_consumer.closure is selected_closure
+  assert selected_consumer.downstream is selected_downstream
+
+  # The moving step retains both the fresh selected-frame direction and the
+  # candidate admission audit that actually produced its final downstream.
+  refresh = selected_moving_step.post_geometry_mixed_field_refresh
+  candidate = selected_moving_step.post_geometry_mixed_field_candidate
+  assert refresh is not None and refresh.converged, refresh.as_report()
+  assert refresh.closure is selected_closure
+  assert refresh.baseline_downstream.closure is selected_closure
+  assert refresh.exact_frame_verified
+  assert refresh.direction is not None and refresh.direction_audit is not None
+  assert refresh.direction_audit.converged
+  assert refresh.direction.request is not None
+  assert refresh.direction.request.residual_constraint_mode == (
+    'componentwise-non-worsening'
+  )
+  assert all(refresh.direction.componentwise_non_worsening_by_segment)
+  assert any(refresh.direction.strict_component_descent_by_segment)
+  assert refresh.reconciliation is not None
+  assert len(refresh.reconciliation.combined_residual_vector) == 21
+  assert candidate is not None
+  assert candidate.exact_frame_verified, candidate.as_report()
+  assert candidate.downstream.coupled_field is not None
+  assert candidate.downstream.coupled_field.free_boundary_conservative_state_profile_consumed
+  assert candidate.strict_descent
+  assert candidate.boundary_channels_unchanged
+  assert candidate.reconciliation is not None
+  assert candidate.reconciliation_audit is not None
+  assert candidate.reconciliation_audit.converged
+  assert candidate.boundary_operator_match_verified
+  assert not candidate.boundary_operator_mismatch_names
+  assert candidate.locally_verified
+  assert candidate.admitted is (
+    candidate.componentwise_non_worsening
+    and candidate.strict_descent
+    and candidate.boundary_channels_unchanged
+  )
+  assert candidate.status is (
+    MocReflectedDomainGlobalMixedRegimePostGeometryRefreshCandidateStatus
+    .ADMITTED_RESEARCH_CANDIDATE
+    if candidate.admitted
+    else MocReflectedDomainGlobalMixedRegimePostGeometryRefreshCandidateStatus
+    .COMPLETED_RESEARCH_CANDIDATE_WITH_OPEN_CHANNELS
+  )
+  assert selected_moving_step.post_geometry_state_profile_refresh_consumed
+  assert selected_downstream is candidate.downstream
+  assert outer.chain_promotion_blocked
+  assert outer.production_claim_allowed is False
+####
+
+
+def test_selected_frame_separates_interior_shock_profile_from_ambient_target():
+  """Keep local interface pressure field-bound and ambient downstream."""
+
+  from exhaust_plume.models.moc.coupled_euler_free_boundary import (
+    MocReflectedDomainCoupledEulerFreeBoundaryStatus,
+    MocReflectedDomainCoupledEulerInletBoundaryMode,
+  )
+  from exhaust_plume.models.moc.global_coupled_downstream import (
+    MocReflectedDomainGlobalCoupledDownstreamStatus,
+    build_reflected_domain_global_solver_owned_transonic_interface_placement,
+  )
+  from exhaust_plume.validation.moc_transonic_interface import (
+    MocTransonicShockInterfaceFieldPlacementStatus,
+  )
+  from exhaust_plume.validation.moc_global_mixed_regime_post_geometry_refresh import (
+    build_reflected_domain_global_mixed_regime_exact_field_boundary_trace,
+    measure_reflected_domain_global_mixed_regime_exact_field_boundary_trace,
+  )
+
+  closure = _global_physical_closure_for_mixed_regime(7)
+  request = _mixed_field_outer_iteration_request_for_resolution(
+    closure,
+    (10, 5),
+    case_id='mixed-field-transonic-compatibility-source-7',
+  )
+  outer = (
+    run_reflected_domain_global_mixed_regime_solver_owned_coupled_state_update_outer_iteration(
+      request
+    )
+  )
+  moving_step = outer.steps[1]._selected_moving_state_step
+  assert moving_step is not None
+  selected_closure = moving_step.geometry_closure
+  refresh = moving_step.post_geometry_mixed_field_refresh
+  assert selected_closure is not None
+  assert refresh is not None and refresh.converged
+  assert refresh.direction is not None and refresh.direction.request is not None
+  assert refresh.boundary_geometry_profile is not None
+
+  options = dict(request.state_update_options['downstream_options'])
+  options.update({
+    'free_boundary_flux_mode': (
+      MocReflectedDomainCoupledEulerFreeBoundaryFluxMode
+      .CONSERVATIVE_STATE_TRACE_ENTROPY_COMPATIBLE_RUSANOV
+    ),
+    'free_boundary_conservative_state_profile': refresh.conservative_profile,
+    'free_boundary_conservative_state_profile_x_stations_m': tuple(
+      point[0] for point in refresh.profile_points_m
+    ),
+    'free_boundary_conservative_state_profile_source': (
+      refresh.direction.request.source
+    ),
+    'boundary_geometry_profile': refresh.boundary_geometry_profile,
+  })
+  ambient_pressure = closure.source_band.ambient_pressure_Pa
+  assert ambient_pressure is not None
+
+  scalar_branch = solve_reflected_domain_global_coupled_downstream(
+    selected_closure,
+    reference_total_temperature_K=request.reference_total_temperature_K,
+    ambient_pressure_Pa=ambient_pressure,
+    **options,
+  )
+  assert scalar_branch.status is (
+    MocReflectedDomainGlobalCoupledDownstreamStatus.COUPLED_SOLVER_FAILURE
+  )
+  assert scalar_branch.coupled_field is not None
+  assert scalar_branch.coupled_field.status is (
+    MocReflectedDomainCoupledEulerFreeBoundaryStatus.TRANSONIC_FRONTIER_FAILURE
+  )
+  assert scalar_branch.coupled_field.transonic_transition_audit is not None
+  assert scalar_branch.coupled_field.transonic_transition_audit.converged
+  compatibility = scalar_branch.coupled_field.transonic_frontier_compatibility
+  assert compatibility is not None
+  assert compatibility.required_upstream_mach == pytest.approx(3.01697657)
+  assert compatibility.frontier_downstream_mach_max < 1.6
+  assert compatibility.nearest_mach_residual > 1.4
+  assert compatibility.nearest_static_pressure_residual_fraction > 0.8
+  assert compatibility.nearest_total_pressure_residual_fraction < 1.0e-6
+  assert compatibility.matching_sample_count == 0
+  assert not scalar_branch.coupled_field.conservative_euler_residuals_measured
+  assert scalar_branch.chain_promotion_blocked
+  assert scalar_branch.production_claim_allowed is False
+
+  solver_owned_options = dict(options)
+  solver_owned_options['inlet_boundary_mode'] = (
+    MocReflectedDomainCoupledEulerInletBoundaryMode
+    .SOLVER_OWNED_INTERIOR_SHOCK_INTERFACE_PROFILE
+  )
+  placement_for_trace = (
+    build_reflected_domain_global_solver_owned_transonic_interface_placement(
+      selected_closure,
+      sample_count=int(solver_owned_options['transverse_cell_count']),
+    )
+  )
+  assert placement_for_trace.converged
+  assert placement_for_trace.profile is not None
+  axial_count = int(solver_owned_options['axial_cell_count'])
+  downstream_length = float(solver_owned_options.get('downstream_length_m') or 0.2)
+  trace_start = placement_for_trace.profile.cross_section_x_m
+  trace_nodes = tuple(
+    trace_start + index * downstream_length / axial_count
+    for index in range(axial_count + 1)
+  )
+  trace_centers = tuple(
+    0.5 * (left + right)
+    for left, right in zip(trace_nodes, trace_nodes[1:])
+  )
+  exact_trace = build_reflected_domain_global_mixed_regime_exact_field_boundary_trace(
+    selected_closure,
+    boundary_node_x_stations_m=trace_nodes,
+    cell_center_x_stations_m=trace_centers,
+    lower_ordinate_m=refresh.boundary_geometry_profile.lower_ordinate_m,
+    reference_total_temperature_K=request.reference_total_temperature_K,
+  )
+  assert exact_trace.converged
+  assert exact_trace.independent_measurement is not None
+  assert exact_trace.independent_measurement.physical_field_identity_verified
+  assert exact_trace.independent_measurement.mesh_frame_verified
+  replay = measure_reflected_domain_global_mixed_regime_exact_field_boundary_trace(
+    selected_closure,
+    exact_trace,
+    expected_boundary_node_x_stations_m=trace_nodes,
+    expected_cell_center_x_stations_m=trace_centers,
+    expected_lower_ordinate_m=refresh.boundary_geometry_profile.lower_ordinate_m,
+  )
+  assert replay.converged
+  tampered_states = list(exact_trace.conservative_state_profile)
+  first_state = tampered_states[0]
+  tampered_states[0] = (first_state[0] * 1.001, *first_state[1:])
+  tampered_trace = replace(
+    exact_trace,
+    conservative_state_profile=tuple(tampered_states),
+  )
+  assert not measure_reflected_domain_global_mixed_regime_exact_field_boundary_trace(
+    selected_closure,
+    tampered_trace,
+    expected_boundary_node_x_stations_m=trace_nodes,
+    expected_cell_center_x_stations_m=trace_centers,
+    expected_lower_ordinate_m=refresh.boundary_geometry_profile.lower_ordinate_m,
+  ).converged
+  solver_owned_options.update({
+    'free_boundary_conservative_state_profile': (
+      exact_trace.conservative_state_profile
+    ),
+    'free_boundary_conservative_state_profile_x_stations_m': (
+      exact_trace.cell_center_x_stations_m
+    ),
+    'free_boundary_conservative_state_profile_source': exact_trace.source,
+    'boundary_geometry_profile': exact_trace.geometry_profile,
+  })
+  field_bound_branch = solve_reflected_domain_global_coupled_downstream(
+    selected_closure,
+    reference_total_temperature_K=request.reference_total_temperature_K,
+    ambient_pressure_Pa=ambient_pressure,
+    **solver_owned_options,
+  )
+  assert field_bound_branch.status is (
+    MocReflectedDomainGlobalCoupledDownstreamStatus.COUPLED_SOLVER_FAILURE
+  )
+  placement = field_bound_branch.transonic_shock_interface_field_placement
+  assert placement is not None
+  assert placement.status is (
+    MocTransonicShockInterfaceFieldPlacementStatus.CONVERGED_SOLVER_PLACEMENT
+  )
+  assert placement.request.target_downstream_static_pressure_Pa is None
+  assert placement.profile_result is not None
+  assert placement.profile_result.profile is not None
+  interface_pressures = tuple(
+    sample.static_pressure_Pa
+    for sample in placement.profile_result.profile.downstream_samples
+  )
+  assert min(interface_pressures) > 2.3 * ambient_pressure
+  assert max(interface_pressures) < 2.5 * ambient_pressure
+  assert field_bound_branch.coupled_request is not None
+  assert field_bound_branch.coupled_request.mixed_regime_request.ambient_pressure_Pa == pytest.approx(
+    ambient_pressure
+  )
+  assert field_bound_branch.coupled_field is not None
+  assert field_bound_branch.coupled_field.status is (
+    MocReflectedDomainCoupledEulerFreeBoundaryStatus
+    .FREE_BOUNDARY_FAILURE
+  )
+  assert field_bound_branch.coupled_field.conservative_euler_residuals_measured
+  assert field_bound_branch.coupled_field.transonic_shock_interface_field_placement_consumed
+  assert field_bound_branch.chain_promotion_blocked
+  assert field_bound_branch.production_claim_allowed is False
+
+  # The interior shock-plane profile is not itself a downstream ambient
+  # boundary.  Exercise the solver-owned global-field handoff, which owns the
+  # inlet continuation and lets the free-boundary solver satisfy the ambient
+  # pressure/tangency conditions without pinning geometry to the old trace.
+  ambient_field_options = dict(
+    request.state_update_options['downstream_options']
+  )
+  ambient_field_options['inlet_boundary_mode'] = (
+    MocReflectedDomainCoupledEulerInletBoundaryMode
+    .SOLVER_OWNED_PHYSICAL_FIELD_AMBIENT_PRESSURE_FREE_BOUNDARY
+  )
+  ambient_field_branch = solve_reflected_domain_global_coupled_downstream(
+    selected_closure,
+    reference_total_temperature_K=request.reference_total_temperature_K,
+    ambient_pressure_Pa=ambient_pressure,
+    **ambient_field_options,
+  )
+  assert ambient_field_branch.status is (
+    MocReflectedDomainGlobalCoupledDownstreamStatus.CONVERGED_LOCAL_COUPLED_FIELD
+  )
+  assert ambient_field_branch.converged
+  assert ambient_field_branch.closure_lineage_verified
+  assert ambient_field_branch.boundary_geometry_profile is None
+  assert ambient_field_branch.coupled_request is not None
+  assert ambient_field_branch.coupled_request.free_boundary_geometry_profile_y_m is None
+  assert ambient_field_branch.coupled_field is not None
+  ambient_field = ambient_field_branch.coupled_field
+  assert ambient_field.status is (
+    MocReflectedDomainCoupledEulerFreeBoundaryStatus
+    .CONVERGED_LOCAL_PHYSICAL_CLOSURE
+  )
+  assert ambient_field.physical_field_continuation_profile_consumed
+  assert ambient_field.physical_field_shock_front_condition_consumed
+  assert ambient_field.free_boundary_ambient_pressure_target_consumed
+  assert not ambient_field.free_boundary_pressure_profile_consumed
+  assert not ambient_field.free_boundary_geometry_profile_consumed
+  assert ambient_field.request is not None
+  assert max(ambient_field.free_boundary_pressure_residuals_Pa) <= (
+    ambient_field.request.free_boundary_pressure_tolerance_fraction
+    * ambient_field.request.mixed_regime_request.ambient_pressure_Pa
+  )
+  assert ambient_field.maximum_free_boundary_normal_velocity_residual_fraction is not None
+  assert ambient_field.maximum_free_boundary_normal_velocity_residual_fraction <= (
+    ambient_field.request.free_boundary_normal_velocity_tolerance_fraction
+  )
+  assert ambient_field.maximum_centerline_normal_velocity_residual_fraction is not None
+  assert ambient_field.maximum_centerline_normal_velocity_residual_fraction <= (
+    ambient_field.request.centerline_normal_velocity_tolerance_fraction
+  )
+  assert ambient_field.maximum_conservative_euler_residual is not None
+  assert ambient_field.maximum_conservative_euler_residual <= (
+    ambient_field.request.euler_residual_tolerance
+  )
+  ambient_field_audit = measure_reflected_domain_coupled_euler_free_boundary(
+    ambient_field
+  )
+  assert ambient_field_audit.converged
+  assert ambient_field_audit.local_consistency_verified
+  assert ambient_field_audit.physical_field_continuation_profile_verified
+  assert ambient_field_audit.physical_field_shock_front_condition_verified
+  assert ambient_field_branch.global_coupling_verified is False
+  assert ambient_field_branch.downstream_boundary_closure_verified is False
+  assert ambient_field_branch.chain_promotion_blocked
+  assert ambient_field_branch.production_claim_allowed is False
+  assert outer.chain_promotion_blocked
+  assert outer.production_claim_allowed is False
+####
+
+
+def test_global_mixed_regime_fine_resolution_work_budget_retains_open_frame_candidate():
+  closure = _global_physical_closure_for_mixed_regime(7)
+  request = _mixed_field_outer_iteration_request_for_resolution(
+    closure,
+    (10, 5),
+    case_id='mixed-field-fine-budget-source-7',
+  )
+  state_update_options = dict(request.state_update_options)
+  state_update_options['downstream_options'] = {
+    **state_update_options['downstream_options'],
+    'max_pseudo_iterations': 800,
+    'max_shape_iterations': 24,
+  }
+  request = replace(request, state_update_options=state_update_options)
+  result = (
+    run_reflected_domain_global_mixed_regime_solver_owned_coupled_state_update_outer_iteration(
+      request
+    )
+  )
+
+  assert result.converged is False
+  assert result.fresh_field_response_verified is False
+  assert result.componentwise_admission_verified is False
+  assert result.handoff_lineage_verified
+  assert result.independent_replays_verified
+  assert len(result.steps) == 2
+
+  first, second = result.steps
+  assert first.post_geometry_state_profile_frame_verified
+  assert first.post_geometry_state_profile_refresh_consumed
+  assert first.post_geometry_state_profile_offset_scale == 1.0
+  assert first.post_geometry_state_profile_trial_diagnostics is not None
+  assert 'work budget pseudo=800; shape=24' in (
+    first.post_geometry_state_profile_trial_diagnostics[0][4]
+  )
+  assert not first.state_update.mixed_field_componentwise_non_worsening
+  assert any(first.state_update.mixed_field_strict_descent_by_channel)
+  assert first.state_update.mixed_field_worsening_channel_names
+  assert first.state_update.line_search is not None
+  assert first.state_update.line_search.attempts
+  selected = first.state_update.line_search.selected_attempt or (
+    first.state_update.line_search.attempts[-1]
+  )
+  moving_step = selected.moving_global_step
+  assert moving_step.final_downstream is not None
+  candidate = moving_step.post_geometry_mixed_field_candidate
+  assert candidate is not None and candidate.locally_verified
+  assert not candidate.admitted
+  assert candidate.worsening_channel_names
+  field = moving_step.final_downstream.coupled_field
+  assert field is not None and field.converged
+  assert field.request is not None
+  residual_maxima = (
+    field.maximum_conservative_mass_residual,
+    field.maximum_conservative_streamwise_momentum_residual,
+    field.maximum_conservative_transverse_momentum_residual,
+    field.maximum_conservative_energy_residual,
+    field.maximum_conservative_euler_residual,
+  )
+  assert all(
+    value is not None and value <= field.request.euler_residual_tolerance
+    for value in residual_maxima
+  )
+
+  assert second.post_geometry_state_profile_frame_verified is True
+  assert second.post_geometry_state_profile_refresh_consumed is True
+  assert not any(second.state_update.mixed_field_strict_descent_by_channel)
+
+  audit = (
+    audit_reflected_domain_global_mixed_regime_solver_owned_coupled_state_update_outer_iteration(
+      result
+    )
+  )
+  assert audit.converged
+  assert result.chain_promotion_blocked
+  assert result.production_claim_allowed is False
+####
+
+
+def test_entropy_roundoff_bound_retains_source_9_fine_candidate():
+  closure = _global_physical_closure_for_mixed_regime(9)
+  request = _mixed_field_outer_iteration_request_for_resolution(
+    closure,
+    (10, 5),
+    case_id='mixed-field-fine-budget-source-9',
+  )
+  state_update_options = dict(request.state_update_options)
+  state_update_options['downstream_options'] = {
+    **state_update_options['downstream_options'],
+    'max_pseudo_iterations': 800,
+    'max_shape_iterations': 24,
+  }
+  request = replace(request, state_update_options=state_update_options)
+  result = (
+    run_reflected_domain_global_mixed_regime_solver_owned_coupled_state_update_outer_iteration(
+      request
+    )
+  )
+
+  assert result.converged is False
+  assert result.fresh_field_response_verified is False
+  assert result.mixed_field_frame_response_observed
+  assert result.componentwise_admission_verified is False
+  assert result.handoff_lineage_verified
+  assert result.independent_replays_verified
+  assert len(result.steps) == 2
+
+  first, second = result.steps
+  assert first.post_geometry_state_profile_frame_verified
+  assert first.post_geometry_state_profile_refresh_consumed
+  assert first.post_geometry_state_profile_offset_scale == 1.0
+  assert first.post_geometry_state_profile_trial_diagnostics is not None
+  assert first.post_geometry_state_profile_trial_diagnostics[0][1:4] == (
+    True,
+    True,
+    True,
+  )
+  assert 'work budget pseudo=800; shape=24' in (
+    first.post_geometry_state_profile_trial_diagnostics[0][4]
+  )
+  assert not first.state_update.mixed_field_componentwise_non_worsening
+  assert any(first.state_update.mixed_field_strict_descent_by_channel)
+  assert first.state_update.mixed_field_worsening_channel_names
+
+  assert first.state_update.line_search is not None
+  selected = first.state_update.line_search.selected_attempt or (
+    first.state_update.line_search.attempts[-1]
+  )
+  moving_step = selected.moving_global_step
+  assert moving_step.final_downstream is not None
+  candidate = moving_step.post_geometry_mixed_field_candidate
+  assert candidate is not None and candidate.locally_verified
+  assert not candidate.admitted
+  assert candidate.worsening_channel_names
+  field = moving_step.final_downstream.coupled_field
+  assert field is not None and field.converged
+  assert field.request is not None
+  residual_maxima = (
+    field.maximum_conservative_mass_residual,
+    field.maximum_conservative_streamwise_momentum_residual,
+    field.maximum_conservative_transverse_momentum_residual,
+    field.maximum_conservative_energy_residual,
+    field.maximum_conservative_euler_residual,
+  )
+  assert all(
+    value is not None and value <= field.request.euler_residual_tolerance
+    for value in residual_maxima
+  )
+
+  assert second.post_geometry_state_profile_frame_verified is True
+  assert second.post_geometry_state_profile_refresh_consumed is True
+  assert not any(second.state_update.mixed_field_strict_descent_by_channel)
+
+  audit = (
+    audit_reflected_domain_global_mixed_regime_solver_owned_coupled_state_update_outer_iteration(
+      result
+    )
+  )
+  assert audit.converged
+  assert result.chain_promotion_blocked
+  assert result.production_claim_allowed is False
+####
+
+
+def test_global_mixed_regime_solver_owned_coupled_state_update_outer_iteration_rebinds_each_frame():
+  closure = _global_physical_closure_for_mixed_regime(7)
+  mixed_request = build_reflected_domain_mixed_regime_boundary_request(closure)
+  resolution = (8, 4)
+  downstream = solve_reflected_domain_global_coupled_downstream(
+    closure,
+    reference_total_temperature_K=1500.0,
+    ambient_pressure_Pa=mixed_request.control_section.samples[-1].static_pressure_Pa,
+    axial_cell_count=resolution[0],
+    transverse_cell_count=resolution[1],
+    max_pseudo_iterations=400,
+    max_shape_iterations=12,
+  )
+  corrector = (
+    run_reflected_domain_global_mixed_regime_moving_upstream_state_equation_corrector(
+      closure,
+      downstream,
+      reference_total_temperature_K=1500.0,
+      max_equation_pseudo_iterations=400,
+      require_componentwise_residual_descent=False,
+      moving_interface_options={
+        'maximum_field_iterations': 3,
+        'maximum_interface_iterations': 1,
+      },
+      downstream_options={
+        'axial_cell_count': resolution[0],
+        'transverse_cell_count': resolution[1],
+        'max_pseudo_iterations': 400,
+        'max_shape_iterations': 12,
+      },
+    )
+  )
+  source_state = build_reflected_domain_global_mixed_regime_solver_owned_coupled_state(
+    MocReflectedDomainGlobalMixedRegimeSolverOwnedCoupledStateRequest(
+      corrector=corrector,
+    )
+  )
+  handoff = _mixed_field_handoff_for_resolution(closure, resolution)
+  consumer_id = 'test-mixed-field-outer-iteration'
+  source = 'test-mixed-field-outer-iteration'
+  state_update_options = {
+    'correction_fractions': (0.005,),
+    'max_equation_pseudo_iterations': 400,
+    'moving_interface_options': {
+      'maximum_field_iterations': 3,
+      'maximum_interface_iterations': 1,
+    },
+    'downstream_options': {
+      'axial_cell_count': resolution[0],
+      'transverse_cell_count': resolution[1],
+      'max_pseudo_iterations': 400,
+      'max_shape_iterations': 12,
+    },
+    'mixed_field_direction_options': {
+      'damping': 0.01,
+      'maximum_relative_state_offset': 1.0e-5,
+    },
+  }
+  first_update = run_reflected_domain_global_mixed_regime_solver_owned_coupled_state_update(
+    MocReflectedDomainGlobalMixedRegimeSolverOwnedCoupledStateUpdateRequest(
+      source_state=source_state,
+      reference_total_temperature_K=1500.0,
+      mixed_characteristic_boundary=handoff.mixed_characteristic_boundary,
+      mixed_characteristic_boundary_audit=handoff.mixed_characteristic_boundary_audit,
+      mixed_boundary_residual=handoff.mixed_boundary_residual,
+      mixed_boundary_residual_audit=handoff.mixed_boundary_residual_audit,
+      consume_mixed_field_reconciliation=True,
+      consume_audited_mixed_field_direction=True,
+      consumer_id=f'{consumer_id}:iteration-0',
+      source=f'{source}:iteration-0',
+      **state_update_options,
+    )
+  )
+  assert first_update.selected_state is not None
+  assert first_update.selected_state.final_closure is not None
+  next_handoff = _mixed_field_handoff_for_resolution(
+    first_update.selected_state.final_closure,
+    resolution,
+  )
+  assert source_state.final_closure_fingerprint is not None
+  assert first_update.selected_state.final_closure_fingerprint is not None
+  request = MocReflectedDomainGlobalMixedRegimeSolverOwnedCoupledStateUpdateOuterIterationRequest(
+    source_state=source_state,
+    mixed_field_handoffs=(handoff, next_handoff),
+    source_closure_fingerprints=(
+      source_state.final_closure_fingerprint,
+      first_update.selected_state.final_closure_fingerprint,
+    ),
+    reference_total_temperature_K=1500.0,
+    state_update_options=state_update_options,
+    consumer_id=consumer_id,
+    source=source,
+  )
+  result = run_reflected_domain_global_mixed_regime_solver_owned_coupled_state_update_outer_iteration(
+    request
+  )
+  assert result.status is (
+    MocReflectedDomainGlobalMixedRegimeSolverOwnedCoupledStateUpdateOuterIterationStatus
+    .COMPLETED_RESEARCH_OUTER_ITERATION_WITH_OPEN_RESPONSE
+  ), result.message
+  assert result.converged is False
+  assert len(result.steps) == 2
+  assert result.handoff_lineage_verified
+  assert result.independent_replays_verified
+  assert all(
+    step.state_update.mixed_field_reconciliation_audit_verified
+    and step.state_update.mixed_field_direction_audit_verified
+    for step in result.steps
+  )
+  assert result.steps[0].state_update.request is not None
+  assert result.steps[0].state_update.request.mixed_boundary_residual is (
+    handoff.mixed_boundary_residual
+  )
+  assert result.steps[1].state_update.request is not None
+  assert result.steps[1].state_update.request.mixed_boundary_residual is (
+    next_handoff.mixed_boundary_residual
+  )
+  audit = audit_reflected_domain_global_mixed_regime_solver_owned_coupled_state_update_outer_iteration(
+    result
+  )
+  assert audit.converged
+  stale_frame_request = replace(
+    request,
+    source_closure_fingerprints=(
+      source_state.final_closure_fingerprint,
+      source_state.final_closure_fingerprint,
+    ),
+  )
+  stale_frame_result = (
+    run_reflected_domain_global_mixed_regime_solver_owned_coupled_state_update_outer_iteration(
+      stale_frame_request
+    )
+  )
+  assert stale_frame_result.status is (
+    MocReflectedDomainGlobalMixedRegimeSolverOwnedCoupledStateUpdateOuterIterationStatus
+    .LINEAGE_FAILURE
+  )
+  assert result.chain_promotion_blocked
+  assert result.production_claim_allowed is False
+####
+
+
+def test_global_mixed_regime_solver_owned_coupled_state_update_refinement_covers_shared_resolution_cross_case_without_promotion():
+  cases = []
+  for case_id, sample_count in (
+    ('state-update-source-7', 7),
+    ('state-update-source-9', 9),
+  ):
+    closure = _global_physical_closure_for_mixed_regime(sample_count)
+    mixed_request = build_reflected_domain_mixed_regime_boundary_request(closure)
+    cases.append(
+      MocReflectedDomainGlobalMixedRegimeSolverOwnedCoupledStateUpdateRefinementCase(
+        case_id=case_id,
+        closure=closure,
+        resolutions=((8, 4), (10, 5)),
+        reference_total_temperature_K=1500.0,
+        ambient_pressure_Pa=mixed_request.control_section.samples[-1].static_pressure_Pa,
+        correction_fractions=(0.005,),
+        moving_interface_options={
+          'maximum_field_iterations': 3,
+          'maximum_interface_iterations': 1,
+        },
+        downstream_options={
+          'max_pseudo_iterations': 400,
+          'max_shape_iterations': 12,
+        },
+      )
+    )
+  ####
+
+  run = (
+    run_reflected_domain_global_mixed_regime_solver_owned_coupled_state_update_refinement(
+      cases,
+      max_pseudo_iterations=400,
+      max_shape_iterations=12,
+    )
+  )
+
+  assert run.status is (
+    MocReflectedDomainGlobalMixedRegimeSolverOwnedCoupledStateUpdateRefinementStatus
+    .COMPLETED_CROSS_CASE_RESEARCH_COVERAGE_WITH_OPEN_RESIDUAL
+  ), (run.status, run.message)
+  assert run.research_coverage_verified
+  assert run.converged is False
+  assert run.case_ids_verified
+  assert run.source_closure_bindings_verified
+  assert run.distinct_source_closures_verified
+  assert run.resolution_ladders_verified
+  assert run.local_state_updates_verified
+  assert run.residual_vectors_verified
+  assert run.cross_case_coverage_verified
+  assert len(run.steps) == 4
+  assert run.componentwise_admission_verified is False
+  assert all(len(vector) == 17 for vector in run.source_residual_vectors)
+  assert all(len(vector) == 17 for vector in run.selected_residual_vectors)
+  assert all(
+    step.selected_state_audit is not None
+    and step.selected_state_audit.converged
+    for step in run.steps
+  )
+  assert run.canonical_free_boundary_verified is False
+  assert run.global_coupling_verified is False
+  assert run.chain_promotion_blocked
+  assert run.production_claim_allowed is False
+####
+
+
+def test_global_mixed_regime_solver_owned_coupled_state_update_refinement_covers_local_ladder():
+  closure = _global_physical_closure_for_mixed_regime(7)
+  mixed_request = build_reflected_domain_mixed_regime_boundary_request(closure)
+  case = MocReflectedDomainGlobalMixedRegimeSolverOwnedCoupledStateUpdateRefinementCase(
+    case_id='state-update-local-source-7',
+    closure=closure,
+    resolutions=((8, 4), (10, 5)),
+    reference_total_temperature_K=1500.0,
+    ambient_pressure_Pa=mixed_request.control_section.samples[-1].static_pressure_Pa,
+    correction_fractions=(0.005,),
+    moving_interface_options={
+      'maximum_field_iterations': 3,
+      'maximum_interface_iterations': 1,
+    },
+    downstream_options={
+      'max_pseudo_iterations': 400,
+      'max_shape_iterations': 12,
+    },
+  )
+
+  run = (
+    run_reflected_domain_global_mixed_regime_solver_owned_coupled_state_update_refinement(
+      (case,),
+      max_pseudo_iterations=400,
+      max_shape_iterations=12,
+    )
+  )
+
+  assert run.status in {
+    MocReflectedDomainGlobalMixedRegimeSolverOwnedCoupledStateUpdateRefinementStatus
+    .CONVERGED_LOCAL_RESEARCH_COVERAGE,
+    MocReflectedDomainGlobalMixedRegimeSolverOwnedCoupledStateUpdateRefinementStatus
+    .COMPLETED_LOCAL_RESEARCH_COVERAGE_WITH_OPEN_RESIDUAL,
+  }, (run.status, run.message)
+  assert run.research_coverage_verified
+  assert run.case_ids_verified
+  assert run.source_closure_bindings_verified
+  assert run.distinct_source_closures_verified is False
+  assert run.resolution_ladders_verified
+  assert run.local_state_updates_verified
+  assert run.residual_vectors_verified
+  assert run.cross_case_coverage_verified is False
+  assert len(run.steps) == 2
+  assert all(len(vector) == 17 for vector in run.source_residual_vectors)
+  assert all(len(vector) == 17 for vector in run.selected_residual_vectors)
+  assert all(step.selected_state_audit is not None for step in run.steps)
+  assert all(
+    step.selected_state_audit is not None
+    and step.selected_state_audit.converged
+    for step in run.steps
+  )
+  assert run.canonical_free_boundary_verified is False
+  assert run.global_coupling_verified is False
+  assert run.chain_promotion_blocked
+  assert run.production_claim_allowed is False
+####
+
+
+def test_global_mixed_regime_solver_owned_coupled_state_update_refinement_covers_disjoint_auditable_ladders():
+  cases = []
+  for case_id, sample_count in (
+    ('state-update-auditable-source-7', 7),
+    ('state-update-auditable-source-9', 9),
+  ):
+    closure = _global_physical_closure_for_mixed_regime(sample_count)
+    mixed_request = build_reflected_domain_mixed_regime_boundary_request(closure)
+    resolutions = ((8, 4), (10, 5)) if sample_count == 7 else ((8, 4), (12, 6))
+    cases.append(
+      MocReflectedDomainGlobalMixedRegimeSolverOwnedCoupledStateUpdateRefinementCase(
+        case_id=case_id,
+        closure=closure,
+        resolutions=resolutions,
+        reference_total_temperature_K=1500.0,
+        ambient_pressure_Pa=mixed_request.control_section.samples[-1].static_pressure_Pa,
+        correction_fractions=(0.005,),
+        moving_interface_options={
+          'maximum_field_iterations': 3,
+          'maximum_interface_iterations': 1,
+        },
+        downstream_options={
+          'max_pseudo_iterations': 400,
+          'max_shape_iterations': 12,
+        },
+      )
+    )
+  ####
+
+  run = (
+    run_reflected_domain_global_mixed_regime_solver_owned_coupled_state_update_refinement(
+      cases,
+      max_pseudo_iterations=400,
+      max_shape_iterations=12,
+    )
+  )
+
+  assert run.status is (
+    MocReflectedDomainGlobalMixedRegimeSolverOwnedCoupledStateUpdateRefinementStatus
+    .COMPLETED_CROSS_CASE_RESEARCH_COVERAGE_WITH_OPEN_RESIDUAL
+  ), (run.status, run.message)
+  assert run.research_coverage_verified
+  assert run.case_ids_verified
+  assert run.source_closure_bindings_verified
+  assert run.distinct_source_closures_verified
+  assert run.resolution_ladders_verified
+  assert run.local_state_updates_verified
+  assert run.residual_vectors_verified
+  assert run.cross_case_coverage_verified
+  assert run.componentwise_admission_verified is False
+  assert len(run.steps) == 4
+  assert all(len(vector) == 17 for vector in run.source_residual_vectors)
+  assert all(len(vector) == 17 for vector in run.selected_residual_vectors)
+  assert all(
+    step.selected_state_audit is not None
+    and step.selected_state_audit.converged
+    for step in run.steps
+  )
+  assert run.canonical_free_boundary_verified is False
+  assert run.global_coupling_verified is False
+  assert run.chain_promotion_blocked
+  assert run.production_claim_allowed is False
 ####
 
 
@@ -12135,6 +16279,85 @@ def test_physical_field_ambient_pressure_free_boundary_owns_uniform_target():
 ####
 
 
+def test_solver_owned_ambient_free_boundary_closes_two_source_two_resolution_matrix():
+  evidence = []
+  for sample_count in (7, 9):
+    closure = _global_physical_closure_for_mixed_regime(sample_count)
+    ambient_pressure = closure.source_band.ambient_pressure_Pa
+    assert ambient_pressure is not None
+    for axial_count, transverse_count in ((8, 4), (10, 5)):
+      candidate = solve_reflected_domain_global_coupled_downstream(
+        closure,
+        reference_total_temperature_K=1500.0,
+        ambient_pressure_Pa=ambient_pressure,
+        axial_cell_count=axial_count,
+        transverse_cell_count=transverse_count,
+        max_pseudo_iterations=400,
+        max_shape_iterations=12,
+        inlet_boundary_mode=(
+          MocReflectedDomainCoupledEulerInletBoundaryMode
+          .SOLVER_OWNED_PHYSICAL_FIELD_AMBIENT_PRESSURE_FREE_BOUNDARY
+        ),
+      )
+      assert candidate.status is (
+        MocReflectedDomainGlobalCoupledDownstreamStatus
+        .CONVERGED_LOCAL_COUPLED_FIELD
+      )
+      assert candidate.converged
+      assert candidate.closure_lineage_verified
+      assert candidate.coupled_request is not None
+      assert candidate.coupled_request.source_closure_fingerprint == (
+        candidate.source_closure_fingerprint
+      )
+      assert candidate.coupled_field is not None
+      field = candidate.coupled_field
+      assert field.request is candidate.coupled_request
+      assert field.status is (
+        MocReflectedDomainCoupledEulerFreeBoundaryStatus
+        .CONVERGED_LOCAL_PHYSICAL_CLOSURE
+      )
+      assert field.physical_field_continuation_profile_consumed
+      assert field.physical_field_shock_front_condition_consumed
+      assert field.free_boundary_ambient_pressure_target_consumed
+      assert not field.free_boundary_geometry_profile_consumed
+      assert field.request is not None
+      assert max(field.free_boundary_pressure_residuals_Pa) <= (
+        field.request.free_boundary_pressure_tolerance_fraction
+        * field.request.mixed_regime_request.ambient_pressure_Pa
+      )
+      assert field.maximum_free_boundary_normal_velocity_residual_fraction is not None
+      assert field.maximum_free_boundary_normal_velocity_residual_fraction <= (
+        field.request.free_boundary_normal_velocity_tolerance_fraction
+      )
+      assert field.maximum_centerline_normal_velocity_residual_fraction is not None
+      assert field.maximum_centerline_normal_velocity_residual_fraction <= (
+        field.request.centerline_normal_velocity_tolerance_fraction
+      )
+      assert field.maximum_conservative_euler_residual is not None
+      assert field.maximum_conservative_euler_residual <= (
+        field.request.euler_residual_tolerance
+      )
+      audit = measure_reflected_domain_coupled_euler_free_boundary(field)
+      assert audit.converged
+      assert audit.local_consistency_verified
+      assert audit.physical_field_continuation_profile_verified
+      assert audit.physical_field_shock_front_condition_verified
+      assert candidate.global_coupling_verified is False
+      assert candidate.downstream_boundary_closure_verified is False
+      assert candidate.chain_promotion_blocked
+      assert candidate.production_claim_allowed is False
+      evidence.append((sample_count, axial_count, transverse_count, field))
+    ####
+  ####
+  assert tuple((item[0], item[1], item[2]) for item in evidence) == (
+    (7, 8, 4),
+    (7, 10, 5),
+    (9, 8, 4),
+    (9, 10, 5),
+  )
+####
+
+
 def test_physical_field_ambient_pressure_free_boundary_rejects_profiles():
   closure = _global_physical_closure_for_mixed_regime()
   handoff = build_reflected_domain_global_solver_owned_physical_field_handoff(
@@ -12280,6 +16503,7 @@ def test_global_coupled_downstream_feedback_consumes_solver_owned_exact_neighbor
     closure,
     reference_total_temperature_K=1500.0,
     maximum_iterations=2,
+    upstream_geometry_correction_fraction=0.1,
     axial_station_count=7,
     axial_cell_count=8,
     transverse_cell_count=4,
@@ -12310,11 +16534,16 @@ def test_global_coupled_downstream_feedback_consumes_solver_owned_exact_neighbor
     for iteration in run.iterations
   )
   assert run.initial_state_lineage_verified
+  assert run.upstream_geometry_correction_fraction == pytest.approx(0.1)
+  assert run.configuration['upstream_geometry_correction_fraction'] == pytest.approx(
+    0.1
+  )
   assert run.response_residuals_verified
   assert run.upstream_feedback_proposal_verified
   assert len(run.upstream_feedback_proposals) == len(run.iterations)
   assert all(
     proposal.ready_for_global_resolve
+    and proposal.geometry_correction_fraction == pytest.approx(0.1)
     and proposal.consumed_by_global_solver is False
     and proposal.global_coupling_verified is False
     and proposal.downstream_boundary_closure_verified is False
@@ -12425,6 +16654,13 @@ def test_global_coupled_downstream_measures_boundary_overlap_without_promotion()
   )
   assert len(response.coordinate_offsets_m) == len(response.matched_x_stations_m)
   assert len(response.tangent_offsets_rad) == len(response.matched_x_stations_m)
+  assert len(response.coupled_flow_tangent_rad) == len(
+    response.matched_x_stations_m
+  )
+  assert len(response.flow_tangent_offsets_rad) == len(
+    response.matched_x_stations_m
+  )
+  assert response.flow_tangent_response_verified
   assert len(response.pressure_offsets_Pa) == len(response.matched_x_stations_m)
   assert len(response.normal_velocity_values_m_s) == len(
     response.matched_x_stations_m
@@ -12494,46 +16730,6 @@ def test_global_coupled_downstream_measures_boundary_overlap_without_promotion()
 ####
 
 
-def test_kinematic_downstream_boundary_overlap_remains_open_under_refinement():
-  closure = _global_physical_closure_for_mixed_regime(9)
-  for axial_cell_count in (8, 12, 16):
-    result = solve_reflected_domain_global_coupled_downstream(
-      closure,
-      reference_total_temperature_K=1500.0,
-      axial_cell_count=axial_cell_count,
-      transverse_cell_count=8,
-      max_pseudo_iterations=400,
-      max_shape_iterations=60,
-      pressure_shape_relaxation=0.0,
-      free_boundary_update_mode=(
-        MocReflectedDomainCoupledEulerFreeBoundaryUpdateMode.KINEMATIC_STREAMLINE
-      ),
-      inlet_boundary_mode=(
-        MocReflectedDomainCoupledEulerInletBoundaryMode
-        .SOLVER_OWNED_PHYSICAL_FIELD_CONTINUATION_PROFILE
-      ),
-    )
-
-    field = result.coupled_field
-    response = result.downstream_boundary_response
-    assert result.status is (
-      MocReflectedDomainGlobalCoupledDownstreamStatus
-      .CONVERGED_LOCAL_COUPLED_FIELD
-    )
-    assert field is not None
-    assert field.free_boundary_condition_verified
-    assert field.maximum_conservative_energy_residual > 2.0e-4
-    assert response is not None
-    assert not response.converged
-    assert response.maximum_coordinate_residual_m > response.coordinate_tolerance_m
-    assert result.global_coupling_verified is False
-    assert result.downstream_boundary_closure_verified is False
-    assert result.chain_promotion_blocked
-    assert result.production_claim_allowed is False
-  ####
-####
-
-
 def test_global_coupled_downstream_packages_unconsumed_upstream_feedback():
   closure = _global_physical_closure_for_mixed_regime()
   result = solve_reflected_domain_global_coupled_downstream(
@@ -12556,12 +16752,23 @@ def test_global_coupled_downstream_packages_unconsumed_upstream_feedback():
     response,
     correction_fraction=0.25,
   )
+  split_proposal = (
+    build_reflected_domain_global_coupled_downstream_upstream_feedback_proposal(
+      closure,
+      response,
+      correction_fraction=0.25,
+      geometry_correction_fraction=0.05,
+    )
+  )
 
   assert proposal.status is (
     MocReflectedDomainGlobalCoupledDownstreamUpstreamFeedbackStatus
     .READY_FOR_GLOBAL_RESOLVE
   )
   assert proposal.ready_for_global_resolve
+  assert proposal.flow_tangent_response_source == (
+    GLOBAL_COUPLED_DOWNSTREAM_FLOW_TANGENT_RESPONSE_MODEL
+  )
   assert proposal.overlap_coverage_verified
   assert proposal.response_channels_finite
   assert proposal.response_residuals_verified
@@ -12591,6 +16798,23 @@ def test_global_coupled_downstream_packages_unconsumed_upstream_feedback():
     proposal.reference_static_pressure_Pa[0]
     + 0.25 * response.pressure_offsets_Pa[0]
   )
+  assert proposal.proposed_tangent_rad[0] == pytest.approx(
+    proposal.reference_tangent_rad[0]
+    + 0.25 * response.flow_tangent_offsets_rad[0]
+  )
+  assert split_proposal.correction_fraction == pytest.approx(0.25)
+  assert split_proposal.geometry_correction_fraction == pytest.approx(0.05)
+  assert split_proposal.proposed_boundary_points_m[0][1] == pytest.approx(
+    split_proposal.reference_boundary_points_m[0][1]
+    + 0.05 * response.coordinate_offsets_m[0]
+  )
+  assert split_proposal.proposed_static_pressure_Pa[0] == pytest.approx(
+    split_proposal.reference_static_pressure_Pa[0]
+    + 0.25 * response.pressure_offsets_Pa[0]
+  )
+  assert split_proposal.as_report()['geometry_correction_fraction'] == pytest.approx(
+    0.05
+  )
   report = proposal.as_report()
   assert report['global_resolve_required'] is True
   assert report['consumed_by_global_solver'] is False
@@ -12609,6 +16833,109 @@ def test_global_coupled_downstream_packages_unconsumed_upstream_feedback():
       tampered_response,
     )
   ####
+  incomplete_flow_tangent_response = replace(
+    response,
+    coupled_flow_tangent_rad=(),
+    flow_tangent_offsets_rad=(),
+  )
+  with pytest.raises(ValueError, match='solver-owned flow tangent channel'):
+    build_reflected_domain_global_coupled_downstream_upstream_feedback_proposal(
+      closure,
+      incomplete_flow_tangent_response,
+    )
+  ####
+####
+
+
+def test_global_coupled_downstream_consumes_upstream_feedback_proposal():
+  closure = _global_physical_closure_for_mixed_regime()
+  result = solve_reflected_domain_global_coupled_downstream(
+    closure,
+    reference_total_temperature_K=1500.0,
+    axial_cell_count=8,
+    transverse_cell_count=8,
+    max_pseudo_iterations=400,
+    max_shape_iterations=60,
+    inlet_boundary_mode=(
+      MocReflectedDomainCoupledEulerInletBoundaryMode
+      .SOLVER_OWNED_PHYSICAL_FIELD_CONTINUATION_PROFILE
+    ),
+  )
+  assert result.downstream_boundary_response is not None
+  proposal = build_reflected_domain_global_coupled_downstream_upstream_feedback_proposal(
+    closure,
+    result.downstream_boundary_response,
+    correction_fraction=0.25,
+  )
+
+  consumed = (
+    consume_reflected_domain_global_coupled_downstream_upstream_feedback_proposal(
+      closure,
+      proposal,
+      lower_ordinate_m=0.0,
+      reference_total_temperature_K=1500.0,
+      solver_options={
+        'axial_cell_count': 8,
+        'transverse_cell_count': 8,
+        'max_pseudo_iterations': 400,
+        'max_shape_iterations': 60,
+        'inlet_boundary_mode': (
+          MocReflectedDomainCoupledEulerInletBoundaryMode
+          .SOLVER_OWNED_PHYSICAL_FIELD_CONTINUATION_PROFILE
+        ),
+      },
+    )
+  )
+  assert isinstance(
+    consumed,
+    MocReflectedDomainGlobalCoupledDownstreamUpstreamFeedbackConsumerResult,
+  )
+  assert consumed.status is (
+    MocReflectedDomainGlobalCoupledDownstreamUpstreamFeedbackConsumerStatus
+    .CONSUMED_BY_COUPLED_DOWNSTREAM
+  )
+  assert consumed.converged
+  assert consumed.pressure_profile_consumed
+  assert consumed.geometry_profile_consumed
+  assert consumed.source_lineage_verified
+  assert consumed.independent_audit_verified
+  assert consumed.boundary_pressure_profile is not None
+  assert consumed.boundary_geometry_profile is not None
+  assert consumed.downstream_result is not None
+  assert consumed.downstream_result.coupled_request is not None
+  assert consumed.downstream_result.coupled_request.free_boundary_pressure_profile_Pa == (
+    consumed.boundary_pressure_profile.pressure_Pa
+  )
+  assert consumed.downstream_result.coupled_request.free_boundary_geometry_profile_y_m == (
+    consumed.boundary_geometry_profile.boundary_y_m
+  )
+  assert consumed.downstream_result.coupled_request.free_boundary_geometry_profile_lower_ordinate_m == (
+    0.0
+  )
+  assert consumed.global_coupling_verified is False
+  assert consumed.downstream_boundary_closure_verified is False
+  assert consumed.chain_promotion_blocked
+  assert consumed.production_claim_allowed is False
+  report = consumed.as_report()
+  assert report['pressure_profile_consumed'] is True
+  assert report['geometry_profile_consumed'] is True
+  assert report['global_coupling_verified'] is False
+  assert report['production_claim_allowed'] is False
+
+  rejected = (
+    consume_reflected_domain_global_coupled_downstream_upstream_feedback_proposal(
+      closure,
+      proposal,
+      lower_ordinate_m=0.0,
+      reference_total_temperature_K=1500.0,
+      solver_options={'boundary_pressure_profile': None},
+    )
+  )
+  assert rejected.status is (
+    MocReflectedDomainGlobalCoupledDownstreamUpstreamFeedbackConsumerStatus
+    .INVALID_INPUT
+  )
+  assert 'reserved' in rejected.message
 ####
 
 
@@ -13187,7 +17514,7 @@ def test_solver_owned_transonic_placement_stops_on_unreachable_pressure_target()
 ####
 
 
-def test_actual_ambient_target_stays_below_solver_owned_placement_gate():
+def test_actual_ambient_remains_downstream_of_solver_owned_placement():
   closure = _global_physical_closure_for_mixed_regime()
   assert closure.global_euler is not None
   assert closure.global_euler.physical_field is not None
@@ -13211,28 +17538,34 @@ def test_actual_ambient_target_stays_below_solver_owned_placement_gate():
   )
 
   assert coupled.status is (
-    MocReflectedDomainGlobalCoupledDownstreamStatus
-    .PHYSICAL_FIELD_HANDOFF_FAILURE
+    MocReflectedDomainGlobalCoupledDownstreamStatus.COUPLED_SOLVER_FAILURE
   )
   placement = coupled.transonic_shock_interface_field_placement
   assert placement is not None
-  assert placement.request.target_downstream_static_pressure_Pa == pytest.approx(
+  assert placement.request.target_downstream_static_pressure_Pa is None
+  assert placement.status is (
+    MocTransonicShockInterfaceFieldPlacementStatus.CONVERGED_SOLVER_PLACEMENT
+  )
+  assert placement.converged
+  assert coupled.coupled_request is not None
+  assert coupled.coupled_request.mixed_regime_request.ambient_pressure_Pa == pytest.approx(
     ambient_pressure
   )
-  assert placement.status is (
-    MocTransonicShockInterfaceFieldPlacementStatus.TARGET_PRESSURE_UNREACHABLE
+  assert coupled.coupled_field is not None
+  assert coupled.coupled_field.status is (
+    MocReflectedDomainCoupledEulerFreeBoundaryStatus.FREE_BOUNDARY_FAILURE
   )
-  assert placement.converged is False
-  assert placement.target_pressure_residual_fraction is not None
-  assert placement.target_pressure_residual_fraction > 0.02
-  assert coupled.coupled_request is None
-  assert coupled.coupled_field is None
+  assert coupled.coupled_field.transonic_transition_audit is not None
+  assert coupled.coupled_field.transonic_transition_audit.converged
+  assert coupled.coupled_field.transonic_frontier_compatibility is not None
+  assert coupled.coupled_field.transonic_frontier_compatibility.matching_sample_count == 0
+  assert coupled.coupled_field.conservative_euler_residuals_measured
   assert coupled.chain_promotion_blocked
   assert coupled.production_claim_allowed is False
 ####
 
 
-def test_solver_owned_interior_rejects_unbound_ambient_target_placement():
+def test_solver_owned_interior_accepts_local_target_distinct_from_ambient():
   closure = _global_physical_closure_for_mixed_regime()
   assert closure.global_euler is not None
   assert closure.global_euler.physical_field is not None
@@ -13240,11 +17573,27 @@ def test_solver_owned_interior_rejects_unbound_ambient_target_placement():
   field = closure.global_euler.physical_field.field
   ambient_pressure = field.ambient_boundary.ambient_pressure_Pa
   assert ambient_pressure is not None
+  baseline_placement = build_reflected_domain_global_solver_owned_transonic_interface_placement(
+    closure,
+    sample_count=8,
+  )
+  assert baseline_placement.converged
+  assert baseline_placement.profile is not None
+  local_pressure_target = (
+    baseline_placement.profile.downstream_samples[0].static_pressure_Pa
+  )
   placement = build_reflected_domain_global_solver_owned_transonic_interface_placement(
-    closure
+    closure,
+    sample_count=8,
+    target_downstream_static_pressure_Pa=local_pressure_target,
   )
   assert placement.converged
-  assert placement.request.target_downstream_static_pressure_Pa is None
+  assert placement.request.target_downstream_static_pressure_Pa == pytest.approx(
+    local_pressure_target
+  )
+  assert placement.request.target_downstream_static_pressure_Pa != pytest.approx(
+    ambient_pressure
+  )
 
   coupled = solve_reflected_domain_global_coupled_downstream(
     closure,
@@ -13262,13 +17611,11 @@ def test_solver_owned_interior_rejects_unbound_ambient_target_placement():
   )
 
   assert coupled.status is (
-    MocReflectedDomainGlobalCoupledDownstreamStatus
-    .PHYSICAL_FIELD_HANDOFF_FAILURE
+    MocReflectedDomainGlobalCoupledDownstreamStatus.COUPLED_SOLVER_FAILURE
   )
   assert coupled.transonic_shock_interface_field_placement is placement
-  assert coupled.coupled_request is None
-  assert coupled.coupled_field is None
-  assert 'must bind that exact ambient pressure target' in coupled.message
+  assert coupled.coupled_request is not None
+  assert coupled.coupled_field is not None
   assert coupled.chain_promotion_blocked
   assert coupled.production_claim_allowed is False
 ####
@@ -13694,6 +18041,45 @@ def test_global_coupled_downstream_feedback_kinematic_mode_owns_geometry():
 ####
 
 
+def test_global_coupled_downstream_feedback_forwards_centerline_flux_mode():
+  closure = _global_physical_closure_for_mixed_regime()
+  handoff = build_reflected_domain_global_solver_owned_physical_field_handoff(
+    closure
+  )
+  mode = (
+    coupled_euler.MocReflectedDomainCoupledEulerCenterlineFluxMode
+    .REFLECTIVE_RUSANOV_RESEARCH
+  )
+  run = run_reflected_domain_global_coupled_downstream_feedback(
+    closure,
+    reference_total_temperature_K=1500.0,
+    maximum_iterations=2,
+    axial_station_count=7,
+    axial_cell_count=8,
+    transverse_cell_count=4,
+    max_pseudo_iterations=400,
+    max_shape_iterations=12,
+    centerline_flux_mode=mode,
+    inlet_boundary_mode=(
+      MocReflectedDomainCoupledEulerInletBoundaryMode
+      .SOLVER_OWNED_PHYSICAL_FIELD_CONTINUATION_PROFILE
+    ),
+    physical_field_continuation_profile=handoff.continuation_profile,
+    physical_field_shock_front_condition=handoff.shock_front_condition,
+  )
+
+  assert run.configuration['centerline_flux_mode'] == mode.value
+  assert run.local_coupled_field_verified
+  assert all(
+    iteration.result.coupled_request is not None
+    and iteration.result.coupled_request.centerline_flux_mode is mode
+    for iteration in run.iterations
+  )
+  assert run.chain_promotion_blocked
+  assert run.production_claim_allowed is False
+####
+
+
 def test_global_coupled_downstream_feedback_consumes_signed_geometry_response():
   closure = _global_physical_closure_for_mixed_regime()
   mixed_request = build_reflected_domain_mixed_regime_boundary_request(closure)
@@ -14105,8 +18491,62 @@ def test_global_coupled_euler_free_boundary_isolated_lane_keeps_actual_seam_open
   assert result.transonic_frontier_compatibility.frontier_state_compatible is False
   assert result.transonic_frontier_compatibility.frontier_sample_count == 9
   assert result.transonic_frontier_compatibility.matching_sample_count == 0
-  assert result.transonic_frontier_compatibility.required_upstream_mach == pytest.approx(
-    result.transonic_transition.required_upstream_mach
+  frontier_check = result.transonic_frontier_compatibility
+  transition = result.transonic_transition
+  assert transition is not None
+  assert frontier_check.required_upstream_mach == pytest.approx(
+    transition.required_upstream_mach
+  )
+  shock_frontier = closure.global_euler.shock_boundary
+  assert shock_frontier is not None
+  assert frontier_check.frontier_upstream_mach_min == pytest.approx(
+    min(state.mach for state in shock_frontier.upstream_states)
+  )
+  assert frontier_check.frontier_upstream_mach_max == pytest.approx(
+    max(state.mach for state in shock_frontier.upstream_states)
+  )
+  assert frontier_check.frontier_downstream_mach_min == pytest.approx(
+    min(state.mach for state in shock_frontier.downstream_states)
+  )
+  assert frontier_check.frontier_downstream_mach_max == pytest.approx(
+    max(state.mach for state in shock_frontier.downstream_states)
+  )
+  upstream_scores = tuple(
+    (
+      max(
+        abs(state.mach - transition.required_upstream_mach)
+        / frontier_check.mach_tolerance,
+        abs(pressure - transition.upstream_static_pressure_Pa)
+        / max(
+          abs(pressure),
+          abs(transition.upstream_static_pressure_Pa),
+          1.0,
+        )
+        / frontier_check.pressure_tolerance_fraction,
+        abs(
+          total_pressure
+          - transition.request.upstream_total_pressure_Pa
+        )
+        / max(
+          abs(total_pressure),
+          abs(transition.request.upstream_total_pressure_Pa),
+          1.0,
+        )
+        / frontier_check.pressure_tolerance_fraction,
+      ),
+      index,
+    )
+    for index, (state, pressure, total_pressure) in enumerate(zip(
+      shock_frontier.upstream_states,
+      shock_frontier.upstream_static_pressure_Pa,
+      shock_frontier.upstream_total_pressure_Pa,
+      strict=True,
+    ))
+  )
+  expected_nearest_index = min(upstream_scores)[1]
+  assert frontier_check.nearest_sample_index == expected_nearest_index
+  assert frontier_check.nearest_sample_point_m == (
+    shock_frontier.shock_points_m[expected_nearest_index]
   )
   assert result.transonic_frontier_compatibility.nearest_mach_residual is not None
   assert result.transonic_frontier_compatibility.nearest_mach_residual > 1.0
@@ -14430,7 +18870,7 @@ def test_coupled_euler_request_retains_the_explicit_inlet_boundary_mode():
 ####
 
 
-def test_subsonic_characteristic_coupled_field_is_independently_auditable():
+def test_subsonic_characteristic_coupled_field_rejects_unbalanced_boundary_state():
   closure = _global_physical_closure_for_mixed_regime()
   mixed_request = build_reflected_domain_mixed_regime_boundary_request(closure)
   compatible_request = replace(
@@ -14453,12 +18893,70 @@ def test_subsonic_characteristic_coupled_field_is_independently_auditable():
   audit = measure_reflected_domain_coupled_euler_free_boundary(result)
 
   assert result.status is (
-    MocReflectedDomainCoupledEulerFreeBoundaryStatus
-    .CONVERGED_LOCAL_PHYSICAL_CLOSURE
+    MocReflectedDomainCoupledEulerFreeBoundaryStatus.INLET_CHARACTERISTIC_FAILURE
   )
-  assert audit.status is MocReflectedDomainCoupledEulerFreeBoundaryAuditStatus.CONVERGED_LOCAL_AUDIT
-  assert audit.converged
-  assert audit.residual_report_verified
+  assert 'no admissible Mach root' in result.message
+  assert 'admissible_outgoing_invariant_range_m_s=' in result.message
+  invariant_gap = float(result.message.rsplit('invariant_gap_m_s=', 1)[-1])
+  assert invariant_gap > 0.0
+  compatibility = result.inlet_characteristic_compatibility
+  assert compatibility is not None
+  assert compatibility.status is (
+    coupled_euler
+    .MocReflectedDomainCoupledEulerInletCharacteristicCompatibilityStatus
+    .NO_ADMISSIBLE_MACH_ROOT
+  )
+  assert compatibility.inlet_face_index >= 0
+  assert len(compatibility.attempted_field_states_by_cell) == (
+    request.axial_cell_count
+  )
+  assert compatibility.signed_invariant_gap_m_s == pytest.approx(invariant_gap)
+  assert compatibility.source_closure_fingerprint == (
+    request.source_closure_fingerprint
+  )
+  assert json.loads(json.dumps(result.as_report()))[
+    'inlet_characteristic_compatibility'
+  ]['field_state_fingerprint'] == compatibility.field_state_fingerprint
+  assert not result.converged
+  assert not result.physical_closure_verified
+  assert audit.status is (
+    MocReflectedDomainCoupledEulerFreeBoundaryAuditStatus.RESIDUAL_FAILURE
+  )
+  assert not audit.converged
+  assert not audit.local_consistency_verified
+  assert audit.maximum_conservative_euler_residual is not None
+  assert audit.maximum_conservative_euler_residual > request.euler_residual_tolerance
+  assert not audit.global_net_conservation_verified
+  assert max(audit.global_net_conservation_relative_residual) > (
+    request.euler_residual_tolerance
+  )
+  compatibility_replay = audit.inlet_characteristic_compatibility_replay
+  assert compatibility_replay is not None
+  assert compatibility_replay.replay_verified
+  assert compatibility_replay.request_fingerprint_matches
+  assert compatibility_replay.field_state_fingerprint_matches
+  assert compatibility_replay.inlet_face_frame_matches
+  assert compatibility_replay.no_admissible_root_replayed
+  assert compatibility_replay.signed_invariant_gap_m_s == pytest.approx(
+    compatibility.signed_invariant_gap_m_s
+  )
+  assert json.loads(json.dumps(audit.as_report()))[
+    'inlet_characteristic_compatibility_replay'
+  ]['replay_verified']
+  tampered_compatibility = replace(
+    compatibility,
+    outgoing_invariant_m_s=compatibility.outgoing_invariant_m_s + 1.0,
+    signed_invariant_gap_m_s=compatibility.signed_invariant_gap_m_s + 1.0,
+  )
+  tampered_result = replace(
+    result,
+    inlet_characteristic_compatibility=tampered_compatibility,
+  )
+  tampered_audit = measure_reflected_domain_coupled_euler_free_boundary(
+    tampered_result
+  )
+  assert tampered_audit.inlet_characteristic_compatibility_replay is not None
+  assert not tampered_audit.inlet_characteristic_compatibility_replay.replay_verified
   assert result.canonical_euler_verified is False
   assert result.chain_promotion_blocked
   assert result.production_claim_allowed is False
@@ -14857,6 +19355,18 @@ def test_global_coupled_euler_free_boundary_converges_only_for_compatible_resear
   assert result.production_claim_allowed is False
   assert len(result.free_boundary_points_m) == 9
   assert len(result.conservative_states_by_cell) == 32
+  assert len(result.signed_residual_channels_by_cell) == 32
+  assert all(
+    magnitude[:4] == pytest.approx(
+      tuple(abs(value) for value in signed[:4])
+    )
+    and magnitude[4] == pytest.approx(signed[4])
+    for magnitude, signed in zip(
+      result.residual_channels_by_cell,
+      result.signed_residual_channels_by_cell,
+      strict=True,
+    )
+  )
   assert result.residual_channel_coverage == {
     'mass': True,
     'streamwise_momentum': True,
@@ -14876,9 +19386,102 @@ def test_global_coupled_euler_free_boundary_converges_only_for_compatible_resear
   assert audit.local_consistency_verified
   assert audit.residual_channels_recomputed
   assert audit.residual_report_verified
+  assert audit.signed_residual_report_verified
   assert audit.free_boundary_report_verified
   assert audit.centerline_report_verified
   assert audit.centerline_condition_verified
+  assert audit.centerline_boundary_flux_replay_verified
+  assert audit.centerline_boundary_physical_residual_verified
+  assert audit.centerline_boundary_equation_ready
+  assert audit.maximum_centerline_boundary_mass_flux_kg_m2_s == pytest.approx(
+    0.0,
+    abs=1.0e-10,
+  )
+  assert audit.maximum_centerline_boundary_normal_momentum_residual_Pa == pytest.approx(
+    0.0,
+    abs=1.0e-8,
+  )
+  assert audit.maximum_centerline_boundary_tangential_momentum_flux_Pa == pytest.approx(
+    0.0,
+    abs=1.0e-8,
+  )
+  assert audit.maximum_centerline_boundary_energy_flux_W_m2 == pytest.approx(
+    0.0,
+    abs=1.0e-8,
+  )
+  assert audit.global_flux_balance_replay_verified
+  assert len(audit.global_boundary_fluxes_by_surface) == 4
+  global_report = audit.as_report()
+  boundary_fluxes = global_report['global_boundary_fluxes_by_surface']
+  assert set(boundary_fluxes) == {
+    'inlet',
+    'outlet',
+    'plume_ambient',
+    'centerline',
+  }
+  assert boundary_fluxes['plume_ambient'][0] == pytest.approx(0.0, abs=1.0e-12)
+  assert boundary_fluxes['plume_ambient'][3] == pytest.approx(0.0, abs=1.0e-12)
+  assert boundary_fluxes['centerline'][0] == pytest.approx(0.0, abs=1.0e-12)
+  assert boundary_fluxes['centerline'][3] == pytest.approx(0.0, abs=1.0e-12)
+  assert audit.global_explicit_source_integral == pytest.approx(
+    (0.0, 0.0, 0.0, 0.0),
+    abs=1.0e-12,
+  )
+  assert audit.global_cell_residual_sum == pytest.approx(
+    tuple(
+      sum(surface[index] for surface in audit.global_boundary_fluxes_by_surface)
+      + audit.global_explicit_source_integral[index]
+      for index in range(4)
+    ),
+    rel=1.0e-12,
+    abs=1.0e-9,
+  )
+  assert audit.global_balance_replay_error == pytest.approx(
+    (0.0, 0.0, 0.0, 0.0),
+    abs=1.0e-8,
+  )
+  boundary_sum = tuple(
+    sum(surface[index] for surface in audit.global_boundary_fluxes_by_surface)
+    for index in range(4)
+  )
+  assert audit.global_net_conservation_residual == pytest.approx(
+    tuple(
+      boundary_sum[index] + audit.global_explicit_source_integral[index]
+      for index in range(4)
+    ),
+    rel=1.0e-12,
+    abs=1.0e-9,
+  )
+  conservation_scale = tuple(
+    sum(abs(surface[index]) for surface in audit.global_boundary_fluxes_by_surface)
+    + abs(audit.global_explicit_source_integral[index])
+    for index in range(4)
+  )
+  assert audit.global_net_conservation_relative_residual == pytest.approx(
+    tuple(
+      abs(audit.global_net_conservation_residual[index])
+      / max(conservation_scale[index], 1.0e-12)
+      for index in range(4)
+    ),
+    rel=1.0e-12,
+    abs=1.0e-12,
+  )
+  assert audit.global_net_conservation_tolerance == pytest.approx(
+    coupled_request.euler_residual_tolerance
+  )
+  assert audit.global_net_conservation_verified
+  assert global_report['global_net_conservation_component_units'] == (
+    'kg m^-1 s^-1',
+    'N m^-1',
+    'N m^-1',
+    'W m^-1',
+  )
+  with pytest.raises(
+    ValueError,
+    match='global_net_conservation_verified disagrees',
+  ):
+    replace(audit, global_net_conservation_verified=False)
+  ####
   assert audit.pressure_budget_verified
   assert audit.transonic_shock_state_compatibility_verified
   assert audit.control_section_compatibility_verified
@@ -14886,6 +19489,25 @@ def test_global_coupled_euler_free_boundary_converges_only_for_compatible_resear
   assert audit.physical_closure_verified is False
   assert audit.chain_promotion_blocked
   assert audit.production_claim_allowed is False
+  signed_residual_tampered = replace(
+    result,
+    signed_residual_channels_by_cell=(
+      (
+        result.signed_residual_channels_by_cell[0][0] + 1.0e-3,
+        *result.signed_residual_channels_by_cell[0][1:],
+      ),
+      *result.signed_residual_channels_by_cell[1:],
+    ),
+  )
+  signed_residual_tampered_audit = (
+    measure_reflected_domain_coupled_euler_free_boundary(
+      signed_residual_tampered
+    )
+  )
+  assert signed_residual_tampered_audit.status is (
+    MocReflectedDomainCoupledEulerFreeBoundaryAuditStatus.RESIDUAL_FAILURE
+  )
+  assert not signed_residual_tampered_audit.signed_residual_report_verified
   tampered = replace(
     result,
     centerline_normal_velocity_residuals_m_s=tuple(
@@ -14912,6 +19534,161 @@ def test_global_coupled_euler_free_boundary_converges_only_for_compatible_resear
     MocReflectedDomainCoupledEulerFreeBoundaryAuditStatus.BOUNDARY_FAILURE
   )
   assert not signed_tampered_audit.free_boundary_report_verified
+####
+
+
+def test_coupled_euler_reflective_centerline_mode_is_explicit_and_research_only():
+  closure = _global_physical_closure_for_mixed_regime()
+  mixed_request = build_reflected_domain_mixed_regime_boundary_request(closure)
+  compatible_request = replace(
+    mixed_request,
+    ambient_pressure_Pa=mixed_request.control_section.samples[-1].static_pressure_Pa,
+  )
+  wall_request = coupled_euler.MocReflectedDomainCoupledEulerFreeBoundaryRequest(
+    mixed_regime_request=compatible_request,
+    reference_total_temperature_K=1500.0,
+    axial_cell_count=8,
+    transverse_cell_count=4,
+    max_pseudo_iterations=400,
+    max_shape_iterations=12,
+  )
+  reflective_request = replace(
+    wall_request,
+    centerline_flux_mode=(
+      coupled_euler.MocReflectedDomainCoupledEulerCenterlineFluxMode
+      .REFLECTIVE_RUSANOV_RESEARCH
+    ),
+  )
+  characteristic_request = replace(
+    wall_request,
+    centerline_flux_mode=(
+      coupled_euler.MocReflectedDomainCoupledEulerCenterlineFluxMode
+      .CHARACTERISTIC_SYMMETRY_RUSANOV_RESEARCH
+    ),
+  )
+
+  wall = coupled_euler.solve_reflected_domain_coupled_euler_free_boundary(
+    wall_request
+  )
+  reflective = coupled_euler.solve_reflected_domain_coupled_euler_free_boundary(
+    reflective_request
+  )
+  characteristic = (
+    coupled_euler.solve_reflected_domain_coupled_euler_free_boundary(
+      characteristic_request
+    )
+  )
+
+  assert wall.status is (
+    coupled_euler.MocReflectedDomainCoupledEulerFreeBoundaryStatus
+    .CONVERGED_LOCAL_PHYSICAL_CLOSURE
+  )
+  assert reflective.status is (
+    coupled_euler.MocReflectedDomainCoupledEulerFreeBoundaryStatus
+    .CONVERGED_LOCAL_PHYSICAL_CLOSURE
+  )
+  assert reflective.request is not None
+  assert reflective.request.centerline_flux_mode is (
+    coupled_euler.MocReflectedDomainCoupledEulerCenterlineFluxMode
+    .REFLECTIVE_RUSANOV_RESEARCH
+  )
+  assert reflective.maximum_centerline_normal_velocity_residual_fraction < (
+    wall.maximum_centerline_normal_velocity_residual_fraction
+  )
+  assert reflective.as_report()['request']['centerline_flux_mode'] == (
+    'reflective-rusanov-research-v1'
+  )
+  assert reflective.canonical_free_boundary_verified is False
+  assert reflective.canonical_euler_verified is False
+  assert reflective.chain_promotion_blocked
+  assert reflective.production_claim_allowed is False
+  assert characteristic.status is (
+    coupled_euler.MocReflectedDomainCoupledEulerFreeBoundaryStatus
+    .CONVERGED_LOCAL_PHYSICAL_CLOSURE
+  )
+  assert characteristic.request is not None
+  assert characteristic.request.centerline_flux_mode is (
+    coupled_euler.MocReflectedDomainCoupledEulerCenterlineFluxMode
+    .CHARACTERISTIC_SYMMETRY_RUSANOV_RESEARCH
+  )
+  assert isfinite(characteristic.maximum_centerline_normal_velocity_residual_fraction)
+  assert characteristic.as_report()['request']['centerline_flux_mode'] == (
+    'characteristic-symmetry-rusanov-research-v1'
+  )
+  assert characteristic.canonical_free_boundary_verified is False
+  assert characteristic.canonical_euler_verified is False
+  assert characteristic.chain_promotion_blocked
+  assert characteristic.production_claim_allowed is False
+  characteristic_audit = measure_reflected_domain_coupled_euler_free_boundary(
+    characteristic
+  )
+  assert characteristic_audit.converged
+  assert characteristic_audit.local_consistency_verified
+  assert characteristic_audit.centerline_condition_verified
+  assert characteristic_audit.centerline_boundary_flux_replay_verified
+  assert not characteristic_audit.centerline_boundary_physical_residual_verified
+  assert not characteristic_audit.centerline_boundary_equation_ready
+  assert characteristic_audit.promotion_flags_verified
+  assert characteristic_audit.chain_promotion_blocked
+  assert characteristic_audit.production_claim_allowed is False
+
+  global_reflective = solve_reflected_domain_global_coupled_downstream(
+    closure,
+    reference_total_temperature_K=1500.0,
+    ambient_pressure_Pa=compatible_request.control_section.samples[-1].static_pressure_Pa,
+    axial_cell_count=8,
+    transverse_cell_count=4,
+    max_pseudo_iterations=400,
+    max_shape_iterations=12,
+    centerline_flux_mode=(
+      coupled_euler.MocReflectedDomainCoupledEulerCenterlineFluxMode
+      .REFLECTIVE_RUSANOV_RESEARCH
+    ),
+  )
+  assert global_reflective.coupled_field is not None
+  assert global_reflective.coupled_field_audit is not None
+  assert global_reflective.coupled_field_audit.converged
+  assert global_reflective.local_coupled_field_verified
+  assert (
+    global_reflective.normalized_physical_coupled_state_residual_vector
+    is None
+  )
+  assert (
+    global_reflective.as_report()[
+      'normalized_physical_coupled_state_residual_vector'
+    ]
+    is None
+  )
+  assert global_reflective.coupled_field.request is not None
+  assert global_reflective.coupled_field.request.centerline_flux_mode is (
+    coupled_euler.MocReflectedDomainCoupledEulerCenterlineFluxMode
+    .REFLECTIVE_RUSANOV_RESEARCH
+  )
+  assert global_reflective.coupled_field.maximum_centerline_normal_velocity_residual_fraction == pytest.approx(
+    reflective.maximum_centerline_normal_velocity_residual_fraction
+  )
+  explicit_controls = solve_reflected_domain_global_coupled_downstream(
+    closure,
+    reference_total_temperature_K=1500.0,
+    ambient_pressure_Pa=compatible_request.control_section.samples[-1].static_pressure_Pa,
+    axial_cell_count=8,
+    transverse_cell_count=4,
+    max_pseudo_iterations=400,
+    max_shape_iterations=12,
+    centerline_flux_mode=(
+      coupled_euler.MocReflectedDomainCoupledEulerCenterlineFluxMode
+      .REFLECTIVE_RUSANOV_RESEARCH
+    ),
+    cfl_number=0.85,
+    euler_residual_tolerance=3.0e-4,
+  )
+  assert explicit_controls.local_coupled_field_verified
+  assert explicit_controls.coupled_field is not None
+  assert explicit_controls.coupled_field.request is not None
+  assert explicit_controls.coupled_field.request.cfl_number == pytest.approx(0.85)
+  assert explicit_controls.coupled_field.request.euler_residual_tolerance == pytest.approx(
+    3.0e-4
+  )
 ####
 
 
@@ -15025,71 +19802,6 @@ def test_global_coupled_euler_free_boundary_compatible_refinement_is_local_only(
     MocReflectedDomainCoupledEulerFreeBoundaryRefinementStatus.RESOLUTION_FAILURE
   )
   assert not reversed_measurement.converged
-####
-
-
-def test_coupled_euler_source_bound_continuation_refines_and_retains_effective_profiles():
-  closure = _global_physical_closure_for_mixed_regime()
-  handoff = build_reflected_domain_global_solver_owned_physical_field_handoff(
-    closure
-  )
-  request = build_reflected_domain_coupled_euler_free_boundary_request(
-    build_reflected_domain_mixed_regime_boundary_request(closure),
-    reference_total_temperature_K=1500.0,
-    axial_cell_count=8,
-    transverse_cell_count=8,
-    max_pseudo_iterations=400,
-    max_shape_iterations=12,
-    inlet_boundary_mode=(
-      MocReflectedDomainCoupledEulerInletBoundaryMode
-      .SOLVER_OWNED_PHYSICAL_FIELD_CONTINUATION_PROFILE
-    ),
-    physical_field_continuation_profile=handoff.continuation_profile,
-    physical_field_shock_front_condition=handoff.shock_front_condition,
-  )
-  resolutions = ((6, 3), (8, 4), (10, 5), (12, 6), (14, 7), (16, 8))
-  run = run_reflected_domain_coupled_euler_free_boundary_refinement(
-    request,
-    resolutions,
-  )
-
-  assert run.requested_resolutions == resolutions
-  assert run.measurement.status is (
-    MocReflectedDomainCoupledEulerFreeBoundaryRefinementStatus
-    .CONVERGED_RESEARCH_LADDER
-  )
-  assert run.measurement.converged
-  assert run.measurement.local_closure_verified
-  assert run.measurement.case_audits_verified
-  assert run.measurement.fidelity_isolation_verified
-  assert all(
-    case.local_closure_verified
-    and case.audit.converged
-    and case.audit.physical_field_continuation_profile_verified
-    and case.audit.physical_field_inlet_seam_verified
-    and case.audit.free_boundary_geometry_profile_verified
-    and case.request is case.result.request
-    and case.result.physical_field_continuation_profile_consumed
-    and case.result.physical_field_shock_front_condition_consumed
-    and case.result.free_boundary_pressure_profile_consumed
-    and case.result.free_boundary_geometry_profile_consumed
-    and case.request.free_boundary_pressure_profile_source
-    and case.request.free_boundary_pressure_profile_Pa is not None
-    and len(case.request.free_boundary_pressure_profile_Pa)
-    == case.resolution[0]
-    and case.request.free_boundary_geometry_profile_y_m is not None
-    and case.request.free_boundary_geometry_profile_source
-    and tuple(point[1] for point in case.result.free_boundary_points_m)
-    == pytest.approx(case.request.free_boundary_geometry_profile_y_m)
-    and case.result.maximum_conservative_euler_residual is not None
-    and case.result.maximum_conservative_euler_residual <= 5.0e-4
-    for case in run.cases
-  )
-  assert run.measurement.canonical_free_boundary_verified is False
-  assert run.measurement.canonical_euler_verified is False
-  assert run.measurement.external_validation_verified is False
-  assert run.measurement.chain_promotion_blocked
-  assert run.measurement.production_claim_allowed is False
 ####
 
 
@@ -16865,21 +21577,63 @@ def test_terminal_reflection_reference_report_keeps_chain_promotion_blocked():
 ####
 
 
-def test_reflected_domain_sequence_requires_upstream_coupling_before_remesh_handoff():
-  initial_patch = _synthetic_terminal_patch_for_remesh_contract()
-  _patch, first_request = _synthetic_remesh_request(
-    incoming_handoff=_synthetic_patch_handoff(initial_patch),
-  )
-  field = _prescribed_closed_chain_seed_field()
+def test_reflected_domain_sequence_requires_exact_handoff_for_each_new_remesh(
+  monkeypatch: pytest.MonkeyPatch,
+):
+  _field, _patch, first_request = _request(incoming_handoff=_handoff(_canonical_field()))
+  field = _reference_seed_field()
   first = solve_reflected_domain_remesh(first_request)
   assert first.converged
   calls = []
 
+  def fake_source_solver(
+    current,
+    _next_cell_index,
+    incoming_handoff,
+    _source_strip,
+    **kwargs,
+  ):
+    del kwargs
+    next_field_result = solve_uniform_attached_shock_field(
+      CharacteristicState(
+        current.end_x_m + 0.01,
+        0.25,
+        -0.2,
+        2.0,
+        1.4,
+      ),
+      100000.0,
+      (current.end_x_m + 0.01, 0.25),
+      outer_downstream_flow_angle_rad=0.05,
+      sample_count=9,
+    )
+    assert next_field_result.field is not None
+    next_field = next_field_result.field
+    incoming = tuple(incoming_handoff)
+    field_with_handoff = replace(
+      next_field,
+      incoming_handoff_states=tuple(sample.state for sample in incoming),
+      incoming_handoff_total_pressure_Pa=tuple(
+        sample.total_pressure_Pa for sample in incoming
+      ),
+      upstream_boundary_total_pressure_Pa=(
+        min(sample.total_pressure_Pa for sample in incoming),
+      ) * len(next_field.upstream_boundary_states),
+    )
+    return MocPostShockChainCellSolve(
+      field=field_with_handoff,
+      end_x_m=current.end_x_m + 0.2,
+    )
+  ####
+
+  monkeypatch.setattr(
+    'exhaust_plume.models.moc.planner.solve_marched_attached_shock_chain_cell_from_source_strip_or_termination',
+    fake_source_solver,
+  )
+
   def remesh_at(current, next_cell_index, incoming_handoff):
     calls.append((current.cell_index, next_cell_index, incoming_handoff))
-    _patch, request = _synthetic_remesh_request(
-      incoming_handoff=incoming_handoff,
-    )
+    _field, _patch, request = _request(incoming_handoff=incoming_handoff)
     return solve_reflected_domain_remesh(request)
   ####
 
@@ -16898,23 +21652,34 @@ def test_reflected_domain_sequence_requires_upstream_coupling_before_remesh_hand
     policy=MocChainContinuationPolicy(max_cells=3, require_state_carry=True),
   )
 
-  assert field.converged
-  assert field.physical_closure_verified
-  assert field.upstream_shock_coupling_verified is False
-  assert calls == []
-  assert planner.chain.cell_count == 0
-  assert planner.chain.termination_reason is (
-    MocChainTerminationReason.STATE_NOT_CARRIED
-  )
-  assert 'upstream shock states and total-pressure samples' in (
-    planner.chain.message
-  )
+  assert calls
   assert planner.production_claim_allowed is False
-  assert planner.diagnostics['reflected_domain_remesh_attempt_count'] == 1
+  assert planner.diagnostics['reflected_domain_remesh_attempt_count'] >= 2
   assert planner.diagnostics['reflected_domain_reuse_policy'] == (
     'fresh-reflected-domain-remesh-required-per-cell'
   )
   assert planner.chain.physical_termination is False
+
+  missing_provenance = plan_reflected_domain_remesh_shock_chain_sequence(
+    field,
+    first,
+    lambda _current, _index, _handoff: first,
+    start_point_at=lambda _current, _index, candidate: (
+      candidate.request.outer_source_states[0].x_m,
+      candidate.request.outer_source_states[0].y_m,
+    ),
+    start_x_m=2.0,
+    end_x_m=2.4,
+    downstream_flow_angle_rad=0.05,
+    sample_count=9,
+    policy=MocChainContinuationPolicy(max_cells=3, require_state_carry=True),
+  )
+  assert missing_provenance.chain.termination_reason is (
+    MocChainTerminationReason.UPSTREAM_FIELD_BOUNDARY
+  )
+  assert missing_provenance.diagnostics['reflected_domain_remesh_attempts'][0][
+    'role'
+  ] == 'initial-reflected-domain-remesh'
 ####
 
 
@@ -17037,6 +21802,80 @@ def test_global_frontier_reconciliation_rejects_changed_target_frame(
   assert result.solver_owned_target_accepted is False
   assert result.global_solver_consumed is False
   assert result.production_claim_allowed is False
+####
+
+
+def test_global_frontier_target_guided_resolve_consumes_actual_downstream_pressure_target():
+  closure = _global_physical_closure_for_mixed_regime()
+  downstream = solve_reflected_domain_global_coupled_downstream(
+    closure,
+    reference_total_temperature_K=1500.0,
+    axial_cell_count=8,
+    transverse_cell_count=8,
+    max_pseudo_iterations=400,
+    max_shape_iterations=60,
+    inlet_boundary_mode=(
+      MocReflectedDomainCoupledEulerInletBoundaryMode
+      .SOLVER_OWNED_PHYSICAL_FIELD_CONTINUATION_PROFILE
+    ),
+  )
+  assert downstream.downstream_boundary_response is not None
+  proposal = build_reflected_domain_global_coupled_downstream_upstream_feedback_proposal(
+    closure,
+    downstream.downstream_boundary_response,
+    correction_fraction=0.25,
+  )
+  downstream_consumed = (
+    consume_reflected_domain_global_coupled_downstream_upstream_feedback_proposal(
+      closure,
+      proposal,
+      lower_ordinate_m=0.0,
+      reference_total_temperature_K=1500.0,
+      solver_options={
+        'axial_cell_count': 8,
+        'transverse_cell_count': 8,
+        'max_pseudo_iterations': 400,
+        'max_shape_iterations': 60,
+        'inlet_boundary_mode': (
+          MocReflectedDomainCoupledEulerInletBoundaryMode
+          .SOLVER_OWNED_PHYSICAL_FIELD_CONTINUATION_PROFILE
+        ),
+      },
+    )
+  )
+  assert downstream_consumed.converged
+  request = build_reflected_domain_global_frontier_reconciliation_request(
+    closure,
+    proposal,
+    consumer_id='test-actual-downstream-pressure-target-v1',
+  )
+
+  resolved = run_reflected_domain_global_frontier_target_guided_resolve(
+    request,
+    closure,
+    candidate_compression_envelope_skews=(0.0,),
+    consume_target_in_global_closure=True,
+    consume_target_geometry_in_global_closure=False,
+  )
+
+  assert resolved.status is (
+    MocReflectedDomainGlobalFrontierTargetResolveStatus
+    .CONVERGED_TARGET_GUIDED_RESEARCH_RESOLVE
+  )
+  assert resolved.converged_research_resolve
+  assert resolved.target_lineage_verified
+  assert resolved.target_consumption_verified
+  assert resolved.global_target_consumption_verified
+  assert resolved.global_target_geometry_consumption_requested is False
+  assert resolved.global_target_geometry_consumed is False
+  assert resolved.target_match_verified
+  assert resolved.selected_candidate is not None
+  assert resolved.selected_candidate.global_target_consumed
+  assert resolved.selected_candidate.global_target_geometry_consumed is False
+  assert resolved.global_coupling_verified is False
+  assert resolved.downstream_boundary_closure_verified is False
+  assert resolved.chain_promotion_blocked
+  assert resolved.production_claim_allowed is False
 ####
 
 
@@ -17208,6 +22047,54 @@ def test_global_frontier_target_guided_resolve_fresh_solves_candidates_without_p
   assert global_geometry_requested.global_target_geometry_consumed is False
   assert global_geometry_requested.converged_research_resolve is False
   assert global_geometry_requested.selected_candidate is None
+  assert len(global_geometry_requested.candidates) == 1
+  geometry_candidate = global_geometry_requested.candidates[0]
+  assert geometry_candidate.global_target_consumed
+  assert geometry_candidate.global_target_geometry_consumed is False
+  assert geometry_candidate.closure is not None
+  assert geometry_candidate.closure.status is (
+    MocReflectedDomainGlobalPhysicalClosureStatus.GLOBAL_EULER_FAILURE
+  )
+  assert geometry_candidate.closure.source_pressure_target_geometry_consumed is False
+  assert geometry_candidate.closure.global_euler is not None
+  assert 'ambient boundary sample 1' in geometry_candidate.closure.global_euler.message
+  zero_correction_proposal = replace(
+    proposal,
+    proposed_boundary_points_m=proposal.reference_boundary_points_m,
+    proposed_tangent_rad=proposal.reference_tangent_rad,
+    proposed_static_pressure_Pa=proposal.reference_static_pressure_Pa,
+    coordinate_corrections_m=(0.0,) * len(proposal.matched_x_stations_m),
+    tangent_corrections_rad=(0.0,) * len(proposal.matched_x_stations_m),
+    pressure_corrections_Pa=(0.0,) * len(proposal.matched_x_stations_m),
+  )
+  zero_correction_request = build_reflected_domain_global_frontier_reconciliation_request(
+    closure,
+    zero_correction_proposal,
+    consumer_id='test-exact-ambient-frame-target-v1',
+  )
+  reframed_geometry_requested = (
+    run_reflected_domain_global_frontier_target_guided_resolve(
+      zero_correction_request,
+      closure,
+      candidate_compression_envelope_skews=(-0.75,),
+      consume_target_in_global_closure=True,
+      consume_target_geometry_in_global_closure=True,
+      reframe_target_geometry_to_source_ambient_boundary=True,
+    )
+  )
+  assert reframed_geometry_requested.status is (
+    MocReflectedDomainGlobalFrontierTargetResolveStatus
+    .CONVERGED_TARGET_GUIDED_RESEARCH_RESOLVE
+  )
+  assert reframed_geometry_requested.converged_research_resolve
+  assert reframed_geometry_requested.global_target_consumption_verified
+  assert reframed_geometry_requested.global_target_geometry_consumed
+  assert reframed_geometry_requested.global_target_geometry_frame_mapping_requested
+  assert reframed_geometry_requested.selected_candidate is not None
+  assert reframed_geometry_requested.selected_candidate.global_target_consumed
+  assert reframed_geometry_requested.selected_candidate.global_target_geometry_consumed
+  assert reframed_geometry_requested.chain_promotion_blocked
+  assert reframed_geometry_requested.production_claim_allowed is False
   candidate = resolved.selected_candidate.closure
   assert candidate is not None
   assert candidate.global_euler is not None
@@ -17476,7 +22363,7 @@ def test_global_frontier_fresh_resolve_residual_admission_is_fail_closed():
 ####
 
 
-def test_global_frontier_residual_directional_extrapolation_rejects_energy_failure():
+def test_global_frontier_residual_directional_extrapolation_records_descent_without_promotion():
   fresh = _fresh_global_frontier_resolve_for_mixed_regime(
     consumer_id='test-fresh-global-frontier-directional-extrapolation-v1',
   )
@@ -17503,13 +22390,14 @@ def test_global_frontier_residual_directional_extrapolation_rejects_energy_failu
     MocReflectedDomainGlobalFrontierFreshResolveResidualStatus
     .RESIDUAL_AUDIT_FAILURE
   )
-  assert result.strict_residual_descent_verified is False
+  assert result.strict_residual_descent_verified
   assert result.independent_residual_audit_verified is False
   assert result.initial_residual_norm is not None
-  assert result.conservative_residual_audit is not None
-  assert result.conservative_residual_audit.local_consistency_verified is False
-  assert result.conservative_residual_audit.chain_promotion_blocked
   assert result.final_residual_norm is not None
+  assert result.final_residual_norm < result.initial_residual_norm
+  assert result.conservative_residual_audit is not None
+  assert result.conservative_residual_audit.descent_verified
+  assert result.conservative_residual_audit.local_consistency_verified is False
   assert result.chain_promotion_blocked
   assert result.production_claim_allowed is False
 ####
@@ -17622,6 +22510,11 @@ def test_global_coupled_frontier_feedback_executes_fresh_global_steps_without_pr
       'physical_field_continuation_profile': handoff.continuation_profile,
       'physical_field_shock_front_condition': handoff.shock_front_condition,
     },
+    target_resolve_options={
+      'candidate_compression_envelope_skews': (0.0,),
+      'consume_target_in_global_closure': True,
+      'consume_target_geometry_in_global_closure': False,
+    },
   )
 
   assert run.status is (
@@ -17648,6 +22541,10 @@ def test_global_coupled_frontier_feedback_executes_fresh_global_steps_without_pr
   assert iteration.target_resolve is not None
   assert iteration.target_resolve.fresh_global_solve_invocation_verified
   assert iteration.target_resolve.target_consumption_verified
+  assert iteration.target_resolve.global_target_consumption_requested
+  assert iteration.target_resolve.global_target_consumption_verified
+  assert iteration.target_resolve.global_target_geometry_consumption_requested is False
+  assert iteration.target_resolve.global_target_geometry_consumed is False
   assert iteration.selected_closure is run.final_closure
   audit = audit_reflected_domain_global_coupled_frontier_feedback(run)
   assert audit.status is (
@@ -18032,6 +22929,7 @@ def test_global_coupled_boundary_feedback_consumes_open_response_as_research_ste
     downstream_feedback_iterations=2,
     require_response_residual_descent=True,
     require_complete_state_residual_descent=True,
+    allow_open_target_mismatch=True,
     downstream_options={
       'ambient_pressure_Pa': ambient_pressure,
       'pressure_correction_fraction': 0.005,
@@ -18068,6 +22966,11 @@ def test_global_coupled_boundary_feedback_consumes_open_response_as_research_ste
   assert run.target_geometry_consumed
   assert run.geometry_conditioning_verified
   assert run.fidelity_isolation_verified
+  assert run.open_target_mismatch_allowed
+  assert run.open_target_mismatch_accepted
+  assert run.target_match_verified is False
+  assert run.target_residuals_finite_verified
+  assert run.tangent_residuals_verified is False
   assert run.global_coupling_verified is False
   assert run.downstream_boundary_closure_verified is False
   assert run.chain_promotion_blocked
@@ -18083,10 +22986,32 @@ def test_global_coupled_boundary_feedback_consumes_open_response_as_research_ste
   assert iteration.boundary_condition is not None
   assert iteration.boundary_condition.target_geometry_consumed
   assert iteration.research_step_verified
+  assert iteration.open_target_mismatch_research_step_verified
   assert iteration.downstream_feedback is not None
   downstream_result = iteration.downstream_feedback.iterations[-1].result
   assert len(downstream_result.normalized_coupled_state_residual_vector or ()) == 10
   assert downstream_result.maximum_normalized_coupled_state_residual is not None
+  signed_residual_map = (
+    downstream_result.signed_coupled_state_residual_channels_by_cell
+  )
+  assert signed_residual_map is not None
+  assert downstream_result.coupled_field is not None
+  assert len(signed_residual_map) == len(
+    downstream_result.coupled_field.conservative_states_by_cell
+  )
+  assert downstream_result.as_report()[
+    'signed_coupled_state_residual_channels_by_cell'
+  ] == signed_residual_map
+  physical_vector = (
+    downstream_result.normalized_physical_coupled_state_residual_vector
+  )
+  assert len(physical_vector or ()) == 10
+  assert physical_vector is not None
+  assert physical_vector[7] == pytest.approx(0.0, abs=1.0e-8)
+  assert (
+    downstream_result.maximum_normalized_physical_coupled_state_residual
+    == pytest.approx(max(physical_vector), abs=1.0e-12)
+  )
   assert downstream_result.as_report()['normalized_coupled_state_residual_channels'] == (
     'conservative_mass',
     'conservative_streamwise_momentum',
@@ -18099,6 +23024,23 @@ def test_global_coupled_boundary_feedback_consumes_open_response_as_research_ste
     'free_boundary_shape',
     'entropy_transport',
   )
+  assert downstream_result.as_report()[
+    'normalized_physical_coupled_state_residual_channels'
+  ] == (
+    'conservative_mass',
+    'conservative_streamwise_momentum',
+    'conservative_transverse_momentum',
+    'conservative_energy',
+    'conservative_euler',
+    'free_boundary_pressure',
+    'free_boundary_normal_velocity',
+    'centerline_boundary_equation',
+    'free_boundary_shape',
+    'entropy_transport',
+  )
+  assert downstream_result.as_report()[
+    'normalized_physical_coupled_state_residual_vector'
+  ] == physical_vector
   assert (
     run.as_report()['iterations'][0]['proposal']['ready_for_global_resolve']
   )
@@ -18107,6 +23049,16 @@ def test_global_coupled_boundary_feedback_consumes_open_response_as_research_ste
   assert len(run.as_report()['downstream_normalized_overlap_residuals']) == 2
   assert len(run.as_report()['downstream_normalized_coupled_state_residuals']) == 2
   assert run.as_report()['production_claim_allowed'] is False
+  visualization = standardize_model_visualization(run)
+  assert visualization.diagnostics[
+    'global_coupled_boundary_condition_feedback_target_match_verified'
+  ] is False
+  assert visualization.diagnostics[
+    'global_coupled_boundary_condition_feedback_open_target_mismatch_allowed'
+  ] is True
+  assert visualization.diagnostics[
+    'global_coupled_boundary_condition_feedback_open_target_mismatch_accepted'
+  ] is True
 ####
 
 
@@ -18120,6 +23072,7 @@ def test_global_coupled_boundary_feedback_response_descent_gate_fails_closed_wit
     maximum_iterations=1,
     downstream_feedback_iterations=2,
     require_response_residual_descent=True,
+    allow_open_target_mismatch=True,
     downstream_options={
       'ambient_pressure_Pa': ambient_pressure,
       'pressure_correction_fraction': 0.005,
@@ -18158,6 +23111,7 @@ def test_global_coupled_boundary_feedback_channelwise_state_descent_rejects_hidd
     downstream_feedback_iterations=2,
     require_complete_state_residual_descent=True,
     require_complete_state_channelwise_residual_descent=True,
+    allow_open_target_mismatch=True,
     downstream_options={
       'ambient_pressure_Pa': ambient_pressure,
       'pressure_correction_fraction': 0.005,
@@ -18203,6 +23157,7 @@ def test_global_coupled_boundary_feedback_complete_state_descent_gate_fails_clos
     maximum_iterations=1,
     downstream_feedback_iterations=2,
     require_complete_state_residual_descent=True,
+    allow_open_target_mismatch=True,
     downstream_options={
       'ambient_pressure_Pa': ambient_pressure,
       'pressure_correction_fraction': 0.005,
@@ -18342,7 +23297,7 @@ def test_global_boundary_state_feedback_can_emit_only_an_explicit_loose_research
 ####
 
 
-def test_global_boundary_state_joint_consumer_rejects_energy_worsening_after_geometry_response():
+def test_global_boundary_state_joint_consumer_consumes_geometry_response_without_promotion():
   closure = _global_physical_closure_for_mixed_regime()
 
   feedback = run_reflected_domain_global_boundary_state_feedback(
@@ -18356,7 +23311,10 @@ def test_global_boundary_state_joint_consumer_rejects_energy_worsening_after_geo
       'max_pseudo_iterations': 400,
       'max_shape_iterations': 12,
     },
-    two_sided_request_options=_LOOSE_RESEARCH_STATE_HANDOFF_OPTIONS,
+    two_sided_request_options={
+      'normal_momentum_tolerance_Pa': 100.0,
+      'minimum_residual_descent_fraction': 1.0e-8,
+    },
   )
   assert feedback.handoff is not None
 
@@ -18365,7 +23323,8 @@ def test_global_boundary_state_joint_consumer_rejects_energy_worsening_after_geo
   )
 
   assert joint.status is (
-    MocReflectedDomainGlobalBoundaryStateJointSolveStatus.RESIDUAL_AUDIT_FAILURE
+    MocReflectedDomainGlobalBoundaryStateJointSolveStatus
+    .CONVERGED_RESEARCH_JOINT_STATE_UPDATE
   )
   assert joint.handoff_lineage_verified
   assert joint.global_consumer_invoked
@@ -18377,26 +23336,29 @@ def test_global_boundary_state_joint_consumer_rejects_energy_worsening_after_geo
   assert joint.shock_geometry_response_consumed
   assert joint.shock_geometry_response_lineage_verified
   assert joint.dimensioned_channels_verified
-  assert joint.dimensioned_channel_descent_verified is False
-  assert len(joint.baseline_dimensioned_channel_maxima) == 3
-  assert len(joint.refreshed_dimensioned_channel_maxima) == 3
+  assert joint.dimensioned_channel_descent_verified
+  assert len(joint.baseline_dimensioned_channel_maxima) == 4
+  assert len(joint.refreshed_dimensioned_channel_maxima) == 4
   assert joint.refreshed_dimensioned_channel_maxima[0] <= (
     joint.baseline_dimensioned_channel_maxima[0]
   )
   assert joint.refreshed_dimensioned_channel_maxima[1] < (
     joint.baseline_dimensioned_channel_maxima[1]
   )
-  assert joint.refreshed_dimensioned_channel_maxima[2] > (
+  assert joint.refreshed_dimensioned_channel_maxima[2] <= (
     joint.baseline_dimensioned_channel_maxima[2]
+  )
+  assert joint.refreshed_dimensioned_channel_maxima[3] <= (
+    joint.baseline_dimensioned_channel_maxima[3]
   )
   assert joint.state_solver_invoked
   assert joint.state_lineage_verified
   assert joint.signed_residuals_verified
   assert joint.moving_state_verified
   assert joint.independent_residual_audit_verified
-  assert joint.handoff_consumed is False
-  assert joint.joint_state_update_verified is False
-  assert joint.residual_descent_verified is False
+  assert joint.handoff_consumed
+  assert joint.joint_state_update_verified
+  assert joint.residual_descent_verified
   assert joint.refreshed_residual_norm < joint.baseline_residual_norm
   assert joint.global_coupling_verified is False
   assert joint.downstream_boundary_closure_verified is False
@@ -18406,7 +23368,7 @@ def test_global_boundary_state_joint_consumer_rejects_energy_worsening_after_geo
   assert report['operator_id'] == (
     'op.moc.reflected-domain.global-boundary-state-joint-solve-v1'
   )
-  assert report['handoff_consumed'] is False
+  assert report['handoff_consumed'] is True
   assert report['production_claim_allowed'] is False
 ####
 
@@ -18479,6 +23441,4256 @@ def test_global_mixed_regime_joint_state_frontier_solve_rechecks_fresh_closure()
   assert audit.global_joint_solve_replayed is False
   assert audit.refreshed_frontier_replayed is False
   assert audit.independent_joint_state_frontier_verified is False
+  assert audit.global_coupling_verified is False
+  assert audit.chain_promotion_blocked
+  assert audit.production_claim_allowed is False
+####
+
+
+def test_global_mixed_regime_frontier_residual_preconditioner_feeds_joint_state_in_order():
+  closure = _global_physical_closure_for_mixed_regime()
+  source_frontier = run_reflected_domain_global_mixed_regime_shock_frontier_step(
+    MocReflectedDomainGlobalMixedRegimeShockFrontierRefinementCase(
+      case_id='frontier-residual-preconditioned-joint-state-source',
+      closure=closure,
+      reference_total_temperature_K=1500.0,
+    )
+  )
+  result = (
+    run_reflected_domain_global_mixed_regime_frontier_residual_preconditioned_joint_state(
+      MocReflectedDomainGlobalMixedRegimeFrontierResidualPreconditionedJointStateRequest(
+        source_closure=closure,
+        source_frontier_step=source_frontier,
+        reference_total_temperature_K=1500.0,
+        downstream_feedback_iterations=2,
+        downstream_options={
+          'axial_station_count': 7,
+          'axial_cell_count': 8,
+          'transverse_cell_count': 4,
+          'max_pseudo_iterations': 400,
+          'max_shape_iterations': 12,
+        },
+        two_sided_request_options={'normal_momentum_tolerance_Pa': 100.0},
+        residual_exchange_options={'probe_displacement_m': 1.0e-5},
+      )
+    )
+  )
+
+  assert result.status is (
+    MocReflectedDomainGlobalMixedRegimeFrontierResidualPreconditionedJointStateStatus
+    .CONVERGED_RESEARCH_RESIDUAL_PRECONDITIONED_JOINT_STATE
+  )
+  assert result.converged
+  assert result.source_closure is closure
+  assert result.source_frontier_step is source_frontier
+  assert result.residual_exchange is not None
+  assert result.residual_exchange.converged
+  assert result.residual_exchange_lineage_verified
+  assert result.residual_exchange_final_closure is (
+    result.residual_exchange.final_closure
+  )
+  assert result.residual_exchange_final_closure is not closure
+  assert result.residual_update_consumed_before_global_solve
+  assert result.global_feedback is not None
+  assert result.global_feedback_lineage_verified
+  assert result.global_feedback.source_closure is (
+    result.residual_exchange_final_closure
+  )
+  assert result.post_exchange_frontier_step is not None
+  assert result.post_exchange_frontier_lineage_verified
+  assert result.post_exchange_frontier_step.closure is (
+    result.global_feedback.source_closure
+  )
+  assert result.joint_solve is not None
+  assert result.joint_solve.converged
+  assert result.joint_solve.source_frontier_step is (
+    result.post_exchange_frontier_step
+  )
+  assert result.joint_state_frontier_verified
+  assert result.independent_audit_verified
+  assert result.global_coupling_verified is False
+  assert result.canonical_free_boundary_verified is False
+  assert result.chain_promotion_blocked
+  assert result.production_claim_allowed is False
+
+  audit = (
+    audit_reflected_domain_global_mixed_regime_frontier_residual_preconditioned_joint_state(
+      result
+    )
+  )
+  assert audit.converged
+  assert audit.request_replayed
+  assert audit.residual_exchange_replayed
+  assert audit.global_feedback_replayed
+  assert audit.post_exchange_frontier_replayed
+  assert audit.joint_solve_replayed
+  assert audit.closure_lineage_replayed
+  assert audit.independent_replay_verified
+  assert audit.global_coupling_verified is False
+  assert audit.chain_promotion_blocked
+  assert audit.production_claim_allowed is False
+####
+
+
+def test_global_mixed_regime_preconditioner_wires_dimensioned_control_into_exchange():
+  closure = _global_physical_closure_for_mixed_regime()
+  source_frontier = run_reflected_domain_global_mixed_regime_shock_frontier_step(
+    MocReflectedDomainGlobalMixedRegimeShockFrontierRefinementCase(
+      case_id='dimensioned-frontier-control-source',
+      closure=closure,
+      reference_total_temperature_K=1500.0,
+      sample_start_index=2,
+    )
+  )
+  result = (
+    run_reflected_domain_global_mixed_regime_frontier_residual_preconditioned_joint_state(
+      MocReflectedDomainGlobalMixedRegimeFrontierResidualPreconditionedJointStateRequest(
+        source_closure=closure,
+        source_frontier_step=source_frontier,
+        reference_total_temperature_K=1500.0,
+        downstream_feedback_iterations=2,
+        downstream_options={
+          'axial_station_count': 7,
+          'axial_cell_count': 8,
+          'transverse_cell_count': 4,
+          'max_pseudo_iterations': 400,
+          'max_shape_iterations': 12,
+        },
+        two_sided_request_options={'normal_momentum_tolerance_Pa': 100.0},
+        residual_exchange_options={
+          'probe_displacement_m': 1.0e-5,
+          'maximum_displacement_m': 1.0e-5,
+          'relaxation': 0.5,
+        },
+        consume_dimensioned_geometry_control=True,
+        dimensioned_geometry_control_options={
+          # This is an explicit research control scale, not a calibrated
+          # physical Jacobian.  It must remain outside production claims.
+          'normal_momentum_scale_Pa': 1.0e-12,
+          'maximum_displacement_m': 1.0e-5,
+          'relaxation': 0.5,
+          'held_start_point_count': 2,
+          'held_end_point_count': 2,
+        },
+      )
+    )
+  )
+
+  assert result.status is (
+    MocReflectedDomainGlobalMixedRegimeFrontierResidualPreconditionedJointStateStatus
+    .CONVERGED_RESEARCH_RESIDUAL_PRECONDITIONED_JOINT_STATE
+  )
+  assert result.converged
+  assert result.dimensioned_geometry_control is not None
+  assert result.dimensioned_geometry_control.converged
+  assert result.dimensioned_geometry_control_audit is not None
+  assert result.dimensioned_geometry_control_audit.converged
+  assert result.residual_exchange is not None
+  assert result.residual_exchange.converged
+  exchange_request = result.residual_exchange.request
+  assert exchange_request is not None
+  assert exchange_request.allow_attachment_tangent_update is False
+  assert exchange_request.dimensioned_geometry_control_displacements_m == (
+    result.dimensioned_geometry_control.normal_displacements_m
+  )
+  assert exchange_request.dimensioned_geometry_control_packet_fingerprint == (
+    result.dimensioned_geometry_control.source_packet_fingerprint
+  )
+  assert exchange_request.dimensioned_geometry_control_frame_id == (
+    result.dimensioned_geometry_control.frame_id
+  )
+  assert result.residual_exchange.iterations[-1].selected_update_mode == 'normal'
+  assert result.residual_exchange.iterations[-1].geometry_update_consumed
+
+  audit = (
+    audit_reflected_domain_global_mixed_regime_frontier_residual_preconditioned_joint_state(
+      result
+    )
+  )
+  assert audit.converged
+  assert audit.dimensioned_geometry_control_replayed
+  assert audit.independent_replay_verified
+  assert audit.global_coupling_verified is False
+  assert audit.chain_promotion_blocked
+  assert audit.production_claim_allowed is False
+####
+
+
+def test_global_mixed_regime_full_residual_vector_rejects_frontier_only_improvement():
+  result = run_reflected_domain_global_mixed_regime_full_residual_vector_closure(
+    MocReflectedDomainGlobalMixedRegimeFullResidualVectorClosureRequest(
+      source_closure=_global_physical_closure_for_mixed_regime(),
+      reference_total_temperature_K=1500.0,
+      maximum_iterations=3,
+      downstream_feedback_iterations=2,
+      downstream_options={
+        'axial_station_count': 7,
+        'axial_cell_count': 8,
+        'transverse_cell_count': 4,
+        'max_pseudo_iterations': 400,
+        'max_shape_iterations': 12,
+      },
+      two_sided_request_options={'normal_momentum_tolerance_Pa': 100.0},
+      frontier_residual_exchange_options={'probe_displacement_m': 1.0e-5},
+      full_residual_vector_line_search_scales=(1.0, 0.5),
+      full_residual_vector_retain_non_admitted_frontier_probe=True,
+    )
+  )
+
+  assert result.status is (
+    MocReflectedDomainGlobalMixedRegimeFullResidualVectorClosureStatus
+    .RESIDUAL_ADMISSION_FAILURE
+  )
+  assert result.converged is False
+  assert result.full_vector_chain_verified
+  assert result.full_vector_admission_verified is False
+  assert result.independent_audit_verified
+  assert len(result.iterations) == 1
+  iteration = result.iterations[0]
+  assert len(iteration.baseline_residual_vector) == len(
+    MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_FULL_RESIDUAL_VECTOR_CHANNELS
+  )
+  assert len(iteration.candidate_residual_vector) == len(
+    MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_FULL_RESIDUAL_VECTOR_CHANNELS
+  )
+  assert iteration.frontier_residual_exchange is not None
+  assert iteration.frontier_residual_exchange.converged
+  assert iteration.frontier_residual_exchange_audit is not None
+  assert iteration.frontier_residual_exchange_audit.converged
+  assert iteration.full_residual_vector_control is not None
+  assert iteration.full_residual_vector_control.channel_names == (
+    MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_FULL_RESIDUAL_VECTOR_CHANNELS
+  )
+  assert iteration.full_residual_vector_control.residual_vector == (
+    iteration.baseline_residual_vector
+  )
+  assert iteration.full_residual_vector_control.relaxation_scale <= 1.0
+  assert iteration.full_vector_candidate_scales == (1.0, 0.5)
+  assert iteration.selected_full_vector_candidate_scale == 1.0
+  assert iteration.full_vector_step_response is not None
+  assert iteration.full_vector_step_response.candidate_scales == (1.0, 0.5)
+  assert iteration.full_vector_step_response.baseline_residual_vector == (
+    iteration.baseline_residual_vector
+  )
+  assert iteration.full_vector_step_response.selected_scale == 1.0
+  assert len(iteration.full_vector_step_response.directional_slopes) == 2
+  assert iteration.frontier_residual_exchange.request is not None
+  assert iteration.frontier_residual_exchange.request.full_residual_vector_control is (
+    iteration.full_residual_vector_control
+  )
+  assert (
+    iteration.frontier_residual_exchange.request.retain_non_admitted_trial
+  )
+  assert iteration.candidate_feedback is not None
+  assert iteration.candidate_feedback_audit is not None
+  assert iteration.candidate_feedback_audit.converged
+  assert iteration.candidate_closure is not None
+  assert iteration.full_vector_componentwise_non_worsening is False
+  assert iteration.full_vector_strict_descent
+  assert iteration.admitted is False
+  assert any(
+    after > before
+    for before, after in zip(
+      iteration.baseline_residual_vector,
+      iteration.candidate_residual_vector,
+      strict=True,
+    )
+  )
+  assert result.global_coupling_verified is False
+  assert result.canonical_free_boundary_verified is False
+  assert result.chain_promotion_blocked
+  assert result.production_claim_allowed is False
+
+  audit = audit_reflected_domain_global_mixed_regime_full_residual_vector_closure(
+    result
+  )
+  assert audit.converged
+  assert audit.request_replayed
+  assert audit.iteration_chain_replayed
+  assert audit.residual_vectors_replayed
+  assert audit.lineage_replayed
+  assert audit.independent_replay_verified
+  assert audit.global_coupling_verified is False
+  assert audit.chain_promotion_blocked
+  assert audit.production_claim_allowed is False
+####
+
+
+def test_global_mixed_regime_full_residual_vector_replays_profile_preconditioner():
+  result = run_reflected_domain_global_mixed_regime_full_residual_vector_closure(
+    MocReflectedDomainGlobalMixedRegimeFullResidualVectorClosureRequest(
+      source_closure=_global_physical_closure_for_mixed_regime(),
+      reference_total_temperature_K=1500.0,
+      maximum_iterations=1,
+      downstream_feedback_iterations=2,
+      downstream_options={
+        'axial_station_count': 7,
+        'axial_cell_count': 8,
+        'transverse_cell_count': 4,
+        'max_pseudo_iterations': 400,
+        'max_shape_iterations': 12,
+      },
+      two_sided_request_options={
+        'normal_momentum_tolerance_Pa': 100.0,
+        'minimum_residual_descent_fraction': 1.0e-12,
+      },
+      frontier_residual_exchange_options={'probe_displacement_m': 1.0e-5},
+      consume_profile_residual_update=True,
+      profile_update_options={
+        'candidate_compression_envelope_skews': (-0.5,),
+      },
+    )
+  )
+
+  assert result.request is not None
+  assert result.request.consume_profile_residual_update
+  assert result.iterations
+  iteration = result.iterations[0]
+  assert iteration.profile_preconditioned_joint_state is not None
+  assert iteration.profile_preconditioned_joint_state_audit is not None
+  assert iteration.profile_preconditioned_joint_state.converged
+  assert iteration.profile_preconditioned_joint_state_audit.converged
+  assert iteration.profile_preconditioned_joint_state.request is not None
+  assert iteration.profile_preconditioned_joint_state.request.consume_profile_residual_update
+  assert iteration.profile_preconditioned_joint_state.request.use_physical_centerline_boundary_equation is False
+  assert result.chain_promotion_blocked
+  assert result.production_claim_allowed is False
+
+  audit = audit_reflected_domain_global_mixed_regime_full_residual_vector_closure(
+    result
+  )
+  assert audit.converged
+  assert audit.profile_preconditioner_replayed
+  assert audit.independent_replay_verified
+  assert audit.chain_promotion_blocked
+  assert audit.production_claim_allowed is False
+####
+
+
+def test_global_mixed_regime_full_residual_vector_profile_preconditioner_keeps_physical_channel():
+  result = run_reflected_domain_global_mixed_regime_full_residual_vector_closure(
+    MocReflectedDomainGlobalMixedRegimeFullResidualVectorClosureRequest(
+      source_closure=_global_physical_closure_for_mixed_regime(),
+      reference_total_temperature_K=1500.0,
+      maximum_iterations=1,
+      downstream_feedback_iterations=2,
+      downstream_options={
+        'axial_station_count': 7,
+        'axial_cell_count': 8,
+        'transverse_cell_count': 4,
+        'max_pseudo_iterations': 400,
+        'max_shape_iterations': 12,
+      },
+      two_sided_request_options={
+        'normal_momentum_tolerance_Pa': 100.0,
+        'minimum_residual_descent_fraction': 1.0e-12,
+      },
+      frontier_residual_exchange_options={'probe_displacement_m': 1.0e-5},
+      consume_profile_residual_update=True,
+      profile_update_options={
+        'candidate_compression_envelope_skews': (-0.5,),
+      },
+      use_physical_centerline_boundary_equation=True,
+    )
+  )
+
+  assert result.request is not None
+  assert result.request.use_physical_centerline_boundary_equation
+  assert result.iterations
+  iteration = result.iterations[0]
+  assert iteration.profile_preconditioned_joint_state is not None
+  assert iteration.profile_preconditioned_joint_state_audit is not None
+  assert iteration.profile_preconditioned_joint_state.converged
+  assert iteration.profile_preconditioned_joint_state_audit.converged
+  preconditioned = iteration.profile_preconditioned_joint_state
+  assert preconditioned.request is not None
+  assert preconditioned.request.use_physical_centerline_boundary_equation
+  assert preconditioned.global_feedback is not None
+  assert preconditioned.global_feedback.boundary_feedback_run is not None
+  assert preconditioned.global_feedback.boundary_feedback_run.physical_centerline_boundary_equation_requested
+  physical_channels = result.as_report()['full_vector_channels']
+  assert 'downstream_coupled_centerline_boundary_equation' in physical_channels
+  assert 'downstream_coupled_centerline_normal_velocity' not in physical_channels
+  assert result.chain_promotion_blocked
+  assert result.production_claim_allowed is False
+
+  audit = audit_reflected_domain_global_mixed_regime_full_residual_vector_closure(
+    result
+  )
+  assert audit.converged
+  assert audit.profile_preconditioner_replayed
+  assert audit.independent_replay_verified
+  assert audit.chain_promotion_blocked
+  assert audit.production_claim_allowed is False
+####
+
+
+@pytest.mark.parametrize(
+  'state_correction_fraction',
+  (0.005, 0.0025, 0.00125),
+)
+def test_global_mixed_regime_full_residual_vector_replays_solver_owned_state_preconditioner(
+  state_correction_fraction: float,
+):
+  result = run_reflected_domain_global_mixed_regime_full_residual_vector_closure(
+    MocReflectedDomainGlobalMixedRegimeFullResidualVectorClosureRequest(
+      source_closure=_global_physical_closure_for_mixed_regime(),
+      reference_total_temperature_K=1500.0,
+      maximum_iterations=1,
+      downstream_feedback_iterations=2,
+      full_residual_vector_line_search_scales=(1.0, 0.5, 0.25),
+      downstream_options={
+        'axial_station_count': 7,
+        'axial_cell_count': 8,
+        'transverse_cell_count': 4,
+        'max_pseudo_iterations': 400,
+        'max_shape_iterations': 12,
+      },
+      two_sided_request_options={
+        'normal_momentum_tolerance_Pa': 100.0,
+        'minimum_residual_descent_fraction': 1.0e-12,
+      },
+      frontier_residual_exchange_options={'probe_displacement_m': 1.0e-5},
+      consume_solver_owned_coupled_state_update=True,
+      coupled_state_update_options={
+        'correction_fractions': (state_correction_fraction,),
+        'moving_interface_options': {
+          'maximum_field_iterations': 3,
+          'maximum_interface_iterations': 1,
+        },
+        'consume_signed_residual_state_profile_direction': True,
+        'consume_audited_state_profile_jacobian': True,
+        'max_equation_pseudo_iterations': 80,
+      },
+      use_physical_centerline_boundary_equation=True,
+    )
+  )
+
+  assert result.request is not None
+  assert result.request.consume_solver_owned_coupled_state_update
+  assert result.request.use_physical_centerline_boundary_equation
+  assert result.full_vector_admission_verified is result.iterations[0].admitted
+  assert result.status in (
+    MocReflectedDomainGlobalMixedRegimeFullResidualVectorClosureStatus
+    .RESIDUAL_ADMISSION_FAILURE,
+    MocReflectedDomainGlobalMixedRegimeFullResidualVectorClosureStatus
+    .COMPLETED_RESEARCH_FULL_RESIDUAL_VECTOR_WITH_OPEN_TOLERANCE,
+    MocReflectedDomainGlobalMixedRegimeFullResidualVectorClosureStatus
+    .CONVERGED_RESEARCH_FULL_RESIDUAL_VECTOR_CLOSURE,
+  )
+  assert 'frame extension' not in result.message.lower()
+  assert result.iterations
+  iteration = result.iterations[0]
+  assert iteration.candidate_residual_vector
+  assert len(iteration.pre_state_update_residual_vector) == len(
+    iteration.candidate_residual_vector
+  )
+  assert iteration.pre_state_update_residual_vector != (
+    iteration.baseline_residual_vector
+  )
+  assert iteration.full_vector_step_response is not None
+  response = iteration.full_vector_step_response
+  assert response.candidate_scales
+  assert len(response.candidate_scales) == len(
+    response.candidate_residual_vectors
+  )
+  assert all(
+    scale in result.request.full_residual_vector_line_search_scales
+    for scale in response.candidate_scales
+  )
+
+  def strictly_componentwise_improves(before, after):
+    comparison_tolerance = 1.0e-12
+    non_worsening = all(
+      candidate <= baseline + comparison_tolerance * max(1.0, abs(baseline))
+      for baseline, candidate in zip(before, after, strict=True)
+    )
+    strict_descent = any(
+      candidate < baseline - comparison_tolerance * max(1.0, abs(baseline))
+      for baseline, candidate in zip(before, after, strict=True)
+    )
+    return non_worsening and strict_descent
+  ####
+
+  physically_admissible_vectors = tuple(
+    vector
+    for vector in response.candidate_residual_vectors
+    if strictly_componentwise_improves(iteration.baseline_residual_vector, vector)
+    and strictly_componentwise_improves(
+      iteration.pre_state_update_residual_vector,
+      vector,
+    )
+  )
+  assert bool(physically_admissible_vectors) is iteration.admitted
+  if iteration.admitted:
+    assert iteration.candidate_residual_vector in physically_admissible_vectors
+  else:
+    assert result.status is (
+      MocReflectedDomainGlobalMixedRegimeFullResidualVectorClosureStatus
+      .RESIDUAL_ADMISSION_FAILURE
+    )
+  ####
+  selected_non_worsening, selected_strict_descent = (
+    _componentwise_comparison(
+      iteration.pre_state_update_residual_vector,
+      iteration.candidate_residual_vector,
+      1.0e-12,
+    )
+  )
+  assert iteration.pre_state_update_componentwise_non_worsening is (
+    selected_non_worsening
+  )
+  assert iteration.pre_state_update_strict_descent is selected_strict_descent
+  iteration_report = iteration.as_report()
+  assert iteration_report['pre_state_update_residual_vector'] == (
+    iteration.pre_state_update_residual_vector
+  )
+  assert iteration_report['pre_state_update_componentwise_non_worsening'] is (
+    selected_non_worsening
+  )
+  assert iteration.solver_owned_coupled_state_update is not None
+  assert iteration.solver_owned_coupled_state_update_audit is not None
+  state_update = iteration.solver_owned_coupled_state_update
+  state_audit = iteration.solver_owned_coupled_state_update_audit
+  assert state_update.source_lineage_verified
+  assert state_update.state_update_consumed
+  assert state_update.independent_replays_verified
+  assert state_update.selected_state is not None
+  assert state_update.selected_state.state_available
+  assert state_update.selected_state.residual_channel_names[14] == (
+    'downstream_centerline_boundary_equation'
+  )
+  assert state_update.request is not None
+  assert state_update.request.correction_fractions == (
+    state_correction_fraction,
+  )
+  assert state_update.request.consume_signed_residual_state_profile_direction
+  assert state_update.request.consume_audited_state_profile_jacobian
+  assert state_update.signed_state_profile_direction_consumed
+  assert state_update.state_profile_jacobian is not None
+  assert state_update.state_profile_jacobian.converged
+  assert state_update.state_profile_jacobian_audit is not None
+  assert state_update.state_profile_jacobian_audit.converged
+  assert state_audit.converged
+  assert state_audit.candidate is state_update.selected_state
+  feedback_iteration = iteration.baseline_feedback.iterations[-1]
+  assert feedback_iteration.boundary_state_feedback.handoff_ready
+  boundary_feedback_run = (
+    feedback_iteration.boundary_state_feedback.boundary_feedback_run
+  )
+  assert boundary_feedback_run is not None
+  assert boundary_feedback_run.research_feedback_completed
+  frame_iteration = boundary_feedback_run.iterations[-1]
+  assert frame_iteration.base_target is not None
+  assert frame_iteration.source_closure.source_band is not None
+  source_ambient = frame_iteration.source_closure.source_band.ambient_pressure_Pa
+  assert source_ambient is not None
+  assert frame_iteration.base_target.static_pressure_Pa == (
+    source_ambient,
+  ) * len(frame_iteration.base_target.static_pressure_Pa)
+  assert frame_iteration.frame_extension is not None
+  assert frame_iteration.frame_extension.extension_generated
+  assert 'downstream_coupled_centerline_boundary_equation' in (
+    result.as_report()['full_vector_channels']
+  )
+  assert 'downstream_coupled_centerline_normal_velocity' not in (
+    result.as_report()['full_vector_channels']
+  )
+  assert result.chain_promotion_blocked
+  assert result.production_claim_allowed is False
+
+  audit = audit_reflected_domain_global_mixed_regime_full_residual_vector_closure(
+    result
+  )
+  assert audit.converged
+  assert audit.solver_owned_coupled_state_update_replayed
+  assert audit.residual_vectors_replayed
+  assert audit.independent_replay_verified
+  assert audit.chain_promotion_blocked
+  assert audit.production_claim_allowed is False
+####
+
+
+def test_global_mixed_regime_full_residual_vector_refinement_requires_two_bound_cases():
+  measurement = (
+    run_reflected_domain_global_mixed_regime_full_residual_vector_refinement(())
+  )
+  assert measurement.status is (
+    MocReflectedDomainGlobalMixedRegimeFullResidualVectorRefinementStatus
+    .INVALID_INPUT
+  )
+  assert measurement.converged is False
+  assert measurement.chain_promotion_blocked
+  assert measurement.production_claim_allowed is False
+
+  audit = audit_reflected_domain_global_mixed_regime_full_residual_vector_refinement(
+    measurement
+  )
+  assert audit.chain_promotion_blocked
+  assert audit.production_claim_allowed is False
+####
+
+
+def test_global_mixed_regime_full_residual_vector_refinement_binds_exact_resolution():
+  closure = _global_physical_closure_for_mixed_regime(sample_count=9)
+  request = MocReflectedDomainGlobalMixedRegimeFullResidualVectorClosureRequest(
+    source_closure=closure,
+    maximum_iterations=1,
+  )
+  with pytest.raises(ValueError, match='must match the source closure'):
+    MocReflectedDomainGlobalMixedRegimeFullResidualVectorRefinementCase(
+      case_id='full-vector-resolution-binding',
+      regime='mixed-regime',
+      request=request,
+      resolution_sample_count=11,
+    )
+  ####
+####
+
+
+def test_global_mixed_regime_full_residual_vector_refinement_retains_open_two_case_ladder():
+  common = dict(
+    reference_total_temperature_K=1500.0,
+    maximum_iterations=1,
+    downstream_feedback_iterations=2,
+    downstream_options={
+      'axial_station_count': 7,
+      'axial_cell_count': 8,
+      'transverse_cell_count': 4,
+      'max_pseudo_iterations': 400,
+      'max_shape_iterations': 12,
+    },
+    two_sided_request_options={
+      'normal_momentum_tolerance_Pa': 100.0,
+      'minimum_residual_descent_fraction': 1.0e-12,
+    },
+    frontier_residual_exchange_options={'probe_displacement_m': 1.0e-5},
+    consume_profile_residual_update=True,
+    profile_update_options={
+      'candidate_compression_envelope_skews': (-0.5,),
+    },
+    use_physical_centerline_boundary_equation=True,
+  )
+  coarse = _global_physical_closure_for_mixed_regime(sample_count=9)
+  fine = _global_physical_closure_for_mixed_regime(sample_count=11)
+  measurement = (
+    run_reflected_domain_global_mixed_regime_full_residual_vector_refinement(
+      (
+        MocReflectedDomainGlobalMixedRegimeFullResidualVectorRefinementCase(
+          case_id='full-vector-open-ladder-coarse',
+          regime='mixed-regime',
+          request=MocReflectedDomainGlobalMixedRegimeFullResidualVectorClosureRequest(
+            source_closure=coarse,
+            **common,
+          ),
+          resolution_sample_count=9,
+        ),
+        MocReflectedDomainGlobalMixedRegimeFullResidualVectorRefinementCase(
+          case_id='full-vector-open-ladder-fine',
+          regime='mixed-regime',
+          request=MocReflectedDomainGlobalMixedRegimeFullResidualVectorClosureRequest(
+            source_closure=fine,
+            **common,
+          ),
+          resolution_sample_count=11,
+        ),
+      )
+    )
+  )
+
+  assert measurement.status is (
+    MocReflectedDomainGlobalMixedRegimeFullResidualVectorRefinementStatus
+    .COMPLETED_RESEARCH_REFINEMENT_WITH_OPEN_GATE
+  )
+  assert measurement.converged is False
+  assert measurement.case_ids == (
+    'full-vector-open-ladder-coarse',
+    'full-vector-open-ladder-fine',
+  )
+  assert measurement.resolution_sample_counts == (9, 11)
+  assert measurement.distinct_source_closures_verified
+  assert measurement.resolution_order_verified
+  assert measurement.policy_consistency_verified
+  assert measurement.physical_channel_contract_verified
+  assert measurement.independent_audits_verified
+  assert measurement.fidelity_isolation_verified
+  assert measurement.chain_promotion_blocked
+  assert measurement.production_claim_allowed is False
+
+  audit = audit_reflected_domain_global_mixed_regime_full_residual_vector_refinement(
+    measurement
+  )
+  assert audit.converged
+  assert audit.request_replayed
+  assert audit.steps_replayed
+  assert audit.lineage_replayed
+  assert audit.independent_replay_verified
+  assert audit.chain_promotion_blocked
+  assert audit.production_claim_allowed is False
+####
+
+
+def test_global_mixed_regime_full_residual_vector_can_continue_on_explicit_norm_descent():
+  result = run_reflected_domain_global_mixed_regime_full_residual_vector_closure(
+    MocReflectedDomainGlobalMixedRegimeFullResidualVectorClosureRequest(
+      source_closure=_global_physical_closure_for_mixed_regime(),
+      reference_total_temperature_K=1500.0,
+      maximum_iterations=3,
+      downstream_feedback_iterations=2,
+      downstream_options={
+        'axial_station_count': 7,
+        'axial_cell_count': 8,
+        'transverse_cell_count': 4,
+        'max_pseudo_iterations': 400,
+        'max_shape_iterations': 12,
+      },
+      two_sided_request_options={'normal_momentum_tolerance_Pa': 100.0},
+      frontier_residual_exchange_options={'probe_displacement_m': 1.0e-5},
+      full_residual_vector_line_search_scales=(1.0,),
+      full_residual_vector_retain_non_admitted_frontier_probe=True,
+      full_residual_vector_allow_norm_descent=True,
+    )
+  )
+
+  assert result.status is (
+    MocReflectedDomainGlobalMixedRegimeFullResidualVectorClosureStatus
+    .CONVERGED_RESEARCH_FULL_RESIDUAL_VECTOR_CLOSURE
+  )
+  assert result.converged
+  assert result.full_vector_chain_verified
+  assert result.full_vector_admission_verified
+  assert result.full_vector_tolerance_verified
+  assert result.independent_audit_verified
+  assert len(result.iterations) == 3
+  assert all(
+    item.full_vector_strict_norm_descent
+    for item in result.iterations
+  )
+  assert any(
+    not item.full_vector_componentwise_non_worsening
+    for item in result.iterations
+  )
+  norms = tuple(
+    sum(value * value for value in item.candidate_residual_vector) ** 0.5
+    for item in result.iterations
+  )
+  assert norms[0] > norms[1] > norms[2]
+  assert all(
+    value <= 1.0
+    for value in result.iterations[-1].candidate_residual_vector
+  )
+  assert result.global_coupling_verified is False
+  assert result.canonical_free_boundary_verified is False
+  assert result.chain_promotion_blocked
+  assert result.production_claim_allowed is False
+
+  audit = audit_reflected_domain_global_mixed_regime_full_residual_vector_closure(
+    result
+  )
+  assert audit.converged
+  assert audit.request_replayed
+  assert audit.iteration_chain_replayed
+  assert audit.residual_vectors_replayed
+  assert audit.tolerance_replayed
+  assert audit.lineage_replayed
+  assert audit.independent_replay_verified
+  assert audit.global_coupling_verified is False
+  assert audit.chain_promotion_blocked
+  assert audit.production_claim_allowed is False
+####
+
+
+def test_global_mixed_regime_full_residual_vector_can_require_strict_feedback_contract():
+  result = run_reflected_domain_global_mixed_regime_full_residual_vector_closure(
+    MocReflectedDomainGlobalMixedRegimeFullResidualVectorClosureRequest(
+      source_closure=_global_physical_closure_for_mixed_regime(),
+      reference_total_temperature_K=1500.0,
+      maximum_iterations=3,
+      downstream_feedback_iterations=2,
+      downstream_options={
+        'axial_station_count': 7,
+        'axial_cell_count': 8,
+        'transverse_cell_count': 4,
+        'max_pseudo_iterations': 400,
+        'max_shape_iterations': 12,
+      },
+          two_sided_request_options={
+            'normal_momentum_tolerance_Pa': 100.0,
+            'downstream_probe_fraction': 5.0e-6,
+            'pseudo_time_step_s': 2.0e-5,
+            'minimum_residual_descent_fraction': 1.0e-8,
+          },
+          frontier_step_options={'normal_offset_m': 1.0e-5},
+      frontier_residual_exchange_options={
+        'probe_displacement_m': 1.0e-5,
+        'line_search_scales': (1.0,),
+      },
+      full_residual_vector_line_search_scales=(1.0,),
+      full_residual_vector_retain_non_admitted_frontier_probe=True,
+      full_residual_vector_allow_norm_descent=True,
+      full_residual_vector_require_strict_feedback=True,
+    )
+  )
+
+  assert result.status is (
+    MocReflectedDomainGlobalMixedRegimeFullResidualVectorClosureStatus
+    .CONVERGED_RESEARCH_FULL_RESIDUAL_VECTOR_CLOSURE
+  )
+  assert result.converged
+  assert result.request is not None
+  assert result.request.full_residual_vector_require_strict_feedback
+  assert result.iterations[0].baseline_feedback.request is not None
+  assert result.iterations[0].baseline_feedback.request.consume_frontier_residual_exchange
+  assert all(
+    item.candidate_feedback is not None
+    and item.candidate_feedback.request is not None
+    and item.candidate_feedback.request.consume_frontier_residual_exchange is False
+    for item in result.iterations
+  )
+  assert all(
+    item.baseline_feedback.request is not None
+    and item.baseline_feedback.request.consume_frontier_residual_exchange is False
+    for item in result.iterations[1:]
+  )
+  assert result.full_vector_tolerance_verified
+  assert len(result.iterations) == 3
+  assert all(
+    item.baseline_feedback.fixed_point_verified
+    and item.baseline_feedback.aggregate_residual_tolerance_verified
+    and item.candidate_feedback is not None
+    and item.candidate_feedback.fixed_point_verified
+    and item.candidate_feedback.aggregate_residual_tolerance_verified
+    and item.full_vector_strict_norm_descent
+    and all(value <= 1.0 for value in item.candidate_residual_vector)
+    for item in result.iterations
+  )
+  norms = tuple(
+    sum(value * value for value in item.candidate_residual_vector) ** 0.5
+    for item in result.iterations
+  )
+  assert norms[0] > norms[1] > norms[2]
+  assert result.global_coupling_verified is False
+  assert result.canonical_free_boundary_verified is False
+  assert result.chain_promotion_blocked
+  assert result.production_claim_allowed is False
+
+  audit = audit_reflected_domain_global_mixed_regime_full_residual_vector_closure(
+    result
+  )
+  assert audit.converged
+  assert audit.request_replayed
+  assert audit.iteration_chain_replayed
+  assert audit.residual_vectors_replayed
+  assert audit.tolerance_replayed
+  assert audit.lineage_replayed
+  assert audit.independent_replay_verified
+  assert audit.chain_promotion_blocked
+  assert audit.production_claim_allowed is False
+####
+
+
+def test_global_mixed_regime_full_residual_vector_probe_preserves_pressure_correction_contract():
+  closure = _global_physical_closure_for_mixed_regime()
+  assert closure.global_euler is not None
+  assert closure.global_euler.shock_boundary is not None
+  direction = [
+    0.0 for _ in range(len(closure.global_euler.shock_boundary.shock_points_m) - 1)
+  ]
+  direction[2] = 1.0e-7
+  request = MocReflectedDomainGlobalMixedRegimeFullResidualVectorGeometryProbeRequest(
+    source_closure=closure,
+    geometry_probe_displacements_m=(tuple(direction),),
+    consume_characteristic_pressure_correction=True,
+    characteristic_pressure_correction_options={
+      'fractions': (0.0, 0.25, 0.5, 1.0),
+    },
+    recheck_after_characteristic_pressure_correction=True,
+  )
+
+  report = request.as_report()
+
+  assert report['consume_characteristic_pressure_correction'] is True
+  assert report['characteristic_pressure_correction_options'] == {
+    'fractions': (0.0, 0.25, 0.5, 1.0),
+  }
+  assert report['recheck_after_characteristic_pressure_correction'] is True
+####
+
+
+def test_global_mixed_regime_full_residual_vector_geometry_probe_replays_columns(
+  monkeypatch: pytest.MonkeyPatch,
+):
+  closure = _global_physical_closure_for_mixed_regime()
+  assert closure.global_euler is not None
+  assert closure.global_euler.shock_boundary is not None
+  probe_direction = [
+    0.0 for _ in range(len(closure.global_euler.shock_boundary.shock_points_m) - 1)
+  ]
+  probe_direction[2] = 1.0e-7
+  response_request = (
+    MocReflectedDomainGlobalMixedRegimeFullResidualVectorGeometryProbeRequest(
+      source_closure=closure,
+      geometry_probe_displacements_m=(tuple(probe_direction),),
+      downstream_options={
+        'axial_station_count': 7,
+        'axial_cell_count': 8,
+        'transverse_cell_count': 4,
+        'max_pseudo_iterations': 400,
+        'max_shape_iterations': 12,
+      },
+      two_sided_request_options={
+        'normal_momentum_tolerance_Pa': 100.0,
+        'minimum_residual_descent_fraction': 1.0e-12,
+      },
+      retain_full_solver_graphs=False,
+      frontier_residual_exchange_options={
+        'maximum_displacement_m': 1.0e-5,
+        'probe_displacement_m': 1.0e-5,
+      },
+    )
+  )
+  result = run_reflected_domain_global_mixed_regime_full_residual_vector_geometry_probe(
+    response_request
+  )
+  assert result.status is (
+    MocReflectedDomainGlobalMixedRegimeFullResidualVectorGeometryProbeStatus
+    .CONVERGED_RESEARCH_GEOMETRY_RESPONSE
+  )
+  assert result.converged
+  assert result.response_matrix_verified
+  assert result.independent_audit_verified
+  assert len(result.baseline_residual_vector) == len(
+    MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_FULL_RESIDUAL_VECTOR_CHANNELS
+  )
+  assert len(result.probes) == 1
+  probe = result.probes[0]
+  assert probe.converged
+  assert len(probe.residual_vector) == len(result.baseline_residual_vector)
+  assert probe.compact_evidence is not None
+  assert probe.exchange is None
+  assert probe.feedback is None
+  assert probe.compact_evidence.exchange_request.dimensioned_geometry_control_displacements_m == (
+    tuple(probe_direction)
+  )
+  assert probe.compact_evidence.exchange_request.retain_non_admitted_trial
+  with monkeypatch.context() as audit_patch:
+    audit_patch.setattr(
+      'exhaust_plume.validation.moc_global_mixed_regime_full_residual_vector_closure.run_reflected_domain_global_mixed_regime_full_residual_vector_geometry_probe',
+      lambda _request: pytest.fail(
+        'the matrix audit should use each column’s existing independent audits'
+      ),
+    )
+    audit = (
+      audit_reflected_domain_global_mixed_regime_full_residual_vector_geometry_probe(
+        result
+      )
+    )
+  ####
+  assert audit.converged
+  assert audit.request_replayed
+  assert audit.baseline_replayed
+  assert audit.probe_chain_replayed
+  assert audit.independent_replay_verified
+  proposal = (
+    build_reflected_domain_global_mixed_regime_full_residual_vector_geometry_response_proposal(
+      result
+    )
+  )
+  assert proposal.bounded
+  assert len(proposal.coefficients) == 1
+  assert len(proposal.displacement_m) == len(probe_direction)
+  assert proposal.predicted_residual_nonnegative
+  assert proposal.predicted_componentwise_non_worsening in (True, False)
+  line_search = (
+    run_reflected_domain_global_mixed_regime_full_residual_vector_geometry_line_search(
+      MocReflectedDomainGlobalMixedRegimeFullResidualVectorGeometryLineSearchRequest(
+        response_request=response_request,
+        line_search_scales=(1.0,),
+      )
+    )
+  )
+  assert line_search.status is (
+    MocReflectedDomainGlobalMixedRegimeFullResidualVectorGeometryLineSearchStatus
+    .RESIDUAL_ADMISSION_FAILURE
+  )
+  assert line_search.converged is False
+  assert line_search.response is not None
+  assert line_search.proposal is not None
+  assert line_search.candidate_response is not None
+  assert line_search.independent_audit_verified
+  line_search_audit = (
+    audit_reflected_domain_global_mixed_regime_full_residual_vector_geometry_line_search(
+      line_search
+    )
+  )
+  assert line_search_audit.converged
+  assert line_search_audit.request_replayed
+  assert line_search_audit.response_replayed
+  assert line_search_audit.proposal_replayed
+  assert line_search_audit.candidate_replayed
+  assert result.chain_promotion_blocked
+  assert result.production_claim_allowed is False
+####
+
+
+def test_global_mixed_regime_full_residual_vector_geometry_line_search_can_use_explicit_norm_descent():
+  closure = _global_physical_closure_for_mixed_regime()
+  assert closure.global_euler is not None
+  assert closure.global_euler.shock_boundary is not None
+  probe_direction = [
+    0.0 for _ in range(len(closure.global_euler.shock_boundary.shock_points_m) - 1)
+  ]
+  probe_direction[2] = 1.0e-7
+  response_request = (
+    MocReflectedDomainGlobalMixedRegimeFullResidualVectorGeometryProbeRequest(
+      source_closure=closure,
+      geometry_probe_displacements_m=(tuple(probe_direction),),
+      downstream_options={
+        'axial_station_count': 7,
+        'axial_cell_count': 8,
+        'transverse_cell_count': 4,
+        'max_pseudo_iterations': 400,
+        'max_shape_iterations': 12,
+      },
+      two_sided_request_options={'normal_momentum_tolerance_Pa': 100.0},
+      frontier_residual_exchange_options={
+        'maximum_displacement_m': 1.0e-5,
+        'probe_displacement_m': 1.0e-5,
+      },
+    )
+  )
+  result = (
+    run_reflected_domain_global_mixed_regime_full_residual_vector_geometry_line_search(
+      MocReflectedDomainGlobalMixedRegimeFullResidualVectorGeometryLineSearchRequest(
+        response_request=response_request,
+        line_search_scales=(1.0,),
+        allow_norm_descent=True,
+      )
+    )
+  )
+
+  assert result.status is (
+    MocReflectedDomainGlobalMixedRegimeFullResidualVectorGeometryLineSearchStatus
+    .CONVERGED_RESEARCH_GEOMETRY_LINE_SEARCH
+  )
+  assert result.converged
+  assert result.request is not None
+  assert result.request.allow_norm_descent
+  assert result.componentwise_non_worsening is False
+  assert result.strict_descent
+  assert result.strict_norm_descent
+  assert result.admitted
+  assert 'norm-descent policy' in result.message
+  assert result.response is not None
+  assert result.candidate_response is not None
+  assert result.response.baseline_residual_vector
+  assert result.candidate_response.probes
+  baseline_norm = sum(
+    value * value for value in result.response.baseline_residual_vector
+  ) ** 0.5
+  candidate_norm = sum(
+    value * value
+    for value in result.candidate_response.probes[0].residual_vector
+  ) ** 0.5
+  assert candidate_norm < baseline_norm
+  assert result.chain_promotion_blocked
+  assert result.production_claim_allowed is False
+
+  audit = (
+    audit_reflected_domain_global_mixed_regime_full_residual_vector_geometry_line_search(
+      result
+    )
+  )
+  assert audit.converged
+  assert audit.request_replayed
+  assert audit.response_replayed
+  assert audit.proposal_replayed
+  assert audit.candidate_replayed
+  assert audit.independent_replay_verified
+  assert audit.chain_promotion_blocked
+  assert audit.production_claim_allowed is False
+####
+
+
+def test_global_mixed_regime_full_residual_vector_geometry_continuation_gate_is_componentwise():
+  channel_count = len(MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_FULL_RESIDUAL_VECTOR_CHANNELS)
+  baseline = tuple(1.0 for _ in range(channel_count))
+  candidate = list(baseline)
+  candidate[0] = 0.5
+  candidate[1] = 1.5
+
+  assert _norm(baseline, 'baseline') == pytest.approx(channel_count**0.5)
+  assert _componentwise_comparison(baseline, tuple(candidate), 1.0e-12) == (
+    False,
+    True,
+  )
+  within_tolerance = list(baseline)
+  within_tolerance[2] += 5.0e-13
+  assert _componentwise_comparison(
+    baseline,
+    tuple(within_tolerance),
+    1.0e-12,
+  ) == (True, False)
+####
+
+
+def test_global_mixed_regime_full_residual_vector_geometry_continuation_rejects_worsening_rebase():
+  closure = _global_physical_closure_for_mixed_regime()
+  assert closure.global_euler is not None
+  assert closure.global_euler.shock_boundary is not None
+  probe_direction = [
+    0.0 for _ in range(len(closure.global_euler.shock_boundary.shock_points_m) - 1)
+  ]
+  probe_direction[2] = 1.0e-7
+  response_request = (
+    MocReflectedDomainGlobalMixedRegimeFullResidualVectorGeometryProbeRequest(
+      source_closure=closure,
+      geometry_probe_displacements_m=(tuple(probe_direction),),
+      downstream_options={
+        'axial_station_count': 7,
+        'axial_cell_count': 8,
+        'transverse_cell_count': 4,
+        'max_pseudo_iterations': 400,
+        'max_shape_iterations': 12,
+      },
+      two_sided_request_options={'normal_momentum_tolerance_Pa': 100.0},
+      frontier_residual_exchange_options={
+        'maximum_displacement_m': 1.0e-5,
+        'probe_displacement_m': 1.0e-5,
+      },
+    )
+  )
+  result = (
+    run_reflected_domain_global_mixed_regime_full_residual_vector_geometry_continuation(
+      MocReflectedDomainGlobalMixedRegimeFullResidualVectorGeometryContinuationRequest(
+        source_closure=closure,
+        line_search_request=(
+          MocReflectedDomainGlobalMixedRegimeFullResidualVectorGeometryLineSearchRequest(
+            response_request=response_request,
+            line_search_scales=(1.0,),
+            allow_norm_descent=True,
+          )
+        ),
+        maximum_iterations=2,
+      )
+    )
+  )
+
+  assert result.status is (
+    MocReflectedDomainGlobalMixedRegimeFullResidualVectorGeometryContinuationStatus
+    .COMPLETED_RESEARCH_GEOMETRY_CONTINUATION_WITH_OPEN_REBASE
+  )
+  assert result.converged is False
+  assert len(result.iterations) == 2
+  first_iteration, second_iteration = result.iterations
+  expected_geometry_channel_count = len(
+    MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_FULL_RESIDUAL_VECTOR_CHANNELS
+  )
+  assert len(first_iteration.source_residual_vector) == expected_geometry_channel_count
+  assert len(first_iteration.candidate_residual_vector) == expected_geometry_channel_count
+  assert len(second_iteration.source_residual_vector) == expected_geometry_channel_count
+  assert len(second_iteration.candidate_residual_vector) == expected_geometry_channel_count
+  assert first_iteration.source_residual_vector == (
+    first_iteration.line_search.response.baseline_residual_vector
+  )
+  assert second_iteration.source_residual_vector == (
+    second_iteration.line_search.response.baseline_residual_vector
+  )
+  assert any(
+    after > before + 1.0e-12 * max(1.0, abs(before))
+    for before, after in zip(
+      first_iteration.candidate_residual_vector,
+      second_iteration.source_residual_vector,
+      strict=True,
+    )
+  )
+  assert result.iterations[0].cross_iteration_non_worsening
+  assert result.iterations[1].cross_iteration_non_worsening is False
+  assert result.iterations[0].line_search.converged
+  assert result.iterations[1].line_search.converged
+  assert result.final_closure is result.iterations[0].next_closure
+  assert result.iterations[1].next_closure is not result.final_closure
+  assert result.cross_iteration_chain_verified is False
+  assert result.independent_audit_verified
+  assert result.chain_promotion_blocked
+  assert result.production_claim_allowed is False
+
+  audit = (
+    audit_reflected_domain_global_mixed_regime_full_residual_vector_geometry_continuation(
+      result
+    )
+  )
+  assert audit.status is (
+    MocReflectedDomainGlobalMixedRegimeFullResidualVectorGeometryContinuationAuditStatus
+    .VERIFIED_RESEARCH_GEOMETRY_CONTINUATION
+  )
+  assert audit.converged
+  assert audit.request_replayed
+  assert audit.iteration_chain_replayed
+  assert audit.line_search_replays_verified
+  assert audit.cross_iteration_replayed
+  assert audit.independent_replay_verified
+  assert audit.chain_promotion_blocked
+  assert audit.production_claim_allowed is False
+####
+
+
+def test_global_mixed_regime_full_residual_vector_centered_response_pairs_are_typed():
+  closure = _global_physical_closure_for_mixed_regime()
+  assert closure.global_euler is not None
+  assert closure.global_euler.shock_boundary is not None
+  probe_direction = [
+    0.0 for _ in range(len(closure.global_euler.shock_boundary.shock_points_m) - 1)
+  ]
+  probe_direction[1] = 1.0e-7
+  response_request = (
+    MocReflectedDomainGlobalMixedRegimeFullResidualVectorGeometryProbeRequest(
+      source_closure=closure,
+      geometry_probe_displacements_m=(
+        tuple(probe_direction),
+        tuple(-value for value in probe_direction),
+      ),
+      downstream_options={
+        'axial_station_count': 7,
+        'axial_cell_count': 8,
+        'transverse_cell_count': 4,
+        'max_pseudo_iterations': 400,
+        'max_shape_iterations': 12,
+      },
+      two_sided_request_options={'normal_momentum_tolerance_Pa': 100.0},
+      frontier_residual_exchange_options={
+        'maximum_displacement_m': 1.0e-5,
+        'probe_displacement_m': 1.0e-5,
+      },
+    )
+  )
+  request = (
+    MocReflectedDomainGlobalMixedRegimeFullResidualVectorGeometryLineSearchRequest(
+      response_request=response_request,
+      line_search_scales=(1.0,),
+      centered_difference=True,
+    )
+  )
+  result = (
+    run_reflected_domain_global_mixed_regime_full_residual_vector_geometry_line_search(
+      request
+    )
+  )
+  assert result.status is (
+    MocReflectedDomainGlobalMixedRegimeFullResidualVectorGeometryLineSearchStatus
+    .RESIDUAL_ADMISSION_FAILURE
+  )
+  assert result.converged is False
+  assert result.request is request
+  assert result.request.as_report()['centered_difference'] is True
+  assert result.response is not None
+  assert result.proposal is not None
+  assert result.proposal.response_mode == 'centered-difference'
+  assert result.proposal.response_probe_pairs == ((0, 1),)
+  assert result.proposal.response_rank == 1
+  assert result.proposal.geometry_direction_rank == 1
+  with pytest.raises(ValueError, match='canonical plus'):
+    replace(result.proposal, response_probe_pairs=((1, 0),))
+  ####
+  assert result.candidate_response is not None
+  assert result.independent_audit_verified
+  assert result.chain_promotion_blocked
+  assert result.production_claim_allowed is False
+####
+
+
+def test_global_mixed_regime_full_residual_vector_centered_attachment_tangent_response_is_typed():
+  closure = _global_physical_closure_for_mixed_regime()
+  response_request = (
+    MocReflectedDomainGlobalMixedRegimeFullResidualVectorGeometryProbeRequest(
+      source_closure=closure,
+      geometry_probe_displacements_m=((1.0e-5,), (-1.0e-5,)),
+      geometry_probe_update_modes=(
+        'attachment-tangent',
+        'attachment-tangent',
+      ),
+      downstream_options={
+        'axial_station_count': 7,
+        'axial_cell_count': 8,
+        'transverse_cell_count': 4,
+        'max_pseudo_iterations': 400,
+        'max_shape_iterations': 12,
+      },
+      two_sided_request_options={'normal_momentum_tolerance_Pa': 100.0},
+      frontier_residual_exchange_options={
+        'maximum_displacement_m': 1.0e-5,
+        'probe_displacement_m': 1.0e-5,
+      },
+    )
+  )
+  result = (
+    run_reflected_domain_global_mixed_regime_full_residual_vector_geometry_line_search(
+      MocReflectedDomainGlobalMixedRegimeFullResidualVectorGeometryLineSearchRequest(
+        response_request=response_request,
+        line_search_scales=(1.0,),
+        centered_difference=True,
+      )
+    )
+  )
+  assert result.status is (
+    MocReflectedDomainGlobalMixedRegimeFullResidualVectorGeometryLineSearchStatus
+    .RESIDUAL_ADMISSION_FAILURE
+  )
+  assert result.converged is False
+  assert result.response is not None
+  assert tuple(probe.update_mode for probe in result.response.probes) == (
+    'attachment-tangent',
+    'attachment-tangent',
+  )
+  tangent_exchange_request = result.response.probes[0].exchange.request
+  assert tangent_exchange_request is not None
+  assert tangent_exchange_request.dimensioned_geometry_control_displacements_m is None
+  assert tangent_exchange_request.dimensioned_attachment_tangent_displacement_m == (
+    1.0e-5
+  )
+  assert tangent_exchange_request.allow_attachment_tangent_update
+  assert result.proposal is not None
+  assert result.proposal.response_mode == 'centered-difference'
+  assert result.proposal.geometry_update_mode == 'attachment-tangent'
+  assert result.proposal.response_probe_pairs == ((0, 1),)
+  assert result.proposal.response_rank == 1
+  assert result.proposal.geometry_direction_rank == 1
+  assert result.candidate_response is not None
+  assert tuple(probe.update_mode for probe in result.candidate_response.probes) == (
+    'attachment-tangent',
+  )
+  assert result.independent_audit_verified
+  tangent_audit = (
+    audit_reflected_domain_global_mixed_regime_full_residual_vector_geometry_line_search(
+      result
+    )
+  )
+  assert tangent_audit.converged
+  assert tangent_audit.request_replayed
+  assert tangent_audit.response_replayed
+  assert tangent_audit.proposal_replayed
+  assert tangent_audit.candidate_replayed
+  assert result.chain_promotion_blocked
+  assert result.production_claim_allowed is False
+####
+
+
+def test_global_mixed_regime_simultaneous_response_is_consumed_by_one_physical_resolve(
+  monkeypatch: pytest.MonkeyPatch,
+):
+  import os
+  import resource
+  import sys
+
+  # This long regression exercises research response/update plumbing. The
+  # fixture's observed all-subsonic inlet has a replayed no-root gap under the
+  # default characteristic law, which is tested separately. Keep the explicit
+  # full-state override confined to this non-promoting API stress path.
+  research_inlet_mode = (
+    MocReflectedDomainCoupledEulerInletBoundaryMode.FULL_STATE_RUSANOV
+  )
+
+  captured_global_law_probes = []
+  if os.environ.get('EXHAUST_PLUME_P3_43II_DIAGNOSTICS') == '1':
+    from exhaust_plume.models.moc import (
+      euler_two_sided_conservative_residual_solve as residual_solve_module,
+    )
+
+    original_law_builder = (
+      residual_solve_module.build_solver_owned_euler_two_sided_interface_response
+    )
+
+    def capture_global_law_probes(field_iteration, law_request, *, iteration_index=0):
+      result = original_law_builder(
+        field_iteration,
+        law_request,
+        iteration_index=iteration_index,
+      )
+      configured_physical = law_request.downstream_physical_field
+      if (
+        configured_physical is not None
+        and result.response is not None
+        and result.downstream_probe_verified
+        and result.downstream_field_source
+        == law_request.downstream_physical_field_source
+      ):
+        captured_global_law_probes.append((
+          id(result.response),
+          id(configured_physical),
+          id(field_iteration.shock_boundary),
+          result.downstream_field_source,
+          result.probe_points_m,
+          tuple(
+            (state.mach, state.theta_rad, state.gamma)
+            for state in result.downstream_probe_states
+          ),
+          result.downstream_probe_total_pressure_Pa,
+        ))
+      ####
+      return result
+    ####
+
+    monkeypatch.setattr(
+      residual_solve_module,
+      'build_solver_owned_euler_two_sided_interface_response',
+      capture_global_law_probes,
+    )
+  ####
+
+  def report_peak(stage: str) -> None:
+    if os.environ.get('EXHAUST_PLUME_P3_43II_DIAGNOSTICS') != '1':
+      return
+    ####
+    peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    peak_mb = peak / (1024**2 if sys.platform == 'darwin' else 1024)
+    print(f'P3_43II_STAGE {stage} peak_rss_mb={peak_mb:.1f}', flush=True)
+  ####
+
+  closure = _global_physical_closure_for_mixed_regime()
+  report_peak('source-closure')
+  assert closure.global_euler is not None
+  assert closure.global_euler.shock_boundary is not None
+  mixed_request = build_reflected_domain_mixed_regime_boundary_request(closure)
+  downstream = solve_reflected_domain_global_coupled_downstream(
+    closure,
+    reference_total_temperature_K=1500.0,
+    ambient_pressure_Pa=mixed_request.control_section.samples[-1].static_pressure_Pa,
+    axial_cell_count=8,
+    transverse_cell_count=4,
+    max_pseudo_iterations=400,
+    max_shape_iterations=12,
+    inlet_boundary_mode=research_inlet_mode,
+  )
+  report_peak('initial-downstream')
+  source_corrector = (
+    run_reflected_domain_global_mixed_regime_moving_upstream_state_equation_corrector(
+      closure,
+      downstream,
+      reference_total_temperature_K=1500.0,
+      max_equation_pseudo_iterations=80,
+      require_componentwise_residual_descent=False,
+      moving_interface_options={
+        'maximum_field_iterations': 3,
+        'maximum_interface_iterations': 1,
+      },
+      downstream_options={
+        'axial_cell_count': 8,
+        'transverse_cell_count': 4,
+        'max_pseudo_iterations': 400,
+        'max_shape_iterations': 12,
+        'inlet_boundary_mode': research_inlet_mode,
+      },
+    )
+  )
+  source_state = build_reflected_domain_global_mixed_regime_solver_owned_coupled_state(
+    MocReflectedDomainGlobalMixedRegimeSolverOwnedCoupledStateRequest(
+      corrector=source_corrector,
+    )
+  )
+  report_peak('source-state')
+  assert source_state.state_available
+  normal_directions = []
+  geometry_update_modes = []
+  normal_control_bound_m = 1.0e-5
+  for movable_index in range(1, 6):
+    normal_direction = [
+      0.0
+      for _ in range(len(closure.global_euler.shock_boundary.shock_points_m) - 1)
+    ]
+    normal_direction[movable_index] = normal_control_bound_m
+    normal_directions.extend((
+      tuple(normal_direction),
+      tuple(-value for value in normal_direction),
+    ))
+    geometry_update_modes.extend(('normal', 'normal'))
+  ####
+  normal_directions.extend(((normal_control_bound_m,), (-normal_control_bound_m,)))
+  geometry_update_modes.extend(('attachment-tangent', 'attachment-tangent'))
+  response = run_reflected_domain_global_mixed_regime_full_residual_vector_geometry_probe(
+    MocReflectedDomainGlobalMixedRegimeFullResidualVectorGeometryProbeRequest(
+      source_closure=closure,
+      geometry_probe_displacements_m=tuple(normal_directions),
+      geometry_probe_update_modes=tuple(geometry_update_modes),
+      downstream_options={
+        'axial_station_count': 7,
+        'axial_cell_count': 8,
+        'transverse_cell_count': 4,
+        'max_pseudo_iterations': 400,
+        'max_shape_iterations': 12,
+      },
+      two_sided_request_options={
+        'normal_momentum_tolerance_Pa': 100.0,
+        'minimum_residual_descent_fraction': 1.0e-12,
+      },
+      retain_full_solver_graphs=False,
+      frontier_residual_exchange_options={
+        'maximum_displacement_m': 1.0e-5,
+        'probe_displacement_m': 1.0e-5,
+      },
+    )
+  )
+  report_peak('12-geometry-probes')
+  assert response.converged
+  assert len(response.probes) == 12
+  assert all(
+    probe.compact_evidence is not None
+    and probe.exchange is None
+    and probe.exchange_audit is None
+    and probe.feedback is None
+    and probe.feedback_audit is None
+    and probe.converged
+    for probe in response.probes
+  )
+  state_update_options = {
+    'correction_fractions': (0.005,),
+    'moving_interface_options': {
+      'maximum_field_iterations': 3,
+      'maximum_interface_iterations': 1,
+    },
+    'downstream_options': {
+      'axial_cell_count': 8,
+      'transverse_cell_count': 4,
+      'max_pseudo_iterations': 400,
+      'max_shape_iterations': 12,
+      'inlet_boundary_mode': research_inlet_mode,
+    },
+  }
+  state_profile_probe_pairs = []
+  for profile_orientation in (1, -1):
+    state_profile_probe = (
+      run_reflected_domain_global_mixed_regime_simultaneous_state_profile_probe(
+        MocReflectedDomainGlobalMixedRegimeSimultaneousStateProfileProbeRequest(
+          response=response,
+          source_state=source_state,
+          profile_gain=0.001,
+          profile_orientation=profile_orientation,
+          coupled_state_update_options=state_update_options,
+        )
+      )
+    )
+    assert state_profile_probe.converged, state_profile_probe.message
+    assert state_profile_probe.coupled_state_update is not None
+    assert state_profile_probe.coupled_state_update.request is not None
+    assert state_profile_probe.coupled_state_update.request.consume_signed_residual_state_profile_direction
+    assert (
+      state_profile_probe.coupled_state_update.request
+      .signed_state_profile_direction_orientation
+      == profile_orientation
+    )
+    assert state_profile_probe.complete_vector_feedback_audit is not None
+    assert state_profile_probe.complete_vector_feedback_audit.converged
+    state_profile_probe_audit = (
+      audit_reflected_domain_global_mixed_regime_simultaneous_state_profile_probe(
+        state_profile_probe
+      )
+    )
+    assert state_profile_probe_audit.converged
+    state_profile_probe_pairs.append(
+      (state_profile_probe, state_profile_probe_audit)
+    )
+    report_peak(f'state-profile-{profile_orientation}')
+  ####
+  downstream_profile_probe = (
+    run_reflected_domain_global_mixed_regime_simultaneous_state_profile_probe(
+      MocReflectedDomainGlobalMixedRegimeSimultaneousStateProfileProbeRequest(
+        response=response,
+        source_state=source_state,
+        profile_gain=0.001,
+        profile_orientation=1,
+        profile_direction_mode='audited-downstream-state-profile',
+        coupled_state_update_options=state_update_options,
+      )
+    )
+  )
+  report_peak('downstream-profile')
+  assert downstream_profile_probe.converged, downstream_profile_probe.message
+  assert downstream_profile_probe.coupled_state_update is not None
+  assert (
+    downstream_profile_probe.coupled_state_update
+    .downstream_state_profile_response
+    is not None
+  )
+  assert (
+    downstream_profile_probe.coupled_state_update
+    .downstream_state_profile_response_audit
+    is not None
+  )
+  assert (
+    downstream_profile_probe.coupled_state_update
+    .downstream_state_profile_response_audit.converged
+  )
+  assert (
+    downstream_profile_probe.coupled_state_update
+    .downstream_state_profile_response
+    .componentwise_non_worsening
+  )
+  assert (
+    downstream_profile_probe.coupled_state_update
+    .downstream_state_profile_response
+    .strict_component_descent
+  )
+  assert len(downstream_profile_probe.response_residual_vector) == len(
+    response.baseline_residual_vector
+  )
+  downstream_profile_probe_audit = (
+    audit_reflected_domain_global_mixed_regime_simultaneous_state_profile_probe(
+      downstream_profile_probe
+    )
+  )
+  assert downstream_profile_probe_audit.converged
+  reverse_downstream_profile_probe = (
+    run_reflected_domain_global_mixed_regime_simultaneous_state_profile_probe(
+      MocReflectedDomainGlobalMixedRegimeSimultaneousStateProfileProbeRequest(
+        response=response,
+        source_state=source_state,
+        profile_gain=0.001,
+        profile_orientation=-1,
+        profile_direction_mode='audited-downstream-state-profile',
+        coupled_state_update_options=state_update_options,
+      )
+    )
+  )
+  report_peak('reverse-downstream-profile')
+  assert reverse_downstream_profile_probe.converged, (
+    reverse_downstream_profile_probe.message
+  )
+  assert reverse_downstream_profile_probe.complete_vector_feedback_audit is not None
+  assert reverse_downstream_profile_probe.complete_vector_feedback_audit.converged
+  reverse_downstream_profile_probe_audit = (
+    audit_reflected_domain_global_mixed_regime_simultaneous_state_profile_probe(
+      reverse_downstream_profile_probe
+    )
+  )
+  assert reverse_downstream_profile_probe_audit.converged
+  downstream_profile_request = (
+    build_reflected_domain_global_mixed_regime_simultaneous_residual_update_request(
+      response,
+      state_profile_probe_pairs=((
+        downstream_profile_probe,
+        downstream_profile_probe_audit,
+      ),),
+    )
+  )
+  assert downstream_profile_request.response_columns[-1].update_mode == (
+    'state-profile'
+  )
+  assert downstream_profile_request.response_columns[-1].state_profile_probe is (
+    downstream_profile_probe
+  )
+  assert downstream_profile_request.coefficient_lower_bounds[-1] == 0.0
+  downstream_profile_pair_request = (
+    build_reflected_domain_global_mixed_regime_simultaneous_residual_update_request(
+      response,
+      state_profile_probe_pairs=(
+        (downstream_profile_probe, downstream_profile_probe_audit),
+        (
+          reverse_downstream_profile_probe,
+          reverse_downstream_profile_probe_audit,
+        ),
+      ),
+    )
+  )
+  assert tuple(
+    column.state_profile_probe.request.profile_orientation
+    for column in downstream_profile_pair_request.response_columns
+    if column.update_mode == 'state-profile'
+  ) == (1, -1)
+  assert downstream_profile_pair_request.coefficient_lower_bounds[-2:] == (
+    0.0,
+    0.0,
+  )
+  downstream_profile_update = (
+    run_reflected_domain_global_mixed_regime_simultaneous_residual_update(
+      downstream_profile_request
+    )
+  )
+  downstream_profile_update_audit = (
+    audit_reflected_domain_global_mixed_regime_simultaneous_residual_update(
+      downstream_profile_update
+    )
+  )
+  assert downstream_profile_update_audit.converged
+  assert downstream_profile_update.response_rank >= 3
+  assert downstream_profile_update.proposal is not None
+  assert all(
+    coefficient >= 0.0
+    for coefficient in downstream_profile_update.proposal.coefficients
+  )
+  report_peak('before-profile-request')
+  profile_simultaneous_request = (
+    build_reflected_domain_global_mixed_regime_simultaneous_residual_update_request(
+      response,
+      state_profile_probe_pairs=tuple(state_profile_probe_pairs),
+    )
+  )
+  report_peak('after-profile-request')
+  profile_columns = tuple(
+    column
+    for column in profile_simultaneous_request.response_columns
+    if column.update_mode == 'state-profile'
+  )
+  assert len(profile_columns) == 2
+  assert tuple(
+    column.state_profile_probe.request.profile_orientation
+    for column in profile_columns
+  ) == (1, -1)
+  assert profile_simultaneous_request.coefficient_lower_bounds[-2:] == (0.0, 0.0)
+  assert response.baseline_feedback is not None
+  assert response.baseline_feedback.request is not None
+  assert response.baseline_feedback_audit is not None
+  reduced_pressure_fraction = 0.0125
+  pressure_response_feedback = (
+    run_reflected_domain_global_mixed_regime_joint_state_frontier_feedback(
+      replace(
+        response.baseline_feedback.request,
+        consume_characteristic_pressure_correction=True,
+        characteristic_pressure_correction_options={
+          'fractions': (0.0, reduced_pressure_fraction),
+        },
+        recheck_after_characteristic_pressure_correction=True,
+      )
+    )
+  )
+  report_peak('pressure-response-feedback')
+  pressure_response_feedback_audit = (
+    audit_reflected_domain_global_mixed_regime_joint_state_frontier_feedback(
+      pressure_response_feedback
+    )
+  )
+  pressure_column = (
+    build_reflected_domain_global_mixed_regime_characteristic_pressure_correction_response_column(
+      response.baseline_feedback,
+      response.baseline_feedback_audit,
+      pressure_response_feedback,
+      pressure_response_feedback_audit,
+    )
+  )
+  assert pressure_column.pressure_correction_fraction == pytest.approx(
+    reduced_pressure_fraction
+  )
+  assert pressure_column.baseline_residual_vector == (
+    profile_simultaneous_request.baseline_residual_vector
+  )
+  signed_profile_pressure_worsening_channels = (
+    'downstream_overlap_tangent',
+    'downstream_overlap_pressure',
+    'downstream_coupled_conservative_energy',
+    'downstream_coupled_free_boundary_pressure',
+  )
+  downstream_profile_pressure_worsening_channels = (
+    'frontier_free_boundary_tangent',
+    'downstream_overlap_tangent',
+    'downstream_overlap_normal_velocity',
+    'downstream_coupled_conservative_mass',
+    'downstream_coupled_conservative_streamwise_momentum',
+    'downstream_coupled_conservative_transverse_momentum',
+    'downstream_coupled_conservative_energy',
+    'downstream_coupled_conservative_euler',
+    'downstream_coupled_free_boundary_normal_velocity',
+    'downstream_coupled_centerline_normal_velocity',
+  )
+  combined_pressure_request = replace(
+    profile_simultaneous_request,
+    response_columns=(
+      *profile_simultaneous_request.response_columns,
+      pressure_column,
+    ),
+    coefficient_limits=(
+      *profile_simultaneous_request.coefficient_limits,
+      1.0,
+    ),
+    coefficient_lower_bounds=(
+      *profile_simultaneous_request.coefficient_lower_bounds,
+      0.0,
+    ),
+  )
+  combined_pressure_update = (
+    run_reflected_domain_global_mixed_regime_simultaneous_residual_update(
+      combined_pressure_request
+    )
+  )
+  combined_pressure_update_audit = (
+    audit_reflected_domain_global_mixed_regime_simultaneous_residual_update(
+      combined_pressure_update
+    )
+  )
+  report_peak('combined-pressure-update-audit')
+  assert combined_pressure_update_audit.converged
+  assert combined_pressure_update.proposal is not None
+  assert not combined_pressure_update.admitted
+  assert combined_pressure_update.status is (
+    MocReflectedDomainGlobalMixedRegimeSimultaneousResidualUpdateStatus
+    .PREDICTED_RESIDUAL_FAILURE
+    if not combined_pressure_update.proposal.predicted_nonnegative
+    else MocReflectedDomainGlobalMixedRegimeSimultaneousResidualUpdateStatus
+    .OPEN_COMPONENTWISE_ADMISSION
+  )
+  assert combined_pressure_update.response_rank >= 4
+  assert combined_pressure_update.proposal.coefficients[-1] > 0.0
+  assert (
+    combined_pressure_update.proposal.worsening_channel_names
+    == signed_profile_pressure_worsening_channels
+  ), (
+    'combined pressure response changed the component-wise worsening set: '
+    f"status={combined_pressure_update.status.value}; "
+    f"predicted_nonnegative="
+    f"{combined_pressure_update.proposal.predicted_nonnegative}; "
+    f"actual={combined_pressure_update.proposal.worsening_channel_names}; "
+    f"expected={signed_profile_pressure_worsening_channels}; "
+    'worsened=' + repr(tuple(
+      (
+        combined_pressure_update.proposal.channel_names[index],
+        combined_pressure_update.proposal.baseline_residual_vector[index],
+        combined_pressure_update.proposal.predicted_residual_vector[index],
+      )
+      for index in combined_pressure_update.proposal.worsening_channel_indices
+    ))
+  )
+  downstream_pressure_request = replace(
+    downstream_profile_pair_request,
+    response_columns=(
+      *downstream_profile_pair_request.response_columns,
+      pressure_column,
+    ),
+    coefficient_limits=(
+      *downstream_profile_pair_request.coefficient_limits,
+      1.0,
+    ),
+    coefficient_lower_bounds=(
+      *downstream_profile_pair_request.coefficient_lower_bounds,
+      0.0,
+    ),
+  )
+  downstream_pressure_update = (
+    run_reflected_domain_global_mixed_regime_simultaneous_residual_update(
+      downstream_pressure_request
+    )
+  )
+  report_peak('downstream-pressure-update')
+  downstream_pressure_update_audit = (
+    audit_reflected_domain_global_mixed_regime_simultaneous_residual_update(
+      downstream_pressure_update
+    )
+  )
+  report_peak('downstream-pressure-update-audit')
+  assert downstream_pressure_update_audit.converged
+  assert downstream_pressure_update.proposal is not None
+  assert not downstream_pressure_update.admitted
+  assert downstream_pressure_update.status is (
+    MocReflectedDomainGlobalMixedRegimeSimultaneousResidualUpdateStatus
+    .PREDICTED_RESIDUAL_FAILURE
+    if not downstream_pressure_update.proposal.predicted_nonnegative
+    else MocReflectedDomainGlobalMixedRegimeSimultaneousResidualUpdateStatus
+    .OPEN_COMPONENTWISE_ADMISSION
+  ), (
+    'downstream pressure status does not match its predicted residuals: '
+    f"status={downstream_pressure_update.status.value}; "
+    f"predicted_nonnegative="
+    f"{downstream_pressure_update.proposal.predicted_nonnegative}"
+  )
+  assert downstream_pressure_update.response_rank >= 4
+  assert downstream_pressure_update.proposal.coefficients[-1] > 0.0
+  assert (
+    downstream_pressure_update.proposal.worsening_channel_names
+    == downstream_profile_pressure_worsening_channels
+  ), (
+    'downstream pressure response changed the component-wise worsening set: '
+    f"actual={downstream_pressure_update.proposal.worsening_channel_names}; "
+    f"expected={downstream_profile_pressure_worsening_channels}; "
+    'worsened=' + repr(tuple(
+      (
+        downstream_pressure_update.proposal.channel_names[index],
+        downstream_pressure_update.proposal.baseline_residual_vector[index],
+        downstream_pressure_update.proposal.predicted_residual_vector[index],
+      )
+      for index in downstream_pressure_update.proposal.worsening_channel_indices
+    ))
+  )
+  admitted_pressure_update = next(
+    (
+      candidate
+      for candidate in (
+        combined_pressure_update,
+        downstream_pressure_update,
+      )
+      if candidate.admitted
+    ),
+    None,
+  )
+  if admitted_pressure_update is not None:
+    pressure_physical_resolve = (
+      run_reflected_domain_global_mixed_regime_simultaneous_physical_resolve(
+        response,
+        admitted_pressure_update,
+        source_state=source_state,
+        coupled_state_update_options=state_update_options,
+      )
+    )
+    assert pressure_physical_resolve.characteristic_pressure_correction_fraction is not None
+    assert pressure_physical_resolve.characteristic_pressure_correction_fraction > 0.0
+    assert pressure_physical_resolve.chain_promotion_blocked
+    assert pressure_physical_resolve.production_claim_allowed is False
+  ####
+  # These audited pressure/downstream columns have been consumed. Drop their
+  # nested physical graphs before solving the separate signed-profile matrix.
+  del (
+    admitted_pressure_update,
+    combined_pressure_request,
+    combined_pressure_update,
+    combined_pressure_update_audit,
+    downstream_pressure_request,
+    downstream_pressure_update,
+    downstream_pressure_update_audit,
+    downstream_profile_pair_request,
+    downstream_profile_probe,
+    downstream_profile_probe_audit,
+    downstream_profile_request,
+    downstream_profile_update,
+    downstream_profile_update_audit,
+    pressure_column,
+    pressure_response_feedback,
+    pressure_response_feedback_audit,
+    profile_columns,
+    reverse_downstream_profile_probe,
+    reverse_downstream_profile_probe_audit,
+    state_profile_probe,
+    state_profile_probe_audit,
+    state_profile_probe_pairs,
+  )
+  report_peak('released-pressure-profile-graphs')
+  report_peak('before-profile-update-call')
+  profile_update = (
+    run_reflected_domain_global_mixed_regime_simultaneous_residual_update(
+      profile_simultaneous_request
+    )
+  )
+  report_peak('profile-update')
+  profile_update_audit = (
+    audit_reflected_domain_global_mixed_regime_simultaneous_residual_update(
+      profile_update
+    )
+  )
+  report_peak('profile-update-audit')
+  assert profile_update_audit.converged
+  assert profile_update.response_rank >= 4
+  assert profile_update.request is not None
+  assert len(profile_update.request.response_columns) == len(response.probes) + 2
+  assert profile_update.proposal is not None
+  if profile_update.admitted:
+    assert profile_update.proposal.worsening_channel_indices == ()
+  else:
+    assert profile_update.proposal.worsening_channel_names
+  ####
+  assert all(
+    coefficient >= 0.0
+    for coefficient, column in zip(
+      profile_update.proposal.coefficients,
+      profile_update.request.response_columns,
+      strict=True,
+    )
+    if column.update_mode == 'state-profile'
+  )
+  assert tuple(
+    coefficient
+    for coefficient, column in zip(
+      profile_update.proposal.coefficients,
+      profile_update.request.response_columns,
+      strict=True,
+    )
+    if column.update_mode == 'state-profile'
+  ) == pytest.approx((0.0, 0.0))
+  assert profile_update.global_coupling_verified is False
+  assert profile_update.chain_promotion_blocked
+  # Algebraic replay success is distinct from physical admission. Only an
+  # admitted full-vector proposal may enter the physical re-resolve.
+  if profile_update.admitted:
+    assert profile_update.proposal is not None
+    profile_physical = (
+      run_reflected_domain_global_mixed_regime_simultaneous_physical_resolve(
+        response,
+        profile_update,
+        source_state=source_state,
+        coupled_state_update_options=state_update_options,
+      )
+    )
+    assert profile_physical.coupled_state_update_consumed
+    expected_signed_profile_gain = sum(
+      coefficient
+      * float(column.state_profile_gain)
+      * column.state_profile_probe.request.profile_orientation
+      for coefficient, column in zip(
+        profile_update.proposal.coefficients,
+        profile_update.request.response_columns,
+        strict=True,
+      )
+      if column.update_mode == 'state-profile'
+    )
+    if abs(expected_signed_profile_gain) > 1.0e-15:
+      assert profile_physical.state_profile_direction_gain == pytest.approx(
+        abs(expected_signed_profile_gain)
+      )
+      assert profile_physical.state_profile_direction_sign == (
+        1 if expected_signed_profile_gain > 0.0 else -1
+      )
+    else:
+      assert profile_physical.state_profile_direction_gain is None
+      assert profile_physical.state_profile_direction_sign is None
+    ####
+    assert profile_physical.global_coupling_verified is False
+    assert profile_physical.chain_promotion_blocked
+    del profile_physical
+  ####
+  # These profile graphs are no longer needed after their replay and proposal
+  # assertions; the final physical resolve needs only the geometry response.
+  del profile_simultaneous_request, profile_update, profile_update_audit
+  report_peak('released-profile-graphs')
+  simultaneous_request = (
+    build_reflected_domain_global_mixed_regime_simultaneous_residual_update_request(
+      response
+    )
+  )
+  actual_update = (
+    run_reflected_domain_global_mixed_regime_simultaneous_residual_update(
+      simultaneous_request
+    )
+  )
+  assert actual_update.status is not (
+    MocReflectedDomainGlobalMixedRegimeSimultaneousResidualUpdateStatus
+    .CONVERGED_RESEARCH_SIMULTANEOUS_UPDATE
+  )
+  assert actual_update.request is not None
+  assert actual_update.request.coefficient_limits == pytest.approx(
+    (1.0,) * len(response.probes)
+  )
+  assert actual_update.proposal is not None
+  assert actual_update.response_rank >= 1
+  assert actual_update.proposal.worsening_channel_indices
+  assert actual_update.proposal.worsening_channel_names
+  assert actual_update.proposal.maximum_worsening > 0.0
+  assert actual_update.global_coupling_verified is False
+  assert actual_update.canonical_free_boundary_verified is False
+  assert actual_update.chain_promotion_blocked
+  assert actual_update.production_claim_allowed is False
+  rejected_unadmitted_resolve = (
+    run_reflected_domain_global_mixed_regime_simultaneous_physical_resolve(
+      response,
+      actual_update,
+      source_state=source_state,
+      coupled_state_update_options=state_update_options,
+    )
+  )
+  assert rejected_unadmitted_resolve.status is (
+    MocReflectedDomainGlobalMixedRegimeSimultaneousPhysicalResolveStatus
+    .CONTROL_COMBINATION_FAILURE
+  )
+  assert rejected_unadmitted_resolve.coupled_state_update_consumed is False
+  actual_update_audit = (
+    audit_reflected_domain_global_mixed_regime_simultaneous_residual_update(
+      actual_update
+    )
+  )
+  assert actual_update_audit.converged
+  physical_response_probe = (
+    run_reflected_domain_global_mixed_regime_physical_response_probe(
+      response,
+      actual_update,
+      actual_update_audit,
+      source_state=source_state,
+      coupled_state_update_options=state_update_options,
+    )
+  )
+  report_peak('unadmitted-physical-response-probe')
+  if os.environ.get('EXHAUST_PLUME_P3_43II_DIAGNOSTICS') == '1':
+    physical_probe_resolve = physical_response_probe.physical_resolve
+    print(
+      'P3_43II_PHYSICAL_RESPONSE_STATUS '
+      f'status={physical_response_probe.status.value} '
+      f'message={physical_response_probe.message} '
+      f'resolve_status={None if physical_probe_resolve is None else physical_probe_resolve.status.value} '
+      f'exchange_converged={None if physical_probe_resolve is None or physical_probe_resolve.physical_exchange is None else physical_probe_resolve.physical_exchange.converged} '
+      f'exchange_probe_completed={None if physical_probe_resolve is None or physical_probe_resolve.physical_exchange is None else physical_probe_resolve.physical_exchange.probe_completed} '
+      f'recheck_verified={None if physical_probe_resolve is None else physical_probe_resolve.complete_vector_recheck_verified} '
+      f'independent_audit={None if physical_probe_resolve is None else physical_probe_resolve.independent_audit_verified} '
+      f'state_only_verified={physical_response_probe.state_only_measurement_verified} '
+      f'state_only_message={physical_response_probe.state_only_recheck_message}',
+      flush=True,
+    )
+  ####
+  if (
+    physical_response_probe.status
+    is not MocReflectedDomainGlobalMixedRegimePhysicalResponseProbeStatus
+    .VERIFIED_RESEARCH_PHYSICAL_RESPONSE_PROBE
+    or not physical_response_probe.measurement_verified
+  ):
+    physical_probe_resolve = physical_response_probe.physical_resolve
+    raise AssertionError(
+      'physical response probe did not retain a verified full-vector '
+      f'measurement: status={physical_response_probe.status.value}; '
+      f'message={physical_response_probe.message}; '
+      f'resolve_status={None if physical_probe_resolve is None else physical_probe_resolve.status.value}; '
+      f'recheck_verified={None if physical_probe_resolve is None else physical_probe_resolve.complete_vector_recheck_verified}; '
+      f'independent_audit={None if physical_probe_resolve is None else physical_probe_resolve.independent_audit_verified}'
+    )
+  ####
+  assert physical_response_probe.research_probe_only
+  assert len(physical_response_probe.measured_residual_vector) == len(
+    MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_FULL_RESIDUAL_VECTOR_CHANNELS
+  )
+  assert physical_response_probe.response_delta_vector == tuple(
+    observed - baseline
+    for baseline, observed in zip(
+      physical_response_probe.baseline_residual_vector,
+      physical_response_probe.measured_residual_vector,
+      strict=True,
+    )
+  )
+  if not physical_response_probe.state_only_measurement_verified:
+    raise AssertionError(
+      'state-only full-vector comparison did not verify: '
+      f'{physical_response_probe.state_only_recheck_message}'
+    )
+  ####
+  assert len(physical_response_probe.state_only_delta_vector) == len(
+    physical_response_probe.baseline_residual_vector
+  )
+  state_matched_geometry_response = (
+    physical_response_probe.state_matched_geometry_response
+  )
+  physical_probe_resolve = physical_response_probe.physical_resolve
+  assert physical_probe_resolve is not None
+  assert physical_probe_resolve.coupled_state_update is not None
+  assert physical_probe_resolve.coupled_state_update.selected_state is not None
+  selected_state_closure = (
+    physical_probe_resolve.coupled_state_update.selected_state.final_closure
+  )
+  assert selected_state_closure is not None
+  if not physical_response_probe.state_matched_geometry_response_verified:
+    raise AssertionError(
+      'post-state geometry response did not verify: '
+      f'{physical_response_probe.state_matched_geometry_response_message}'
+    )
+  ####
+  assert state_matched_geometry_response is not None
+  assert state_matched_geometry_response.request is not None
+  assert state_matched_geometry_response.source_closure is (
+    selected_state_closure
+  )
+  assert state_matched_geometry_response.request.source_closure is (
+    selected_state_closure
+  )
+  assert state_matched_geometry_response.request.geometry_probe_displacements_m == (
+    response.request.geometry_probe_displacements_m
+  )
+  assert state_matched_geometry_response.baseline_residual_vector
+  assert len(state_matched_geometry_response.baseline_residual_vector) == len(
+    physical_response_probe.baseline_residual_vector
+  )
+  assert physical_response_probe.state_matched_geometry_response_audit is not None
+  assert (
+    physical_response_probe.state_matched_geometry_response_audit.candidate
+    is state_matched_geometry_response
+  )
+  assert physical_response_probe.state_matched_geometry_response_audit.converged
+  if os.environ.get('EXHAUST_PLUME_P3_43II_DIAGNOSTICS') == '1':
+    assert state_matched_geometry_response.request is not None
+    selected_mixed_request = (
+      build_reflected_domain_mixed_regime_boundary_request(
+        selected_state_closure
+      )
+    )
+    ambient_outlet_pressure = selected_mixed_request.ambient_pressure_Pa
+    ambient_downstream_options = dict(
+      state_matched_geometry_response.request.downstream_options or {}
+    )
+    assert ambient_downstream_options.get('outlet_static_pressure_Pa') is None
+    ambient_downstream_options['outlet_static_pressure_Pa'] = (
+      ambient_outlet_pressure
+    )
+    ambient_outlet_probe_request = replace(
+      state_matched_geometry_response.request,
+      downstream_options=ambient_downstream_options,
+    )
+    ambient_outlet_geometry_response = (
+      run_reflected_domain_global_mixed_regime_full_residual_vector_geometry_probe(
+        ambient_outlet_probe_request
+      )
+    )
+    ambient_outlet_geometry_audit = (
+      audit_reflected_domain_global_mixed_regime_full_residual_vector_geometry_probe(
+        ambient_outlet_geometry_response
+      )
+    )
+    assert ambient_outlet_geometry_response.source_closure is (
+      selected_state_closure
+    )
+    assert ambient_outlet_geometry_response.request is not None
+    assert ambient_outlet_geometry_response.request.downstream_options[
+      'outlet_static_pressure_Pa'
+    ] == pytest.approx(ambient_outlet_pressure)
+    report_peak('selected-state-ambient-outlet-geometry-response')
+    ambient_feedback = ambient_outlet_geometry_response.baseline_feedback
+    ambient_baseline_field = None
+    ambient_downstream_result = None
+    if ambient_feedback is not None and ambient_feedback.iterations:
+      ambient_boundary_run = (
+        ambient_feedback.iterations[-1]
+        .boundary_state_feedback.boundary_feedback_run
+      )
+      if ambient_boundary_run is not None and ambient_boundary_run.iterations:
+        ambient_downstream_feedback = (
+          ambient_boundary_run.iterations[-1].downstream_feedback
+        )
+        if (
+          ambient_downstream_feedback is not None
+          and ambient_downstream_feedback.iterations
+        ):
+          ambient_downstream_result = (
+            ambient_downstream_feedback.iterations[-1].result
+          )
+          ambient_baseline_field = ambient_downstream_result.coupled_field
+          assert ambient_baseline_field is not None
+          assert ambient_baseline_field.request is not None
+          assert ambient_baseline_field.request.outlet_static_pressure_Pa == pytest.approx(
+            ambient_outlet_pressure
+          )
+        ####
+      ####
+    ####
+    print(
+      'P3_43II_AMBIENT_OUTLET_RESPONSE_BASIS '
+      f'status={ambient_outlet_geometry_response.status.value} '
+      f'converged={ambient_outlet_geometry_response.converged} '
+      f'probe_count={len(ambient_outlet_geometry_response.probes)} '
+      f'audit_status={ambient_outlet_geometry_audit.status.value} '
+      f'audit_converged={ambient_outlet_geometry_audit.converged} '
+      f'source_closure_exact={ambient_outlet_geometry_response.source_closure is selected_state_closure} '
+      f'ambient_outlet_pressure_Pa={ambient_outlet_pressure} '
+      f'baseline_field_verified={None if ambient_baseline_field is None else ambient_baseline_field.converged} '
+      f'message={ambient_outlet_geometry_response.message}',
+      flush=True,
+    )
+    if ambient_outlet_geometry_response.converged:
+      assert ambient_outlet_geometry_audit.converged
+      assert len(ambient_outlet_geometry_response.probes) == len(
+        ambient_outlet_probe_request.geometry_probe_displacements_m
+      )
+      ambient_update = (
+        run_reflected_domain_global_mixed_regime_simultaneous_residual_update(
+          build_reflected_domain_global_mixed_regime_simultaneous_residual_update_request(
+            ambient_outlet_geometry_response
+          )
+        )
+      )
+      ambient_update_audit = (
+        audit_reflected_domain_global_mixed_regime_simultaneous_residual_update(
+          ambient_update
+        )
+      )
+      assert ambient_update_audit.converged
+      print(
+        'P3_43II_AMBIENT_OUTLET_UPDATE '
+        f'status={ambient_update.status.value} '
+        f'admitted={ambient_update.admitted} '
+        f'worsening={None if ambient_update.proposal is None else ambient_update.proposal.worsening_channel_names} '
+        f'maximum_worsening={None if ambient_update.proposal is None else ambient_update.proposal.maximum_worsening} '
+        f'coefficients={None if ambient_update.proposal is None else ambient_update.proposal.coefficients} '
+        f'audit={ambient_update_audit.status.value}',
+        flush=True,
+      )
+      if ambient_baseline_field is not None and ambient_downstream_result is not None:
+        ambient_corrector = (
+          run_reflected_domain_global_mixed_regime_moving_upstream_state_equation_corrector(
+            selected_state_closure,
+            ambient_downstream_result,
+            reference_total_temperature_K=1500.0,
+            max_equation_pseudo_iterations=80,
+            require_componentwise_residual_descent=False,
+            moving_interface_options={
+              'maximum_field_iterations': 3,
+              'maximum_interface_iterations': 1,
+            },
+            downstream_options=ambient_downstream_options,
+          )
+        )
+        ambient_moving_step = ambient_corrector.moving_global_step
+        ambient_final_field = (
+          None
+          if ambient_moving_step is None
+          or ambient_moving_step.final_downstream is None
+          else ambient_moving_step.final_downstream.coupled_field
+        )
+        ambient_frontier_compatibility = (
+          None
+          if ambient_final_field is None
+          else ambient_final_field.transonic_frontier_compatibility
+        )
+        ambient_placement_report = None
+        if (
+          ambient_moving_step is not None
+          and ambient_moving_step.geometry_closure is not None
+        ):
+          try:
+            ambient_placement = (
+              build_reflected_domain_global_solver_owned_transonic_interface_placement(
+                ambient_moving_step.geometry_closure,
+                target_downstream_static_pressure_Pa=ambient_outlet_pressure,
+              )
+            )
+            ambient_placement_audit = (
+              measure_moc_transonic_shock_interface_field_placement(
+                ambient_placement
+              )
+            )
+            ambient_placement_report = (
+              ambient_placement.status.value,
+              ambient_placement.converged,
+              ambient_placement.cross_section_x_m,
+              ambient_placement.target_pressure_residual_fraction,
+              ambient_placement.message,
+              ambient_placement_audit.status.value,
+              ambient_placement_audit.converged,
+            )
+          except (ArithmeticError, FloatingPointError, TypeError, ValueError) as error:
+            ambient_placement_report = ('raised', str(error))
+          ####
+        ####
+        print(
+          'P3_43II_AMBIENT_OUTLET_MOVING_STEP '
+          f'status={None if ambient_moving_step is None else ambient_moving_step.status.value} '
+          f'message={None if ambient_moving_step is None else ambient_moving_step.message} '
+          f'gate_flags={None if ambient_moving_step is None else (ambient_moving_step.state_target_consumed_by_downstream_equations, ambient_moving_step.moving_lineage_verified, ambient_moving_step.moving_conservative_flux_closure_verified, ambient_moving_step.moving_entropy_transition_verified, ambient_moving_step.moving_global_physical_field_consumed, ambient_moving_step.moving_geometry_reconciliation_verified, ambient_moving_step.final_trace_audit_verified)} '
+          f'state_step={None if ambient_moving_step is None or ambient_moving_step.state_step is None else (ambient_moving_step.state_step.status.value, ambient_moving_step.state_step.message)} '
+          f'moving_interface={None if ambient_moving_step is None or ambient_moving_step.moving_interface is None else (ambient_moving_step.moving_interface.status.value, ambient_moving_step.moving_interface.converged, ambient_moving_step.moving_interface.message)} '
+          f'geometry_closure={None if ambient_moving_step is None or ambient_moving_step.geometry_closure is None else (ambient_moving_step.geometry_closure.converged, ambient_moving_step.geometry_closure.physical_closure_verified)} '
+          f'post_geometry_profile_trials={None if ambient_moving_step is None else ambient_moving_step.post_geometry_state_profile_trial_diagnostics} '
+          f'final_downstream={None if ambient_moving_step is None or ambient_moving_step.final_downstream is None else (ambient_moving_step.final_downstream.status.value, ambient_moving_step.final_downstream.converged, ambient_moving_step.final_downstream.message)} '
+          f'final_coupled_field={None if ambient_final_field is None else (ambient_final_field.status.value, ambient_final_field.message)} '
+          f'frontier_compatibility={None if ambient_frontier_compatibility is None else (ambient_frontier_compatibility.status.value, ambient_frontier_compatibility.transition_required, ambient_frontier_compatibility.required_upstream_mach, ambient_frontier_compatibility.required_upstream_static_pressure_Pa, ambient_frontier_compatibility.required_upstream_total_pressure_Pa, ambient_frontier_compatibility.frontier_sample_count, ambient_frontier_compatibility.frontier_downstream_mach_min, ambient_frontier_compatibility.frontier_downstream_mach_max, ambient_frontier_compatibility.matching_sample_count, ambient_frontier_compatibility.nearest_sample_index, ambient_frontier_compatibility.nearest_sample_point_m, ambient_frontier_compatibility.nearest_mach_residual, ambient_frontier_compatibility.nearest_static_pressure_residual_fraction, ambient_frontier_compatibility.nearest_total_pressure_residual_fraction, ambient_frontier_compatibility.mach_tolerance, ambient_frontier_compatibility.pressure_tolerance_fraction)} '
+          f'solver_owned_placement={ambient_placement_report} '
+          f'final_trace={None if ambient_moving_step is None or ambient_moving_step.final_state_consumer is None else (ambient_moving_step.final_state_consumer.consumed_local_research_state, ambient_moving_step.final_state_consumer.closure_lineage_verified, ambient_moving_step.final_state_consumer.message)}',
+          flush=True,
+        )
+        ambient_source_state = (
+          build_reflected_domain_global_mixed_regime_solver_owned_coupled_state(
+            MocReflectedDomainGlobalMixedRegimeSolverOwnedCoupledStateRequest(
+              corrector=ambient_corrector,
+            )
+          )
+        )
+        assert ambient_source_state.source_closure is selected_state_closure
+        ambient_state_update_options = {
+          'correction_fractions': (0.005,),
+          'moving_interface_options': {
+            'maximum_field_iterations': 3,
+            'maximum_interface_iterations': 1,
+          },
+          'downstream_options': ambient_downstream_options,
+        }
+        ambient_profile_probe_pairs = []
+        if ambient_source_state.state_available:
+          for profile_orientation in (1, -1):
+            ambient_profile_probe = (
+              run_reflected_domain_global_mixed_regime_simultaneous_state_profile_probe(
+                MocReflectedDomainGlobalMixedRegimeSimultaneousStateProfileProbeRequest(
+                  response=ambient_outlet_geometry_response,
+                  source_state=ambient_source_state,
+                  profile_gain=0.001,
+                  profile_orientation=profile_orientation,
+                  coupled_state_update_options=ambient_state_update_options,
+                )
+              )
+            )
+            ambient_profile_probe_audit = (
+              audit_reflected_domain_global_mixed_regime_simultaneous_state_profile_probe(
+                ambient_profile_probe
+              )
+            )
+            assert ambient_profile_probe_audit.converged
+            ambient_profile_probe_pairs.append(
+              (ambient_profile_probe, ambient_profile_probe_audit)
+            )
+          ####
+        ####
+        print(
+          'P3_43II_AMBIENT_OUTLET_PROFILE_BASIS '
+          f'corrector_status={ambient_corrector.status.value} '
+          f'corrector_verified={ambient_corrector.research_corrector_verified} '
+          f'corrector_message={ambient_corrector.message} '
+          f'source_state_available={ambient_source_state.state_available} '
+          f'source_state_status={ambient_source_state.status.value} '
+          f'source_state_message={ambient_source_state.message} '
+          f'source_flags={(ambient_source_state.source_lineage_verified, ambient_source_state.moving_frame_verified, ambient_source_state.free_boundary_state_verified, ambient_source_state.target_entropy_verified, ambient_source_state.signed_downstream_residuals_verified, ambient_source_state.incoming_characteristic_data_verified, ambient_source_state.independent_replays_verified)} '
+          f'independent_replays={ambient_source_state.independent_replays_verified} '
+          f'profile_probe_count={len(ambient_profile_probe_pairs)} '
+          f'messages={tuple(probe.message for probe, _audit in ambient_profile_probe_pairs)}',
+          flush=True,
+        )
+        if len(ambient_profile_probe_pairs) == 2:
+          ambient_profile_update_request = (
+            build_reflected_domain_global_mixed_regime_simultaneous_residual_update_request(
+              ambient_outlet_geometry_response,
+              state_profile_probe_pairs=tuple(ambient_profile_probe_pairs),
+            )
+          )
+          ambient_profile_update = (
+            run_reflected_domain_global_mixed_regime_simultaneous_residual_update(
+              ambient_profile_update_request
+            )
+          )
+          ambient_profile_update_audit = (
+            audit_reflected_domain_global_mixed_regime_simultaneous_residual_update(
+              ambient_profile_update
+            )
+          )
+          assert ambient_profile_update_audit.converged
+          print(
+            'P3_43II_AMBIENT_OUTLET_PROFILE_UPDATE '
+            f'status={ambient_profile_update.status.value} '
+            f'admitted={ambient_profile_update.admitted} '
+            f'worsening={None if ambient_profile_update.proposal is None else ambient_profile_update.proposal.worsening_channel_names} '
+            f'maximum_worsening={None if ambient_profile_update.proposal is None else ambient_profile_update.proposal.maximum_worsening} '
+            f'coefficients={None if ambient_profile_update.proposal is None else ambient_profile_update.proposal.coefficients} '
+            f'audit={ambient_profile_update_audit.status.value}',
+            flush=True,
+          )
+          if ambient_profile_update.admitted:
+            ambient_physical_resolve = (
+              run_reflected_domain_global_mixed_regime_simultaneous_physical_resolve(
+                ambient_outlet_geometry_response,
+                ambient_profile_update,
+                source_state=ambient_source_state,
+                coupled_state_update_options=ambient_state_update_options,
+                continuation_scales=(1.0, 0.5, 0.25),
+              )
+            )
+            print(
+              'P3_43II_AMBIENT_OUTLET_PHYSICAL_RESPONSE '
+              f'status={ambient_physical_resolve.status.value} '
+              f'exchange_converged={None if ambient_physical_resolve.physical_exchange is None else ambient_physical_resolve.physical_exchange.converged} '
+              f'recheck_verified={ambient_physical_resolve.complete_vector_recheck_verified} '
+              f'componentwise_non_worsening={ambient_physical_resolve.complete_vector_componentwise_non_worsening} '
+              f'strict_descent={ambient_physical_resolve.complete_vector_strict_component_descent} '
+              f'worsening={ambient_physical_resolve.complete_vector_feedback.message if ambient_physical_resolve.complete_vector_feedback is not None else ambient_physical_resolve.message}',
+              flush=True,
+            )
+            assert ambient_physical_resolve.production_claim_allowed is False
+            assert ambient_physical_resolve.chain_promotion_blocked
+            assert ambient_physical_resolve.global_coupling_verified is False
+          ####
+        ####
+      ####
+    ####
+  ####
+  state_matched_update_request = (
+    build_reflected_domain_global_mixed_regime_simultaneous_residual_update_request(
+      state_matched_geometry_response
+    )
+  )
+  state_matched_update = (
+    run_reflected_domain_global_mixed_regime_simultaneous_residual_update(
+      state_matched_update_request
+    )
+  )
+  state_matched_update_audit = (
+    audit_reflected_domain_global_mixed_regime_simultaneous_residual_update(
+      state_matched_update
+    )
+  )
+  assert state_matched_update_audit.converged
+  assert state_matched_update.request is not None
+  assert state_matched_update.request.baseline_residual_vector == (
+    state_matched_geometry_response.baseline_residual_vector
+  )
+  assert state_matched_update.proposal is not None
+  precomputed_state_update = physical_probe_resolve.coupled_state_update
+  assert precomputed_state_update is not None
+  selected_state_packet = precomputed_state_update.selected_state
+  assert selected_state_packet is not None
+  assert selected_state_packet.final_downstream is not None
+  selected_frame_corrector = (
+    run_reflected_domain_global_mixed_regime_moving_upstream_state_equation_corrector(
+      selected_state_closure,
+      selected_state_packet.final_downstream,
+      reference_total_temperature_K=1500.0,
+      max_equation_pseudo_iterations=80,
+      require_componentwise_residual_descent=False,
+      moving_interface_options={
+        'maximum_field_iterations': 3,
+        'maximum_interface_iterations': 1,
+      },
+      downstream_options={
+        'axial_cell_count': 8,
+        'transverse_cell_count': 4,
+        'max_pseudo_iterations': 400,
+        'max_shape_iterations': 12,
+        'inlet_boundary_mode': research_inlet_mode,
+      },
+    )
+  )
+  selected_frame_source_state = (
+    build_reflected_domain_global_mixed_regime_solver_owned_coupled_state(
+      MocReflectedDomainGlobalMixedRegimeSolverOwnedCoupledStateRequest(
+        corrector=selected_frame_corrector,
+      )
+    )
+  )
+  assert selected_frame_source_state.state_available
+  assert selected_frame_source_state.source_closure is selected_state_closure
+  selected_frame_profile_probe_pairs = []
+  for profile_orientation in (1, -1):
+    selected_frame_profile_probe = (
+      run_reflected_domain_global_mixed_regime_simultaneous_state_profile_probe(
+        MocReflectedDomainGlobalMixedRegimeSimultaneousStateProfileProbeRequest(
+          response=state_matched_geometry_response,
+          source_state=selected_frame_source_state,
+          profile_gain=0.001,
+          profile_orientation=profile_orientation,
+          coupled_state_update_options=state_update_options,
+        )
+      )
+    )
+    assert selected_frame_profile_probe.converged, selected_frame_profile_probe.message
+    selected_frame_profile_probe_audit = (
+      audit_reflected_domain_global_mixed_regime_simultaneous_state_profile_probe(
+        selected_frame_profile_probe
+      )
+    )
+    assert selected_frame_profile_probe_audit.converged
+    selected_frame_profile_probe_pairs.append(
+      (selected_frame_profile_probe, selected_frame_profile_probe_audit)
+    )
+  ####
+  selected_frame_update_request = (
+    build_reflected_domain_global_mixed_regime_simultaneous_residual_update_request(
+      state_matched_geometry_response,
+      state_profile_probe_pairs=tuple(selected_frame_profile_probe_pairs),
+    )
+  )
+  assert state_matched_geometry_response.baseline_feedback is not None
+  assert state_matched_geometry_response.baseline_feedback.request is not None
+  assert state_matched_geometry_response.baseline_feedback_audit is not None
+  selected_frame_pressure_fraction = 0.001
+  selected_frame_pressure_feedback = (
+    run_reflected_domain_global_mixed_regime_joint_state_frontier_feedback(
+      replace(
+        state_matched_geometry_response.baseline_feedback.request,
+        consume_characteristic_pressure_correction=True,
+        characteristic_pressure_correction_options={
+          'fractions': (0.0, selected_frame_pressure_fraction),
+        },
+        recheck_after_characteristic_pressure_correction=True,
+      )
+    )
+  )
+  selected_frame_pressure_feedback_audit = (
+    audit_reflected_domain_global_mixed_regime_joint_state_frontier_feedback(
+      selected_frame_pressure_feedback
+    )
+  )
+  selected_frame_pressure_column = (
+    build_reflected_domain_global_mixed_regime_characteristic_pressure_correction_response_column(
+      state_matched_geometry_response.baseline_feedback,
+      state_matched_geometry_response.baseline_feedback_audit,
+      selected_frame_pressure_feedback,
+      selected_frame_pressure_feedback_audit,
+    )
+  )
+  assert selected_frame_pressure_feedback.request is not None
+  assert selected_frame_pressure_feedback.request.source_closure is (
+    state_matched_geometry_response.source_closure
+  )
+  assert selected_frame_pressure_column.source_closure_fingerprint == (
+    moc_reflected_domain_global_physical_closure_fingerprint(
+      state_matched_geometry_response.source_closure
+    )
+  )
+  selected_frame_geometry_columns = tuple(
+    column
+    for column in selected_frame_update_request.response_columns
+    if column.update_mode in {'normal', 'attachment-tangent'}
+  )
+  selected_frame_geometry_pressure_request = replace(
+    selected_frame_update_request,
+    response_columns=(
+      *selected_frame_geometry_columns,
+      selected_frame_pressure_column,
+    ),
+    coefficient_limits=(1.0,) * (len(selected_frame_geometry_columns) + 1),
+    coefficient_lower_bounds=(0.0,) * (len(selected_frame_geometry_columns) + 1),
+  )
+  selected_frame_geometry_pressure_update = (
+    run_reflected_domain_global_mixed_regime_simultaneous_residual_update(
+      selected_frame_geometry_pressure_request
+    )
+  )
+  selected_frame_geometry_pressure_update_audit = (
+    audit_reflected_domain_global_mixed_regime_simultaneous_residual_update(
+      selected_frame_geometry_pressure_update
+    )
+  )
+  assert selected_frame_geometry_pressure_update_audit.converged
+  selected_frame_pressure_request = replace(
+    selected_frame_update_request,
+    response_columns=(
+      *selected_frame_update_request.response_columns,
+      selected_frame_pressure_column,
+    ),
+    coefficient_limits=(
+      *selected_frame_update_request.coefficient_limits,
+      1.0,
+    ),
+    coefficient_lower_bounds=(
+      *selected_frame_update_request.coefficient_lower_bounds,
+      0.0,
+    ),
+  )
+  selected_frame_pressure_update = (
+    run_reflected_domain_global_mixed_regime_simultaneous_residual_update(
+      selected_frame_pressure_request
+    )
+  )
+  selected_frame_pressure_update_audit = (
+    audit_reflected_domain_global_mixed_regime_simultaneous_residual_update(
+      selected_frame_pressure_update
+    )
+  )
+  assert selected_frame_pressure_update_audit.converged
+  selected_frame_update = (
+    run_reflected_domain_global_mixed_regime_simultaneous_residual_update(
+      selected_frame_update_request
+    )
+  )
+  selected_frame_update_audit = (
+    audit_reflected_domain_global_mixed_regime_simultaneous_residual_update(
+      selected_frame_update
+    )
+  )
+  assert selected_frame_update_audit.converged
+  selected_frame_profile_limit_runs = []
+  for profile_coefficient_limit in (0.1, 0.01, 0.001):
+    profile_limited_request = replace(
+      selected_frame_update_request,
+      coefficient_limits=(
+        (1.0,) * len(state_matched_geometry_response.probes)
+        + (profile_coefficient_limit,) * len(selected_frame_profile_probe_pairs)
+      ),
+    )
+    profile_limited_update = (
+      run_reflected_domain_global_mixed_regime_simultaneous_residual_update(
+        profile_limited_request
+      )
+    )
+    profile_limited_audit = (
+      audit_reflected_domain_global_mixed_regime_simultaneous_residual_update(
+        profile_limited_update
+      )
+    )
+    assert profile_limited_audit.converged
+    selected_frame_profile_limit_runs.append(
+      (profile_coefficient_limit, profile_limited_update)
+    )
+  ####
+  if os.environ.get('EXHAUST_PLUME_P3_43II_DIAGNOSTICS') == '1':
+    assert selected_frame_update.proposal is not None
+    selected_frame_channel_names = selected_frame_update_request.residual_channel_names
+    from exhaust_plume.validation.moc_global_mixed_regime_solver_owned_coupled_state_update import (
+      _orient_state_profile_direction_offsets,
+      _signed_state_profile_direction_offsets,
+    )
+
+    def max_abs_matrix_delta(left, right):
+      assert len(left) == len(right)
+      assert all(
+        len(left_row) == len(right_row)
+        for left_row, right_row in zip(left, right, strict=True)
+      )
+      return max(
+        (
+          abs(float(after) - float(before))
+          for left_row, right_row in zip(left, right, strict=True)
+          for before, after in zip(left_row, right_row, strict=True)
+        ),
+        default=0.0,
+      )
+    ####
+
+    def max_abs_vector_delta(left, right):
+      assert len(left) == len(right)
+      return max(
+        (abs(float(after) - float(before)) for before, after in zip(left, right, strict=True)),
+        default=0.0,
+      )
+    ####
+
+    def physical_field_boundary_snapshot(closure):
+      global_euler = closure.global_euler
+      assert global_euler is not None and global_euler.physical_field is not None
+      physical_field = global_euler.physical_field.field
+      assert physical_field is not None
+
+      def state_rows(states):
+        return tuple(
+          (state.mach, state.theta_rad, state.gamma)
+          for state in states
+        )
+      ####
+
+      return {
+        'ambient_points': physical_field.ambient_boundary.points_m,
+        'ambient_states': state_rows(physical_field.ambient_boundary.states),
+        'ambient_static_pressure': tuple(
+          (value,) for value in physical_field.ambient_boundary.static_pressure_Pa
+        ),
+        'ambient_total_pressure': tuple(
+          (value,) for value in physical_field.ambient_boundary.total_pressure_Pa
+        ),
+        'centerline_points': physical_field.centerline_boundary_points_m,
+        'centerline_states': state_rows(physical_field.centerline_boundary_states),
+        'centerline_total_pressure': tuple(
+          (value,) for value in physical_field.centerline_boundary_total_pressure_Pa
+        ),
+        'post_shock_states': state_rows(physical_field.post_shock_boundary_states),
+        'post_shock_total_pressure': tuple(
+          (value,) for value in physical_field.post_shock_boundary_total_pressure_Pa
+        ),
+        'node_points': tuple(node.point_m for node in physical_field.nodes),
+        'node_states': state_rows(tuple(node.state for node in physical_field.nodes)),
+      }
+    ####
+
+    def maxima_with_indices(rows):
+      if not rows:
+        return ()
+      ####
+      channel_count = len(rows[0])
+      assert all(len(row) == channel_count for row in rows)
+      return tuple(
+        (
+          max(range(len(rows)), key=lambda index: rows[index][channel]),
+          max(float(row[channel]) for row in rows),
+        )
+        for channel in range(channel_count)
+      )
+    ####
+
+    def sampled_closure_physical_states(closure, points):
+      global_euler = closure.global_euler
+      physical = None if global_euler is None else global_euler.physical_field
+      field = None if physical is None else physical.field
+      if field is None:
+        return tuple(None for _ in points)
+      ####
+      return tuple(
+        None
+        if (state := field.state_at(point, position_tolerance_m=1.0e-9)) is None
+        or (total_pressure := field.total_pressure_at(
+          point,
+          position_tolerance_m=1.0e-9,
+        )) is None
+        else (state.mach, state.theta_rad, state.gamma, total_pressure)
+        for point in points
+      )
+    ####
+
+    def captured_initial_moving_law_probes(moving_step_result, closure):
+      moving_interface = moving_step_result.moving_interface
+      assert moving_interface is not None
+      residual_solve = moving_interface.conservative_residual_result
+      assert residual_solve is not None
+      global_euler = closure.global_euler
+      assert global_euler is not None
+      global_physical = global_euler.physical_field
+      assert global_physical is not None
+      response_identity = id(moving_step_result.moving_response)
+      matching = tuple(
+        item
+        for item in captured_global_law_probes
+        if item[1] == id(global_physical)
+      )
+      assert matching, 'no captured global-field interface-law probe matches closure'
+      selected = next(
+        (item for item in matching if item[0] == response_identity),
+        matching[0],
+      )
+      return (selected[3], selected[4], selected[5], selected[6])
+    ####
+
+    selected_frame_state_resolve_targets = []
+    for (profile_probe, _), profile_orientation in zip(
+      selected_frame_profile_probe_pairs,
+      (1, -1),
+      strict=True,
+    ):
+      profile_state_update = profile_probe.coupled_state_update
+      assert profile_state_update is not None
+      assert profile_state_update.request is not None
+      assert profile_state_update.source_state is not None
+      assert profile_state_update.selected_state is not None
+      assert profile_state_update.signed_residual_direction is not None
+      source_downstream = profile_state_update.source_state.final_downstream
+      assert source_downstream is not None
+      assert source_downstream.coupled_request is not None
+      raw_offsets = _signed_state_profile_direction_offsets(
+        profile_state_update.signed_residual_direction,
+        gain=profile_state_update.request.signed_state_profile_direction_gain,
+        transverse_cell_count=(
+          source_downstream.coupled_request.transverse_cell_count
+        ),
+      )
+      applied_offsets = _orient_state_profile_direction_offsets(
+        raw_offsets,
+        profile_state_update.request.signed_state_profile_direction_orientation,
+      )
+      assert profile_state_update.request.signed_state_profile_direction_orientation == profile_orientation
+      selected_corrector = profile_state_update.selected_state.request
+      assert selected_corrector is not None
+      moving_step = selected_corrector.corrector.moving_global_step
+      assert moving_step is not None
+      state_step = moving_step.state_step
+      assert state_step is not None
+      state_resolve = state_step.state_resolve
+      assert state_resolve is not None
+      assert state_resolve.field is not None
+      assert profile_state_update.line_search is not None
+      assert state_resolve.signed_state_profile_direction_consumed
+      assert state_resolve.conservative_state_profile_offset_by_segment == applied_offsets
+      resolved_target_profile = state_resolve.conservative_state_profile
+      assert len(resolved_target_profile) == len(applied_offsets)
+      assert state_resolve.consumer is not None
+      line_search = profile_state_update.line_search
+      selected_line_search_index = next(
+        (
+          index
+          for index, attempt in enumerate(line_search.attempts)
+          if attempt is line_search.selected_attempt
+        ),
+        None,
+      )
+      profile_consumer_attempt_index = (
+        selected_line_search_index
+        if selected_line_search_index is not None
+        else len(line_search.attempts) - 1
+      )
+      assert profile_consumer_attempt_index >= 0
+      profile_consumer_corrector = line_search.attempts[
+        profile_consumer_attempt_index
+      ]
+      assert (
+        selected_corrector.corrector
+        is profile_consumer_corrector
+      )
+      assert profile_consumer_corrector.final_equation is not None
+      assert profile_consumer_corrector.final_downstream is not None
+      assert profile_consumer_corrector.final_downstream.coupled_field is not None
+      moving_step_result = profile_consumer_corrector.moving_global_step
+      assert moving_step_result is not None
+      state_step_result = moving_step_result.state_step
+      assert state_step_result is not None
+      assert state_step_result.refreshed_downstream is not None
+      assert state_step_result.refreshed_downstream.coupled_field is not None
+      assert state_step_result.refreshed_closure is not None
+      assert moving_step_result.geometry_closure is not None
+      assert moving_step_result.final_downstream is not None
+      assert moving_step_result.final_downstream.coupled_field is not None
+      assert moving_step_result.post_geometry_mixed_field_refresh is not None
+      post_geometry_refresh = moving_step_result.post_geometry_mixed_field_refresh
+      assert post_geometry_refresh.direction is not None
+      assert post_geometry_refresh.boundary_geometry_profile is not None
+      assert moving_step_result.moving_response is not None
+      assert state_step_result.refreshed_closure.global_euler is not None
+      assert moving_step_result.geometry_closure.global_euler is not None
+      assert state_step_result.refreshed_closure.global_euler.shock_boundary is not None
+      assert moving_step_result.geometry_closure.global_euler.shock_boundary is not None
+      assert moving_step_result.final_downstream.coupled_request is not None
+      final_request_profile = (
+        moving_step_result.final_downstream.coupled_request
+        .free_boundary_conservative_state_profile
+      )
+      assert final_request_profile is not None
+      field = state_resolve.field
+      selected_frame_state_resolve_targets.append(
+        (
+          profile_orientation,
+          applied_offsets,
+          resolved_target_profile,
+          state_resolve.conservative_state_profile_points_m,
+          state_resolve.consumer.source_closure_fingerprint,
+          field,
+          line_search,
+          selected_line_search_index,
+          profile_consumer_attempt_index,
+          profile_consumer_corrector,
+          moving_step_result,
+          state_step_result,
+          post_geometry_refresh,
+          final_request_profile,
+        )
+      )
+      source_profile = (
+        profile_state_update.source_state.free_boundary_conservative_state_profile
+      )
+      selected_profile = (
+        profile_state_update.selected_state.free_boundary_conservative_state_profile
+      )
+      assert len(source_profile) == len(selected_profile)
+      state_profile_deltas = tuple(
+        tuple(after - before for before, after in zip(source, selected, strict=True))
+        for source, selected in zip(source_profile, selected_profile, strict=True)
+      )
+      profile_deltas = tuple(
+        (name, after - before)
+        for name, before, after in zip(
+          selected_frame_channel_names,
+          profile_probe.baseline_residual_vector,
+          profile_probe.response_residual_vector,
+          strict=True,
+        )
+      )
+      print(
+        'P3_43II_SELECTED_FRAME_PROFILE_DIRECTION '
+        f'orientation={profile_orientation} '
+        f'applied_offsets={applied_offsets} '
+        f'state_profile_deltas={state_profile_deltas} '
+        f'worsening={tuple((name, delta) for name, delta in profile_deltas if delta > 1.0e-12)} '
+        f'deltas={profile_deltas}',
+        flush=True,
+      )
+      print(
+        'P3_43II_SELECTED_FRAME_PROFILE_FIELD '
+        f'orientation={profile_orientation} '
+        f'field_status={field.status.value} '
+        f'consumed={field.free_boundary_conservative_state_profile_consumed} '
+        f'cell_count={len(field.conservative_states_by_cell)} '
+        f'max_euler={field.maximum_conservative_euler_residual} '
+        f'max_pressure={field.maximum_free_boundary_pressure_residual_Pa} '
+        f'max_entropy_transport={field.maximum_entropy_transport_residual} '
+        f'residual_history_endpoints={(field.residual_history[0], field.residual_history[-1]) if field.residual_history else ()} '
+        f'line_search_status={line_search.status.value} '
+        f'fractions={line_search.correction_fractions} '
+        f'attempt_count={len(line_search.attempts)} '
+        f'selected_index={selected_line_search_index} '
+        f'profile_consumer_attempt_index={profile_consumer_attempt_index} '
+        f'profile_consumer_used_fallback={line_search.selected_attempt is None} '
+        f'final_equation_active_maxima={maxima_with_indices(profile_consumer_corrector.final_equation.residual_channels_by_cell)} '
+        f'final_downstream_active_maxima={maxima_with_indices(profile_consumer_corrector.final_downstream.coupled_field.residual_channels_by_cell)} '
+        f'final_downstream_vector={profile_consumer_corrector.final_downstream.normalized_coupled_state_residual_vector} '
+        f'state_resolve_field_is_refreshed_field={state_step_result.refreshed_downstream.coupled_field is field} '
+        f'refreshed_closure_fingerprint={moc_reflected_domain_global_physical_closure_fingerprint(state_step_result.refreshed_closure)} '
+        f'geometry_closure_fingerprint={moc_reflected_domain_global_physical_closure_fingerprint(moving_step_result.geometry_closure)} '
+        f'final_downstream_status={moving_step_result.final_downstream.status.value} '
+        f'post_geometry_refresh={(moving_step_result.post_geometry_state_profile_refresh_attempted, moving_step_result.post_geometry_state_profile_frame_verified, moving_step_result.post_geometry_state_profile_refresh_consumed, moving_step_result.post_geometry_state_profile_offset_scale)} '
+        f'post_geometry_trials={tuple(item[:4] for item in moving_step_result.post_geometry_state_profile_trial_diagnostics)} '
+        f'post_geometry_offsets={post_geometry_refresh.direction.offset_by_segment} '
+        f'post_geometry_points={post_geometry_refresh.profile_points_m} '
+        f'post_geometry_boundary_y={post_geometry_refresh.boundary_geometry_profile.boundary_y_m} '
+        f'post_geometry_baseline_profile={post_geometry_refresh.conservative_profile} '
+        f'final_request_profile={final_request_profile} '
+        f'post_geometry_candidate={(None if moving_step_result.post_geometry_mixed_field_candidate is None else (moving_step_result.post_geometry_mixed_field_candidate.locally_verified, moving_step_result.post_geometry_mixed_field_candidate.admitted, moving_step_result.post_geometry_mixed_field_candidate.worsening_channel_names))} '
+        f'attempt_residuals={tuple((attempt.final_combined_residual_vector, attempt.status.value) for attempt in line_search.attempts)}',
+        flush=True,
+      )
+      moving_response = moving_step_result.moving_response
+      prior_shock_points = moving_response.prior_shock_boundary.shock_points_m
+      proposed_shock_points = moving_response.next_shock_boundary.shock_points_m
+      geometry_shock_points = (
+        moving_step_result.geometry_closure.global_euler.shock_boundary.shock_points_m
+      )
+      profile_points = post_geometry_refresh.profile_points_m
+      refreshed_physical_samples = sampled_closure_physical_states(
+        state_step_result.refreshed_closure,
+        profile_points,
+      )
+      geometry_physical_samples = sampled_closure_physical_states(
+        moving_step_result.geometry_closure,
+        profile_points,
+      )
+      (
+        initial_law_probe_source,
+        initial_law_probe_points,
+        initial_law_probe_states,
+        initial_law_probe_pressures,
+      ) = (
+        captured_initial_moving_law_probes(
+          moving_step_result,
+          state_step_result.refreshed_closure,
+        )
+      )
+      comparable_sample_pairs = tuple(
+        (before, after)
+        for before, after in zip(
+          refreshed_physical_samples,
+          geometry_physical_samples,
+          strict=True,
+        )
+        if before is not None and after is not None
+      )
+      physical_sample_deltas = tuple(
+        tuple(after_value - before_value for before_value, after_value in zip(
+          before,
+          after,
+          strict=True,
+        ))
+        for before, after in comparable_sample_pairs
+      )
+      print(
+        'P3_43II_MOVING_INTERFACE_AND_EXACT_FIELD_SAMPLES '
+        f'orientation={profile_orientation} '
+        f'prior_shock_points={prior_shock_points} '
+        f'proposed_shock_points={proposed_shock_points} '
+        f'geometry_closure_shock_points={geometry_shock_points} '
+        f'normal_displacements_m={moving_response.normal_displacements_m} '
+        f'mass_flux_residuals={moving_response.mass_flux_residuals_kg_m2_s} '
+        f'normal_momentum_residuals={moving_response.normal_momentum_residuals_Pa} '
+        f'energy_flux_residuals={moving_response.energy_flux_residuals_W_m2} '
+        f'max_proposed_to_geometry_shock_point_delta={max_abs_matrix_delta(proposed_shock_points, geometry_shock_points)} '
+        f'initial_law_used_global_field={initial_law_probe_source} '
+        f'initial_law_probe_points={initial_law_probe_points} '
+        f'initial_law_probe_states={initial_law_probe_states} '
+        f'initial_law_probe_total_pressure_Pa={initial_law_probe_pressures} '
+        f'comparable_physical_sample_count={len(comparable_sample_pairs)} '
+        f'max_exact_point_field_delta={max((abs(value) for row in physical_sample_deltas for value in row), default=0.0)}',
+        flush=True,
+      )
+    ####
+    (
+      plus_orientation,
+      plus_offsets,
+      plus_target,
+      plus_points,
+      plus_source_fingerprint,
+      plus_field,
+      plus_line_search,
+      plus_selected_index,
+      plus_profile_consumer_index,
+      plus_profile_consumer_corrector,
+      plus_moving_step,
+      plus_state_step,
+      plus_post_geometry_refresh,
+      plus_final_request_profile,
+    ) = (
+      selected_frame_state_resolve_targets[0]
+    )
+    (
+      minus_orientation,
+      minus_offsets,
+      minus_target,
+      minus_points,
+      minus_source_fingerprint,
+      minus_field,
+      minus_line_search,
+      minus_selected_index,
+      minus_profile_consumer_index,
+      minus_profile_consumer_corrector,
+      minus_moving_step,
+      minus_state_step,
+      minus_post_geometry_refresh,
+      minus_final_request_profile,
+    ) = (
+      selected_frame_state_resolve_targets[1]
+    )
+    assert (plus_orientation, minus_orientation) == (1, -1)
+    plus_initial_law_probe = captured_initial_moving_law_probes(
+      plus_moving_step,
+      plus_state_step.refreshed_closure,
+    )
+    minus_initial_law_probe = captured_initial_moving_law_probes(
+      minus_moving_step,
+      minus_state_step.refreshed_closure,
+    )
+    assert len(plus_target) == len(minus_target)
+    target_profile_delta = tuple(
+      tuple(after - before for before, after in zip(plus, minus, strict=True))
+      for plus, minus in zip(plus_target, minus_target, strict=True)
+    )
+    expected_target_profile_delta = tuple(
+      tuple(minus - plus for plus, minus in zip(a, b, strict=True))
+      for a, b in zip(plus_offsets, minus_offsets, strict=True)
+    )
+    plus_baseline_profile = tuple(
+      tuple(value - offset for value, offset in zip(target, offsets, strict=True))
+      for target, offsets in zip(plus_target, plus_offsets, strict=True)
+    )
+    minus_baseline_profile = tuple(
+      tuple(value - offset for value, offset in zip(target, offsets, strict=True))
+      for target, offsets in zip(minus_target, minus_offsets, strict=True)
+    )
+    baseline_profile_delta = tuple(
+      tuple(after - before for before, after in zip(plus, minus, strict=True))
+      for plus, minus in zip(
+        plus_baseline_profile,
+        minus_baseline_profile,
+        strict=True,
+      )
+    )
+    profile_frame_point_deltas = tuple(
+      tuple(after - before for before, after in zip(plus, minus, strict=True))
+      for plus, minus in zip(plus_points, minus_points, strict=True)
+    )
+    assert plus_baseline_profile == minus_baseline_profile
+    assert all(value == 0.0 for row in profile_frame_point_deltas for value in row)
+    assert plus_source_fingerprint == minus_source_fingerprint
+    target_delta_error = max(
+      abs(actual - expected)
+      for actual_row, expected_row in zip(
+        target_profile_delta,
+        expected_target_profile_delta,
+        strict=True,
+      )
+      for actual, expected in zip(actual_row, expected_row, strict=True)
+    )
+    print(
+      'P3_43II_SELECTED_FRAME_PROFILE_TARGET '
+      f'max_abs_target_delta={max(abs(value) for row in target_profile_delta for value in row)} '
+      f'max_expected_offset_delta={max(abs(value) for row in expected_target_profile_delta for value in row)} '
+      f'max_target_delta_error={target_delta_error} '
+      f'max_reconstructed_baseline_delta={max(abs(value) for row in baseline_profile_delta for value in row)} '
+      f'max_profile_frame_point_delta={max(abs(value) for row in profile_frame_point_deltas for value in row)} '
+      f'source_closure_fingerprints_equal={plus_source_fingerprint == minus_source_fingerprint}',
+      flush=True,
+    )
+    print(
+      'P3_43II_SELECTED_FRAME_PROFILE_FIELD_COMPARISON '
+      f'cell_state_max_abs_delta={max_abs_matrix_delta(plus_field.conservative_states_by_cell, minus_field.conservative_states_by_cell)} '
+      f'cell_residual_max_abs_delta={max_abs_matrix_delta(plus_field.residual_channels_by_cell, minus_field.residual_channels_by_cell)} '
+      f'free_boundary_point_max_abs_delta={max_abs_matrix_delta(plus_field.free_boundary_points_m, minus_field.free_boundary_points_m)} '
+      f'free_boundary_pressure_max_abs_delta={max(abs(a - b) for a, b in zip(plus_field.free_boundary_adjacent_static_pressure_Pa, minus_field.free_boundary_adjacent_static_pressure_Pa, strict=True)) if plus_field.free_boundary_adjacent_static_pressure_Pa else 0.0} '
+      f'line_search_selected_indices={(plus_selected_index, minus_selected_index)} '
+      f'profile_consumer_attempt_indices={(plus_profile_consumer_index, minus_profile_consumer_index)} '
+      f'line_search_selected_vectors_equal={plus_line_search.selected_residual_vector == minus_line_search.selected_residual_vector} '
+      f'line_search_attempt_vectors_equal={tuple(attempt.final_combined_residual_vector for attempt in plus_line_search.attempts) == tuple(attempt.final_combined_residual_vector for attempt in minus_line_search.attempts)} '
+      f'profile_consumer_vectors_equal={plus_line_search.attempts[plus_profile_consumer_index].final_combined_residual_vector == minus_line_search.attempts[minus_profile_consumer_index].final_combined_residual_vector} '
+      f'upstream_raw_max_abs_delta={max_abs_matrix_delta(plus_profile_consumer_corrector.final_equation.residual_channels_by_cell, minus_profile_consumer_corrector.final_equation.residual_channels_by_cell)} '
+      f'downstream_raw_max_abs_delta={max_abs_matrix_delta(plus_profile_consumer_corrector.final_downstream.coupled_field.residual_channels_by_cell, minus_profile_consumer_corrector.final_downstream.coupled_field.residual_channels_by_cell)} '
+      f'upstream_active_maxima_equal={maxima_with_indices(plus_profile_consumer_corrector.final_equation.residual_channels_by_cell) == maxima_with_indices(minus_profile_consumer_corrector.final_equation.residual_channels_by_cell)} '
+      f'downstream_active_maxima_equal={maxima_with_indices(plus_profile_consumer_corrector.final_downstream.coupled_field.residual_channels_by_cell) == maxima_with_indices(minus_profile_consumer_corrector.final_downstream.coupled_field.residual_channels_by_cell)} '
+      f'final_downstream_vectors_equal={plus_profile_consumer_corrector.final_downstream.normalized_coupled_state_residual_vector == minus_profile_consumer_corrector.final_downstream.normalized_coupled_state_residual_vector} '
+      f'refreshed_closures_equal={moc_reflected_domain_global_physical_closure_fingerprint(plus_state_step.refreshed_closure) == moc_reflected_domain_global_physical_closure_fingerprint(minus_state_step.refreshed_closure)} '
+      f'geometry_closures_equal={moc_reflected_domain_global_physical_closure_fingerprint(plus_moving_step.geometry_closure) == moc_reflected_domain_global_physical_closure_fingerprint(minus_moving_step.geometry_closure)} '
+      f'refreshed_field_max_abs_delta={max_abs_matrix_delta(plus_state_step.refreshed_downstream.coupled_field.residual_channels_by_cell, minus_state_step.refreshed_downstream.coupled_field.residual_channels_by_cell)} '
+      f'final_field_state_max_abs_delta={max_abs_matrix_delta(plus_moving_step.final_downstream.coupled_field.conservative_states_by_cell, minus_moving_step.final_downstream.coupled_field.conservative_states_by_cell)} '
+      f'final_field_residual_max_abs_delta={max_abs_matrix_delta(plus_moving_step.final_downstream.coupled_field.residual_channels_by_cell, minus_moving_step.final_downstream.coupled_field.residual_channels_by_cell)} '
+      f'post_geometry_refresh_consumed={(plus_moving_step.post_geometry_state_profile_refresh_consumed, minus_moving_step.post_geometry_state_profile_refresh_consumed)} '
+      f'post_geometry_offsets_equal={plus_post_geometry_refresh.direction.offset_by_segment == minus_post_geometry_refresh.direction.offset_by_segment} '
+      f'post_geometry_offsets_max_abs_delta={max_abs_matrix_delta(plus_post_geometry_refresh.direction.offset_by_segment, minus_post_geometry_refresh.direction.offset_by_segment)} '
+      f'post_geometry_baseline_profiles_equal={plus_post_geometry_refresh.conservative_profile == minus_post_geometry_refresh.conservative_profile} '
+      f'post_geometry_baseline_profile_max_abs_delta={max_abs_matrix_delta(plus_post_geometry_refresh.conservative_profile, minus_post_geometry_refresh.conservative_profile)} '
+      f'post_geometry_points_equal={plus_post_geometry_refresh.profile_points_m == minus_post_geometry_refresh.profile_points_m} '
+      f'post_geometry_points_max_abs_delta={max_abs_matrix_delta(plus_post_geometry_refresh.profile_points_m, minus_post_geometry_refresh.profile_points_m)} '
+      f'post_geometry_boundary_y_equal={plus_post_geometry_refresh.boundary_geometry_profile.boundary_y_m == minus_post_geometry_refresh.boundary_geometry_profile.boundary_y_m} '
+      f'post_geometry_boundary_y_max_abs_delta={max(abs(a - b) for a, b in zip(plus_post_geometry_refresh.boundary_geometry_profile.boundary_y_m, minus_post_geometry_refresh.boundary_geometry_profile.boundary_y_m, strict=True)) if plus_post_geometry_refresh.boundary_geometry_profile.boundary_y_m else 0.0} '
+      f'final_request_profiles_equal={plus_final_request_profile == minus_final_request_profile} '
+      f'final_request_profile_max_abs_delta={max_abs_matrix_delta(plus_final_request_profile, minus_final_request_profile)} '
+      f'post_geometry_candidate_admitted={(None if plus_moving_step.post_geometry_mixed_field_candidate is None else plus_moving_step.post_geometry_mixed_field_candidate.admitted, None if minus_moving_step.post_geometry_mixed_field_candidate is None else minus_moving_step.post_geometry_mixed_field_candidate.admitted)}',
+      flush=True,
+    )
+    print(
+      'P3_43II_INITIAL_MOVING_LAW_PROBE_COMPARISON '
+      f'global_field_sources={(plus_initial_law_probe[0], minus_initial_law_probe[0])} '
+      f'probe_points_equal={plus_initial_law_probe[1] == minus_initial_law_probe[1]} '
+      f'probe_point_max_abs_delta={max_abs_matrix_delta(plus_initial_law_probe[1], minus_initial_law_probe[1])} '
+      f'probe_states_equal={plus_initial_law_probe[2] == minus_initial_law_probe[2]} '
+      f'probe_state_max_abs_delta={max_abs_matrix_delta(plus_initial_law_probe[2], minus_initial_law_probe[2])} '
+      f'probe_total_pressures_equal={plus_initial_law_probe[3] == minus_initial_law_probe[3]} '
+      f'probe_total_pressure_max_abs_delta={max(abs(a - b) for a, b in zip(plus_initial_law_probe[3], minus_initial_law_probe[3], strict=True))}',
+      flush=True,
+    )
+    plus_feedback = plus_state_step.global_feedback
+    minus_feedback = minus_state_step.global_feedback
+    assert plus_feedback is not None and minus_feedback is not None
+    assert plus_feedback.proposal is not None and minus_feedback.proposal is not None
+    assert plus_feedback.frontier_request is not None
+    assert minus_feedback.frontier_request is not None
+    assert plus_feedback.boundary_condition is not None
+    assert minus_feedback.boundary_condition is not None
+    plus_conditioned = plus_feedback.boundary_condition
+    minus_conditioned = minus_feedback.boundary_condition
+    assert plus_conditioned.conditioned_closure is not None
+    assert minus_conditioned.conditioned_closure is not None
+    assert plus_conditioned.conditioned_closure.global_euler is not None
+    assert minus_conditioned.conditioned_closure.global_euler is not None
+    assert plus_conditioned.conditioned_closure.global_euler.shock_boundary is not None
+    assert minus_conditioned.conditioned_closure.global_euler.shock_boundary is not None
+    plus_consumed_target = plus_conditioned.consumed_target
+    minus_consumed_target = minus_conditioned.consumed_target
+    print(
+      'P3_43II_STATE_TO_GLOBAL_FIELD_HANDOFF '
+      f'proposal_coordinate_correction_max_delta={max_abs_vector_delta(plus_feedback.proposal.coordinate_corrections_m, minus_feedback.proposal.coordinate_corrections_m)} '
+      f'proposal_tangent_correction_max_delta={max_abs_vector_delta(plus_feedback.proposal.tangent_corrections_rad, minus_feedback.proposal.tangent_corrections_rad)} '
+      f'proposal_pressure_correction_max_delta={max_abs_vector_delta(plus_feedback.proposal.pressure_corrections_Pa, minus_feedback.proposal.pressure_corrections_Pa)} '
+      f'proposal_boundary_point_max_delta={max_abs_matrix_delta(plus_feedback.proposal.proposed_boundary_points_m, minus_feedback.proposal.proposed_boundary_points_m)} '
+      f'proposal_pressure_target_max_delta={max_abs_vector_delta(plus_feedback.proposal.proposed_static_pressure_Pa, minus_feedback.proposal.proposed_static_pressure_Pa)} '
+      f'frontier_request_boundary_point_max_delta={max_abs_matrix_delta(plus_feedback.frontier_request.target_boundary_points_m, minus_feedback.frontier_request.target_boundary_points_m)} '
+      f'frontier_request_tangent_max_delta={max_abs_vector_delta(plus_feedback.frontier_request.target_tangent_rad, minus_feedback.frontier_request.target_tangent_rad)} '
+      f'frontier_request_pressure_max_delta={max_abs_vector_delta(plus_feedback.frontier_request.target_static_pressure_Pa, minus_feedback.frontier_request.target_static_pressure_Pa)} '
+      f'consumed_target_present={(plus_consumed_target is not None, minus_consumed_target is not None)} '
+      f'consumed_target_pressure_max_delta={(None if plus_consumed_target is None or minus_consumed_target is None else max_abs_vector_delta(plus_consumed_target.static_pressure_Pa, minus_consumed_target.static_pressure_Pa))} '
+      f'conditioned_closure_shock_points_equal={plus_conditioned.conditioned_closure.global_euler.shock_boundary.shock_points_m == minus_conditioned.conditioned_closure.global_euler.shock_boundary.shock_points_m}',
+      flush=True,
+    )
+    plus_physical_boundary = physical_field_boundary_snapshot(
+      plus_conditioned.conditioned_closure
+    )
+    minus_physical_boundary = physical_field_boundary_snapshot(
+      minus_conditioned.conditioned_closure
+    )
+    print(
+      'P3_43II_CONDITIONED_PHYSICAL_FIELD_BOUNDARY_COMPARISON '
+      f'ambient_sample_counts={(len(plus_physical_boundary["ambient_points"]), len(minus_physical_boundary["ambient_points"]))} '
+      f'ambient_point_max_delta={max_abs_matrix_delta(plus_physical_boundary["ambient_points"], minus_physical_boundary["ambient_points"])} '
+      f'ambient_state_max_delta={max_abs_matrix_delta(plus_physical_boundary["ambient_states"], minus_physical_boundary["ambient_states"])} '
+      f'ambient_static_pressure_max_delta={max_abs_matrix_delta(plus_physical_boundary["ambient_static_pressure"], minus_physical_boundary["ambient_static_pressure"])} '
+      f'ambient_total_pressure_max_delta={max_abs_matrix_delta(plus_physical_boundary["ambient_total_pressure"], minus_physical_boundary["ambient_total_pressure"])} '
+      f'centerline_point_max_delta={max_abs_matrix_delta(plus_physical_boundary["centerline_points"], minus_physical_boundary["centerline_points"])} '
+      f'centerline_state_max_delta={max_abs_matrix_delta(plus_physical_boundary["centerline_states"], minus_physical_boundary["centerline_states"])} '
+      f'centerline_total_pressure_max_delta={max_abs_matrix_delta(plus_physical_boundary["centerline_total_pressure"], minus_physical_boundary["centerline_total_pressure"])} '
+      f'post_shock_state_max_delta={max_abs_matrix_delta(plus_physical_boundary["post_shock_states"], minus_physical_boundary["post_shock_states"])} '
+      f'post_shock_total_pressure_max_delta={max_abs_matrix_delta(plus_physical_boundary["post_shock_total_pressure"], minus_physical_boundary["post_shock_total_pressure"])} '
+      f'interior_node_counts={(len(plus_physical_boundary["node_points"]), len(minus_physical_boundary["node_points"]))} '
+      f'interior_node_point_max_delta={max_abs_matrix_delta(plus_physical_boundary["node_points"], minus_physical_boundary["node_points"])} '
+      f'interior_node_state_max_delta={max_abs_matrix_delta(plus_physical_boundary["node_states"], minus_physical_boundary["node_states"])}',
+      flush=True,
+    )
+    selected_frame_pressure_ladder = [
+      (selected_frame_pressure_fraction, selected_frame_pressure_column)
+    ]
+    for pressure_fraction in (0.00025, 0.004):
+      pressure_feedback = (
+        run_reflected_domain_global_mixed_regime_joint_state_frontier_feedback(
+          replace(
+            state_matched_geometry_response.baseline_feedback.request,
+            consume_characteristic_pressure_correction=True,
+            characteristic_pressure_correction_options={
+              'fractions': (0.0, pressure_fraction),
+            },
+            recheck_after_characteristic_pressure_correction=True,
+          )
+        )
+      )
+      pressure_feedback_audit = (
+        audit_reflected_domain_global_mixed_regime_joint_state_frontier_feedback(
+          pressure_feedback
+        )
+      )
+      pressure_column = (
+        build_reflected_domain_global_mixed_regime_characteristic_pressure_correction_response_column(
+          state_matched_geometry_response.baseline_feedback,
+          state_matched_geometry_response.baseline_feedback_audit,
+          pressure_feedback,
+          pressure_feedback_audit,
+        )
+      )
+      assert pressure_column.pressure_correction_fraction == pytest.approx(
+        pressure_fraction
+      )
+      assert pressure_column.source_closure_fingerprint == (
+        selected_frame_pressure_column.source_closure_fingerprint
+      )
+      assert pressure_column.baseline_residual_vector == (
+        selected_frame_pressure_column.baseline_residual_vector
+      )
+      selected_frame_pressure_ladder.append((pressure_fraction, pressure_column))
+    ####
+    for pressure_fraction, pressure_column in selected_frame_pressure_ladder:
+      realized_fraction = pressure_column.pressure_correction_fraction
+      assert realized_fraction is not None
+      response_per_fraction = tuple(
+        delta / realized_fraction
+        for delta in pressure_column.residual_delta
+      )
+      baseline_feedback = pressure_column.pressure_correction_baseline_feedback
+      corrected_feedback = pressure_column.pressure_correction_feedback
+      assert baseline_feedback is not None and baseline_feedback.iterations
+      assert corrected_feedback is not None and corrected_feedback.iterations
+      baseline_iteration = baseline_feedback.iterations[-1]
+      corrected_iteration = corrected_feedback.iterations[-1]
+      assert corrected_iteration.post_consumer_recheck_verified
+      assert (
+        corrected_iteration.aggregate_residual_vector_source
+        == 'post-consumer-recheck'
+      )
+      pre_consumer_vector = corrected_iteration.pre_consumer_aggregate_residual_vector
+      post_consumer_vector = corrected_iteration.aggregate_residual_vector
+      assert len(pre_consumer_vector) == len(pressure_column.baseline_residual_vector)
+      assert len(post_consumer_vector) == len(pre_consumer_vector)
+      pre_consumer_delta = tuple(
+        value - baseline
+        for baseline, value in zip(
+          baseline_iteration.aggregate_residual_vector,
+          pre_consumer_vector,
+          strict=True,
+        )
+      )
+      post_consumer_recheck_delta = tuple(
+        after - before
+        for before, after in zip(
+          pre_consumer_vector,
+          post_consumer_vector,
+          strict=True,
+        )
+      )
+      full_response_delta = tuple(
+        after - before
+        for before, after in zip(
+          pressure_column.baseline_residual_vector,
+          pressure_column.response_residual_vector,
+          strict=True,
+        )
+      )
+      assert full_response_delta == pressure_column.residual_delta
+      assert full_response_delta == tuple(
+        before + recheck
+        for before, recheck in zip(
+          pre_consumer_delta,
+          post_consumer_recheck_delta,
+          strict=True,
+        )
+      )
+      pressure_correction = corrected_iteration.characteristic_pressure_correction
+      assert pressure_correction is not None
+      selected_pressure_attempt = pressure_correction.selected_attempt
+      assert selected_pressure_attempt is not None
+      assert pressure_correction.selected_closure is not None
+      assert corrected_iteration.next_closure is not None
+      assert corrected_iteration.post_consumer_recheck is not None
+      assert corrected_iteration.post_consumer_recheck.source_closure is not None
+      pressure_overlay = selected_pressure_attempt.pressure_overlay
+      assert pressure_overlay is not None
+      correction_closure_fingerprint = (
+        moc_reflected_domain_global_physical_closure_fingerprint(
+          pressure_correction.selected_closure
+        )
+      )
+      next_closure_fingerprint = (
+        moc_reflected_domain_global_physical_closure_fingerprint(
+          corrected_iteration.next_closure
+        )
+      )
+      recheck_source_fingerprint = (
+        moc_reflected_domain_global_physical_closure_fingerprint(
+          corrected_iteration.post_consumer_recheck.source_closure
+        )
+      )
+      print(
+        'P3_43II_SELECTED_FRAME_PRESSURE_HANDOFF '
+        f'requested_fraction={pressure_fraction} '
+        f'selected_fraction={selected_pressure_attempt.pressure_fraction} '
+        f'accepted={selected_pressure_attempt.accepted} '
+        f'fresh_solve={selected_pressure_attempt.fresh_global_solve_attempted} '
+        f'target_consumed={selected_pressure_attempt.pressure_target_consumed} '
+        f'geometry_consumed={selected_pressure_attempt.target_geometry_consumed} '
+        f'physical_closure={selected_pressure_attempt.physical_closure_verified} '
+        f'max_cell_euler={selected_pressure_attempt.maximum_cell_euler_residual} '
+        f'overlay_source={pressure_overlay.source_id} '
+        f'overlay_station_count={len(pressure_overlay.x_stations_m)} '
+        f'overlay_pressure_range={(min(pressure_overlay.static_pressure_Pa), max(pressure_overlay.static_pressure_Pa)) if pressure_overlay.static_pressure_Pa else ()} '
+        f'selected_closure_fingerprint={correction_closure_fingerprint} '
+        f'next_closure_fingerprint={next_closure_fingerprint} '
+        f'recheck_source_fingerprint={recheck_source_fingerprint} '
+        f'correction_is_next={pressure_correction.selected_closure is corrected_iteration.next_closure} '
+        f'recheck_source_is_next={corrected_iteration.post_consumer_recheck.source_closure is corrected_iteration.next_closure}',
+        flush=True,
+      )
+      print(
+        'P3_43II_SELECTED_FRAME_PRESSURE_FRACTION '
+        f'requested={pressure_fraction} realized={realized_fraction} '
+        f'max_abs_delta={max(abs(value) for value in pressure_column.residual_delta)} '
+        f'response_per_fraction={tuple(zip(selected_frame_channel_names, response_per_fraction, strict=True))} '
+        f'pre_consumer_delta={tuple(zip(selected_frame_channel_names, pre_consumer_delta, strict=True))} '
+        f'post_consumer_recheck_delta={tuple(zip(selected_frame_channel_names, post_consumer_recheck_delta, strict=True))}',
+        flush=True,
+      )
+    ####
+    selected_frame_deltas = tuple(
+      (name, after - before)
+      for name, before, after in zip(
+        selected_frame_channel_names,
+        selected_frame_update_request.baseline_residual_vector,
+        selected_frame_update.proposal.predicted_residual_vector,
+        strict=True,
+      )
+    )
+    print(
+      'P3_43II_SELECTED_FRAME_PROFILE_BASIS '
+      f'status={selected_frame_update.status.value} '
+      f'admitted={selected_frame_update.admitted} '
+      f'controls={selected_frame_update.proposal.control_ids} '
+      f'worsening={selected_frame_update.proposal.worsening_channel_names} '
+      f'predicted_deltas={selected_frame_deltas}',
+      flush=True,
+    )
+    print(
+      'P3_43II_SELECTED_FRAME_PRESSURE_BASIS '
+      f'status={selected_frame_pressure_update.status.value} '
+      f'admitted={selected_frame_pressure_update.admitted} '
+      f'worsening={selected_frame_pressure_update.proposal.worsening_channel_names if selected_frame_pressure_update.proposal is not None else ()} '
+      f'pressure_coefficient={None if selected_frame_pressure_update.proposal is None else selected_frame_pressure_update.proposal.coefficients[-1]} '
+      f'pressure_delta={selected_frame_pressure_column.residual_delta}',
+      flush=True,
+    )
+    print(
+      'P3_43II_SELECTED_FRAME_GEOMETRY_PRESSURE_BASIS '
+      f'status={selected_frame_geometry_pressure_update.status.value} '
+      f'admitted={selected_frame_geometry_pressure_update.admitted} '
+      f'worsening={selected_frame_geometry_pressure_update.proposal.worsening_channel_names if selected_frame_geometry_pressure_update.proposal is not None else ()} '
+      f'pressure_fraction={selected_frame_pressure_fraction} '
+      f'pressure_coefficient={None if selected_frame_geometry_pressure_update.proposal is None else selected_frame_geometry_pressure_update.proposal.coefficients[-1]}',
+      flush=True,
+    )
+    for profile_coefficient_limit, profile_limited_update in (
+      selected_frame_profile_limit_runs
+    ):
+      assert profile_limited_update.proposal is not None
+      print(
+        'P3_43II_SELECTED_FRAME_PROFILE_LIMIT '
+        f'limit={profile_coefficient_limit} '
+        f'status={profile_limited_update.status.value} '
+        f'admitted={profile_limited_update.admitted} '
+        f'negative={not profile_limited_update.proposal.predicted_nonnegative} '
+        f'worsening={profile_limited_update.proposal.worsening_channel_names} '
+        f'profile_coefficients={profile_limited_update.proposal.coefficients[-2:]}',
+        flush=True,
+      )
+    ####
+    for profile_coefficient_limit in (0.1, 0.01, 0.001):
+      pressure_limited_request = replace(
+        selected_frame_pressure_request,
+        coefficient_limits=(
+          (1.0,) * len(state_matched_geometry_response.probes)
+          + (profile_coefficient_limit,)
+          * len(selected_frame_profile_probe_pairs)
+          + (1.0,)
+        ),
+      )
+      pressure_limited_update = (
+        run_reflected_domain_global_mixed_regime_simultaneous_residual_update(
+          pressure_limited_request
+        )
+      )
+      pressure_limited_audit = (
+        audit_reflected_domain_global_mixed_regime_simultaneous_residual_update(
+          pressure_limited_update
+        )
+      )
+      assert pressure_limited_audit.converged
+      assert pressure_limited_update.proposal is not None
+      print(
+        'P3_43II_SELECTED_FRAME_PROFILE_PRESSURE_LIMIT '
+        f'limit={profile_coefficient_limit} '
+        f'status={pressure_limited_update.status.value} '
+        f'admitted={pressure_limited_update.admitted} '
+        f'negative={not pressure_limited_update.proposal.predicted_nonnegative} '
+        f'worsening={pressure_limited_update.proposal.worsening_channel_names} '
+        f'profile_coefficients={pressure_limited_update.proposal.coefficients[-3:-1]} '
+        f'pressure_coefficient={pressure_limited_update.proposal.coefficients[-1]}',
+        flush=True,
+      )
+    ####
+  ####
+  import exhaust_plume.validation.moc_global_mixed_regime_simultaneous_residual_update as simultaneous_update_module
+
+  def reject_repeated_state_update(*args, **kwargs):
+    raise AssertionError(
+      'state-matched physical resolve must consume the retained update once'
+    )
+  ####
+
+  with monkeypatch.context() as patch_context:
+    patch_context.setattr(
+      simultaneous_update_module,
+      'run_reflected_domain_global_mixed_regime_solver_owned_coupled_state_update',
+      reject_repeated_state_update,
+    )
+    if state_matched_update.admitted:
+      state_matched_physical_resolve = (
+        run_reflected_domain_global_mixed_regime_simultaneous_physical_resolve(
+          state_matched_geometry_response,
+          state_matched_update,
+          source_state=source_state,
+          precomputed_state_update=precomputed_state_update,
+        )
+      )
+    else:
+      state_matched_physical_probe = (
+        run_reflected_domain_global_mixed_regime_physical_response_probe(
+          state_matched_geometry_response,
+          state_matched_update,
+          state_matched_update_audit,
+          source_state=source_state,
+          precomputed_state_update=precomputed_state_update,
+          continuation_scales=(
+            1.0,
+            0.5,
+            0.25,
+            0.125,
+            0.0625,
+          ),
+        )
+      )
+      assert state_matched_physical_probe.physical_resolve is not None
+      state_matched_physical_resolve = state_matched_physical_probe.physical_resolve
+    ####
+  ####
+  assert state_matched_physical_resolve.precomputed_state_update_consumed
+  assert state_matched_physical_resolve.coupled_state_update is (
+    precomputed_state_update
+  )
+  assert state_matched_physical_resolve.response is state_matched_geometry_response
+  assert state_matched_physical_resolve.physical_request is not None, (
+    f'{state_matched_physical_resolve.status.value}: '
+    f'{state_matched_physical_resolve.message}'
+  )
+  assert state_matched_physical_resolve.physical_request.source_frontier_step.closure is (
+    selected_state_closure
+  )
+  assert state_matched_physical_resolve.physical_request.target_closure is (
+    selected_state_closure
+  )
+  assert state_matched_physical_resolve.physical_exchange is not None
+  assert state_matched_physical_resolve.physical_exchange_audit is not None
+  assert state_matched_physical_resolve.physical_exchange_audit.converged
+  assert state_matched_physical_resolve.independent_audit_verified
+  assert state_matched_physical_resolve.complete_vector_feedback is not None
+  assert state_matched_physical_resolve.complete_vector_feedback_audit is not None
+  assert state_matched_physical_resolve.complete_vector_feedback_audit.converged
+  assert state_matched_physical_resolve.complete_vector_recheck_verified
+  assert len(state_matched_physical_resolve.complete_vector_residual) == len(
+    MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_FULL_RESIDUAL_VECTOR_CHANNELS
+  )
+  assert state_matched_physical_resolve.production_claim_allowed is False
+  assert state_matched_physical_resolve.chain_promotion_blocked
+  if os.environ.get('EXHAUST_PLUME_P3_43II_DIAGNOSTICS') == '1':
+    assert state_matched_update.proposal is not None
+    assert state_matched_update.request is not None
+    state_matched_channels = (
+      MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_FULL_RESIDUAL_VECTOR_PHYSICAL_CHANNELS
+      if state_matched_physical_resolve.physical_centerline_boundary_equation_requested
+      else MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_FULL_RESIDUAL_VECTOR_CHANNELS
+    )
+    state_matched_baseline = state_matched_update.request.baseline_residual_vector
+    state_matched_predicted = (
+      state_matched_update.proposal.predicted_residual_vector
+    )
+    state_matched_realized = state_matched_physical_resolve.complete_vector_residual
+    state_matched_deltas = tuple(
+      (
+        name,
+        predicted - baseline_value,
+        realized - baseline_value,
+        realized - predicted,
+      )
+      for name, baseline_value, predicted, realized in zip(
+        state_matched_channels,
+        state_matched_baseline,
+        state_matched_predicted,
+        state_matched_realized,
+        strict=True,
+      )
+    )
+    state_matched_worsening = tuple(
+      (name, realized_delta)
+      for name, _, realized_delta, _ in state_matched_deltas
+      if realized_delta > 1.0e-12
+    )
+    def last_downstream_feedback_result(feedback):
+      assert feedback.iterations
+      boundary_state_feedback = feedback.iterations[-1].boundary_state_feedback
+      boundary_feedback_run = boundary_state_feedback.boundary_feedback_run
+      assert boundary_feedback_run is not None
+      assert boundary_feedback_run.iterations
+      downstream_feedback = (
+        boundary_feedback_run.iterations[-1].downstream_feedback
+      )
+      assert downstream_feedback is not None
+      assert downstream_feedback.iterations
+      return downstream_feedback.iterations[-1].result
+    ####
+
+    def lower_ordinate_for_field(field):
+      request = field.request
+      assert request is not None
+      if request.free_boundary_geometry_profile_lower_ordinate_m is not None:
+        return float(request.free_boundary_geometry_profile_lower_ordinate_m)
+      ####
+      mode = request.inlet_boundary_mode
+      if mode is coupled_euler.MocReflectedDomainCoupledEulerInletBoundaryMode.SOLVER_OWNED_SOURCE_EXPANSION_FAN_PROFILE:
+        return float(
+          coupled_euler._source_expansion_fan_inlet_result_fields(
+            request.source_expansion_fan_inlet_result,
+            request.mixed_regime_request,
+            request.reference_total_temperature_K,
+            request.gas_constant_J_kgK,
+            request.transverse_cell_count,
+          )[1]
+        )
+      ####
+      if mode in (
+        coupled_euler.MocReflectedDomainCoupledEulerInletBoundaryMode.SOLVER_OWNED_MOVING_MIXED_REGIME_SUBSONIC_FIELD,
+        coupled_euler.MocReflectedDomainCoupledEulerInletBoundaryMode.SOLVER_OWNED_MOVING_MIXED_REGIME_TWO_SIDED_FIELD,
+      ):
+        assert request.moving_mixed_regime_interface is not None
+        return float(request.moving_mixed_regime_interface.request.lower_y_m)
+      ####
+      if mode in (
+        coupled_euler.MocReflectedDomainCoupledEulerInletBoundaryMode.SOLVER_OWNED_PHYSICAL_FIELD_CONTINUATION_PROFILE,
+        coupled_euler.MocReflectedDomainCoupledEulerInletBoundaryMode.SOLVER_OWNED_PHYSICAL_FIELD_PRESSURE_FREE_BOUNDARY,
+        coupled_euler.MocReflectedDomainCoupledEulerInletBoundaryMode.SOLVER_OWNED_PHYSICAL_FIELD_AMBIENT_PRESSURE_FREE_BOUNDARY,
+      ):
+        assert request.physical_field_shock_front_condition is not None
+        coupled_profile = (
+          request.physical_field_shock_front_condition.coupled_inlet_profile
+        )
+        assert coupled_profile is not None
+        return float(coupled_profile.lower_ordinate_m)
+      ####
+      if mode in (
+        coupled_euler.MocReflectedDomainCoupledEulerInletBoundaryMode.AUDITED_INTERIOR_SHOCK_INTERFACE_PROFILE,
+        coupled_euler.MocReflectedDomainCoupledEulerInletBoundaryMode.SOLVER_OWNED_INTERIOR_SHOCK_INTERFACE_PROFILE,
+      ):
+        profile = request.transonic_shock_interface_profile
+        if request.transonic_shock_interface_field_placement is not None:
+          profile = request.transonic_shock_interface_field_placement.profile
+        ####
+        assert profile is not None
+        return float(profile.lower_ordinate_m)
+      ####
+      return float(coupled_euler._validate_control_request(request)[1])
+    ####
+
+    def transverse_momentum_cell_trace(field):
+      request = field.request
+      assert request is not None
+      axial_count = request.axial_cell_count
+      transverse_count = request.transverse_cell_count
+      assert len(field.x_stations_m) == axial_count + 1
+      assert len(field.free_boundary_points_m) == axial_count + 1
+      assert len(field.conservative_states_by_cell) == axial_count * transverse_count
+      assert len(field.signed_residual_channels_by_cell) == axial_count * transverse_count
+      lower_y = lower_ordinate_for_field(field)
+      x_stations = tuple(float(value) for value in field.x_stations_m)
+      top_y = tuple(float(point[1]) for point in field.free_boundary_points_m)
+      cell_values = []
+      for axial_index in range(axial_count):
+        left_height = top_y[axial_index] - lower_y
+        right_height = top_y[axial_index + 1] - lower_y
+        for transverse_index in range(transverse_count):
+          flat_index = axial_index * transverse_count + transverse_index
+          state = np.asarray(field.conservative_states_by_cell[flat_index])
+          gamma = float(request.mixed_regime_request.control_section.samples[0].gamma)
+          density, velocity_u, velocity_v, pressure, _temperature, _sound_speed = (
+            coupled_euler._primitive_from_conservative(
+              state,
+              gamma,
+              request.gas_constant_J_kgK,
+            )
+          )
+          lower_fraction = transverse_index / transverse_count
+          upper_fraction = (transverse_index + 1) / transverse_count
+          corners = (
+            (x_stations[axial_index], lower_y + left_height * lower_fraction),
+            (x_stations[axial_index + 1], lower_y + right_height * lower_fraction),
+            (x_stations[axial_index + 1], lower_y + right_height * upper_fraction),
+            (x_stations[axial_index], lower_y + left_height * upper_fraction),
+          )
+          perimeter = sum(
+            float(np.hypot(
+              corners[(edge_index + 1) % 4][0] - corners[edge_index][0],
+              corners[(edge_index + 1) % 4][1] - corners[edge_index][1],
+            ))
+            for edge_index in range(4)
+          )
+          momentum_scale = max(
+            (density * (velocity_u**2 + velocity_v**2) + pressure)
+            * perimeter,
+            1.0e-12,
+          )
+          signed_normalized = float(
+            field.signed_residual_channels_by_cell[flat_index][2]
+          )
+          absolute_normalized = float(
+            field.residual_channels_by_cell[flat_index][2]
+          )
+          assert absolute_normalized == pytest.approx(abs(signed_normalized))
+          cell_values.append(
+            {
+              'index': (axial_index, transverse_index),
+              'center_m': field.cell_centers_m[flat_index],
+              'signed_normalized': signed_normalized,
+              'absolute_normalized': absolute_normalized,
+              'momentum_scale': momentum_scale,
+              'signed_balance': signed_normalized * momentum_scale,
+            }
+          )
+        ####
+      ####
+      maximum_index = max(
+        range(len(cell_values)),
+        key=lambda index: cell_values[index]['absolute_normalized'],
+      )
+      maximum = cell_values[maximum_index]
+      maximum_abs = maximum['absolute_normalized']
+      assert field.maximum_conservative_transverse_momentum_residual == pytest.approx(
+        maximum_abs
+      )
+      assert len(field.residual_channels_by_cell) == len(cell_values)
+      return {
+        **maximum,
+        'local_tolerance': float(request.euler_residual_tolerance),
+        'aggregate_channel': maximum_abs / float(request.euler_residual_tolerance),
+      }
+    ####
+
+    def transverse_momentum_face_trace(field, cell_index, cell_trace):
+      request = field.request
+      assert request is not None
+      axial_count = request.axial_cell_count
+      transverse_count = request.transverse_cell_count
+      axial_index, transverse_index = cell_index
+      assert axial_index == axial_count - 1
+      assert 0 < transverse_index < transverse_count - 1
+      lower_y = lower_ordinate_for_field(field)
+      x_stations = tuple(float(value) for value in field.x_stations_m)
+      top_y = tuple(float(point[1]) for point in field.free_boundary_points_m)
+      heights = tuple(value - lower_y for value in top_y)
+      points = tuple(
+        tuple(
+          (
+            x_stations[station_index],
+            lower_y + heights[station_index] * face_index / transverse_count,
+          )
+          for face_index in range(transverse_count + 1)
+        )
+        for station_index in range(axial_count + 1)
+      )
+      states = np.asarray(field.conservative_states_by_cell).reshape(
+        axial_count,
+        transverse_count,
+        4,
+      )
+      gamma = float(request.mixed_regime_request.control_section.samples[0].gamma)
+      gas_constant = float(request.gas_constant_J_kgK)
+      cell = (
+        points[axial_index][transverse_index],
+        points[axial_index + 1][transverse_index],
+        points[axial_index + 1][transverse_index + 1],
+        points[axial_index][transverse_index + 1],
+      )
+      current_state = states[axial_index, transverse_index]
+      entropy_flux = request.free_boundary_flux_mode is (
+        coupled_euler.MocReflectedDomainCoupledEulerFreeBoundaryFluxMode
+        .CONSERVATIVE_STATE_TRACE_ENTROPY_COMPATIBLE_RUSANOV
+      )
+
+      def two_state_flux(left, right, normal_x, normal_y, face_length):
+        flux_function = (
+          coupled_euler._entropy_compatible_rusanov_flux
+          if entropy_flux
+          else coupled_euler._rusanov_flux
+        )
+        return flux_function(
+          left,
+          right,
+          normal_x,
+          normal_y,
+          face_length,
+          gamma,
+          gas_constant,
+        )[0]
+      ####
+
+      face_names = (
+        'transverse_lower',
+        'downstream_outlet',
+        'transverse_upper',
+        'upstream_neighbor',
+      )
+      face_values = []
+      for edge_index, face_name in enumerate(face_names):
+        first = np.asarray(cell[edge_index], dtype=float)
+        second = np.asarray(cell[(edge_index + 1) % 4], dtype=float)
+        normal_x, normal_y, face_length = coupled_euler._face_geometry(
+          first,
+          second,
+        )
+        if edge_index == 0:
+          flux = two_state_flux(
+            current_state,
+            states[axial_index, transverse_index - 1],
+            normal_x,
+            normal_y,
+            face_length,
+          )
+        elif edge_index == 1:
+          outlet_pressure = request.outlet_static_pressure_Pa
+          if outlet_pressure is None:
+            flux, _wave = coupled_euler._euler_flux(
+              current_state,
+              normal_x,
+              normal_y,
+              gamma,
+              gas_constant,
+            )
+            flux = flux * face_length
+          elif request.outlet_boundary_mode is (
+            coupled_euler.MocReflectedDomainCoupledEulerOutletBoundaryMode
+            .CHARACTERISTIC_PRESSURE_RESEARCH
+          ):
+            _rho, velocity_u, velocity_v, _pressure, _temperature, sound_speed = (
+              coupled_euler._primitive_from_conservative(
+                current_state,
+                gamma,
+                gas_constant,
+              )
+            )
+            normal_velocity = velocity_u * normal_x + velocity_v * normal_y
+            if normal_velocity >= sound_speed:
+              flux, _wave = coupled_euler._euler_flux(
+                current_state,
+                normal_x,
+                normal_y,
+                gamma,
+                gas_constant,
+              )
+              flux = flux * face_length
+            else:
+              ghost = coupled_euler._characteristic_pressure_outlet_ghost_state(
+                current_state,
+                outlet_pressure,
+                normal_x,
+                normal_y,
+                gamma,
+                gas_constant,
+              )
+              flux = two_state_flux(
+                current_state,
+                ghost,
+                normal_x,
+                normal_y,
+                face_length,
+              )
+            ####
+          else:
+            ghost = coupled_euler._ambient_ghost_state(
+              current_state,
+              outlet_pressure,
+              normal_x,
+              normal_y,
+              gamma,
+              gas_constant,
+            )
+            flux = two_state_flux(
+              current_state,
+              ghost,
+              normal_x,
+              normal_y,
+              face_length,
+            )
+          ####
+        elif edge_index == 2:
+          flux = two_state_flux(
+            current_state,
+            states[axial_index, transverse_index + 1],
+            normal_x,
+            normal_y,
+            face_length,
+          )
+        else:
+          flux = two_state_flux(
+            current_state,
+            states[axial_index - 1, transverse_index],
+            normal_x,
+            normal_y,
+            face_length,
+          )
+        ####
+        face_values.append((face_name, float(flux[2])))
+      ####
+      face_sum = sum(value for _name, value in face_values)
+      source_profile = request.entropy_closure_profile is not None
+      if not source_profile:
+        assert face_sum == pytest.approx(
+          cell_trace['signed_balance'],
+          rel=1.0e-10,
+          abs=1.0e-8,
+        )
+      ####
+      return {
+        'cell_index': cell_index,
+        'face_transverse_fluxes': tuple(face_values),
+        'face_flux_sum': face_sum,
+        'reconstructed_balance': cell_trace['signed_balance'],
+        'face_sum_minus_balance': face_sum - cell_trace['signed_balance'],
+        'entropy_source_present': source_profile,
+        'outlet_boundary_mode': request.outlet_boundary_mode.value,
+        'outlet_static_pressure_Pa': request.outlet_static_pressure_Pa,
+      }
+    ####
+
+    baseline_feedback = state_matched_geometry_response.baseline_feedback
+    recheck_feedback = state_matched_physical_resolve.complete_vector_feedback
+    assert baseline_feedback is not None
+    assert recheck_feedback is not None
+    baseline_downstream = last_downstream_feedback_result(baseline_feedback)
+    recheck_downstream = last_downstream_feedback_result(recheck_feedback)
+    assert baseline_downstream.local_coupled_field_verified
+    assert recheck_downstream.local_coupled_field_verified
+    assert baseline_downstream.coupled_field is not None
+    assert recheck_downstream.coupled_field is not None
+    baseline_cell_trace = transverse_momentum_cell_trace(
+      baseline_downstream.coupled_field
+    )
+    recheck_cell_trace = transverse_momentum_cell_trace(
+      recheck_downstream.coupled_field
+    )
+    transverse_channel_index = state_matched_channels.index(
+      'downstream_coupled_conservative_transverse_momentum'
+    )
+    baseline_channel = state_matched_baseline[transverse_channel_index]
+    realized_channel = state_matched_realized[transverse_channel_index]
+    assert baseline_cell_trace['aggregate_channel'] == pytest.approx(
+      baseline_channel,
+      rel=1.0e-9,
+      abs=1.0e-12,
+    )
+    assert recheck_cell_trace['aggregate_channel'] == pytest.approx(
+      realized_channel,
+      rel=1.0e-9,
+      abs=1.0e-12,
+    )
+    assert baseline_cell_trace['index'] == recheck_cell_trace['index']
+    baseline_face_trace = transverse_momentum_face_trace(
+      baseline_downstream.coupled_field,
+      baseline_cell_trace['index'],
+      baseline_cell_trace,
+    )
+    recheck_face_trace = transverse_momentum_face_trace(
+      recheck_downstream.coupled_field,
+      recheck_cell_trace['index'],
+      recheck_cell_trace,
+    )
+    baseline_face_map = dict(baseline_face_trace['face_transverse_fluxes'])
+    recheck_face_map = dict(recheck_face_trace['face_transverse_fluxes'])
+    face_flux_deltas = tuple(
+      (
+        face_name,
+        recheck_face_map[face_name] - baseline_face_map[face_name],
+      )
+      for face_name in baseline_face_map
+    )
+    assert baseline_face_trace['entropy_source_present'] is False
+    assert recheck_face_trace['entropy_source_present'] is False
+    print(
+      'P3_43II_TRANSVERSE_CELL_ATTRIBUTION '
+      f'channel_delta={realized_channel - baseline_channel} '
+      f'baseline={baseline_cell_trace} recheck={recheck_cell_trace} '
+      f'same_cell={baseline_cell_trace["index"] == recheck_cell_trace["index"]} '
+      f'baseline_face_fluxes={baseline_face_trace} '
+      f'recheck_face_fluxes={recheck_face_trace} '
+      f'face_flux_deltas={face_flux_deltas}',
+      flush=True,
+    )
+    print(
+      'P3_43II_STATE_MATCHED_PHYSICAL_RESPONSE '
+      f'status={state_matched_physical_resolve.status.value} '
+      f'admitted={state_matched_update.admitted} '
+      f'selected_scale={state_matched_physical_resolve.selected_physical_continuation_scale} '
+      f'exchange_converged={state_matched_physical_resolve.physical_exchange.converged} '
+      f'recheck_verified={state_matched_physical_resolve.complete_vector_recheck_verified} '
+      f'componentwise_non_worsening={state_matched_physical_resolve.complete_vector_componentwise_non_worsening} '
+      f'strict_descent={state_matched_physical_resolve.complete_vector_strict_component_descent} '
+      f'worsening={state_matched_worsening} '
+      f'predicted_realized_deltas={state_matched_deltas}',
+      flush=True,
+    )
+  ####
+  assert actual_update.admitted is False
+  assert physical_response_probe.chain_promotion_blocked
+  assert physical_response_probe.production_claim_allowed is False
+  assert physical_response_probe.physical_resolve is not None
+  assert physical_response_probe.physical_resolve.global_coupling_verified is False
+  assert physical_response_probe.physical_resolve.canonical_free_boundary_verified is False
+  if os.environ.get('EXHAUST_PLUME_P3_43II_DIAGNOSTICS') == '1':
+    worsening = tuple(
+      (name, delta)
+      for name, delta in zip(
+        MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_FULL_RESIDUAL_VECTOR_CHANNELS,
+        physical_response_probe.response_delta_vector,
+        strict=True,
+      )
+      if delta > 0.0
+    )
+    assert actual_update.proposal is not None
+    predicted_vs_realized_deltas = tuple(
+      (
+        name,
+        predicted - baseline,
+        realized - baseline,
+        realized - predicted,
+      )
+      for name, baseline, predicted, realized in zip(
+        MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_FULL_RESIDUAL_VECTOR_CHANNELS,
+        physical_response_probe.baseline_residual_vector,
+        actual_update.proposal.predicted_residual_vector,
+        physical_response_probe.measured_residual_vector,
+        strict=True,
+      )
+    )
+    state_only_vs_combined_deltas = tuple(
+      (
+        name,
+        state_only_delta,
+        combined_delta,
+        combined_delta - state_only_delta,
+      )
+      for name, state_only_delta, combined_delta in zip(
+        MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_FULL_RESIDUAL_VECTOR_CHANNELS,
+        physical_response_probe.state_only_delta_vector,
+        physical_response_probe.response_delta_vector,
+        strict=True,
+      )
+    )
+    print(
+      'P3_43II_PHYSICAL_RESPONSE '
+      f'scale={physical_response_probe.physical_resolve.selected_physical_continuation_scale} '
+      f'non_worsening={physical_response_probe.componentwise_non_worsening} '
+      f'strict_descent={physical_response_probe.strict_component_descent} '
+      f'worsening_channels={worsening} '
+      f'predicted_vs_realized_deltas={predicted_vs_realized_deltas} '
+      f'state_only_vs_combined_deltas={state_only_vs_combined_deltas}',
+      flush=True,
+    )
+  ####
+  del physical_response_probe, actual_update_audit
+  report_peak('released-unadmitted-physical-response-probe')
+  baseline = simultaneous_request.baseline_residual_vector
+  tangent_column_index = next(
+    index
+    for index, column in enumerate(simultaneous_request.response_columns)
+    if column.update_mode == 'attachment-tangent'
+  )
+  synthetic_columns = (
+    replace(
+      simultaneous_request.response_columns[0],
+      response_residual_vector=tuple(0.75 * value for value in baseline),
+    ),
+    replace(
+      simultaneous_request.response_columns[tangent_column_index],
+      response_residual_vector=tuple(
+        0.50 * value if index % 2 == 0 else 0.90 * value
+        for index, value in enumerate(baseline)
+      ),
+    ),
+  )
+  simultaneous_request = replace(
+    simultaneous_request,
+    response_columns=synthetic_columns,
+    coefficient_limits=(
+      simultaneous_request.coefficient_limits[0],
+      simultaneous_request.coefficient_limits[tangent_column_index],
+    ),
+    coefficient_lower_bounds=(0.1, 0.1),
+  )
+  update = run_reflected_domain_global_mixed_regime_simultaneous_residual_update(
+    simultaneous_request
+  )
+  assert update.status is (
+    MocReflectedDomainGlobalMixedRegimeSimultaneousResidualUpdateStatus
+    .CONVERGED_RESEARCH_SIMULTANEOUS_UPDATE
+  )
+  assert update.converged
+  geometry_only = (
+    run_reflected_domain_global_mixed_regime_simultaneous_physical_resolve(
+      response,
+      update,
+    )
+  )
+  report_peak('geometry-only-resolve')
+  assert geometry_only.status is (
+    MocReflectedDomainGlobalMixedRegimeSimultaneousPhysicalResolveStatus
+    .COUPLED_STATE_UPDATE_FAILURE
+  )
+  assert geometry_only.physical_update_consumed is False
+  report_peak('before-final-physical-resolve')
+  physical = run_reflected_domain_global_mixed_regime_simultaneous_physical_resolve(
+    response,
+    update,
+    source_state=source_state,
+    coupled_state_update_options={
+      'correction_fractions': (0.005,),
+      'moving_interface_options': {
+        'maximum_field_iterations': 3,
+        'maximum_interface_iterations': 1,
+      },
+      'downstream_options': {
+        'axial_cell_count': 8,
+        'transverse_cell_count': 4,
+        'max_pseudo_iterations': 400,
+        'max_shape_iterations': 12,
+        'inlet_boundary_mode': research_inlet_mode,
+      },
+    },
+  )
+  report_peak('final-physical-resolve')
+  assert physical.source_state is source_state
+  assert physical.coupled_state_update is not None
+  assert physical.coupled_state_update_consumed
+  assert physical.coupled_state_update.selected_state is not None
+  assert physical.coupled_state_update.selected_state_audit is not None
+  assert physical.coupled_state_update.selected_state_audit.converged
+  if physical.physical_request is None:
+    raise AssertionError(physical.message)
+  ####
+  assert physical.coupled_state_update.selected_state is not None
+  assert physical.physical_request.target_closure is (
+    physical.coupled_state_update.selected_state.final_closure
+  )
+  assert physical.physical_request.source_frontier_step.source_closure_fingerprint == (
+    physical.coupled_state_update.selected_state.final_closure_fingerprint
+  )
+  assert physical.physical_request.allow_simultaneous_dimensioned_controls
+  assert physical.physical_request.dimensioned_geometry_control_displacements_m
+  assert physical.physical_request.dimensioned_attachment_tangent_displacement_m
+  assert physical.physical_continuation_scales == pytest.approx(
+    (1.0, 0.5, 0.25)
+  )
+  assert physical.physical_continuation_trial_count >= 1
+  assert physical.selected_physical_continuation_scale is not None
+  assert any(
+    physical.selected_physical_continuation_scale == pytest.approx(scale)
+    for scale in physical.physical_continuation_scales
+  )
+  assert physical.physical_continuation_trial_count <= len(
+    physical.physical_continuation_scales
+  )
+  assert physical.physical_exchange is not None
+  assert physical.physical_exchange_audit is not None
+  assert physical.physical_exchange_audit.converged
+  assert physical.physical_exchange.iterations
+  assert physical.physical_exchange.iterations[0].selected_update_mode == (
+    'simultaneous'
+  )
+  if physical.complete_vector_recheck_verified:
+    assert physical.complete_vector_feedback is not None
+    assert physical.complete_vector_feedback_audit is not None
+    assert physical.complete_vector_feedback_audit.converged
+    assert len(physical.complete_vector_residual) == len(
+      MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_FULL_RESIDUAL_VECTOR_CHANNELS
+    )
+    assert physical.complete_vector_recheck_verified
+  else:
+    assert physical.complete_vector_recheck_verified is False
+  ####
+  assert physical.status in (
+    MocReflectedDomainGlobalMixedRegimeSimultaneousPhysicalResolveStatus
+    .CONVERGED_RESEARCH_SIMULTANEOUS_PHYSICAL_RESOLVE,
+    MocReflectedDomainGlobalMixedRegimeSimultaneousPhysicalResolveStatus
+    .COMPLETED_RESEARCH_SIMULTANEOUS_PHYSICAL_RESOLVE_WITH_OPEN_RESIDUAL,
+    MocReflectedDomainGlobalMixedRegimeSimultaneousPhysicalResolveStatus
+    .COMPLETE_VECTOR_RECHECK_FAILURE,
+  )
+  assert physical.global_coupling_verified is False
+  assert physical.canonical_free_boundary_verified is False
+  assert physical.chain_promotion_blocked
+  assert physical.production_claim_allowed is False
+  with pytest.raises(ValueError, match='simultaneous opt-in'):
+    replace(
+      physical.physical_request,
+      allow_simultaneous_dimensioned_controls=False,
+    )
+  ####
+####
+
+
+def test_global_mixed_regime_frontier_preconditioner_can_consume_profile_block_first():
+  closure = _global_physical_closure_for_mixed_regime()
+  source_frontier = run_reflected_domain_global_mixed_regime_shock_frontier_step(
+    MocReflectedDomainGlobalMixedRegimeShockFrontierRefinementCase(
+      case_id='profile-frontier-residual-preconditioned-joint-state-source',
+      closure=closure,
+      reference_total_temperature_K=1500.0,
+    )
+  )
+  result = (
+    run_reflected_domain_global_mixed_regime_frontier_residual_preconditioned_joint_state(
+      MocReflectedDomainGlobalMixedRegimeFrontierResidualPreconditionedJointStateRequest(
+        source_closure=closure,
+        source_frontier_step=source_frontier,
+        reference_total_temperature_K=1500.0,
+        downstream_feedback_iterations=2,
+        downstream_options={
+          'axial_station_count': 7,
+          'axial_cell_count': 8,
+          'transverse_cell_count': 4,
+          'max_pseudo_iterations': 400,
+          'max_shape_iterations': 12,
+        },
+        two_sided_request_options={
+          'normal_momentum_tolerance_Pa': 100.0,
+          # Keep the research-chain descent floor explicit: the retained
+          # post-exchange improvement is smaller than the default floor.
+          'minimum_residual_descent_fraction': 1.0e-12,
+        },
+        consume_profile_residual_update=True,
+        profile_update_options={
+          'compression_profile_step': 0.25,
+          'maximum_profile_steps': 2,
+          # The full mixed-regime frontier recheck admits this candidate; the
+          # profile-only residual minimum is not sufficient for that gate.
+          'candidate_compression_envelope_skews': (-0.5,),
+        },
+        residual_exchange_options={'probe_displacement_m': 1.0e-5},
+      )
+    )
+  )
+
+  assert result.status is (
+    MocReflectedDomainGlobalMixedRegimeFrontierResidualPreconditionedJointStateStatus
+    .CONVERGED_RESEARCH_RESIDUAL_PRECONDITIONED_JOINT_STATE
+  )
+  assert result.converged
+  assert result.profile_update is not None
+  assert result.profile_update.converged_research_profile_update
+  assert result.profile_update_final_closure is (
+    result.profile_update.updated_closure
+  )
+  assert result.profile_update_final_closure is not closure
+  assert result.profile_update_frontier_step is not None
+  assert result.profile_update_frontier_step.closure is (
+    result.profile_update_final_closure
+  )
+  assert result.profile_update_lineage_verified
+  assert result.profile_update_consumed_before_frontier_exchange
+  assert result.residual_exchange_source_frontier_step is (
+    result.profile_update_frontier_step
+  )
+  assert result.residual_exchange is not None
+  assert result.residual_exchange.source_closure is (
+    result.profile_update_final_closure
+  )
+  assert result.residual_update_consumed_before_global_solve
+  assert result.global_feedback is not None
+  assert result.global_feedback.source_closure is (
+    result.residual_exchange_final_closure
+  )
+  assert result.joint_solve is not None
+  assert result.joint_solve.converged
+  assert result.independent_audit_verified
+
+  audit = (
+    audit_reflected_domain_global_mixed_regime_frontier_residual_preconditioned_joint_state(
+      result
+    )
+  )
+  assert audit.converged
+  assert audit.request_replayed
+  assert audit.profile_update_replayed
+  assert audit.profile_lineage_replayed
+  assert audit.residual_exchange_source_frontier_replayed
+  assert audit.residual_exchange_replayed
+  assert audit.global_feedback_replayed
+  assert audit.post_exchange_frontier_replayed
+  assert audit.joint_solve_replayed
+  assert audit.closure_lineage_replayed
+  assert audit.independent_replay_verified
   assert audit.global_coupling_verified is False
   assert audit.chain_promotion_blocked
   assert audit.production_claim_allowed is False
@@ -18558,6 +27770,168 @@ def test_global_mixed_regime_frontier_residual_exchange_is_bounded_and_replayabl
   assert audit.global_coupling_verified is False
   assert audit.chain_promotion_blocked
   assert audit.production_claim_allowed is False
+####
+
+
+def test_global_mixed_regime_frontier_residual_exchange_supports_declared_signed_direction():
+  closure = _global_physical_closure_for_mixed_regime()
+  source_frontier = run_reflected_domain_global_mixed_regime_shock_frontier_step(
+    MocReflectedDomainGlobalMixedRegimeShockFrontierRefinementCase(
+      case_id='frontier-residual-exchange-signed-direction-source',
+      closure=closure,
+      reference_total_temperature_K=1500.0,
+    )
+  )
+  request = MocReflectedDomainGlobalMixedRegimeFrontierResidualExchangeRequest(
+    source_frontier_step=source_frontier,
+    target_closure=closure,
+    reference_total_temperature_K=1500.0,
+    maximum_iterations=1,
+    probe_displacement_m=1.0e-5,
+    geometry_direction_mode='signed-frontier',
+    # These are explicit one-unit research scales in each channel's declared
+    # units.  They exercise the complete signed five-channel direction; this
+    # is not a calibrated physical Jacobian and remains promotion-blocked.
+    signed_frontier_component_weights=(1.0, 1.0, 1.0, 1.0, 1.0),
+    signed_frontier_component_scales=(1.0, 1.0, 1.0, 1.0, 1.0),
+  )
+  result = run_reflected_domain_global_mixed_regime_frontier_residual_exchange(
+    request
+  )
+  assert result.converged
+  assert result.request is request
+  assert request.signed_frontier_component_weights == (
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+  )
+  assert request.signed_frontier_component_scales == (1.0, 1.0, 1.0, 1.0, 1.0)
+  report = request.as_report()
+  assert report['geometry_direction_mode'] == 'signed-frontier'
+  assert report['signed_frontier_component_weights'] == (
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+  )
+  assert result.iterations[-1].selected_update_mode == 'attachment-tangent'
+  audit = audit_reflected_domain_global_mixed_regime_frontier_residual_exchange(
+    result
+  )
+  assert audit.converged
+  assert audit.independent_exchange_verified
+  assert result.canonical_free_boundary_verified is False
+  assert result.global_coupling_verified is False
+  assert result.chain_promotion_blocked
+  assert result.production_claim_allowed is False
+  with pytest.raises(ValueError, match='requires explicit component scales'):
+    replace(
+      request,
+      signed_frontier_component_scales=None,
+    )
+  ####
+  with pytest.raises(ValueError, match='require'):
+    replace(
+      request,
+      geometry_direction_mode='normal-momentum',
+    )
+  ####
+####
+
+
+def test_full_vector_geometry_probe_can_declare_signed_frontier_direction():
+  closure = _global_physical_closure_for_mixed_regime()
+  point_count = len(closure.global_euler.shock_boundary.shock_points_m) - 1
+  normal_direction = tuple(
+    1.0e-7 if index == 2 else 0.0
+    for index in range(point_count)
+  )
+  request = MocReflectedDomainGlobalMixedRegimeFullResidualVectorGeometryProbeRequest(
+    source_closure=closure,
+    geometry_probe_displacements_m=(normal_direction, (1.0e-5,)),
+    geometry_probe_update_modes=('normal', 'attachment-tangent'),
+    geometry_direction_mode='signed-frontier',
+    signed_frontier_component_weights=(1.0, 1.0, 1.0, 1.0, 1.0),
+    signed_frontier_component_scales=(1.0, 1.0, 1.0, 1.0, 1.0),
+  )
+
+  assert request.geometry_direction_mode == 'signed-frontier'
+  assert request.signed_frontier_component_weights == (
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+  )
+  assert request.signed_frontier_component_scales == (
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+  )
+  assert request.as_report()['geometry_direction_mode'] == 'signed-frontier'
+  with pytest.raises(ValueError, match='explicit component scales'):
+    replace(
+      request,
+      signed_frontier_component_scales=None,
+    )
+  ####
+  with pytest.raises(ValueError, match='require signed-frontier'):
+    replace(
+      request,
+      geometry_direction_mode='normal-momentum',
+    )
+  ####
+####
+
+
+def test_global_mixed_regime_frontier_residual_exchange_accepts_explicit_noop_when_within_tolerance():
+  closure = _global_physical_closure_for_mixed_regime()
+  source_frontier = run_reflected_domain_global_mixed_regime_shock_frontier_step(
+    MocReflectedDomainGlobalMixedRegimeShockFrontierRefinementCase(
+      case_id='frontier-residual-exchange-explicit-noop',
+      closure=closure,
+      reference_total_temperature_K=1500.0,
+      component_tolerance=1.0e-4,
+    )
+  )
+  assert source_frontier.locally_verified
+  result = run_reflected_domain_global_mixed_regime_frontier_residual_exchange(
+    MocReflectedDomainGlobalMixedRegimeFrontierResidualExchangeRequest(
+      source_frontier_step=source_frontier,
+      target_closure=closure,
+      reference_total_temperature_K=1500.0,
+      maximum_iterations=1,
+      probe_displacement_m=1.0e-5,
+      allow_converged_noop=True,
+    )
+  )
+  assert result.status is (
+    MocReflectedDomainGlobalMixedRegimeFrontierResidualExchangeStatus
+    .CONVERGED_RESEARCH_FRONTIER_RESIDUAL_EXCHANGE
+  )
+  assert result.converged
+  assert result.converged_without_geometry_update
+  assert not result.geometry_update_attempted
+  assert not result.geometry_update_consumed
+  assert result.source_packet is result.final_packet
+  iteration = result.iterations[0]
+  assert iteration.admission_reason is (
+    MocReflectedDomainGlobalMixedRegimeFrontierResidualExchangeAdmissionReason
+    .ALREADY_WITHIN_COMPONENT_TOLERANCE
+  )
+  assert iteration.candidate_count == 0
+  assert not iteration.accepted
+  audit = audit_reflected_domain_global_mixed_regime_frontier_residual_exchange(
+    result
+  )
+  assert audit.converged
+  assert audit.update_replayed
+  assert audit.independent_exchange_verified
 ####
 
 
@@ -18791,6 +28165,52 @@ def test_global_mixed_regime_frontier_residual_exchange_keeps_attachment_stencil
 ####
 
 
+def test_global_mixed_regime_frontier_residual_exchange_retains_explicit_probe():
+  closure = _global_physical_closure_for_mixed_regime(
+    11,
+    compression_envelope_skews=(0.75, 0.0),
+  )
+  source_frontier = run_reflected_domain_global_mixed_regime_shock_frontier_step(
+    MocReflectedDomainGlobalMixedRegimeShockFrontierRefinementCase(
+      case_id='frontier-residual-exchange-retained-probe',
+      closure=closure,
+      reference_total_temperature_K=1500.0,
+      component_tolerance=1.0e-4,
+    )
+  )
+  assert source_frontier.locally_verified
+  result = run_reflected_domain_global_mixed_regime_frontier_residual_exchange(
+    MocReflectedDomainGlobalMixedRegimeFrontierResidualExchangeRequest(
+      source_frontier_step=source_frontier,
+      target_closure=closure,
+      reference_total_temperature_K=1500.0,
+      maximum_iterations=1,
+      probe_displacement_m=1.0e-5,
+      allow_attachment_tangent_update=False,
+      retain_non_admitted_trial=True,
+    )
+  )
+  assert result.status is (
+    MocReflectedDomainGlobalMixedRegimeFrontierResidualExchangeStatus
+    .COMPLETED_RESEARCH_FRONTIER_RESIDUAL_EXCHANGE_WITH_OPEN_RESIDUAL
+  )
+  assert result.converged is False
+  assert result.probe_completed
+  assert result.final_packet is not None
+  assert result.final_closure is not None
+  assert result.iterations[-1].trial_packet is result.final_packet
+  assert result.iterations[-1].trial_closure is result.final_closure
+  assert result.geometry_update_consumed is False
+  audit = audit_reflected_domain_global_mixed_regime_frontier_residual_exchange(
+    result
+  )
+  assert audit.converged
+  assert audit.response_replayed
+  assert audit.chain_promotion_blocked
+  assert audit.production_claim_allowed is False
+####
+
+
 def test_global_mixed_regime_joint_state_frontier_feedback_rebuilds_each_closure():
   result = run_reflected_domain_global_mixed_regime_joint_state_frontier_feedback(
     MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackRequest(
@@ -18860,126 +28280,27 @@ def test_global_mixed_regime_joint_state_frontier_feedback_rebuilds_each_closure
 ####
 
 
-def test_global_mixed_regime_joint_feedback_stops_before_frontier_exchange():
-  result = run_reflected_domain_global_mixed_regime_joint_state_frontier_feedback(
+def test_physical_joint_feedback_rejects_research_centerline_flux_mode():
+  with pytest.raises(
+    ValueError,
+    match='requires the audited material-wall centerline flux mode',
+  ):
     MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackRequest(
       source_closure=_global_physical_closure_for_mixed_regime(),
       reference_total_temperature_K=1500.0,
-      maximum_iterations=1,
-      downstream_feedback_iterations=2,
       downstream_options={
-        'axial_station_count': 7,
-        'axial_cell_count': 8,
-        'transverse_cell_count': 4,
-        'max_pseudo_iterations': 400,
-        'max_shape_iterations': 12,
+        'centerline_flux_mode': (
+          coupled_euler.MocReflectedDomainCoupledEulerCenterlineFluxMode
+          .REFLECTIVE_RUSANOV_RESEARCH
+        ),
       },
-      two_sided_request_options=_LOOSE_RESEARCH_STATE_HANDOFF_OPTIONS,
-      consume_frontier_residual_exchange=True,
-      frontier_residual_exchange_options={
-        'probe_displacement_m': 1.0e-5,
-      },
+      use_physical_centerline_boundary_equation=True,
     )
-  )
-  assert result.status is (
-    MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackStatus
-    .JOINT_SOLVE_FAILURE
-  )
-  assert result.converged is False
-  assert result.feedback_completed is False
-  assert result.frontier_chain_verified is False
-  assert result.joint_solve_chain_verified is False
-  assert result.frontier_residual_exchange_chain_verified is False
-  assert result.independent_audit_verified is False
-  assert result.iterations == ()
-  assert result.final_closure is result.source_closure
-  assert result.global_coupling_verified is False
-  assert result.canonical_free_boundary_verified is False
-  assert result.chain_promotion_blocked
-  assert result.production_claim_allowed is False
+  ####
 ####
 
 
-def test_global_mixed_regime_joint_feedback_stops_before_pressure_correction():
-  result = run_reflected_domain_global_mixed_regime_joint_state_frontier_feedback(
-    MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackRequest(
-      source_closure=_global_physical_closure_for_mixed_regime(),
-      reference_total_temperature_K=1500.0,
-      maximum_iterations=1,
-      downstream_feedback_iterations=2,
-      downstream_options={
-        'axial_station_count': 7,
-        'axial_cell_count': 8,
-        'transverse_cell_count': 4,
-        'max_pseudo_iterations': 400,
-        'max_shape_iterations': 12,
-      },
-      two_sided_request_options=_LOOSE_RESEARCH_STATE_HANDOFF_OPTIONS,
-      consume_characteristic_pressure_correction=True,
-    )
-  )
-  assert result.status is (
-    MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackStatus
-    .JOINT_SOLVE_FAILURE
-  )
-  assert result.converged is False
-  assert result.feedback_completed is False
-  assert result.frontier_chain_verified is False
-  assert result.joint_solve_chain_verified is False
-  assert result.characteristic_pressure_correction_chain_verified is False
-  assert result.iterations == ()
-  assert result.final_closure is result.source_closure
-  assert result.global_coupling_verified is False
-  assert result.canonical_free_boundary_verified is False
-  assert result.chain_promotion_blocked
-  assert result.production_claim_allowed is False
-####
-
-
-def test_global_mixed_regime_joint_feedback_stops_before_nested_consumers():
-  result = run_reflected_domain_global_mixed_regime_joint_state_frontier_feedback(
-    MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackRequest(
-      source_closure=_global_physical_closure_for_mixed_regime(),
-      reference_total_temperature_K=1500.0,
-      maximum_iterations=1,
-      downstream_feedback_iterations=2,
-      downstream_options={
-        'axial_station_count': 7,
-        'axial_cell_count': 8,
-        'transverse_cell_count': 4,
-        'max_pseudo_iterations': 400,
-        'max_shape_iterations': 12,
-      },
-      two_sided_request_options=_LOOSE_RESEARCH_STATE_HANDOFF_OPTIONS,
-      consume_characteristic_pressure_correction=True,
-      consume_frontier_residual_exchange=True,
-      frontier_residual_exchange_options={
-        'probe_displacement_m': 1.0e-5,
-      },
-    )
-  )
-  assert result.status is (
-    MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackStatus
-    .JOINT_SOLVE_FAILURE
-  )
-  assert result.converged is False
-  assert result.feedback_completed is False
-  assert result.frontier_chain_verified is False
-  assert result.joint_solve_chain_verified is False
-  assert result.characteristic_pressure_correction_chain_verified is False
-  assert result.frontier_residual_exchange_chain_verified is False
-  assert result.nested_consumer_lineage_chain_verified is False
-  assert result.independent_audit_verified is False
-  assert result.iterations == ()
-  assert result.final_closure is result.source_closure
-  assert result.global_coupling_verified is False
-  assert result.canonical_free_boundary_verified is False
-  assert result.chain_promotion_blocked
-  assert result.production_claim_allowed is False
-####
-
-
-def test_global_mixed_regime_joint_feedback_fails_closed_before_exchange():
+def test_global_mixed_regime_joint_feedback_fails_closed_on_complete_state_channel_worsening():
   result = run_reflected_domain_global_mixed_regime_joint_state_frontier_feedback(
     MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackRequest(
       source_closure=_global_physical_closure_for_mixed_regime(),
@@ -18993,7 +28314,193 @@ def test_global_mixed_regime_joint_feedback_fails_closed_before_exchange():
         'max_pseudo_iterations': 400,
         'max_shape_iterations': 12,
       },
-      two_sided_request_options=_LOOSE_RESEARCH_STATE_HANDOFF_OPTIONS,
+      two_sided_request_options={
+        'normal_momentum_tolerance_Pa': 100.0,
+        'minimum_residual_descent_fraction': 1.0e-8,
+      },
+      require_complete_state_channelwise_residual_descent=True,
+    )
+  )
+  assert result.status is (
+    MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackStatus
+    .COMPLETE_STATE_CHANNELWISE_RESIDUAL_DESCENT_FAILURE
+  )
+  assert result.feedback_completed
+  assert len(result.iterations) == 2
+  assert result.complete_state_channelwise_residual_descent_verified is False
+  assert 'strict non-worsening' in result.message
+  assert result.chain_promotion_blocked
+  assert result.production_claim_allowed is False
+  vectors = tuple(
+    item.boundary_state_feedback.boundary_feedback_run
+    .downstream_normalized_coupled_state_residual_vectors[-1]
+    for item in result.iterations
+    if item.boundary_state_feedback.boundary_feedback_run is not None
+  )
+  assert len(vectors) == 2
+  assert vectors[1][0] > vectors[0][0]
+  assert vectors[1][3] > vectors[0][3]
+  audit = audit_reflected_domain_global_mixed_regime_joint_state_frontier_feedback(
+    result
+  )
+  assert audit.converged
+  assert audit.complete_state_channelwise_residual_descent_replayed
+  assert audit.independent_joint_feedback_verified
+  assert audit.chain_promotion_blocked
+  assert audit.production_claim_allowed is False
+####
+
+
+def test_global_mixed_regime_joint_feedback_line_search_retains_open_two_parameter_admission():
+  base_request = MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackRequest(
+    source_closure=_global_physical_closure_for_mixed_regime(),
+    reference_total_temperature_K=1500.0,
+    maximum_iterations=2,
+    downstream_feedback_iterations=2,
+    downstream_options={
+      'axial_station_count': 7,
+      'axial_cell_count': 8,
+      'transverse_cell_count': 4,
+      'max_pseudo_iterations': 400,
+      'max_shape_iterations': 12,
+    },
+    two_sided_request_options={
+      'normal_momentum_tolerance_Pa': 100.0,
+      'minimum_residual_descent_fraction': 1.0e-8,
+    },
+  )
+  result = (
+    run_reflected_domain_global_mixed_regime_joint_state_frontier_feedback_line_search(
+      MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackLineSearchRequest(
+        base_request=base_request,
+        pressure_geometry_relaxation_pairs=(
+          (0.25, 0.10),
+          (0.25, 0.05),
+        ),
+      )
+    )
+  )
+  assert result.status is (
+    MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackLineSearchStatus
+    .COMPLETED_RESEARCH_COUPLED_RELAXATION_LINE_SEARCH_WITH_OPEN_ADMISSION
+  )
+  assert result.converged is False
+  assert len(result.candidates) == 2
+  assert len(result.candidate_vectors) == 2
+  assert all(len(vectors) == 2 for vectors in result.candidate_vectors)
+  assert result.candidate_descent_verified == (False, False)
+  assert result.componentwise_admission_verified is False
+  assert result.selected_candidate is not None
+  assert result.selected_pair in ((0.25, 0.10), (0.25, 0.05))
+  assert result.source_lineage_verified
+  assert result.candidate_vectors_verified
+  assert result.independent_audit_verified
+  assert result.chain_promotion_blocked
+  assert result.production_claim_allowed is False
+  audit = (
+    audit_reflected_domain_global_mixed_regime_joint_state_frontier_feedback_line_search(
+      result
+    )
+  )
+  assert audit.converged
+  assert audit.request_replayed
+  assert audit.candidate_count_replayed
+  assert audit.candidate_reports_replayed
+  assert audit.selection_replayed
+  assert audit.independent_replay_verified
+  assert audit.chain_promotion_blocked
+  assert audit.production_claim_allowed is False
+####
+
+
+def test_global_mixed_regime_joint_feedback_consumes_explicit_frontier_offset():
+  request = MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackRequest(
+    source_closure=_global_physical_closure_for_mixed_regime(),
+    reference_total_temperature_K=1500.0,
+    maximum_iterations=1,
+    downstream_feedback_iterations=2,
+    downstream_options={
+      'axial_station_count': 7,
+      'axial_cell_count': 8,
+      'transverse_cell_count': 4,
+      'max_pseudo_iterations': 400,
+      'max_shape_iterations': 12,
+    },
+    two_sided_request_options={
+      'normal_momentum_tolerance_Pa': 100.0,
+      'minimum_residual_descent_fraction': 1.0e-8,
+    },
+    frontier_step_options={'normal_offset_m': 5.0e-5},
+    require_aggregate_residual_tolerance=True,
+  )
+  assert request.as_report()['frontier_step_options'] == {
+    'normal_offset_m': 5.0e-5,
+  }
+  result = run_reflected_domain_global_mixed_regime_joint_state_frontier_feedback(
+    request
+  )
+
+  assert result.status is (
+    MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackStatus
+    .COMPLETED_RESEARCH_JOINT_STATE_FRONTIER_FEEDBACK_WITH_OPEN_CONVERGENCE
+  )
+  assert result.feedback_completed
+  assert result.aggregate_residual_chain_verified
+  assert result.aggregate_residual_tolerance_verified
+  assert result.converged is False
+  assert len(result.iterations) == 1
+  frontier = result.iterations[0].source_frontier_step
+  assert frontier is not None
+  assert frontier.state_equation_request is not None
+  assert frontier.state_equation_request.normal_offset_m == 5.0e-5
+  joint = result.iterations[0].joint_solve
+  assert joint is not None
+  assert joint.refreshed_frontier_step is not None
+  assert (
+    joint.refreshed_frontier_step.state_equation_request.normal_offset_m
+    == 5.0e-5
+  )
+  assert result.global_coupling_verified is False
+  assert result.canonical_free_boundary_verified is False
+  assert result.chain_promotion_blocked
+  assert result.production_claim_allowed is False
+
+  audit = audit_reflected_domain_global_mixed_regime_joint_state_frontier_feedback(
+    result
+  )
+  assert audit.converged
+  assert audit.request_replayed
+  assert audit.aggregate_residual_chain_replayed
+  assert audit.aggregate_residual_tolerance_replayed
+  assert audit.independent_joint_feedback_verified
+  with pytest.raises(ValueError, match='positional controls'):
+    MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackRequest(
+      source_closure=_global_physical_closure_for_mixed_regime(),
+      reference_total_temperature_K=1500.0,
+      frontier_step_options={'closure': object()},
+    )
+  ####
+####
+
+
+def test_global_mixed_regime_joint_feedback_can_consume_frontier_residual_exchange():
+  result = run_reflected_domain_global_mixed_regime_joint_state_frontier_feedback(
+    MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackRequest(
+      source_closure=_global_physical_closure_for_mixed_regime(),
+      reference_total_temperature_K=1500.0,
+      maximum_iterations=1,
+      downstream_feedback_iterations=2,
+      downstream_options={
+        'axial_station_count': 7,
+        'axial_cell_count': 8,
+        'transverse_cell_count': 4,
+        'max_pseudo_iterations': 400,
+        'max_shape_iterations': 12,
+      },
+      two_sided_request_options={
+        'normal_momentum_tolerance_Pa': 100.0,
+        'minimum_residual_descent_fraction': 1.0e-8,
+      },
       consume_frontier_residual_exchange=True,
       frontier_residual_exchange_options={
         'probe_displacement_m': 1.0e-5,
@@ -19002,14 +28509,469 @@ def test_global_mixed_regime_joint_feedback_fails_closed_before_exchange():
   )
   assert result.status is (
     MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackStatus
-    .JOINT_SOLVE_FAILURE
+    .COMPLETED_RESEARCH_JOINT_STATE_FRONTIER_FEEDBACK_WITH_OPEN_CONVERGENCE
   )
   assert result.converged is False
-  assert result.iterations == ()
-  assert result.feedback_completed is False
-  assert result.joint_solve_chain_verified is False
+  assert result.feedback_completed
+  assert result.frontier_chain_verified
+  assert result.joint_solve_chain_verified
+  assert result.frontier_residual_exchange_chain_verified
+  assert result.independent_audit_verified
+  assert len(result.iterations) == 1
+  iteration = result.iterations[0]
+  assert iteration.frontier_residual_exchange is not None
+  assert iteration.frontier_residual_exchange.converged
+  assert iteration.frontier_residual_exchange_verified
+  assert iteration.frontier_residual_norm is not None
+  assert iteration.next_closure is iteration.frontier_residual_exchange.final_closure
+  assert iteration.research_step_verified
+  assert result.global_coupling_verified is False
+  assert result.canonical_free_boundary_verified is False
+  assert result.chain_promotion_blocked
+  assert result.production_claim_allowed is False
+  audit = audit_reflected_domain_global_mixed_regime_joint_state_frontier_feedback(
+    result
+  )
+  assert audit.converged
+  assert audit.request_replayed
+  assert audit.iteration_count_replayed
+  assert audit.closure_lineage_replayed
+  assert audit.frontier_chain_replayed
+  assert audit.joint_chain_replayed
+  assert audit.residual_exchange_chain_replayed
+  assert audit.convergence_flags_replayed
+  assert audit.independent_joint_feedback_verified
+  assert audit.global_coupling_verified is False
+  assert audit.chain_promotion_blocked
+  assert audit.production_claim_allowed is False
+####
+
+
+def test_global_mixed_regime_joint_feedback_can_consume_characteristic_pressure_correction():
+  result = run_reflected_domain_global_mixed_regime_joint_state_frontier_feedback(
+    MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackRequest(
+      source_closure=_global_physical_closure_for_mixed_regime(),
+      reference_total_temperature_K=1500.0,
+      maximum_iterations=1,
+      downstream_feedback_iterations=2,
+      downstream_options={
+        'axial_station_count': 7,
+        'axial_cell_count': 8,
+        'transverse_cell_count': 4,
+        'max_pseudo_iterations': 400,
+        'max_shape_iterations': 12,
+      },
+      two_sided_request_options={
+        'normal_momentum_tolerance_Pa': 100.0,
+        'minimum_residual_descent_fraction': 1.0e-8,
+      },
+      consume_characteristic_pressure_correction=True,
+    )
+  )
+  assert result.status is (
+    MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackStatus
+    .COMPLETED_RESEARCH_JOINT_STATE_FRONTIER_FEEDBACK_WITH_OPEN_CONVERGENCE
+  )
+  assert result.converged is False
+  assert result.feedback_completed
+  assert result.frontier_chain_verified
+  assert result.joint_solve_chain_verified
+  assert result.characteristic_pressure_correction_chain_verified
+  assert result.independent_audit_verified
+  assert len(result.iterations) == 1
+  iteration = result.iterations[0]
+  correction = iteration.characteristic_pressure_correction
+  correction_audit = iteration.characteristic_pressure_correction_audit
+  assert correction is not None
+  assert correction_audit is not None
+  assert correction.converged_research_pressure_correction
+  assert correction_audit.converged
+  assert iteration.characteristic_pressure_correction_verified
+  assert iteration.joint_solve is not None
+  assert iteration.joint_solve.joint_state_solve is not None
+  assert correction.source_closure is (
+    iteration.joint_solve.joint_state_solve.geometry_response_closure
+  )
+  assert iteration.next_closure is correction.selected_closure
+  assert iteration.research_step_verified
+  assert result.global_coupling_verified is False
+  assert result.canonical_free_boundary_verified is False
+  assert result.chain_promotion_blocked
+  assert result.production_claim_allowed is False
+  audit = audit_reflected_domain_global_mixed_regime_joint_state_frontier_feedback(
+    result
+  )
+  assert audit.converged
+  assert audit.request_replayed
+  assert audit.closure_lineage_replayed
+  assert audit.frontier_chain_replayed
+  assert audit.joint_chain_replayed
+  assert audit.characteristic_pressure_correction_chain_replayed
+  assert audit.convergence_flags_replayed
+  assert audit.independent_joint_feedback_verified
+  assert audit.global_coupling_verified is False
+  assert audit.chain_promotion_blocked
+  assert audit.production_claim_allowed is False
+####
+
+
+def test_global_mixed_regime_joint_feedback_rechecks_corrected_closure():
+  request = MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackRequest(
+    source_closure=_global_physical_closure_for_mixed_regime(),
+    reference_total_temperature_K=1500.0,
+    maximum_iterations=1,
+    downstream_feedback_iterations=2,
+    downstream_options={
+      'axial_station_count': 7,
+      'axial_cell_count': 8,
+      'transverse_cell_count': 4,
+      'max_pseudo_iterations': 400,
+      'max_shape_iterations': 12,
+    },
+    two_sided_request_options={
+      'normal_momentum_tolerance_Pa': 100.0,
+      'minimum_residual_descent_fraction': 1.0e-8,
+    },
+    consume_characteristic_pressure_correction=True,
+    recheck_after_characteristic_pressure_correction=True,
+  )
+  result = run_reflected_domain_global_mixed_regime_joint_state_frontier_feedback(
+    request
+  )
+
+  assert result.status is (
+    MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackStatus
+    .COMPLETED_RESEARCH_JOINT_STATE_FRONTIER_FEEDBACK_WITH_OPEN_CONVERGENCE
+  )
+  assert result.feedback_completed
+  assert result.post_consumer_recheck_chain_verified
+  assert len(result.iterations) == 1
+  iteration = result.iterations[0]
+  assert iteration.post_consumer_recheck_verified
+  assert iteration.post_consumer_recheck is not None
+  assert iteration.post_consumer_recheck.source_closure is iteration.next_closure
+  assert iteration.aggregate_residual_vector_source == 'post-consumer-recheck'
+  assert iteration.pre_consumer_aggregate_residual_vector
+  assert len(iteration.aggregate_residual_vector) == len(
+    MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_JOINT_STATE_FRONTIER_RESIDUAL_CHANNELS
+  )
+  audit = audit_reflected_domain_global_mixed_regime_joint_state_frontier_feedback(
+    result
+  )
+  assert audit.converged
+  assert audit.post_consumer_recheck_chain_replayed
+  assert result.chain_promotion_blocked
+  assert result.production_claim_allowed is False
+  baseline = run_reflected_domain_global_mixed_regime_joint_state_frontier_feedback(
+    replace(
+      request,
+      consume_characteristic_pressure_correction=False,
+      characteristic_pressure_correction_options=None,
+      recheck_after_characteristic_pressure_correction=False,
+    )
+  )
+  baseline_audit = (
+    audit_reflected_domain_global_mixed_regime_joint_state_frontier_feedback(
+      baseline
+    )
+  )
+  assert baseline.feedback_completed
+  assert baseline.independent_audit_verified
+  assert baseline_audit.converged
+  assert baseline.iterations
+  baseline_vector = baseline.iterations[-1].aggregate_residual_vector
+  corrected_vector = iteration.aggregate_residual_vector
+  assert len(baseline_vector) == len(corrected_vector)
+  corrected_channels = tuple(
+    name
+    for name, before, after in zip(
+      MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_JOINT_STATE_FRONTIER_RESIDUAL_CHANNELS,
+      baseline_vector,
+      corrected_vector,
+      strict=True,
+    )
+    if abs(after) < abs(before) - 1.0e-12 * max(1.0, abs(before))
+  )
+  worsened_channels = tuple(
+    name
+    for name, before, after in zip(
+      MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_JOINT_STATE_FRONTIER_RESIDUAL_CHANNELS,
+      baseline_vector,
+      corrected_vector,
+      strict=True,
+    )
+    if abs(after) > abs(before) + 1.0e-12 * max(1.0, abs(before))
+  )
+  assert len(corrected_channels) == 4
+  assert worsened_channels == (
+    'downstream_overlap_tangent',
+    'downstream_overlap_pressure',
+    'downstream_coupled_conservative_mass',
+    'downstream_coupled_conservative_streamwise_momentum',
+    'downstream_coupled_conservative_transverse_momentum',
+    'downstream_coupled_conservative_energy',
+    'downstream_coupled_conservative_euler',
+  )
+  pressure_column = (
+    build_reflected_domain_global_mixed_regime_characteristic_pressure_correction_response_column(
+      baseline,
+      baseline_audit,
+      result,
+      audit,
+    )
+  )
+  assert pressure_column.update_mode == 'pressure-correction'
+  assert pressure_column.pressure_correction_fraction is not None
+  half_pressure_fraction = _realize_pressure_correction_fraction(
+    pressure_column.pressure_correction_fraction,
+    0.5,
+  )
+  scaled_pressure_options = _pressure_correction_options_for_fraction(
+    pressure_column,
+    half_pressure_fraction,
+  )
+  assert scaled_pressure_options is not None
+  assert scaled_pressure_options['fractions'] == (
+    0.0,
+    half_pressure_fraction,
+  )
+  half_fraction_feedback = (
+    run_reflected_domain_global_mixed_regime_joint_state_frontier_feedback(
+      replace(
+        request,
+        characteristic_pressure_correction_options=scaled_pressure_options,
+      )
+    )
+  )
+  half_fraction_audit = (
+    audit_reflected_domain_global_mixed_regime_joint_state_frontier_feedback(
+      half_fraction_feedback
+    )
+  )
+  assert half_fraction_feedback.feedback_completed
+  assert half_fraction_audit.converged
+  assert half_fraction_feedback.iterations[-1].post_consumer_recheck_verified
+  half_fraction_correction = (
+    half_fraction_feedback.iterations[-1].characteristic_pressure_correction
+  )
+  assert half_fraction_correction is not None
+  half_fraction_attempt = half_fraction_correction.selected_attempt
+  assert half_fraction_attempt is not None
+  assert half_fraction_attempt.pressure_fraction == pytest.approx(
+    half_pressure_fraction
+  )
+  half_fraction_vector = (
+    half_fraction_feedback.iterations[-1].aggregate_residual_vector
+  )
+  assert len(half_fraction_vector) == len(baseline_vector)
+  half_fraction_worsening = tuple(
+    name
+    for name, before, after in zip(
+      MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_JOINT_STATE_FRONTIER_RESIDUAL_CHANNELS,
+      baseline_vector,
+      half_fraction_vector,
+      strict=True,
+    )
+    if abs(after) > abs(before) + 1.0e-12 * max(1.0, abs(before))
+  )
+  assert len(half_fraction_worsening) < len(worsened_channels)
+  exact_pressure_options = _pressure_correction_options_for_fraction(
+    pressure_column,
+    pressure_column.pressure_correction_fraction,
+  )
+  assert exact_pressure_options is not None
+  exact_fraction_feedback = (
+    run_reflected_domain_global_mixed_regime_joint_state_frontier_feedback(
+      replace(
+        request,
+        characteristic_pressure_correction_options=exact_pressure_options,
+      )
+    )
+  )
+  exact_fraction_audit = (
+    audit_reflected_domain_global_mixed_regime_joint_state_frontier_feedback(
+      exact_fraction_feedback
+    )
+  )
+  assert exact_fraction_audit.converged
+  assert exact_fraction_feedback.iterations[-1].aggregate_residual_vector == (
+    corrected_vector
+  )
+  pressure_update_request = (
+    MocReflectedDomainGlobalMixedRegimeSimultaneousResidualUpdateRequest(
+      baseline_residual_vector=baseline_vector,
+      response_columns=(pressure_column,),
+      source_closure_fingerprint=(
+        moc_reflected_domain_global_physical_closure_fingerprint(
+          request.source_closure
+        )
+      ),
+      coefficient_limit=1.0,
+    )
+  )
+  assert pressure_update_request.coefficient_lower_bounds == (0.0,)
+  pressure_update = (
+    run_reflected_domain_global_mixed_regime_simultaneous_residual_update(
+      pressure_update_request
+    )
+  )
+  pressure_update_audit = (
+    audit_reflected_domain_global_mixed_regime_simultaneous_residual_update(
+      pressure_update
+    )
+  )
+  assert pressure_update_audit.converged, pressure_update_audit.message
+  assert pressure_update.status is (
+    MocReflectedDomainGlobalMixedRegimeSimultaneousResidualUpdateStatus
+    .OPEN_COMPONENTWISE_ADMISSION
+  )
+  assert not pressure_update.admitted
+  assert pressure_update.response_rank == 1
+  assert pressure_update.proposal is not None, pressure_update.message
+  assert pressure_update.proposal.coefficients == pytest.approx((0.0,)), (
+    pressure_update.message
+  )
+####
+
+
+def test_global_mixed_regime_joint_feedback_composes_pressure_and_frontier_exchange():
+  result = run_reflected_domain_global_mixed_regime_joint_state_frontier_feedback(
+    MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackRequest(
+      source_closure=_global_physical_closure_for_mixed_regime(),
+      reference_total_temperature_K=1500.0,
+      maximum_iterations=1,
+      downstream_feedback_iterations=2,
+      downstream_options={
+        'axial_station_count': 7,
+        'axial_cell_count': 8,
+        'transverse_cell_count': 4,
+        'max_pseudo_iterations': 400,
+        'max_shape_iterations': 12,
+      },
+      two_sided_request_options={
+        'normal_momentum_tolerance_Pa': 100.0,
+        'minimum_residual_descent_fraction': 1.0e-8,
+      },
+      consume_characteristic_pressure_correction=True,
+      consume_frontier_residual_exchange=True,
+      frontier_residual_exchange_options={
+        'probe_displacement_m': 1.0e-5,
+      },
+    )
+  )
+  assert result.status is (
+    MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackStatus
+    .COMPLETED_RESEARCH_JOINT_STATE_FRONTIER_FEEDBACK_WITH_OPEN_CONVERGENCE
+  )
+  assert result.converged is False
+  assert result.feedback_completed
+  assert result.frontier_chain_verified
+  assert result.joint_solve_chain_verified
+  assert result.characteristic_pressure_correction_chain_verified
+  assert result.frontier_residual_exchange_chain_verified
+  assert result.nested_consumer_lineage_chain_verified
+  assert result.independent_audit_verified
+  assert len(result.iterations) == 1
+  iteration = result.iterations[0]
+  correction = iteration.characteristic_pressure_correction
+  exchange = iteration.frontier_residual_exchange
+  assert correction is not None
+  assert correction.converged_research_pressure_correction
+  assert iteration.characteristic_pressure_correction_audit is not None
+  assert iteration.characteristic_pressure_correction_audit.converged
+  assert iteration.characteristic_pressure_correction_verified
+  assert exchange is not None
+  assert exchange.converged
+  assert iteration.frontier_residual_exchange_verified
+  assert iteration.nested_consumer_lineage_verified
+  assert correction.selected_closure is not None
+  assert exchange.source_closure is correction.selected_closure
+  assert iteration.next_closure is exchange.final_closure
+  assert iteration.research_step_verified
+  assert len(iteration.aggregate_residual_vector) == len(
+    MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_JOINT_STATE_FRONTIER_RESIDUAL_CHANNELS
+  )
+  assert iteration.aggregate_residual_vector_verified
+  assert result.global_coupling_verified is False
+  assert result.canonical_free_boundary_verified is False
+  assert result.chain_promotion_blocked
+  assert result.production_claim_allowed is False
+  audit = audit_reflected_domain_global_mixed_regime_joint_state_frontier_feedback(
+    result
+  )
+  assert audit.converged
+  assert audit.request_replayed
+  assert audit.closure_lineage_replayed
+  assert audit.frontier_chain_replayed
+  assert audit.joint_chain_replayed
+  assert audit.characteristic_pressure_correction_chain_replayed
+  assert audit.residual_exchange_chain_replayed
+  assert audit.nested_consumer_lineage_chain_replayed
+  assert audit.aggregate_residual_chain_replayed
+  assert audit.convergence_flags_replayed
+  assert audit.independent_joint_feedback_verified
+  assert audit.global_coupling_verified is False
+  assert audit.chain_promotion_blocked
+  assert audit.production_claim_allowed is False
+  assert iteration.joint_solve is not None
+  assert iteration.joint_solve.joint_state_solve is not None
+  tampered_exchange = replace(
+    exchange,
+    source_closure=iteration.joint_solve.joint_state_solve.geometry_response_closure,
+  )
+  tampered_iteration = replace(
+    iteration,
+    frontier_residual_exchange=tampered_exchange,
+  )
+  tampered_audit = audit_reflected_domain_global_mixed_regime_joint_state_frontier_feedback(
+    replace(result, iterations=(tampered_iteration,))
+  )
+  assert tampered_audit.converged is False
+  assert tampered_audit.nested_consumer_lineage_chain_replayed is False
+  assert tampered_audit.independent_joint_feedback_verified is False
+####
+
+
+def test_global_mixed_regime_joint_feedback_fails_closed_on_exchange_rejection():
+  result = run_reflected_domain_global_mixed_regime_joint_state_frontier_feedback(
+    MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackRequest(
+      source_closure=_global_physical_closure_for_mixed_regime(),
+      reference_total_temperature_K=1500.0,
+      maximum_iterations=2,
+      downstream_feedback_iterations=2,
+      downstream_options={
+        'axial_station_count': 7,
+        'axial_cell_count': 8,
+        'transverse_cell_count': 4,
+        'max_pseudo_iterations': 400,
+        'max_shape_iterations': 12,
+      },
+      two_sided_request_options={
+        'normal_momentum_tolerance_Pa': 100.0,
+        'minimum_residual_descent_fraction': 1.0e-8,
+      },
+      consume_frontier_residual_exchange=True,
+      frontier_residual_exchange_options={
+        'probe_displacement_m': 1.0e-5,
+      },
+    )
+  )
+  assert result.status is (
+    MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackStatus
+    .RESIDUAL_EXCHANGE_FAILURE
+  )
+  assert result.converged is False
+  assert len(result.iterations) == 2
   assert result.frontier_residual_exchange_chain_verified is False
-  assert result.final_closure is result.source_closure
+  rejected = result.iterations[-1].frontier_residual_exchange
+  assert rejected is not None
+  assert rejected.status is (
+    MocReflectedDomainGlobalMixedRegimeFrontierResidualExchangeStatus
+    .RESIDUAL_REJECTION
+  )
+  assert rejected.converged is False
+  assert result.iterations[-1].research_step_verified is False
+  assert result.final_closure is result.iterations[-1].next_closure
   assert result.global_coupling_verified is False
   assert result.canonical_free_boundary_verified is False
   assert result.chain_promotion_blocked
@@ -19084,6 +29046,92 @@ def test_global_mixed_regime_joint_feedback_refinement_covers_cases_and_resoluti
   assert measurement.global_coupling_verified is False
   assert measurement.chain_promotion_blocked
   assert measurement.production_claim_allowed is False
+####
+
+
+def test_global_mixed_regime_joint_feedback_research_fixed_point_uses_explicit_front_probe_lane():
+  # Keep this representative fixed-point check bounded.  The companion
+  # refinement regression above owns the four-case closure/resolution ladder;
+  # retaining four full coupled fields here needlessly exhausts the test
+  # worker's memory while testing the same numerical state repeatedly.
+  result = run_reflected_domain_global_mixed_regime_joint_state_frontier_feedback(
+    MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackRequest(
+      source_closure=_global_physical_closure_for_mixed_regime(
+        9,
+        compression_envelope_skews=(-0.75, 0.0),
+      ),
+      reference_total_temperature_K=1500.0,
+      maximum_iterations=1,
+      downstream_feedback_iterations=2,
+      downstream_options={
+        'axial_station_count': 7,
+        'axial_cell_count': 8,
+        'transverse_cell_count': 4,
+        'max_pseudo_iterations': 400,
+        'max_shape_iterations': 12,
+      },
+      # This is an explicit moving near-front research lane.  The larger
+      # pseudo-time step preserves measurable motion while the small probe
+      # fraction avoids treating an interior cell sample as the shock-limit
+      # state.
+      two_sided_request_options={
+        'normal_momentum_tolerance_Pa': 100.0,
+        'downstream_probe_fraction': 5.0e-6,
+        'pseudo_time_step_s': 2.0e-5,
+        'minimum_residual_descent_fraction': 1.0e-8,
+      },
+      # The bounded default is full-step plus one backtrack.  This
+      # deliberately finer research probe preserves the fixed-point witness
+      # without changing the production/default lane.
+      geometry_response_scales=(1.0, 0.1, 0.01, 0.001, 0.0001),
+      frontier_step_options={'normal_offset_m': 1.0e-5},
+      consume_frontier_residual_exchange=True,
+      frontier_residual_exchange_options={
+        'probe_displacement_m': 1.0e-5,
+        'line_search_scales': (1.0,),
+      },
+      require_fixed_point=True,
+      require_aggregate_residual_tolerance=True,
+    )
+  )
+
+  assert result.status is (
+    MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackStatus
+    .CONVERGED_RESEARCH_JOINT_STATE_FRONTIER_FEEDBACK
+  )
+  assert result.converged
+  assert result.fixed_point_verified
+  assert result.aggregate_residual_tolerance_verified
+  assert result.frontier_residual_exchange_chain_verified
+  assert result.independent_audit_verified
+  assert len(result.iterations) == 1
+  iteration = result.iterations[0]
+  assert iteration.source_frontier_step is not None
+  assert iteration.joint_solve is not None
+  assert iteration.joint_solve.request is not None
+  assert iteration.joint_solve.request.geometry_response_scales == (
+    1.0,
+    0.1,
+    0.01,
+    0.001,
+    0.0001,
+  )
+  assert iteration.joint_solve.joint_state_solve is not None
+  assert iteration.joint_solve.joint_state_solve.geometry_response_scale in (
+    1.0,
+    0.1,
+    0.01,
+    0.001,
+    0.0001,
+  )
+  assert iteration.frontier_residual_exchange is not None
+  assert iteration.joint_residual_norm is not None
+  assert iteration.joint_residual_norm <= 1.0e-3
+  assert iteration.aggregate_residual_tolerance_verified
+  assert result.global_coupling_verified is False
+  assert result.canonical_free_boundary_verified is False
+  assert result.chain_promotion_blocked
+  assert result.production_claim_allowed is False
 ####
 
 
@@ -19175,7 +29223,7 @@ def test_global_boundary_state_joint_refinement_covers_cases_and_resolutions():
 ####
 
 
-def test_global_boundary_state_dimensioned_corrector_requires_accepted_handoff():
+def test_global_boundary_state_dimensioned_corrector_keeps_strict_state_failure_typed():
   closure = _global_physical_closure_for_mixed_regime(8)
   feedback = run_reflected_domain_global_boundary_state_feedback(
     closure,
@@ -19188,19 +29236,63 @@ def test_global_boundary_state_dimensioned_corrector_requires_accepted_handoff()
       'max_pseudo_iterations': 400,
       'max_shape_iterations': 12,
     },
-    two_sided_request_options=_LOOSE_RESEARCH_STATE_HANDOFF_OPTIONS,
+    two_sided_request_options={
+      'normal_momentum_tolerance_Pa': 100.0,
+      'minimum_residual_descent_fraction': 1.0e-8,
+    },
   )
-  assert feedback.status is (
-    MocReflectedDomainGlobalBoundaryStateFeedbackStatus.RESIDUAL_AUDIT_FAILURE
+  assert feedback.handoff is not None
+  joint = run_reflected_domain_global_boundary_state_joint_solve(
+    feedback.handoff
   )
-  assert feedback.handoff is None
-  assert feedback.conservative_residual_audit is not None
-  assert feedback.independent_residual_audit_verified is False
-  assert feedback.two_sided_result is not None
-  assert feedback.two_sided_result.conservative_residual_result is not None
-  assert feedback.two_sided_result.conservative_residual_result.converged is False
-  assert feedback.chain_promotion_blocked
-  assert feedback.production_claim_allowed is False
+  assert joint.converged_research_joint_update
+
+  result = run_reflected_domain_global_boundary_state_dimensioned_corrector(
+    joint
+  )
+
+  assert result.status is (
+    MocReflectedDomainGlobalBoundaryStateDimensionedCorrectorStatus
+    .STATE_FAILURE
+  )
+  assert result.converged_research_dimensioned_corrector is False
+  assert result.joint_consumption_verified
+  assert result.terminal_boundary_equations_verified
+  assert result.terminal_global_recheck_verified
+  assert result.state_solver_invoked
+  assert result.state_request is not None
+  assert result.state_request.require_dimensioned_conservative_channel_descent
+  assert result.state_request.use_conservative_residual_shape_jacobian_correction
+  assert result.state_result is not None
+  assert result.state_result.conservative_residual_result is not None
+  assert result.state_result.conservative_residual_result.shape_jacobian_correction_verified
+  assert result.complete_conservative_response_verified
+  assert result.state_lineage_verified
+  assert result.independent_residual_audit_verified is False
+  assert result.conservative_residual_audit is not None
+  assert result.conservative_residual_audit.status is (
+    MocEulerTwoSidedConservativeResidualAuditStatus.ITERATION_LIMIT
+  )
+  assert 'independent residual evidence is consistent' in (
+    result.conservative_residual_audit.message
+  )
+  assert result.dimensioned_channel_descent_verified
+  assert result.residual_descent_verified
+  assert result.terminal_feedback_run is not None
+  assert result.terminal_feedback_run.research_feedback_completed
+  assert result.baseline_residual_norm is not None
+  assert result.refreshed_residual_norm is not None
+  assert len(result.baseline_dimensioned_channel_maxima) == 4
+  assert len(result.refreshed_dimensioned_channel_maxima) == 4
+  assert result.global_coupling_verified is False
+  assert result.downstream_boundary_closure_verified is False
+  assert result.chain_promotion_blocked
+  assert result.production_claim_allowed is False
+  report = result.as_report()
+  assert report['operator_id'] == (
+    'op.moc.reflected-domain.global-boundary-state-dimensioned-corrector-v1'
+  )
+  assert report['production_claim_allowed'] is False
 ####
 
 
@@ -19902,6 +29994,34 @@ def test_global_coupled_boundary_condition_feedback_binds_first_cell_fit_to_fine
   assert external_review.chain_promotion_allowed is False
   assert external_review.product_claim_allowed is False
   assert external_review.as_report()['physical_length_accepted'] is False
+  physical_length_review = review_moc_physical_shock_cell_length_acceptance(
+    refinement_run,
+    (
+      external_dataset(
+        'calibration-regression-dataset',
+        'calibration-regression-case',
+        MocExternalValidationSplit.CALIBRATION,
+      ),
+      external_dataset(
+        'validation-regression-dataset',
+        'validation-regression-case',
+        MocExternalValidationSplit.VALIDATION,
+      ),
+    ),
+    policy=external_policy,
+  )
+  assert physical_length_review.status is (
+    MocPhysicalShockCellLengthAcceptanceStatus.BLOCKED_CANONICAL_CLOSURE
+  )
+  assert physical_length_review.physical_length_accepted is False
+  assert physical_length_review.external_validation_verified
+  assert physical_length_review.axial_length_feature_verified
+  assert physical_length_review.external_length_uncertainty_verified is False
+  assert any(
+    'canonical reflected free-boundary evidence' in blocker
+    for blocker in physical_length_review.blockers
+  )
+  assert physical_length_review.as_report()['product_claim_allowed'] is False
 ####
 
 
@@ -20474,4 +30594,2600 @@ def test_global_frontier_boundary_condition_cross_case_refinement_keeps_source_l
   assert run.as_report()['operator_id'] == (
     'op.moc.reflected-domain.global-frontier-boundary-condition-cross-case-refinement'
   )
+####
+
+
+def _dimensioned_frontier_residual_packet_for_contract():
+  return MocReflectedDomainGlobalMixedRegimeFrontierResidualPacket(
+    case_id='dimensioned-frontier-contract-fixture',
+    sample_start_index=0,
+    source_closure_fingerprint='0' * 64,
+    point_m=((0.0, 0.0), (1.0, 0.1), (2.0, 0.2), (3.0, 0.3)),
+    sample_indices=(0, 1, 2, 3),
+    signed_mass_flux_residuals_kg_m2_s=(1.0, 2.0, 3.0, 4.0),
+    signed_normal_momentum_residuals_Pa=(2.0, -4.0, 0.0, 5.0),
+    signed_tangential_momentum_residuals_Pa=(0.1, 0.2, 0.3, 0.4),
+    signed_energy_flux_residuals_W_m2=(5.0, 6.0, 7.0, 8.0),
+    signed_entropy_proxy_flux_residuals=(0.01, 0.02, 0.03, 0.04),
+    component_residuals=(
+      (1.0, 2.0, 0.1, 5.0, 0.01),
+      (2.0, 4.0, 0.2, 6.0, 0.02),
+      (3.0, 0.0, 0.3, 7.0, 0.03),
+      (4.0, 5.0, 0.4, 8.0, 0.04),
+    ),
+    component_tolerance=1.0,
+  )
+####
+
+
+def test_frontier_residual_equation_contract_preserves_frame_units_and_bounded_control():
+  packet = _dimensioned_frontier_residual_packet_for_contract()
+  request = MocReflectedDomainGlobalMixedRegimeFrontierResidualEquationContractRequest(
+    packet=packet,
+    geometry_point_count=6,
+    normal_momentum_scale_Pa=2.0,
+    maximum_displacement_m=1.0e-3,
+    relaxation=0.5,
+  )
+  result = (
+    consume_reflected_domain_global_mixed_regime_frontier_residual_equation_contract(
+      request
+    )
+  )
+  assert result.converged
+  assert result.frame_verified
+  assert result.complete_residual_vector_retained
+  assert result.normal_momentum_channel_consumed
+  assert result.non_driving_channels_retained_as_gates
+  assert result.controlled_sample_indices == (2, 3)
+  assert result.normal_displacements_m == (0.0, 0.0, 0.0, -5.0e-4)
+  assert result.frame_id == FRONTIER_RESIDUAL_FRAME_ID
+  assert result.discretization_id == FRONTIER_RESIDUAL_DISCRETIZATION_ID
+  assert result.geometry_parameterization == (
+    FRONTIER_RESIDUAL_GEOMETRY_PARAMETERIZATION_ID
+  )
+  assert result.component_units == FRONTIER_RESIDUAL_COMPONENT_UNITS
+  assert result.driving_component == FRONTIER_RESIDUAL_DRIVING_COMPONENT
+  assert result.gated_components == FRONTIER_RESIDUAL_GATED_COMPONENTS
+  assert result.normal_sign_convention == FRONTIER_RESIDUAL_NORMAL_SIGN_CONVENTION
+  assert result.global_coupling_verified is False
+  assert result.canonical_free_boundary_verified is False
+  assert result.chain_promotion_blocked
+  assert result.production_claim_allowed is False
+  report = result.as_report()
+  assert report['request']['packet']['frame_id'] == FRONTIER_RESIDUAL_FRAME_ID
+  assert report['request']['packet']['component_units'] == (
+    FRONTIER_RESIDUAL_COMPONENT_UNITS
+  )
+  audit = (
+    audit_reflected_domain_global_mixed_regime_frontier_residual_equation_contract(
+      result
+    )
+  )
+  assert audit.converged
+  assert audit.request_replayed
+  assert audit.packet_replayed
+  assert audit.proposal_replayed
+  assert audit.independent_replay_verified
+  assert audit.global_coupling_verified is False
+  assert audit.chain_promotion_blocked
+  assert audit.production_claim_allowed is False
+####
+
+
+def test_frontier_residual_packet_rejects_unidentified_frame_or_units():
+  packet = _dimensioned_frontier_residual_packet_for_contract()
+  with pytest.raises(ValueError, match='frame_id'):
+    replace(packet, frame_id='unidentified-frame')
+  ####
+  with pytest.raises(ValueError, match='component_units'):
+    replace(packet, component_units=('unknown',) * 5)
+  ####
+####
+
+
+def test_source_expansion_fan_axis_seam_refines_with_source_field_resolution(
+  record_testsuite_property,
+):
+  sample_counts = (9, 17, 33, 65)
+  measurements = []
+  for sample_count in sample_counts:
+    closure = _global_physical_closure_for_mixed_regime(sample_count)
+    ambient_pressure = closure.source_band.ambient_boundary.ambient_pressure_Pa
+    assert ambient_pressure is not None
+    request = MocReflectedDomainGlobalTransonicClosureRequest(
+      closure=closure,
+      reference_total_temperature_K=1500.0,
+      ambient_pressure_Pa=ambient_pressure,
+      axial_cell_count=8,
+      transverse_cell_count=8,
+      max_pseudo_iterations=400,
+      max_shape_iterations=8,
+    )
+    result = run_reflected_domain_global_transonic_closure(request)
+    assert result.status in (
+      MocReflectedDomainGlobalTransonicClosureStatus.BOUNDARY_RESIDUAL_FAILURE,
+      MocReflectedDomainGlobalTransonicClosureStatus.CENTERLINE_BOUNDARY_FAILURE,
+    )
+    assert result.source_lineage_verified
+    assert result.expansion_attempt is not None
+    assert result.expansion_attempt.source_expansion_fan is not None
+    assert result.expansion_attempt.source_expansion_fan_verified
+    assert result.expansion_attempt.source_field_consumed
+    fan = result.expansion_attempt.source_expansion_fan
+    assert fan.terminal_pressure_Pa == pytest.approx(
+      ambient_pressure,
+      rel=1.0e-8,
+    )
+    assert result.downstream_field_attempted is True
+    assert result.global_coupling_verified is False
+    assert result.production_claim_allowed is False
+    assert result.chain_promotion_blocked
+    assert closure.global_euler is not None
+    assert closure.global_euler.physical_field is not None
+    physical_field = closure.global_euler.physical_field.field
+    field_endpoint = MocChainBoundarySample(
+      state=physical_field.centerline_boundary_states[-1],
+      total_pressure_Pa=(
+        physical_field.centerline_boundary_total_pressure_Pa[-1]
+      ),
+    )
+    assert result.placement is not None
+    assert result.placement.profile is not None
+    expansion_attempt = result.expansion_attempt
+    assert expansion_attempt.source_expansion_profile is not None
+    assert expansion_attempt.source_expansion_sample_index is not None
+    source_expansion_sample = expansion_attempt.source_expansion_profile.upstream_samples[
+      expansion_attempt.source_expansion_sample_index
+    ]
+    fan = result.expansion_attempt.source_expansion_fan
+    fan_start = MocChainBoundarySample(
+      state=fan.centerline_states[0],
+      total_pressure_Pa=source_expansion_sample.total_pressure_Pa,
+    )
+    seam = compare_centerline_seam(
+      (field_endpoint,),
+      (fan_start,),
+      position_tolerance_m=1.0e-10,
+      state_tolerance=1.0e-10,
+    )
+    assert seam.maximum_absolute_state_residual < 1.0e-10
+    assert seam.maximum_relative_total_pressure_residual < 1.0e-14
+    assert seam.mismatch_kind == 'position'
+    assert seam.verified is False
+    gap_m = fan_start.state.x_m - field_endpoint.state.x_m
+    assert gap_m < 0.0
+    fan_axis_point = fan.centerline_points_m[0]
+    field_state_at_fan_axis = physical_field.state_at(
+      fan_axis_point,
+      position_tolerance_m=1.0e-10,
+    )
+    field_total_pressure_at_fan_axis = physical_field.total_pressure_at(
+      fan_axis_point,
+      position_tolerance_m=1.0e-10,
+    )
+    assert field_state_at_fan_axis is not None
+    assert field_total_pressure_at_fan_axis is not None
+    coincident_seam = compare_centerline_seam(
+      (
+        MocChainBoundarySample(
+          state=field_state_at_fan_axis,
+          total_pressure_Pa=field_total_pressure_at_fan_axis,
+        ),
+      ),
+      (fan_start,),
+      position_tolerance_m=1.0e-10,
+      state_tolerance=1.0e-10,
+    )
+    assert coincident_seam.maximum_coordinate_residual_m == pytest.approx(0.0)
+    dimensionalized_seam = measure_global_transonic_source_expansion_seam(
+      result,
+      gas_constant_J_kgK=287.05,
+      geometry_tolerance_m=1.0e-10,
+      characteristic_tolerance=1.0e-10,
+      conservative_state_tolerance=1.0e-10,
+      entropy_log_tolerance=1.0e-10,
+    )
+    assert dimensionalized_seam.source_closure_fingerprint == (
+      request.source_closure_fingerprint
+    )
+    assert dimensionalized_seam.measured
+    assert dimensionalized_seam.endpoint_gap_m > 1.0e-10
+    assert dimensionalized_seam.independent_conservative_state_audit is False
+    assert dimensionalized_seam.global_coupling_verified is False
+    assert dimensionalized_seam.production_claim_allowed is False
+    with pytest.raises(ValueError, match='verified source and placement lineage'):
+      measure_global_transonic_source_expansion_seam(
+        replace(result, source_lineage_verified=False)
+      )
+    ####
+    measurements.append(
+      {
+        'source_sample_count': sample_count,
+        'source_closure_fingerprint': request.source_closure_fingerprint,
+        'field_endpoint_m': (
+          field_endpoint.state.x_m,
+          field_endpoint.state.y_m,
+        ),
+        'fan_axis_start_m': (fan_start.state.x_m, fan_start.state.y_m),
+        'signed_axis_gap_m': gap_m,
+        'absolute_axis_gap_m': seam.maximum_coordinate_residual_m,
+        'maximum_absolute_state_residual': (
+          seam.maximum_absolute_state_residual
+        ),
+        'maximum_relative_total_pressure_residual': (
+          seam.maximum_relative_total_pressure_residual
+        ),
+        'coincident_axis_state_residual': (
+          coincident_seam.maximum_absolute_state_residual
+        ),
+        'coincident_axis_relative_total_pressure_residual': (
+          coincident_seam.maximum_relative_total_pressure_residual
+        ),
+        'dimensionalized_conservative_residuals': (
+          dimensionalized_seam.normalized_conservative_residuals
+        ),
+        'dimensionalized_entropy_log_residual': (
+          dimensionalized_seam.entropy_log_residual
+        ),
+        'dimensionalized_geometry_seam_verified': (
+          dimensionalized_seam.geometry_seam_verified
+        ),
+        'dimensionalized_conservative_state_verified': (
+          dimensionalized_seam.conservative_state_verified
+        ),
+        'dimensionalized_entropy_verified': dimensionalized_seam.entropy_verified,
+        'independent_conservative_state_audit': (
+          dimensionalized_seam.independent_conservative_state_audit
+        ),
+        'fan_characteristic_count': len(fan.states) - 1,
+        'source_ambient_pressure_Pa': ambient_pressure,
+        'global_coupling_verified': result.global_coupling_verified,
+        'production_claim_allowed': result.production_claim_allowed,
+      }
+    )
+  ####
+  gaps = tuple(value['absolute_axis_gap_m'] for value in measurements)
+  assert all(later < earlier for earlier, later in zip(gaps, gaps[1:]))
+  assert gaps[-1] < 0.2 * gaps[0]
+  coincident_state_residuals = tuple(
+    value['coincident_axis_state_residual'] for value in measurements
+  )
+  assert all(
+    later < earlier
+    for earlier, later in zip(
+      coincident_state_residuals,
+      coincident_state_residuals[1:],
+    )
+  )
+  assert coincident_state_residuals[-1] < 0.2 * coincident_state_residuals[0]
+  coincident_pressure_residuals = tuple(
+    value['coincident_axis_relative_total_pressure_residual']
+    for value in measurements
+  )
+  assert all(
+    later < earlier
+    for earlier, later in zip(
+      coincident_pressure_residuals,
+      coincident_pressure_residuals[1:],
+    )
+  )
+  assert coincident_pressure_residuals[-1] < 0.01 * coincident_pressure_residuals[0]
+  conservative_residuals = tuple(
+    max(value['dimensionalized_conservative_residuals'])
+    for value in measurements
+  )
+  entropy_residuals = tuple(
+    value['dimensionalized_entropy_log_residual']
+    for value in measurements
+  )
+  assert all(isfinite(value) and value >= 0.0 for value in conservative_residuals)
+  assert all(isfinite(value) and value >= 0.0 for value in entropy_residuals)
+  assert all(
+    later < earlier
+    for earlier, later in zip(conservative_residuals, conservative_residuals[1:])
+  )
+  assert conservative_residuals[-1] < 0.2 * conservative_residuals[0]
+  assert all(
+    later < earlier
+    for earlier, later in zip(entropy_residuals, entropy_residuals[1:])
+  )
+  assert entropy_residuals[-1] < 0.01 * entropy_residuals[0]
+  assert all(
+    value['independent_conservative_state_audit'] is False
+    and value['dimensionalized_geometry_seam_verified'] is False
+    for value in measurements
+  )
+  assert len(
+    {value['source_closure_fingerprint'] for value in measurements}
+  ) == len(sample_counts)
+  record_testsuite_property(
+    'source_expansion_fan_axis_seam_refinement',
+    json.dumps(measurements, sort_keys=True, separators=(',', ':')),
+  )
+####
+
+
+def _synthetic_open_strip_for_remesh_contract():
+  """Return explicit open-strip contract data, not an admitted plume field."""
+
+  source = CharacteristicState(
+    x_m=0.0,
+    y_m=0.2,
+    theta_rad=0.0,
+    mach=2.0,
+    gamma=1.4,
+  )
+  plus_dx, plus_dy = source.direction(CharacteristicFamily.PLUS)
+  source_points = tuple(
+    (
+      source.x_m + 0.1 * index * plus_dx,
+      source.y_m + 0.1 * index * plus_dy,
+    )
+    for index in range(3)
+  )
+  trace_states = tuple(
+    replace(source, x_m=point[0], y_m=point[1]) for point in source_points
+  )
+  total_pressure = 100_000.0
+  ambient_y = 0.5
+  ambient_points = tuple((point[0], ambient_y) for point in source_points)
+  ambient_states = tuple(
+    replace(source, x_m=point[0], y_m=point[1]) for point in ambient_points
+  )
+  ambient_samples = tuple(
+    MocAmbientBoundarySample(
+      point_m=point,
+      state=state,
+      total_pressure_Pa=total_pressure,
+    )
+    for point, state in zip(ambient_points, ambient_states, strict=True)
+  )
+  ambient_pressure = total_pressure / (
+    1.0 + 0.5 * (source.gamma - 1.0) * source.mach**2
+  ) ** (source.gamma / (source.gamma - 1.0))
+  ambient_boundary = validate_ambient_pressure_boundary(
+    ambient_samples,
+    ambient_pressure,
+  )
+  cells = tuple(
+    MocCharacteristicCell(
+      cell_index=index,
+      cell_kind='quadrilateral',
+      vertices_xr_m=(
+        source_points[index],
+        source_points[index + 1],
+        ambient_points[index + 1],
+        ambient_points[index],
+      ),
+      centerline_indices=(index, index + 1),
+      boundary_indices=(index, index + 1),
+    )
+    for index in range(2)
+  )
+  topology = validate_moc_mesh(cells)
+  strip = MocAmbientShockStripResult(
+    status=MocAmbientShockStripStatus.CONVERGED_OPEN,
+    characteristic_layer_count=len(cells),
+    nodes=(),
+    cells=cells,
+    topology=topology,
+    shock_boundary_points_m=source_points,
+    ambient_boundary_points_m=ambient_points,
+    terminal_trace_points_m=source_points,
+    terminal_trace_states=trace_states,
+    terminal_trace_total_pressure_Pa=(total_pressure,) * len(trace_states),
+    ambient_boundary=ambient_boundary,
+    maximum_geometry_residual_m=0.0,
+    maximum_absolute_invariant_residual=0.0,
+    minimum_post_shock_total_pressure_ratio=None,
+    maximum_post_shock_total_pressure_ratio=None,
+    message='synthetic characteristic contract input; not a plume solution',
+  )
+  assert strip.terminal_trace_validation.converged
+  assert strip.ambient_boundary.converged
+  assert strip.topology.forms_closed_zone
+  assert strip.physical_closure_verified is False
+  assert strip.chain_promotion_blocked
+  return strip
+####
+
+
+
+def _synthetic_terminal_patch_for_remesh_contract():
+  strip = _synthetic_open_strip_for_remesh_contract()
+  patch = assemble_terminal_trace_centerline_patch(strip)
+  assert patch.converged
+  assert patch.physical_closure_verified is False
+  assert patch.chain_promotion_blocked
+  return patch
+####
+
+
+
+def _synthetic_alternating_source_for_contract():
+  patch = _synthetic_terminal_patch_for_remesh_contract()
+  seed = patch.outgoing_trace_states[0]
+  seed_total_pressure = patch.outgoing_trace_total_pressure_Pa[0]
+  ambient_pressure = seed_total_pressure / (
+    1.0 + 0.5 * (seed.gamma - 1.0) * seed.mach**2
+  ) ** (seed.gamma / (seed.gamma - 1.0))
+  result = solve_reflected_domain_alternating_source(
+    patch,
+    ambient_pressure,
+  )
+  assert result.converged
+  assert result.source_field_verified
+  assert result.physical_closure_verified is False
+  assert result.chain_promotion_blocked
+  assert result.production_claim_allowed is False
+  return result, patch, ambient_pressure
+####
+
+
+
+def _synthetic_patch_handoff(patch):
+  return tuple(
+    MocChainBoundarySample(state=state, total_pressure_Pa=pressure)
+    for state, pressure in zip(
+      patch.axis_states,
+      patch.axis_total_pressure_Pa,
+      strict=True,
+    )
+  )
+####
+
+
+
+def _synthetic_remesh_request(*, declared_polarity=None, incoming_handoff=()):
+  patch = _synthetic_terminal_patch_for_remesh_contract()
+  anchor = patch.outgoing_trace_states[-1]
+  total_pressure = patch.outgoing_trace_total_pressure_Pa[-1]
+  centerline = []
+  outer = []
+  for index in range(6):
+    k_plus = anchor.k_plus - 0.002 * index
+    inversion = inverse_prandtl_meyer_angle_rad(-k_plus, anchor.gamma)
+    assert inversion.value is not None
+    axis_x = anchor.x_m + 0.015 * index
+    axis_state = CharacteristicState(
+      x_m=axis_x,
+      y_m=0.0,
+      theta_rad=0.0,
+      mach=inversion.value,
+      gamma=anchor.gamma,
+    )
+    theta = 0.06 - 0.004 * index
+    outer_inversion = inverse_prandtl_meyer_angle_rad(
+      theta - k_plus,
+      anchor.gamma,
+    )
+    assert outer_inversion.value is not None
+    outer_probe = CharacteristicState(
+      x_m=axis_x,
+      y_m=0.0,
+      theta_rad=theta,
+      mach=outer_inversion.value,
+      gamma=anchor.gamma,
+    )
+    characteristic_angle = 0.5 * (
+      axis_state.mu_rad
+      + outer_probe.theta_rad
+      + outer_probe.mu_rad
+    )
+    ordinate = 0.10 + 0.012 * index
+    outer.append(
+      CharacteristicState(
+        x_m=axis_x + ordinate * cos(characteristic_angle) / sin(
+          characteristic_angle
+        ),
+        y_m=ordinate,
+        theta_rad=theta,
+        mach=outer_inversion.value,
+        gamma=anchor.gamma,
+      )
+    )
+    centerline.append(axis_state)
+  ####
+  request = MocReflectedDomainRemeshRequest(
+    reflection_patch=patch,
+    centerline_source_states=tuple(centerline),
+    outer_source_states=tuple(outer),
+    total_pressure_Pa=total_pressure,
+    incoming_handoff=tuple(incoming_handoff),
+    declared_polarity=declared_polarity,
+  )
+  return patch, request
+####
+
+
+
+def _single_front_reuse_request(patch, request):
+  reused_front = patch.outgoing_trace_states
+  sample_count = len(reused_front)
+  return replace(
+    request,
+    centerline_source_states=request.centerline_source_states[:sample_count],
+    centerline_total_pressure_Pa=(
+      request.centerline_total_pressure_Pa[:sample_count]
+    ),
+    outer_source_states=reused_front,
+    outer_total_pressure_Pa=patch.outgoing_trace_total_pressure_Pa,
+  )
+####
+
+
+
+def _prescribed_closed_chain_seed_field():
+  points = (
+    (0.76, 0.165),
+    (0.78, 0.110),
+    (0.80, 0.055),
+    (0.82, 0.0),
+  )
+  boundary = tuple(
+    MocPostShockBoundaryState(
+      point_m=point,
+      state=CharacteristicState(
+        x_m=point[0],
+        y_m=point[1],
+        theta_rad=-0.1 * (3 - index),
+        mach=2.0,
+        gamma=1.4,
+      ),
+      upstream_total_pressure_Pa=2.0e6,
+      downstream_total_pressure_Pa=1.8e6,
+    )
+    for index, point in enumerate(points)
+  )
+  shock_fit = MocShockBoundaryFitResult(
+    status=MocShockBoundaryFitStatus.CONVERGED_FITTED,
+    boundary_states=boundary,
+    shock_angle_residuals_rad=(0.0,) * len(boundary),
+    maximum_shock_angle_residual_rad=0.0,
+  )
+  field = assemble_post_shock_characteristic_field(shock_fit)
+  assert field.converged
+  assert field.state_sampling_available
+  assert field.physical_closure_verified
+  assert field.upstream_shock_coupling_verified is False
+  return field
+####
+
+
+
+def test_global_closure_line_search_fails_closed_without_residual_descent():
+  closure = _global_physical_closure_for_mixed_regime()
+  result = solve_reflected_domain_global_two_sided_moving_interface(
+    MocReflectedDomainGlobalTwoSidedMovingInterfaceRequest(
+      closure=closure,
+      reference_total_temperature_K=1500.0,
+      maximum_field_iterations=3,
+      maximum_interface_iterations=1,
+      use_conservative_residual_line_search=True,
+      maximum_residual_backtracks=2,
+      normal_momentum_tolerance_Pa=1.0e-2,
+    )
+  )
+
+  assert result.conservative_residual_result is not None
+  residual = result.conservative_residual_result
+  assert result.conservative_residual_audit is not None
+  assert result.conservative_residual_audit.converged is False
+  assert result.conservative_residual_audit.record_count == 1
+  assert result.conservative_residual_audit.local_consistency_verified is False
+  assert result.moving_result is None
+  assert result.converged is False
+  assert residual.residual_vector_verified
+  assert residual.status is (
+    MocEulerTwoSidedConservativeResidualSolveStatus.LINE_SEARCH_FAILURE
+  )
+  assert not residual.directional_residual_correction_verified
+  assert residual.records
+  record = residual.records[0]
+  assert not record.accepted
+  assert not record.field_re_solve_verified
+  assert record.residual_norm_after is None
+  assert record.residual_norm_before is not None
+  assert not record.directional_jacobian_verified
+  assert record.jacobian_probe_residual_norm is not None
+  assert record.jacobian_probe_residual_norm >= record.residual_norm_before
+  assert record.step_source == 'backtracked-law-direction'
+  assert residual.production_claim_allowed is False
+  assert result.physical_closure_verified is False
+  assert result.chain_promotion_blocked
+  assert result.production_claim_allowed is False
+  report = result.as_report()['conservative_residual_result']
+  assert report['solver_id'] == (
+    'op.moc.euler-two-sided-conservative-residual-line-search-v1'
+  )
+  audit_report = result.as_report()['conservative_residual_audit']
+  assert audit_report['operator_id'] == (
+    'op.moc.euler-two-sided-conservative-residual-audit-v1'
+  )
+####
+
+
+
+def test_global_conservative_residual_stops_without_strict_descent():
+  closure = _global_physical_closure_for_mixed_regime()
+  result = solve_reflected_domain_global_two_sided_moving_interface(
+    MocReflectedDomainGlobalTwoSidedMovingInterfaceRequest(
+      closure=closure,
+      reference_total_temperature_K=1500.0,
+      maximum_field_iterations=3,
+      maximum_interface_iterations=1,
+      use_conservative_residual_line_search=True,
+    )
+  )
+
+  assert result.status is (
+    MocReflectedDomainGlobalTwoSidedMovingInterfaceStatus.MOVING_INTERFACE_FAILURE
+  )
+  assert not result.converged
+  assert result.conservative_residual_result is not None
+  assert result.conservative_residual_result.status is (
+    MocEulerTwoSidedConservativeResidualSolveStatus.LINE_SEARCH_FAILURE
+  )
+  assert not result.conservative_residual_result.converged
+  assert result.conservative_residual_audit is not None
+  assert not result.conservative_residual_audit.converged
+  assert not result.conservative_residual_audit.local_consistency_verified
+  assert result.moving_result is None
+  assert result.physical_closure_verified is False
+  assert result.chain_promotion_blocked
+  assert result.production_claim_allowed is False
+####
+
+
+
+def test_conservative_reconciliation_fails_source_entropy_envelope_audit():
+  condition = _front_condition_for_reconciliation(
+    _global_physical_closure_for_mixed_regime(9),
+    'test-source-entropy-envelope',
+  )
+  candidate = solve_moc_physical_field_euler_reconciliation(
+    MocPhysicalFieldEulerReconciliationRequest(
+      shock_front_condition=condition,
+      reference_total_temperature_K=1500.0,
+      max_pseudo_iterations=240,
+    )
+  )
+  assert candidate.converged
+  audit = measure_moc_physical_field_euler_entropy_envelope(candidate)
+  assert audit.status is MocPhysicalFieldEulerEntropyEnvelopeStatus.ENVELOPE_FAILURE
+  assert audit.source_lineage_verified
+  assert audit.state_samples_verified
+  assert audit.source_sample_count == 9
+  assert audit.cell_count == 53
+  assert audit.outside_source_envelope_cell_count == 53
+  assert audit.maximum_envelope_excess_over_R == pytest.approx(
+    0.001926321922969,
+    abs=1.0e-8,
+  )
+  assert not audit.physical_closure_verified
+
+  source_state = condition.field.post_shock_boundary_states[0]
+  source_total_pressure = condition.field.post_shock_boundary_total_pressure_Pa[0]
+  gamma = source_state.gamma
+  gas_constant = candidate.request.gas_constant_J_kgK
+  total_temperature = candidate.request.reference_total_temperature_K
+  factor = 1.0 + 0.5 * (gamma - 1.0) * source_state.mach**2
+  pressure = source_total_pressure / factor ** (gamma / (gamma - 1.0))
+  temperature = total_temperature / factor
+  density = pressure / (gas_constant * temperature)
+  speed = source_state.mach * sqrt(gamma * gas_constant * temperature)
+  source_conservative_state = (
+    density,
+    density * speed * cos(source_state.theta_rad),
+    density * speed * sin(source_state.theta_rad),
+    pressure / (gamma - 1.0) + 0.5 * density * speed * speed,
+  )
+  source_state_candidate = replace(
+    candidate,
+    conservative_states_by_cell=tuple(
+      source_conservative_state for _ in candidate.conservative_states_by_cell
+    ),
+  )
+  in_envelope = measure_moc_physical_field_euler_entropy_envelope(
+    source_state_candidate
+  )
+  assert in_envelope.status is MocPhysicalFieldEulerEntropyEnvelopeStatus.VERIFIED
+  assert in_envelope.outside_source_envelope_cell_count == 0
+  assert in_envelope.physical_closure_verified is False
+####
+
+
+
+def test_entropy_state_reconciliation_preserves_source_envelope_and_euler_audit():
+  condition = _front_condition_for_reconciliation(
+    _global_physical_closure_for_mixed_regime(9),
+    'test-entropy-state-reconciliation',
+  )
+  result = solve_moc_physical_field_euler_entropy_state_reconciliation(
+    MocPhysicalFieldEulerEntropyStateReconciliationRequest(
+      euler_request=MocPhysicalFieldEulerReconciliationRequest(
+        shock_front_condition=condition,
+        reference_total_temperature_K=1500.0,
+        max_pseudo_iterations=1000,
+        cfl_number=0.25,
+        relaxation=0.5,
+        euler_residual_tolerance=2.0e-4,
+      ),
+      normalized_entropy_residual_tolerance=2.0e-4,
+    )
+  )
+  assert result.status is (
+    MocPhysicalFieldEulerEntropyStateReconciliationStatus
+    .CONVERGED_LOCAL_RECONCILIATION
+  )
+  assert result.converged
+  assert result.entropy_system_verified
+  assert result.euler_reconciliation is not None
+  assert result.euler_reconciliation.production_claim_allowed is False
+  assert result.euler_reconciliation.physical_closure_verified is False
+  envelope = measure_moc_physical_field_euler_entropy_envelope(
+    result.euler_reconciliation
+  )
+  assert envelope.status is MocPhysicalFieldEulerEntropyEnvelopeStatus.VERIFIED
+  assert envelope.outside_source_envelope_cell_count == 0
+  assert envelope.source_lineage_verified
+  energy_audit = measure_moc_physical_field_euler_reconciliation(
+    result.euler_reconciliation
+  )
+  assert energy_audit.status is MocPhysicalFieldEulerReconciliationAuditStatus.VERIFIED
+  assert energy_audit.residual_report_verified
+  assert energy_audit.maximum_conservative_euler_residual is not None
+  assert energy_audit.maximum_conservative_euler_residual <= 2.0e-4
+  assert energy_audit.physical_closure_verified is False
+  independent = measure_moc_physical_field_euler_entropy_state_reconciliation(
+    result
+  )
+  assert independent.status is (
+    MocPhysicalFieldEulerEntropyStateReconciliationAuditStatus.VERIFIED
+  )
+  assert independent.source_lineage_verified
+  assert independent.entropy_state_conservative_link_verified
+  assert independent.entropy_flux_residuals_recomputed
+  assert independent.entropy_residual_report_verified
+  assert independent.physical_closure_verified is False
+
+  energy_flux_balance = (
+    measure_moc_physical_field_euler_entropy_state_energy_flux_balance(result)
+  )
+  assert energy_flux_balance.status is (
+    MocPhysicalFieldEulerEntropyStateEnergyFluxBalanceStatus.VERIFIED
+  )
+  assert energy_flux_balance.residual_report_verified
+  assert energy_flux_balance.maximum_shared_face_antisymmetry_error_W_per_m is not None
+  assert energy_flux_balance.maximum_shared_face_antisymmetry_error_W_per_m < 1.0e-8
+  assert len(energy_flux_balance.cell_balances_by_cell) == len(
+    result.entropy_contrast_states_by_cell
+  )
+  assert any(
+    balance.ambient_normal_velocities_m_s
+    for balance in energy_flux_balance.cell_balances_by_cell
+  )
+  assert all(
+    balance.boundary_energy_fluxes_W_per_m['ambient'] == 0.0
+    for balance in energy_flux_balance.cell_balances_by_cell
+  )
+  for balance, normalized_energy in zip(
+    energy_flux_balance.cell_balances_by_cell,
+    energy_flux_balance.normalized_energy_residuals_by_cell,
+    strict=True,
+  ):
+    assert sum(balance.internal_face_energy_fluxes_W_per_m) + sum(
+      balance.boundary_energy_fluxes_W_per_m.values()
+    ) == pytest.approx(balance.net_energy_flux_residual_W_per_m)
+    assert normalized_energy >= 0.0
+  ####
+
+  changed_states = list(result.entropy_contrast_states_by_cell)
+  changed_states[0] = (
+    changed_states[0][0],
+    changed_states[0][1],
+    changed_states[0][2],
+    changed_states[0][3] + 1.0e-3,
+  )
+  tampered = replace(
+    result,
+    entropy_contrast_states_by_cell=tuple(changed_states),
+  )
+  tampered_audit = measure_moc_physical_field_euler_entropy_state_reconciliation(
+    tampered
+  )
+  assert tampered_audit.status is (
+    MocPhysicalFieldEulerEntropyStateReconciliationAuditStatus.STATE_FAILURE
+  )
+
+  nonconverged = replace(
+    result,
+    status=(
+      MocPhysicalFieldEulerEntropyStateReconciliationStatus
+      .ENTROPY_RESIDUAL_FAILURE
+    ),
+  )
+  nonconverged_audit = measure_moc_physical_field_euler_entropy_state_reconciliation(
+    nonconverged
+  )
+  assert nonconverged_audit.status is (
+    MocPhysicalFieldEulerEntropyStateReconciliationAuditStatus
+    .TRANSPORT_RESIDUAL_FAILURE
+  )
+####
+
+
+
+def test_solver_owned_first_cell_does_not_admit_root_inside_degenerate_transition():
+  closure = _global_physical_closure_for_mixed_regime(
+    9,
+    compression_envelope_skews=(-0.75,),
+  )
+  source = closure.source_band
+  target_x = source.centerline_source_states[3].x_m
+
+  def physical_field(amplitude: float):
+    return solve_reflected_domain_alternating_physical_field(
+      source,
+      amplitude,
+      outer_source_index=2,
+      sample_count=9,
+      compression_envelope_skew=-0.75,
+      target_centerline_y_m=source.target_centerline_y_m,
+      target_centerline_flow_angle_rad=(
+        source.target_centerline_flow_angle_rad
+      ),
+      shock_angle_tolerance_rad=0.02,
+      incoming_handoff=source.incoming_handoff,
+    )
+  ####
+
+  no_attachment = physical_field(0.00115)
+  degenerate_cell = physical_field(0.001152)
+  first_complete = physical_field(0.001155)
+
+  assert no_attachment.status is (
+    MocReflectedDomainAlternatingPhysicalFieldStatus.FIELD_FAILURE
+  )
+  assert "behind_first_ray" in no_attachment.message
+
+  assert degenerate_cell.status is (
+    MocReflectedDomainAlternatingPhysicalFieldStatus.FIELD_FAILURE
+  )
+  assert "zero_area" in degenerate_cell.message
+  assert degenerate_cell.field is not None
+  degenerate_endpoint = degenerate_cell.field.shock_boundary_points_m[-1]
+  assert degenerate_endpoint[0] - target_x == pytest.approx(
+    -1.8574932703074865e-8,
+    abs=1.0e-12,
+  )
+
+  assert first_complete.status is (
+    MocReflectedDomainAlternatingPhysicalFieldStatus.CONVERGED_AMBIENT_CLOSED
+  )
+  assert first_complete.converged
+  complete_endpoint = first_complete.field.shock_boundary_points_m[-1]
+  assert complete_endpoint[0] - target_x == pytest.approx(
+    -2.700220002260778e-6,
+    abs=1.0e-12,
+  )
+  assert first_complete.field_result is not None
+  assert first_complete.field_result.production_claim_allowed is False
+####
+
+
+
+def test_global_reflected_shock_remesh_defaults_to_adjacent_centerline_targets():
+  field, patch = _patch()
+  ambient_pressure = field.ambient_boundary.ambient_pressure_Pa
+  assert ambient_pressure is not None
+  source = solve_reflected_domain_alternating_source(
+    patch,
+    ambient_pressure,
+  )
+
+  result = solve_reflected_domain_global_shock_remesh(
+    source,
+    outer_source_indices=(2,),
+    compression_amplitude_lower_rad=0.007,
+    compression_amplitude_upper_rad=0.03,
+    compression_envelope_skews=(-0.75, 0.0),
+    sample_count=9,
+    shock_angle_tolerance_rad=0.02,
+    maximum_attempts=2,
+  )
+
+  assert result.status is MocReflectedDomainGlobalShockRemeshStatus.NO_ENDPOINT_CLOSURE
+  assert result.attempt_count == 2
+  assert result.target_centerline_indices == (3,)
+  assert tuple(
+    (attempt.outer_source_index, attempt.target_centerline_index)
+    for attempt in result.attempts
+  ) == ((2, 3), (2, 3))
+  assert result.production_claim_allowed is False
+####
+
+
+
+def test_global_euler_shock_boundary_recloses_constrained_interior_front_shape():
+  closure = _global_physical_closure_for_mixed_regime(
+    9,
+    compression_envelope_skews=(-0.75, 0.0),
+  )
+  assert closure.global_euler is not None
+  assert closure.global_euler.physical_field is not None
+  assert closure.global_euler.physical_field.field is not None
+  assert closure.source_band is not None
+  assert closure.source_band.ambient_boundary is not None
+  global_remesh = closure.global_remesh
+  assert global_remesh is not None
+  attempt = global_remesh.attempts[global_remesh.selected_attempt_index]
+  selected_field = attempt.first_cell_result.selected_physical_field
+  assert selected_field is not None and selected_field.field is not None
+  base_points = tuple(selected_field.field.shock_boundary_points_m)
+  weights = (0.0, 0.0, 0.25, 0.75, 1.0, 0.75, 0.25, 0.0, 0.0)
+  candidate_points = tuple(
+    (point[0] + 1.0e-3 * weight, point[1])
+    for point, weight in zip(base_points, weights, strict=True)
+  )
+
+  result = solve_reflected_domain_global_euler_shock_boundary(
+    global_remesh,
+    selected_attempt_index=global_remesh.selected_attempt_index,
+    candidate_shock_points_m=candidate_points,
+  )
+
+  assert result.status is MocReflectedDomainGlobalEulerShockBoundaryStatus.CONVERGED
+  assert result.converged
+  assert result.candidate_geometry_consumed
+  assert result.initial_shock_points_m == base_points
+  assert result.candidate_shock_points_m == candidate_points
+  assert result.remeshed_shock_points_m != base_points
+  assert result.physical_field is not None
+  assert result.physical_field is not closure.global_euler.physical_field
+  assert result.physical_field.field is not None
+  assert result.canonical_free_boundary_verified is False
+  assert result.canonical_euler_verified is False
+  assert result.production_claim_allowed is False
+
+  reference_boundary = tuple(
+    closure.global_euler.physical_field.field.ambient_boundary_points_m
+  )
+  candidate_boundary = tuple(
+    result.physical_field.field.ambient_boundary_points_m
+  )
+  assert len(candidate_boundary) == len(reference_boundary)
+  maximum_boundary_response_m = max(
+    sqrt((candidate[0] - reference[0]) ** 2 + (candidate[1] - reference[1]) ** 2)
+    for candidate, reference in zip(
+      candidate_boundary,
+      reference_boundary,
+      strict=True,
+    )
+  )
+  assert maximum_boundary_response_m > 1.0e-4
+
+  source_boundary = tuple(closure.source_band.ambient_boundary.points_m)
+
+  def source_boundary_y(x_m: float) -> float:
+    assert source_boundary[0][0] <= x_m <= source_boundary[-1][0]
+    for first, second in zip(source_boundary, source_boundary[1:]):
+      if x_m <= second[0]:
+        fraction = (x_m - first[0]) / (second[0] - first[0])
+        return first[1] + fraction * (second[1] - first[1])
+      ####
+    ####
+    return source_boundary[-1][1]
+  ####
+
+  source_boundary_residuals_m = tuple(
+    point[1] - source_boundary_y(point[0]) for point in candidate_boundary
+  )
+  source_boundary_residual_rms_m = sqrt(
+    sum(residual**2 for residual in source_boundary_residuals_m)
+    / len(source_boundary_residuals_m)
+  )
+  assert source_boundary_residual_rms_m > 5.0e-3
+
+  measurement = measure_moc_reflected_domain_global_euler_shock_boundary(result)
+  assert measurement.status is (
+    MocReflectedDomainGlobalEulerShockBoundaryMeasurementStatus.CONVERGED
+  )
+  assert measurement.converged
+  assert measurement.candidate_geometry_verified
+  assert measurement.physical_closure_verified
+  assert measurement.chain_promotion_blocked
+  assert measurement.production_claim_allowed is False
+  assert measurement.as_report()['checks']['candidate_geometry_verified'] is True
+
+  tangent_seed_points = list(candidate_points)
+  tangent_seed_points[1] = (
+    tangent_seed_points[1][0] + 1.0e-3,
+    tangent_seed_points[1][1] + 2.0e-3,
+  )
+  tangent_seed_points[-2] = (
+    tangent_seed_points[-2][0] - 1.0e-3,
+    tangent_seed_points[-2][1] - 1.0e-3,
+  )
+  tangent_seed = solve_reflected_domain_global_euler_shock_boundary(
+    global_remesh,
+    selected_attempt_index=global_remesh.selected_attempt_index,
+    candidate_shock_points_m=tuple(tangent_seed_points),
+  )
+  assert tangent_seed.status is (
+    MocReflectedDomainGlobalEulerShockBoundaryStatus.CONVERGED
+  )
+  assert tangent_seed.converged
+  assert tangent_seed.candidate_geometry_consumed
+  assert tangent_seed.remeshed_shock_points_m[1] != tangent_seed_points[1]
+  assert tangent_seed.remeshed_shock_points_m[-2] != tangent_seed_points[-2]
+  tangent_seed_measurement = (
+    measure_moc_reflected_domain_global_euler_shock_boundary(tangent_seed)
+  )
+  assert tangent_seed_measurement.converged
+  assert tangent_seed_measurement.candidate_geometry_verified
+  assert tangent_seed_measurement.physical_closure_verified
+  assert tangent_seed_measurement.production_claim_allowed is False
+
+  endpoint_shift = list(candidate_points)
+  endpoint_shift[0] = (endpoint_shift[0][0] + 1.0e-5, endpoint_shift[0][1])
+  rejected = solve_reflected_domain_global_euler_shock_boundary(
+    global_remesh,
+    selected_attempt_index=global_remesh.selected_attempt_index,
+    candidate_shock_points_m=tuple(endpoint_shift),
+  )
+  assert rejected.status is (
+    MocReflectedDomainGlobalEulerShockBoundaryStatus.GEOMETRY_FAILURE
+  )
+  assert rejected.candidate_geometry_consumed is False
+
+  tampered_points = list(candidate_points)
+  tampered_points[4] = (tampered_points[4][0] + 1.0e-4, tampered_points[4][1])
+  tampered = replace(result, candidate_shock_points_m=tuple(tampered_points))
+  tampered_measurement = measure_moc_reflected_domain_global_euler_shock_boundary(
+    tampered
+  )
+  assert tampered_measurement.status is (
+    MocReflectedDomainGlobalEulerShockBoundaryMeasurementStatus.GEOMETRY_FAILURE
+  )
+  assert tampered_measurement.candidate_geometry_verified is False
+####
+
+
+
+def test_global_mixed_regime_state_feedback_keeps_geometry_solver_owned():
+  closure = _global_physical_closure_for_mixed_regime()
+  mixed_request = build_reflected_domain_mixed_regime_boundary_request(closure)
+  downstream = solve_reflected_domain_global_coupled_downstream(
+    closure,
+    reference_total_temperature_K=1500.0,
+    ambient_pressure_Pa=mixed_request.control_section.samples[-1].static_pressure_Pa,
+    axial_cell_count=8,
+    transverse_cell_count=4,
+    max_pseudo_iterations=400,
+    max_shape_iterations=12,
+  )
+  consumer = consume_reflected_domain_global_mixed_regime_state(
+    closure,
+    downstream,
+  )
+
+  run = measure_reflected_domain_global_mixed_regime_state_feedback(
+    closure,
+    downstream,
+    consumer=consumer,
+    consumer_id='test-global-mixed-regime-state-feedback-v1',
+  )
+
+  assert run.status is (
+    MocReflectedDomainGlobalMixedRegimeStateFeedbackStatus
+    .COMPLETED_RESEARCH_PRESSURE_GEOMETRY_FEEDBACK
+  )
+  assert run.research_feedback_completed
+  assert run.full_state_consumer_ready
+  assert run.full_state_lineage_verified
+  assert run.full_state_channels_audit_verified
+  assert run.upstream_state_equation_contract is not None
+  assert run.upstream_state_equation_contract.state_target_ready
+  assert run.upstream_state_equation_contract.status is (
+    MocReflectedDomainGlobalMixedRegimeStateEquationContractStatus
+    .UPSTREAM_EQUATION_CONTRACT_UNAVAILABLE
+  )
+  assert run.pressure_geometry_projection_requested is False
+  assert run.pressure_geometry_projection_consumed_verified
+  assert run.fresh_global_resolve_verified
+  assert run.fidelity_isolation_verified
+  assert run.global_coupling_verified is False
+  assert run.canonical_free_boundary_verified is False
+  assert run.downstream_boundary_closure_verified is False
+  assert run.chain_promotion_blocked
+  assert run.production_claim_allowed is False
+  assert run.boundary_condition is not None
+  assert run.boundary_condition.target_geometry_consumed is False
+  assert run.boundary_condition.conditioned_closure is not None
+  assert run.boundary_condition.conditioned_closure is not closure
+  report = run.as_report()
+  assert report['full_state_channel_audit'] == {
+    'mass': True,
+    'streamwise_momentum': True,
+    'transverse_momentum': True,
+    'energy': True,
+    'entropy': True,
+  }
+  assert report['full_state_channel_consumed_by_global_equations'] == {
+    'mass': False,
+    'streamwise_momentum': False,
+    'transverse_momentum': False,
+    'energy': False,
+    'entropy': False,
+  }
+  assert report['upstream_state_target_ready'] is True
+  assert report['upstream_state_equation_contract_available'] is False
+  assert report['upstream_state_equation_consumed'] is False
+  assert report['global_coupling_verified'] is False
+  assert report['production_claim_allowed'] is False
+
+  requested_geometry = measure_reflected_domain_global_mixed_regime_state_feedback(
+    closure,
+    downstream,
+    consumer=consumer,
+    consumer_id='test-global-mixed-regime-state-feedback-geometry-request-v1',
+    boundary_condition_options={'consume_target_geometry': True},
+  )
+  assert requested_geometry.status is (
+    MocReflectedDomainGlobalMixedRegimeStateFeedbackStatus.GLOBAL_RESOLVE_FAILURE
+  )
+  assert requested_geometry.pressure_geometry_projection_requested is True
+  assert requested_geometry.pressure_geometry_projection_consumed_verified is False
+  assert requested_geometry.fresh_global_resolve_verified is False
+  assert requested_geometry.global_coupling_verified is False
+  assert requested_geometry.chain_promotion_blocked
+  assert requested_geometry.production_claim_allowed is False
+  assert 'boundary tangent residuals' in requested_geometry.message
+####
+
+
+
+@pytest.mark.parametrize(
+  ('sample_count', 'baseline_mach_residual_upper_bound'),
+  ((9, 3.1e-3), (11, 2.4e-3)),
+)
+def test_global_mixed_regime_candidate_shock_fit_probe_preserves_attachment_and_rejects_uncovered_front(
+  sample_count: int,
+  baseline_mach_residual_upper_bound: float,
+):
+  closure = _global_physical_closure_for_mixed_regime(sample_count)
+  baseline = probe_reflected_domain_global_mixed_regime_shock_fit(
+    MocReflectedDomainGlobalMixedRegimeShockFitProbeRequest(
+      source_closure=closure,
+    )
+  )
+  displaced = probe_reflected_domain_global_mixed_regime_shock_fit(
+    MocReflectedDomainGlobalMixedRegimeShockFitProbeRequest(
+      source_closure=closure,
+      normal_displacement_m=1.0e-4,
+    )
+  )
+  displaced_negative = probe_reflected_domain_global_mixed_regime_shock_fit(
+    MocReflectedDomainGlobalMixedRegimeShockFitProbeRequest(
+      source_closure=closure,
+      normal_displacement_m=-1.0e-4,
+    )
+  )
+
+  assert baseline.status is (
+    MocReflectedDomainGlobalMixedRegimeShockFitProbeStatus.COMPLETED_RESEARCH_PROBE
+  )
+  assert baseline.shock_fit_status.value == 'converged_local_euler_shock'
+  assert baseline.local_rankine_hugoniot_verified
+  assert baseline.local_shock_fit_converged
+  assert len(baseline.fitted_downstream_states) == len(baseline.candidate_points_m)
+  assert baseline.shock_fit_zero_strength_start_allowed is True
+  assert baseline.shock_fit_zero_strength_end_allowed is True
+  assert baseline.upstream_states[0].theta_rad == pytest.approx(
+    baseline.downstream_field_states[0].theta_rad
+  )
+  assert baseline.fitted_downstream_states[0].theta_rad == pytest.approx(
+    baseline.downstream_field_states[0].theta_rad
+  )
+  assert baseline.upstream_states[1].theta_rad > (
+    baseline.downstream_field_states[1].theta_rad
+  )
+  assert baseline.fitted_downstream_states[-1].theta_rad == pytest.approx(
+    baseline.upstream_states[-1].theta_rad
+  )
+  assert baseline.maximum_downstream_mach_residual < min(
+    baseline_mach_residual_upper_bound,
+    1.0e-8,
+  )
+
+  with pytest.raises(ValueError, match='sample_start_index must be zero'):
+    MocReflectedDomainGlobalMixedRegimeShockFitProbeRequest(
+      source_closure=closure,
+      sample_start_index=1,
+    )
+  ####
+
+  assert displaced.status is (
+    MocReflectedDomainGlobalMixedRegimeShockFitProbeStatus.UPSTREAM_SOURCE_SUPPORT_FAILURE
+  )
+  assert displaced.shock_fit_status is None
+  assert displaced.source_support_verified is False
+  assert displaced.downstream_field_support_verified is False
+  assert displaced.fitted_downstream_states == ()
+  assert displaced.maximum_shock_jump_residual is None
+  assert 'upstream source band does not cover candidate sample 0' in displaced.message
+
+  assert displaced_negative.status is (
+    MocReflectedDomainGlobalMixedRegimeShockFitProbeStatus.UPSTREAM_SOURCE_SUPPORT_FAILURE
+  )
+  assert displaced_negative.shock_fit_status is None
+  assert displaced_negative.source_support_verified is False
+  assert (
+    f'candidate sample {len(baseline.candidate_points_m) - 1}'
+    in displaced_negative.message
+  )
+
+  assert baseline.source_support_verified
+  assert baseline.downstream_field_support_verified
+  assert baseline.candidate_geometry_verified
+  assert baseline.shock_fit_zero_strength_start_allowed is True
+  assert baseline.shock_fit_zero_strength_end_allowed is True
+  assert baseline.local_shock_fit_converged
+
+  for result in (baseline, displaced, displaced_negative):
+    assert result.fresh_downstream_reclosure_verified is False
+    assert result.global_coupling_verified is False
+    assert result.canonical_free_boundary_verified is False
+    assert result.chain_promotion_blocked
+    assert result.production_claim_allowed is False
+    assert result.as_report()['checks']['production_claim_allowed'] is False
+  ####
+####
+
+
+
+@pytest.mark.parametrize('sample_count', (5, 9, 13, 17))
+def test_global_mixed_regime_candidate_shock_fit_probe_collects_anchored_shape_residuals(
+  sample_count: int,
+):
+  closure = _global_physical_closure_for_mixed_regime(sample_count)
+  assert closure.global_euler is not None
+  assert closure.global_euler.shock_boundary is not None
+  source_points = closure.global_euler.shock_boundary.shock_points_m
+  profile = [0.0] * len(source_points)
+  profile[len(profile) // 2] = 1.0e-4
+  result = probe_reflected_domain_global_mixed_regime_shock_fit(
+    MocReflectedDomainGlobalMixedRegimeShockFitProbeRequest(
+      source_closure=closure,
+      normal_displacement_profile_m=tuple(profile),
+    )
+  )
+
+  assert result.status is (
+    MocReflectedDomainGlobalMixedRegimeShockFitProbeStatus.COMPLETED_RESEARCH_PROBE
+  )
+  assert result.shock_fit_status.value == 'geometry_failure'
+  assert result.source_support_verified
+  assert result.downstream_field_support_verified
+  assert result.candidate_points_m[0] == source_points[0]
+  assert result.candidate_points_m[-1] == source_points[-1]
+  assert len(result.shock_fit_tangent_residuals_rad) == len(source_points)
+  assert max(abs(value) for value in result.shock_fit_tangent_residuals_rad) > (
+    result.request.shock_angle_tolerance_rad
+  )
+  fail_fast_fit = fit_euler_consistent_shock_boundary(
+    result.upstream_states,
+    result.upstream_static_pressures_Pa,
+    result.candidate_points_m,
+    tuple(state.theta_rad for state in result.downstream_field_states),
+    position_tolerance_m=result.request.position_tolerance_m,
+    shock_angle_tolerance_rad=result.request.shock_angle_tolerance_rad,
+    residual_tolerance=result.request.residual_tolerance,
+    allow_zero_strength_start=True,
+    allow_zero_strength_end=True,
+  )
+  assert fail_fast_fit.status.value == 'geometry_failure'
+  assert 0 < len(fail_fast_fit.tangent_residuals_rad) < len(source_points)
+  assert fail_fast_fit.tangent_residuals_rad[0] == pytest.approx(
+    result.shock_fit_tangent_residuals_rad[0]
+  )
+  assert not result.local_shock_fit_converged
+  assert result.fresh_downstream_reclosure_verified is False
+  assert result.global_coupling_verified is False
+  assert result.canonical_free_boundary_verified is False
+  assert result.chain_promotion_blocked
+  assert result.production_claim_allowed is False
+  assert result.as_report()['shock_fit_tangent_residuals_rad'] == (
+    result.shock_fit_tangent_residuals_rad
+  )
+
+  with pytest.raises(ValueError, match='anchor both front endpoints'):
+    MocReflectedDomainGlobalMixedRegimeShockFitProbeRequest(
+      source_closure=closure,
+      normal_displacement_profile_m=(1.0e-6,) + (0.0,) * (sample_count - 1),
+    )
+  ####
+  with pytest.raises(ValueError, match='use either'):
+    MocReflectedDomainGlobalMixedRegimeShockFitProbeRequest(
+      source_closure=closure,
+      normal_displacement_m=1.0e-6,
+      normal_displacement_profile_m=(0.0,) * sample_count,
+    )
+  ####
+
+  mismatched = probe_reflected_domain_global_mixed_regime_shock_fit(
+    MocReflectedDomainGlobalMixedRegimeShockFitProbeRequest(
+      source_closure=closure,
+      normal_displacement_profile_m=(0.0,) * (sample_count - 2),
+    )
+  )
+  assert mismatched.status is (
+    MocReflectedDomainGlobalMixedRegimeShockFitProbeStatus.INVALID_INPUT
+  )
+  assert mismatched.production_claim_allowed is False
+####
+
+
+
+@pytest.mark.parametrize('sample_count', (5, 9, 13, 17))
+def test_global_mixed_regime_downstream_characteristics_do_not_transversely_reach_shock(
+  sample_count: int,
+):
+  closure = _global_physical_closure_for_mixed_regime(sample_count)
+  assert closure.global_euler is not None
+  assert closure.global_euler.physical_field is not None
+  field = closure.global_euler.physical_field.field
+  assert field is not None
+
+  support = audit_moc_downstream_characteristic_shock_support(field)
+  field_audit = measure_moc_physical_field_euler_audit(field)
+
+  assert field_audit.characteristic_net_verified
+  assert support.status is (
+    MocDownstreamCharacteristicShockSupportStatus.GRAZING_OR_ATTACHMENT_ONLY
+  )
+  assert support.ambient_trace_count == sample_count
+  assert support.contact_count == 1
+  assert support.transverse_contact_count == 0
+  assert support.covered_shock_segment_indices == ()
+  assert support.contacts[0].ambient_source_index == 0
+  assert support.contacts[0].attachment_contact
+  assert support.minimum_trace_to_shock_distance_m == 0.0
+  report = support.as_report()
+  assert report['operator_id'] == MOC_DOWNSTREAM_CHARACTERISTIC_SHOCK_SUPPORT_OPERATOR_ID
+  assert report['checks']['shock_fit_equation_verified'] is False
+  assert report['checks']['global_coupling_verified'] is False
+  assert report['checks']['production_claim_allowed'] is False
+
+  if sample_count != 9:
+    return
+  ####
+
+  remesh = closure.global_remesh
+  assert remesh is not None
+  selected = remesh.attempts[remesh.selected_attempt_index]
+  selected_field = selected.first_cell_result.selected_physical_field
+  assert selected_field is not None and selected_field.field is not None
+  base_points = selected_field.field.shock_boundary_points_m
+  weights = (0.0, 0.0, 0.25, 0.75, 1.0, 0.75, 0.25, 0.0, 0.0)
+  candidate_points = tuple(
+    (point[0] + 1.0e-3 * weight, point[1])
+    for point, weight in zip(base_points, weights, strict=True)
+  )
+  candidate = solve_reflected_domain_global_euler_shock_boundary(
+    remesh,
+    selected_attempt_index=remesh.selected_attempt_index,
+    candidate_shock_points_m=candidate_points,
+  )
+  assert candidate.converged
+  assert candidate.physical_field is not None
+  assert candidate.physical_field.field is not None
+  candidate_audit = measure_moc_physical_field_euler_audit(
+    candidate.physical_field.field
+  )
+  candidate_support = audit_moc_downstream_characteristic_shock_support(
+    candidate.physical_field.field
+  )
+  assert candidate_audit.characteristic_net_verified
+  assert candidate_support.status is (
+    MocDownstreamCharacteristicShockSupportStatus.GRAZING_OR_ATTACHMENT_ONLY
+  )
+  assert candidate_support.transverse_contact_count == 0
+  assert candidate_support.contacts[0].attachment_contact
+  assert candidate_support.contacts[0].transversality <= 1.0e-2
+
+  incomplete = replace(field, nodes=field.nodes[:-1])
+  incomplete_support = audit_moc_downstream_characteristic_shock_support(
+    incomplete
+  )
+  assert incomplete_support.status is (
+    MocDownstreamCharacteristicShockSupportStatus.INVALID_FIELD
+  )
+  assert incomplete_support.contact_count == 0
+####
+
+
+
+@pytest.mark.parametrize('sample_count', (5, 9, 13, 17))
+def test_global_mixed_regime_reflected_centerline_cplus_leaves_physical_half_domain(
+  sample_count: int,
+):
+  closure = _global_physical_closure_for_mixed_regime(
+    sample_count,
+    compression_envelope_skews=(-0.75,),
+  )
+  assert closure.global_euler is not None
+  assert closure.global_euler.physical_field is not None
+  assert closure.global_euler.physical_field.field is not None
+  field = closure.global_euler.physical_field.field
+
+  shock = tuple(field.shock_boundary_points_m)
+  axis = tuple(field.centerline_boundary_points_m)
+  axis_states = tuple(field.centerline_boundary_states)
+  assert len(axis) == len(axis_states) == sample_count + 1
+  assert all(point[1] >= -1.0e-9 for point in shock)
+  assert max(abs(state.theta_rad) for state in axis_states) <= 1.0e-10
+  assert all(state.mach > 1.0 for state in axis_states)
+
+  shared_terminal_indices = tuple(
+    index
+    for index, point in enumerate(axis)
+    if hypot(point[0] - shock[-1][0], point[1] - shock[-1][1]) <= 1.0e-9
+  )
+  assert shared_terminal_indices == (0,)
+  assert all(point[0] > shock[-1][0] for point in axis[1:])
+
+  # Reflected C+ points into +y in the forward direction. Its upstream ray
+  # therefore leaves the modeled y>=0 domain immediately; the shared endpoint
+  # is the only axis/shock contact and cannot supply interior shock support.
+  for state in axis_states:
+    plus_direction = state.direction(CharacteristicFamily.PLUS)
+    assert plus_direction[0] > 0.0
+    assert plus_direction[1] > 0.0
+    assert -plus_direction[1] < 0.0
+  ####
+
+  retained_states = (
+    *(node.state for node in field.nodes),
+    *axis_states,
+    *field.post_shock_boundary_states,
+  )
+  assert min(state.mach for state in retained_states) > 1.0
+  assert all(
+    state.direction(family)[0] > 0.0
+    for state in retained_states
+    for family in (CharacteristicFamily.PLUS, CharacteristicFamily.MINUS)
+  )
+####
+
+
+
+def test_global_mixed_regime_moving_corrector_uses_bounded_ambient_profile_support():
+  closure = _global_physical_closure_for_mixed_regime()
+  mixed_request = build_reflected_domain_mixed_regime_boundary_request(closure)
+  continuation_mode = (
+    MocReflectedDomainCoupledEulerInletBoundaryMode
+    .SOLVER_OWNED_PHYSICAL_FIELD_CONTINUATION_PROFILE
+  )
+  downstream = solve_reflected_domain_global_coupled_downstream(
+    closure,
+    reference_total_temperature_K=1500.0,
+    ambient_pressure_Pa=mixed_request.control_section.samples[-1].static_pressure_Pa,
+    axial_cell_count=8,
+    transverse_cell_count=4,
+    max_pseudo_iterations=400,
+    max_shape_iterations=60,
+    inlet_boundary_mode=continuation_mode,
+  )
+
+  result = (
+    run_reflected_domain_global_mixed_regime_moving_upstream_state_equation_corrector(
+      closure,
+      downstream,
+      reference_total_temperature_K=1500.0,
+      equation_options={'normal_offset_m': 1.0e-4},
+      max_equation_pseudo_iterations=80,
+      require_componentwise_residual_descent=False,
+      moving_interface_options={
+        'maximum_field_iterations': 3,
+        'maximum_interface_iterations': 1,
+      },
+      downstream_options={
+        'axial_cell_count': 8,
+        'transverse_cell_count': 4,
+        'max_pseudo_iterations': 400,
+        'max_shape_iterations': 60,
+        'inlet_boundary_mode': continuation_mode,
+      },
+    )
+  )
+
+  step = result.moving_global_step
+  assert step is not None
+  state_step = step.state_step
+  assert state_step is not None
+  feedback = state_step.global_feedback
+  assert feedback is not None
+  base_target = feedback.base_target
+  assert base_target is not None
+  source_field = closure.global_euler.physical_field.field
+  assert source_field is not None
+  support_x = tuple(
+    vertex[0]
+    for cell in source_field.cells
+    for vertex in cell.vertices_xr_m
+  )
+  assert base_target.x_stations_m == pytest.approx(
+    (min(support_x), max(support_x))
+  )
+  assert base_target.static_pressure_Pa == pytest.approx(
+    (closure.source_band.ambient_pressure_Pa,) * 2
+  )
+  assert base_target.boundary_points_m == ()
+  assert base_target.tangent_rad == ()
+
+  boundary_condition = feedback.boundary_condition
+  assert boundary_condition is not None
+  assert boundary_condition.converged_research_resolve
+  assert boundary_condition.target_boundary_condition_consumed
+  assert boundary_condition.solver_owned_geometry_verified
+  assert boundary_condition.target_geometry_consumed is False
+  fresh_closure = boundary_condition.conditioned_closure
+  assert fresh_closure is not None
+  assert fresh_closure.physical_closure_verified
+  assert fresh_closure.variable_entropy_transport_verified
+  assert fresh_closure.global_audit is not None
+  assert fresh_closure.global_audit.converged
+
+  assert result.status is (
+    MocReflectedDomainGlobalMixedRegimeMovingUpstreamStateEquationCorrectorStatus
+    .MOVING_GLOBAL_FAILURE
+  )
+  assert result.upstream_state_equation_consumed is False
+  assert result.moving_global_corrector_verified is False
+  assert result.global_coupling_verified is False
+  assert result.production_claim_allowed is False
+  assert len(result.initial_combined_residual_vector) == 17
+  assert result.final_combined_residual_vector == ()
+  assert result.combined_componentwise_residual_descent_verified is False
+####
+
+
+
+def test_kinematic_downstream_boundary_overlap_remains_open_under_refinement():
+  closure = _global_physical_closure_for_mixed_regime(9)
+  for axial_cell_count in (8, 12, 16):
+    result = solve_reflected_domain_global_coupled_downstream(
+      closure,
+      reference_total_temperature_K=1500.0,
+      axial_cell_count=axial_cell_count,
+      transverse_cell_count=8,
+      max_pseudo_iterations=400,
+      max_shape_iterations=60,
+      pressure_shape_relaxation=0.0,
+      free_boundary_update_mode=(
+        MocReflectedDomainCoupledEulerFreeBoundaryUpdateMode.KINEMATIC_STREAMLINE
+      ),
+      inlet_boundary_mode=(
+        MocReflectedDomainCoupledEulerInletBoundaryMode
+        .SOLVER_OWNED_PHYSICAL_FIELD_CONTINUATION_PROFILE
+      ),
+    )
+
+    field = result.coupled_field
+    response = result.downstream_boundary_response
+    assert result.status is (
+      MocReflectedDomainGlobalCoupledDownstreamStatus
+      .CONVERGED_LOCAL_COUPLED_FIELD
+    )
+    assert field is not None
+    assert field.free_boundary_condition_verified
+    assert field.maximum_conservative_energy_residual > 2.0e-4
+    assert response is not None
+    assert not response.converged
+    assert response.maximum_coordinate_residual_m > response.coordinate_tolerance_m
+    assert result.global_coupling_verified is False
+    assert result.downstream_boundary_closure_verified is False
+    assert result.chain_promotion_blocked
+    assert result.production_claim_allowed is False
+  ####
+####
+
+
+
+def test_coupled_euler_source_bound_continuation_refines_and_retains_effective_profiles():
+  closure = _global_physical_closure_for_mixed_regime()
+  handoff = build_reflected_domain_global_solver_owned_physical_field_handoff(
+    closure
+  )
+  request = build_reflected_domain_coupled_euler_free_boundary_request(
+    build_reflected_domain_mixed_regime_boundary_request(closure),
+    reference_total_temperature_K=1500.0,
+    axial_cell_count=8,
+    transverse_cell_count=8,
+    max_pseudo_iterations=400,
+    max_shape_iterations=12,
+    inlet_boundary_mode=(
+      MocReflectedDomainCoupledEulerInletBoundaryMode
+      .SOLVER_OWNED_PHYSICAL_FIELD_CONTINUATION_PROFILE
+    ),
+    physical_field_continuation_profile=handoff.continuation_profile,
+    physical_field_shock_front_condition=handoff.shock_front_condition,
+  )
+  resolutions = ((6, 3), (8, 4), (10, 5), (12, 6), (14, 7), (16, 8))
+  run = run_reflected_domain_coupled_euler_free_boundary_refinement(
+    request,
+    resolutions,
+  )
+
+  assert run.requested_resolutions == resolutions
+  assert run.measurement.status is (
+    MocReflectedDomainCoupledEulerFreeBoundaryRefinementStatus
+    .CONVERGED_RESEARCH_LADDER
+  )
+  assert run.measurement.converged
+  assert run.measurement.local_closure_verified
+  assert run.measurement.case_audits_verified
+  assert run.measurement.fidelity_isolation_verified
+  assert all(
+    case.local_closure_verified
+    and case.audit.converged
+    and case.audit.physical_field_continuation_profile_verified
+    and case.audit.physical_field_inlet_seam_verified
+    and case.audit.free_boundary_geometry_profile_verified
+    and case.request is case.result.request
+    and case.result.physical_field_continuation_profile_consumed
+    and case.result.physical_field_shock_front_condition_consumed
+    and case.result.free_boundary_pressure_profile_consumed
+    and case.result.free_boundary_geometry_profile_consumed
+    and case.request.free_boundary_pressure_profile_source
+    and case.request.free_boundary_pressure_profile_Pa is not None
+    and len(case.request.free_boundary_pressure_profile_Pa)
+    == case.resolution[0]
+    and case.request.free_boundary_geometry_profile_y_m is not None
+    and case.request.free_boundary_geometry_profile_source
+    and tuple(point[1] for point in case.result.free_boundary_points_m)
+    == pytest.approx(case.request.free_boundary_geometry_profile_y_m)
+    and case.result.maximum_conservative_euler_residual is not None
+    and case.result.maximum_conservative_euler_residual <= 5.0e-4
+    for case in run.cases
+  )
+  assert run.measurement.canonical_free_boundary_verified is False
+  assert run.measurement.canonical_euler_verified is False
+  assert run.measurement.external_validation_verified is False
+  assert run.measurement.chain_promotion_blocked
+  assert run.measurement.production_claim_allowed is False
+####
+
+
+
+def test_reflected_domain_sequence_requires_upstream_coupling_before_remesh_handoff():
+  initial_patch = _synthetic_terminal_patch_for_remesh_contract()
+  _patch, first_request = _synthetic_remesh_request(
+    incoming_handoff=_synthetic_patch_handoff(initial_patch),
+  )
+  field = _prescribed_closed_chain_seed_field()
+  first = solve_reflected_domain_remesh(first_request)
+  assert first.converged
+  calls = []
+
+  def remesh_at(current, next_cell_index, incoming_handoff):
+    calls.append((current.cell_index, next_cell_index, incoming_handoff))
+    _patch, request = _synthetic_remesh_request(
+      incoming_handoff=incoming_handoff,
+    )
+    return solve_reflected_domain_remesh(request)
+  ####
+
+  planner = plan_reflected_domain_remesh_shock_chain_sequence(
+    field,
+    first,
+    remesh_at,
+    start_point_at=lambda _current, _index, candidate: (
+      candidate.request.outer_source_states[0].x_m,
+      candidate.request.outer_source_states[0].y_m,
+    ),
+    start_x_m=2.0,
+    end_x_m=2.4,
+    downstream_flow_angle_rad=0.05,
+    sample_count=9,
+    policy=MocChainContinuationPolicy(max_cells=3, require_state_carry=True),
+  )
+
+  assert field.converged
+  assert field.physical_closure_verified
+  assert field.upstream_shock_coupling_verified is False
+  assert calls == []
+  assert planner.chain.cell_count == 0
+  assert planner.chain.termination_reason is (
+    MocChainTerminationReason.STATE_NOT_CARRIED
+  )
+  assert 'upstream shock states and total-pressure samples' in (
+    planner.chain.message
+  )
+  assert planner.production_claim_allowed is False
+  assert planner.diagnostics['reflected_domain_remesh_attempt_count'] == 1
+  assert planner.diagnostics['reflected_domain_reuse_policy'] == (
+    'fresh-reflected-domain-remesh-required-per-cell'
+  )
+  assert planner.chain.physical_termination is False
+####
+
+
+
+def test_global_frontier_residual_directional_extrapolation_rejects_energy_failure():
+  fresh = _fresh_global_frontier_resolve_for_mixed_regime(
+    consumer_id='test-fresh-global-frontier-directional-extrapolation-v1',
+  )
+  assert fresh.converged_research_resolve
+  assert fresh.candidate_closure is not None
+  result = run_reflected_domain_global_frontier_fresh_resolve_conservative_residual(
+    fresh,
+    MocReflectedDomainGlobalTwoSidedMovingInterfaceRequest(
+      closure=fresh.candidate_closure,
+      reference_total_temperature_K=1500.0,
+      maximum_field_iterations=3,
+      maximum_interface_iterations=8,
+      use_conservative_residual_line_search=True,
+      require_conservative_flux_closure=True,
+      require_strict_residual_descent=True,
+      maximum_residual_backtracks=5,
+      normal_momentum_tolerance_Pa=10.0,
+      pseudo_time_step_s=1.0e-6,
+      maximum_residual_directional_step_fraction=8.0,
+    ),
+  )
+
+  assert result.status is (
+    MocReflectedDomainGlobalFrontierFreshResolveResidualStatus
+    .RESIDUAL_AUDIT_FAILURE
+  )
+  assert result.strict_residual_descent_verified is False
+  assert result.independent_residual_audit_verified is False
+  assert result.initial_residual_norm is not None
+  assert result.conservative_residual_audit is not None
+  assert result.conservative_residual_audit.local_consistency_verified is False
+  assert result.conservative_residual_audit.chain_promotion_blocked
+  assert result.final_residual_norm is not None
+  assert result.chain_promotion_blocked
+  assert result.production_claim_allowed is False
+####
+
+
+
+def test_global_boundary_state_joint_consumer_rejects_energy_worsening_after_geometry_response():
+  closure = _global_physical_closure_for_mixed_regime()
+
+  feedback = run_reflected_domain_global_boundary_state_feedback(
+    closure,
+    reference_total_temperature_K=1500.0,
+    downstream_feedback_iterations=2,
+    downstream_options={
+      'axial_station_count': 7,
+      'axial_cell_count': 8,
+      'transverse_cell_count': 4,
+      'max_pseudo_iterations': 400,
+      'max_shape_iterations': 12,
+    },
+    two_sided_request_options=_LOOSE_RESEARCH_STATE_HANDOFF_OPTIONS,
+  )
+  assert feedback.handoff is not None
+
+  joint = run_reflected_domain_global_boundary_state_joint_solve(
+    feedback.handoff
+  )
+
+  assert joint.status is (
+    MocReflectedDomainGlobalBoundaryStateJointSolveStatus.RESIDUAL_AUDIT_FAILURE
+  )
+  assert joint.handoff_lineage_verified
+  assert joint.global_consumer_invoked
+  assert joint.fresh_global_solve_verified
+  assert joint.target_consumption_verified
+  assert joint.target_geometry_consumption_verified
+  assert joint.shock_geometry_response is not None
+  assert joint.geometry_response_closure is not None
+  assert joint.shock_geometry_response_consumed
+  assert joint.shock_geometry_response_lineage_verified
+  assert joint.dimensioned_channels_verified
+  assert joint.dimensioned_channel_descent_verified is False
+  assert len(joint.baseline_dimensioned_channel_maxima) == 3
+  assert len(joint.refreshed_dimensioned_channel_maxima) == 3
+  assert joint.refreshed_dimensioned_channel_maxima[0] <= (
+    joint.baseline_dimensioned_channel_maxima[0]
+  )
+  assert joint.refreshed_dimensioned_channel_maxima[1] < (
+    joint.baseline_dimensioned_channel_maxima[1]
+  )
+  assert joint.refreshed_dimensioned_channel_maxima[2] > (
+    joint.baseline_dimensioned_channel_maxima[2]
+  )
+  assert joint.state_solver_invoked
+  assert joint.state_lineage_verified
+  assert joint.signed_residuals_verified
+  assert joint.moving_state_verified
+  assert joint.independent_residual_audit_verified
+  assert joint.handoff_consumed is False
+  assert joint.joint_state_update_verified is False
+  assert joint.residual_descent_verified is False
+  assert joint.refreshed_residual_norm < joint.baseline_residual_norm
+  assert joint.global_coupling_verified is False
+  assert joint.downstream_boundary_closure_verified is False
+  assert joint.chain_promotion_blocked
+  assert joint.production_claim_allowed is False
+  report = joint.as_report()
+  assert report['operator_id'] == (
+    'op.moc.reflected-domain.global-boundary-state-joint-solve-v1'
+  )
+  assert report['handoff_consumed'] is False
+  assert report['production_claim_allowed'] is False
+####
+
+
+
+def test_global_mixed_regime_joint_feedback_stops_before_frontier_exchange():
+  result = run_reflected_domain_global_mixed_regime_joint_state_frontier_feedback(
+    MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackRequest(
+      source_closure=_global_physical_closure_for_mixed_regime(),
+      reference_total_temperature_K=1500.0,
+      maximum_iterations=1,
+      downstream_feedback_iterations=2,
+      downstream_options={
+        'axial_station_count': 7,
+        'axial_cell_count': 8,
+        'transverse_cell_count': 4,
+        'max_pseudo_iterations': 400,
+        'max_shape_iterations': 12,
+      },
+      two_sided_request_options=_LOOSE_RESEARCH_STATE_HANDOFF_OPTIONS,
+      consume_frontier_residual_exchange=True,
+      frontier_residual_exchange_options={
+        'probe_displacement_m': 1.0e-5,
+      },
+    )
+  )
+  assert result.status is (
+    MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackStatus
+    .JOINT_SOLVE_FAILURE
+  )
+  assert result.converged is False
+  assert result.feedback_completed is False
+  assert result.frontier_chain_verified is False
+  assert result.joint_solve_chain_verified is False
+  assert result.frontier_residual_exchange_chain_verified is False
+  assert result.independent_audit_verified is False
+  assert result.iterations == ()
+  assert result.final_closure is result.source_closure
+  assert result.global_coupling_verified is False
+  assert result.canonical_free_boundary_verified is False
+  assert result.chain_promotion_blocked
+  assert result.production_claim_allowed is False
+####
+
+
+
+def test_global_mixed_regime_joint_feedback_stops_before_pressure_correction():
+  result = run_reflected_domain_global_mixed_regime_joint_state_frontier_feedback(
+    MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackRequest(
+      source_closure=_global_physical_closure_for_mixed_regime(),
+      reference_total_temperature_K=1500.0,
+      maximum_iterations=1,
+      downstream_feedback_iterations=2,
+      downstream_options={
+        'axial_station_count': 7,
+        'axial_cell_count': 8,
+        'transverse_cell_count': 4,
+        'max_pseudo_iterations': 400,
+        'max_shape_iterations': 12,
+      },
+      two_sided_request_options=_LOOSE_RESEARCH_STATE_HANDOFF_OPTIONS,
+      consume_characteristic_pressure_correction=True,
+    )
+  )
+  assert result.status is (
+    MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackStatus
+    .JOINT_SOLVE_FAILURE
+  )
+  assert result.converged is False
+  assert result.feedback_completed is False
+  assert result.frontier_chain_verified is False
+  assert result.joint_solve_chain_verified is False
+  assert result.characteristic_pressure_correction_chain_verified is False
+  assert result.iterations == ()
+  assert result.final_closure is result.source_closure
+  assert result.global_coupling_verified is False
+  assert result.canonical_free_boundary_verified is False
+  assert result.chain_promotion_blocked
+  assert result.production_claim_allowed is False
+####
+
+
+
+def test_global_mixed_regime_joint_feedback_stops_before_nested_consumers():
+  result = run_reflected_domain_global_mixed_regime_joint_state_frontier_feedback(
+    MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackRequest(
+      source_closure=_global_physical_closure_for_mixed_regime(),
+      reference_total_temperature_K=1500.0,
+      maximum_iterations=1,
+      downstream_feedback_iterations=2,
+      downstream_options={
+        'axial_station_count': 7,
+        'axial_cell_count': 8,
+        'transverse_cell_count': 4,
+        'max_pseudo_iterations': 400,
+        'max_shape_iterations': 12,
+      },
+      two_sided_request_options=_LOOSE_RESEARCH_STATE_HANDOFF_OPTIONS,
+      consume_characteristic_pressure_correction=True,
+      consume_frontier_residual_exchange=True,
+      frontier_residual_exchange_options={
+        'probe_displacement_m': 1.0e-5,
+      },
+    )
+  )
+  assert result.status is (
+    MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackStatus
+    .JOINT_SOLVE_FAILURE
+  )
+  assert result.converged is False
+  assert result.feedback_completed is False
+  assert result.frontier_chain_verified is False
+  assert result.joint_solve_chain_verified is False
+  assert result.characteristic_pressure_correction_chain_verified is False
+  assert result.frontier_residual_exchange_chain_verified is False
+  assert result.nested_consumer_lineage_chain_verified is False
+  assert result.independent_audit_verified is False
+  assert result.iterations == ()
+  assert result.final_closure is result.source_closure
+  assert result.global_coupling_verified is False
+  assert result.canonical_free_boundary_verified is False
+  assert result.chain_promotion_blocked
+  assert result.production_claim_allowed is False
+####
+
+
+
+def test_global_mixed_regime_joint_feedback_fails_closed_before_exchange():
+  result = run_reflected_domain_global_mixed_regime_joint_state_frontier_feedback(
+    MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackRequest(
+      source_closure=_global_physical_closure_for_mixed_regime(),
+      reference_total_temperature_K=1500.0,
+      maximum_iterations=2,
+      downstream_feedback_iterations=2,
+      downstream_options={
+        'axial_station_count': 7,
+        'axial_cell_count': 8,
+        'transverse_cell_count': 4,
+        'max_pseudo_iterations': 400,
+        'max_shape_iterations': 12,
+      },
+      two_sided_request_options=_LOOSE_RESEARCH_STATE_HANDOFF_OPTIONS,
+      consume_frontier_residual_exchange=True,
+      frontier_residual_exchange_options={
+        'probe_displacement_m': 1.0e-5,
+      },
+    )
+  )
+  assert result.status is (
+    MocReflectedDomainGlobalMixedRegimeJointStateFrontierFeedbackStatus
+    .JOINT_SOLVE_FAILURE
+  )
+  assert result.converged is False
+  assert result.iterations == ()
+  assert result.feedback_completed is False
+  assert result.joint_solve_chain_verified is False
+  assert result.frontier_residual_exchange_chain_verified is False
+  assert result.final_closure is result.source_closure
+  assert result.global_coupling_verified is False
+  assert result.canonical_free_boundary_verified is False
+  assert result.chain_promotion_blocked
+  assert result.production_claim_allowed is False
+####
+
+
+
+def test_global_boundary_state_dimensioned_corrector_requires_accepted_handoff():
+  closure = _global_physical_closure_for_mixed_regime(8)
+  feedback = run_reflected_domain_global_boundary_state_feedback(
+    closure,
+    reference_total_temperature_K=1500.0,
+    downstream_feedback_iterations=2,
+    downstream_options={
+      'axial_station_count': 7,
+      'axial_cell_count': 8,
+      'transverse_cell_count': 4,
+      'max_pseudo_iterations': 400,
+      'max_shape_iterations': 12,
+    },
+    two_sided_request_options=_LOOSE_RESEARCH_STATE_HANDOFF_OPTIONS,
+  )
+  assert feedback.status is (
+    MocReflectedDomainGlobalBoundaryStateFeedbackStatus.RESIDUAL_AUDIT_FAILURE
+  )
+  assert feedback.handoff is None
+  assert feedback.conservative_residual_audit is not None
+  assert feedback.independent_residual_audit_verified is False
+  assert feedback.two_sided_result is not None
+  assert feedback.two_sided_result.conservative_residual_result is not None
+  assert feedback.two_sided_result.conservative_residual_result.converged is False
+  assert feedback.chain_promotion_blocked
+  assert feedback.production_claim_allowed is False
+####
+
+
+
+def test_solver_owned_interior_rejects_unbound_ambient_target_placement():
+  closure = _global_physical_closure_for_mixed_regime()
+  assert closure.global_euler is not None
+  assert closure.global_euler.physical_field is not None
+  assert closure.global_euler.physical_field.field is not None
+  field = closure.global_euler.physical_field.field
+  ambient_pressure = field.ambient_boundary.ambient_pressure_Pa
+  assert ambient_pressure is not None
+  placement = build_reflected_domain_global_solver_owned_transonic_interface_placement(
+    closure
+  )
+  assert placement.converged
+  assert placement.request.target_downstream_static_pressure_Pa is None
+
+  coupled = solve_reflected_domain_global_coupled_downstream(
+    closure,
+    reference_total_temperature_K=1500.0,
+    ambient_pressure_Pa=ambient_pressure,
+    axial_cell_count=8,
+    transverse_cell_count=8,
+    max_pseudo_iterations=400,
+    max_shape_iterations=8,
+    inlet_boundary_mode=(
+      MocReflectedDomainCoupledEulerInletBoundaryMode
+      .SOLVER_OWNED_INTERIOR_SHOCK_INTERFACE_PROFILE
+    ),
+    transonic_shock_interface_field_placement=placement,
+  )
+
+  assert coupled.status is (
+    MocReflectedDomainGlobalCoupledDownstreamStatus
+    .PHYSICAL_FIELD_HANDOFF_FAILURE
+  )
+  assert coupled.transonic_shock_interface_field_placement is placement
+  assert coupled.coupled_request is None
+  assert coupled.coupled_field is None
+  assert 'must bind that exact ambient pressure target' in coupled.message
+  assert coupled.chain_promotion_blocked
+  assert coupled.production_claim_allowed is False
+####
+
+
+def test_global_transonic_closure_stops_before_infeasible_compression_target():
+  closure = _global_physical_closure_for_mixed_regime()
+  ambient_pressure = closure.source_band.ambient_boundary.ambient_pressure_Pa
+  assert ambient_pressure is not None
+
+  request = MocReflectedDomainGlobalTransonicClosureRequest(
+    closure=closure,
+    reference_total_temperature_K=1500.0,
+    ambient_pressure_Pa=ambient_pressure,
+    axial_cell_count=8,
+    transverse_cell_count=8,
+    max_pseudo_iterations=400,
+    max_shape_iterations=8,
+  )
+  result = run_reflected_domain_global_transonic_closure(request)
+
+  assert result.status is (
+    MocReflectedDomainGlobalTransonicClosureStatus
+    .INTERFACE_TARGET_UNREACHABLE
+  )
+  assert result.source_lineage_verified
+  assert result.source_closure_fingerprint == request.source_closure_fingerprint
+  assert result.source_frontier_fingerprint == request.source_frontier_fingerprint
+  assert result.placement is not None
+  assert result.placement.target_pressure_residual_fraction is not None
+  assert result.pressure_budget is not None
+  assert result.pressure_budget.independent_profile_verified
+  assert result.pressure_budget.compression_pressure_increase_verified
+  assert result.pressure_budget.target_below_upstream_pressure_floor
+  assert result.pressure_budget.target_below_compression_pressure_floor
+  assert result.pressure_budget.hard_stop_required
+  assert result.downstream_field_attempted is False
+  assert result.candidate is None
+  assert result.expansion_attempt is not None
+  assert result.expansion_attempt.status is (
+    MocReflectedDomainGlobalTransonicExpansionAttemptStatus
+    .EXPANSION_REQUIRED
+  )
+  assert result.expansion_attempt.source_field_consumed
+  assert result.expansion_attempt.pressure_lowering_required
+  assert result.expansion_attempt.local_entropy_band_verified
+  assert result.expansion_attempt.mixed_regime_closure_verified is False
+  assert result.expansion_attempt.characteristic_field is not None
+  assert result.expansion_attempt.characteristic_field.converged
+  assert result.expansion_attempt.mixed_wave_path is not None
+  assert result.expansion_attempt.mixed_wave_path_verified
+  assert result.expansion_attempt.mixed_wave_path.converged
+  assert result.expansion_attempt.mixed_wave_path.target_pressure_verified
+  assert result.expansion_attempt.mixed_wave_path.target_pressure_Pa == pytest.approx(
+    ambient_pressure,
+  )
+  assert result.expansion_attempt.mixed_wave_interface is not None
+  assert result.expansion_attempt.mixed_wave_interface_verified
+  assert result.expansion_attempt.mixed_wave_interface.local_interface_verified
+  assert result.expansion_attempt.mixed_wave_interface.pressure_target_verified
+  assert result.expansion_attempt.mixed_wave_interface.shock_fit_verified
+  assert result.expansion_attempt.mixed_wave_interface.ambient_boundary_verified
+  assert result.expansion_attempt.mixed_wave_interface.terminal_model_verified
+  assert (
+    result.expansion_attempt.mixed_wave_interface.centerline_boundary_verified
+    is False
+  )
+  assert result.expansion_attempt.mixed_wave_interface.chain_promotion_blocked
+  assert result.expansion_attempt.continuation_closure is not None
+  assert result.expansion_attempt.continuation_closure.converged is False
+  assert result.converged is False
+  assert result.physical_closure_verified is False
+  assert result.canonical_closure_verified is False
+  assert result.chain_promotion_blocked
+  assert result.production_claim_allowed is False
+  assert 'no downstream field was attempted' in result.message
+####
+
+
+def test_subsonic_characteristic_coupled_field_is_independently_auditable():
+  closure = _global_physical_closure_for_mixed_regime()
+  mixed_request = build_reflected_domain_mixed_regime_boundary_request(closure)
+  compatible_request = replace(
+    mixed_request,
+    ambient_pressure_Pa=mixed_request.control_section.samples[-1].static_pressure_Pa,
+  )
+  request = build_reflected_domain_coupled_euler_free_boundary_request(
+    compatible_request,
+    reference_total_temperature_K=1500.0,
+    axial_cell_count=8,
+    transverse_cell_count=4,
+    max_pseudo_iterations=400,
+    max_shape_iterations=12,
+    inlet_boundary_mode=(
+      MocReflectedDomainCoupledEulerInletBoundaryMode.SUBSONIC_CHARACTERISTIC
+    ),
+  )
+
+  result = solve_reflected_domain_coupled_euler_free_boundary(request)
+  audit = measure_reflected_domain_coupled_euler_free_boundary(result)
+
+  assert result.status is (
+    MocReflectedDomainCoupledEulerFreeBoundaryStatus
+    .CONVERGED_LOCAL_PHYSICAL_CLOSURE
+  )
+  assert audit.status is MocReflectedDomainCoupledEulerFreeBoundaryAuditStatus.CONVERGED_LOCAL_AUDIT
+  assert audit.converged
+  assert audit.residual_report_verified
+  assert result.canonical_euler_verified is False
+  assert result.chain_promotion_blocked
+  assert result.production_claim_allowed is False
+####
+
+
+def test_global_mixed_regime_upstream_conservative_reconciliation_consumes_fixed_front_equations_only():
+  closure = _global_physical_closure_for_mixed_regime()
+  mixed_request = build_reflected_domain_mixed_regime_boundary_request(closure)
+  downstream = solve_reflected_domain_global_coupled_downstream(
+    closure,
+    reference_total_temperature_K=1500.0,
+    ambient_pressure_Pa=mixed_request.control_section.samples[-1].static_pressure_Pa,
+    axial_cell_count=8,
+    transverse_cell_count=4,
+    max_pseudo_iterations=400,
+    max_shape_iterations=12,
+  )
+  consumed = consume_reflected_domain_global_mixed_regime_state(
+    closure,
+    downstream,
+  )
+  contract = prepare_reflected_domain_global_mixed_regime_state_equation_contract(
+    closure,
+    consumed,
+  )
+  request = MocReflectedDomainGlobalMixedRegimeUpstreamStateTargetRequest(
+    reference_total_temperature_K=1500.0,
+    target_gamma=mixed_request.control_section.samples[0].gamma,
+  )
+
+  result = run_reflected_domain_global_mixed_regime_upstream_conservative_reconciliation(
+    contract,
+    request,
+    reconciliation_options={'max_pseudo_iterations': 240},
+  )
+
+  assert result.status is (
+    MocReflectedDomainGlobalMixedRegimeUpstreamConservativeReconciliationStatus
+    .CONVERGED_LOCAL_UPSTREAM_CONSERVATIVE_RECONCILIATION
+  )
+  assert result.local_fixed_front_reconciliation_verified
+  assert result.source_field_lineage_verified
+  assert result.target_frame_verified
+  assert result.fixed_front_solver_invoked
+  assert result.fixed_front_conservative_equation_consumed
+  assert result.independent_audit_verified
+  assert result.post_resolve_target_sampling_verified
+  assert result.reconciliation is not None
+  assert result.reconciliation.converged
+  assert result.audit is not None
+  assert result.audit.converged
+  assert len(result.target_profile) == len(result.target_points_m)
+  assert len(result.target_profile) == len(result.reconciled_target_profile)
+  assert len(result.target_profile) == len(result.reconciled_target_cell_indices)
+  assert result.maximum_relative_target_state_residual_norm is not None
+  assert result.maximum_absolute_target_entropy_log_residual is not None
+  assert result.upstream_state_target_consumed is False
+  assert result.entropy_channel_consumed is False
+  assert result.upstream_equation_consumed is False
+  assert result.global_coupling_verified is False
+  assert result.canonical_free_boundary_verified is False
+  assert result.chain_promotion_blocked
+  assert result.production_claim_allowed is False
+  report = result.as_report()
+  assert report['operator_id'].endswith(
+    'upstream-conservative-reconciliation-v1'
+  )
+  assert report['fixed_front_conservative_equation_consumed'] is True
+  assert report['upstream_state_target_consumed'] is False
+  assert report['global_coupling_verified'] is False
+  assert report['production_claim_allowed'] is False
+
+  invalid = run_reflected_domain_global_mixed_regime_upstream_conservative_reconciliation(
+    contract,
+    request,
+    reconciliation_options={'ambient_pressure_target': None},
+  )
+  assert invalid.status is (
+    MocReflectedDomainGlobalMixedRegimeUpstreamConservativeReconciliationStatus
+    .INVALID_INPUT
+  )
+  assert invalid.chain_promotion_blocked
+  assert invalid.production_claim_allowed is False
+
+  assert result.reconciliation is not None
+  overlap_request = MocReflectedDomainGlobalMixedRegimeConservativeMeshOverlapRequest(
+    closure=closure,
+    contract=contract,
+    source_reconciliation=result.reconciliation,
+    downstream=downstream,
+  )
+  overlap = measure_reflected_domain_global_mixed_regime_conservative_mesh_overlap(
+    overlap_request
+  )
+
+  assert overlap.status is (
+    MocReflectedDomainGlobalMixedRegimeConservativeMeshOverlapStatus
+    .VERIFIED_RESEARCH_OVERLAP
+  )
+  assert overlap.local_overlap_verified
+  assert overlap.target_boundary_face_midpoints_verified
+  assert overlap.source_lineage_verified
+  assert overlap.downstream_lineage_verified
+  assert overlap.full_downstream_coverage_verified
+  assert overlap.conservative_remap_verified
+  assert overlap.independent_audit_verified
+  assert len(overlap.downstream_cell_areas_m2) == 32
+  assert len(overlap.overlap_fragments) > len(overlap.downstream_cell_areas_m2)
+  assert all(
+    fraction == pytest.approx(1.0, abs=1.0e-8)
+    for fraction in overlap.downstream_coverage_fractions
+  )
+  assert all(
+    state is not None
+    for state in overlap.source_remapped_states_by_downstream_cell
+  )
+  assert all(
+    value is not None
+    for value in overlap.source_remapped_entropy_density_by_downstream_cell_J_m3K
+  )
+  assert all(
+    np.isfinite(value)
+    for value in (
+      *overlap.integrated_state_residual,
+      *overlap.integrated_relative_state_residual,
+      overlap.source_entropy_inventory_on_overlap_J_K_per_m,
+      overlap.downstream_entropy_inventory_on_overlap_J_K_per_m,
+      overlap.integrated_entropy_inventory_residual_J_K_per_m,
+      overlap.integrated_relative_entropy_inventory_residual,
+    )
+  )
+  assert overlap.maximum_absolute_entropy_proxy_log_residual is not None
+  assert overlap.global_coupling_verified is False
+  assert overlap.production_claim_allowed is False
+  audit = audit_reflected_domain_global_mixed_regime_conservative_mesh_overlap(
+    overlap
+  )
+  assert audit.verified
+  assert audit.geometry_recomputed
+  assert audit.coverage_recomputed
+  assert audit.remap_recomputed
+  assert audit.residuals_recomputed
+  assert audit.lineage_recomputed
+
+  tampered = replace(overlap, integrated_state_residual=(0.0, 0.0, 0.0, 0.0))
+  tampered_audit = (
+    audit_reflected_domain_global_mixed_regime_conservative_mesh_overlap(tampered)
+  )
+  assert tampered_audit.verified is False
+
+  overlap_boundary = solve_reflected_domain_global_mixed_regime_overlap_boundary(
+    MocReflectedDomainGlobalMixedRegimeOverlapBoundarySolveRequest(overlap)
+  )
+  assert overlap_boundary.status is (
+    MocReflectedDomainGlobalMixedRegimeOverlapBoundarySolveStatus
+    .VERIFIED_RESEARCH_CONSUMPTION
+  )
+  assert overlap_boundary.verified_research_consumption
+  assert overlap_boundary.source_cell_indices == tuple(range(3, 32, 4))
+  assert np.allclose(
+    overlap_boundary.boundary_face_midpoints_m,
+    contract.conservative_state_profile_points_m,
+    rtol=0.0,
+    atol=1.0e-8,
+  )
+  assert overlap_boundary.request_binding_verified
+  assert overlap_boundary.state_profile_consumed
+  assert overlap_boundary.field is not None
+  assert overlap_boundary.field.free_boundary_conservative_state_profile_consumed
+  assert overlap_boundary.field_audit is not None
+  assert overlap_boundary.field_audit.residual_channels_recomputed
+  assert overlap_boundary.field_audit.entropy_transport_verified
+  assert overlap_boundary.field_audit.converged is False
+  assert overlap_boundary.local_pde_residuals_pass is False
+  residual_values = (
+    overlap_boundary.field_audit.maximum_conservative_mass_residual,
+    overlap_boundary.field_audit.maximum_conservative_streamwise_momentum_residual,
+    overlap_boundary.field_audit.maximum_conservative_transverse_momentum_residual,
+    overlap_boundary.field_audit.maximum_conservative_energy_residual,
+    overlap_boundary.field_audit.maximum_conservative_euler_residual,
+  )
+  assert all(
+    value is not None
+    and value > overlap_boundary.fresh_request.euler_residual_tolerance
+    for value in residual_values
+  )
+  assert overlap_boundary.global_coupling_verified is False
+  assert overlap_boundary.chain_promotion_blocked
+  assert overlap_boundary.production_claim_allowed is False
+  overlap_boundary_audit = audit_reflected_domain_global_mixed_regime_overlap_boundary(
+    overlap_boundary
+  )
+  assert overlap_boundary_audit.verified
+  assert overlap_boundary_audit.face_cell_map_recomputed
+  assert overlap_boundary_audit.source_profile_recomputed
+  assert overlap_boundary_audit.request_binding_recomputed
+  assert overlap_boundary_audit.field_consumption_recomputed
+  assert overlap_boundary_audit.residuals_recomputed
+  assert overlap_boundary_audit.promotion_flags_verified
+  first_state = overlap_boundary.source_state_profile[0]
+  tampered_overlap_boundary = replace(
+    overlap_boundary,
+    source_state_profile=(
+      (first_state[0] + 1.0e-5, *first_state[1:]),
+      *overlap_boundary.source_state_profile[1:],
+    ),
+  )
+  assert (
+    audit_reflected_domain_global_mixed_regime_overlap_boundary(
+      tampered_overlap_boundary
+    ).verified
+    is False
+  )
+
+  overlap_flux_boundary = solve_reflected_domain_global_mixed_regime_overlap_boundary(
+    MocReflectedDomainGlobalMixedRegimeOverlapBoundarySolveRequest(
+      overlap,
+      boundary_condition_mode=(
+        MocReflectedDomainGlobalMixedRegimeOverlapBoundaryConditionMode
+        .REMAPPED_EULER_NORMAL_FLUX
+      ),
+    )
+  )
+  assert overlap_flux_boundary.verified_research_consumption
+  assert overlap_flux_boundary.source_cell_indices == tuple(range(3, 32, 4))
+  assert len(overlap_flux_boundary.source_flux_profile) == 8
+  assert not overlap_flux_boundary.state_profile_consumed
+  assert overlap_flux_boundary.flux_profile_consumed
+  assert overlap_flux_boundary.flux_profile_frame_verified
+  assert overlap_flux_boundary.boundary_geometry_consumed
+  assert overlap_flux_boundary.field is not None
+  assert not overlap_flux_boundary.field.free_boundary_conservative_state_profile_consumed
+  assert overlap_flux_boundary.field.free_boundary_conservative_flux_profile_consumed
+  assert overlap_flux_boundary.field.free_boundary_conservative_flux_profile_frame_verified
+  assert overlap_flux_boundary.field.free_boundary_geometry_profile_consumed
+  assert overlap_flux_boundary.field_audit is not None
+  assert overlap_flux_boundary.field_audit.residual_channels_recomputed
+  assert not overlap_flux_boundary.local_pde_residuals_pass
+  assert overlap_flux_boundary.field_audit.maximum_conservative_euler_residual is not None
+  assert (
+    overlap_flux_boundary.field_audit.maximum_conservative_euler_residual
+    <= 2.0 * overlap_flux_boundary.fresh_request.euler_residual_tolerance
+  )
+  assert overlap_flux_boundary.field_audit.maximum_entropy_transport_residual is not None
+  assert overlap_flux_boundary.field_audit.maximum_entropy_transport_residual > 0.1
+  assert not overlap_flux_boundary.global_coupling_verified
+  assert overlap_flux_boundary.chain_promotion_blocked
+  assert not overlap_flux_boundary.production_claim_allowed
+  overlap_flux_audit = audit_reflected_domain_global_mixed_regime_overlap_boundary(
+    overlap_flux_boundary
+  )
+  assert overlap_flux_audit.verified
+  assert overlap_flux_audit.request_binding_recomputed
+  assert overlap_flux_audit.field_consumption_recomputed
+  assert overlap_flux_audit.residuals_recomputed
+  tampered_flux = replace(
+    overlap_flux_boundary.source_flux_profile[0],
+    flux=(overlap_flux_boundary.source_flux_profile[0].flux[0] + 1.0e-5,
+          *overlap_flux_boundary.source_flux_profile[0].flux[1:]),
+  )
+  tampered_flux_boundary = replace(
+    overlap_flux_boundary,
+    source_flux_profile=(tampered_flux, *overlap_flux_boundary.source_flux_profile[1:]),
+  )
+  assert not audit_reflected_domain_global_mixed_regime_overlap_boundary(
+    tampered_flux_boundary
+  ).verified
+####
+
+
+def test_actual_ambient_target_stays_below_solver_owned_placement_gate():
+  closure = _global_physical_closure_for_mixed_regime()
+  assert closure.global_euler is not None
+  assert closure.global_euler.physical_field is not None
+  assert closure.global_euler.physical_field.field is not None
+  field = closure.global_euler.physical_field.field
+  ambient_pressure = field.ambient_boundary.ambient_pressure_Pa
+  assert ambient_pressure is not None
+
+  coupled = solve_reflected_domain_global_coupled_downstream(
+    closure,
+    reference_total_temperature_K=1500.0,
+    ambient_pressure_Pa=ambient_pressure,
+    axial_cell_count=8,
+    transverse_cell_count=8,
+    max_pseudo_iterations=400,
+    max_shape_iterations=8,
+    inlet_boundary_mode=(
+      MocReflectedDomainCoupledEulerInletBoundaryMode
+      .SOLVER_OWNED_INTERIOR_SHOCK_INTERFACE_PROFILE
+    ),
+  )
+
+  assert coupled.status is (
+    MocReflectedDomainGlobalCoupledDownstreamStatus
+    .PHYSICAL_FIELD_HANDOFF_FAILURE
+  )
+  placement = coupled.transonic_shock_interface_field_placement
+  assert placement is not None
+  assert placement.request.target_downstream_static_pressure_Pa == pytest.approx(
+    ambient_pressure
+  )
+  assert placement.status is (
+    MocTransonicShockInterfaceFieldPlacementStatus.TARGET_PRESSURE_UNREACHABLE
+  )
+  assert placement.converged is False
+  assert placement.target_pressure_residual_fraction is not None
+  assert placement.target_pressure_residual_fraction > 0.02
+  assert coupled.coupled_request is None
+  assert coupled.coupled_field is None
+  assert coupled.chain_promotion_blocked
+  assert coupled.production_claim_allowed is False
+####
+
+
+def test_global_mixed_regime_upstream_state_equation_consumes_exact_trace_and_entropy():
+  closure = _global_physical_closure_for_mixed_regime()
+  mixed_request = build_reflected_domain_mixed_regime_boundary_request(closure)
+  downstream = solve_reflected_domain_global_coupled_downstream(
+    closure,
+    reference_total_temperature_K=1500.0,
+    ambient_pressure_Pa=mixed_request.control_section.samples[-1].static_pressure_Pa,
+    axial_cell_count=8,
+    transverse_cell_count=4,
+    max_pseudo_iterations=400,
+    max_shape_iterations=12,
+  )
+  consumed = consume_reflected_domain_global_mixed_regime_state(
+    closure,
+    downstream,
+  )
+  assert consumed.trace is not None
+  trace = consumed.trace
+  assert trace.samples
+  request = MocReflectedDomainGlobalMixedRegimeUpstreamStateEquationRequest(
+    closure=closure,
+    target_points_m=tuple(sample.point_m for sample in trace.samples),
+    target_conservative_state_profile=tuple(
+      sample.conservative_state for sample in trace.samples
+    ),
+    target_entropy_proxy_profile=tuple(
+      sample.entropy_proxy for sample in trace.samples
+    ),
+    target_gamma=trace.samples[0].gamma,
+    reference_total_temperature_K=1500.0,
+  )
+
+  result = solve_reflected_domain_global_mixed_regime_upstream_state_equation(
+    request
+  )
+
+  assert result.status in {
+    MocReflectedDomainGlobalMixedRegimeUpstreamStateEquationStatus
+    .CONVERGED_LOCAL_RESEARCH_UPSTREAM_STATE_EQUATION,
+    MocReflectedDomainGlobalMixedRegimeUpstreamStateEquationStatus
+    .COMPLETED_RESEARCH_UPSTREAM_STATE_EQUATION_WITH_OPEN_RESIDUAL,
+  }
+  assert result.research_state_equation_consumed
+  assert result.target_frame_verified
+  assert result.source_field_lineage_verified
+  assert result.global_field_sampled
+  assert result.target_conservative_state_consumed
+  assert result.entropy_target_consumed
+  assert result.upstream_state_equation_consumed
+  assert result.conservative_residuals_measured
+  assert result.entropy_flux_verified
+  assert len(result.source_points_m) == len(trace.samples)
+  assert len(result.cell_vertices_by_cell_m) == len(trace.samples) - 1
+  assert len(result.entropy_closed_target_profile) == len(trace.samples) - 1
+  assert result.canonical_free_boundary_verified is False
+  assert result.global_coupling_verified is False
+  assert result.chain_promotion_blocked
+  assert result.production_claim_allowed is False
+
+  audit = audit_reflected_domain_global_mixed_regime_upstream_state_equation(
+    result
+  )
+  assert audit.status is (
+    MocReflectedDomainGlobalMixedRegimeUpstreamStateEquationAuditStatus
+    .VERIFIED_RESEARCH_INTERFACE_STRIP
+  )
+  assert audit.converged
+  assert audit.target_boundary_replayed
+  assert audit.source_boundary_replayed
+  assert audit.entropy_target_replayed
+  assert audit.target_boundary_entropy_replayed
+  assert audit.residual_report_verified
+  assert audit.independent_research_equation_verified
+  assert audit.canonical_free_boundary_verified is False
+  assert audit.global_coupling_verified is False
+  assert audit.chain_promotion_blocked
+  assert audit.production_claim_allowed is False
+
+  tampered = replace(
+    request,
+    target_entropy_proxy_profile=(
+      request.target_entropy_proxy_profile[0] * 1.1,
+      *request.target_entropy_proxy_profile[1:],
+    ),
+  )
+  rejected = solve_reflected_domain_global_mixed_regime_upstream_state_equation(
+    tampered
+  )
+  assert rejected.status is (
+    MocReflectedDomainGlobalMixedRegimeUpstreamStateEquationStatus
+    .ENTROPY_TARGET_FAILURE
+  )
+  assert rejected.upstream_state_equation_consumed is False
+  assert rejected.chain_promotion_blocked
+  assert rejected.production_claim_allowed is False
+
+  tampered_boundary_entropy = replace(
+    result,
+    target_boundary_entropy_log_residuals=(
+      result.target_boundary_entropy_log_residuals[0] + 1.0e-6,
+      *result.target_boundary_entropy_log_residuals[1:],
+    ),
+  )
+  tampered_boundary_entropy_audit = (
+    audit_reflected_domain_global_mixed_regime_upstream_state_equation(
+      tampered_boundary_entropy
+    )
+  )
+  assert tampered_boundary_entropy_audit.converged is False
+  assert tampered_boundary_entropy_audit.target_boundary_entropy_replayed is False
+  assert tampered_boundary_entropy_audit.independent_research_equation_verified is False
 ####

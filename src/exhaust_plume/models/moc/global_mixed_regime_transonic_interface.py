@@ -65,6 +65,9 @@ class MocReflectedDomainGlobalMixedRegimeTransonicInterfaceStatus(
   CONVERGED_LOCAL_RESEARCH_INTERFACE = (
     'converged-local-research-transonic-interface'
   )
+  COMPLETED_RESEARCH_INTERFACE_WITH_OPEN_FIELD_ENTROPY = (
+    'completed-research-transonic-interface-with-open-field-entropy'
+  )
   COMPLETED_RESEARCH_INTERFACE_WITH_OPEN_COMPONENTS = (
     'completed-research-transonic-interface-with-open-components'
   )
@@ -93,6 +96,9 @@ class MocReflectedDomainGlobalMixedRegimeTransonicInterfaceAuditStatus(
 
   VERIFIED_LOCAL_RESEARCH_INTERFACE = (
     'verified-local-research-transonic-interface'
+  )
+  VERIFIED_LOCAL_RESEARCH_INTERFACE_WITH_OPEN_FIELD_ENTROPY = (
+    'verified-local-research-transonic-interface-with-open-field-entropy'
   )
   INVALID_INPUT = 'invalid_input'
   REPLAY_FAILURE = 'transonic-interface-audit-replay-failure'
@@ -451,6 +457,7 @@ class MocReflectedDomainGlobalMixedRegimeTransonicInterfaceResult:
   regime_separation_verified: bool = False
   component_fluxes_measured: bool = False
   entropy_channel_measured: bool = False
+  field_entropy_target_residual_verified: bool = False
   ambient_pressure_context_verified: bool = False
   subsonic_interface_condition_admitted: bool = False
   supersonic_characteristic_data_admitted: bool = False
@@ -508,6 +515,7 @@ class MocReflectedDomainGlobalMixedRegimeTransonicInterfaceResult:
       'regime_separation_verified',
       'component_fluxes_measured',
       'entropy_channel_measured',
+      'field_entropy_target_residual_verified',
       'ambient_pressure_context_verified',
       'subsonic_interface_condition_admitted',
       'supersonic_characteristic_data_admitted',
@@ -553,6 +561,38 @@ class MocReflectedDomainGlobalMixedRegimeTransonicInterfaceResult:
       and self.regime_separation_verified
       and self.component_fluxes_measured
       and self.entropy_channel_measured
+      and self.field_entropy_target_residual_verified
+      and self.ambient_pressure_context_verified
+      and self.flux_samples
+      and len(self.segments) == len(self.flux_samples) - 1
+    )
+  ####
+
+  @property
+  def interface_available(self) -> bool:
+    """Whether local interface flux diagnostics are retained and usable.
+
+    This deliberately excludes the field-to-target entropy gate.  It is a
+    diagnostic capability only; equation admission still requires
+    :attr:`converged`.
+    """
+
+    return bool(
+      self.status
+      in {
+        MocReflectedDomainGlobalMixedRegimeTransonicInterfaceStatus
+        .CONVERGED_LOCAL_RESEARCH_INTERFACE,
+        MocReflectedDomainGlobalMixedRegimeTransonicInterfaceStatus
+        .COMPLETED_RESEARCH_INTERFACE_WITH_OPEN_FIELD_ENTROPY,
+        MocReflectedDomainGlobalMixedRegimeTransonicInterfaceStatus
+        .COMPLETED_RESEARCH_INTERFACE_WITH_OPEN_COMPONENTS,
+      }
+      and self.frame_lineage_verified
+      and self.interface_geometry_verified
+      and self.normal_tangent_decomposition_verified
+      and self.regime_separation_verified
+      and self.component_fluxes_measured
+      and self.entropy_channel_measured
       and self.ambient_pressure_context_verified
       and self.flux_samples
       and len(self.segments) == len(self.flux_samples) - 1
@@ -587,6 +627,7 @@ class MocReflectedDomainGlobalMixedRegimeTransonicInterfaceResult:
       'model': MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_TRANSONIC_INTERFACE_MODEL,
       'status': self.status.value,
       'converged': self.converged,
+      'interface_available': self.interface_available,
       'component_names': self.component_names,
       'flux_samples': [sample.as_report() for sample in self.flux_samples],
       'segments': [segment.as_report() for segment in self.segments],
@@ -601,6 +642,9 @@ class MocReflectedDomainGlobalMixedRegimeTransonicInterfaceResult:
       'regime_separation_verified': self.regime_separation_verified,
       'component_fluxes_measured': self.component_fluxes_measured,
       'entropy_channel_measured': self.entropy_channel_measured,
+      'field_entropy_target_residual_verified': (
+        self.field_entropy_target_residual_verified
+      ),
       'ambient_pressure_context_verified': self.ambient_pressure_context_verified,
       'subsonic_interface_condition_admitted': (
         self.subsonic_interface_condition_admitted
@@ -642,6 +686,7 @@ class MocReflectedDomainGlobalMixedRegimeTransonicInterfaceAudit:
   regime_separation_replayed: bool = False
   component_fluxes_replayed: bool = False
   entropy_channel_replayed: bool = False
+  field_entropy_target_replayed: bool = False
   independent_interface_verified: bool = False
   upstream_characteristic_equation_consumed: bool = False
   free_boundary_equation_consumed: bool = False
@@ -672,6 +717,7 @@ class MocReflectedDomainGlobalMixedRegimeTransonicInterfaceAudit:
       'regime_separation_replayed',
       'component_fluxes_replayed',
       'entropy_channel_replayed',
+      'field_entropy_target_replayed',
       'independent_interface_verified',
       'upstream_characteristic_equation_consumed',
       'free_boundary_equation_consumed',
@@ -706,6 +752,22 @@ class MocReflectedDomainGlobalMixedRegimeTransonicInterfaceAudit:
     )
   ####
 
+  @property
+  def interface_available(self) -> bool:
+    """Whether the exact interface replay is available for diagnostics."""
+
+    return bool(
+      self.status
+      in {
+        MocReflectedDomainGlobalMixedRegimeTransonicInterfaceAuditStatus
+        .VERIFIED_LOCAL_RESEARCH_INTERFACE,
+        MocReflectedDomainGlobalMixedRegimeTransonicInterfaceAuditStatus
+        .VERIFIED_LOCAL_RESEARCH_INTERFACE_WITH_OPEN_FIELD_ENTROPY,
+      }
+      and self.independent_interface_verified
+    )
+  ####
+
   def as_report(self) -> dict[str, Any]:
     return {
       'operator_id': (
@@ -718,6 +780,7 @@ class MocReflectedDomainGlobalMixedRegimeTransonicInterfaceAudit:
       'regime_separation_replayed': self.regime_separation_replayed,
       'component_fluxes_replayed': self.component_fluxes_replayed,
       'entropy_channel_replayed': self.entropy_channel_replayed,
+      'field_entropy_target_replayed': self.field_entropy_target_replayed,
       'independent_interface_verified': self.independent_interface_verified,
       'upstream_characteristic_equation_consumed': False,
       'free_boundary_equation_consumed': False,
@@ -864,10 +927,10 @@ def solve_reflected_domain_global_mixed_regime_transonic_interface(
     )
   ####
   frame = request.characteristic_frame
-  if not frame.converged:
+  if not frame.primitive_frame_available:
     return _failure(
       status_type.CHARACTERISTIC_FRAME_REQUIRED,
-      'transonic interface requires a converged exact primitive boundary frame',
+      'transonic interface requires an available exact primitive boundary frame',
       request=request,
     )
   ####
@@ -1007,22 +1070,37 @@ def solve_reflected_domain_global_mixed_regime_transonic_interface(
       subsonic_interface_condition_admitted=subsonic_admitted,
       supersonic_characteristic_data_admitted=False,
       componentwise_residual_gate_verified=component_gate,
+      field_entropy_target_residual_verified=(
+        frame.field_entropy_target_residual_verified
+      ),
     )
   ####
-  status = (
-    status_type.CONVERGED_LOCAL_RESEARCH_INTERFACE
-    if component_gate
-    else status_type.COMPLETED_RESEARCH_INTERFACE_WITH_OPEN_COMPONENTS
+  field_entropy_target_residual_verified = (
+    frame.field_entropy_target_residual_verified
   )
-  message = (
-    'exact mixed-regime boundary frame was decomposed into moving-interface '
-    'mass, normal/tangential momentum, energy, and entropy-proxy channels; '
-    'the upstream characteristic/free-boundary equation remains separate'
-    if component_gate
-    else 'exact mixed-regime boundary frame was admitted and decomposed, but '
-    'one or more along-interface component residuals remain open; no flux '
-    'continuity or global closure claim is made'
-  )
+  if not field_entropy_target_residual_verified:
+    status = status_type.COMPLETED_RESEARCH_INTERFACE_WITH_OPEN_FIELD_ENTROPY
+    message = (
+      'fresh field primitive samples were decomposed into moving-interface '
+      'mass, normal/tangential momentum, energy, and entropy-proxy channels, '
+      'but field-to-target entropy alignment remains open; the interface is '
+      'diagnostic-only and downstream equation admission remains blocked'
+    )
+  elif component_gate:
+    status = status_type.CONVERGED_LOCAL_RESEARCH_INTERFACE
+    message = (
+      'exact mixed-regime boundary frame was decomposed into moving-interface '
+      'mass, normal/tangential momentum, energy, and entropy-proxy channels; '
+      'the upstream characteristic/free-boundary equation remains separate'
+    )
+  else:
+    status = status_type.COMPLETED_RESEARCH_INTERFACE_WITH_OPEN_COMPONENTS
+    message = (
+      'exact mixed-regime boundary frame was admitted and decomposed, but '
+      'one or more along-interface component residuals remain open; no flux '
+      'continuity or global closure claim is made'
+    )
+  ####
   return MocReflectedDomainGlobalMixedRegimeTransonicInterfaceResult(
     status=status,
     request=request,
@@ -1034,6 +1112,7 @@ def solve_reflected_domain_global_mixed_regime_transonic_interface(
     regime_separation_verified=True,
     component_fluxes_measured=True,
     entropy_channel_measured=True,
+    field_entropy_target_residual_verified=field_entropy_target_residual_verified,
     ambient_pressure_context_verified=True,
     subsonic_interface_condition_admitted=subsonic_admitted,
     supersonic_characteristic_data_admitted=supersonic_admitted,
@@ -1066,13 +1145,13 @@ def audit_reflected_domain_global_mixed_regime_transonic_interface(
       message='result must be a typed transonic-interface result',
     )
   ####
-  if result.request is None or not result.converged:
+  if result.request is None or not result.interface_available:
     return MocReflectedDomainGlobalMixedRegimeTransonicInterfaceAudit(
       status=audit_status.REPLAY_FAILURE,
       candidate=result,
       replay=None,
       message=(
-        'independent replay requires a locally converged transonic interface '
+        'independent replay requires an available transonic interface '
         'with its exact request retained'
       ),
     )
@@ -1117,10 +1196,20 @@ def audit_reflected_domain_global_mixed_regime_transonic_interface(
       )
     )
   )
-  independent = bool(lineage and regimes and channels and entropy)
+  field_entropy_target = bool(
+    replay.field_entropy_target_residual_verified
+    == result.field_entropy_target_residual_verified
+  )
+  independent = bool(
+    lineage and regimes and channels and entropy and field_entropy_target
+  )
   return MocReflectedDomainGlobalMixedRegimeTransonicInterfaceAudit(
     status=(
-      audit_status.VERIFIED_LOCAL_RESEARCH_INTERFACE
+      (
+        audit_status.VERIFIED_LOCAL_RESEARCH_INTERFACE
+        if result.field_entropy_target_residual_verified
+        else audit_status.VERIFIED_LOCAL_RESEARCH_INTERFACE_WITH_OPEN_FIELD_ENTROPY
+      )
       if independent
       else audit_status.LINEAGE_FAILURE
     ),
@@ -1131,6 +1220,7 @@ def audit_reflected_domain_global_mixed_regime_transonic_interface(
     regime_separation_replayed=regimes,
     component_fluxes_replayed=channels,
     entropy_channel_replayed=entropy,
+    field_entropy_target_replayed=field_entropy_target,
     independent_interface_verified=independent,
     upstream_characteristic_equation_consumed=False,
     free_boundary_equation_consumed=False,

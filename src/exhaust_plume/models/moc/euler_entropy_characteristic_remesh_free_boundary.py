@@ -756,6 +756,13 @@ class MocEulerAmbientFirstWedgeEntropyCharacteristicRemeshFreeBoundaryResult:
   ####
 
   @property
+  def expansion_required(self) -> bool:
+    """Whether the attached-shock attempt encountered a signed expansion."""
+
+    return bool(self.shock is not None and self.shock.expansion_required)
+  ####
+
+  @property
   def attachment_status(self) -> str | None:
     if self.physical_field is None or self.physical_field.ambient_attachment is None:
       return None
@@ -1033,6 +1040,7 @@ class MocEulerAmbientFirstWedgeEntropyCharacteristicRemeshFreeBoundaryResult:
         'remesh_free_boundary_status': self.status.value,
         'physical_field_status': self.physical_field_status,
         'attachment_status': self.attachment_status,
+        'expansion_required': self.expansion_required,
         'shock_sample_count': self.shock_sample_count,
         'covered_sample_count': self.covered_sample_count,
         'first_missing_sample_index': self.first_missing_sample_index,
@@ -1162,6 +1170,7 @@ class MocEulerAmbientFirstWedgeEntropyCharacteristicRemeshFreeBoundaryResult:
       'covered_sample_count': self.covered_sample_count,
       'first_missing_sample_index': self.first_missing_sample_index,
       'attachment_status': self.attachment_status,
+      'expansion_required': self.expansion_required,
       'physical_field_status': self.physical_field_status,
       'shock': None if self.shock is None else self.shock.as_report(),
       'physical_field': (
@@ -1274,6 +1283,10 @@ def solve_euler_ambient_first_wedge_entropy_characteristic_remesh_free_boundary(
   ``C-`` frontier seeds a connected, locally solved ambient ``C+`` layer.
   Its cells remain a bounded diagnostic source; they do not alter the remesh
   or authorize promotion into a physical shock-cell chain.
+
+  ``allow_negative_turn`` explicitly selects the reflected descending-shock
+  convention implemented by the low-level marcher. It remains disabled by
+  default and does not construct an expansion fan.
   """
 
   if not isinstance(allow_negative_turn, bool):

@@ -233,7 +233,14 @@ def _build_solver_owned_base_target(
   boundary = field.ambient_boundary
   points = tuple(boundary.points_m)
   states = tuple(boundary.states)
-  pressures = tuple(boundary.static_pressure_Pa)
+  source_band = closure.source_band
+  ambient_pressure = (
+    None if source_band is None else source_band.ambient_pressure_Pa
+  )
+  if ambient_pressure is None:
+    raise ValueError('source closure retained no solver-owned ambient pressure')
+  ####
+  pressures = tuple(float(ambient_pressure) for _ in points)
   if not (len(points) == len(states) == len(pressures) >= 2):
     raise ValueError(
       'source closure ambient boundary must retain aligned solver-owned '
@@ -293,6 +300,27 @@ def _residual_channels_verified(
     max(coordinate) <= position_tolerance,
     max(tangent) <= tangent_tolerance,
     pressure_match,
+  )
+####
+
+
+def _target_residuals_finite_verified(
+  result: MocReflectedDomainGlobalFrontierBoundaryConditionResult | None,
+) -> bool:
+  """Return whether a covered target retained finite aligned residuals."""
+
+  if result is None or not result.target_coverage_verified:
+    return False
+  ####
+  channels = (
+    result.coordinate_residuals_m,
+    result.tangent_residuals_rad,
+    result.pressure_residuals_Pa,
+  )
+  return bool(
+    all(channels)
+    and len({len(channel) for channel in channels}) == 1
+    and all(isfinite(value) and value >= 0.0 for channel in channels for value in channel)
   )
 ####
 
@@ -358,6 +386,8 @@ def _latest_downstream_normalized_overlap_residual(
 
 def _latest_downstream_normalized_coupled_state_residual(
   feedback: MocReflectedDomainGlobalCoupledDownstreamFeedbackRun | None,
+  *,
+  use_physical_centerline_boundary_equation: bool = False,
 ) -> float | None:
   """Return the latest complete coupled-state metric, if retained."""
 
@@ -365,7 +395,11 @@ def _latest_downstream_normalized_coupled_state_residual(
     return None
   ####
   for iteration in reversed(feedback.iterations):
-    metric = iteration.result.maximum_normalized_coupled_state_residual
+    metric = (
+      iteration.result.maximum_normalized_physical_coupled_state_residual
+      if use_physical_centerline_boundary_equation
+      else iteration.result.maximum_normalized_coupled_state_residual
+    )
     if metric is not None and isfinite(float(metric)) and float(metric) >= 0.0:
       return float(metric)
     ####
@@ -376,6 +410,8 @@ def _latest_downstream_normalized_coupled_state_residual(
 
 def _latest_downstream_normalized_coupled_state_vector(
   feedback: MocReflectedDomainGlobalCoupledDownstreamFeedbackRun | None,
+  *,
+  use_physical_centerline_boundary_equation: bool = False,
 ) -> tuple[float, ...] | None:
   """Return the latest finite complete coupled-state vector."""
 
@@ -383,7 +419,11 @@ def _latest_downstream_normalized_coupled_state_vector(
     return None
   ####
   for iteration in reversed(feedback.iterations):
-    vector = iteration.result.normalized_coupled_state_residual_vector
+    vector = (
+      iteration.result.normalized_physical_coupled_state_residual_vector
+      if use_physical_centerline_boundary_equation
+      else iteration.result.normalized_coupled_state_residual_vector
+    )
     if vector is None:
       continue
     ####
@@ -482,6 +522,8 @@ class MocReflectedDomainGlobalCoupledBoundaryConditionFeedbackIteration:
   target_consumption_verified: bool = False
   target_coverage_verified: bool = False
   target_match_verified: bool = False
+  target_residuals_finite_verified: bool = False
+  open_target_mismatch_allowed: bool = False
   target_geometry_consumed: bool = False
   geometry_conditioning_verified: bool = False
   coordinate_residuals_verified: bool = False
@@ -587,6 +629,8 @@ class MocReflectedDomainGlobalCoupledBoundaryConditionFeedbackIteration:
       'target_consumption_verified',
       'target_coverage_verified',
       'target_match_verified',
+      'target_residuals_finite_verified',
+      'open_target_mismatch_allowed',
       'target_geometry_consumed',
       'geometry_conditioning_verified',
       'coordinate_residuals_verified',
@@ -629,7 +673,7 @@ class MocReflectedDomainGlobalCoupledBoundaryConditionFeedbackIteration:
   def research_step_verified(self) -> bool:
     """Whether this step reached every local research-only evidence gate."""
 
-    return bool(
+    strict_target_match = bool(
       self.downstream_response_verified
       and self.source_lineage_verified
       and self.base_target_lineage_verified
@@ -654,6 +698,49 @@ class MocReflectedDomainGlobalCoupledBoundaryConditionFeedbackIteration:
       and self.next_closure is not None
       and self.next_closure.physical_closure_verified
     )
+    open_target_mismatch = bool(
+      self.downstream_response_verified
+      and self.source_lineage_verified
+      and self.base_target_lineage_verified
+      and self.target_lineage_verified
+      and self.target_composition_verified
+      and self.fresh_global_solve_verified
+      and self.target_consumption_verified
+      and self.target_coverage_verified
+      and self.target_residuals_finite_verified
+      and not self.target_match_verified
+      and not self.tangent_residuals_verified
+      and self.geometry_conditioning_verified
+      and self.coordinate_residuals_verified
+      and self.pressure_residuals_verified
+      and self.entropy_residual_verified
+      and self.euler_residuals_verified
+      and self.frame_negotiation_verified
+      and self.frame_coverage_verified
+      and self.frame_extension_verified
+      and self.fidelity_isolation_verified
+      and self.open_target_mismatch_allowed
+      and self.boundary_condition is not None
+      and self.boundary_condition.status
+      is MocReflectedDomainGlobalFrontierBoundaryConditionStatus.TARGET_MISMATCH
+      and self.next_closure is not None
+      and self.next_closure.physical_closure_verified
+    )
+    return bool(strict_target_match or open_target_mismatch)
+  ####
+
+  @property
+  def open_target_mismatch_research_step_verified(self) -> bool:
+    """Whether this step uses the explicit covered-open-target research path."""
+
+    return bool(
+      self.open_target_mismatch_allowed
+      and not self.target_match_verified
+      and self.boundary_condition is not None
+      and self.boundary_condition.status
+      is MocReflectedDomainGlobalFrontierBoundaryConditionStatus.TARGET_MISMATCH
+      and self.research_step_verified
+    )
   ####
 
   def as_report(self) -> dict[str, Any]:
@@ -676,6 +763,11 @@ class MocReflectedDomainGlobalCoupledBoundaryConditionFeedbackIteration:
       'target_consumption_verified': self.target_consumption_verified,
       'target_coverage_verified': self.target_coverage_verified,
       'target_match_verified': self.target_match_verified,
+      'target_residuals_finite_verified': self.target_residuals_finite_verified,
+      'open_target_mismatch_allowed': self.open_target_mismatch_allowed,
+      'open_target_mismatch_research_step_verified': (
+        self.open_target_mismatch_research_step_verified
+      ),
       'target_geometry_consumed': self.target_geometry_consumed,
       'geometry_conditioning_verified': self.geometry_conditioning_verified,
       'coordinate_residuals_verified': self.coordinate_residuals_verified,
@@ -756,6 +848,8 @@ class MocReflectedDomainGlobalCoupledBoundaryConditionFeedbackRun:
   target_consumption_verified: bool = False
   target_coverage_verified: bool = False
   target_match_verified: bool = False
+  target_residuals_finite_verified: bool = False
+  open_target_mismatch_allowed: bool = False
   target_geometry_consumed: bool = False
   geometry_conditioning_verified: bool = False
   coordinate_residuals_verified: bool = False
@@ -835,6 +929,8 @@ class MocReflectedDomainGlobalCoupledBoundaryConditionFeedbackRun:
       'target_consumption_verified',
       'target_coverage_verified',
       'target_match_verified',
+      'target_residuals_finite_verified',
+      'open_target_mismatch_allowed',
       'target_geometry_consumed',
       'geometry_conditioning_verified',
       'coordinate_residuals_verified',
@@ -900,10 +996,11 @@ class MocReflectedDomainGlobalCoupledBoundaryConditionFeedbackRun:
       and self.fresh_global_solve_verified
       and self.target_consumption_verified
       and self.target_coverage_verified
-      and self.target_match_verified
+      and self.target_residuals_finite_verified
+      and self.target_handoff_verified
       and self.geometry_conditioning_verified
       and self.coordinate_residuals_verified
-      and self.tangent_residuals_verified
+      and self.tangent_handoff_verified
       and self.pressure_residuals_verified
       and self.entropy_residual_verified
       and self.euler_residuals_verified
@@ -924,6 +1021,44 @@ class MocReflectedDomainGlobalCoupledBoundaryConditionFeedbackRun:
         not self.complete_state_channelwise_residual_descent_required
         or self.complete_state_channelwise_residual_descent_verified
       )
+    )
+  ####
+
+  @property
+  def open_target_mismatch_accepted(self) -> bool:
+    """Whether a covered target mismatch was explicitly retained as research."""
+
+    return bool(
+      self.open_target_mismatch_allowed
+      and len(self.iterations) == self.requested_iterations
+      and any(
+        item.open_target_mismatch_research_step_verified
+        for item in self.iterations
+      )
+      and all(
+        item.research_step_verified
+        and (
+          item.target_match_verified
+          or item.open_target_mismatch_research_step_verified
+        )
+        for item in self.iterations
+      )
+    )
+  ####
+
+  @property
+  def target_handoff_verified(self) -> bool:
+    """Whether every target was matched or explicitly accepted as open."""
+
+    return bool(self.target_match_verified or self.open_target_mismatch_accepted)
+  ####
+
+  @property
+  def tangent_handoff_verified(self) -> bool:
+    """Whether tangent matching passed or the open tangent was explicitly kept."""
+
+    return bool(
+      self.tangent_residuals_verified or self.open_target_mismatch_accepted
     )
   ####
 
@@ -1017,13 +1152,32 @@ class MocReflectedDomainGlobalCoupledBoundaryConditionFeedbackRun:
   ####
 
   @property
+  def physical_centerline_boundary_equation_requested(self) -> bool:
+    """Whether run-level vectors use the audited physical centerline slot."""
+
+    return bool(
+      self.configuration.get(
+        'physical_centerline_boundary_equation_requested',
+        False,
+      )
+    )
+  ####
+
+  @property
   def downstream_normalized_coupled_state_residuals(self) -> tuple[float, ...]:
     """Return one complete coupled-state metric for each retained step."""
 
     return tuple(
       metric
       for item in self.iterations
-      for metric in (item.downstream_normalized_coupled_state_residual,)
+      for metric in (
+        _latest_downstream_normalized_coupled_state_residual(
+          item.downstream_feedback,
+          use_physical_centerline_boundary_equation=(
+            self.physical_centerline_boundary_equation_requested
+          ),
+        ),
+      )
       if metric is not None
     )
   ####
@@ -1060,7 +1214,10 @@ class MocReflectedDomainGlobalCoupledBoundaryConditionFeedbackRun:
       for item in self.iterations
       for vector in (
         _latest_downstream_normalized_coupled_state_vector(
-          item.downstream_feedback
+          item.downstream_feedback,
+          use_physical_centerline_boundary_equation=(
+            self.physical_centerline_boundary_equation_requested
+          ),
         ),
       )
       if vector is not None
@@ -1113,6 +1270,11 @@ class MocReflectedDomainGlobalCoupledBoundaryConditionFeedbackRun:
       'target_consumption_verified': self.target_consumption_verified,
       'target_coverage_verified': self.target_coverage_verified,
       'target_match_verified': self.target_match_verified,
+      'target_residuals_finite_verified': self.target_residuals_finite_verified,
+      'open_target_mismatch_allowed': self.open_target_mismatch_allowed,
+      'open_target_mismatch_accepted': self.open_target_mismatch_accepted,
+      'target_handoff_verified': self.target_handoff_verified,
+      'tangent_handoff_verified': self.tangent_handoff_verified,
       'target_geometry_consumed': self.target_geometry_consumed,
       'geometry_conditioning_verified': self.geometry_conditioning_verified,
       'coordinate_residuals_verified': self.coordinate_residuals_verified,
@@ -1228,6 +1390,12 @@ def _run_result(
     target_consumption_verified=all_steps('target_consumption_verified'),
     target_coverage_verified=all_steps('target_coverage_verified'),
     target_match_verified=all_steps('target_match_verified'),
+    target_residuals_finite_verified=all_steps(
+      'target_residuals_finite_verified'
+    ),
+    open_target_mismatch_allowed=bool(
+      configuration.get('open_target_mismatch_allowed', False)
+    ),
     target_geometry_consumed=all_steps('target_geometry_consumed'),
     geometry_conditioning_verified=all_steps('geometry_conditioning_verified'),
     coordinate_residuals_verified=all_steps('coordinate_residuals_verified'),
@@ -1716,9 +1884,11 @@ def run_reflected_domain_global_coupled_boundary_condition_feedback(
   require_response_residual_descent: bool = False,
   require_complete_state_residual_descent: bool = False,
   require_complete_state_channelwise_residual_descent: bool = False,
+  allow_open_target_mismatch: bool = False,
   require_terminal_fixed_point: bool = False,
   require_terminal_global_fixed_point: bool = False,
   require_terminal_global_downstream_recheck: bool = False,
+  use_physical_centerline_boundary_equation: bool = False,
 ) -> MocReflectedDomainGlobalCoupledBoundaryConditionFeedbackRun:
   """Run bounded downstream/global feedback with exact pressure consumption.
 
@@ -1760,6 +1930,14 @@ def run_reflected_domain_global_coupled_boundary_condition_feedback(
   must satisfy the same declared response tolerances.  This closes the
   ``downstream -> global -> downstream`` admission loop while remaining
   research-only.
+  When ``allow_open_target_mismatch`` is true, a covered target whose
+  coordinate and pressure channels pass but whose tangent channel remains
+  open may be retained as an explicit research handoff.  This option is
+  intentionally opt-in: it never sets ``target_match_verified`` or opens
+  chain promotion, and the default remains fail-closed on target mismatch.
+  When ``use_physical_centerline_boundary_equation`` is true, complete-state
+  residual metrics and vectors consume the independently audited material-wall
+  face equation; the legacy cell-centered diagnostic remains the default.
   """
 
   if not isinstance(closure, MocReflectedDomainGlobalPhysicalClosureResult):
@@ -1786,6 +1964,9 @@ def run_reflected_domain_global_coupled_boundary_condition_feedback(
       'require_complete_state_channelwise_residual_descent must be a bool'
     )
   ####
+  if not isinstance(allow_open_target_mismatch, bool):
+    raise ValueError('allow_open_target_mismatch must be a bool')
+  ####
   if not isinstance(require_terminal_global_fixed_point, bool):
     raise ValueError('require_terminal_global_fixed_point must be a bool')
   ####
@@ -1793,6 +1974,9 @@ def run_reflected_domain_global_coupled_boundary_condition_feedback(
     raise ValueError(
       'require_terminal_global_downstream_recheck must be a bool'
     )
+  ####
+  if not isinstance(use_physical_centerline_boundary_equation, bool):
+    raise ValueError('use_physical_centerline_boundary_equation must be a bool')
   ####
   if (
     isinstance(maximum_iterations, bool)
@@ -1876,6 +2060,15 @@ def run_reflected_domain_global_coupled_boundary_condition_feedback(
     ),
     'complete_state_channelwise_residual_descent_required': (
       require_complete_state_channelwise_residual_descent
+    ),
+    'physical_centerline_boundary_equation_requested': (
+      use_physical_centerline_boundary_equation
+    ),
+    'open_target_mismatch_allowed': allow_open_target_mismatch,
+    'open_target_mismatch_policy': (
+      'covered-coordinate-pressure-open-tangent-research-only-v1'
+      if allow_open_target_mismatch
+      else 'strict-target-match-required-v1'
     ),
     'consumer_id': resolved_consumer_id,
     'downstream_options': resolved_downstream_options,
@@ -2290,6 +2483,9 @@ def run_reflected_domain_global_coupled_boundary_condition_feedback(
     )
     target_coverage_verified = bool(boundary_condition.target_coverage_verified)
     target_match_verified = bool(boundary_condition.target_match_verified)
+    target_residuals_finite_verified = _target_residuals_finite_verified(
+      boundary_condition
+    )
     target_geometry_consumed = bool(
       boundary_condition.target_geometry_consumed
     )
@@ -2326,6 +2522,8 @@ def run_reflected_domain_global_coupled_boundary_condition_feedback(
       target_consumption_verified=target_consumption_verified,
       target_coverage_verified=target_coverage_verified,
       target_match_verified=target_match_verified,
+      target_residuals_finite_verified=target_residuals_finite_verified,
+      open_target_mismatch_allowed=allow_open_target_mismatch,
       target_geometry_consumed=target_geometry_consumed,
       geometry_conditioning_verified=geometry_conditioning_verified,
       coordinate_residuals_verified=coordinate_verified,
@@ -2370,9 +2568,27 @@ def run_reflected_domain_global_coupled_boundary_condition_feedback(
     if failure_status is None and require_complete_state_residual_descent:
       if iteration_index > 0:
         previous_metric = _latest_downstream_normalized_coupled_state_residual(
-          iterations[-2].downstream_feedback
+          iterations[-2].downstream_feedback,
+          use_physical_centerline_boundary_equation=(
+            bool(
+              configuration.get(
+                'physical_centerline_boundary_equation_requested',
+                False,
+              )
+            )
+          ),
         )
-        current_metric = step.downstream_normalized_coupled_state_residual
+        current_metric = _latest_downstream_normalized_coupled_state_residual(
+          step.downstream_feedback,
+          use_physical_centerline_boundary_equation=(
+            bool(
+              configuration.get(
+                'physical_centerline_boundary_equation_requested',
+                False,
+              )
+            )
+          ),
+        )
         if (
           previous_metric is None
           or current_metric is None
@@ -2472,7 +2688,19 @@ def run_reflected_domain_global_coupled_boundary_condition_feedback(
     metrics = tuple(
       metric
       for item in retained_iterations
-      for metric in (item.downstream_normalized_coupled_state_residual,)
+      for metric in (
+        _latest_downstream_normalized_coupled_state_residual(
+          item.downstream_feedback,
+          use_physical_centerline_boundary_equation=(
+            bool(
+              configuration.get(
+                'physical_centerline_boundary_equation_requested',
+                False,
+              )
+            )
+          ),
+        ),
+      )
       if metric is not None
     )
     if not _strict_response_residual_descent(metrics):

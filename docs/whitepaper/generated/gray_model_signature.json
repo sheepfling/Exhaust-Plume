@@ -1,0 +1,129 @@
+{
+  "absolute_standard_uncertainty": null,
+  "direction_status": [
+    {
+      "code": "ok",
+      "message": null,
+      "retryable": false
+    },
+    {
+      "code": "ok",
+      "message": null,
+      "retryable": false
+    }
+  ],
+  "metadata": {
+    "applicability": {
+      "reasons": [
+        "flow lane applicability is marginal"
+      ],
+      "status": "marginal"
+    },
+    "capability": {
+      "major": 1,
+      "name": "plume.signature.spectral-radiant-intensity"
+    },
+    "claims": {
+      "consistency": "co_generated",
+      "derivation": "adapted",
+      "geometry": "not_applicable",
+      "radiation": "gray_approximate",
+      "time_model": "steady"
+    },
+    "output_frame_id": "source-local",
+    "provenance": {
+      "asset_digests_sha256": [],
+      "configuration_digest_sha256": "ae6f0ce0b1f4e36a3002c246e0c39145027e365bbfb0a277ca0020a88db9ecb3",
+      "metadata": {
+        "area_weight_units": "m^2 projected image-plane cell area",
+        "atmospheric_path_layer_count": "0",
+        "atmospheric_path_layer_digest": "none",
+        "atmospheric_path_layer_ids": "",
+        "atmospheric_path_operator_id": "none",
+        "direction_count": "2",
+        "flow_geometry_claim": "engineering_approximate",
+        "flow_model_fidelity": "EXPLORATORY_ANALYTICAL",
+        "flow_model_id": "curved-washed-integral",
+        "flow_model_lane": "washed-integral-v1",
+        "flow_model_validation": "UNVERIFIED",
+        "flow_model_version": "1",
+        "integration_operator": "orthographic_projected_area_sum",
+        "optical_profile_digest": "2730ee21a6cd690ff1744e86f3b9ea37344bac4d83b8b4cc09881d4ab2270121",
+        "optical_profile_id": "whitepaper-gray-continuum-v1",
+        "optical_profile_mode": "homogeneous",
+        "optical_profile_section_count": "1",
+        "production_claim_allowed": "false",
+        "ray_count": "578",
+        "ray_grid_policy": "17x17 per observer direction",
+        "ray_request_digest_sha256": "f4bb0e000aad6abe018209680ad3c454f291afd17478cd09278d23cbcdd1793a",
+        "ray_transfer_provider_id": "plume.curved-gray-ray-transfer",
+        "ray_transfer_provider_version": "1.0.0",
+        "signature_adapter_schema": "plume.signature.model-gray-bridge@1",
+        "signature_claim_ceiling": "gray-approximate; no chemistry, atmosphere, detector, or external validation",
+        "signature_time_model": "steady",
+        "source_term": "source_spectral_radiance only; background excluded",
+        "wavelength_grid_digest_sha256": "9edea9f7a75c75d83eef1705672068bf30117c388353130a9377e7fa5d7a509c"
+      },
+      "model_lineage_id": "e4056a40d3bfc0aa998bf24f9e5dc8c7c84f5b6648a26ff86c11fb530dcaad5c",
+      "parent_result_ids": [
+        "e47cba23451b01e512862f59"
+      ],
+      "provider_id": "plume.adapter.far-field-from-rays",
+      "provider_version": "1.0.0"
+    },
+    "request_digest_sha256": "cbeefac9477463b450696e0420237f7d72776b5be87e01fdded71ad1a2a75805",
+    "result_id": "591fbce476e7cff23d23897b",
+    "snapshot": {
+      "ambient_state_digest_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "dynamic_state_digest_sha256": "acef1ba357595671256a8f9e1aca00f44e211d122ec9107d711c8ec2108d02ea",
+      "expires_at_utc": null,
+      "provider_state_digest_sha256": "052e02ac7da687b47a505207d07ddbba6050162902f935e499f5bea61290cf05",
+      "session_id": "4ddbc337b90ef238a6c954f7",
+      "snapshot_id": "897c40ad691466161b400125",
+      "source_pose": {
+        "frame_id": "source-local",
+        "rotation_xyzw": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "translation_m": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "time_s": 0.0
+    },
+    "warnings": [
+      "signature uses an explicit gray optical profile; no chemistry or molecular spectral source was inferred",
+      "flow geometry came from washed-integral-v1 and retains its declared fidelity ceiling",
+      "signature is not a detector, atmospheric-path, or focal-plane-array prediction"
+    ]
+  },
+  "spectral_radiant_intensity": [
+    [
+      109789.38198916543,
+      157941573.1693863,
+      869899339.0169746
+    ],
+    [
+      124895.65981554762,
+      200757835.3697306,
+      1301035117.0546973
+    ]
+  ],
+  "validity_mask": [
+    [
+      true,
+      true,
+      true
+    ],
+    [
+      true,
+      true,
+      true
+    ]
+  ]
+}

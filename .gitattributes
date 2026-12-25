@@ -1,0 +1,3 @@
+# Verification uses the original bytes of supplemental source data.
+docs/validation/supplements/**/*.csv -text whitespace=cr-at-eol
+docs/whitepaper/generated/**/*.csv -text whitespace=cr-at-eol

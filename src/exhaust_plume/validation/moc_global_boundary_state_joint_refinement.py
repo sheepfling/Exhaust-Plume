@@ -204,11 +204,11 @@ class MocReflectedDomainGlobalBoundaryStateJointRefinementMeasurement:
       ('refreshed_dimensioned_channel_maxima', refreshed_channels),
     ):
       if any(
-        len(channel_values) != 3
+        len(channel_values) != 4
         or any(not isfinite(value) or value < 0.0 for value in channel_values)
         for channel_values in values
       ):
-        raise ValueError(f'{name} must contain three finite channels per case')
+        raise ValueError(f'{name} must contain four finite channels per case')
       ####
     ####
     for name in (
@@ -533,8 +533,8 @@ def measure_moc_global_boundary_state_joint_refinement(
   )
   dimensioned_channels_verified = bool(
     all(result.dimensioned_channels_verified for result in results)
-    and all(len(values) == 3 for values in baseline_channels)
-    and all(len(values) == 3 for values in refreshed_channels)
+    and all(len(values) == 4 for values in baseline_channels)
+    and all(len(values) == 4 for values in refreshed_channels)
   )
   dimensioned_channel_descent_verified = bool(
     dimensioned_channels_verified

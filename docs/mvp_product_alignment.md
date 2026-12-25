@@ -38,8 +38,10 @@ The shared lifecycle answers construction, resource ownership, time access, snap
 
 ## Fidelity lanes are separate providers
 
-The fast straight shock-cell model is intentionally frozen as a bounded
-`shock-cell-basic-v1` lane. It supplies visual geometry and explicitly named
+The fast straight shock-cell model is intentionally frozen as a bounded,
+opt-in, exploratory `shock-cell-basic-v1` lane. It is not a mainline model that
+other products depend on, and its visualization bundle explicitly disables
+production claims. It supplies visual geometry and explicitly named
 supporting handoffs; it does not advertise spectral signature, ray transfer, or
 focal-plane capability. The current signature product is an independent
 `signature-table-mvp-v1` lookup lane. Curved/washed flow and optical transfer

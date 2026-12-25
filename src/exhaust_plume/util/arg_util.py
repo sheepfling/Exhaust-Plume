@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# DOCME
+"""Argument-parser types and bounded-value converters for command-line tools."""
 from __future__ import annotations
 
 from argparse import ArgumentParser, ArgumentTypeError, Namespace

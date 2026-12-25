@@ -226,7 +226,11 @@ def test_fan_reflected_interface_reuses_compatibility_grid_and_connects_cells() 
 
   result = validate_fan_reflected_interface(fan, reflected_boundary)
   zone = assemble_reflected_characteristic_zone(fan, reflected_boundary)
-  topology = validate_moc_mesh((*fan.cells, *zone.cells))
+  assert fan.matches_source_ray_geometry()
+  assert len(fan.compatibility_cells) == len(fan.cells)
+  assert fan.compatibility_cells[-1].vertices_xr_m[-1] == fan.centerline_points_m[-1]
+  assert fan.cells[-1].vertices_xr_m[-1] == fan.lip_ray_centerline_points_m[-1]
+  topology = validate_moc_mesh((*fan.compatibility_cells, *zone.cells))
 
   assert result.status is MocInterfaceStatus.ALIGNED
   assert result.aligned

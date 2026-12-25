@@ -1,0 +1,161 @@
+{
+  "metadata": {
+    "capability": {
+      "name": "plume.signature.spectral-radiant-intensity",
+      "major": 1
+    },
+    "result_id": "30a3cf808a0358e2a7c9b3ff",
+    "request_digest_sha256": "10f87690b2097281847ce523f7183533d0577b2e68ecbd9466558e9380df1a5a",
+    "snapshot": {
+      "snapshot_id": "f4ccdb7ae80d4c5df67c9e2e",
+      "session_id": "8ffe314df7dee864780e3483",
+      "time_s": 0.0,
+      "source_pose": {
+        "frame_id": "world",
+        "translation_m": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation_xyzw": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      },
+      "dynamic_state_digest_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "ambient_state_digest_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "provider_state_digest_sha256": "bff5afadb93e06287fd56263191afa3e49efbfd780d3f64da3e4098c605328ad",
+      "expires_at_utc": null
+    },
+    "output_frame_id": "source-local",
+    "claims": {
+      "geometry": "not_applicable",
+      "radiation": "tabulated",
+      "time_model": "steady",
+      "derivation": "tabulated",
+      "consistency": "independent"
+    },
+    "applicability": {
+      "status": "marginal",
+      "reasons": [
+        "one or more directions were outside the lookup domain",
+        "explicit extrapolation was used"
+      ]
+    },
+    "provenance": {
+      "model_lineage_id": "bff5afadb93e06287fd56263191afa3e49efbfd780d3f64da3e4098c605328ad",
+      "provider_id": "signature.table-lookup",
+      "provider_version": "1.1.0",
+      "configuration_digest_sha256": "1addd45edd80fc1028da3ed71eafeb147c065dbaa31c4bbd3e4243c012250334",
+      "asset_digests_sha256": [
+        "0709e6b7294202807962f87eec77e625bb0c3892ea031ee7266af151dd22c165"
+      ],
+      "parent_result_ids": [],
+      "metadata": {
+        "asset_digest_kind": "content_sha256",
+        "asset_id": "mvp-signature-table",
+        "coordinate_convention": "direction cosine = dot(source_to_observer_direction, axis_direction)",
+        "direction_frame_id": "source-local",
+        "direction_cosine_domain": "[-0.5, 0.5]",
+        "extrapolation_policy": "reject",
+        "interpolation_angular": "linear",
+        "interpolation_time": "not_applicable",
+        "interpolation_wavelength": "linear",
+        "operating_point_id": "reference-atmosphere",
+        "time_domain": "static table; snapshot time does not select a table slice",
+        "wavelength_domain_m": "[1e-06, 3e-06]"
+      }
+    },
+    "warnings": []
+  },
+  "spectral_radiant_intensity": [
+    [
+      0.5,
+      1.5,
+      2.5
+    ],
+    [
+      1.0,
+      2.0,
+      3.0
+    ],
+    [
+      1.5,
+      2.5,
+      3.5
+    ],
+    [
+      0.0,
+      0.0,
+      0.0
+    ]
+  ],
+  "validity_mask": [
+    [
+      true,
+      true,
+      true
+    ],
+    [
+      true,
+      true,
+      true
+    ],
+    [
+      true,
+      true,
+      true
+    ],
+    [
+      false,
+      false,
+      false
+    ]
+  ],
+  "direction_status": [
+    {
+      "code": "ok",
+      "message": null,
+      "retryable": false
+    },
+    {
+      "code": "ok",
+      "message": null,
+      "retryable": false
+    },
+    {
+      "code": "ok",
+      "message": null,
+      "retryable": false
+    },
+    {
+      "code": "outside_applicability",
+      "message": "direction cosine is outside the lookup domain",
+      "retryable": false
+    }
+  ],
+  "absolute_standard_uncertainty": [
+    [
+      0.05,
+      0.05,
+      0.05
+    ],
+    [
+      0.1,
+      0.1,
+      0.1
+    ],
+    [
+      0.15,
+      0.15,
+      0.15
+    ],
+    [
+      0.0,
+      0.0,
+      0.0
+    ]
+  ]
+}

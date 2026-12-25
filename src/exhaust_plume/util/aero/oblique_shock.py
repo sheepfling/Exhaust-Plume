@@ -1,5 +1,7 @@
 # -*- coding: utf-8 -*-
 """
+Oblique-shock states, branch-aware angle solutions, and pressure inversion.
+
 @author: nathan.tendick
 
 Equations from Chapter 4: Oblique Shock & Expansion Waves

@@ -1,0 +1,337 @@
+{
+  "case_builder": "tests.src.models.moc.test_reflected_domain._global_physical_closure_for_mixed_regime",
+  "case_id": "test-derived-two-sided-conservative-residual-single-update-v1",
+  "claim_ceiling": "One deterministic test-derived MOC research case with one accepted exact-field re-solve. The signed-residual RMS descends slightly, but the residual solver reaches its iteration limit, the independent audit does not establish local consistency, global physical/shock closure remains false, and promotion/production are blocked. This is solver-path evidence, not a general convergence result or physical validation.",
+  "family_tolerances": {
+    "energy": {
+      "unit": "W m^-2",
+      "value": 0.1
+    },
+    "mass": {
+      "unit": "kg m^-2 s^-1",
+      "value": 0.001
+    },
+    "normal_momentum": {
+      "unit": "Pa",
+      "value": 0.01
+    },
+    "tangential_momentum": {
+      "unit": "Pa",
+      "value": 100.0
+    }
+  },
+  "front_geometry": {
+    "maximum_absolute_normal_displacement_m": 3.352457817507379e-08,
+    "next_shock_points_m": [
+      [
+        4.641224511255349,
+        0.4980117767687421
+      ],
+      [
+        4.717172237412645,
+        0.4357603046726493
+      ],
+      [
+        4.792940423692572,
+        0.3735088066854418
+      ],
+      [
+        4.868534962718254,
+        0.3112573436038448
+      ],
+      [
+        4.943927060252579,
+        0.24900587530059953
+      ],
+      [
+        5.01919773795115,
+        0.18675440429717655
+      ],
+      [
+        5.09450610936991,
+        0.12450293287964273
+      ],
+      [
+        5.169709623341955,
+        0.062251472096092775
+      ],
+      [
+        5.24625061716801,
+        0.0
+      ]
+    ],
+    "normal_convention": "(-t_y, t_x) for the downstream-ordered prior shock tangent",
+    "prior_shock_points_m": [
+      [
+        4.641224511255349,
+        0.4980117767687421
+      ],
+      [
+        4.717172237412645,
+        0.4357603046726493
+      ],
+      [
+        4.7929404449892274,
+        0.37350883257655654
+      ],
+      [
+        4.868534976634644,
+        0.3112573604804638
+      ],
+      [
+        4.943927071064594,
+        0.24900588838437104
+      ],
+      [
+        5.019197747865727,
+        0.18675441628827827
+      ],
+      [
+        5.09450611872761,
+        0.12450294419218555
+      ],
+      [
+        5.169709623341955,
+        0.062251472096092775
+      ],
+      [
+        5.24625061716801,
+        0.0
+      ]
+    ],
+    "signed_normal_displacements_m": [
+      0.0,
+      0.0,
+      -3.352457817507379e-08,
+      -2.1874326827321176e-08,
+      -1.697305901181779e-08,
+      -1.555909226030338e-08,
+      -1.4681286219049721e-08,
+      0.0,
+      0.0
+    ]
+  },
+  "global_solver": {
+    "chain_promotion_blocked": true,
+    "message": "global two-sided conservative residual line-search retained a typed non-converged result: conservative residual line-search iteration limit reached before the declared mass, normal/tangential-momentum, and energy tolerances closed",
+    "operator_id": "op.moc.global-two-sided-moving-interface-adapter-v1",
+    "physical_closure_verified": false,
+    "production_claim_allowed": false,
+    "shock_boundary_status": "converged_local_euler_shock",
+    "shock_closure_verified": false,
+    "status": "global-two-sided-moving-interface-failure"
+  },
+  "independent_audit": {
+    "chain_promotion_blocked": true,
+    "claim_status": "research-only independent signed-residual audit; canonical free-boundary, physical shock-cell, external-validation, and production claims remain blocked",
+    "converged": false,
+    "descent_verified": true,
+    "directional_correction_verified": true,
+    "field_re_solve_verified": true,
+    "final_field_verified": true,
+    "final_residual_norm": 1885.4370576269469,
+    "initial_field_verified": true,
+    "initial_residual_norm": 1885.4392483721638,
+    "local_consistency_verified": false,
+    "maximum_residual_norm_mismatch": 0.0,
+    "message": "independent residual evidence is consistent but the solver result did not reach its declared residual tolerances",
+    "operator_id": "op.moc.euler-two-sided-conservative-residual-audit-v1",
+    "production_claim_allowed": false,
+    "record_count": 1,
+    "record_lineage_verified": true,
+    "request_verified": true,
+    "residual_vector_verified": true,
+    "response_lineage_verified": true,
+    "result_status": "two-sided-conservative-iteration-limit",
+    "status": "two-sided-conservative-residual-audit-iteration-limit"
+  },
+  "request": {
+    "allow_stationary_equilibrium": false,
+    "anchor_endpoint_samples": 2,
+    "branch": "weak",
+    "chain_promotion_blocked": true,
+    "closure_fingerprint": "4a217fb41a4d389a091ad7a788e0b4afa5fb36f5226514917ac59bce44aafcf6",
+    "companion_seed_flow_angle_rad": 0.0,
+    "companion_separation_m": 0.5,
+    "consume_global_physical_field_for_downstream_probes": false,
+    "downstream_probe_fraction": 0.01,
+    "energy_flux_tolerance_W_m2": 0.1,
+    "entropy_transition_tolerance": 1e-08,
+    "gas_constant_J_kgK": 287.05,
+    "handoff_position_tolerance_m": 1e-08,
+    "handoff_pressure_tolerance_Pa": 1e-08,
+    "handoff_state_tolerance": 1e-08,
+    "invariant_tolerance": 1e-10,
+    "mass_flux_tolerance_kg_m2_s": 0.001,
+    "maximum_boundary_iterations": 16,
+    "maximum_field_iterations": 3,
+    "maximum_interface_iterations": 1,
+    "maximum_normal_displacement_m": 0.001,
+    "maximum_residual_backtracks": 2,
+    "maximum_residual_directional_step_fraction": 1.0,
+    "maximum_shape_controls": 8,
+    "maximum_shape_step_fraction": 1.0,
+    "minimum_residual_descent_fraction": 1e-06,
+    "minimum_residual_step_fraction": 0.01,
+    "normal_momentum_tolerance_Pa": 0.01,
+    "operator_id": "op.moc.global-two-sided-moving-interface-adapter-v1",
+    "position_tolerance_m": 1e-08,
+    "pressure_tolerance": 1e-08,
+    "production_claim_allowed": false,
+    "pseudo_time_step_s": 1e-08,
+    "reference_total_temperature_K": 1500.0,
+    "relaxation": 0.5,
+    "require_conservative_flux_closure": false,
+    "require_dimensioned_conservative_channel_descent": false,
+    "require_entropy_transition": false,
+    "require_interface_motion": true,
+    "require_strict_residual_descent": true,
+    "require_terminal_fixed_point": false,
+    "residual_backtrack_factor": 0.5,
+    "residual_jacobian_probe_fraction": 0.5,
+    "shape_control_family": "pointwise-normal-v1",
+    "shape_jacobian_probe_fraction": 0.25,
+    "source": "solver-owned-global-two-sided-moving-interface-request-v1",
+    "source_trace_forward_tolerance_m": 0.001,
+    "source_trace_position_tolerance_m": 0.001,
+    "tangent_tolerance": 1e-08,
+    "tangential_momentum_tolerance_Pa": 100.0,
+    "target_centerline_y_m": null,
+    "use_conservative_residual_directional_correction": true,
+    "use_conservative_residual_line_search": true,
+    "use_conservative_residual_shape_jacobian_correction": false
+  },
+  "residual_solver": {
+    "accepted_exact_field_resolve": true,
+    "accepted_update_count": 1,
+    "backtrack_count_1": 0,
+    "final_rms_1": 1885.4370576269469,
+    "initial_rms_1": 1885.4392483721638,
+    "production_claim_allowed": false,
+    "record_count": 1,
+    "rms_reduction_fraction_1": 1.1619282980414618e-06,
+    "solver_id": "op.moc.euler-two-sided-conservative-residual-line-search-v1",
+    "status": "two-sided-conservative-iteration-limit",
+    "step_fraction_1": 1.0,
+    "step_source": "directional-least-squares-correction"
+  },
+  "residuals": {
+    "after": {
+      "energy": {
+        "maximum_absolute_over_tolerance_1": 1.1920928955078125e-06,
+        "signed": [
+          -5.960464477539063e-08,
+          1.1920928955078125e-07,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          1.1920928955078125e-07,
+          0.0,
+          -8.940696716308594e-08
+        ]
+      },
+      "mass": {
+        "maximum_absolute_over_tolerance_1": 5.6843418860808015e-11,
+        "signed": [
+          -1.4210854715202004e-14,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          -5.684341886080802e-14,
+          -5.684341886080802e-14,
+          0.0,
+          -2.842170943040401e-14
+        ]
+      },
+      "normal_momentum": {
+        "maximum_absolute_over_tolerance_1": 4168.498278863262,
+        "signed": [
+          -20.723635664675385,
+          -41.684982788632624,
+          -41.25377447291976,
+          -40.99725970614236,
+          -40.79569419863401,
+          -40.64262888170197,
+          -40.438779569318285,
+          -40.67840669155703,
+          25.33074658224359
+        ]
+      },
+      "tangential_momentum": {
+        "maximum_absolute_over_tolerance_1": 0.18900717207987328,
+        "signed": [
+          -6.220538542795111,
+          18.900717207987327,
+          18.380628758342937,
+          18.05484842217993,
+          17.788070107228123,
+          17.52001084992662,
+          17.23738543689251,
+          16.96079125162214,
+          -4.23741212375171
+        ]
+      }
+    },
+    "before": {
+      "energy": {
+        "maximum_absolute_over_tolerance_1": 1.1920928955078125e-06,
+        "signed": [
+          0.0,
+          0.0,
+          -1.1920928955078125e-07,
+          0.0,
+          0.0,
+          1.1920928955078125e-07,
+          0.0,
+          1.1920928955078125e-07,
+          0.0
+        ]
+      },
+      "mass": {
+        "maximum_absolute_over_tolerance_1": 5.6843418860808015e-11,
+        "signed": [
+          1.4210854715202004e-14,
+          5.684341886080802e-14,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          -5.684341886080802e-14,
+          5.684341886080802e-14,
+          1.4210854715202004e-14
+        ]
+      },
+      "normal_momentum": {
+        "maximum_absolute_over_tolerance_1": 4168.503123370465,
+        "signed": [
+          -20.724123703024816,
+          -41.68503123370465,
+          -41.25377868133364,
+          -40.997258629620774,
+          -40.795693723863224,
+          -40.64262939096079,
+          -40.438779858959606,
+          -40.67840416901163,
+          25.33085303226835
+        ]
+      },
+      "tangential_momentum": {
+        "maximum_absolute_over_tolerance_1": 0.18900757433031687,
+        "signed": [
+          -6.220095149663393,
+          18.900757433031686,
+          18.3806281684665,
+          18.054850333952345,
+          17.78807120397687,
+          17.520011391490698,
+          17.237389705667738,
+          16.96079194813501,
+          -4.237498681541183
+        ]
+      }
+    }
+  },
+  "schema": "exhaust-plume.whitepaper.moc-conservative-residual-history@1"
+}

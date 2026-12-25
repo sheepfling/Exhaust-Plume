@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+"""Command-line runner for legacy zone-based plume studies and plots."""
 from __future__ import annotations
 
 import sys

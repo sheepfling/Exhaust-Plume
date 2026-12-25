@@ -112,6 +112,7 @@
     {
       "lane_id": "planar-moc-gray-transfer-v1",
       "status": "experimental",
+      "external_validation_status": "pending",
       "provider_ids": [
         "plume.planar-moc-gray-ray-transfer"
       ],
@@ -139,7 +140,7 @@
     },
     {
       "lane_id": "shock-cell-basic-v1",
-      "status": "active",
+      "status": "experimental",
       "provider_ids": [
         "plume.straight-analytical",
         "plume.shock-cell-analytical"
@@ -165,7 +166,7 @@
         "validation": "regression-and-declared-study-envelope"
       },
       "claim_ceiling": "Quick-look only: unverified engineering-approximate provider geometry; not a mainline or production decision source. A separate explicit-profile Signature adapter may produce non-production engineering studies, but the provider supplies no radiation or resolved rays and the lane is not FPA-eligible",
-      "complexity_policy": "frozen-ceiling; higher fidelity requires a new lane"
+      "complexity_policy": "frozen-ceiling; opt-in exploratory non-mainline lane; production claims blocked; higher fidelity requires a new lane"
     },
     {
       "lane_id": "signature-table-mvp-v1",

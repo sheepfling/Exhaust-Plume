@@ -204,9 +204,14 @@ profile for its declared condition.
 `MissionTimeline` provides the shared composition seam. The timeline is a
 bounded, prescribed schedule of `MissionState` nodes. It linearly interpolates
 position, attitude, geopotential altitude, throttle, and remaining propellant
-mass; discrete operating-point IDs and arbitrary context mappings are held
-from the lower node. A `MissionCursor` has `advance_by` and `advance_to`, but
-each returns a new cursor, so old snapshots remain reproducible.
+mass, and every named numeric value in `continuous_state`. Continuous-state
+keys must match across all schedule nodes; sampled values are included in the
+dynamic-state fingerprint. Discrete operating-point IDs plus the
+`dynamic_state` and `ambient_state` context mappings are held from the lower
+node. Resolver callbacks use the sampled controls to construct the applicable
+flow, chemistry, optics, and atmosphere state; the timeline does not infer
+those physics. A `MissionCursor` has `advance_by` and `advance_to`, but each
+returns a new cursor, so old snapshots remain reproducible.
 
 `MissionVisualizationEvaluator` emits the canonical visual product for all
 five lanes. `MissionProductEvaluator` builds on it and returns that visual
@@ -243,6 +248,10 @@ timeline = MissionTimeline((
     geopotential_altitude_m=0.0,
     throttle_fraction=1.0,
     remaining_propellant_mass_kg=8_000.0,
+    continuous_state={
+      'chamber_pressure_Pa': 3.0e6,
+      'oxidizer_mass_fraction': 0.72,
+    },
   ),
   MissionState(
     time_s=1.0,
@@ -253,6 +262,10 @@ timeline = MissionTimeline((
     geopotential_altitude_m=100.0,
     throttle_fraction=0.95,
     remaining_propellant_mass_kg=7_990.0,
+    continuous_state={
+      'chamber_pressure_Pa': 1.5e6,
+      'oxidizer_mass_fraction': 0.65,
+    },
   ),
 ))
 

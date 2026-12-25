@@ -42,6 +42,7 @@ from exhaust_plume.validation.moc_global_frontier_target_pressure_reconciliation
 
 __all__ = (
   'MOC_REFLECTED_DOMAIN_GLOBAL_FRONTIER_TARGET_RESOLVE_OPERATOR_ID',
+  'MOC_REFLECTED_DOMAIN_GLOBAL_FRONTIER_EXACT_AMBIENT_FRAME_TARGET_MODEL',
   'MocReflectedDomainGlobalFrontierTargetResolveStatus',
   'MocReflectedDomainGlobalFrontierTargetResolveCandidate',
   'MocReflectedDomainGlobalFrontierTargetResolveResult',
@@ -51,6 +52,9 @@ __all__ = (
 
 MOC_REFLECTED_DOMAIN_GLOBAL_FRONTIER_TARGET_RESOLVE_OPERATOR_ID = (
   'op.moc.reflected-domain.global-frontier-target-guided-resolve'
+)
+MOC_REFLECTED_DOMAIN_GLOBAL_FRONTIER_EXACT_AMBIENT_FRAME_TARGET_MODEL = (
+  'research-global-frontier-exact-ambient-frame-target-v1'
 )
 
 
@@ -340,6 +344,7 @@ class MocReflectedDomainGlobalFrontierTargetResolveResult:
   global_target_consumption_requested: bool = False
   global_target_consumption_verified: bool = False
   global_target_geometry_consumption_requested: bool = False
+  global_target_geometry_frame_mapping_requested: bool = False
   global_target_geometry_consumed: bool = False
   global_coupling_verified: bool = False
   downstream_boundary_closure_verified: bool = False
@@ -405,6 +410,7 @@ class MocReflectedDomainGlobalFrontierTargetResolveResult:
       'global_target_consumption_requested',
       'global_target_consumption_verified',
       'global_target_geometry_consumption_requested',
+      'global_target_geometry_frame_mapping_requested',
       'global_target_geometry_consumed',
       'global_coupling_verified',
       'downstream_boundary_closure_verified',
@@ -445,6 +451,15 @@ class MocReflectedDomainGlobalFrontierTargetResolveResult:
       raise ValueError(
         'global target geometry consumption requires an explicit global '
         'target consumption request'
+      )
+    ####
+    if (
+      self.global_target_geometry_frame_mapping_requested
+      and not self.global_target_geometry_consumption_requested
+    ):
+      raise ValueError(
+        'global target geometry frame mapping requires an explicit geometry '
+        'consumption request'
       )
     ####
     if self.global_target_geometry_consumed and not (
@@ -524,6 +539,9 @@ class MocReflectedDomainGlobalFrontierTargetResolveResult:
       ),
       'global_target_geometry_consumption_requested': (
         self.global_target_geometry_consumption_requested
+      ),
+      'global_target_geometry_frame_mapping_requested': (
+        self.global_target_geometry_frame_mapping_requested
       ),
       'global_target_geometry_consumed': self.global_target_geometry_consumed,
       'selected_candidate_index': self.selected_candidate_index,
@@ -679,6 +697,305 @@ def _build_global_frontier_target(
 ####
 
 
+def _interpolate_frame_value(
+  stations: tuple[float, ...],
+  values: tuple[float, ...],
+  x_m: float,
+  *,
+  position_tolerance_m: float,
+) -> float | None:
+  """Interpolate one value in a declared station frame without extrapolation."""
+
+  if len(stations) != len(values) or len(stations) < 2:
+    return None
+  ####
+  x_value = float(x_m)
+  tolerance = float(position_tolerance_m)
+  if not isfinite(x_value) or not isfinite(tolerance) or tolerance <= 0.0:
+    return None
+  ####
+  if (
+    x_value < stations[0] - tolerance
+    or x_value > stations[-1] + tolerance
+  ):
+    return None
+  ####
+  for index, (first, second) in enumerate(zip(stations, stations[1:])):
+    if abs(x_value - first) <= tolerance:
+      return values[index]
+    ####
+    if x_value <= second + tolerance:
+      span = second - first
+      if span <= 0.0:
+        return None
+      ####
+      fraction = min(max((x_value - first) / span, 0.0), 1.0)
+      return values[index] + fraction * (values[index + 1] - values[index])
+    ####
+  ####
+  return values[-1]
+####
+
+
+def _build_global_frontier_exact_ambient_frame_target(
+  closure: MocReflectedDomainGlobalPhysicalClosureResult,
+  request: MocReflectedDomainGlobalFrontierReconciliationRequest,
+  *,
+  position_tolerance_m: float,
+  tangent_tolerance_rad: float,
+  pressure_tolerance_fraction: float,
+) -> MocPhysicalFieldEulerBoundaryPressureTarget:
+  """Map a partial frontier correction onto the exact ambient station frame.
+
+  The downstream response is measured on a smaller, often different station
+  grid than the retained Euler ambient boundary.  Passing that sparse grid as
+  geometry makes the boundary target a chordal approximation and can destroy
+  the solver-owned characteristic/tangent seam even when the correction is
+  zero.  This explicit research mapping preserves the exact source ambient
+  samples and interpolates only the declared correction channels inside the
+  response interval.  It never extrapolates outside either frame.
+  """
+
+  if not isinstance(
+    closure,
+    MocReflectedDomainGlobalPhysicalClosureResult,
+  ):
+    raise TypeError(
+      'closure must be a MocReflectedDomainGlobalPhysicalClosureResult'
+    )
+  ####
+  if not isinstance(
+    request,
+    MocReflectedDomainGlobalFrontierReconciliationRequest,
+  ):
+    raise TypeError(
+      'request must be a MocReflectedDomainGlobalFrontierReconciliationRequest'
+    )
+  ####
+  if closure.global_euler is None or closure.global_euler.physical_field is None:
+    raise ValueError(
+      'exact ambient-frame mapping requires the retained global Euler field'
+    )
+  ####
+  field = closure.global_euler.physical_field.field
+  if field is None or not field.physical_closure_verified:
+    raise ValueError(
+      'exact ambient-frame mapping requires a verified physical field'
+    )
+  ####
+  boundary = field.ambient_boundary
+  base_points = tuple(boundary.points_m)
+  base_states = tuple(boundary.states)
+  base_pressures = tuple(float(value) for value in boundary.static_pressure_Pa)
+  base_stations = tuple(float(point[0]) for point in base_points)
+  base_ordinates = tuple(float(point[1]) for point in base_points)
+  base_tangents = tuple(float(state.theta_rad) for state in base_states)
+  if not (
+    len(base_stations) == len(base_ordinates) == len(base_tangents)
+    == len(base_pressures)
+    and len(base_stations) >= 2
+  ):
+    raise ValueError(
+      'exact ambient boundary does not retain aligned station, geometry, '
+      'tangent, and pressure channels'
+    )
+  ####
+  if any(
+    second <= first + position_tolerance_m
+    for first, second in zip(base_stations, base_stations[1:])
+  ):
+    raise ValueError(
+      'exact ambient boundary station frame is not strictly increasing'
+    )
+  ####
+  target_stations = tuple(request.target_x_stations_m)
+  target_points = tuple(request.target_boundary_points_m)
+  target_tangents = tuple(request.target_tangent_rad)
+  target_pressures = tuple(request.target_static_pressure_Pa)
+  reference_points = tuple(request.proposal.reference_boundary_points_m)
+  reference_tangents = tuple(request.proposal.reference_tangent_rad)
+  reference_pressures = tuple(request.proposal.reference_static_pressure_Pa)
+  expected_count = len(target_stations)
+  if expected_count < 2 or any(
+    len(values) != expected_count
+    for values in (
+      target_points,
+      target_tangents,
+      target_pressures,
+      reference_points,
+      reference_tangents,
+      reference_pressures,
+    )
+  ):
+    raise ValueError(
+      'frontier target and reference channels must be aligned for exact '
+      'ambient-frame mapping'
+    )
+  ####
+  if any(
+    second <= first
+    for first, second in zip(target_stations, target_stations[1:])
+  ):
+    raise ValueError('frontier target stations must be strictly increasing')
+  ####
+  target_min = target_stations[0]
+  target_max = target_stations[-1]
+  if (
+    target_min < base_stations[0] - position_tolerance_m
+    or target_max > base_stations[-1] + position_tolerance_m
+  ):
+    raise ValueError(
+      'frontier target interval lies outside the exact ambient station frame; '
+      'no extrapolation was attempted'
+    )
+  ####
+  correction_ordinates: list[float] = []
+  correction_tangents: list[float] = []
+  correction_pressures: list[float] = []
+  for (
+    x_value,
+    proposed_point,
+    proposed_tangent,
+    proposed_pressure,
+    reference_point,
+    reference_tangent,
+    reference_pressure,
+  ) in zip(
+    target_stations,
+    target_points,
+    target_tangents,
+    target_pressures,
+    reference_points,
+    reference_tangents,
+    reference_pressures,
+    strict=True,
+  ):
+    if abs(proposed_point[0] - x_value) > position_tolerance_m or abs(
+      reference_point[0] - x_value
+    ) > position_tolerance_m:
+      raise ValueError(
+        'frontier target/reference points do not retain their declared '
+        'station frame'
+      )
+    ####
+    base_ordinate = _interpolate_frame_value(
+      base_stations,
+      base_ordinates,
+      x_value,
+      position_tolerance_m=position_tolerance_m,
+    )
+    base_tangent = _interpolate_frame_value(
+      base_stations,
+      base_tangents,
+      x_value,
+      position_tolerance_m=position_tolerance_m,
+    )
+    base_pressure = _interpolate_frame_value(
+      base_stations,
+      base_pressures,
+      x_value,
+      position_tolerance_m=position_tolerance_m,
+    )
+    if base_ordinate is None or base_tangent is None or base_pressure is None:
+      raise ValueError(
+        'frontier target station is not covered by the exact ambient frame'
+      )
+    ####
+    if (
+      abs(reference_point[1] - base_ordinate) > position_tolerance_m
+      or abs(reference_tangent - base_tangent) > tangent_tolerance_rad
+      or abs(reference_pressure - base_pressure)
+      / max(abs(base_pressure), 1.0)
+      > pressure_tolerance_fraction
+    ):
+      raise ValueError(
+        'frontier reference channels do not match the exact ambient frame; '
+        'no translation or regridding was attempted'
+      )
+    ####
+    if not isfinite(proposed_pressure) or proposed_pressure <= 0.0:
+      raise ValueError('frontier target pressure must be finite and positive')
+    ####
+    correction_ordinates.append(proposed_point[1] - reference_point[1])
+    correction_tangents.append(proposed_tangent - reference_tangent)
+    correction_pressures.append(proposed_pressure - reference_pressure)
+  ####
+  mapped_points: list[tuple[float, float]] = []
+  mapped_tangents: list[float] = []
+  mapped_pressures: list[float] = []
+  for x_value, base_ordinate, base_tangent, base_pressure in zip(
+    base_stations,
+    base_ordinates,
+    base_tangents,
+    base_pressures,
+    strict=True,
+  ):
+    inside_interval = bool(
+      target_min - position_tolerance_m <= x_value <= target_max + position_tolerance_m
+    )
+    if inside_interval:
+      ordinate_correction = _interpolate_frame_value(
+        target_stations,
+        tuple(correction_ordinates),
+        x_value,
+        position_tolerance_m=position_tolerance_m,
+      )
+      tangent_correction = _interpolate_frame_value(
+        target_stations,
+        tuple(correction_tangents),
+        x_value,
+        position_tolerance_m=position_tolerance_m,
+      )
+      pressure_correction = _interpolate_frame_value(
+        target_stations,
+        tuple(correction_pressures),
+        x_value,
+        position_tolerance_m=position_tolerance_m,
+      )
+      if (
+        ordinate_correction is None
+        or tangent_correction is None
+        or pressure_correction is None
+      ):
+        raise ValueError(
+          'exact ambient-frame mapping could not interpolate an in-range '
+          'frontier correction'
+        )
+      ####
+    else:
+      ordinate_correction = 0.0
+      tangent_correction = 0.0
+      pressure_correction = 0.0
+    ####
+    mapped_pressure = base_pressure + pressure_correction
+    if not isfinite(mapped_pressure) or mapped_pressure <= 0.0:
+      raise ValueError(
+        'exact ambient-frame mapping produced a non-positive pressure target'
+      )
+    ####
+    mapped_points.append((x_value, base_ordinate + ordinate_correction))
+    mapped_tangents.append(base_tangent + tangent_correction)
+    mapped_pressures.append(mapped_pressure)
+  ####
+  proposal_fingerprint = moc_reflected_domain_global_frontier_proposal_fingerprint(
+    request.proposal
+  )
+  return MocPhysicalFieldEulerBoundaryPressureTarget(
+    x_stations_m=base_stations,
+    static_pressure_Pa=tuple(mapped_pressures),
+    boundary_points_m=tuple(mapped_points),
+    tangent_rad=tuple(mapped_tangents),
+    source_id=(
+      'global-frontier-exact-ambient-frame:'
+      f'{proposal_fingerprint}'
+    ),
+    model=MOC_REFLECTED_DOMAIN_GLOBAL_FRONTIER_EXACT_AMBIENT_FRAME_TARGET_MODEL,
+    source_closure_fingerprint=request.source_closure_fingerprint,
+    source_proposal_fingerprint=request.source_proposal_fingerprint,
+  )
+####
+
+
 def _global_frontier_target_consumption(
   closure: MocReflectedDomainGlobalPhysicalClosureResult,
   target: MocPhysicalFieldEulerBoundaryPressureTarget,
@@ -698,11 +1015,18 @@ def _global_frontier_target_consumption(
     == target.source_proposal_fingerprint
     and consumed_target.composition_overlay_source_id == target.source_id
   )
+  ambient_march = (
+    None
+    if closure.global_euler is None
+    or closure.global_euler.physical_field is None
+    else closure.global_euler.physical_field.ambient_march
+  )
   geometry_consumed = bool(
     consumed
-    and closure.source_pressure_target_geometry_consumed
-    and source_band is not None
-    and source_band.ambient_pressure_target_geometry_consumed
+    and ambient_march is not None
+    and ambient_march.ambient_pressure_target_consumed
+    and ambient_march.ambient_pressure_target_source == consumed_target.source_id
+    and ambient_march.ambient_pressure_target_geometry_consumed
   )
   return consumed, geometry_consumed
 ####
@@ -784,6 +1108,7 @@ def run_reflected_domain_global_frontier_target_guided_resolve(
   target_pressure_composition_seam_tolerance_fraction: float = 0.25,
   consume_target_in_global_closure: bool = False,
   consume_target_geometry_in_global_closure: bool = False,
+  reframe_target_geometry_to_source_ambient_boundary: bool = False,
 ) -> MocReflectedDomainGlobalFrontierTargetResolveResult:
   """Fresh-solve bounded global candidates against one exact target packet.
 
@@ -804,11 +1129,19 @@ def run_reflected_domain_global_frontier_target_guided_resolve(
   solver-owned ambient pressure target path before the global remesh and
   Euler solve.  When
   ``consume_target_geometry_in_global_closure`` is also enabled, the stricter
-  target coordinates and tangents are consumed by the source-band seam too;
-  an unreachable geometry target remains a typed failure and never falls
-  back to pressure-only consumption.  These are real target-consumption
-  re-solves, but they remain research evidence until the downstream
-  mixed-regime field is iterated to a verified global fixed point.
+  target coordinates and tangents are consumed by the solver-owned global
+  Euler ambient-boundary seam.  The alternating source-band geometry remains
+  solver-owned; an unreachable geometry target remains a typed failure and
+  never falls back to pressure-only consumption.  These are real
+  target-consumption re-solves, but they remain research evidence until the
+  downstream mixed-regime field is iterated to a verified global fixed point.
+  ``reframe_target_geometry_to_source_ambient_boundary`` is an explicit
+  research mapping for downstream proposals whose station grid is coarser or
+  different from the retained exact-Euler ambient boundary.  It preserves the
+  source boundary's exact stations and applies only the proposal's declared
+  in-range correction channels.  It requires target-geometry consumption and
+  rejects a reference frame that does not match the source boundary; it never
+  silently treats a sparse chordal target as solver-owned geometry.
   """
 
   if not isinstance(
@@ -983,6 +1316,14 @@ def run_reflected_domain_global_frontier_target_guided_resolve(
       'consume_target_geometry_in_global_closure must be a bool',
     )
   ####
+  if not isinstance(reframe_target_geometry_to_source_ambient_boundary, bool):
+    return _invalid_result(
+      MocReflectedDomainGlobalFrontierTargetResolveStatus.INVALID_INPUT,
+      request,
+      source_closure,
+      'reframe_target_geometry_to_source_ambient_boundary must be a bool',
+    )
+  ####
   if (
     consume_target_geometry_in_global_closure
     and not consume_target_in_global_closure
@@ -992,6 +1333,17 @@ def run_reflected_domain_global_frontier_target_guided_resolve(
       request,
       source_closure,
       'target-geometry consumption requires consume_target_in_global_closure',
+    )
+  ####
+  if (
+    reframe_target_geometry_to_source_ambient_boundary
+    and not consume_target_geometry_in_global_closure
+  ):
+    return _invalid_result(
+      MocReflectedDomainGlobalFrontierTargetResolveStatus.INVALID_INPUT,
+      request,
+      source_closure,
+      'exact ambient-frame target mapping requires global target consumption',
     )
   ####
   if not isinstance(compose_target_pressure_with_candidate_boundary, bool):
@@ -1027,7 +1379,17 @@ def run_reflected_domain_global_frontier_target_guided_resolve(
   global_target: MocPhysicalFieldEulerBoundaryPressureTarget | None = None
   if consume_target_in_global_closure:
     try:
-      global_target = _build_global_frontier_target(request)
+      global_target = (
+        _build_global_frontier_exact_ambient_frame_target(
+          source_closure,
+          request,
+          position_tolerance_m=resolved_position_tolerance,
+          tangent_tolerance_rad=resolved_tangent_tolerance,
+          pressure_tolerance_fraction=resolved_pressure_tolerance,
+        )
+        if reframe_target_geometry_to_source_ambient_boundary
+        else _build_global_frontier_target(request)
+      )
     except (ArithmeticError, FloatingPointError, TypeError, ValueError) as error:
       return _invalid_result(
         MocReflectedDomainGlobalFrontierTargetResolveStatus.INVALID_INPUT,
@@ -1052,14 +1414,21 @@ def run_reflected_domain_global_frontier_target_guided_resolve(
         branch=ShockBranch.WEAK,
         shock_angle_tolerance_rad=resolved_shock_angle_tolerance,
         ambient_pressure_target=global_target,
-        consume_ambient_pressure_target_geometry=(
-          consume_target_geometry_in_global_closure
-        ),
+        # A downstream frontier target describes the global ambient boundary;
+        # the alternating source-band geometry remains solver-owned.  Route
+        # the stricter geometry contract to the exact Euler ambient seam.
+        consume_ambient_pressure_target_geometry=False,
         ambient_pressure_target_geometry_tolerance_rad=(
           resolved_tangent_tolerance
         ),
+        ambient_pressure_target_geometry_position_tolerance_m=(
+          resolved_position_tolerance
+        ),
         use_composed_source_pressure_target_for_global_euler=(
           consume_target_in_global_closure
+        ),
+        consume_ambient_pressure_target_geometry_at_global_boundary=(
+          consume_target_geometry_in_global_closure
         ),
       )
     except (ArithmeticError, FloatingPointError, TypeError, ValueError) as error:
@@ -1320,6 +1689,9 @@ def run_reflected_domain_global_frontier_target_guided_resolve(
     global_target_consumption_verified=global_target_consumption_verified,
     global_target_geometry_consumption_requested=(
       consume_target_geometry_in_global_closure
+    ),
+    global_target_geometry_frame_mapping_requested=(
+      reframe_target_geometry_to_source_ambient_boundary
     ),
     global_target_geometry_consumed=global_target_geometry_consumed,
     message=message,

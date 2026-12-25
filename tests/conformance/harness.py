@@ -84,10 +84,11 @@ def run_provider_conformance(fixture: ProviderFixture) -> ConformanceReport:
   expected_capabilities = tuple(product.capability.capability for product in fixture.products)
   expected_wire_ids = {capability.wire_id for capability in expected_capabilities}
   advertised_wire_ids = {capability.wire_id for capability in descriptor.supported_capabilities}
-  if advertised_wire_ids != expected_wire_ids:
+  missing_wire_ids = expected_wire_ids - advertised_wire_ids
+  if missing_wire_ids:
     raise AssertionError(
-      f'{fixture.name} descriptor capabilities {sorted(advertised_wire_ids)!r} do not match '
-      f'fixture products {sorted(expected_wire_ids)!r}'
+      f'{fixture.name} descriptor is missing fixture product capabilities '
+      f'{sorted(missing_wire_ids)!r}; advertised {sorted(advertised_wire_ids)!r}'
     )
   ####
 

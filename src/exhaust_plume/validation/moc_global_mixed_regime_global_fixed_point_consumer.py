@@ -28,6 +28,13 @@ from exhaust_plume.validation.moc_global_mixed_regime_canonical_consumer import 
   audit_reflected_domain_global_mixed_regime_canonical_source,
   consume_reflected_domain_global_mixed_regime_canonical_source,
 )
+from exhaust_plume.validation.moc_global_mixed_regime_upstream_state_equation_global_characteristic_consumer import (
+  MocReflectedDomainGlobalMixedRegimeUpstreamStateEquationGlobalCharacteristicConsumerAudit,
+  MocReflectedDomainGlobalMixedRegimeUpstreamStateEquationGlobalCharacteristicConsumerResult,
+  audit_reflected_domain_global_mixed_regime_upstream_state_equation_global_characteristic_path,
+  build_reflected_domain_global_mixed_regime_upstream_state_equation_global_characteristic_consumer_request_from_frontier_step,
+  consume_reflected_domain_global_mixed_regime_upstream_state_equation_global_characteristic_path,
+)
 from exhaust_plume.validation.moc_global_mixed_regime_shock_frontier_refinement import (
   MocReflectedDomainGlobalMixedRegimeShockFrontierRefinementStep,
 )
@@ -70,6 +77,9 @@ class MocReflectedDomainGlobalMixedRegimeGlobalFixedPointConsumerStatus(
   SOURCE_LINEAGE_FAILURE = 'global-fixed-point-consumer-source-lineage-failure'
   CANONICAL_CONSUMER_FAILURE = (
     'global-fixed-point-consumer-canonical-consumer-failure'
+  )
+  GLOBAL_CHARACTERISTIC_CONSUMER_FAILURE = (
+    'global-fixed-point-consumer-global-characteristic-consumer-failure'
   )
   AUDIT_REQUIRED = 'global-fixed-point-consumer-audit-required'
   FIDELITY_FAILURE = 'global-fixed-point-consumer-fidelity-failure'
@@ -168,6 +178,17 @@ class MocReflectedDomainGlobalMixedRegimeGlobalFixedPointConsumerResult:
   canonical_consumer: MocReflectedDomainGlobalMixedRegimeCanonicalConsumerResult | None = None
   canonical_consumer_audit: MocReflectedDomainGlobalMixedRegimeCanonicalConsumerAudit | None = None
   canonical_research_consumption_verified: bool = False
+  global_characteristic_consumer: (
+    MocReflectedDomainGlobalMixedRegimeUpstreamStateEquationGlobalCharacteristicConsumerResult
+    | None
+  ) = None
+  global_characteristic_consumer_audit: (
+    MocReflectedDomainGlobalMixedRegimeUpstreamStateEquationGlobalCharacteristicConsumerAudit
+    | None
+  ) = None
+  global_characteristic_consumer_consumed: bool = False
+  global_characteristic_consumer_lineage_verified: bool = False
+  global_characteristic_consumer_audit_verified: bool = False
   global_coupling_verified: bool = False
   canonical_free_boundary_verified: bool = False
   chain_promotion_blocked: bool = True
@@ -205,6 +226,22 @@ class MocReflectedDomainGlobalMixedRegimeGlobalFixedPointConsumerResult:
     ):
       raise TypeError('canonical_consumer_audit must be a typed audit or None')
     ####
+    if self.global_characteristic_consumer is not None and not isinstance(
+      self.global_characteristic_consumer,
+      MocReflectedDomainGlobalMixedRegimeUpstreamStateEquationGlobalCharacteristicConsumerResult,
+    ):
+      raise TypeError(
+        'global_characteristic_consumer must be a typed result or None'
+      )
+    ####
+    if self.global_characteristic_consumer_audit is not None and not isinstance(
+      self.global_characteristic_consumer_audit,
+      MocReflectedDomainGlobalMixedRegimeUpstreamStateEquationGlobalCharacteristicConsumerAudit,
+    ):
+      raise TypeError(
+        'global_characteristic_consumer_audit must be a typed audit or None'
+      )
+    ####
     for name in (
       'shock_frontier_consumed',
       'shock_frontier_lineage_verified',
@@ -212,6 +249,9 @@ class MocReflectedDomainGlobalMixedRegimeGlobalFixedPointConsumerResult:
       'terminal_global_fixed_point_verified',
       'terminal_global_downstream_recheck_verified',
       'canonical_research_consumption_verified',
+      'global_characteristic_consumer_consumed',
+      'global_characteristic_consumer_lineage_verified',
+      'global_characteristic_consumer_audit_verified',
       'global_coupling_verified',
       'canonical_free_boundary_verified',
       'chain_promotion_blocked',
@@ -256,6 +296,9 @@ class MocReflectedDomainGlobalMixedRegimeGlobalFixedPointConsumerResult:
         or self.terminal_global_downstream_recheck_verified
       )
       and self.canonical_research_consumption_verified
+      and self.global_characteristic_consumer_consumed
+      and self.global_characteristic_consumer_lineage_verified
+      and self.global_characteristic_consumer_audit_verified
       and self.chain_promotion_blocked
       and not self.global_coupling_verified
       and not self.production_claim_allowed
@@ -282,6 +325,15 @@ class MocReflectedDomainGlobalMixedRegimeGlobalFixedPointConsumerResult:
       'canonical_research_consumption_verified': (
         self.canonical_research_consumption_verified
       ),
+      'global_characteristic_consumer_consumed': (
+        self.global_characteristic_consumer_consumed
+      ),
+      'global_characteristic_consumer_lineage_verified': (
+        self.global_characteristic_consumer_lineage_verified
+      ),
+      'global_characteristic_consumer_audit_verified': (
+        self.global_characteristic_consumer_audit_verified
+      ),
       'canonical_free_boundary_verified': False,
       'global_coupling_verified': False,
       'chain_promotion_blocked': True,
@@ -295,6 +347,16 @@ class MocReflectedDomainGlobalMixedRegimeGlobalFixedPointConsumerResult:
         None
         if self.canonical_consumer_audit is None
         else self.canonical_consumer_audit.as_report()
+      ),
+      'global_characteristic_consumer': (
+        None
+        if self.global_characteristic_consumer is None
+        else self.global_characteristic_consumer.as_report()
+      ),
+      'global_characteristic_consumer_audit': (
+        None
+        if self.global_characteristic_consumer_audit is None
+        else self.global_characteristic_consumer_audit.as_report()
       ),
       'source_closure': (
         None if self.source_closure is None else self.source_closure.as_report()
@@ -321,6 +383,9 @@ class MocReflectedDomainGlobalMixedRegimeGlobalFixedPointConsumerAudit:
   terminal_feedback_lineage_replayed: bool = False
   terminal_fixed_point_replayed: bool = False
   canonical_consumer_audit_verified: bool = False
+  global_characteristic_consumer_replayed: bool = False
+  global_characteristic_consumer_lineage_replayed: bool = False
+  global_characteristic_consumer_audit_verified: bool = False
   independent_composition_verified: bool = False
   global_coupling_verified: bool = False
   chain_promotion_blocked: bool = True
@@ -345,6 +410,9 @@ class MocReflectedDomainGlobalMixedRegimeGlobalFixedPointConsumerAudit:
       'terminal_feedback_lineage_replayed',
       'terminal_fixed_point_replayed',
       'canonical_consumer_audit_verified',
+      'global_characteristic_consumer_replayed',
+      'global_characteristic_consumer_lineage_replayed',
+      'global_characteristic_consumer_audit_verified',
       'independent_composition_verified',
       'global_coupling_verified',
       'chain_promotion_blocked',
@@ -390,6 +458,15 @@ class MocReflectedDomainGlobalMixedRegimeGlobalFixedPointConsumerAudit:
       'canonical_consumer_audit_verified': (
         self.canonical_consumer_audit_verified
       ),
+      'global_characteristic_consumer_replayed': (
+        self.global_characteristic_consumer_replayed
+      ),
+      'global_characteristic_consumer_lineage_replayed': (
+        self.global_characteristic_consumer_lineage_replayed
+      ),
+      'global_characteristic_consumer_audit_verified': (
+        self.global_characteristic_consumer_audit_verified
+      ),
       'independent_composition_verified': (
         self.independent_composition_verified
       ),
@@ -417,6 +494,68 @@ def _failure(
     request=request,
     message=message,
     **values,
+  )
+####
+
+
+def _global_characteristic_lineage_verified(
+  frontier: MocReflectedDomainGlobalMixedRegimeShockFrontierRefinementStep,
+  consumer: MocReflectedDomainGlobalMixedRegimeUpstreamStateEquationGlobalCharacteristicConsumerResult,
+) -> bool:
+  """Verify that the nested consumer retained the frontier's exact inputs."""
+
+  request = consumer.request
+  interface_request = frontier.transonic_interface.request
+  frame_request = frontier.characteristic_frame.request
+  equation_request = frontier.compatibility_request.equation_request
+  pressure_profile = frontier.free_boundary_request.ambient_pressure_profile
+  if (
+    request is None
+    or interface_request is None
+    or frame_request is None
+    or equation_request is None
+    or pressure_profile is None
+  ):
+    return False
+  ####
+  return bool(
+    consumer.source_closure is frontier.closure
+    and consumer.upstream_state_equation is frontier.state_equation
+    and request.upstream_state_equation is frontier.state_equation
+    and request.interface_normals_m == interface_request.interface_normals_m
+    and request.ambient_pressure_Pa == interface_request.ambient_pressure_Pa
+    and request.ambient_pressure_profile == pressure_profile
+    and request.incoming_family is equation_request.incoming_family
+    and request.boundary_family == frontier.free_boundary_request.boundary_family
+    and request.interface_normal_speed_m_s
+    == interface_request.interface_normal_speed_m_s
+    and request.frame_entropy_tolerance == frame_request.entropy_tolerance
+    and request.frame_state_tolerance == frame_request.state_tolerance
+    and request.frame_sonic_tolerance == frame_request.sonic_tolerance
+    and request.interface_normal_tolerance == interface_request.normal_tolerance
+    and request.interface_state_tolerance == interface_request.state_tolerance
+    and request.interface_sonic_tolerance == interface_request.sonic_tolerance
+    and request.interface_component_tolerance
+    == interface_request.component_tolerance
+    and request.compatibility_invariant_tolerance
+    == frontier.compatibility_request.invariant_tolerance
+    and request.compatibility_geometry_tolerance
+    == frontier.compatibility_request.geometry_tolerance
+    and request.compatibility_forward_margin_tolerance_m
+    == frontier.compatibility_request.forward_margin_tolerance_m
+    and request.free_boundary_position_tolerance_m
+    == frontier.free_boundary_request.position_tolerance_m
+    and request.free_boundary_pressure_tolerance
+    == frontier.free_boundary_request.pressure_tolerance
+    and request.free_boundary_tangent_tolerance_rad
+    == frontier.free_boundary_request.tangent_tolerance_rad
+    and request.free_boundary_geometry_tolerance
+    == frontier.free_boundary_request.geometry_tolerance
+    and request.maximum_free_boundary_iterations
+    == frontier.free_boundary_request.maximum_iterations
+    and not consumer.state_target_pressure_projection_used
+    and consumer.chain_promotion_blocked
+    and not consumer.production_claim_allowed
   )
 ####
 
@@ -549,6 +688,73 @@ def consume_reflected_domain_global_mixed_regime_global_fixed_point(
       terminal_global_downstream_recheck_verified=downstream_recheck_verified,
     )
   ####
+  try:
+    global_characteristic_request = (
+      build_reflected_domain_global_mixed_regime_upstream_state_equation_global_characteristic_consumer_request_from_frontier_step(
+        frontier,
+        source=(
+          'research-global-mixed-regime-shock-frontier-global-fixed-point-'
+          'global-characteristic-consumer-v1'
+        ),
+      )
+    )
+    global_characteristic = (
+      consume_reflected_domain_global_mixed_regime_upstream_state_equation_global_characteristic_path(
+        global_characteristic_request
+      )
+    )
+    global_characteristic_audit = (
+      audit_reflected_domain_global_mixed_regime_upstream_state_equation_global_characteristic_path(
+        global_characteristic
+      )
+    )
+  except (ArithmeticError, FloatingPointError, RuntimeError, TypeError, ValueError) as error:
+    return _failure(
+      status_type.GLOBAL_CHARACTERISTIC_CONSUMER_FAILURE,
+      f'the exact state-to-global-characteristic consumer raised: {error}',
+      request=request,
+      source_closure=closure,
+      source_closure_fingerprint=fingerprint,
+      shock_frontier_consumed=True,
+      shock_frontier_lineage_verified=True,
+      terminal_feedback_consumed=True,
+      terminal_global_fixed_point_verified=terminal_fixed_point_verified,
+      terminal_global_downstream_recheck_verified=downstream_recheck_verified,
+    )
+  ####
+  global_characteristic_lineage = _global_characteristic_lineage_verified(
+    frontier,
+    global_characteristic,
+  )
+  global_characteristic_consumed = bool(global_characteristic.converged)
+  global_characteristic_audit_verified = bool(
+    global_characteristic_audit.converged
+  )
+  if not (
+    global_characteristic_consumed
+    and global_characteristic_lineage
+    and global_characteristic_audit_verified
+  ):
+    return _failure(
+      status_type.GLOBAL_CHARACTERISTIC_CONSUMER_FAILURE,
+      'the exact state-to-global-characteristic consumer did not pass its '
+      'nested replay and frontier-lineage gates: '
+      f'{global_characteristic.message}; {global_characteristic_audit.message}',
+      request=request,
+      source_closure=closure,
+      source_closure_fingerprint=fingerprint,
+      shock_frontier_consumed=True,
+      shock_frontier_lineage_verified=True,
+      terminal_feedback_consumed=True,
+      terminal_global_fixed_point_verified=terminal_fixed_point_verified,
+      terminal_global_downstream_recheck_verified=downstream_recheck_verified,
+      global_characteristic_consumer=global_characteristic,
+      global_characteristic_consumer_audit=global_characteristic_audit,
+      global_characteristic_consumer_consumed=global_characteristic_consumed,
+      global_characteristic_consumer_lineage_verified=global_characteristic_lineage,
+      global_characteristic_consumer_audit_verified=global_characteristic_audit_verified,
+    )
+  ####
   canonical_request = MocReflectedDomainGlobalMixedRegimeCanonicalConsumerRequest(
     characteristic_compatibility=frontier.compatibility,
     upstream_state_equation=frontier.state_equation,
@@ -582,6 +788,11 @@ def consume_reflected_domain_global_mixed_regime_global_fixed_point(
       terminal_global_fixed_point_verified=terminal_fixed_point_verified,
       terminal_global_downstream_recheck_verified=downstream_recheck_verified,
       canonical_consumer=canonical,
+      global_characteristic_consumer=global_characteristic,
+      global_characteristic_consumer_audit=global_characteristic_audit,
+      global_characteristic_consumer_consumed=global_characteristic_consumed,
+      global_characteristic_consumer_lineage_verified=global_characteristic_lineage,
+      global_characteristic_consumer_audit_verified=global_characteristic_audit_verified,
     )
   ####
   canonical_audit = audit_reflected_domain_global_mixed_regime_canonical_source(
@@ -601,6 +812,11 @@ def consume_reflected_domain_global_mixed_regime_global_fixed_point(
       terminal_global_downstream_recheck_verified=downstream_recheck_verified,
       canonical_consumer=canonical,
       canonical_consumer_audit=canonical_audit,
+      global_characteristic_consumer=global_characteristic,
+      global_characteristic_consumer_audit=global_characteristic_audit,
+      global_characteristic_consumer_consumed=global_characteristic_consumed,
+      global_characteristic_consumer_lineage_verified=global_characteristic_lineage,
+      global_characteristic_consumer_audit_verified=global_characteristic_audit_verified,
     )
   ####
   return MocReflectedDomainGlobalMixedRegimeGlobalFixedPointConsumerResult(
@@ -618,6 +834,11 @@ def consume_reflected_domain_global_mixed_regime_global_fixed_point(
     canonical_consumer=canonical,
     canonical_consumer_audit=canonical_audit,
     canonical_research_consumption_verified=True,
+    global_characteristic_consumer=global_characteristic,
+    global_characteristic_consumer_audit=global_characteristic_audit,
+    global_characteristic_consumer_consumed=global_characteristic_consumed,
+    global_characteristic_consumer_lineage_verified=global_characteristic_lineage,
+    global_characteristic_consumer_audit_verified=global_characteristic_audit_verified,
     global_coupling_verified=False,
     canonical_free_boundary_verified=False,
     chain_promotion_blocked=True,
@@ -634,7 +855,7 @@ def consume_reflected_domain_global_mixed_regime_global_fixed_point(
 def audit_reflected_domain_global_mixed_regime_global_fixed_point(
   result: MocReflectedDomainGlobalMixedRegimeGlobalFixedPointConsumerResult,
 ) -> MocReflectedDomainGlobalMixedRegimeGlobalFixedPointConsumerAudit:
-  """Replay the exact frontier, feedback, and canonical-consumer composition."""
+  """Replay the exact frontier, characteristic, feedback, and composition."""
 
   audit_status = (
     MocReflectedDomainGlobalMixedRegimeGlobalFixedPointConsumerAuditStatus
@@ -661,7 +882,13 @@ def audit_reflected_domain_global_mixed_regime_global_fixed_point(
     replay = consume_reflected_domain_global_mixed_regime_global_fixed_point(
       request
     )
-  except (ArithmeticError, FloatingPointError, TypeError, ValueError) as error:
+  except (
+    ArithmeticError,
+    FloatingPointError,
+    RuntimeError,
+    TypeError,
+    ValueError,
+  ) as error:
     return MocReflectedDomainGlobalMixedRegimeGlobalFixedPointConsumerAudit(
       status=audit_status.REPLAY_FAILURE,
       candidate=result,
@@ -710,12 +937,38 @@ def audit_reflected_domain_global_mixed_regime_global_fixed_point(
     and replay.canonical_research_consumption_verified
     == result.canonical_research_consumption_verified
   )
+  global_characteristic_replayed = bool(
+    replay.global_characteristic_consumer is not None
+    and result.global_characteristic_consumer is not None
+    and replay.global_characteristic_consumer.status
+    is result.global_characteristic_consumer.status
+    and replay.global_characteristic_consumer_consumed
+    == result.global_characteristic_consumer_consumed
+  )
+  global_characteristic_lineage_replayed = bool(
+    replay.global_characteristic_consumer_lineage_verified
+    == result.global_characteristic_consumer_lineage_verified
+    and replay.global_characteristic_consumer is not None
+    and _global_characteristic_lineage_verified(
+      request.shock_frontier_step,
+      replay.global_characteristic_consumer,
+    )
+  )
+  global_characteristic_audit_verified = bool(
+    replay.global_characteristic_consumer_audit is not None
+    and replay.global_characteristic_consumer_audit.converged
+    and replay.global_characteristic_consumer_audit_verified
+    == result.global_characteristic_consumer_audit_verified
+  )
   independent = bool(
     replay.status is result.status
     and frontier_lineage
     and feedback_lineage
     and terminal_replayed
     and canonical_audit_verified
+    and global_characteristic_replayed
+    and global_characteristic_lineage_replayed
+    and global_characteristic_audit_verified
     and replay.converged
     and not replay.global_coupling_verified
     and replay.chain_promotion_blocked
@@ -732,6 +985,13 @@ def audit_reflected_domain_global_mixed_regime_global_fixed_point(
     terminal_feedback_lineage_replayed=feedback_lineage,
     terminal_fixed_point_replayed=terminal_replayed,
     canonical_consumer_audit_verified=canonical_audit_verified,
+    global_characteristic_consumer_replayed=global_characteristic_replayed,
+    global_characteristic_consumer_lineage_replayed=(
+      global_characteristic_lineage_replayed
+    ),
+    global_characteristic_consumer_audit_verified=(
+      global_characteristic_audit_verified
+    ),
     independent_composition_verified=independent,
     global_coupling_verified=False,
     chain_promotion_blocked=True,

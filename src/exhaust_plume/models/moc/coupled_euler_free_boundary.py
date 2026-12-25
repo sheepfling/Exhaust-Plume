@@ -17,7 +17,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
 from enum import Enum
-from math import isfinite, log, sqrt
+import hashlib
+import json
+from math import hypot, isfinite, log, sqrt
 from types import MappingProxyType
 from typing import Any
 
@@ -63,11 +65,20 @@ from exhaust_plume.models.moc.moving_mixed_regime_interface import (
   MocMovingMixedRegimeInterfaceResult,
   measure_moc_moving_mixed_regime_interface,
 )
+from exhaust_plume.models.moc.coupled_euler_restart_seed import (
+  MocCoupledEulerContinuationInitialStateSeed,
+  build_moc_coupled_euler_continuation_initial_state_seed,
+)
+from exhaust_plume.models.moc.free_boundary_residual import (
+  assemble_field_contact_residual_vector,
+  contact_kinematic_residuals_m_s,
+)
 
 __all__ = (
   'MocReflectedDomainCoupledEulerFreeBoundaryStatus',
   'MocReflectedDomainCoupledEulerFreeBoundaryUpdateMode',
   'MocReflectedDomainCoupledEulerFreeBoundaryFluxMode',
+  'MocReflectedDomainCoupledEulerCenterlineFluxMode',
   'MocReflectedDomainCoupledEulerFreeBoundaryFluxTarget',
   'MocReflectedDomainCoupledEulerInletBoundaryMode',
   'MocReflectedDomainCoupledEulerSubsonicPressureBudgetStatus',
@@ -81,12 +92,17 @@ __all__ = (
   'MocReflectedDomainCoupledEulerTransonicShockStateCompatibilityStatus',
   'MocReflectedDomainCoupledEulerTransonicShockStateCompatibility',
   'MocReflectedDomainCoupledEulerFreeBoundaryRequest',
+  'MocReflectedDomainCoupledEulerResidualLinearization',
+  'MocCoupledEulerContinuationInitialStateSeed',
+  'MocReflectedDomainCoupledEulerInletCharacteristicCompatibilityStatus',
+  'MocReflectedDomainCoupledEulerInletCharacteristicCompatibility',
   'MocReflectedDomainCoupledEulerFreeBoundaryResult',
   'MocPhysicalFieldContinuationProfile',
   'MocPhysicalFieldContinuationProfileResult',
   'MocPhysicalFieldShockFrontConditionResult',
   'PHYSICAL_FIELD_EXACT_INITIAL_STATE_SOURCE',
   'build_reflected_domain_coupled_euler_free_boundary_request',
+  'build_moc_coupled_euler_continuation_initial_state_seed',
   'assess_reflected_domain_coupled_euler_subsonic_pressure_budget',
   'assess_reflected_domain_coupled_euler_pressure_profile_compatibility',
   'assess_reflected_domain_coupled_euler_transonic_transition',
@@ -95,6 +111,7 @@ __all__ = (
   'assess_reflected_domain_coupled_euler_transonic_shock_state_compatibility',
   'solve_reflected_domain_coupled_euler_free_boundary_from_mixed_regime_request',
   'solve_reflected_domain_coupled_euler_free_boundary',
+  'linearize_source_bound_coupled_euler_free_boundary',
 )
 
 
@@ -115,6 +132,9 @@ PHYSICAL_FIELD_EXACT_INITIAL_STATE_SOURCE = (
 )
 CONSERVATIVE_AMBIENT_ENTRAINMENT_MECHANISM_ID = (
   'solver-owned-conservative-ambient-entrainment-v1'
+)
+CONSERVATIVE_AMBIENT_MASS_SOURCE_MECHANISM_ID = (
+  'solver-owned-conservative-ambient-mass-source-v1'
 )
 _CHANNEL_NAMES = (
   'mass',
@@ -388,6 +408,122 @@ def _coordinate_profile_matches(
 ####
 
 
+def _source_expansion_fan_inlet_result_fields(
+  result: Any,
+  mixed_regime_request: MocReflectedDomainMixedRegimeBoundaryRequest,
+  reference_total_temperature_K: float,
+  gas_constant_J_kgK: float,
+  transverse_cell_count: int,
+) -> tuple[float, float, float, tuple[tuple[float, float, float, float], ...]]:
+  """Check the structural contract of an independently audited fan inlet."""
+
+  if any(
+    not hasattr(result, attribute)
+    for attribute in (
+      'request',
+      'profile',
+      'independent_measurement',
+      'source_closure_fingerprint',
+      'converged',
+      'global_coupling_verified',
+      'production_claim_allowed',
+      'as_report',
+    )
+  ):
+    raise TypeError('source fan inlet must retain the typed audited result contract')
+  ####
+  if not callable(result.as_report) or result.converged is not True:
+    raise ValueError('source fan inlet result must pass its independent audit')
+  ####
+  if result.global_coupling_verified is not False or result.production_claim_allowed is not False:
+    raise ValueError('source fan inlet result must retain its research-only claim ceiling')
+  ####
+  inlet_request = result.request
+  profile = result.profile
+  audit = result.independent_measurement
+  if inlet_request is None or profile is None or audit is None:
+    raise ValueError('source fan inlet result must retain request, profile, and audit')
+  ####
+  if (
+    not getattr(audit, 'converged', False)
+    or getattr(audit, 'request', None) is not inlet_request
+    or getattr(audit, 'profile', None) is not profile
+  ):
+    raise ValueError('source fan inlet audit must bind the exact request and profile')
+  ####
+  closure_result = getattr(inlet_request, 'closure_result', None)
+  closure_request = getattr(closure_result, 'request', None)
+  if (
+    closure_request is None
+    or getattr(closure_request, 'closure', None) is not mixed_regime_request.closure
+    or getattr(inlet_request, 'source_closure_fingerprint', None)
+    != mixed_regime_request.closure_fingerprint
+    or getattr(profile, 'source_closure_fingerprint', None)
+    != mixed_regime_request.closure_fingerprint
+    or result.source_closure_fingerprint != mixed_regime_request.closure_fingerprint
+  ):
+    raise ValueError('source fan inlet must retain the exact upstream closure lineage')
+  ####
+  expected_temperature = float(reference_total_temperature_K)
+  expected_gas_constant = float(gas_constant_J_kgK)
+  if (
+    abs(float(inlet_request.reference_total_temperature_K) - expected_temperature)
+    > 1.0e-10 * max(abs(expected_temperature), 1.0)
+    or abs(float(inlet_request.gas_constant_J_kgK) - expected_gas_constant)
+    > 1.0e-10 * max(abs(expected_gas_constant), 1.0)
+  ):
+    raise ValueError('source fan inlet thermodynamics must match the Euler request')
+  ####
+  samples = tuple(profile.samples)
+  if len(samples) != transverse_cell_count:
+    raise ValueError(
+      'source fan inlet face count must exactly match the transverse mesh; '
+      'interpolation is not permitted'
+    )
+  ####
+  x_value = float(profile.cross_section_x_m)
+  lower = float(profile.lower_ordinate_m)
+  upper = float(profile.upper_ordinate_m)
+  expected_gamma = float(mixed_regime_request.control_section.samples[0].gamma)
+  if not all(isfinite(value) for value in (x_value, lower, upper)) or upper <= lower:
+    raise ValueError('source fan inlet cross-section geometry must be finite and positive')
+  ####
+  control_x = float(mixed_regime_request.control_section.points_m[0][0])
+  if x_value <= control_x:
+    raise ValueError('source fan inlet plane must be downstream of the upstream control section')
+  ####
+  states: list[tuple[float, float, float, float]] = []
+  previous_y = lower
+  for index, sample in enumerate(samples):
+    point = tuple(float(value) for value in sample.point_m)
+    state = sample.state
+    conservative = tuple(
+      float(value)
+      for value in sample.conservative_state_rho_rhou_rhov_E
+    )
+    if (
+      sample.face_index != index
+      or len(point) != 2
+      or abs(point[0] - x_value) > 1.0e-10
+      or not lower < point[1] < upper
+      or point[1] <= previous_y
+      or abs(float(state.x_m) - point[0]) > 1.0e-10
+      or abs(float(state.y_m) - point[1]) > 1.0e-10
+      or abs(float(state.gamma) - expected_gamma) > 1.0e-10
+      or float(state.mach) <= 1.0
+      or len(conservative) != 4
+      or any(not isfinite(value) for value in conservative)
+      or conservative[0] <= 0.0
+    ):
+      raise ValueError('source fan inlet samples do not match the exact supersonic mesh frame')
+    ####
+    states.append(conservative)
+    previous_y = point[1]
+  ####
+  return x_value, lower, upper, tuple(states)
+####
+
+
 def _ambient_entrainment_profile_fields(
   profile: Any,
   ambient_pressure: float,
@@ -483,6 +619,67 @@ def _ambient_entrainment_profile_fields(
 ####
 
 
+def _ambient_mass_source_profile_fields(
+  profile: Any,
+  ambient_pressure: float,
+  axial_cell_count: int,
+) -> tuple[
+  tuple[float, ...],
+  tuple[tuple[float, float], ...],
+  tuple[float, ...],
+] | None:
+  """Validate dimensioned ambient mass-source inputs for the cell residual."""
+
+  if str(getattr(profile, 'mechanism_id', '')) != (
+    CONSERVATIVE_AMBIENT_MASS_SOURCE_MECHANISM_ID
+  ):
+    return None
+  ####
+  temperatures = getattr(profile, 'ambient_temperature_K_by_station', None)
+  if temperatures is None:
+    temperature = float(profile.ambient_temperature_K)
+    temperatures = tuple(temperature for _ in range(axial_cell_count))
+  else:
+    temperatures = tuple(float(value) for value in temperatures)
+  ####
+  velocities = getattr(profile, 'ambient_velocity_m_s_by_station', None)
+  if velocities is None:
+    velocity = tuple(float(value) for value in profile.ambient_velocity_m_s)
+    velocities = tuple(velocity for _ in range(axial_cell_count))
+  else:
+    velocities = tuple(
+      tuple(float(component) for component in value)
+      for value in velocities
+    )
+  ####
+  rates = tuple(
+    float(value)
+    for value in profile.ambient_mass_source_rate_kg_m3_s_by_station
+  )
+  if len(temperatures) != axial_cell_count or any(
+    not isfinite(value) or value <= 0.0 for value in temperatures
+  ):
+    raise ValueError('ambient mass-source temperatures are invalid')
+  ####
+  if len(velocities) != axial_cell_count or any(
+    len(value) != 2 or any(not isfinite(component) for component in value)
+    for value in velocities
+  ):
+    raise ValueError('ambient mass-source velocities are invalid')
+  ####
+  if len(rates) != axial_cell_count or any(
+    not isfinite(value) or value < 0.0 for value in rates
+  ):
+    raise ValueError('ambient mass-source rates are invalid')
+  ####
+  pressure = float(ambient_pressure)
+  if not isfinite(pressure) or pressure <= 0.0:
+    raise ValueError('ambient mass source requires positive ambient pressure')
+  ####
+  return temperatures, velocities, rates
+####
+
+
 class MocReflectedDomainCoupledEulerFreeBoundaryStatus(str, Enum):
   """Outcome for the bounded coupled Euler/free-boundary solve."""
 
@@ -505,6 +702,9 @@ class MocReflectedDomainCoupledEulerFreeBoundaryStatus(str, Enum):
   RESIDUAL_FAILURE = 'coupled-euler-residual-failure'
   TRANSONIC_FRONTIER_FAILURE = 'coupled-euler-transonic-frontier-failure'
   INLET_CHARACTERISTIC_FAILURE = 'coupled-euler-inlet-characteristic-failure'
+  OUTLET_CHARACTERISTIC_FAILURE = (
+    'coupled-euler-outlet-characteristic-failure'
+  )
   INLET_SHOCK_BRANCH_FAILURE = 'coupled-euler-inlet-shock-branch-failure'
   INLET_SHOCK_INTERFACE_FAILURE = 'coupled-euler-inlet-shock-interface-failure'
   INLET_SHOCK_INTERFACE_PROFILE_FAILURE = (
@@ -519,8 +719,14 @@ class MocReflectedDomainCoupledEulerFreeBoundaryStatus(str, Enum):
   INLET_PHYSICAL_FIELD_SHOCK_FRONT_CONDITION_FAILURE = (
     'coupled-euler-inlet-physical-field-shock-front-condition-failure'
   )
+  INLET_SOURCE_EXPANSION_FAN_PROFILE_FAILURE = (
+    'coupled-euler-inlet-source-expansion-fan-profile-failure'
+  )
   INLET_MOVING_MIXED_REGIME_FIELD_FAILURE = (
     'coupled-euler-inlet-moving-mixed-regime-field-failure'
+  )
+  INITIAL_STATE_SEED_FAILURE = (
+    'coupled-euler-continuation-initial-state-seed-failure'
   )
 ####
 
@@ -560,6 +766,28 @@ class MocReflectedDomainCoupledEulerFreeBoundaryFluxMode(str, Enum):
   CONSERVATIVE_STATE_TRACE_RUSANOV = 'conservative-state-trace-rusanov-v1'
   CONSERVATIVE_STATE_TRACE_ENTROPY_COMPATIBLE_RUSANOV = (
     'conservative-state-trace-entropy-compatible-rusanov-v1'
+  )
+####
+
+
+class MocReflectedDomainCoupledEulerCenterlineFluxMode(str, Enum):
+  """Select the explicit symmetry-boundary flux used on the centerline.
+
+  ``MATERIAL_WALL`` is the historical inviscid wall flux.  The reflected
+  Rusanov option supplies a mirrored normal-velocity state to the numerical
+  flux, retaining zero mass/energy transfer while adding a bounded research
+  response to cell-centered normal-velocity error.  It is intentionally
+  opt-in and never changes the canonical or production claim ceiling.  The
+  characteristic-symmetry option instead preserves the one-sided outgoing
+  acoustic invariant and entropy while imposing zero normal velocity in the
+  ghost state.  It is also research-only because its coupled moving-domain
+  convergence evidence is not yet sufficient for promotion.
+  """
+
+  MATERIAL_WALL = 'material-wall-v1'
+  REFLECTIVE_RUSANOV_RESEARCH = 'reflective-rusanov-research-v1'
+  CHARACTERISTIC_SYMMETRY_RUSANOV_RESEARCH = (
+    'characteristic-symmetry-rusanov-research-v1'
   )
 ####
 
@@ -663,11 +891,43 @@ class MocReflectedDomainCoupledEulerInletBoundaryMode(str, Enum):
   SOLVER_OWNED_MOVING_MIXED_REGIME_TWO_SIDED_FIELD = (
     'solver-owned-moving-mixed-regime-two-sided-field'
   )
+  SOLVER_OWNED_SOURCE_EXPANSION_FAN_PROFILE = (
+    'solver-owned-source-expansion-fan-profile'
+  )
+####
+
+
+class MocReflectedDomainCoupledEulerOutletBoundaryMode(str, Enum):
+  """Select the pressure outlet treatment for the downstream research field.
+
+  ``PRESSURE_GHOST_RUSANOV`` retains the existing entropy-preserving pressure
+  ghost state and Rusanov flux. ``CHARACTERISTIC_PRESSURE_RESEARCH`` imposes
+  pressure through the incoming acoustic characteristic, preserves the
+  outgoing isentropic invariant and advected tangential velocity, and
+  extrapolates supersonic outflow. It fails closed for reverse flow or a
+  target state outside the subsonic-outflow regime. This option is research
+  only and does not establish a stable finite-domain or global plume closure.
+  At subsonic outflow the pressure is the one incoming acoustic datum; flow
+  angle is measured from the outgoing state and is not imposed independently.
+  """
+
+  PRESSURE_GHOST_RUSANOV = 'pressure-ghost-rusanov-v1'
+  CHARACTERISTIC_PRESSURE_RESEARCH = 'characteristic-pressure-research-v1'
 ####
 
 
 class _PhysicalFieldInitialStateFailure(RuntimeError):
   """Signal that an exact physical-field warm start cannot be consumed."""
+####
+
+
+class _ContinuationInitialStateSeedFailure(RuntimeError):
+  """Signal that a same-fidelity continuation seed cannot be consumed."""
+####
+
+
+class _OutletCharacteristicBoundaryFailure(RuntimeError):
+  """Signal that the requested outlet characteristic regime is unavailable."""
 ####
 
 
@@ -1135,10 +1395,10 @@ class MocReflectedDomainCoupledEulerTransonicFrontierCompatibility:
 
   The scalar pressure reference can identify an upstream Mach number that
   would reach the ambient target after a normal shock.  This record checks
-  that requirement against the exact downstream states retained on the
-  global Euler shock frontier.  It never interpolates a missing state, moves
-  the transition, or treats a scalar match as a placed two-dimensional
-  shock.
+  that requirement against the exact upstream states retained on the global
+  Euler shock frontier; downstream Mach bounds are retained separately for
+  context. It never interpolates a missing state, moves the transition, or
+  treats a scalar match as a placed two-dimensional shock.
   """
 
   status: MocReflectedDomainCoupledEulerTransonicFrontierCompatibilityStatus
@@ -1147,6 +1407,8 @@ class MocReflectedDomainCoupledEulerTransonicFrontierCompatibility:
   required_upstream_static_pressure_Pa: float | None = None
   required_upstream_total_pressure_Pa: float | None = None
   frontier_sample_count: int = 0
+  frontier_upstream_mach_min: float | None = None
+  frontier_upstream_mach_max: float | None = None
   frontier_downstream_mach_min: float | None = None
   frontier_downstream_mach_max: float | None = None
   matching_sample_count: int = 0
@@ -1176,6 +1438,8 @@ class MocReflectedDomainCoupledEulerTransonicFrontierCompatibility:
       'required_upstream_mach',
       'required_upstream_static_pressure_Pa',
       'required_upstream_total_pressure_Pa',
+      'frontier_upstream_mach_min',
+      'frontier_upstream_mach_max',
       'frontier_downstream_mach_min',
       'frontier_downstream_mach_max',
     ):
@@ -1295,6 +1559,8 @@ class MocReflectedDomainCoupledEulerTransonicFrontierCompatibility:
         self.required_upstream_total_pressure_Pa
       ),
       'frontier_sample_count': self.frontier_sample_count,
+      'frontier_upstream_mach_min': self.frontier_upstream_mach_min,
+      'frontier_upstream_mach_max': self.frontier_upstream_mach_max,
       'frontier_downstream_mach_min': self.frontier_downstream_mach_min,
       'frontier_downstream_mach_max': self.frontier_downstream_mach_max,
       'matching_sample_count': self.matching_sample_count,
@@ -1326,12 +1592,12 @@ def assess_reflected_domain_coupled_euler_transonic_frontier_compatibility(
   request: 'MocReflectedDomainCoupledEulerFreeBoundaryRequest',
   transition: MocTransonicTransitionResult | None = None,
 ) -> MocReflectedDomainCoupledEulerTransonicFrontierCompatibility:
-  """Check a scalar transition requirement against retained global states.
+  """Check a scalar pre-shock requirement against retained upstream states.
 
-  The exact global shock curve carries downstream states that remain
-  supersonic along its retained patch.  This diagnostic checks those states
-  directly; it does not synthesize a higher-Mach state or choose a shock
-  location when the required state is absent.
+  The incoming state is compared with the shock curve's exact pre-shock side.
+  Post-shock Mach bounds are reported separately and are never substituted
+  into the incoming-state comparison. No missing state is interpolated or
+  synthesized, and the check does not choose a shock location.
   """
 
   if not isinstance(
@@ -1366,10 +1632,19 @@ def assess_reflected_domain_coupled_euler_transonic_frontier_compatibility(
     )
   ####
   points = tuple(curve.shock_points_m)
-  states = tuple(curve.downstream_states)
-  static_pressures = tuple(curve.downstream_static_pressure_Pa)
-  total_pressures = tuple(curve.downstream_total_pressure_Pa)
-  lengths = (len(points), len(states), len(static_pressures), len(total_pressures))
+  upstream_states = tuple(curve.upstream_states)
+  upstream_static_pressures = tuple(curve.upstream_static_pressure_Pa)
+  upstream_total_pressures = tuple(curve.upstream_total_pressure_Pa)
+  downstream_states = tuple(curve.downstream_states)
+  lengths = (
+    len(points),
+    len(upstream_states),
+    len(upstream_static_pressures),
+    len(upstream_total_pressures),
+    len(downstream_states),
+    len(curve.downstream_static_pressure_Pa),
+    len(curve.downstream_total_pressure_Pa),
+  )
   if not lengths[0] or len(set(lengths)) != 1:
     return MocReflectedDomainCoupledEulerTransonicFrontierCompatibility(
       status=status_type.FRONTIER_DATA_FAILURE,
@@ -1377,18 +1652,25 @@ def assess_reflected_domain_coupled_euler_transonic_frontier_compatibility(
       required_upstream_mach=transition.required_upstream_mach,
       required_upstream_static_pressure_Pa=transition.upstream_static_pressure_Pa,
       required_upstream_total_pressure_Pa=transition.request.upstream_total_pressure_Pa,
-      frontier_sample_count=lengths[0],
+      frontier_sample_count=len(upstream_states),
       source='global-euler-shock-frontier-transonic-compatibility-v1',
     )
   ####
-  frontier_machs = tuple(float(state.mach) for state in states)
+  frontier_upstream_machs = tuple(
+    float(state.mach) for state in upstream_states
+  )
+  frontier_downstream_machs = tuple(
+    float(state.mach) for state in downstream_states
+  )
   if not transition.transition_required:
     return MocReflectedDomainCoupledEulerTransonicFrontierCompatibility(
       status=status_type.NOT_REQUIRED,
       transition_required=False,
-      frontier_sample_count=len(states),
-      frontier_downstream_mach_min=min(frontier_machs),
-      frontier_downstream_mach_max=max(frontier_machs),
+      frontier_sample_count=len(upstream_states),
+      frontier_upstream_mach_min=min(frontier_upstream_machs),
+      frontier_upstream_mach_max=max(frontier_upstream_machs),
+      frontier_downstream_mach_min=min(frontier_downstream_machs),
+      frontier_downstream_mach_max=max(frontier_downstream_machs),
       source='global-euler-shock-frontier-transonic-compatibility-v1',
     )
   ####
@@ -1400,9 +1682,11 @@ def assess_reflected_domain_coupled_euler_transonic_frontier_compatibility(
       status=status_type.FRONTIER_DATA_FAILURE,
       transition_required=True,
       required_upstream_total_pressure_Pa=required_total_pressure,
-      frontier_sample_count=len(states),
-      frontier_downstream_mach_min=min(frontier_machs),
-      frontier_downstream_mach_max=max(frontier_machs),
+      frontier_sample_count=len(upstream_states),
+      frontier_upstream_mach_min=min(frontier_upstream_machs),
+      frontier_upstream_mach_max=max(frontier_upstream_machs),
+      frontier_downstream_mach_min=min(frontier_downstream_machs),
+      frontier_downstream_mach_max=max(frontier_downstream_machs),
       source='global-euler-shock-frontier-transonic-compatibility-v1',
     )
   ####
@@ -1411,9 +1695,9 @@ def assess_reflected_domain_coupled_euler_transonic_frontier_compatibility(
   assert required_total_pressure is not None
   candidates: list[tuple[float, int, float, float, float]] = []
   for index, (state, static_pressure, total_pressure) in enumerate(zip(
-    states,
-    static_pressures,
-    total_pressures,
+    upstream_states,
+    upstream_static_pressures,
+    upstream_total_pressures,
     strict=True,
   )):
     mach_residual = abs(float(state.mach) - required_mach)
@@ -1456,9 +1740,11 @@ def assess_reflected_domain_coupled_euler_transonic_frontier_compatibility(
     required_upstream_mach=required_mach,
     required_upstream_static_pressure_Pa=required_static_pressure,
     required_upstream_total_pressure_Pa=required_total_pressure,
-    frontier_sample_count=len(states),
-    frontier_downstream_mach_min=min(frontier_machs),
-    frontier_downstream_mach_max=max(frontier_machs),
+    frontier_sample_count=len(upstream_states),
+    frontier_upstream_mach_min=min(frontier_upstream_machs),
+    frontier_upstream_mach_max=max(frontier_upstream_machs),
+    frontier_downstream_mach_min=min(frontier_downstream_machs),
+    frontier_downstream_mach_max=max(frontier_downstream_machs),
     matching_sample_count=len(matching),
     nearest_sample_index=nearest_index,
     nearest_sample_point_m=tuple(float(value) for value in points[nearest_index]),
@@ -1489,13 +1775,11 @@ class MocReflectedDomainCoupledEulerTransonicShockStateCompatibilityStatus(
 class MocReflectedDomainCoupledEulerTransonicShockStateCompatibility:
   """Compare a scalar shock's post-shock state with the exact frontier.
 
-  The older frontier diagnostic intentionally checks whether the scalar
-  *pre-shock* state is present in the retained post-shock frontier.  That
-  record remains useful for locating the missing incoming branch, but it is
-  not a like-for-like post-shock comparison.  This companion record compares
-  the scalar normal-shock downstream Mach/static/total-pressure state with the
-  exact downstream states on the global Euler frontier.  It never places a
-  shock or promotes a mixed-regime field.
+  The companion frontier check compares the scalar pre-shock state with the
+  retained pre-shock samples. This record independently compares the scalar
+  normal-shock downstream Mach/static/total-pressure state with the exact
+  downstream states on the global Euler frontier. It never places a shock or
+  promotes a mixed-regime field.
   """
 
   status: MocReflectedDomainCoupledEulerTransonicShockStateCompatibilityStatus
@@ -1689,11 +1973,11 @@ def assess_reflected_domain_coupled_euler_transonic_shock_state_compatibility(
   request: 'MocReflectedDomainCoupledEulerFreeBoundaryRequest',
   transition: MocTransonicTransitionResult | None = None,
 ) -> MocReflectedDomainCoupledEulerTransonicShockStateCompatibility:
-  """Compare the scalar normal-shock downstream state to the exact frontier.
+  """Compare the scalar normal-shock downstream state to the post-shock side.
 
-  This is deliberately separate from the legacy pre-shock comparison.  It
-  uses the scalar branch's already-audited downstream state and compares it to
-  the retained global Euler frontier downstream states without interpolating,
+  This is deliberately separate from the incoming-state comparison. It uses
+  the scalar branch's already-audited downstream state and compares it to the
+  retained global Euler frontier downstream states without interpolating,
   moving, or placing a new shock.
   """
 
@@ -1862,9 +2146,15 @@ class MocReflectedDomainCoupledEulerFreeBoundaryRequest:
     MocReflectedDomainCoupledEulerFreeBoundaryFluxMode
     .SPECIFIED_PRESSURE_MATERIAL_STREAMLINE
   )
+  centerline_flux_mode: MocReflectedDomainCoupledEulerCenterlineFluxMode = (
+    MocReflectedDomainCoupledEulerCenterlineFluxMode.MATERIAL_WALL
+  )
   downstream_length_m: float | None = None
   source: str = COUPLED_EULER_FREE_BOUNDARY_MODEL
   outlet_static_pressure_Pa: float | None = None
+  outlet_boundary_mode: MocReflectedDomainCoupledEulerOutletBoundaryMode = (
+    MocReflectedDomainCoupledEulerOutletBoundaryMode.PRESSURE_GHOST_RUSANOV
+  )
   inlet_boundary_mode: MocReflectedDomainCoupledEulerInletBoundaryMode = (
     MocReflectedDomainCoupledEulerInletBoundaryMode.FULL_STATE_RUSANOV
   )
@@ -1880,7 +2170,11 @@ class MocReflectedDomainCoupledEulerFreeBoundaryRequest:
   physical_field_shock_front_condition: (
     MocPhysicalFieldShockFrontConditionResult | None
   ) = None
+  continuation_initial_state_seed: (
+    MocCoupledEulerContinuationInitialStateSeed | None
+  ) = None
   moving_mixed_regime_interface: MocMovingMixedRegimeInterfaceResult | None = None
+  source_expansion_fan_inlet_result: Any | None = None
   require_conservative_moving_interface_flux_closure: bool = False
   # Optional explicit entropy/mixing closure law.  The concrete profile lives
   # in the validation lane; the solver consumes its structural contract.
@@ -1942,6 +2236,15 @@ class MocReflectedDomainCoupledEulerFreeBoundaryRequest:
       )
     ####
     if not isinstance(
+      self.outlet_boundary_mode,
+      MocReflectedDomainCoupledEulerOutletBoundaryMode,
+    ):
+      raise TypeError(
+        'outlet_boundary_mode must be a '
+        'MocReflectedDomainCoupledEulerOutletBoundaryMode'
+      )
+    ####
+    if not isinstance(
       self.free_boundary_update_mode,
       MocReflectedDomainCoupledEulerFreeBoundaryUpdateMode,
     ):
@@ -1957,6 +2260,15 @@ class MocReflectedDomainCoupledEulerFreeBoundaryRequest:
       raise TypeError(
         'free_boundary_flux_mode must be a '
         'MocReflectedDomainCoupledEulerFreeBoundaryFluxMode'
+      )
+    ####
+    if not isinstance(
+      self.centerline_flux_mode,
+      MocReflectedDomainCoupledEulerCenterlineFluxMode,
+    ):
+      raise TypeError(
+        'centerline_flux_mode must be a '
+        'MocReflectedDomainCoupledEulerCenterlineFluxMode'
       )
     ####
     for name, value in (
@@ -2045,6 +2357,16 @@ class MocReflectedDomainCoupledEulerFreeBoundaryRequest:
         )
       ####
       object.__setattr__(self, 'outlet_static_pressure_Pa', outlet_pressure)
+    ####
+    if (
+      self.outlet_boundary_mode
+      is MocReflectedDomainCoupledEulerOutletBoundaryMode
+      .CHARACTERISTIC_PRESSURE_RESEARCH
+      and self.outlet_static_pressure_Pa is None
+    ):
+      raise ValueError(
+        'characteristic pressure outlet requires outlet_static_pressure_Pa'
+      )
     ####
     if self.downstream_length_m is not None:
       downstream_length = float(self.downstream_length_m)
@@ -2306,12 +2628,43 @@ class MocReflectedDomainCoupledEulerFreeBoundaryRequest:
           self.axial_cell_count,
         )
       )
-      if self.inlet_boundary_mode is not (
-        MocReflectedDomainCoupledEulerInletBoundaryMode.FULL_STATE_RUSANOV
+      physical_field_continuation_verified = False
+      if self.inlet_boundary_mode is (
+        MocReflectedDomainCoupledEulerInletBoundaryMode
+        .SOLVER_OWNED_PHYSICAL_FIELD_CONTINUATION_PROFILE
       ):
+        continuation = self.physical_field_continuation_profile
+        shock_front = self.physical_field_shock_front_condition
+        closure = self.mixed_regime_request.closure
+        global_euler = None if closure is None else closure.global_euler
+        physical_field = (
+          None
+          if global_euler is None or global_euler.physical_field is None
+          else global_euler.physical_field.field
+        )
+        physical_field_continuation_verified = bool(
+          continuation is not None
+          and shock_front is not None
+          and physical_field is not None
+          and continuation.converged
+          and shock_front.converged
+          and continuation.field is physical_field
+          and continuation.request.field is physical_field
+          and shock_front.field is physical_field
+          and shock_front.continuation_profile is continuation
+          and shock_front.request.continuation_profile is continuation
+          and shock_front.coupled_inlet_profile is not None
+          and shock_front.coupled_inlet_profile_verified
+        )
+      ####
+      if self.inlet_boundary_mode not in (
+        MocReflectedDomainCoupledEulerInletBoundaryMode.FULL_STATE_RUSANOV,
+        MocReflectedDomainCoupledEulerInletBoundaryMode.SUBSONIC_CHARACTERISTIC,
+      ) and not physical_field_continuation_verified:
         raise ValueError(
-          'upstream_state_equation consumption currently requires the '
-          'full-state coupled-Euler inlet mode'
+          'upstream_state_equation consumption requires a supported '
+          'full-state, subsonic-characteristic, or exactly audited '
+          'physical-field-continuation inlet mode'
         )
       ####
       if self.free_boundary_update_mode is not (
@@ -2575,6 +2928,15 @@ class MocReflectedDomainCoupledEulerFreeBoundaryRequest:
         'MocPhysicalFieldShockFrontConditionResult or None'
       )
     ####
+    if self.continuation_initial_state_seed is not None and not isinstance(
+      self.continuation_initial_state_seed,
+      MocCoupledEulerContinuationInitialStateSeed,
+    ):
+      raise TypeError(
+        'continuation_initial_state_seed must be a '
+        'MocCoupledEulerContinuationInitialStateSeed or None'
+      )
+    ####
     if self.moving_mixed_regime_interface is not None and not isinstance(
       self.moving_mixed_regime_interface,
       MocMovingMixedRegimeInterfaceResult,
@@ -2582,6 +2944,57 @@ class MocReflectedDomainCoupledEulerFreeBoundaryRequest:
       raise TypeError(
         'moving_mixed_regime_interface must be a '
         'MocMovingMixedRegimeInterfaceResult or None'
+      )
+    ####
+    source_fan_mode = self.inlet_boundary_mode is (
+      MocReflectedDomainCoupledEulerInletBoundaryMode
+      .SOLVER_OWNED_SOURCE_EXPANSION_FAN_PROFILE
+    )
+    if source_fan_mode != (self.source_expansion_fan_inlet_result is not None):
+      raise ValueError(
+        'solver-owned source-expansion-fan mode requires its exact audited '
+        'fan inlet result, and other inlet modes must not supply it'
+      )
+    ####
+    if source_fan_mode:
+      if any(
+        value is not None
+        for value in (
+          self.transonic_shock_geometry,
+          self.transonic_shock_interface,
+          self.transonic_shock_interface_profile,
+          self.transonic_shock_interface_field_placement,
+          self.physical_field_continuation_profile,
+          self.physical_field_shock_front_condition,
+          self.moving_mixed_regime_interface,
+          self.entropy_closure_profile,
+          self.free_boundary_pressure_profile_Pa,
+          self.free_boundary_pressure_profile_x_stations_m,
+          self.free_boundary_pressure_profile_source,
+          self.free_boundary_geometry_profile_y_m,
+          self.free_boundary_geometry_profile_x_stations_m,
+          self.free_boundary_geometry_profile_source,
+          self.free_boundary_geometry_profile_lower_ordinate_m,
+          self.free_boundary_conservative_state_profile,
+          self.free_boundary_conservative_state_profile_x_stations_m,
+          self.free_boundary_conservative_state_profile_source,
+          self.upstream_state_equation,
+          self.free_boundary_conservative_flux_profile,
+          self.free_boundary_conservative_flux_profile_source,
+        )
+      ):
+        raise ValueError(
+          'source-expansion-fan inlet mode accepts only its exact audited '
+          'inlet profile and solver-owned ambient boundary; competing '
+          'handoffs are not combined'
+        )
+      ####
+      _source_expansion_fan_inlet_result_fields(
+        self.source_expansion_fan_inlet_result,
+        self.mixed_regime_request,
+        self.reference_total_temperature_K,
+        self.gas_constant_J_kgK,
+        self.transverse_cell_count,
       )
     ####
     if not isinstance(
@@ -2887,9 +3300,11 @@ class MocReflectedDomainCoupledEulerFreeBoundaryRequest:
       'pressure_shape_relaxation': self.pressure_shape_relaxation,
       'free_boundary_update_mode': self.free_boundary_update_mode.value,
       'free_boundary_flux_mode': self.free_boundary_flux_mode.value,
+      'centerline_flux_mode': self.centerline_flux_mode.value,
       'downstream_length_m': self.downstream_length_m,
       'effective_downstream_length_m': self.effective_downstream_length_m,
       'outlet_static_pressure_Pa': self.outlet_static_pressure_Pa,
+      'outlet_boundary_mode': self.outlet_boundary_mode.value,
       'free_boundary_pressure_profile_Pa': self.free_boundary_pressure_profile_Pa,
       'free_boundary_pressure_profile_x_stations_m': (
         self.free_boundary_pressure_profile_x_stations_m
@@ -2965,10 +3380,20 @@ class MocReflectedDomainCoupledEulerFreeBoundaryRequest:
         if self.physical_field_shock_front_condition is None
         else self.physical_field_shock_front_condition.as_report()
       ),
+      'continuation_initial_state_seed': (
+        None
+        if self.continuation_initial_state_seed is None
+        else self.continuation_initial_state_seed.as_report()
+      ),
       'moving_mixed_regime_interface': (
         None
         if self.moving_mixed_regime_interface is None
         else self.moving_mixed_regime_interface.as_report()
+      ),
+      'source_expansion_fan_inlet_result': (
+        None
+        if self.source_expansion_fan_inlet_result is None
+        else self.source_expansion_fan_inlet_result.as_report()
       ),
       'require_conservative_moving_interface_flux_closure': (
         self.require_conservative_moving_interface_flux_closure
@@ -3030,9 +3455,15 @@ def build_reflected_domain_coupled_euler_free_boundary_request(
     MocReflectedDomainCoupledEulerFreeBoundaryFluxMode
     .SPECIFIED_PRESSURE_MATERIAL_STREAMLINE
   ),
+  centerline_flux_mode: MocReflectedDomainCoupledEulerCenterlineFluxMode = (
+    MocReflectedDomainCoupledEulerCenterlineFluxMode.MATERIAL_WALL
+  ),
   downstream_length_m: float | None = None,
   source: str = COUPLED_EULER_FREE_BOUNDARY_MODEL,
   outlet_static_pressure_Pa: float | None = None,
+  outlet_boundary_mode: MocReflectedDomainCoupledEulerOutletBoundaryMode = (
+    MocReflectedDomainCoupledEulerOutletBoundaryMode.PRESSURE_GHOST_RUSANOV
+  ),
   inlet_boundary_mode: MocReflectedDomainCoupledEulerInletBoundaryMode = (
     MocReflectedDomainCoupledEulerInletBoundaryMode.FULL_STATE_RUSANOV
   ),
@@ -3048,7 +3479,11 @@ def build_reflected_domain_coupled_euler_free_boundary_request(
   physical_field_shock_front_condition: (
     MocPhysicalFieldShockFrontConditionResult | None
   ) = None,
+  continuation_initial_state_seed: (
+    MocCoupledEulerContinuationInitialStateSeed | None
+  ) = None,
   moving_mixed_regime_interface: MocMovingMixedRegimeInterfaceResult | None = None,
+  source_expansion_fan_inlet_result: Any | None = None,
   require_conservative_moving_interface_flux_closure: bool = False,
   entropy_closure_profile: Any | None = None,
   free_boundary_pressure_profile_Pa: tuple[float, ...] | None = None,
@@ -3115,9 +3550,11 @@ def build_reflected_domain_coupled_euler_free_boundary_request(
     pressure_shape_relaxation=pressure_shape_relaxation,
     free_boundary_update_mode=free_boundary_update_mode,
     free_boundary_flux_mode=free_boundary_flux_mode,
+    centerline_flux_mode=centerline_flux_mode,
     downstream_length_m=downstream_length_m,
     source=source,
     outlet_static_pressure_Pa=outlet_static_pressure_Pa,
+    outlet_boundary_mode=outlet_boundary_mode,
     inlet_boundary_mode=inlet_boundary_mode,
     transonic_shock_geometry=transonic_shock_geometry,
     transonic_shock_interface=transonic_shock_interface,
@@ -3127,7 +3564,9 @@ def build_reflected_domain_coupled_euler_free_boundary_request(
     ),
     physical_field_continuation_profile=physical_field_continuation_profile,
     physical_field_shock_front_condition=physical_field_shock_front_condition,
+    continuation_initial_state_seed=continuation_initial_state_seed,
     moving_mixed_regime_interface=moving_mixed_regime_interface,
+    source_expansion_fan_inlet_result=source_expansion_fan_inlet_result,
     require_conservative_moving_interface_flux_closure=(
       require_conservative_moving_interface_flux_closure
     ),
@@ -3165,6 +3604,202 @@ def build_reflected_domain_coupled_euler_free_boundary_request(
 ####
 
 
+class MocReflectedDomainCoupledEulerInletCharacteristicCompatibilityStatus(
+  str, Enum
+):
+  """Outcome for reconstructing a subsonic characteristic inlet state."""
+
+  NO_ADMISSIBLE_MACH_ROOT = 'no-admissible-mach-root'
+####
+
+
+def _inlet_request_fingerprint(
+  request: MocReflectedDomainCoupledEulerFreeBoundaryRequest,
+) -> str:
+  """Fingerprint the complete immutable inlet request report."""
+
+  payload = json.dumps(
+    request.as_report(),
+    sort_keys=True,
+    separators=(',', ':'),
+    default=str,
+    allow_nan=False,
+  ).encode('utf-8')
+  return hashlib.sha256(payload).hexdigest()
+####
+
+
+def _inlet_field_state_fingerprint(states: np.ndarray) -> str:
+  """Fingerprint the exact conservative state snapshot used by the flux pass."""
+
+  canonical = np.asarray(states, dtype='<f8')
+  return hashlib.sha256(canonical.tobytes(order='C')).hexdigest()
+####
+
+
+@dataclass(frozen=True, slots=True)
+class MocReflectedDomainCoupledEulerInletCharacteristicCompatibility:
+  """Replay packet for a rejected subsonic inlet characteristic state.
+
+  The attempted field snapshot is retained because the failed pseudo-time
+  trial can differ from the field later returned as the solver's failure
+  result. This packet describes compatibility only; it does not imply field
+  convergence or physical closure.
+  """
+
+  status: MocReflectedDomainCoupledEulerInletCharacteristicCompatibilityStatus
+  request_fingerprint: str
+  source_closure_fingerprint: str
+  field_state_fingerprint: str
+  attempted_field_states_by_cell: tuple[
+    tuple[tuple[float, float, float, float], ...], ...
+  ]
+  inlet_face_index: int
+  inlet_face_midpoint_m: tuple[float, float]
+  interior_conservative_state: tuple[float, float, float, float]
+  reference_conservative_state: tuple[float, float, float, float]
+  gamma: float
+  gas_constant_J_kgK: float
+  outgoing_invariant_m_s: float
+  admissible_outgoing_invariant_min_m_s: float
+  admissible_outgoing_invariant_max_m_s: float
+  signed_invariant_gap_m_s: float
+
+  def __post_init__(self) -> None:
+    if not isinstance(
+      self.status,
+      MocReflectedDomainCoupledEulerInletCharacteristicCompatibilityStatus,
+    ):
+      raise TypeError('status must identify the inlet compatibility outcome')
+    ####
+    for name in (
+      'request_fingerprint',
+      'source_closure_fingerprint',
+      'field_state_fingerprint',
+    ):
+      value = str(getattr(self, name))
+      if len(value) != 64 or any(char not in '0123456789abcdef' for char in value):
+        raise ValueError(f'{name} must be a lowercase SHA-256 digest')
+      ####
+      object.__setattr__(self, name, value)
+    ####
+    states = tuple(
+      tuple(tuple(float(component) for component in state) for state in row)
+      for row in self.attempted_field_states_by_cell
+    )
+    if not states or not states[0] or any(
+      len(state) != 4 or any(not isfinite(value) for value in state)
+      for row in states
+      for state in row
+    ) or any(len(row) != len(states[0]) for row in states):
+      raise ValueError('attempted field snapshot must be a finite rectangular Euler field')
+    ####
+    if isinstance(self.inlet_face_index, bool) or not isinstance(
+      self.inlet_face_index, int
+    ) or not 0 <= self.inlet_face_index < len(states[0]):
+      raise ValueError('inlet_face_index must identify a transverse inlet face')
+    ####
+    midpoint = tuple(float(value) for value in self.inlet_face_midpoint_m)
+    if len(midpoint) != 2 or any(not isfinite(value) for value in midpoint):
+      raise ValueError('inlet_face_midpoint_m must contain two finite coordinates')
+    ####
+    interior = tuple(float(value) for value in self.interior_conservative_state)
+    reference = tuple(float(value) for value in self.reference_conservative_state)
+    if len(interior) != 4 or len(reference) != 4 or any(
+      not isfinite(value) for value in (*interior, *reference)
+    ):
+      raise ValueError('inlet conservative states must contain four finite values')
+    ####
+    if interior != states[0][self.inlet_face_index]:
+      raise ValueError('interior state must match the attempted field snapshot')
+    ####
+    gamma = float(self.gamma)
+    gas_constant = float(self.gas_constant_J_kgK)
+    values = tuple(
+      float(getattr(self, name))
+      for name in (
+        'outgoing_invariant_m_s',
+        'admissible_outgoing_invariant_min_m_s',
+        'admissible_outgoing_invariant_max_m_s',
+        'signed_invariant_gap_m_s',
+      )
+    )
+    if gamma <= 1.0 or gas_constant <= 0.0 or not all(
+      isfinite(value) for value in (gamma, gas_constant, *values)
+    ):
+      raise ValueError('inlet compatibility thermodynamics and invariants must be finite')
+    ####
+    outgoing, lower, upper, signed_gap = values
+    if lower >= upper or signed_gap == 0.0:
+      raise ValueError('no-root compatibility requires a nonzero signed gap')
+    ####
+    expected_gap = outgoing - (upper if outgoing > upper else lower)
+    if not np.isclose(signed_gap, expected_gap, rtol=1.0e-10, atol=1.0e-10):
+      raise ValueError('signed_invariant_gap_m_s does not match the admissible interval')
+    ####
+    object.__setattr__(self, 'attempted_field_states_by_cell', states)
+    object.__setattr__(self, 'inlet_face_midpoint_m', midpoint)
+    object.__setattr__(self, 'interior_conservative_state', interior)
+    object.__setattr__(self, 'reference_conservative_state', reference)
+    object.__setattr__(self, 'gamma', gamma)
+    object.__setattr__(self, 'gas_constant_J_kgK', gas_constant)
+    for name, value in zip(
+      (
+        'outgoing_invariant_m_s',
+        'admissible_outgoing_invariant_min_m_s',
+        'admissible_outgoing_invariant_max_m_s',
+        'signed_invariant_gap_m_s',
+      ),
+      values,
+      strict=True,
+    ):
+      object.__setattr__(self, name, value)
+    ####
+  ####
+
+  def as_report(self) -> dict[str, Any]:
+    return {
+      'status': self.status.value,
+      'request_fingerprint': self.request_fingerprint,
+      'source_closure_fingerprint': self.source_closure_fingerprint,
+      'field_state_fingerprint': self.field_state_fingerprint,
+      'attempted_field_states_by_cell': self.attempted_field_states_by_cell,
+      'inlet_face_index': self.inlet_face_index,
+      'inlet_face_midpoint_m': self.inlet_face_midpoint_m,
+      'interior_conservative_state': self.interior_conservative_state,
+      'reference_conservative_state': self.reference_conservative_state,
+      'gamma': self.gamma,
+      'gas_constant_J_kgK': self.gas_constant_J_kgK,
+      'outgoing_invariant_m_s': self.outgoing_invariant_m_s,
+      'admissible_outgoing_invariant_min_m_s': (
+        self.admissible_outgoing_invariant_min_m_s
+      ),
+      'admissible_outgoing_invariant_max_m_s': (
+        self.admissible_outgoing_invariant_max_m_s
+      ),
+      'signed_invariant_gap_m_s': self.signed_invariant_gap_m_s,
+      'replay_scope': 'inlet-characteristic-compatibility-only',
+      'physical_closure_verified': False,
+      'production_claim_allowed': False,
+    }
+  ####
+####
+
+
+class _SubsonicCharacteristicInletFailure(RuntimeError):
+  """Carry typed attempted-state evidence out of the flux evaluation."""
+
+  def __init__(
+    self,
+    compatibility: MocReflectedDomainCoupledEulerInletCharacteristicCompatibility,
+    message: str,
+  ) -> None:
+    super().__init__(message)
+    self.compatibility = compatibility
+  ####
+####
+
+
 @dataclass(frozen=True, slots=True)
 class MocReflectedDomainCoupledEulerFreeBoundaryResult:
   """Mesh-backed result with explicit local and promotion-level gates."""
@@ -3180,6 +3815,9 @@ class MocReflectedDomainCoupledEulerFreeBoundaryResult:
   inlet_boundary_conservative_states_by_face: tuple[
     tuple[float, float, float, float], ...
   ] = ()
+  inlet_characteristic_compatibility: (
+    MocReflectedDomainCoupledEulerInletCharacteristicCompatibility | None
+  ) = None
   density_by_cell_kg_m3: tuple[float, ...] = ()
   static_pressure_by_cell_Pa: tuple[float, ...] = ()
   temperature_by_cell_K: tuple[float, ...] = ()
@@ -3190,6 +3828,14 @@ class MocReflectedDomainCoupledEulerFreeBoundaryResult:
   entropy_proxy_by_cell: tuple[float, ...] = ()
   entropy_production_fraction_by_cell: tuple[float, ...] = ()
   residual_channels_by_cell: tuple[tuple[float, float, float, float, float], ...] = ()
+  # Retain directional conservative residuals separately from the
+  # nonnegative admission magnitudes.  The first four entries are signed
+  # mass, streamwise momentum, transverse momentum, and energy residuals in
+  # the same local scales as ``residual_channels_by_cell``.  The fifth entry
+  # remains the maximum absolute component for the composite Euler channel.
+  signed_residual_channels_by_cell: tuple[
+    tuple[float, float, float, float, float], ...
+  ] = ()
   residual_history: tuple[float, ...] = ()
   shape_residual_history_m: tuple[float, ...] = ()
   free_boundary_pressure_residuals_Pa: tuple[float, ...] = ()
@@ -3271,6 +3917,7 @@ class MocReflectedDomainCoupledEulerFreeBoundaryResult:
     MocPhysicalFieldShockFrontConditionResult | None
   ) = None
   physical_field_shock_front_condition_consumed: bool = False
+  continuation_initial_state_seed_consumed: bool = False
   moving_mixed_regime_interface: MocMovingMixedRegimeInterfaceResult | None = None
   moving_mixed_regime_interface_consumed: bool = False
   two_sided_shock_boundary_consumed: bool = False
@@ -3306,6 +3953,44 @@ class MocReflectedDomainCoupledEulerFreeBoundaryResult:
         'request must be a '
         'MocReflectedDomainCoupledEulerFreeBoundaryRequest or None'
       )
+    ####
+    if self.inlet_characteristic_compatibility is not None:
+      compatibility = self.inlet_characteristic_compatibility
+      if not isinstance(
+        compatibility,
+        MocReflectedDomainCoupledEulerInletCharacteristicCompatibility,
+      ):
+        raise TypeError(
+          'inlet_characteristic_compatibility must be a typed compatibility '
+          'record or None'
+        )
+      ####
+      if self.request is None or (
+        compatibility.request_fingerprint != _inlet_request_fingerprint(self.request)
+        or compatibility.source_closure_fingerprint
+        != self.request.source_closure_fingerprint
+      ):
+        raise ValueError(
+          'inlet compatibility record must retain the exact coupled request'
+        )
+      ####
+      if compatibility.field_state_fingerprint != _inlet_field_state_fingerprint(
+        np.asarray(compatibility.attempted_field_states_by_cell, dtype=float)
+      ):
+        raise ValueError(
+          'inlet compatibility field-state fingerprint does not match its snapshot'
+        )
+      ####
+      if (
+        len(compatibility.attempted_field_states_by_cell)
+        != self.request.axial_cell_count
+        or len(compatibility.attempted_field_states_by_cell[0])
+        != self.request.transverse_cell_count
+      ):
+        raise ValueError(
+          'inlet compatibility field snapshot does not match the request mesh'
+        )
+      ####
     ####
     for name in (
       'x_stations_m',
@@ -3439,6 +4124,31 @@ class MocReflectedDomainCoupledEulerFreeBoundaryResult:
       raise ValueError('residual_channels_by_cell must be finite')
     ####
     object.__setattr__(self, 'residual_channels_by_cell', residuals)
+    signed_residuals = tuple(
+      tuple(float(value) for value in residual)
+      for residual in self.signed_residual_channels_by_cell
+    )
+    if any(len(residual) != 5 for residual in signed_residuals):
+      raise ValueError(
+        'signed_residual_channels_by_cell must contain five values'
+      )
+    ####
+    if any(
+      not all(isfinite(value) for value in residual)
+      for residual in signed_residuals
+    ):
+      raise ValueError('signed_residual_channels_by_cell must be finite')
+    ####
+    if signed_residuals and residuals and len(signed_residuals) != len(residuals):
+      raise ValueError(
+        'signed_residual_channels_by_cell must match residual channel count'
+      )
+    ####
+    object.__setattr__(
+      self,
+      'signed_residual_channels_by_cell',
+      signed_residuals,
+    )
     cell_vertices = tuple(
       tuple(
         (float(point[0]), float(point[1]))
@@ -3791,6 +4501,17 @@ class MocReflectedDomainCoupledEulerFreeBoundaryResult:
         'physical_field_shock_front_condition_consumed must be a bool'
       )
     ####
+    if not isinstance(self.continuation_initial_state_seed_consumed, bool):
+      raise TypeError('continuation_initial_state_seed_consumed must be a bool')
+    ####
+    if self.continuation_initial_state_seed_consumed and (
+      self.request is None
+      or self.request.continuation_initial_state_seed is None
+    ):
+      raise ValueError(
+        'a consumed continuation seed must be retained by the exact request'
+      )
+    ####
     if not isinstance(self.moving_mixed_regime_interface_consumed, bool):
       raise TypeError(
         'moving_mixed_regime_interface_consumed must be a bool'
@@ -3917,6 +4638,56 @@ class MocReflectedDomainCoupledEulerFreeBoundaryResult:
   ####
 
   @property
+  def field_contact_residual_vector(self) -> tuple[float, ...] | None:
+    """Return the measured signed field/contact rows in solver order.
+
+    This is an assembly view of the retained local residuals, not evidence
+    that the current outer shape iteration solves the combined system.
+    """
+
+    has_field_rows = bool(self.signed_residual_channels_by_cell)
+    has_contact_rows = bool(self.free_boundary_signed_normal_velocity_residuals_m_s)
+    if not has_field_rows and not has_contact_rows:
+      return None
+    ####
+    if not has_field_rows or not has_contact_rows:
+      raise ValueError('field/contact residual assembly requires both residual blocks')
+    ####
+    if len(self.velocity_u_by_cell_m_s) != len(self.signed_residual_channels_by_cell):
+      raise ValueError('field/contact residual assembly requires one velocity per cell')
+    ####
+    if len(self.velocity_v_by_cell_m_s) != len(self.signed_residual_channels_by_cell):
+      raise ValueError('field/contact residual assembly requires one velocity per cell')
+    ####
+    if self.request is not None:
+      expected_cells = (
+        self.request.axial_cell_count * self.request.transverse_cell_count
+      )
+      if len(self.signed_residual_channels_by_cell) != expected_cells:
+        raise ValueError('Euler residual rows must match the exact request mesh')
+      ####
+      if len(self.free_boundary_signed_normal_velocity_residuals_m_s) != (
+        self.request.axial_cell_count
+      ):
+        raise ValueError('contact residual rows must match the exact request mesh')
+      ####
+    ####
+    speed_scale = max(
+      hypot(u_m_s, v_m_s)
+      for u_m_s, v_m_s in zip(
+        self.velocity_u_by_cell_m_s,
+        self.velocity_v_by_cell_m_s,
+        strict=True,
+      )
+    )
+    return assemble_field_contact_residual_vector(
+      tuple(row[:4] for row in self.signed_residual_channels_by_cell),
+      self.free_boundary_signed_normal_velocity_residuals_m_s,
+      contact_velocity_scale_m_s=speed_scale,
+    )
+  ####
+
+  @property
   def downstream_boundary_closure_verified(self) -> bool:
     """Independent audit and cross-case evidence are still outstanding."""
 
@@ -4034,6 +4805,11 @@ class MocReflectedDomainCoupledEulerFreeBoundaryResult:
           self.maximum_entropy_closure_total_pressure_residual_Pa
         ),
         'inlet_boundary_states_consumed': self.inlet_boundary_states_consumed,
+        'inlet_characteristic_compatibility': (
+          None
+          if self.inlet_characteristic_compatibility is None
+          else self.inlet_characteristic_compatibility.as_report()
+        ),
         'initial_state_source': self.initial_state_source,
         'initial_state_field_bound': self.initial_state_field_bound,
         'inlet_boundary_conservative_states_by_face': (
@@ -4088,6 +4864,11 @@ class MocReflectedDomainCoupledEulerFreeBoundaryResult:
       'inlet_boundary_conservative_states_by_face': (
         self.inlet_boundary_conservative_states_by_face
       ),
+      'inlet_characteristic_compatibility': (
+        None
+        if self.inlet_characteristic_compatibility is None
+        else self.inlet_characteristic_compatibility.as_report()
+      ),
       'density_by_cell_kg_m3': self.density_by_cell_kg_m3,
       'static_pressure_by_cell_Pa': self.static_pressure_by_cell_Pa,
       'temperature_by_cell_K': self.temperature_by_cell_K,
@@ -4100,6 +4881,7 @@ class MocReflectedDomainCoupledEulerFreeBoundaryResult:
         self.entropy_production_fraction_by_cell
       ),
       'residual_channels_by_cell': self.residual_channels_by_cell,
+      'signed_residual_channels_by_cell': self.signed_residual_channels_by_cell,
       'residual_history': self.residual_history,
       'shape_residual_history_m': self.shape_residual_history_m,
       'free_boundary_pressure_residuals_Pa': (
@@ -4272,6 +5054,9 @@ class MocReflectedDomainCoupledEulerFreeBoundaryResult:
       ),
       'physical_field_shock_front_condition_consumed': (
         self.physical_field_shock_front_condition_consumed
+      ),
+      'continuation_initial_state_seed_consumed': (
+        self.continuation_initial_state_seed_consumed
       ),
       'moving_mixed_regime_interface': (
         None
@@ -4744,6 +5529,9 @@ def solve_reflected_domain_coupled_euler_free_boundary_from_mixed_regime_request
   downstream_length_m: float | None = None,
   source: str = COUPLED_EULER_FREE_BOUNDARY_MODEL,
   outlet_static_pressure_Pa: float | None = None,
+  outlet_boundary_mode: MocReflectedDomainCoupledEulerOutletBoundaryMode = (
+    MocReflectedDomainCoupledEulerOutletBoundaryMode.PRESSURE_GHOST_RUSANOV
+  ),
   inlet_boundary_mode: MocReflectedDomainCoupledEulerInletBoundaryMode = (
     MocReflectedDomainCoupledEulerInletBoundaryMode.FULL_STATE_RUSANOV
   ),
@@ -4760,6 +5548,7 @@ def solve_reflected_domain_coupled_euler_free_boundary_from_mixed_regime_request
     MocPhysicalFieldShockFrontConditionResult | None
   ) = None,
   moving_mixed_regime_interface: MocMovingMixedRegimeInterfaceResult | None = None,
+  source_expansion_fan_inlet_result: Any | None = None,
   require_conservative_moving_interface_flux_closure: bool = False,
   entropy_closure_profile: Any | None = None,
   free_boundary_pressure_profile_Pa: tuple[float, ...] | None = None,
@@ -4820,6 +5609,7 @@ def solve_reflected_domain_coupled_euler_free_boundary_from_mixed_regime_request
       downstream_length_m=downstream_length_m,
       source=source,
       outlet_static_pressure_Pa=outlet_static_pressure_Pa,
+      outlet_boundary_mode=outlet_boundary_mode,
       inlet_boundary_mode=inlet_boundary_mode,
       transonic_shock_geometry=transonic_shock_geometry,
       transonic_shock_interface=transonic_shock_interface,
@@ -4830,6 +5620,7 @@ def solve_reflected_domain_coupled_euler_free_boundary_from_mixed_regime_request
       physical_field_continuation_profile=physical_field_continuation_profile,
       physical_field_shock_front_condition=physical_field_shock_front_condition,
       moving_mixed_regime_interface=moving_mixed_regime_interface,
+      source_expansion_fan_inlet_result=source_expansion_fan_inlet_result,
       require_conservative_moving_interface_flux_closure=(
         require_conservative_moving_interface_flux_closure
       ),
@@ -5070,6 +5861,11 @@ def _subsonic_characteristic_inlet_state(
   reference_state: np.ndarray,
   gamma: float,
   gas_constant: float,
+  *,
+  request: MocReflectedDomainCoupledEulerFreeBoundaryRequest | None = None,
+  attempted_field_states: np.ndarray | None = None,
+  inlet_face_index: int | None = None,
+  inlet_face_midpoint_m: tuple[float, float] | None = None,
 ) -> np.ndarray:
   """Release the outgoing acoustic characteristic at a subsonic inlet.
 
@@ -5138,10 +5934,71 @@ def _subsonic_characteristic_inlet_state(
     return upper_state
   ####
   if lower_residual * upper_residual > 0.0:
-    raise RuntimeError(
-      'subsonic characteristic inlet has no admissible Mach root for the '
-      'outgoing acoustic invariant'
+    admissible_invariant_endpoints = (
+      outgoing_invariant + lower_residual,
+      outgoing_invariant + upper_residual,
     )
+    admissible_invariant_min = min(admissible_invariant_endpoints)
+    admissible_invariant_max = max(admissible_invariant_endpoints)
+    invariant_gap = max(
+      admissible_invariant_min - outgoing_invariant,
+      outgoing_invariant - admissible_invariant_max,
+      0.0,
+    )
+    message = (
+      'subsonic characteristic inlet has no admissible Mach root for the '
+      'outgoing acoustic invariant; '
+      f'outgoing_invariant_m_s={outgoing_invariant:.12g}; '
+      'admissible_outgoing_invariant_range_m_s='
+      f'[{admissible_invariant_min:.12g}, '
+      f'{admissible_invariant_max:.12g}]; '
+      f'invariant_gap_m_s={invariant_gap:.12g}'
+    )
+    if (
+      request is None
+      or attempted_field_states is None
+      or inlet_face_index is None
+      or inlet_face_midpoint_m is None
+    ):
+      raise RuntimeError(message)
+    ####
+    field_snapshot = tuple(
+      tuple(tuple(float(value) for value in state) for state in row)
+      for row in np.asarray(attempted_field_states, dtype=float)
+    )
+    interior_snapshot = tuple(float(value) for value in interior_state)
+    compatibility = MocReflectedDomainCoupledEulerInletCharacteristicCompatibility(
+      status=(
+        MocReflectedDomainCoupledEulerInletCharacteristicCompatibilityStatus
+        .NO_ADMISSIBLE_MACH_ROOT
+      ),
+      request_fingerprint=_inlet_request_fingerprint(request),
+      source_closure_fingerprint=request.source_closure_fingerprint,
+      field_state_fingerprint=_inlet_field_state_fingerprint(
+        attempted_field_states
+      ),
+      attempted_field_states_by_cell=field_snapshot,
+      inlet_face_index=inlet_face_index,
+      inlet_face_midpoint_m=inlet_face_midpoint_m,
+      interior_conservative_state=interior_snapshot,
+      reference_conservative_state=tuple(
+        float(value) for value in reference_state
+      ),
+      gamma=gamma,
+      gas_constant_J_kgK=gas_constant,
+      outgoing_invariant_m_s=outgoing_invariant,
+      admissible_outgoing_invariant_min_m_s=admissible_invariant_min,
+      admissible_outgoing_invariant_max_m_s=admissible_invariant_max,
+      signed_invariant_gap_m_s=(
+        outgoing_invariant
+        - (
+          admissible_invariant_max
+          if outgoing_invariant > admissible_invariant_max
+          else admissible_invariant_min
+        )
+      ),
+    )
+    raise _SubsonicCharacteristicInletFailure(compatibility, message)
   ####
   for _iteration in range(80):
     middle_mach = 0.5 * (lower_mach + upper_mach)
@@ -5381,8 +6238,34 @@ def _entropy_compatible_rusanov_flux(
       'Euler entropy compatibility measure is non-finite'
     )
   ####
+  def entropy_roundoff_tolerance(flux: np.ndarray) -> float:
+    """Bound cancellation error in the entropy-potential difference."""
+
+    dot_scale = float(
+      np.dot(np.abs(left_variables) + np.abs(right_variables), np.abs(flux))
+    )
+    operation_scale = max(
+      abs(left_potential) + abs(right_potential) + dot_scale,
+      1.0,
+    )
+    relative_scale = max(
+      abs(float(np.dot(variable_jump, flux))),
+      abs(entropy_potential_jump),
+      1.0,
+    )
+    return max(
+      1.0e-12 * relative_scale,
+      32.0 * np.finfo(float).eps * operation_scale,
+    )
+  ####
+  # The potential jump subtracts two values that can be hundreds in
+  # magnitude, while the entropy-variable dot product combines terms many
+  # orders larger than their result.  Scale the roundoff allowance from those
+  # actual operations; a fixed absolute cutoff can turn a few ulps into an
+  # enormous Lax-Friedrichs speed when state-space convexity is near zero.
+  central_entropy_tolerance = entropy_roundoff_tolerance(central_flux)
   wave = max(left_wave, right_wave)
-  if central_entropy_defect > 0.0:
+  if central_entropy_defect > central_entropy_tolerance:
     if convexity_measure <= 0.0:
       raise FloatingPointError(
         'Euler entropy compatibility has non-positive state-space convexity'
@@ -5397,12 +6280,8 @@ def _entropy_compatible_rusanov_flux(
   entropy_defect = float(
     np.dot(variable_jump, flux_density) - entropy_potential_jump
   )
-  entropy_scale = max(
-    abs(float(np.dot(variable_jump, flux_density))),
-    abs(entropy_potential_jump),
-    1.0,
-  )
-  if entropy_defect > 1.0e-12 * entropy_scale:
+  entropy_tolerance = entropy_roundoff_tolerance(flux_density)
+  if entropy_defect > entropy_tolerance:
     if convexity_measure <= 0.0:
       raise FloatingPointError(
         'Euler entropy-compatible flux cannot enforce its local inequality'
@@ -5416,7 +6295,8 @@ def _entropy_compatible_rusanov_flux(
     entropy_defect = float(
       np.dot(variable_jump, flux_density) - entropy_potential_jump
     )
-    if entropy_defect > 1.0e-12 * entropy_scale:
+    entropy_tolerance = entropy_roundoff_tolerance(flux_density)
+    if entropy_defect > entropy_tolerance:
       raise FloatingPointError(
         'Euler entropy-compatible Rusanov flux retained a positive '
         'discrete entropy defect'
@@ -5444,6 +6324,98 @@ def _wall_flux(
     np.array((0.0, pressure * normal_x, pressure * normal_y, 0.0))
     * face_length,
     sound_speed,
+  )
+####
+
+
+def _reflected_centerline_state(
+  state: np.ndarray,
+  normal_x: float,
+  normal_y: float,
+  gamma: float,
+  gas_constant: float,
+) -> np.ndarray:
+  """Return a mirror state with the normal velocity reversed.
+
+  Density, pressure, and total energy are retained while the velocity
+  component normal to the symmetry boundary is reflected.  A Rusanov flux
+  against this state has zero centered mass/energy transfer at exact
+  symmetry and supplies a bounded numerical response to a nonzero interior
+  normal velocity.  This is an explicit research boundary treatment; it is
+  not a proof of the continuous centerline characteristic closure.
+  """
+
+  density, velocity_u, velocity_v, pressure, _temperature, _sound_speed = (
+    _primitive_from_conservative(state, gamma, gas_constant)
+  )
+  normal_velocity = velocity_u * normal_x + velocity_v * normal_y
+  reflected_u = velocity_u - 2.0 * normal_velocity * normal_x
+  reflected_v = velocity_v - 2.0 * normal_velocity * normal_y
+  return _conservative_from_primitive(
+    density,
+    reflected_u,
+    reflected_v,
+    pressure,
+    gamma,
+  )
+####
+
+
+def _characteristic_centerline_state(
+  state: np.ndarray,
+  normal_x: float,
+  normal_y: float,
+  gamma: float,
+  gas_constant: float,
+) -> np.ndarray:
+  """Return a one-sided characteristic symmetry ghost state.
+
+  The outward normal points from the first cell toward the exterior.  The
+  outgoing acoustic invariant ``u_n + 2c/(gamma - 1)`` and specific entropy
+  are taken from the interior state, while the boundary normal velocity is
+  set to zero and the tangential velocity is retained.  This is a physically
+  motivated research closure for the numerical centerline face; it is not a
+  promotion claim for the moving free-boundary solve.
+  """
+
+  density, velocity_u, velocity_v, pressure, _temperature, sound_speed = (
+    _primitive_from_conservative(state, gamma, gas_constant)
+  )
+  normal_velocity = velocity_u * normal_x + velocity_v * normal_y
+  entropy_proxy = pressure / density ** gamma
+  boundary_sound_speed = sound_speed + 0.5 * (gamma - 1.0) * normal_velocity
+  if not isfinite(entropy_proxy) or entropy_proxy <= 0.0:
+    raise ValueError(
+      'characteristic centerline state requires positive interior entropy'
+    )
+  ####
+  if not isfinite(boundary_sound_speed) or boundary_sound_speed <= 0.0:
+    raise ValueError(
+      'characteristic centerline state has no positive boundary sound speed'
+    )
+  ####
+  boundary_density = (
+    boundary_sound_speed * boundary_sound_speed / (gamma * entropy_proxy)
+  ) ** (1.0 / (gamma - 1.0))
+  boundary_pressure = entropy_proxy * boundary_density ** gamma
+  if (
+    not isfinite(boundary_density)
+    or boundary_density <= 0.0
+    or not isfinite(boundary_pressure)
+    or boundary_pressure <= 0.0
+  ):
+    raise ValueError(
+      'characteristic centerline state is not thermodynamically admissible'
+    )
+  ####
+  tangential_u = velocity_u - normal_velocity * normal_x
+  tangential_v = velocity_v - normal_velocity * normal_y
+  return _conservative_from_primitive(
+    boundary_density,
+    tangential_u,
+    tangential_v,
+    boundary_pressure,
+    gamma,
   )
 ####
 
@@ -5681,6 +6653,68 @@ def _ambient_ghost_state(
 ####
 
 
+def _characteristic_pressure_outlet_ghost_state(
+  state: np.ndarray,
+  outlet_pressure: float,
+  normal_x: float,
+  normal_y: float,
+  gamma: float,
+  gas_constant: float,
+) -> np.ndarray:
+  """Build a subsonic pressure state from the incoming acoustic invariant.
+
+  The outgoing invariant ``u_n + 2a/(gamma - 1)`` and the advected entropy
+  and tangential velocity are taken from the interior state. The requested
+  static pressure supplies the one incoming acoustic datum. This local
+  construction does not remove transverse source terms or finite-domain
+  reflection.
+  """
+
+  normal_length = float(np.hypot(normal_x, normal_y))
+  if not isfinite(normal_length) or abs(normal_length - 1.0) > 1.0e-8:
+    raise ValueError('characteristic outlet normal must be a unit vector')
+  ####
+  rho, u, v, pressure, _temperature, sound_speed = (
+    _primitive_from_conservative(state, gamma, gas_constant)
+  )
+  normal_velocity = u * normal_x + v * normal_y
+  if not 0.0 < normal_velocity < sound_speed:
+    raise _OutletCharacteristicBoundaryFailure(
+      'characteristic pressure outlet requires subsonic outward flow'
+    )
+  ####
+  entropy_proxy = pressure / rho**gamma
+  if not isfinite(entropy_proxy) or entropy_proxy <= 0.0:
+    raise FloatingPointError('outlet entropy proxy is not positive')
+  ####
+  boundary_density = (outlet_pressure / entropy_proxy) ** (1.0 / gamma)
+  boundary_sound_speed = sqrt(gamma * outlet_pressure / boundary_density)
+  outgoing_invariant = normal_velocity + 2.0 * sound_speed / (gamma - 1.0)
+  boundary_normal_velocity = (
+    outgoing_invariant - 2.0 * boundary_sound_speed / (gamma - 1.0)
+  )
+  if not 0.0 < boundary_normal_velocity < boundary_sound_speed:
+    raise _OutletCharacteristicBoundaryFailure(
+      'specified outlet pressure does not produce subsonic outward flow'
+    )
+  ####
+  tangent_velocity = -u * normal_y + v * normal_x
+  boundary_u = (
+    boundary_normal_velocity * normal_x - tangent_velocity * normal_y
+  )
+  boundary_v = (
+    boundary_normal_velocity * normal_y + tangent_velocity * normal_x
+  )
+  return _conservative_from_primitive(
+    boundary_density,
+    boundary_u,
+    boundary_v,
+    outlet_pressure,
+    gamma,
+  )
+####
+
+
 def _free_boundary_pressure_targets(
   request: MocReflectedDomainCoupledEulerFreeBoundaryRequest,
 ) -> np.ndarray:
@@ -5761,11 +6795,13 @@ def _cell_residuals(
   ambient_pressure: float,
   free_boundary_pressure_profile: tuple[float, ...] | None,
   outlet_static_pressure: float | None,
+  outlet_boundary_mode: MocReflectedDomainCoupledEulerOutletBoundaryMode,
   gamma: float,
   total_temperature: float,
   gas_constant: float,
   inlet_boundary_mode: MocReflectedDomainCoupledEulerInletBoundaryMode,
   free_boundary_flux_mode: MocReflectedDomainCoupledEulerFreeBoundaryFluxMode,
+  centerline_flux_mode: MocReflectedDomainCoupledEulerCenterlineFluxMode,
   free_boundary_conservative_state_profile: (
     tuple[tuple[float, float, float, float], ...] | None
   ),
@@ -5774,13 +6810,25 @@ def _cell_residuals(
   ),
   inlet_override_states: tuple[np.ndarray, ...] | None = None,
   entropy_closure_profile: Any | None = None,
-) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+  coupled_request: MocReflectedDomainCoupledEulerFreeBoundaryRequest | None = None,
+  attempted_field_states: np.ndarray | None = None,
+) -> tuple[
+  np.ndarray,
+  np.ndarray,
+  np.ndarray,
+  np.ndarray,
+  np.ndarray,
+  float,
+]:
   axial_count, transverse_count = areas.shape
   residual = np.zeros_like(states)
+  global_boundary_flux_magnitude = np.zeros(4, dtype=float)
+  global_explicit_source_integral = np.zeros(4, dtype=float)
   wave_sums = np.zeros_like(areas)
   top_pressures = np.zeros(axial_count, dtype=float)
   top_normal_velocities = np.zeros(axial_count, dtype=float)
   centerline_normal_velocities = np.zeros(axial_count, dtype=float)
+  contact_face_velocities = np.zeros((axial_count, 2), dtype=float)
   use_entropy_compatible_flux = free_boundary_flux_mode is (
     MocReflectedDomainCoupledEulerFreeBoundaryFluxMode
     .CONSERVATIVE_STATE_TRACE_ENTROPY_COMPATIBLE_RUSANOV
@@ -5828,14 +6876,56 @@ def _cell_residuals(
         second = cell[(edge_index + 1) % 4]
         normal_x, normal_y, face_length = _face_geometry(first, second)
         if edge_index == 0 and j == 0:
-          flux, wave = _wall_flux(
-            state,
-            normal_x,
-            normal_y,
-            face_length,
-            gamma,
-            gas_constant,
-          )
+          if centerline_flux_mode is (
+            MocReflectedDomainCoupledEulerCenterlineFluxMode
+            .REFLECTIVE_RUSANOV_RESEARCH
+          ):
+            reflected_state = _reflected_centerline_state(
+              state,
+              normal_x,
+              normal_y,
+              gamma,
+              gas_constant,
+            )
+            flux, wave = live_rusanov_flux(
+              state,
+              reflected_state,
+              normal_x,
+              normal_y,
+              face_length,
+              gamma,
+              gas_constant,
+            )
+          elif centerline_flux_mode is (
+            MocReflectedDomainCoupledEulerCenterlineFluxMode
+            .CHARACTERISTIC_SYMMETRY_RUSANOV_RESEARCH
+          ):
+            characteristic_state = _characteristic_centerline_state(
+              state,
+              normal_x,
+              normal_y,
+              gamma,
+              gas_constant,
+            )
+            flux, wave = live_rusanov_flux(
+              state,
+              characteristic_state,
+              normal_x,
+              normal_y,
+              face_length,
+              gamma,
+              gas_constant,
+            )
+          else:
+            flux, wave = _wall_flux(
+              state,
+              normal_x,
+              normal_y,
+              face_length,
+              gamma,
+              gas_constant,
+            )
+          ####
           _rho, u, v, _pressure, _temperature, _sound_speed = (
             _primitive_from_conservative(state, gamma, gas_constant)
           )
@@ -5860,6 +6950,43 @@ def _cell_residuals(
               gas_constant,
             )
             flux = flux * face_length
+          elif (
+            outlet_boundary_mode
+            is MocReflectedDomainCoupledEulerOutletBoundaryMode
+            .CHARACTERISTIC_PRESSURE_RESEARCH
+          ):
+            _rho, u, v, _pressure, _temperature, sound_speed = (
+              _primitive_from_conservative(state, gamma, gas_constant)
+            )
+            normal_velocity = u * normal_x + v * normal_y
+            if normal_velocity >= sound_speed:
+              flux, wave = _euler_flux(
+                state,
+                normal_x,
+                normal_y,
+                gamma,
+                gas_constant,
+              )
+              flux = flux * face_length
+            else:
+              outlet = _characteristic_pressure_outlet_ghost_state(
+                state,
+                outlet_static_pressure,
+                normal_x,
+                normal_y,
+                gamma,
+                gas_constant,
+              )
+              flux, wave = live_rusanov_flux(
+                state,
+                outlet,
+                normal_x,
+                normal_y,
+                face_length,
+                gamma,
+                gas_constant,
+              )
+            ####
           else:
             outlet = _ambient_ghost_state(
               state,
@@ -5993,7 +7120,7 @@ def _cell_residuals(
             _primitive_from_conservative(state, gamma, gas_constant)
           )
           top_pressures[i] = pressure
-          top_normal_velocities[i] = u * normal_x + v * normal_y
+          contact_face_velocities[i] = (u, v)
         elif edge_index == 2:
           flux, wave = live_rusanov_flux(
             state,
@@ -6031,6 +7158,13 @@ def _cell_residuals(
                 inlet,
                 gamma,
                 gas_constant,
+                request=coupled_request,
+                attempted_field_states=attempted_field_states,
+                inlet_face_index=j,
+                inlet_face_midpoint_m=(
+                  0.5 * float(first[0] + second[0]),
+                  0.5 * float(first[1] + second[1]),
+                ),
               )
             ####
           ####
@@ -6053,6 +7187,14 @@ def _cell_residuals(
             gamma,
             gas_constant,
           )
+        ####
+        if (
+          (edge_index == 0 and j == 0)
+          or (edge_index == 1 and i == axial_count - 1)
+          or (edge_index == 2 and j == transverse_count - 1)
+          or (edge_index == 3 and i == 0)
+        ):
+          global_boundary_flux_magnitude += np.abs(flux)
         ####
         residual[i, j] += flux
         wave_sums[i, j] += wave * face_length
@@ -6077,35 +7219,471 @@ def _cell_residuals(
       ambient_pressure,
       axial_count,
     )
+    ambient_mass_source_fields = _ambient_mass_source_profile_fields(
+      entropy_closure_profile,
+      ambient_pressure,
+      axial_count,
+    )
   else:
     ambient_entrainment_fields = None
+    ambient_mass_source_fields = None
   ####
   if entropy_closure_profile is not None:
     for i in range(axial_count):
       for j in range(transverse_count):
-        target_state = _entropy_closure_source_state(
-          states[i, j],
-          entropy_closure_profile,
-          i,
-          ambient_pressure,
-          gamma,
-          gas_constant,
-          ambient_entrainment_fields,
-        )
-        residual[i, j] += (
-          relaxation_fraction
-          * wave_sums[i, j]
-          * (states[i, j] - target_state)
-        )
+        if ambient_mass_source_fields is not None:
+          ambient_temperatures, ambient_velocities, source_rates = (
+            ambient_mass_source_fields
+          )
+          ambient_density = ambient_pressure / (
+            gas_constant * ambient_temperatures[i]
+          )
+          ambient_u, ambient_v = ambient_velocities[i]
+          mass_source_integral = source_rates[i] * areas[i, j]
+          ambient_specific_total_energy = (
+            ambient_pressure / ((gamma - 1.0) * ambient_density)
+            + 0.5 * (ambient_u * ambient_u + ambient_v * ambient_v)
+          )
+          source_contribution = -np.asarray(
+            (
+              mass_source_integral,
+              mass_source_integral * ambient_u,
+              mass_source_integral * ambient_v,
+              mass_source_integral * ambient_specific_total_energy,
+            ),
+            dtype=float,
+          )
+          residual[i, j] += source_contribution
+          global_explicit_source_integral += source_contribution
+        else:
+          target_state = _entropy_closure_source_state(
+            states[i, j],
+            entropy_closure_profile,
+            i,
+            ambient_pressure,
+            gamma,
+            gas_constant,
+            ambient_entrainment_fields,
+          )
+          source_contribution = (
+            relaxation_fraction
+            * wave_sums[i, j]
+            * (states[i, j] - target_state)
+          )
+          residual[i, j] += source_contribution
+          global_explicit_source_integral += source_contribution
+        ####
       ####
     ####
   ####
+  top_normal_velocities = np.asarray(
+    contact_kinematic_residuals_m_s(
+      points[:, -1, 0],
+      points[:, -1, 1],
+      contact_face_velocities,
+    ),
+    dtype=float,
+  )
+  global_integrated_residual = np.sum(residual, axis=(0, 1))
+  global_integrated_scale = np.maximum(
+    global_boundary_flux_magnitude + np.abs(global_explicit_source_integral),
+    1.0e-12,
+  )
+  global_relative_conservation_residual = float(
+    np.max(np.abs(global_integrated_residual) / global_integrated_scale)
+  )
   return (
     residual,
     wave_sums,
     top_pressures,
     top_normal_velocities,
     centerline_normal_velocities,
+    global_relative_conservation_residual,
+  )
+####
+
+
+@dataclass(frozen=True, slots=True)
+class MocReflectedDomainCoupledEulerResidualLinearization:
+  """Finite-difference Jacobian of the source-bound field/contact residual.
+
+  Rows use the same finite-volume and free-boundary flux kernel as the
+  downstream research solver. Columns are derivatives with respect to scaled
+  conservative cell states followed by scaled free-contact ordinates; the
+  nozzle/fan inlet section is exact and fixed. This is a local research
+  linearization, not evidence of a global plume solution.
+  """
+
+  source_closure_fingerprint: str
+  residual_vector: tuple[float, ...]
+  jacobian_rows: tuple[tuple[float, ...], ...]
+  variable_scales: tuple[float, ...]
+  singular_values: tuple[float, ...]
+  numerical_rank: int
+  relative_step: float
+  condition_number: float | None
+  global_coupling_verified: bool = False
+  production_claim_allowed: bool = False
+
+  def __post_init__(self) -> None:
+    fingerprint = str(self.source_closure_fingerprint)
+    if len(fingerprint) != 64 or any(
+      value not in '0123456789abcdef' for value in fingerprint
+    ):
+      raise ValueError('source_closure_fingerprint must be a lowercase SHA-256 digest')
+    ####
+    residual = tuple(float(value) for value in self.residual_vector)
+    jacobian = tuple(
+      tuple(float(value) for value in row)
+      for row in self.jacobian_rows
+    )
+    scales = tuple(float(value) for value in self.variable_scales)
+    singular_values = tuple(float(value) for value in self.singular_values)
+    if not residual or len(jacobian) != len(residual):
+      raise ValueError('linearization must retain one Jacobian row per residual')
+    ####
+    if not scales or any(len(row) != len(scales) for row in jacobian):
+      raise ValueError('Jacobian columns must match the retained variable scales')
+    ####
+    if len(scales) != len(residual):
+      raise ValueError('source-bound field/contact linearization must be square')
+    ####
+    if any(not isfinite(value) for value in (*residual, *scales, *singular_values)):
+      raise ValueError('linearization values must be finite')
+    ####
+    if any(value <= 0.0 for value in scales):
+      raise ValueError('linearization variable scales must be positive')
+    ####
+    if any(not isfinite(value) for row in jacobian for value in row):
+      raise ValueError('Jacobian entries must be finite')
+    ####
+    if not 0 <= self.numerical_rank <= min(len(residual), len(scales)):
+      raise ValueError('numerical_rank is outside the Jacobian dimensions')
+    ####
+    relative_step = float(self.relative_step)
+    if not isfinite(relative_step) or relative_step <= 0.0:
+      raise ValueError('relative_step must be finite and positive')
+    ####
+    if self.condition_number is not None and (
+      not isfinite(float(self.condition_number)) or self.condition_number < 1.0
+    ):
+      raise ValueError('condition_number must be finite and at least one')
+    ####
+    if self.global_coupling_verified or self.production_claim_allowed:
+      raise ValueError('residual linearization cannot promote global or production claims')
+    ####
+    object.__setattr__(self, 'source_closure_fingerprint', fingerprint)
+    object.__setattr__(self, 'residual_vector', residual)
+    object.__setattr__(self, 'jacobian_rows', jacobian)
+    object.__setattr__(self, 'variable_scales', scales)
+    object.__setattr__(self, 'singular_values', singular_values)
+    object.__setattr__(self, 'relative_step', relative_step)
+    if self.condition_number is not None:
+      object.__setattr__(self, 'condition_number', float(self.condition_number))
+    ####
+  ####
+
+  @property
+  def residual_count(self) -> int:
+    return len(self.residual_vector)
+  ####
+
+  @property
+  def unknown_count(self) -> int:
+    return len(self.variable_scales)
+  ####
+
+  @property
+  def full_column_rank(self) -> bool:
+    return self.numerical_rank == self.unknown_count
+  ####
+
+  def as_report(self) -> dict[str, Any]:
+    return {
+      'model': 'source-bound-coupled-euler-free-boundary-fd-jacobian-v1',
+      'source_closure_fingerprint': self.source_closure_fingerprint,
+      'residual_count': self.residual_count,
+      'unknown_count': self.unknown_count,
+      'numerical_rank': self.numerical_rank,
+      'full_column_rank': self.full_column_rank,
+      'singular_values': self.singular_values,
+      'condition_number': self.condition_number,
+      'relative_step': self.relative_step,
+      'global_coupling_verified': False,
+      'production_claim_allowed': False,
+    }
+  ####
+####
+
+
+def linearize_source_bound_coupled_euler_free_boundary(
+  request: MocReflectedDomainCoupledEulerFreeBoundaryRequest,
+  conservative_states_by_cell: Any,
+  free_boundary_points_m: Any,
+  *,
+  relative_step: float = 1.0e-6,
+) -> MocReflectedDomainCoupledEulerResidualLinearization:
+  """Linearize the exact source-fan Euler/contact operator at a trial state.
+
+  The fan inlet samples are consumed as fixed source data. All cell
+  conservative states and the ``N_x`` downstream contact ordinates are
+  perturbed together through the same face-flux residual used by the solver.
+  A central finite-difference column is used where both perturbed states are
+  admissible; a one-sided column is used at a positivity/mesh boundary.
+  """
+
+  if not isinstance(request, MocReflectedDomainCoupledEulerFreeBoundaryRequest):
+    raise TypeError('request must be MocReflectedDomainCoupledEulerFreeBoundaryRequest')
+  ####
+  if request.inlet_boundary_mode is not (
+    MocReflectedDomainCoupledEulerInletBoundaryMode
+    .SOLVER_OWNED_SOURCE_EXPANSION_FAN_PROFILE
+  ):
+    raise ValueError('linearization requires the exact source-expansion-fan inlet mode')
+  ####
+  step = float(relative_step)
+  if not isfinite(step) or not 0.0 < step < 1.0e-2:
+    raise ValueError('relative_step must lie in (0, 1e-2)')
+  ####
+  _control_x, _control_y, _control_height, gamma = _validate_control_request(request)
+  inlet_x, lower_ordinate, upper_ordinate, inlet_profile_states = (
+    _source_expansion_fan_inlet_result_fields(
+      request.source_expansion_fan_inlet_result,
+      request.mixed_regime_request,
+      request.reference_total_temperature_K,
+      request.gas_constant_J_kgK,
+      request.transverse_cell_count,
+    )
+  )
+  inlet_height = upper_ordinate - lower_ordinate
+  x_stations = np.linspace(
+    inlet_x,
+    inlet_x + request.effective_downstream_length_m,
+    request.axial_cell_count + 1,
+  )
+  states = np.asarray(conservative_states_by_cell, dtype=float)
+  expected_state_shape = (
+    request.axial_cell_count,
+    request.transverse_cell_count,
+    4,
+  )
+  if states.shape != expected_state_shape or not np.isfinite(states).all():
+    raise ValueError(
+      f'conservative_states_by_cell must be a finite array with shape {expected_state_shape}'
+    )
+  ####
+  boundary_points = np.asarray(free_boundary_points_m, dtype=float)
+  if boundary_points.shape != (request.axial_cell_count + 1, 2) or not np.isfinite(
+    boundary_points
+  ).all():
+    raise ValueError('free_boundary_points_m must cover every exact contact node')
+  ####
+  coordinate_tolerance = max(1.0e-10, 1.0e-9 * max(float(np.max(np.abs(x_stations))), 1.0))
+  if not np.allclose(
+    boundary_points[:, 0],
+    x_stations,
+    rtol=0.0,
+    atol=coordinate_tolerance,
+  ):
+    raise ValueError('free-boundary x stations must match the exact source-bound mesh')
+  ####
+  if abs(float(boundary_points[0, 1]) - upper_ordinate) > coordinate_tolerance:
+    raise ValueError('the source-fan inlet contact ordinate must remain pinned')
+  ####
+  ordinates = boundary_points[:, 1]
+  if np.any(ordinates <= lower_ordinate) or np.any(np.diff(ordinates) <= 0.0):
+    raise ValueError('trial contact must remain above the centerline and strictly increasing')
+  ####
+  state_scales = np.empty(4, dtype=float)
+  density_scale = float(np.max(states[:, :, 0]))
+  maximum_speed = 0.0
+  maximum_energy = float(np.max(np.abs(states[:, :, 3])))
+  for state in states.reshape((-1, 4)):
+    _rho, u, v, _pressure, _temperature, _sound_speed = _primitive_from_conservative(
+      state,
+      gamma,
+      request.gas_constant_J_kgK,
+    )
+    maximum_speed = max(maximum_speed, hypot(u, v))
+  ####
+  state_scales[:] = (
+    density_scale,
+    density_scale * maximum_speed,
+    density_scale * maximum_speed,
+    maximum_energy,
+  )
+  if any(not isfinite(value) or value <= 0.0 for value in state_scales):
+    raise ValueError('trial field does not provide positive state scaling')
+  ####
+  def residual_for(
+    trial_states: np.ndarray,
+    trial_ordinates: np.ndarray,
+  ) -> np.ndarray:
+    heights = trial_ordinates - lower_ordinate
+    points, corners, areas, _centers = _build_mesh(
+      x_stations,
+      heights,
+      lower_ordinate,
+      request.transverse_cell_count,
+    )
+    (
+      signed_euler,
+      _waves,
+      _top_pressures,
+      contact_normal_velocity,
+      _centerline_normal_velocity,
+      _global_conservation_residual,
+    ) = _cell_residuals(
+      trial_states,
+      points,
+      corners,
+      areas,
+      request.mixed_regime_request.control_section.points_m,
+      request.mixed_regime_request.control_section.samples,
+      request.mixed_regime_request.ambient_pressure_Pa,
+      request.free_boundary_pressure_profile_Pa,
+      request.outlet_static_pressure_Pa,
+      request.outlet_boundary_mode,
+      gamma,
+      request.reference_total_temperature_K,
+      request.gas_constant_J_kgK,
+      request.inlet_boundary_mode,
+      request.free_boundary_flux_mode,
+      request.centerline_flux_mode,
+      request.free_boundary_conservative_state_profile,
+      request.free_boundary_conservative_flux_profile,
+      tuple(np.asarray(value, dtype=float) for value in inlet_profile_states),
+      request.entropy_closure_profile,
+      coupled_request=request,
+      attempted_field_states=trial_states,
+    )
+    normalized = _normalise_residuals(
+      trial_states,
+      signed_euler,
+      corners,
+      gamma,
+      request.gas_constant_J_kgK,
+      signed=True,
+    )
+    trial_speed_scale = max(
+      hypot(
+        _primitive_from_conservative(
+          state,
+          gamma,
+          request.gas_constant_J_kgK,
+        )[1],
+        _primitive_from_conservative(
+          state,
+          gamma,
+          request.gas_constant_J_kgK,
+        )[2],
+      )
+      for state in trial_states.reshape((-1, 4))
+    )
+    residual_vector = np.asarray(
+      assemble_field_contact_residual_vector(
+        normalized[:, :, :4].reshape((-1, 4)),
+        contact_normal_velocity,
+        contact_velocity_scale_m_s=trial_speed_scale,
+      ),
+      dtype=float,
+    )
+    if len(residual_vector) != trial_states.size + request.axial_cell_count:
+      raise ValueError('trial residual rows do not match field and contact unknowns')
+    ####
+    if not np.isfinite(residual_vector).all():
+      raise ValueError('trial field/contact residual contains non-finite values')
+    ####
+    return residual_vector
+  ####
+  state_variable_count = states.size
+  variable_scales = np.concatenate(
+    (
+      np.tile(state_scales, request.axial_cell_count * request.transverse_cell_count),
+      np.full(request.axial_cell_count, inlet_height, dtype=float),
+    )
+  )
+  scaled_state = states.reshape(-1) / np.tile(
+    state_scales,
+    request.axial_cell_count * request.transverse_cell_count,
+  )
+  scaled_contact = (ordinates[1:] - lower_ordinate) / inlet_height
+  scaled_variables = np.concatenate((scaled_state, scaled_contact))
+  fixed_inlet_ordinate = float(ordinates[0])
+
+  def decode(variables: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    trial_states = (
+      variables[:state_variable_count]
+      * np.tile(
+        state_scales,
+        request.axial_cell_count * request.transverse_cell_count,
+      )
+    ).reshape(expected_state_shape)
+    trial_ordinates = np.concatenate(
+      (
+        np.asarray((fixed_inlet_ordinate,), dtype=float),
+        lower_ordinate + variables[state_variable_count:] * inlet_height,
+      )
+    )
+    return trial_states, trial_ordinates
+  ####
+  base_residual = residual_for(states, ordinates)
+  jacobian = np.empty((len(base_residual), len(scaled_variables)), dtype=float)
+  for column in range(len(scaled_variables)):
+    delta = step * max(abs(float(scaled_variables[column])), 1.0)
+    plus = scaled_variables.copy()
+    minus = scaled_variables.copy()
+    plus[column] += delta
+    minus[column] -= delta
+    plus_residual: np.ndarray | None = None
+    minus_residual: np.ndarray | None = None
+    try:
+      plus_states, plus_ordinates = decode(plus)
+      plus_residual = residual_for(plus_states, plus_ordinates)
+    except (ArithmeticError, FloatingPointError, TypeError, ValueError):
+      pass
+    ####
+    try:
+      minus_states, minus_ordinates = decode(minus)
+      minus_residual = residual_for(minus_states, minus_ordinates)
+    except (ArithmeticError, FloatingPointError, TypeError, ValueError):
+      pass
+    ####
+    if plus_residual is not None and minus_residual is not None:
+      jacobian[:, column] = (plus_residual - minus_residual) / (2.0 * delta)
+    elif plus_residual is not None:
+      jacobian[:, column] = (plus_residual - base_residual) / delta
+    elif minus_residual is not None:
+      jacobian[:, column] = (base_residual - minus_residual) / delta
+    else:
+      raise ValueError(f'no admissible finite-difference trial for column {column}')
+    ####
+  ####
+  singular_values = np.linalg.svd(jacobian, compute_uv=False)
+  rank_tolerance = (
+    max(jacobian.shape)
+    * np.finfo(float).eps
+    * float(singular_values[0])
+  )
+  rank = int(np.linalg.matrix_rank(jacobian, tol=rank_tolerance))
+  smallest = float(singular_values[-1])
+  condition = (
+    None
+    if smallest <= rank_tolerance
+    else float(singular_values[0] / smallest)
+  )
+  return MocReflectedDomainCoupledEulerResidualLinearization(
+    source_closure_fingerprint=request.mixed_regime_request.closure_fingerprint,
+    residual_vector=tuple(float(value) for value in base_residual),
+    jacobian_rows=tuple(
+      tuple(float(value) for value in row)
+      for row in jacobian
+    ),
+    variable_scales=tuple(float(value) for value in variable_scales),
+    singular_values=tuple(float(value) for value in singular_values),
+    numerical_rank=rank,
+    relative_step=step,
+    condition_number=condition,
   )
 ####
 
@@ -6116,6 +7694,8 @@ def _normalise_residuals(
   corners: np.ndarray,
   gamma: float,
   gas_constant: float,
+  *,
+  signed: bool = False,
 ) -> np.ndarray:
   axial_count, transverse_count = residual.shape[:2]
   normalised = np.empty((axial_count, transverse_count, 5), dtype=float)
@@ -6140,14 +7720,18 @@ def _normalise_residuals(
         1.0e-12,
       )
       energy_scale = max((energy + pressure) * sound_speed * perimeter, 1.0e-12)
-      normalised[i, j] = (
-        abs(residual[i, j, 0]) / mass_scale,
-        abs(residual[i, j, 1]) / momentum_scale,
-        abs(residual[i, j, 2]) / momentum_scale,
-        abs(residual[i, j, 3]) / energy_scale,
-        0.0,
+      scale = np.asarray(
+        (mass_scale, momentum_scale, momentum_scale, energy_scale),
+        dtype=float,
       )
-      normalised[i, j, 4] = float(np.max(normalised[i, j, :4]))
+      signed_components = residual[i, j, :4] / scale
+      normalised[i, j, :4] = (
+        signed_components if signed else np.abs(signed_components)
+      )
+      # The composite Euler channel is an admission magnitude even when the
+      # directional component channels are retained for a solver-owned
+      # response.  It has no unique physical sign.
+      normalised[i, j, 4] = float(np.max(np.abs(signed_components)))
     ####
   ####
   return normalised
@@ -6411,6 +7995,13 @@ def _consumed_inlet_boundary_states(
         inlet,
         gamma,
         gas_constant,
+        request=request,
+        attempted_field_states=states,
+        inlet_face_index=index,
+        inlet_face_midpoint_m=(
+          float(request.mixed_regime_request.control_section.points_m[0][0]),
+          lower_ordinate + (index + 0.5) * face_width,
+        ),
       )
     ####
     inlet_states.append(inlet)
@@ -7160,6 +8751,7 @@ def _flatten_field(
   residual_channels: np.ndarray,
   gamma: float,
   gas_constant: float,
+  signed_residual_channels: np.ndarray | None = None,
 ) -> dict[str, tuple[Any, ...]]:
   centers_out: list[tuple[float, float]] = []
   states_out: list[tuple[float, float, float, float]] = []
@@ -7201,6 +8793,14 @@ def _flatten_field(
     'cell_centers_m': tuple(centers_out),
     'conservative_states_by_cell': tuple(states_out),
     'residual_channels_by_cell': tuple(residuals_out),
+    'signed_residual_channels_by_cell': (
+      ()
+      if signed_residual_channels is None
+      else tuple(
+        tuple(float(value) for value in signed_residual_channels[index])
+        for index in np.ndindex(states.shape[:2])
+      )
+    ),
     'density_by_cell_kg_m3': tuple(density),
     'static_pressure_by_cell_Pa': tuple(pressure),
     'temperature_by_cell_K': tuple(temperature),
@@ -7224,6 +8824,7 @@ def _result_from_field(
   centers: np.ndarray,
   corners: np.ndarray,
   residual_channels: np.ndarray,
+  signed_residual_channels: np.ndarray | None,
   residual_history: list[float],
   shape_residual_history: list[float],
   top_pressures: np.ndarray,
@@ -7258,6 +8859,10 @@ def _result_from_field(
   moving_mixed_regime_interface: MocMovingMixedRegimeInterfaceResult | None = None,
   initial_state_source: str | None = None,
   initial_state_field_bound: bool = False,
+  continuation_initial_state_seed_consumed: bool = False,
+  inlet_characteristic_compatibility: (
+    MocReflectedDomainCoupledEulerInletCharacteristicCompatibility | None
+  ) = None,
 ) -> MocReflectedDomainCoupledEulerFreeBoundaryResult:
   flattened = _flatten_field(
     states,
@@ -7265,6 +8870,7 @@ def _result_from_field(
     residual_channels,
     gamma,
     gas_constant,
+    signed_residual_channels,
   )
   inlet_states = (
     inlet_override_states
@@ -7277,15 +8883,22 @@ def _result_from_field(
       gas_constant,
     )
   )
-  consumed_inlet_states = _consumed_inlet_boundary_states(
-    states,
-    free_boundary_heights,
-    lower_ordinate,
-    request,
-    gamma,
-    gas_constant,
-    inlet_override_states,
-  )
+  try:
+    consumed_inlet_states = _consumed_inlet_boundary_states(
+      states,
+      free_boundary_heights,
+      lower_ordinate,
+      request,
+      gamma,
+      gas_constant,
+      inlet_override_states,
+    )
+  except _SubsonicCharacteristicInletFailure as error:
+    if inlet_characteristic_compatibility is None:
+      inlet_characteristic_compatibility = error.compatibility
+    ####
+    consumed_inlet_states = inlet_states
+  ####
   inlet_boundary_states = tuple(
     tuple(float(value) for value in state)
     for state in consumed_inlet_states
@@ -7417,6 +9030,9 @@ def _result_from_field(
     residual_history=tuple(residual_history),
     shape_residual_history_m=tuple(shape_residual_history),
     inlet_boundary_conservative_states_by_face=inlet_boundary_states,
+    inlet_characteristic_compatibility=(
+      inlet_characteristic_compatibility
+    ),
     free_boundary_pressure_residuals_Pa=tuple(
       float(abs(value - target))
       for value, target in zip(top_pressures, pressure_targets, strict=True)
@@ -7542,6 +9158,9 @@ def _result_from_field(
     ),
     initial_state_source=initial_state_source,
     initial_state_field_bound=initial_state_field_bound,
+    continuation_initial_state_seed_consumed=(
+      continuation_initial_state_seed_consumed
+    ),
     free_boundary_pressure_profile_consumed=(
       request.free_boundary_pressure_profile_Pa is not None
     ),
@@ -7573,7 +9192,9 @@ def _result_from_field(
       is MocReflectedDomainCoupledEulerInletBoundaryMode
       .SOLVER_OWNED_PHYSICAL_FIELD_AMBIENT_PRESSURE_FREE_BOUNDARY
     ),
-    inlet_boundary_states_consumed=True,
+    inlet_boundary_states_consumed=(
+      inlet_characteristic_compatibility is None
+    ),
     transonic_frontier_compatibility=transonic_frontier_compatibility,
     transonic_shock_state_compatibility=transonic_shock_state_compatibility,
     control_section_compatibility=control_section_compatibility,
@@ -7600,6 +9221,7 @@ def _solve_pseudo_time(
   np.ndarray,
   np.ndarray,
   np.ndarray,
+  float,
 ]:
   residual_history: list[float] = []
   residual = np.zeros_like(states)
@@ -7607,6 +9229,7 @@ def _solve_pseudo_time(
   top_pressures = np.zeros(areas.shape[0], dtype=float)
   top_normal_velocities = np.zeros(areas.shape[0], dtype=float)
   centerline_normal_velocities = np.zeros(areas.shape[0], dtype=float)
+  global_relative_conservation_residual = float('inf')
   converged = False
   positivity_failure = False
   for _iteration in range(request.max_pseudo_iterations):
@@ -7616,6 +9239,7 @@ def _solve_pseudo_time(
       top_pressures,
       top_normal_velocities,
       centerline_normal_velocities,
+      global_relative_conservation_residual,
     ) = _cell_residuals(
       states,
       points,
@@ -7626,15 +9250,19 @@ def _solve_pseudo_time(
       request.mixed_regime_request.ambient_pressure_Pa,
       request.free_boundary_pressure_profile_Pa,
       request.outlet_static_pressure_Pa,
+      request.outlet_boundary_mode,
       gamma,
       request.reference_total_temperature_K,
       request.gas_constant_J_kgK,
       request.inlet_boundary_mode,
       request.free_boundary_flux_mode,
+      request.centerline_flux_mode,
       request.free_boundary_conservative_state_profile,
       request.free_boundary_conservative_flux_profile,
       inlet_override_states,
       request.entropy_closure_profile,
+      coupled_request=request,
+      attempted_field_states=states,
     )
     normalised = _normalise_residuals(
       states,
@@ -7644,12 +9272,18 @@ def _solve_pseudo_time(
       request.gas_constant_J_kgK,
     )
     maximum_residual = float(np.max(normalised[..., 4]))
-    if not isfinite(maximum_residual):
+    if not isfinite(maximum_residual) or not isfinite(
+      global_relative_conservation_residual
+    ):
       positivity_failure = True
       break
     ####
     residual_history.append(maximum_residual)
-    if maximum_residual <= request.euler_residual_tolerance:
+    if (
+      maximum_residual <= request.euler_residual_tolerance
+      and global_relative_conservation_residual
+      <= request.euler_residual_tolerance
+    ):
       converged = True
       break
     ####
@@ -7694,6 +9328,7 @@ def _solve_pseudo_time(
     top_normal_velocities,
     centerline_normal_velocities,
     residual,
+    global_relative_conservation_residual,
   )
 ####
 
@@ -7736,6 +9371,30 @@ def solve_reflected_domain_coupled_euler_free_boundary(
       str(error),
       request,
     )
+  ####
+  if request.inlet_boundary_mode is (
+    MocReflectedDomainCoupledEulerInletBoundaryMode
+    .SOLVER_OWNED_SOURCE_EXPANSION_FAN_PROFILE
+  ):
+    try:
+      x_start, lower_ordinate, upper_ordinate, _ = (
+        _source_expansion_fan_inlet_result_fields(
+          request.source_expansion_fan_inlet_result,
+          request.mixed_regime_request,
+          request.reference_total_temperature_K,
+          request.gas_constant_J_kgK,
+          request.transverse_cell_count,
+        )
+      )
+      inlet_height = upper_ordinate - lower_ordinate
+    except (ArithmeticError, FloatingPointError, TypeError, ValueError) as error:
+      return _failure(
+        MocReflectedDomainCoupledEulerFreeBoundaryStatus
+        .INLET_SOURCE_EXPANSION_FAN_PROFILE_FAILURE,
+        f'source-expansion-fan inlet frame failed validation: {error}',
+        request,
+      )
+    ####
   ####
   moving_mixed_regime_mode = request.inlet_boundary_mode in (
     MocReflectedDomainCoupledEulerInletBoundaryMode
@@ -7991,10 +9650,47 @@ def solve_reflected_domain_coupled_euler_free_boundary(
   physical_field_continuation_result: (
     MocPhysicalFieldContinuationProfileResult | None
   ) = None
+  continuation_seed_consumed = False
   moving_mixed_regime_interface: MocMovingMixedRegimeInterfaceResult | None = None
   initial_state_source: str | None = None
   initial_state_field_bound = False
-  if (
+  if request.inlet_boundary_mode is (
+    MocReflectedDomainCoupledEulerInletBoundaryMode
+    .SOLVER_OWNED_SOURCE_EXPANSION_FAN_PROFILE
+  ):
+    try:
+      inlet_result = request.source_expansion_fan_inlet_result
+      assert inlet_result is not None
+      inlet_profile_request = inlet_result.request
+      inlet_profile = inlet_result.profile
+      assert inlet_profile is not None
+      from exhaust_plume.validation.moc_global_transonic_expansion_euler_inlet import (
+        measure_global_transonic_expansion_euler_inlet,
+      )
+
+      inlet_audit = measure_global_transonic_expansion_euler_inlet(
+        inlet_profile_request,
+        inlet_profile,
+      )
+      if not inlet_audit.converged:
+        raise RuntimeError(
+          'source-expansion-fan inlet profile failed independent replay: '
+          f'{inlet_audit.message}'
+        )
+      ####
+      inlet_override_states = tuple(
+        np.asarray(sample.conservative_state_rho_rhou_rhov_E, dtype=float)
+        for sample in inlet_profile.samples
+      )
+    except (ArithmeticError, FloatingPointError, TypeError, ValueError, RuntimeError) as error:
+      return _failure(
+        MocReflectedDomainCoupledEulerFreeBoundaryStatus
+        .INLET_SOURCE_EXPANSION_FAN_PROFILE_FAILURE,
+        f'source-expansion-fan inlet profile could not be consumed: {error}',
+        request,
+      )
+    ####
+  elif (
     request.inlet_boundary_mode
     is MocReflectedDomainCoupledEulerInletBoundaryMode.SCALAR_NORMAL_SHOCK_BRANCH
   ):
@@ -8109,6 +9805,19 @@ def solve_reflected_domain_coupled_euler_free_boundary(
     x_start + downstream_length,
     request.axial_cell_count + 1,
   )
+  continuation_seed = request.continuation_initial_state_seed
+  if continuation_seed is not None:
+    try:
+      continuation_seed.validate_for_request(request, inlet_override_states)
+    except (ArithmeticError, FloatingPointError, TypeError, ValueError) as error:
+      return _failure(
+        MocReflectedDomainCoupledEulerFreeBoundaryStatus
+        .INITIAL_STATE_SEED_FAILURE,
+        f'same-fidelity continuation seed is incompatible: {error}',
+        request,
+      )
+    ####
+  ####
   try:
     _validate_conservative_state_profile_frame(request, x_stations)
   except (TypeError, ValueError) as error:
@@ -8125,7 +9834,7 @@ def solve_reflected_domain_coupled_euler_free_boundary(
   ) and (
     request.free_boundary_pressure_profile_Pa is None
     or request.free_boundary_geometry_profile_y_m is None
-  ):
+  ) and request.upstream_state_equation is None:
     pressure_x_stations = 0.5 * (x_stations[:-1] + x_stations[1:])
     neighbor_pressures: tuple[float, ...] | None = None
     neighbor_geometry: tuple[float, ...] | None = None
@@ -8292,6 +10001,8 @@ def solve_reflected_domain_coupled_euler_free_boundary(
       .SOLVER_OWNED_MOVING_MIXED_REGIME_SUBSONIC_FIELD,
       MocReflectedDomainCoupledEulerInletBoundaryMode
       .SOLVER_OWNED_MOVING_MIXED_REGIME_TWO_SIDED_FIELD,
+      MocReflectedDomainCoupledEulerInletBoundaryMode
+      .SOLVER_OWNED_SOURCE_EXPANSION_FAN_PROFILE,
     )
     else request.mixed_regime_request.initial_outlet_height_m
   )
@@ -8304,6 +10015,20 @@ def solve_reflected_domain_coupled_euler_free_boundary(
   if geometry_targets is not None:
     free_boundary_heights = geometry_targets - lower_ordinate
     free_boundary_heights[0] = inlet_height
+  ####
+  if continuation_seed is not None:
+    try:
+      free_boundary_heights = continuation_seed.initial_boundary_heights(
+        x_stations
+      )
+    except (ArithmeticError, FloatingPointError, TypeError, ValueError) as error:
+      return _failure(
+        MocReflectedDomainCoupledEulerFreeBoundaryStatus
+        .INITIAL_STATE_SEED_FAILURE,
+        f'same-fidelity continuation geometry seed is invalid: {error}',
+        request,
+      )
+    ####
   ####
   residual_history: list[float] = []
   shape_residual_history: list[float] = []
@@ -8324,6 +10049,7 @@ def solve_reflected_domain_coupled_euler_free_boundary(
     (request.axial_cell_count, request.transverse_cell_count, 4),
     dtype=float,
   )
+  final_global_relative_conservation_residual = float('inf')
   pseudo_iteration_count = 0
   entropy_residual = None
   entropy_production_fraction = None
@@ -8336,6 +10062,7 @@ def solve_reflected_domain_coupled_euler_free_boundary(
   converged = False
   status = MocReflectedDomainCoupledEulerFreeBoundaryStatus.RESIDUAL_FAILURE
   message = 'coupled Euler/free-boundary solve reached its iteration limit'
+  inlet_characteristic_compatibility = None
   for shape_iteration in range(1, request.max_shape_iterations + 1):
     try:
       points, corners, areas, centers = _build_mesh(
@@ -8345,21 +10072,34 @@ def solve_reflected_domain_coupled_euler_free_boundary(
         request.transverse_cell_count,
       )
       if states is None:
-        states = _initial_states(
-          centers,
-          free_boundary_heights,
-          lower_ordinate,
-          request.mixed_regime_request.control_section.points_m,
-          request.mixed_regime_request.control_section.samples,
-          gamma,
-          request.reference_total_temperature_K,
-          request.gas_constant_J_kgK,
-          inlet_override_states,
-          physical_field=physical_field_for_initialization,
-        )
-        if physical_field_for_initialization is not None:
-          initial_state_source = PHYSICAL_FIELD_EXACT_INITIAL_STATE_SOURCE
-          initial_state_field_bound = True
+        if continuation_seed is not None:
+          try:
+            states = continuation_seed.initial_conservative_states(
+              centers,
+              free_boundary_heights,
+            )
+          except (ArithmeticError, FloatingPointError, TypeError, ValueError) as error:
+            raise _ContinuationInitialStateSeedFailure(str(error)) from error
+          ####
+          initial_state_source = continuation_seed.as_report()['model']
+          continuation_seed_consumed = True
+        else:
+          states = _initial_states(
+            centers,
+            free_boundary_heights,
+            lower_ordinate,
+            request.mixed_regime_request.control_section.points_m,
+            request.mixed_regime_request.control_section.samples,
+            gamma,
+            request.reference_total_temperature_K,
+            request.gas_constant_J_kgK,
+            inlet_override_states,
+            physical_field=physical_field_for_initialization,
+          )
+          if physical_field_for_initialization is not None:
+            initial_state_source = PHYSICAL_FIELD_EXACT_INITIAL_STATE_SOURCE
+            initial_state_field_bound = True
+          ####
         ####
       ####
       (
@@ -8371,6 +10111,7 @@ def solve_reflected_domain_coupled_euler_free_boundary(
         final_top_normal_velocities,
         final_centerline_normal_velocities,
         final_residual,
+        final_global_relative_conservation_residual,
       ) = _solve_pseudo_time(
         states,
         points,
@@ -8386,12 +10127,41 @@ def solve_reflected_domain_coupled_euler_free_boundary(
     except FloatingPointError as error:
       status = MocReflectedDomainCoupledEulerFreeBoundaryStatus.POSITIVITY_FAILURE
       message = str(error)
+      # Preserve a valid failure packet when the first residual/primitive
+      # evaluation aborts before the top-boundary diagnostics are populated.
+      # These are placeholders for the failure record only; the field and
+      # boundary verification gates remain false.
+      final_top_pressures = pressure_targets.copy()
+      final_top_normal_velocities.fill(0.0)
+      final_centerline_normal_velocities.fill(0.0)
+      break
+    except _OutletCharacteristicBoundaryFailure as error:
+      status = (
+        MocReflectedDomainCoupledEulerFreeBoundaryStatus
+        .OUTLET_CHARACTERISTIC_FAILURE
+      )
+      message = str(error)
       break
     except _PhysicalFieldInitialStateFailure as error:
       status = (
         MocReflectedDomainCoupledEulerFreeBoundaryStatus
         .INLET_PHYSICAL_FIELD_CONTINUATION_FAILURE
       )
+      message = str(error)
+      break
+    except _ContinuationInitialStateSeedFailure as error:
+      status = (
+        MocReflectedDomainCoupledEulerFreeBoundaryStatus
+        .INITIAL_STATE_SEED_FAILURE
+      )
+      message = str(error)
+      break
+    except _SubsonicCharacteristicInletFailure as error:
+      status = (
+        MocReflectedDomainCoupledEulerFreeBoundaryStatus
+        .INLET_CHARACTERISTIC_FAILURE
+      )
+      inlet_characteristic_compatibility = error.compatibility
       message = str(error)
       break
     except RuntimeError as error:
@@ -8415,6 +10185,12 @@ def solve_reflected_domain_coupled_euler_free_boundary(
     if positivity_failure:
       status = MocReflectedDomainCoupledEulerFreeBoundaryStatus.POSITIVITY_FAILURE
       message = 'pseudo-time update could not retain positive density and pressure'
+      # A rejected trial can leave the last boundary diagnostic untouched
+      # (zero).  Keep the failure result structurally valid without turning
+      # the target pressure into evidence that the boundary condition passed.
+      final_top_pressures = pressure_targets.copy()
+      final_top_normal_velocities.fill(0.0)
+      final_centerline_normal_velocities.fill(0.0)
       break
     ####
     normalised = _normalise_residuals(
@@ -8424,9 +10200,12 @@ def solve_reflected_domain_coupled_euler_free_boundary(
       gamma,
       request.gas_constant_J_kgK,
     )
+    maximum_final_cell_residual = float(np.max(normalised[..., 4]))
     field_verified = bool(
       inner_converged
-      and float(np.max(normalised[..., 4])) <= request.euler_residual_tolerance
+      and maximum_final_cell_residual <= request.euler_residual_tolerance
+      and final_global_relative_conservation_residual
+      <= request.euler_residual_tolerance
     )
     new_heights = free_boundary_heights.copy()
     new_heights[0] = inlet_height
@@ -8563,7 +10342,20 @@ def solve_reflected_domain_coupled_euler_free_boundary(
   if not converged and status is MocReflectedDomainCoupledEulerFreeBoundaryStatus.RESIDUAL_FAILURE:
     if not field_verified:
       status = MocReflectedDomainCoupledEulerFreeBoundaryStatus.RESIDUAL_FAILURE
-      message = 'coupled Euler conservative residual tolerance was not reached'
+      if (
+        maximum_final_cell_residual <= request.euler_residual_tolerance
+        and final_global_relative_conservation_residual
+        > request.euler_residual_tolerance
+      ):
+        message = (
+          'integrated boundary-flux-plus-source conservation tolerance was '
+          'not reached'
+        )
+      else:
+        message = (
+          'coupled Euler conservative residual tolerance was not reached'
+        )
+      ####
     elif not boundary_verified:
       status = MocReflectedDomainCoupledEulerFreeBoundaryStatus.FREE_BOUNDARY_FAILURE
       message = 'free-boundary pressure or tangency tolerance was not reached'
@@ -8581,6 +10373,14 @@ def solve_reflected_domain_coupled_euler_free_boundary(
     gamma,
     request.gas_constant_J_kgK,
   )
+  signed_residual_channels = _normalise_residuals(
+    states,
+    final_residual,
+    corners,
+    gamma,
+    request.gas_constant_J_kgK,
+    signed=True,
+  )
   return _result_from_field(
     status,
     request,
@@ -8592,6 +10392,7 @@ def solve_reflected_domain_coupled_euler_free_boundary(
     centers,
     corners,
     residual_channels,
+    signed_residual_channels,
     residual_history,
     shape_residual_history,
     final_top_pressures,
@@ -8620,5 +10421,9 @@ def solve_reflected_domain_coupled_euler_free_boundary(
     moving_mixed_regime_interface,
     initial_state_source=initial_state_source,
     initial_state_field_bound=initial_state_field_bound,
+    continuation_initial_state_seed_consumed=continuation_seed_consumed,
+    inlet_characteristic_compatibility=(
+      inlet_characteristic_compatibility
+    ),
   )
 ####

@@ -193,6 +193,8 @@ class MocReflectedDomainGlobalCoupledPressureFreeBoundaryRefinementCase:
         response.normal_velocity_residuals_m_s,
         response.coordinate_offsets_m,
         response.tangent_offsets_rad,
+        response.coupled_flow_tangent_rad,
+        response.flow_tangent_offsets_rad,
         response.pressure_offsets_Pa,
         response.normal_velocity_values_m_s,
       )

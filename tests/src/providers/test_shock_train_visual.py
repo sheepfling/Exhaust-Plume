@@ -7,6 +7,9 @@ from exhaust_plume import (
   CaloricallyPerfectGas,
   NozzleExitInput,
   Pose,
+  MODEL_LANE_VISUALIZATION_CAPABILITY,
+  MODEL_LANE_VISUALIZATION_V1,
+  ModelLaneVisualizationRequest,
   VISUAL_SECTIONED_TUBE_CAPABILITY,
   VISUAL_SECTIONED_TUBE_V1,
   VisualSampling,
@@ -14,12 +17,24 @@ from exhaust_plume import (
   derive_ambient_state,
   derive_uniform_nozzle_exit,
 )
+from exhaust_plume.api.v1 import (
+  SPATIAL_LOCAL_FIELD_CAPABILITY,
+  canonical_digest,
+)
 from exhaust_plume.contracts.errors import InvalidProductRequestError, ProviderConfigurationError
 from exhaust_plume.models.shock_train import ShockTrainCalibration, ShockTrainTerminationPolicy
+from exhaust_plume.models.shock_cells import solve_shock_cells
+from exhaust_plume.models.shock_train import solve_shock_train
 from exhaust_plume.providers import (
   ShockTrainVisualConfiguration,
   ShockTrainVisualDefinition,
   ShockTrainVisualProvider,
+  ShockTrainVisualOperatingState,
+)
+from exhaust_plume.products.model_visualization import ModelVisualizationLane, standardize_model_visualization
+from src.providers.model_lane_assertions import (
+  assert_model_lane_local_field_query,
+  assert_model_lane_matches_bundle,
 )
 
 
@@ -101,7 +116,11 @@ def _request(*, maximum_axial_extent_m: float | None = None) -> VisualSectionedT
 
 def test_reduced_order_provider_is_visual_only_and_requires_explicit_calibration() -> None:
   provider = ShockTrainVisualProvider()
-  assert provider.descriptor.supported_capabilities == (VISUAL_SECTIONED_TUBE_CAPABILITY,)
+  assert provider.descriptor.supported_capabilities == (
+    VISUAL_SECTIONED_TUBE_CAPABILITY,
+    MODEL_LANE_VISUALIZATION_CAPABILITY,
+    SPATIAL_LOCAL_FIELD_CAPABILITY,
+  )
   assert 'fidelity profile: shock-cell-reduced-order-v1' in provider.descriptor.notes
   session = provider.create_session(definition=ShockTrainVisualDefinition(nozzle_radius_m=0.019))
   exit_state, ambient = _states()
@@ -118,7 +137,31 @@ def test_reduced_order_provider_is_visual_only_and_requires_explicit_calibration
 
 def test_reduced_order_provider_exposes_scaled_train_with_claim_ceiling() -> None:
   _, snapshot = _snapshot()
+  request = _request()
   result = snapshot.evaluate(VISUAL_SECTIONED_TUBE_V1, _request())
+  model_lane = snapshot.evaluate(
+    MODEL_LANE_VISUALIZATION_V1,
+    ModelLaneVisualizationRequest(visual_request=request),
+  )
+  exit_state, ambient = _states()
+  configuration = _configuration()
+  operating_state = ShockTrainVisualOperatingState(
+    nozzle_exit=exit_state,
+    ambient=ambient,
+    time_s=0.0,
+  )
+  raw_train = solve_shock_train(
+    solve_shock_cells(configuration.solver_config(operating_state)),
+    configuration.calibration,
+    configuration.termination_policy,
+  )
+  raw_bundle = standardize_model_visualization(
+    raw_train,
+    lane=ModelVisualizationLane.REDUCED_ORDER_SHOCK_TRAIN,
+    frame_id=request.output_frame_id,
+    section_count=request.sampling.maximum_section_count,
+    maximum_axial_extent_m=request.sampling.maximum_axial_extent_m,
+  )
   assert result.metadata.capability == VISUAL_SECTIONED_TUBE_CAPABILITY
   assert result.metadata.provenance.provider_id == 'plume.shock-train-reduced-order'
   assert result.metadata.claims.geometry.value == 'engineering_approximate'
@@ -127,6 +170,15 @@ def test_reduced_order_provider_exposes_scaled_train_with_claim_ceiling() -> Non
   assert len(result.sections) == 16
   assert result.summary.length_m > 0.0
   assert set(result.channels) == {'core_radius_fraction', 'opacity_weight', 'shock_weight'}
+  assert model_lane.metadata.snapshot == snapshot.metadata
+  assert model_lane.sectioned_tube.metadata.snapshot == snapshot.metadata
+  assert model_lane.sectioned_tube.metadata.request_digest_sha256 == canonical_digest(_request())
+  assert model_lane.sectioned_tube.metadata.provenance.provider_id == result.metadata.provenance.provider_id
+  assert model_lane.lane_id.value == 'shock-cell-reduced-order-v1'
+  assert model_lane.claims.production_claim_allowed is False
+  assert model_lane.fields
+  assert_model_lane_matches_bundle(model_lane, raw_bundle)
+  assert_model_lane_local_field_query(snapshot, model_lane)
 ####
 
 
@@ -140,6 +192,7 @@ def test_visual_extent_clips_the_train_without_relabeling_termination() -> None:
 
 def test_matched_flow_requires_a_consumer_display_extent() -> None:
   _, snapshot = _snapshot(matched=True)
+  assert not snapshot.supports(MODEL_LANE_VISUALIZATION_CAPABILITY)
   with pytest.raises(InvalidProductRequestError, match='maximum_axial_extent_m'):
     snapshot.evaluate(VISUAL_SECTIONED_TUBE_V1, _request())
   ####

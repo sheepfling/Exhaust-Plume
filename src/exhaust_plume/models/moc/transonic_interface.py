@@ -886,10 +886,12 @@ class MocTransonicShockInterfaceFieldPlacementRequest:
   downstream of an explicit solver-owned anchor when one is supplied, and
   samples only inside the closed field.
   When a downstream static-pressure target is supplied, every retained
-  candidate is evaluated against the derived normal-shock profile and an
-  unreachable target returns a typed stop with the best candidate retained.
-  It does not extrapolate a state, project a shock surface, or close the
-  downstream mixed-regime field.
+  candidate is evaluated against the derived immediate post-shock profile and
+  an unreachable target returns a typed stop with the best candidate retained.
+  This optional local interface target is distinct from the ambient
+  free-boundary pressure imposed by a downstream coupled solve. Placement does
+  not extrapolate a state, project a shock surface, or close the downstream
+  mixed-regime field.
   """
 
   field: MocPhysicalPostShockFieldResult

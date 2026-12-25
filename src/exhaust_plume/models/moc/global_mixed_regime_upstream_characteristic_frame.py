@@ -67,6 +67,9 @@ class MocReflectedDomainGlobalMixedRegimeUpstreamCharacteristicFrameStatus(
   CONVERGED_LOCAL_RESEARCH_PRIMITIVE_FRAME = (
     'converged-local-research-mixed-regime-primitive-boundary-frame'
   )
+  COMPLETED_RESEARCH_PRIMITIVE_FRAME_WITH_OPEN_FIELD_ENTROPY = (
+    'completed-research-mixed-regime-primitive-boundary-frame-with-open-field-entropy'
+  )
   INVALID_INPUT = 'invalid_input'
   STATE_EQUATION_REQUIRED = (
     'upstream-characteristic-frame-state-equation-required'
@@ -87,6 +90,9 @@ class MocReflectedDomainGlobalMixedRegimeUpstreamCharacteristicFrameAuditStatus(
 
   VERIFIED_LOCAL_RESEARCH_PRIMITIVE_FRAME = (
     'verified-local-research-mixed-regime-primitive-boundary-frame'
+  )
+  VERIFIED_LOCAL_RESEARCH_PRIMITIVE_FRAME_WITH_OPEN_FIELD_ENTROPY = (
+    'verified-local-research-mixed-regime-primitive-boundary-frame-with-open-field-entropy'
   )
   INVALID_INPUT = 'invalid_input'
   REPLAY_FAILURE = 'upstream-characteristic-frame-audit-replay-failure'
@@ -154,6 +160,8 @@ class MocReflectedDomainGlobalMixedRegimeUpstreamCharacteristicFrameRequest:
   entropy_tolerance: float = 1.0e-8
   state_tolerance: float = 1.0e-10
   sonic_tolerance: float = 1.0e-8
+  field_entropy_target_tolerance: float = 1.0e-8
+  use_final_field_state_profile: bool = False
   source: str = (
     MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_UPSTREAM_CHARACTERISTIC_FRAME_MODEL
   )
@@ -167,8 +175,16 @@ class MocReflectedDomainGlobalMixedRegimeUpstreamCharacteristicFrameRequest:
         'upstream_state_equation must be a typed upstream state-equation result'
       )
     ####
-    for name in ('entropy_tolerance', 'state_tolerance', 'sonic_tolerance'):
+    for name in (
+      'entropy_tolerance',
+      'state_tolerance',
+      'sonic_tolerance',
+      'field_entropy_target_tolerance',
+    ):
       object.__setattr__(self, name, _positive_float(getattr(self, name), name))
+    ####
+    if not isinstance(self.use_final_field_state_profile, bool):
+      raise TypeError('use_final_field_state_profile must be a bool')
     ####
     object.__setattr__(self, 'source', str(self.source))
     if not self.source:
@@ -195,6 +211,8 @@ class MocReflectedDomainGlobalMixedRegimeUpstreamCharacteristicFrameRequest:
       'entropy_tolerance': self.entropy_tolerance,
       'state_tolerance': self.state_tolerance,
       'sonic_tolerance': self.sonic_tolerance,
+      'field_entropy_target_tolerance': self.field_entropy_target_tolerance,
+      'use_final_field_state_profile': self.use_final_field_state_profile,
       'source': self.source,
       'research_only': True,
       'production_claim_allowed': False,
@@ -334,6 +352,9 @@ class MocReflectedDomainGlobalMixedRegimeUpstreamCharacteristicFrameResult:
   samples: tuple[MocReflectedDomainGlobalMixedRegimeUpstreamCharacteristicFrameSample, ...] = ()
   target_frame_verified: bool = False
   source_state_equation_consumed: bool = False
+  final_field_state_profile_consumed: bool = False
+  field_entropy_target_log_residuals: tuple[float, ...] = ()
+  field_entropy_target_residual_verified: bool = False
   primitive_frame_verified: bool = False
   state_roundtrip_verified: bool = False
   entropy_lineage_verified: bool = False
@@ -376,9 +397,22 @@ class MocReflectedDomainGlobalMixedRegimeUpstreamCharacteristicFrameResult:
       raise TypeError('samples must contain typed characteristic-frame samples')
     ####
     object.__setattr__(self, 'samples', samples)
+    entropy_residuals = tuple(
+      float(value) for value in self.field_entropy_target_log_residuals
+    )
+    if any(not isfinite(value) for value in entropy_residuals):
+      raise ValueError('field_entropy_target_log_residuals must be finite')
+    ####
+    object.__setattr__(
+      self,
+      'field_entropy_target_log_residuals',
+      entropy_residuals,
+    )
     for name in (
       'target_frame_verified',
       'source_state_equation_consumed',
+      'final_field_state_profile_consumed',
+      'field_entropy_target_residual_verified',
       'primitive_frame_verified',
       'state_roundtrip_verified',
       'entropy_lineage_verified',
@@ -416,6 +450,39 @@ class MocReflectedDomainGlobalMixedRegimeUpstreamCharacteristicFrameResult:
       .CONVERGED_LOCAL_RESEARCH_PRIMITIVE_FRAME
       and self.target_frame_verified
       and self.source_state_equation_consumed
+      and (
+        self.request is None
+        or not self.request.use_final_field_state_profile
+        or (
+          self.final_field_state_profile_consumed
+          and self.field_entropy_target_residual_verified
+        )
+      )
+      and self.primitive_frame_verified
+      and self.state_roundtrip_verified
+      and self.entropy_lineage_verified
+      and self.samples
+    )
+  ####
+
+  @property
+  def primitive_frame_available(self) -> bool:
+    """Whether retained primitive samples are usable for diagnostics.
+
+    A fresh cell-centered field may be physically dimensionalized and
+    round-trip cleanly before its entropy is aligned with the requested
+    boundary target.  That state is useful for local flux diagnostics but is
+    not a converged boundary frame and cannot enter equation promotion.
+    """
+
+    return bool(
+      self.target_frame_verified
+      and self.source_state_equation_consumed
+      and (
+        self.request is None
+        or not self.request.use_final_field_state_profile
+        or self.final_field_state_profile_consumed
+      )
       and self.primitive_frame_verified
       and self.state_roundtrip_verified
       and self.entropy_lineage_verified
@@ -453,6 +520,7 @@ class MocReflectedDomainGlobalMixedRegimeUpstreamCharacteristicFrameResult:
       'model': MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_UPSTREAM_CHARACTERISTIC_FRAME_MODEL,
       'status': self.status.value,
       'converged': self.converged,
+      'primitive_frame_available': self.primitive_frame_available,
       'characteristic_equation_ready': self.characteristic_equation_ready,
       'component_names': self.component_names,
       'source_closure_fingerprint': (
@@ -468,6 +536,13 @@ class MocReflectedDomainGlobalMixedRegimeUpstreamCharacteristicFrameResult:
       'samples': [sample.as_report() for sample in self.samples],
       'target_frame_verified': self.target_frame_verified,
       'source_state_equation_consumed': self.source_state_equation_consumed,
+      'final_field_state_profile_consumed': self.final_field_state_profile_consumed,
+      'field_entropy_target_log_residuals': (
+        self.field_entropy_target_log_residuals
+      ),
+      'field_entropy_target_residual_verified': (
+        self.field_entropy_target_residual_verified
+      ),
       'primitive_frame_verified': self.primitive_frame_verified,
       'state_roundtrip_verified': self.state_roundtrip_verified,
       'entropy_lineage_verified': self.entropy_lineage_verified,
@@ -500,6 +575,7 @@ class MocReflectedDomainGlobalMixedRegimeUpstreamCharacteristicFrameAudit:
   result: MocReflectedDomainGlobalMixedRegimeUpstreamCharacteristicFrameResult | None
   replay: MocReflectedDomainGlobalMixedRegimeUpstreamCharacteristicFrameResult | None
   target_frame_replayed: bool = False
+  field_entropy_target_replayed: bool = False
   primitive_frame_replayed: bool = False
   state_roundtrip_replayed: bool = False
   entropy_lineage_replayed: bool = False
@@ -530,6 +606,7 @@ class MocReflectedDomainGlobalMixedRegimeUpstreamCharacteristicFrameAudit:
     ####
     for name in (
       'target_frame_replayed',
+      'field_entropy_target_replayed',
       'primitive_frame_replayed',
       'state_roundtrip_replayed',
       'entropy_lineage_replayed',
@@ -562,8 +639,12 @@ class MocReflectedDomainGlobalMixedRegimeUpstreamCharacteristicFrameAudit:
   def converged(self) -> bool:
     return bool(
       self.status
-      is MocReflectedDomainGlobalMixedRegimeUpstreamCharacteristicFrameAuditStatus
-      .VERIFIED_LOCAL_RESEARCH_PRIMITIVE_FRAME
+      in {
+        MocReflectedDomainGlobalMixedRegimeUpstreamCharacteristicFrameAuditStatus
+        .VERIFIED_LOCAL_RESEARCH_PRIMITIVE_FRAME,
+        MocReflectedDomainGlobalMixedRegimeUpstreamCharacteristicFrameAuditStatus
+        .VERIFIED_LOCAL_RESEARCH_PRIMITIVE_FRAME_WITH_OPEN_FIELD_ENTROPY,
+      }
       and self.independent_frame_verified
     )
   ####
@@ -576,6 +657,7 @@ class MocReflectedDomainGlobalMixedRegimeUpstreamCharacteristicFrameAudit:
       'audit_status': self.status.value,
       'converged': self.converged,
       'target_frame_replayed': self.target_frame_replayed,
+      'field_entropy_target_replayed': self.field_entropy_target_replayed,
       'primitive_frame_replayed': self.primitive_frame_replayed,
       'state_roundtrip_replayed': self.state_roundtrip_replayed,
       'entropy_lineage_replayed': self.entropy_lineage_replayed,
@@ -687,6 +769,87 @@ def _convert_state(
 ####
 
 
+def _entropy_proxy_from_state(
+  state: tuple[float, float, float, float],
+  gamma: float,
+) -> float:
+  density, momentum_x, momentum_y, total_energy = state
+  if density <= 0.0 or total_energy <= 0.0:
+    raise ValueError('final field state must have positive density and energy')
+  ####
+  velocity_squared = (momentum_x / density) ** 2 + (
+    momentum_y / density
+  ) ** 2
+  pressure = (gamma - 1.0) * (
+    total_energy - 0.5 * density * velocity_squared
+  )
+  if not isfinite(pressure) or pressure <= 0.0:
+    raise ValueError('final field state must have positive static pressure')
+  ####
+  entropy_proxy = pressure / density**gamma
+  if not isfinite(entropy_proxy) or entropy_proxy <= 0.0:
+    raise ValueError('final field state entropy proxy must be positive')
+  ####
+  return entropy_proxy
+####
+
+
+def _final_field_profile(
+  equation: MocReflectedDomainGlobalMixedRegimeUpstreamStateEquationResult,
+) -> tuple[
+  tuple[tuple[float, float], ...],
+  tuple[tuple[float, float, float, float], ...],
+  tuple[float, ...],
+  tuple[float, ...],
+]:
+  """Return fresh cell states and their target-entropy residuals."""
+
+  equation_request = equation.request
+  if equation_request is None:
+    raise ValueError('final field framing requires the retained equation request')
+  ####
+  cells = tuple(equation.cell_vertices_by_cell_m)
+  states = _state_profile(
+    equation.final_conservative_states_by_cell,
+    'final_conservative_states_by_cell',
+  )
+  target_entropy = tuple(
+    float(value) for value in equation_request.target_entropy_proxy_profile
+  )
+  if len(cells) != len(states) or len(cells) + 1 != len(target_entropy):
+    raise ValueError(
+      'final field states, cell geometry, and target entropy must retain one '
+      'aligned cell-centered profile'
+    )
+  ####
+  centers = tuple(
+    (
+      sum(float(point[0]) for point in cell) / len(cell),
+      sum(float(point[1]) for point in cell) / len(cell),
+    )
+    for cell in cells
+  )
+  if len(centers) < 2 or any(
+    second[0] <= first[0] for first, second in zip(centers, centers[1:])
+  ):
+    raise ValueError('final field cell centers must be strictly ordered in x')
+  ####
+  entropy = tuple(
+    _entropy_proxy_from_state(state, equation_request.target_gamma)
+    for state in states
+  )
+  target_cell_entropy = tuple(
+    0.5 * (target_entropy[index] + target_entropy[index + 1])
+    for index in range(len(cells))
+  )
+  residuals = tuple(
+    log(actual / target)
+    for actual, target in zip(entropy, target_cell_entropy, strict=True)
+  )
+  return centers, states, entropy, residuals
+####
+
+
 def build_reflected_domain_global_mixed_regime_upstream_characteristic_frame(
   request: MocReflectedDomainGlobalMixedRegimeUpstreamCharacteristicFrameRequest,
 ) -> MocReflectedDomainGlobalMixedRegimeUpstreamCharacteristicFrameResult:
@@ -725,19 +888,42 @@ def build_reflected_domain_global_mixed_regime_upstream_characteristic_frame(
       source_closure=closure,
     )
   ####
+  field_profile_consumed = False
+  field_entropy_target_log_residuals: tuple[float, ...] = ()
+  field_entropy_target_residual_verified = True
   try:
-    points = _points(equation_request.target_points_m, 'target_points_m')
-    profile = _state_profile(
-      equation_request.target_conservative_state_profile,
-      'target_conservative_state_profile',
-    )
-    entropy = tuple(float(value) for value in equation_request.target_entropy_proxy_profile)
+    if request.use_final_field_state_profile:
+      (
+        points,
+        profile,
+        entropy,
+        field_entropy_target_log_residuals,
+      ) = _final_field_profile(equation)
+      field_profile_consumed = True
+      field_entropy_target_residual_verified = bool(
+        field_entropy_target_log_residuals
+        and all(
+          abs(value) <= request.field_entropy_target_tolerance
+          for value in field_entropy_target_log_residuals
+        )
+      )
+    else:
+      points = _points(equation_request.target_points_m, 'target_points_m')
+      profile = _state_profile(
+        equation_request.target_conservative_state_profile,
+        'target_conservative_state_profile',
+      )
+      entropy = tuple(
+        float(value) for value in equation_request.target_entropy_proxy_profile
+      )
+    ####
   except (ArithmeticError, FloatingPointError, TypeError, ValueError) as error:
     return _failure(
       status_type.TARGET_FRAME_FAILURE,
       f'exact upstream state-equation frame could not be reconstructed: {error}',
       request=request,
       source_closure=closure,
+      final_field_state_profile_consumed=field_profile_consumed,
     )
   ####
   target_frame_verified = bool(
@@ -753,6 +939,7 @@ def build_reflected_domain_global_mixed_regime_upstream_characteristic_frame(
       'retain one exact ordered frame',
       request=request,
       source_closure=closure,
+      final_field_state_profile_consumed=field_profile_consumed,
       target_frame_verified=False,
     )
   ####
@@ -762,6 +949,7 @@ def build_reflected_domain_global_mixed_regime_upstream_characteristic_frame(
       'upstream state-equation target entropy must be finite and positive',
       request=request,
       source_closure=closure,
+      final_field_state_profile_consumed=field_profile_consumed,
       target_frame_verified=True,
     )
   ####
@@ -773,6 +961,7 @@ def build_reflected_domain_global_mixed_regime_upstream_characteristic_frame(
       'upstream state-equation thermodynamic controls are invalid',
       request=request,
       source_closure=closure,
+      final_field_state_profile_consumed=field_profile_consumed,
       target_frame_verified=True,
     )
   ####
@@ -799,6 +988,7 @@ def build_reflected_domain_global_mixed_regime_upstream_characteristic_frame(
       f'exact conservative target could not be dimensionalized: {error}',
       request=request,
       source_closure=closure,
+      final_field_state_profile_consumed=field_profile_consumed,
       target_frame_verified=True,
       source_state_equation_consumed=True,
     )
@@ -816,6 +1006,7 @@ def build_reflected_domain_global_mixed_regime_upstream_characteristic_frame(
       samples=samples,
       target_frame_verified=True,
       source_state_equation_consumed=True,
+      final_field_state_profile_consumed=field_profile_consumed,
       primitive_frame_verified=True,
       state_roundtrip_verified=True,
       entropy_lineage_verified=False,
@@ -851,13 +1042,21 @@ def build_reflected_domain_global_mixed_regime_upstream_characteristic_frame(
   characteristic_available = bool(
     primitive_verified and all(sample.characteristic_state is not None for sample in samples)
   )
+  frame_status = (
+    status_type.CONVERGED_LOCAL_RESEARCH_PRIMITIVE_FRAME
+    if field_entropy_target_residual_verified
+    else status_type.COMPLETED_RESEARCH_PRIMITIVE_FRAME_WITH_OPEN_FIELD_ENTROPY
+  )
   return MocReflectedDomainGlobalMixedRegimeUpstreamCharacteristicFrameResult(
-    status=status_type.CONVERGED_LOCAL_RESEARCH_PRIMITIVE_FRAME,
+    status=frame_status,
     request=request,
     source_closure=closure,
     samples=samples,
     target_frame_verified=True,
     source_state_equation_consumed=True,
+    final_field_state_profile_consumed=field_profile_consumed,
+    field_entropy_target_log_residuals=field_entropy_target_log_residuals,
+    field_entropy_target_residual_verified=field_entropy_target_residual_verified,
     primitive_frame_verified=primitive_verified,
     state_roundtrip_verified=roundtrip_verified,
     entropy_lineage_verified=entropy_verified,
@@ -869,14 +1068,20 @@ def build_reflected_domain_global_mixed_regime_upstream_characteristic_frame(
     chain_promotion_blocked=True,
     production_claim_allowed=False,
     message=(
-      'exact four-component conservative target was converted to an audited '
-      'primitive frame; the retained mixed-regime samples are subsonic or '
-      'sonic and therefore remain unavailable to the supersonic characteristic '
-      'equation'
-      if not characteristic_available
-      else 'exact conservative target was converted to an audited primitive '
-      'and supersonic characteristic frame; the upstream equation and free '
-      'boundary remain separate gates'
+      'fresh cell-centered conservative states were converted to an audited '
+      'primitive/characteristic frame, but the field-to-target entropy '
+      'residual remains open and blocks downstream equation admission'
+      if not field_entropy_target_residual_verified
+      else (
+        'exact four-component conservative target was converted to an audited '
+        'primitive frame; the retained mixed-regime samples are subsonic or '
+        'sonic and therefore remain unavailable to the supersonic characteristic '
+        'equation'
+        if not characteristic_available
+        else 'exact conservative target was converted to an audited primitive '
+        'and supersonic characteristic frame; the upstream equation and free '
+        'boundary remain separate gates'
+      )
     ),
   )
 ####
@@ -901,7 +1106,13 @@ def audit_reflected_domain_global_mixed_regime_upstream_characteristic_frame(
       message='result must be a typed upstream characteristic-frame result',
     )
   ####
-  if result.request is None or not result.converged:
+  replayable_statuses = {
+    MocReflectedDomainGlobalMixedRegimeUpstreamCharacteristicFrameStatus
+    .CONVERGED_LOCAL_RESEARCH_PRIMITIVE_FRAME,
+    MocReflectedDomainGlobalMixedRegimeUpstreamCharacteristicFrameStatus
+    .COMPLETED_RESEARCH_PRIMITIVE_FRAME_WITH_OPEN_FIELD_ENTROPY,
+  }
+  if result.request is None or result.status not in replayable_statuses:
     return MocReflectedDomainGlobalMixedRegimeUpstreamCharacteristicFrameAudit(
       status=audit_status.REPLAY_FAILURE,
       result=result,
@@ -928,7 +1139,15 @@ def audit_reflected_domain_global_mixed_regime_upstream_characteristic_frame(
     replay.target_frame_verified == result.target_frame_verified
     and replay.source_state_equation_consumed
     == result.source_state_equation_consumed
+    and replay.final_field_state_profile_consumed
+    == result.final_field_state_profile_consumed
     and replay.request is result.request
+  )
+  field_entropy_target_replayed = bool(
+    replay.field_entropy_target_log_residuals
+    == result.field_entropy_target_log_residuals
+    and replay.field_entropy_target_residual_verified
+    == result.field_entropy_target_residual_verified
   )
   primitive_replayed = bool(
     replay.primitive_frame_verified == result.primitive_frame_verified
@@ -948,8 +1167,9 @@ def audit_reflected_domain_global_mixed_regime_upstream_characteristic_frame(
     == tuple(sample.regime for sample in result.samples)
   )
   independent = bool(
-    replay.converged
+    replay.status is result.status
     and target_replayed
+    and field_entropy_target_replayed
     and primitive_replayed
     and roundtrip_replayed
     and entropy_replayed
@@ -957,13 +1177,20 @@ def audit_reflected_domain_global_mixed_regime_upstream_characteristic_frame(
   )
   return MocReflectedDomainGlobalMixedRegimeUpstreamCharacteristicFrameAudit(
     status=(
-      audit_status.VERIFIED_LOCAL_RESEARCH_PRIMITIVE_FRAME
+      (
+        audit_status.VERIFIED_LOCAL_RESEARCH_PRIMITIVE_FRAME
+        if result.status
+        is MocReflectedDomainGlobalMixedRegimeUpstreamCharacteristicFrameStatus
+        .CONVERGED_LOCAL_RESEARCH_PRIMITIVE_FRAME
+        else audit_status.VERIFIED_LOCAL_RESEARCH_PRIMITIVE_FRAME_WITH_OPEN_FIELD_ENTROPY
+      )
       if independent
       else audit_status.REPLAY_FAILURE
     ),
     result=result,
     replay=replay,
     target_frame_replayed=target_replayed,
+    field_entropy_target_replayed=field_entropy_target_replayed,
     primitive_frame_replayed=primitive_replayed,
     state_roundtrip_replayed=roundtrip_replayed,
     entropy_lineage_replayed=entropy_replayed,

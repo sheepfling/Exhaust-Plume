@@ -45,6 +45,19 @@ def test_planck_rejects_invalid_thermal_inputs() -> None:
 ####
 
 
+def test_planck_rejects_boolean_numeric_inputs() -> None:
+  with pytest.raises(ValueError, match='wavelengths_m must be numeric'):
+    planck_spectral_radiance_W_m2_sr_m((True,), 1_000.0)
+  ####
+  with pytest.raises(ValueError, match='temperature_K must be numeric'):
+    planck_spectral_radiance_W_m2_sr_m((5.0e-6,), True)
+  ####
+  with pytest.raises(ValueError, match='emissivity must be numeric'):
+    planck_spectral_radiance_W_m2_sr_m((5.0e-6,), 1_000.0, emissivity=True)
+  ####
+####
+
+
 def test_gray_profile_can_be_constructed_from_explicit_thermal_source() -> None:
   profile = GrayRadiationProfile.from_blackbody(
     (2.0e-6, 5.0e-6),

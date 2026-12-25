@@ -1,0 +1,11 @@
+geometry_family,case_id,status,input_geometry_json,parameter_a_m,parameter_b_m,selected_parameter_m,roots_m_json,x_m,y_m,determinant_1,condition_number_1,normalized_residual_1,signed_area_m2,winding,polygon_tolerance_numeric
+ray-ray,orthogonal-forward-crossing,success,"{""ray_a_direction"":[1.0,0.0],""ray_a_origin_m"":[0.0,0.0],""ray_b_direction"":[0.0,1.0],""ray_b_origin_m"":[2.0,-1.0]}",2.0,1.0,,,2.0,0.0,-1.0,1.0,0.0,,,
+ray-ray,intersection-behind-first-ray,behind_first_ray,"{""ray_a_direction"":[1.0,0.0],""ray_a_origin_m"":[0.0,0.0],""ray_b_direction"":[0.0,-1.0],""ray_b_origin_m"":[-1.0,1.0]}",-1.0,1.0,,,,,1.0,1.0,0.0,,,
+ray-ray,near-parallel-condition-rejection,ill_conditioned,"{""ray_a_direction"":[1.0,0.0],""ray_a_origin_m"":[0.0,0.0],""ray_b_direction"":[1.0,1e-12],""ray_b_origin_m"":[0.0,1.0]}",,,,,,,-1.000000000000001e-12,1999999999999.9998,,,,
+ray-parabola,two-forward-roots-smallest-selected,success,"{""direction"":[1.0,0.0],""origin_m"":[-3.0,4.0],""parabola_coefficients_for_ax2_bx_c"":[1.0,0.0,0.0]}",,,1.0,"[1.0,5.0]",-2.0,4.0,,,0.0,,,
+ray-parabola,all-parabola-roots-behind-ray,no_forward_root,"{""direction"":[1.0,0.0],""origin_m"":[3.0,4.0],""parabola_coefficients_for_ax2_bx_c"":[1.0,0.0,0.0]}",,,,"[-5.0,-1.0]",,,,,,,,
+polygon,valid-counterclockwise-square,valid,"[[0.0,0.0],[1.0,0.0],[1.0,1.0],[0.0,1.0]]",,,,,,,,,,1.0,counterclockwise,1e-12
+polygon,valid-clockwise-square,valid,"[[0.0,1.0],[1.0,1.0],[1.0,0.0],[0.0,0.0]]",,,,,,,,,,-1.0,clockwise,1e-12
+polygon,self-intersecting-bowtie,self_intersection,"[[0.0,0.0],[1.0,1.0],[0.0,1.0],[1.0,0.0]]",,,,,,,,,,0.0,zero,1e-12
+polygon,duplicate-adjacent-vertex,duplicate_vertex,"[[0.0,0.0],[1.0,0.0],[1.0,0.0],[0.0,1.0]]",,,,,,,,,,0.0,zero,1e-12
+polygon,zero-area-collinear,zero_area,"[[0.0,0.0],[1.0,0.0],[2.0,0.0]]",,,,,,,,,,0.0,zero,1e-12

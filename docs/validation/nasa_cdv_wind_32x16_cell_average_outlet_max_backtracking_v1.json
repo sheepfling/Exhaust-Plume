@@ -1,0 +1,431 @@
+{
+  "model": "research-axisymmetric-nozzle-wind-cell-comparison-v1",
+  "reference_case_id": "nasa-cdv-wind-cp16-fine-v1",
+  "reference_study_url": "https://www.grc.nasa.gov/WWW/wind/valid/cdv/cdv01/cdv01.html",
+  "reference_solution_sha256": "693a7839d77710d84d21c16380f94d32d704a95a5f16c80c8d421045dd244919",
+  "reference_fixture_sha256": "4a5c6d547b2927d10949418961b03436343e33d325221d1ea4cd84c7acc6c108",
+  "reference_grid_dimensions_i_j": [
+    201,
+    121
+  ],
+  "reference_support": "node-centered state interpolated and volume-averaged to solver frusta",
+  "solver_controls": {
+    "cfl_number": 0.4,
+    "max_iterations": 500,
+    "normalized_field_tolerance": 1e-05,
+    "global_balance_tolerance": 1e-05,
+    "pseudo_time_update": "global-residual-backtracking-v1",
+    "outlet_trace_policy": "cell-average-supersonic-outlet-v1"
+  },
+  "global_residual_backtrack_count": 9,
+  "interior_reconstruction": "log-entropy-parameter-minmod-rusanov-v1",
+  "interior_flux_scheme": "log-entropy-parameter-minmod-reconstruction-plus-scaled-rusanov-dissipation",
+  "interior_rusanov_dissipation_scale": 1.0,
+  "positivity_limited_cell_count": 0,
+  "solver_status": "global-residual-stagnation",
+  "solver_converged_locally": false,
+  "solution_fingerprint": "0e0e65df8be29e2b038bc09f06390713f30ee8943cbe7ebb9216688b6f40835e",
+  "solver_iteration_count": 3,
+  "solver_convergence_history": {
+    "metric_definition": "combined_residual = max(normalized_field_residual, global_balance_relative_residual)",
+    "thresholds": {
+      "normalized_field_residual": 1e-05,
+      "global_balance_relative_residual": 1e-05
+    },
+    "iteration_count": 3,
+    "sampled_point_count": 4,
+    "sampling_policy": "uniform iteration indices including first and last",
+    "initial": {
+      "normalized_field_residual": 0.0005053664485839195,
+      "global_balance_relative_residual": 0.0006971501699455118,
+      "combined_residual": 0.0006971501699455118
+    },
+    "final": {
+      "normalized_field_residual": 0.0004320108606165863,
+      "global_balance_relative_residual": 0.00043118136338220767,
+      "combined_residual": 0.0004320108606165863
+    },
+    "minimum": {
+      "normalized_field_residual": {
+        "iteration": 2,
+        "value": 0.00038192376243908083
+      },
+      "global_balance_relative_residual": {
+        "iteration": 3,
+        "value": 0.00043118136338220767
+      },
+      "combined_residual": {
+        "iteration": 3,
+        "value": 0.0004320108606165863
+      }
+    },
+    "sampled_points": [
+      {
+        "iteration": 0,
+        "normalized_field_residual": 0.0005053664485839195,
+        "global_balance_relative_residual": 0.0006971501699455118,
+        "combined_residual": 0.0006971501699455118
+      },
+      {
+        "iteration": 1,
+        "normalized_field_residual": 0.0004421080693701456,
+        "global_balance_relative_residual": 0.0005959111262333152,
+        "combined_residual": 0.0005959111262333152
+      },
+      {
+        "iteration": 2,
+        "normalized_field_residual": 0.00038192376243908083,
+        "global_balance_relative_residual": 0.0005078646824501037,
+        "combined_residual": 0.0005078646824501037
+      },
+      {
+        "iteration": 3,
+        "normalized_field_residual": 0.0004320108606165863,
+        "global_balance_relative_residual": 0.00043118136338220767,
+        "combined_residual": 0.0004320108606165863
+      }
+    ]
+  },
+  "normalized_field_residual": 0.0004320108606165863,
+  "global_balance_relative_residual": 0.00043118136338220767,
+  "solver_residual_audit": {
+    "component_order": [
+      "density_kg_m3_s",
+      "axial_momentum_kg_m2_s2",
+      "radial_momentum_kg_m2_s2",
+      "total_energy_density_w_m3"
+    ],
+    "peak_cell_residuals": {
+      "density_kg_m3_s": {
+        "maximum_absolute_residual": 23.016474754230988,
+        "maximum_normalized_residual": 0.0004320108606165863,
+        "peak_cell": {
+          "axial_cell_index": 30,
+          "radial_cell_index": 15,
+          "adjacent_to_inlet": false,
+          "adjacent_to_outlet": false,
+          "adjacent_to_wall": true,
+          "residual": -15.218006209941574,
+          "normalization_scale": 35225.98063442599
+        }
+      },
+      "axial_momentum_kg_m2_s2": {
+        "maximum_absolute_residual": 2961.6818919033963,
+        "maximum_normalized_residual": 0.00025523583428908436,
+        "peak_cell": {
+          "axial_cell_index": 30,
+          "radial_cell_index": 15,
+          "adjacent_to_inlet": false,
+          "adjacent_to_outlet": false,
+          "adjacent_to_wall": true,
+          "residual": -2961.6818919033963,
+          "normalization_scale": 11603707.21514341
+        }
+      },
+      "radial_momentum_kg_m2_s2": {
+        "maximum_absolute_residual": 6275.151547889556,
+        "maximum_normalized_residual": 0.00037082036203303664,
+        "peak_cell": {
+          "axial_cell_index": 29,
+          "radial_cell_index": 14,
+          "adjacent_to_inlet": false,
+          "adjacent_to_outlet": false,
+          "adjacent_to_wall": false,
+          "residual": -4339.198424121106,
+          "normalization_scale": 11701618.54201125
+        }
+      },
+      "total_energy_density_w_m3": {
+        "maximum_absolute_residual": 1217195.6816092264,
+        "maximum_normalized_residual": 0.00020772065727207994,
+        "peak_cell": {
+          "axial_cell_index": 30,
+          "radial_cell_index": 15,
+          "adjacent_to_inlet": false,
+          "adjacent_to_outlet": false,
+          "adjacent_to_wall": true,
+          "residual": -793981.0192778981,
+          "normalization_scale": 3822349831.282853
+        }
+      }
+    },
+    "maximum_normalized_residual_replays_reported_field_metric": true,
+    "boundary_flux_by_component": {
+      "density_kg_m3_s": {
+        "inlet_flux": 0.02411905973887961,
+        "outlet_flux": 0.02412441024620949,
+        "wall_numerical_flux": 0.0,
+        "net_boundary_flux": 5.350507329879964e-06,
+        "geometric_source": 0.0,
+        "net_boundary_minus_source": 5.350507329879964e-06,
+        "relative_global_balance": 0.0002217881090262364
+      },
+      "axial_momentum_kg_m2_s2": {
+        "inlet_flux": 5.6397947209724855,
+        "outlet_flux": 6.213642140725166,
+        "wall_numerical_flux": -0.571971809771363,
+        "net_boundary_flux": 0.0018756099813167513,
+        "geometric_source": 0.0,
+        "net_boundary_minus_source": 0.0018756099813167513,
+        "relative_global_balance": 0.00033245650158357504
+      },
+      "radial_momentum_kg_m2_s2": {
+        "inlet_flux": 0.0,
+        "outlet_flux": 0.0068711794461967035,
+        "wall_numerical_flux": 23.368376751899895,
+        "net_boundary_flux": 23.37524793134609,
+        "geometric_source": 23.39541456936944,
+        "net_boundary_minus_source": -0.020166638023347616,
+        "relative_global_balance": 0.00043118136338220767
+      },
+      "total_energy_density_w_m3": {
+        "inlet_flux": 1346.2355749579426,
+        "outlet_flux": 1346.5348762156345,
+        "wall_numerical_flux": 0.0,
+        "net_boundary_flux": 0.2993012576917691,
+        "geometric_source": 0.0,
+        "net_boundary_minus_source": 0.2993012576917691,
+        "relative_global_balance": 0.0002222751619571411
+      }
+    },
+    "integrated_cell_to_boundary_closure_by_component": {
+      "density_kg_m3_s": {
+        "volume_integral_of_cell_residual": 5.350507329879963e-06,
+        "boundary_minus_source_balance": 5.350507329879964e-06,
+        "absolute_difference": 1.6940658945086007e-21,
+        "relative_difference": 7.023764246405463e-20
+      },
+      "axial_momentum_kg_m2_s2": {
+        "volume_integral_of_cell_residual": 0.0018756099813167513,
+        "boundary_minus_source_balance": 0.0018756099813167513,
+        "absolute_difference": 0.0,
+        "relative_difference": 0.0
+      },
+      "radial_momentum_kg_m2_s2": {
+        "volume_integral_of_cell_residual": -0.020166638023346596,
+        "boundary_minus_source_balance": -0.020166638023347616,
+        "absolute_difference": 1.0200174038743626e-15,
+        "relative_difference": 5.0579447238228454e-14
+      },
+      "total_energy_density_w_m3": {
+        "volume_integral_of_cell_residual": 0.29930125769176896,
+        "boundary_minus_source_balance": 0.2993012576917691,
+        "absolute_difference": 1.1102230246251565e-16,
+        "relative_difference": 8.246870349268854e-20
+      }
+    },
+    "frozen_state_boundary_trace_counterfactuals": {
+      "status": "frozen-state-counterfactual-only",
+      "solver_state_reoptimized": false,
+      "positivity_limited_cell_count_replayed": 0,
+      "maximum_reconstructed_wall_normal_velocity_fraction_of_sound": 0.002918056663435489,
+      "current_solver_outlet_flux_by_component": {
+        "density_kg_m3_s": 0.02412441024620949,
+        "axial_momentum_kg_m2_s2": 6.213642140725166,
+        "radial_momentum_kg_m2_s2": 0.0068711794461967035,
+        "total_energy_density_w_m3": 1346.5348762156345
+      },
+      "reconstructed_trace_outlet_flux_by_component": {
+        "density_kg_m3_s": 0.02410493267574791,
+        "axial_momentum_kg_m2_s2": 6.209538127056647,
+        "radial_momentum_kg_m2_s2": 0.00011553187850779603,
+        "total_energy_density_w_m3": 1345.4573610732684
+      },
+      "cell_average_outlet_flux_by_component": {
+        "density_kg_m3_s": 0.02412441024620949,
+        "axial_momentum_kg_m2_s2": 6.213642140725166,
+        "radial_momentum_kg_m2_s2": 0.0068711794461967035,
+        "total_energy_density_w_m3": 1346.5348762156345
+      },
+      "current_solver_wall_flux_by_component": {
+        "density_kg_m3_s": 0.0,
+        "axial_momentum_kg_m2_s2": -0.571971809771363,
+        "radial_momentum_kg_m2_s2": 23.368376751899895,
+        "total_energy_density_w_m3": 0.0
+      },
+      "reconstructed_trace_wall_flux_by_component": {
+        "density_kg_m3_s": 0.0,
+        "axial_momentum_kg_m2_s2": -0.573353693321592,
+        "radial_momentum_kg_m2_s2": 23.412680633765596,
+        "total_energy_density_w_m3": 0.0
+      },
+      "reconstructed_pressure_traction_wall_flux_by_component": {
+        "density_kg_m3_s": 0.0,
+        "axial_momentum_kg_m2_s2": -0.5728285567659702,
+        "radial_momentum_kg_m2_s2": 23.395633734937952,
+        "total_energy_density_w_m3": 0.0
+      },
+      "counterfactual_global_balances": {
+        "reconstructed_wall_trace_only": {
+          "density_kg_m3_s": {
+            "net_global_balance": 5.350507329880683e-06,
+            "relative_global_balance": 0.00022178810902626615,
+            "change_from_current_global_balance": 7.182839392716467e-19
+          },
+          "axial_momentum_kg_m2_s2": {
+            "net_global_balance": 0.0004937264310883593,
+            "relative_global_balance": 8.75356705055819e-05,
+            "change_from_current_global_balance": -0.001381883550228392
+          },
+          "radial_momentum_kg_m2_s2": {
+            "net_global_balance": 0.02413724384235394,
+            "relative_global_balance": 0.0005155881912869396,
+            "change_from_current_global_balance": 0.044303881865701555
+          },
+          "total_energy_density_w_m3": {
+            "net_global_balance": 0.29930125769169535,
+            "relative_global_balance": 0.00022227516195708636,
+            "change_from_current_global_balance": -7.37188088351104e-14
+          }
+        },
+        "cell_average_outlet_only": {
+          "density_kg_m3_s": {
+            "net_global_balance": 5.350507329880683e-06,
+            "relative_global_balance": 0.00022178810902626615,
+            "change_from_current_global_balance": 7.182839392716467e-19
+          },
+          "axial_momentum_kg_m2_s2": {
+            "net_global_balance": 0.0018756099813174165,
+            "relative_global_balance": 0.000332456501583693,
+            "change_from_current_global_balance": 6.652664530371055e-16
+          },
+          "radial_momentum_kg_m2_s2": {
+            "net_global_balance": -0.020166638023347616,
+            "relative_global_balance": 0.00043118136338220767,
+            "change_from_current_global_balance": 0.0
+          },
+          "total_energy_density_w_m3": {
+            "net_global_balance": 0.29930125769169535,
+            "relative_global_balance": 0.00022227516195708636,
+            "change_from_current_global_balance": -7.37188088351104e-14
+          }
+        },
+        "cell_average_outlet_and_reconstructed_wall": {
+          "density_kg_m3_s": {
+            "net_global_balance": 5.350507329880683e-06,
+            "relative_global_balance": 0.00022178810902626615,
+            "change_from_current_global_balance": 7.182839392716467e-19
+          },
+          "axial_momentum_kg_m2_s2": {
+            "net_global_balance": 0.0004937264310883593,
+            "relative_global_balance": 8.75356705055819e-05,
+            "change_from_current_global_balance": -0.001381883550228392
+          },
+          "radial_momentum_kg_m2_s2": {
+            "net_global_balance": 0.02413724384235394,
+            "relative_global_balance": 0.0005155881912869396,
+            "change_from_current_global_balance": 0.044303881865701555
+          },
+          "total_energy_density_w_m3": {
+            "net_global_balance": 0.29930125769169535,
+            "relative_global_balance": 0.00022227516195708636,
+            "change_from_current_global_balance": -7.37188088351104e-14
+          }
+        },
+        "pressure_traction_wall_only": {
+          "density_kg_m3_s": {
+            "net_global_balance": 5.350507329880683e-06,
+            "relative_global_balance": 0.00022178810902626615,
+            "change_from_current_global_balance": 7.182839392716467e-19
+          },
+          "axial_momentum_kg_m2_s2": {
+            "net_global_balance": 0.0010188629867101673,
+            "relative_global_balance": 0.0001806234103547602,
+            "change_from_current_global_balance": -0.000856746994606584
+          },
+          "radial_momentum_kg_m2_s2": {
+            "net_global_balance": 0.007090345014709953,
+            "relative_global_balance": 0.00015150983404660639,
+            "change_from_current_global_balance": 0.02725698303805757
+          },
+          "total_energy_density_w_m3": {
+            "net_global_balance": 0.29930125769169535,
+            "relative_global_balance": 0.00022227516195708636,
+            "change_from_current_global_balance": -7.37188088351104e-14
+          }
+        }
+      },
+      "counterfactual_normalized_field_metrics": {
+        "reconstructed_wall_trace_only": {
+          "normalized_field_residual": 0.0004320108606165863,
+          "peak_cell": {
+            "component": "density_kg_m3_s",
+            "axial_cell_index": 30,
+            "radial_cell_index": 15
+          }
+        },
+        "cell_average_outlet_only": {
+          "normalized_field_residual": 0.0004320108606165863,
+          "peak_cell": {
+            "component": "density_kg_m3_s",
+            "axial_cell_index": 30,
+            "radial_cell_index": 15
+          }
+        },
+        "cell_average_outlet_and_reconstructed_wall": {
+          "normalized_field_residual": 0.0004320108606165863,
+          "peak_cell": {
+            "component": "density_kg_m3_s",
+            "axial_cell_index": 30,
+            "radial_cell_index": 15
+          }
+        },
+        "pressure_traction_wall_only": {
+          "normalized_field_residual": 0.0004320108606165863,
+          "peak_cell": {
+            "component": "density_kg_m3_s",
+            "axial_cell_index": 30,
+            "radial_cell_index": 15
+          }
+        }
+      },
+      "claim_ceiling": "diagnostic frozen-state boundary sensitivity; no re-solve or physical acceptance"
+    }
+  },
+  "maximum_relative_entropy_parameter_deviation": 4.089566419321068e-06,
+  "mesh": {
+    "axial_cells": 32,
+    "radial_cells": 16
+  },
+  "cell_volume_relative_max_difference": 2.0497061498494094e-15,
+  "wall_frustum_relative_max_difference_from_nasa_geometry": 0.00014099071289491673,
+  "conservative_state_metrics": {
+    "density_kg_m3": {
+      "volume_weighted_rmse": 0.0006531014820767678,
+      "volume_weighted_relative_l2": 0.0038716687195758923,
+      "maximum_absolute_error": 0.00206797412707449
+    },
+    "axial_momentum_kg_m2_s": {
+      "volume_weighted_rmse": 0.07738084128372583,
+      "volume_weighted_relative_l2": 0.002560444543530333,
+      "maximum_absolute_error": 0.24236140930623407
+    },
+    "radial_momentum_kg_m2_s": {
+      "volume_weighted_rmse": 0.008555445776436733,
+      "volume_weighted_relative_l2": 0.01410966044209317,
+      "maximum_absolute_error": 0.01727843254101491
+    },
+    "total_energy_density_j_m3": {
+      "volume_weighted_rmse": 26.16116566365868,
+      "volume_weighted_relative_l2": 0.003488182903434433,
+      "maximum_absolute_error": 73.55154303786003
+    }
+  },
+  "derived_cell_state_metrics": {
+    "static_pressure_Pa": {
+      "volume_weighted_rmse": 9.644826713189103,
+      "volume_weighted_relative_l2": 0.005004881971679035,
+      "maximum_absolute_error": 36.96759171762824
+    },
+    "mach": {
+      "volume_weighted_rmse": 0.004372291252437121,
+      "volume_weighted_relative_l2": 0.0027388450541816164,
+      "maximum_absolute_error": 0.012755694372737825
+    }
+  },
+  "maximum_swirl_momentum_fraction_removed": 1.9143982409554453e-11,
+  "source_output_match_verified": false,
+  "global_coupling_verified": false,
+  "production_claim_allowed": false,
+  "interpretation": "same-support component code-to-code comparison only; this does not validate plume physics, Signature, FPA, or a production claim"
+}

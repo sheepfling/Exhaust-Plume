@@ -16,6 +16,7 @@ claim.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from enum import Enum
 from math import hypot, isfinite, sqrt
@@ -54,6 +55,7 @@ __all__ = (
   'MocReflectedDomainGlobalMixedRegimeStateResolveStatus',
   'MocReflectedDomainGlobalMixedRegimeStateResolveResult',
   'build_reflected_domain_global_mixed_regime_conservative_boundary_state_frame',
+  'apply_reflected_domain_global_mixed_regime_conservative_boundary_state_profile_offset',
   'build_reflected_domain_global_mixed_regime_conservative_boundary_entropy_profile',
   'build_reflected_domain_global_mixed_regime_conservative_boundary_profile',
   'solve_reflected_domain_global_mixed_regime_state_consumer',
@@ -833,6 +835,61 @@ def build_reflected_domain_global_mixed_regime_conservative_boundary_state_frame
 ####
 
 
+def apply_reflected_domain_global_mixed_regime_conservative_boundary_state_profile_offset(
+  profile: Sequence[Sequence[float]],
+  offsets: Sequence[Sequence[float]] | None,
+) -> tuple[tuple[float, float, float, float], ...]:
+  """Apply an explicit research-only four-state offset on the exact frame.
+
+  The offset is applied cell by cell with no interpolation, clipping, or
+  regridding.  Thermodynamic admissibility of the resulting states is left to
+  the typed coupled-Euler request, which validates positive density and
+  pressure using the active constant-gamma trace.  This helper is deliberately
+  agnostic about how a caller produced the offsets; the signed residual
+  direction lane is the only current caller.
+  """
+
+  base = tuple(
+    tuple(float(value) for value in state)
+    for state in profile
+  )
+  if any(
+    len(state) != 4 or any(not isfinite(value) for value in state)
+    for state in base
+  ):
+    raise ValueError(
+      'conservative state profile must contain finite four-component states'
+    )
+  ####
+  if offsets is None:
+    return base
+  ####
+  resolved_offsets = tuple(
+    tuple(float(value) for value in offset)
+    for offset in offsets
+  )
+  if len(resolved_offsets) != len(base):
+    raise ValueError(
+      'conservative state profile offsets must align one-to-one with the '
+      'exact state-profile segments'
+    )
+  ####
+  if any(
+    len(offset) != 4 or any(not isfinite(value) for value in offset)
+    for offset in resolved_offsets
+  ):
+    raise ValueError(
+      'conservative state profile offsets must contain finite four-component '
+      'values'
+    )
+  ####
+  return tuple(
+    tuple(state[index] + offset[index] for index in range(4))
+    for state, offset in zip(base, resolved_offsets, strict=True)
+  )
+####
+
+
 def build_reflected_domain_global_mixed_regime_conservative_boundary_profile(
   consumer: MocReflectedDomainGlobalMixedRegimeStateConsumerResult,
 ) -> tuple[
@@ -922,6 +979,10 @@ class MocReflectedDomainGlobalMixedRegimeStateResolveResult:
   ) = ()
   conservative_state_profile_x_stations_m: tuple[float, ...] = ()
   conservative_state_profile_points_m: tuple[tuple[float, float], ...] = ()
+  conservative_state_profile_offset_by_segment: (
+    tuple[tuple[float, float, float, float], ...]
+  ) = ()
+  signed_state_profile_direction_consumed: bool = False
   entropy_proxy_profile: tuple[float, ...] = ()
   consumer_lineage_verified: bool = False
   profile_frame_verified: bool = False
@@ -985,9 +1046,28 @@ class MocReflectedDomainGlobalMixedRegimeStateResolveResult:
         'conservative_state_profile_points_m must contain finite 2-D points'
       )
     ####
+    profile_offsets = tuple(
+      tuple(float(value) for value in offset)
+      for offset in self.conservative_state_profile_offset_by_segment
+    )
+    if any(
+      len(offset) != 4 or any(not isfinite(value) for value in offset)
+      for offset in profile_offsets
+    ):
+      raise ValueError(
+        'conservative_state_profile_offset_by_segment must contain finite '
+        'four-component values'
+      )
+    ####
     if len(profile) != len(stations) or len(profile) != len(points):
       raise ValueError(
         'conservative state profile, x stations, and 2-D points must align'
+      )
+    ####
+    if profile_offsets and len(profile_offsets) != len(profile):
+      raise ValueError(
+        'conservative_state_profile_offset_by_segment must align with the '
+        'conservative state profile'
       )
     ####
     entropy_profile = tuple(float(value) for value in self.entropy_proxy_profile)
@@ -1011,6 +1091,14 @@ class MocReflectedDomainGlobalMixedRegimeStateResolveResult:
     object.__setattr__(self, 'conservative_state_profile', profile)
     object.__setattr__(self, 'conservative_state_profile_x_stations_m', stations)
     object.__setattr__(self, 'conservative_state_profile_points_m', points)
+    object.__setattr__(
+      self,
+      'conservative_state_profile_offset_by_segment',
+      profile_offsets,
+    )
+    if not isinstance(self.signed_state_profile_direction_consumed, bool):
+      raise TypeError('signed_state_profile_direction_consumed must be a bool')
+    ####
     object.__setattr__(self, 'entropy_proxy_profile', entropy_profile)
     for name in (
       'consumer_lineage_verified',
@@ -1071,6 +1159,12 @@ class MocReflectedDomainGlobalMixedRegimeStateResolveResult:
       'conservative_state_profile_points_m': (
         self.conservative_state_profile_points_m
       ),
+      'conservative_state_profile_offset_by_segment': (
+        self.conservative_state_profile_offset_by_segment
+      ),
+      'signed_state_profile_direction_consumed': (
+        self.signed_state_profile_direction_consumed
+      ),
       'entropy_proxy_profile': self.entropy_proxy_profile,
       'request': None if self.request is None else self.request.as_report(),
       'field': None if self.field is None else self.field.as_report(),
@@ -1094,6 +1188,9 @@ def solve_reflected_domain_global_mixed_regime_state_consumer(
   *,
   apply_conservative_flux_profile: bool = False,
   apply_entropy_compatible_flux: bool = False,
+  conservative_state_profile_offset_by_segment: (
+    Sequence[Sequence[float]] | None
+  ) = None,
 ) -> MocReflectedDomainGlobalMixedRegimeStateResolveResult:
   """Fresh-solve the coupled field with the consumed full-state trace.
 
@@ -1107,6 +1204,11 @@ def solve_reflected_domain_global_mixed_regime_state_consumer(
   retained numerical flux is not automatically an entropy-compatible
   free-boundary condition.  Neither path changes the upstream global closure,
   so neither can claim a global fixed point or production validity.
+
+  ``conservative_state_profile_offset_by_segment`` is an explicit research
+  preconditioning seam.  When supplied, it perturbs the exact conservative
+  target on the retained trace frame before the live entropy-compatible flux
+  consumes it.  It is not a calibrated state Jacobian or a production model.
   """
 
   if not isinstance(apply_conservative_flux_profile, bool):
@@ -1130,6 +1232,20 @@ def solve_reflected_domain_global_mixed_regime_state_consumer(
       message=(
         'fixed conservative-flux and entropy-compatible live-trace options '
         'are mutually exclusive'
+      ),
+    )
+  ####
+
+  if conservative_state_profile_offset_by_segment is not None and not isinstance(
+    conservative_state_profile_offset_by_segment,
+    Sequence,
+  ):
+    return MocReflectedDomainGlobalMixedRegimeStateResolveResult(
+      status=MocReflectedDomainGlobalMixedRegimeStateResolveStatus.INVALID_INPUT,
+      consumer=None,
+      message=(
+        'conservative_state_profile_offset_by_segment must be a sequence '
+        'when supplied'
       ),
     )
   ####
@@ -1173,6 +1289,21 @@ def solve_reflected_domain_global_mixed_regime_state_consumer(
         consumer
       )
     )
+    profile_offsets = (
+      ()
+      if conservative_state_profile_offset_by_segment is None
+      else tuple(
+        tuple(float(value) for value in offset)
+        for offset in conservative_state_profile_offset_by_segment
+      )
+    )
+    profile = (
+      apply_reflected_domain_global_mixed_regime_conservative_boundary_state_profile_offset(
+        profile,
+        profile_offsets if conservative_state_profile_offset_by_segment is not None else None,
+      )
+    )
+    signed_state_profile_direction_consumed = bool(profile_offsets)
     profile_x = tuple(point[0] for point in profile_points)
     entropy_profile = (
       build_reflected_domain_global_mixed_regime_conservative_boundary_entropy_profile(
@@ -1229,7 +1360,9 @@ def solve_reflected_domain_global_mixed_regime_state_consumer(
       free_boundary_conservative_state_profile=profile,
       free_boundary_conservative_state_profile_x_stations_m=profile_x,
       free_boundary_conservative_state_profile_source=(
-        'research-global-coupled-downstream-full-state-trace-v1'
+        'research-global-mixed-regime-signed-residual-state-profile-direction-v1'
+        if signed_state_profile_direction_consumed
+        else 'research-global-coupled-downstream-full-state-trace-v1'
       ),
       free_boundary_conservative_flux_profile=flux_profile,
       free_boundary_conservative_flux_profile_source=(
@@ -1266,6 +1399,10 @@ def solve_reflected_domain_global_mixed_regime_state_consumer(
       conservative_state_profile=profile,
       conservative_state_profile_x_stations_m=profile_x,
       conservative_state_profile_points_m=profile_points,
+      conservative_state_profile_offset_by_segment=profile_offsets,
+      signed_state_profile_direction_consumed=(
+        signed_state_profile_direction_consumed
+      ),
       entropy_proxy_profile=entropy_profile,
       consumer_lineage_verified=True,
       profile_frame_verified=True,
@@ -1291,6 +1428,10 @@ def solve_reflected_domain_global_mixed_regime_state_consumer(
       conservative_state_profile=profile,
       conservative_state_profile_x_stations_m=profile_x,
       conservative_state_profile_points_m=profile_points,
+      conservative_state_profile_offset_by_segment=profile_offsets,
+      signed_state_profile_direction_consumed=(
+        signed_state_profile_direction_consumed
+      ),
       entropy_proxy_profile=entropy_profile,
       consumer_lineage_verified=True,
       profile_frame_verified=True,
@@ -1341,6 +1482,10 @@ def solve_reflected_domain_global_mixed_regime_state_consumer(
     conservative_state_profile=profile,
     conservative_state_profile_x_stations_m=profile_x,
     conservative_state_profile_points_m=profile_points,
+    conservative_state_profile_offset_by_segment=profile_offsets,
+    signed_state_profile_direction_consumed=(
+      signed_state_profile_direction_consumed
+    ),
     entropy_proxy_profile=entropy_profile,
     consumer_lineage_verified=True,
     profile_frame_verified=True,

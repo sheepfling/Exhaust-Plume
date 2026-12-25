@@ -6,6 +6,7 @@ from dataclasses import fields
 from itertools import product
 from typing import ClassVar, Optional
 from unittest import TestCase, main as ut_main
+from unittest.mock import patch
 
 from numpy import allclose, deg2rad, isclose, linspace, meshgrid, rad2deg
 from numpy.random import exponential, uniform
@@ -258,6 +259,50 @@ class TestExpansionFan(TestCase):
                         f'\nGot     :{v_got}')
       ####
     ####
+  ####
+
+  def test_equalized_pressure_terminal_search_returns_last_fan_on_iteration_limit(self) -> None:
+    target_pressure = 50_000.0
+    upstream = FlowState(
+        mach=3.0,
+        static_pressure=100_000.0,
+        static_temperature=300.0,
+        static_density=1.2,
+        gamma=1.4,
+    )
+
+    def wrong_pressure_fan(
+        *,
+        upstream: FlowState,
+        turn_deg: float,
+        **_kwargs: float,
+    ) -> ExpansionFanState:
+      return ExpansionFanState(
+          mach=upstream.mach,
+          static_pressure=0.5 * target_pressure,
+          static_temperature=upstream.static_temperature,
+          static_density=upstream.static_density,
+          gamma=upstream.gamma,
+          turn_deg=turn_deg,
+          upstream_mach_line_deg=upstream.mach_line_deg,
+      )
+    ####
+
+    with (
+      patch.object(ExpansionFanState, 'fromTurnedUpstreamState', side_effect=wrong_pressure_fan),
+      patch('exhaust_plume.util.aero.expansion_fan.log.error') as logged_error,
+    ):
+      fans = ExpansionFanState.fromUpstreamStateToEqualizedPressureState(
+          upstream=upstream,
+          downstream_static_pressure=target_pressure,
+          num_fan_lines=1,
+          max_iter=1,
+      )
+    ####
+
+    self.assertEqual(len(fans), 1)
+    self.assertEqual(fans[0].static_pressure, 0.5 * target_pressure)
+    logged_error.assert_called_once()
   ####
 
   def testDunder(self) -> None:

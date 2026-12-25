@@ -1,0 +1,233 @@
+{
+  "case_id": "exact-cylinder-and-conservative-capsule-ray-windows-v1",
+  "frame_plane": "x-y at z=0",
+  "intersection_tolerance_m": 1e-10,
+  "schema": "exhaust-plume.whitepaper.ray-support-geometry@1",
+  "supports": {
+    "curved_capsule_union": {
+      "centers_m": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          1.2,
+          0.3,
+          0.0
+        ],
+        [
+          2.2,
+          1.2,
+          0.0
+        ],
+        [
+          2.8,
+          2.4,
+          0.0
+        ]
+      ],
+      "constant_radius": false,
+      "frame_id": "whitepaper-curved-capsules",
+      "policy": "conservative union of segment-maximum capsules",
+      "radii_m": [
+        0.25,
+        0.45,
+        0.3,
+        0.2
+      ],
+      "rays": [
+        {
+          "direction": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "hit": true,
+          "intervals": [
+            {
+              "entry_x_m": 1.082874353201868,
+              "entry_y_m": 0.8,
+              "exit_x_m": 2.428236757909244,
+              "exit_y_m": 0.8,
+              "interval_index_1": 1,
+              "path_length_m": 1.345362404707376,
+              "support_segment_index_1": 2,
+              "t_enter_m": 1.782874353201868,
+              "t_exit_m": 3.128236757909244
+            }
+          ],
+          "origin_m": [
+            -0.7,
+            0.8,
+            0.0
+          ],
+          "ray_id": "bend-crossing",
+          "t_max_m": 5.0,
+          "t_min_m": 0.0,
+          "window_truncated": false
+        },
+        {
+          "direction": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "hit": true,
+          "intervals": [
+            {
+              "entry_x_m": 2.3,
+              "entry_y_m": 0.6845869178816824,
+              "exit_x_m": 2.3,
+              "exit_y_m": 2.0708203932499365,
+              "interval_index_1": 1,
+              "path_length_m": 1.386233475368254,
+              "support_segment_index_1": null,
+              "t_enter_m": 0.9845869178816824,
+              "t_exit_m": 2.3708203932499363
+            }
+          ],
+          "origin_m": [
+            2.3,
+            -0.3,
+            0.0
+          ],
+          "ray_id": "terminal-crossing",
+          "t_max_m": 3.4,
+          "t_min_m": 0.2,
+          "window_truncated": false
+        },
+        {
+          "direction": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "hit": false,
+          "intervals": [],
+          "origin_m": [
+            -0.7,
+            2.8,
+            0.0
+          ],
+          "ray_id": "outside-envelope-miss",
+          "t_max_m": 5.0,
+          "t_min_m": 0.0,
+          "window_truncated": false
+        }
+      ],
+      "segment_max_radii_m": [
+        0.45,
+        0.45,
+        0.3
+      ],
+      "straight": false
+    },
+    "straight_cylinder": {
+      "centers_m": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          4.0,
+          0.0,
+          0.0
+        ]
+      ],
+      "constant_radius": true,
+      "frame_id": "whitepaper-exact-cylinder",
+      "policy": "exact finite cylinder; constant radius",
+      "radii_m": [
+        0.75,
+        0.75
+      ],
+      "rays": [
+        {
+          "direction": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "hit": true,
+          "intervals": [
+            {
+              "entry_x_m": 0.0,
+              "entry_y_m": 0.0,
+              "exit_x_m": 4.0,
+              "exit_y_m": 0.0,
+              "interval_index_1": 1,
+              "path_length_m": 4.0,
+              "support_segment_index_1": 1,
+              "t_enter_m": 1.0,
+              "t_exit_m": 5.0
+            }
+          ],
+          "origin_m": [
+            -1.0,
+            0.0,
+            0.0
+          ],
+          "ray_id": "full-center-chord",
+          "t_max_m": 6.0,
+          "t_min_m": 0.0,
+          "window_truncated": false
+        },
+        {
+          "direction": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "hit": true,
+          "intervals": [
+            {
+              "entry_x_m": 1.0,
+              "entry_y_m": 0.5,
+              "exit_x_m": 3.0,
+              "exit_y_m": 0.5,
+              "interval_index_1": 1,
+              "path_length_m": 2.0,
+              "support_segment_index_1": 1,
+              "t_enter_m": 2.0,
+              "t_exit_m": 4.0
+            }
+          ],
+          "origin_m": [
+            -1.0,
+            0.5,
+            0.0
+          ],
+          "ray_id": "window-clipped",
+          "t_max_m": 4.0,
+          "t_min_m": 2.0,
+          "window_truncated": true
+        },
+        {
+          "direction": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "hit": false,
+          "intervals": [],
+          "origin_m": [
+            -1.0,
+            0.9,
+            0.0
+          ],
+          "ray_id": "outside-radius-miss",
+          "t_max_m": 6.0,
+          "t_min_m": 0.0,
+          "window_truncated": false
+        }
+      ],
+      "segment_max_radii_m": [
+        0.75
+      ],
+      "straight": true
+    }
+  },
+  "tolerance_is_unit_coherent_error_bound": false
+}

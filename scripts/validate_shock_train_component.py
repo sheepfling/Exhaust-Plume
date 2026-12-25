@@ -31,6 +31,9 @@ from exhaust_plume.models.shock_train import (  # noqa: E402
 from exhaust_plume.validation import (  # noqa: E402
   SHOCK_TRAIN_PRESSURE_EXTREMA_SPACING_OPERATOR_ID,
   PressureExtremum,
+  ShockTrainExternalFeature,
+  ShockTrainExternalPromotionPolicy,
+  review_shock_train_external_promotion,
   audit_shock_train_calibration_validation_split,
   compare_shock_train_pressure_extrema_spacing,
 )
@@ -214,6 +217,13 @@ def build_shock_train_component_report(corpus_path: Path) -> dict[str, Any]:
     parameter_name='mixing_layer_growth_rate',
     values=(0.0, calibration.mixing_layer_growth_rate, 2.0 * calibration.mixing_layer_growth_rate),
   )
+  indexed_external_review = review_shock_train_external_promotion(
+    {BENCHMARK_ID: result},
+    (),
+    ShockTrainExternalPromotionPolicy(
+      required_features=(ShockTrainExternalFeature.CELL_LENGTH_M,),
+    ),
+  )
   report.update({
     'validation_status': 'partial_component_evidence',
     'claim_status': 'not_accepted',
@@ -260,6 +270,7 @@ def build_shock_train_component_report(corpus_path: Path) -> dict[str, Any]:
       },
       'claim_status': 'not_accepted',
     },
+    'indexed_external_validation': indexed_external_review.as_report(),
     'sensitivity': [
       {
         'parameter_name': point.parameter_name,
