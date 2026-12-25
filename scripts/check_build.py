@@ -78,6 +78,7 @@ ROADMAP_VERIFICATION_FILES = (
   'scripts/verify_validation_corpus.py',
   'tests/fixtures/physics/first_mvp_regression_v1.json',
   'docs/solver_fidelity_matrix_v1.json',
+  'docs/validation/operator_semantic_crosswalk_v1.json',
   'tests/src/validation/test_coverage_matrix.py',
 )
 PRODUCT_EXAMPLE_ASSETS = (

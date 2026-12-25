@@ -48,6 +48,7 @@ include docs/validation/lane_release_manifest_v1.json
 recursive-include docs/coverage *.html *.json *.csv
 include docs/product_suite_checkpoint_history_v1.md
 include docs/solver_fidelity_matrix_v1.json
+include docs/validation/operator_semantic_crosswalk_v1.json
 include docs/validation/fpa_visualization_readiness_v1.json
 include docs/validation/provider_comparison_preflight_v1.json
 include docs/validation/provider_validation_acquisition_matrix_v1.md
