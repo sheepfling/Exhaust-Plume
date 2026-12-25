@@ -1062,22 +1062,28 @@ function zonePaletteColor(value,paletteName){
   return '#'+parts.join('');
 }
 function drawAxisymmetricZoneField(){
-  const zones=DATA.zones,field=DATA.fields.find(value=>value.field_id===state.field_id)||DATA.fields[0],selectedIndex=state.zone_index,selected=zones[selectedIndex],allPoints=zones.flatMap(zone=>zone.polygon_xr_m),xs=allPoints.map(point=>point[0]),rs=allPoints.map(point=>point[1]),xMin=Math.min(...xs),xMax=Math.max(...xs),rMin=Math.min(...rs),rMax=Math.max(...rs),span=Math.max(xMax-xMin,rMax-rMin,1e-12),plot={x:105,y:76,w:800,h:560},scale=Math.min((plot.w-36)/span,(plot.h-36)/span),drawW=(xMax-xMin)*scale,drawH=(rMax-rMin)*scale,left=plot.x+(plot.w-drawW)/2,top=plot.y+(plot.h-drawH)/2,valid=field.field_id==='phase'?[]:zones.map(zone=>zone[field.field_id]).filter(value=>value!==null&&finite(value)),valueRange=range(valid),phases=[...new Set(zones.map(zone=>zone.phase))].sort(),parts=[];
+  const zones=DATA.zones,field=DATA.fields.find(value=>value.field_id===state.field_id)||DATA.fields[0],selectedIndex=state.zone_index,selected=zones[selectedIndex],allPoints=zones.flatMap(zone=>zone.polygon_xr_m),xs=allPoints.map(point=>point[0]),rs=allPoints.map(point=>point[1]),xMin=Math.min(...xs),xMax=Math.max(...xs),rMin=Math.min(...rs),rMax=Math.max(...rs),plot={x:105,y:76,w:800,h:560},scale=Math.min((plot.w-36)/Math.max(xMax-xMin,1e-12),(plot.h-36)/Math.max(rMax-rMin,1e-12)),drawW=(xMax-xMin)*scale,drawH=(rMax-rMin)*scale,left=plot.x+(plot.w-drawW)/2,top=plot.y+(plot.h-drawH)/2,valid=field.field_id==='phase'?[]:zones.map(zone=>zone[field.field_id]).filter(value=>value!==null&&finite(value)),valueRange=range(valid),phases=[...new Set(zones.map(zone=>zone.phase))].sort(),parts=[];
   const requestedPalette=DATA.view_spec.color_map,paletteKnown=['viridis','plasma','inferno','magma','cividis','coolwarm'].includes(requestedPalette),usedPalette=paletteKnown?requestedPalette:'viridis';
   const toX=value=>left+(value-xMin)*scale,toY=value=>top+(rMax-value)*scale;
   svg.setAttribute('viewBox','0 0 1200 720');
   text(parts,28,28,field.label+' ['+field.unit+'] by exact declared zone',15);
   text(parts,28,49,DATA.axis_definition+'; supplied polygons only; no between-zone interpolation or 3-D revolution.',10,'start','var(--muted)');
-  parts.push('<rect x="'+plot.x+'" y="'+plot.y+'" width="'+plot.w+'" height="'+plot.h+'" fill="none" stroke="var(--line)"/>');
-  for(let tick=0;tick<=4;tick++){
-    const gx=plot.x+plot.w*tick/4,gy=plot.y+plot.h*tick/4;
-    parts.push('<path d="M'+gx+' '+plot.y+'V'+(plot.y+plot.h)+' M'+plot.x+' '+gy+'H'+(plot.x+plot.w)+'" stroke="var(--line)" opacity=".25"/>');
-    text(parts,gx,plot.y+plot.h+17,(xMin+(xMax-xMin)*tick/4).toPrecision(4),9,'middle','var(--muted)');
-    text(parts,plot.x-8,gy+3,(rMax-(rMax-rMin)*tick/4).toPrecision(4),9,'end','var(--muted)');
+  // Center the equal-scale field in the panel. Align grid lines and labels with the actual vertices.
+  const bottom=toY(rMin),right=toX(xMax);
+  const xTicks=drawW>=260?4:drawW>=130?2:1,rTicks=drawH>=72?4:drawH>=36?2:1;
+  for(let tick=0;tick<=xTicks;tick++){
+    const axial=xMin+(xMax-xMin)*tick/xTicks,gx=toX(axial);
+    parts.push('<path data-axis="x" d="M'+gx+' '+top+'V'+bottom+'" stroke="var(--line)" opacity=".5"/>');
+    text(parts,gx,bottom+17,axial.toPrecision(4),9,'middle','var(--muted)');
   }
-  text(parts,plot.x+plot.w/2,plot.y+plot.h+37,'axial coordinate x [m]',11,'middle','var(--muted)');
-  const radialLabelY=plot.y+plot.h/2;
-  parts.push('<text x="27" y="'+radialLabelY+'" transform="rotate(-90 27 '+radialLabelY+')" font-size="11" text-anchor="middle" fill="var(--muted)">radial coordinate r [m]</text>');
+  for(let tick=0;tick<=rTicks;tick++){
+    const radius=rMin+(rMax-rMin)*tick/rTicks,gy=toY(radius);
+    parts.push('<path data-axis="r" d="M'+left+' '+gy+'H'+right+'" stroke="var(--line)" opacity=".5"/>');
+    text(parts,left-8,gy+3,radius.toPrecision(4),9,'end','var(--muted)');
+  }
+  text(parts,left+drawW/2,bottom+37,'axial coordinate x [m]',11,'middle','var(--muted)');
+  const radialLabelY=top+drawH/2,radialLabelX=left-78;
+  parts.push('<text x="'+radialLabelX+'" y="'+radialLabelY+'" transform="rotate(-90 '+radialLabelX+' '+radialLabelY+')" font-size="11" text-anchor="middle" fill="var(--muted)">radial coordinate r [m]</text>');
   for(let index=0;index<zones.length;index++){
     const zone=zones[index],raw=field.field_id==='phase'?zone.phase:zone[field.field_id],value=typeof raw==='number'&&finite(raw)?raw:null,normalized=value===null?null:(value-valueRange[0])/(valueRange[1]-valueRange[0]),phaseIndex=phases.indexOf(zone.phase),fill=field.field_id==='phase'?colors[phaseIndex%colors.length]:value===null?'#aeb9c4':zonePaletteColor(normalized,usedPalette),selectedZone=index===selectedIndex,points=zone.polygon_xr_m.map(point=>toX(point[0])+','+toY(point[1])).join(' '),label=zone.zone_id+'; cell '+zone.cell_index+'; '+field.label+'='+(raw===null?'not supplied':raw)+'; phase '+zone.phase+'; geometry '+zone.geometry_status;
     parts.push('<polygon points="'+points+'" fill="'+fill+'" fill-opacity=".88" stroke="'+(selectedZone?'var(--accent)':'#263746')+'" stroke-width="'+(selectedZone?3:1)+'" data-zone-index="'+index+'" tabindex="0" role="button" aria-label="'+esc(label)+'" style="cursor:pointer"><title>'+esc(label)+'</title></polygon>');

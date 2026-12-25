@@ -76,6 +76,11 @@ def test_interactive_zone_gallery_retains_exact_raw_zones_and_exports(
     'shock_angle_rad', 'turn_angle_rad', 'phase',
   ]
   assert 'data-zone-index' in html
+  # Long, thin regions occupy only a fraction of the panel's height.
+  # Both axes must use the same metric transform as the polygon vertices.
+  assert 'gx=toX(axial)' in html
+  assert 'gy=toY(radius)' in html
+  assert 'bottom=toY(rMin),right=toX(xMax)' in html
   assert 'Export exact zone data JSON' in html
   assert 'Export exact zone values CSV' in html
   assert 'role="status" aria-live="polite"' in html
