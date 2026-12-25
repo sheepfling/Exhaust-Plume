@@ -12,6 +12,8 @@ and versioned `plume.*` contracts remain stable.
 
 - [Coverage matrix and master roadmap](product_suite_master_plan_v1.md) sets
   priorities, acceptance criteria and the next work for all three products.
+- [Spatial regions](coverage/regions.html) is the first visualization goal.
+  Inspect polygons and states or [export one case](product_mvp.md#simple-spatial-regions).
 - [Interactive coverage matrix](coverage/index.html) opens offline. Filter
   [operating groups](coverage/matrix_v1.csv) and inspect [cases](coverage/probes_v1.csv).
 - [Unified branch and verification status](product_suite_candidate_reconciliation_v1.md)

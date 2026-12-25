@@ -129,12 +129,18 @@ def matrix(plan, probes):
     gap, next_gate = source_gap(*key)
     members = groups.pop(key, [])
     visual = sum(p['visual'] == 'marginal' for p in members)
+    region_maps = sum(p['regions'] == 'mapped' for p in members)
+    overlapping = sum(p['overlapping_pairs'] > 0 for p in members)
     signature = sum(p['signature'] == 'synthetic' for p in members)
     failures = sum(p['solver_status'] == 'numerical_failure' for p in members)
     n = len(members)
     yield {
       'id': '.'.join(key), **dict(zip(AXES, key, strict=True)), 'scope': plan['nozzles'][nozzle][0],
       'source_gap': gap, 'next_gate': next_gate, 'points': n, 'failures': failures,
+      'regions': 'No zones' if n and all(p['regions'] == 'no zones' for p in members)
+      else local_state(n, region_maps, 'Mapped'),
+      'regions_outputs': region_maps, 'maps_with_overlap': overlapping,
+      'region_gate': plan['products']['visual']['gate'],
       'visual': local_state(n, visual, 'Marginal'), 'visual_outputs': visual,
       'signature': local_state(n, signature, 'Synthetic'), 'signature_outputs': signature,
       'fpa': 'No rays' if n else 'Unrun', 'fpa_outputs': 0,
@@ -194,6 +200,10 @@ def component_checks():
 
 def summary(plan, probes, rows, checks, flow):
   measured = sum(r['points'] > 0 for r in rows)
+  mapped = [p for p in probes if p['regions'] == 'mapped']
+  overlaps = sum(p['overlapping_pairs'] > 0 for p in mapped)
+  empty = sum(p['regions'] == 'no zones' for p in probes)
+  blocked = sum(p['regions'] == 'blocked' for p in probes)
   lines = [
     START,
     '',
@@ -203,13 +213,27 @@ def summary(plan, probes, rows, checks, flow):
     '',
     'The sweep covers steady, straight, equivalent circular nozzles with constant gamma. Curved, mission and detector fixtures are separate component checks.',
     '',
-    '| Product | Straight | Curved / washed | Acceptance work |',
+    '| Product | Straight | Curved / washed | Product work |',
     '| --- | --- | --- | --- |',
   ]
   for item in plan['products'].values():
     lines.append(f"| {item['label']} | {item['straight'][0]} | {item['curved'][0]} | {item['gate']} |")
   ####
   lines += [
+    '',
+    '### First product milestone · Spatial regions',
+    '',
+    f"**{len(mapped)} maps · {sum(p['zone_count'] for p in mapped)} retained polygons · "
+    f"{empty} matched points without zones · {blocked} blocked points.**",
+    '',
+    '[Explore the region maps](coverage/regions.html) or [download the polygon table](coverage/regions_v1.csv).',
+    '',
+    f"The spatial capability returned maps for {sum(p['regime'] == 'overexpanded' for p in mapped)} overexpanded "
+    f"and {sum(p['regime'] == 'underexpanded' for p in mapped)} underexpanded cases. "
+    'All maps are exploratory and stop at one cell.',
+    '',
+    f"**{overlaps} maps contain overlapping interiors.** {len(mapped) - overlaps} have no detected overlap. "
+    'The viewer marks intersections and preserves gaps. A map alone cannot assign a unique state everywhere.',
     '',
     '### First-cell and conservation checks',
     '',
@@ -228,8 +252,8 @@ def summary(plan, probes, rows, checks, flow):
     '',
     'Each point counts once. The 15 original cases are a subset of the fixed-pressure rows.',
     '',
-    '| Study | Points | Solver failures | Visual outputs, marginal | Synthetic signatures | FPA frames |',
-    '| --- | ---: | ---: | ---: | ---: | ---: |',
+    '| Study | Points | Solver failures | Region maps | Tubes, marginal | Synthetic signatures | FPA frames |',
+    '| --- | ---: | ---: | ---: | ---: | ---: | ---: |',
   ]
   pressures = sorted({float(p['ambient_pressure_Pa']) for p in probes if p['suite'] == 'baseline'}, reverse=True)
   fixed = [(f'{pressure:,g} Pa', [p for p in probes if p['suite'] != 'ratio' and float(p['ambient_pressure_Pa']) == pressure]) for pressure in pressures]
@@ -239,9 +263,10 @@ def summary(plan, probes, rows, checks, flow):
   ####
   for label, points in [*sections, ('**Total**', probes)]:
     failed = sum(p['solver_status'] == 'numerical_failure' for p in points)
+    maps = sum(p['regions'] == 'mapped' for p in points)
     vis = sum(p['visual'] == 'marginal' for p in points)
     sig = sum(p['signature'] == 'synthetic' for p in points)
-    lines.append(f'| {label} | {len(points)} | {failed} | {vis} | {sig} | 0 |')
+    lines.append(f'| {label} | {len(points)} | {failed} | {maps} | {vis} | {sig} | 0 |')
   ####
   totals = Counter(p['validity_status'] for p in probes)
   lines += [
@@ -251,7 +276,7 @@ def summary(plan, probes, rows, checks, flow):
     '',
     '### Nozzle results at fixed pressure',
     '',
-    'Each fraction counts marginal visual outputs over attempted points. Area ratio and throat area give two views of the same cases.',
+    'Each fraction counts returned region maps over attempted points. Area ratio and throat area give two views of the same cases.',
     '',
     '| Nozzle parameter | ' + ' | '.join(name for name, _ in fixed) + ' |',
     '| --- |' + ' ---: |' * len(fixed),
@@ -261,7 +286,7 @@ def summary(plan, probes, rows, checks, flow):
       cells = [f'{title} = {value}']
       for _, points in fixed:
         subset = [p for p in points if p[key] == value]
-        outputs = sum(p['visual'] == 'marginal' for p in subset)
+        outputs = sum(p['regions'] == 'mapped' for p in subset)
         cells.append(f'{outputs}/{len(subset)}' if subset else '—')
       ####
       lines.append('| ' + ' | '.join(cells) + ' |')
@@ -279,7 +304,7 @@ def summary(plan, probes, rows, checks, flow):
     '',
     '### Delivery order and exit criteria',
     '',
-    'Run the “Now” tasks in parallel. Later work depends on the source, data and product gates below.',
+    'Deliver the simple region map first. Keep the research checks reproducible while extending visualization. Signature and FPA follow independently.',
     '',
     '| Work | Stage | Close when |',
     '| --- | --- | --- |',
@@ -323,7 +348,34 @@ def build(plan, probes):
   if any(row['next_gate'] not in plan['gates'] for row in rows):
     raise ValueError('Missing source gate')
   ####
-  points = [dict(p, group='.'.join(group_key(p))) for p in probes]
+  points = []
+  region_cases = []
+  polygons = []
+  for probe in probes:
+    point = dict(probe)
+    data = point.pop('region_data')
+    point['group'] = '.'.join(group_key(probe))
+    points.append(point)
+    field = data['field']
+    if data['case']['case_id'] != point['case_id'] or (field is not None) != (point['regions'] == 'mapped'):
+      raise ValueError(f"Spatial result and case disagree for {point['case_id']}")
+    ####
+    region_cases.append(dict(data, point=point))
+    if field is None:
+      continue
+    ####
+    meta = field['metadata']
+    for zone in field['zones']:
+      peers = [other for pair in data['overlaps'] if zone['zone_id'] in pair for other in pair if other != zone['zone_id']]
+      polygons.append({
+        'case_id': point['case_id'], 'result_id': meta['result_id'], 'snapshot_id': meta['snapshot']['snapshot_id'],
+        'output_frame_id': meta['output_frame_id'], 'provider_id': meta['provenance']['provider_id'],
+        'applicability': meta['applicability']['status'], 'termination_reason': point['termination_reason'],
+        'overlaps_zone_ids': ' '.join(peers), **zone,
+        'polygon_xr_m': json.dumps(zone['polygon_xr_m'], allow_nan=False, separators=(',', ':')),
+      })
+    ####
+  ####
   master = MASTER.read_text(encoding='utf-8')
   if master.count(START) != 1 or master.count(END) != 1:
     raise ValueError('Master roadmap requires one generated block')
@@ -350,8 +402,16 @@ def build(plan, probes):
   if template.count('/* COVERAGE_DATA */') != 1:
     raise ValueError('Viewer requires a single dataset')
   ####
+  region_template = (ROOT / 'scripts/coverage_regions.html').read_text(encoding='utf-8')
+  if region_template.count('/* REGION_CASES */') != 1:
+    raise ValueError('Region viewer requires a single dataset')
+  ####
+  # Preserve typed JSON values, including original zone IDs and unrounded vertices.
+  region_payload = '[\n' + ',\n'.join(map(encode, region_cases)) + '\n]'
   return {
     MASTER: master,
+    COVERAGE / 'regions.html': region_template.replace('/* REGION_CASES */', region_payload),
+    COVERAGE / 'regions_v1.csv': csv_text(polygons),
     COVERAGE / 'probes_v1.csv': csv_text(points),
     COVERAGE / 'first_cell_v1.csv': csv_text(flow),
     COVERAGE / 'matrix_v1.csv': csv_text(rows),
@@ -383,7 +443,7 @@ def main():
     print('Stale coverage files:', ', '.join(stale), file=sys.stderr)
     return 1
   ####
-  print('Coverage matrix, flow checks, operating points, offline viewer and master roadmap are synchronized.')
+  print('Coverage matrix, flow checks, operating points, offline viewers and master roadmap are synchronized.')
   return 0
 ####
 

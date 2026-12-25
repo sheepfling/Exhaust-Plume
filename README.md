@@ -12,6 +12,16 @@ identified in the [product map](docs/README.md#product-map).
   camera, detector, and digitization operators. Calibrated external acceptance
   remains open.
 
+**Start with [spatial regions](docs/coverage/regions.html).** Open the HTML
+locally, choose a nozzle and pressure, then select a region to inspect its
+vertices and flow state. The exploratory maps cover straight circular
+nozzles and flag overlapping regions. See the
+[visualization guide](docs/product_mvp.md#simple-spatial-regions) for exports.
+
+```bash
+exhaust-plume-visualize --regions --config fixtures/products/visual_regions_v1.json --output-dir region-output
+```
+
 The [coverage matrix and master roadmap](docs/product_suite_master_plan_v1.md)
 tracks what works, what is blocked and what to test next for each product.
 [Open the interactive matrix locally](docs/coverage/index.html) or inspect the

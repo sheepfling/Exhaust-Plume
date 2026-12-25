@@ -15,7 +15,7 @@ header p{color:#c1d6df;max-width:780px}.row,nav{display:flex;gap:14px;align-item
 nav{justify-content:start;gap:4px 18px;border-bottom:1px solid #bacbd2;margin:-10px 0 22px}
 button,select{font:inherit;color:inherit;background:white;border:1px solid #bbcad0;padding:7px 12px;border-radius:6px;cursor:pointer}
 button:hover{background:#e4f2f0}button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #1b81be;outline-offset:2px}
-nav button{font-size:15px;font-weight:600;background:transparent;border:0;border-bottom:3px solid transparent;border-radius:0;padding:12px 4px}
+nav a{font-size:15px;font-weight:600;color:#00645e;text-decoration:none}nav button{font-size:15px;font-weight:600;background:transparent;border:0;border-bottom:3px solid transparent;border-radius:0;padding:12px 4px}
 nav button[aria-pressed=true]{border-color:#00786e;color:#00645d}a,.link{color:#006e68;text-decoration:underline;text-underline-offset:3px}
 .link{padding:0;border:0;background:transparent;font-weight:600}.primary{background:#115666;color:#fff;border-color:transparent}.primary:hover{background:#123d4e}
 .note{color:#465e6c;font-size:14px;margin:7px 0 12px;max-width:950px}.frame{background:white;border:1px solid #ced9dd;border-radius:9px;overflow:auto;margin:12px 0 18px}
@@ -37,20 +37,20 @@ article p{margin:7px 0;color:#385467}article a{font-size:13px;margin-right:14px;
 <header><div class="wrap">
 <div class="row"><span class="brand">Radiant Plume &nbsp; / &nbsp; Engineering roadmap</span><small id="stamp"></small></div>
 <h1>Operating envelope</h1>
-<p>Where the plume models produce geometry, spectral signatures and detector frames. Local outputs describe software behavior. Independent acceptance remains open for all three products.</p>
+<p>First product goal · Explore the spatial regions returned for a straight, circular nozzle. Independent acceptance remains open for all three products.</p>
 <div class="stats" id="stats"></div>
 </div></header>
 <main>
 <nav id="tabs" aria-label="Roadmap views">
-<button data-view="matrix">Coverage matrix</button><button data-view="probes">Operating points</button>
+<a href="regions.html">Spatial regions ↗</a><button data-view="matrix">Coverage matrix</button><button data-view="probes">Operating points</button>
 <button data-view="flow">First cell &amp; conservation</button><button data-view="evidence">Product evidence</button><button data-view="work">Work plan</button>
 </nav>
 <section id="matrix">
-<div class="row"><h2>Pressure and expansion</h2><select id="metric" aria-label="Product shown in pressure table"><option value="visual">Visualization</option><option value="signature">Signature</option><option value="fpa">Focal-plane array</option></select></div>
+<div class="row"><h2>Pressure and expansion</h2><select id="metric" aria-label="Product shown in pressure table"><option value="regions">Visualization · spatial regions</option><option value="visual">Visualization · tube</option><option value="signature">Signature</option><option value="fpa">Focal-plane array</option></select></div>
 <p class="note">Select a cell to inspect its groups. Each fraction counts outputs over sampled points. The overview follows the shape, nozzle, gas and time filters. A dash marks an inapplicable pressure ratio.</p>
 <div class="frame"><table id="heat" aria-label="Local product outputs over sampled points"></table></div>
 <div id="interpret" class="note"></div>
-<h2 class="subhead">Operating groups</h2>
+<div id="regionSummary" class="note"></div><h2 class="subhead">Operating groups</h2>
 </section>
 <section id="probes" hidden>
 <h2>Operating points</h2>
@@ -77,8 +77,8 @@ article p{margin:7px 0;color:#385467}article a{font-size:13px;margin-right:14px;
 <h2 class="subhead">Nozzle families</h2><div class="cards" id="families"></div>
 </section>
 <section id="work" hidden><h2>Work plan and exit criteria</h2>
-<p class="note">Run the candidate review, evidence intake, first-cell investigation and pressure sweep in parallel. Keep acceptance decisions specific to the product, source and operating domain.</p><div id="gates"></div></section>
-<footer><a href="../product_suite_master_plan_v1.md">Master roadmap</a><a href="matrix_v1.csv">All groups · CSV</a><a href="probes_v1.csv">All points · CSV</a><a href="first_cell_v1.csv">Flow checks · CSV</a><a href="plan_v1.json">Scope and gates · JSON</a></footer>
+<p class="note">Deliver the simple region viewer first. Keep the research checks reproducible. Acceptance decisions remain specific to each product, source and operating domain.</p><div id="gates"></div></section>
+<footer><a href="../product_suite_master_plan_v1.md">Master roadmap</a><a href="regions_v1.csv">Region polygons · CSV</a><a href="matrix_v1.csv">All groups · CSV</a><a href="probes_v1.csv">All points · CSV</a><a href="first_cell_v1.csv">Flow checks · CSV</a><a href="plan_v1.json">Scope and gates · JSON</a></footer>
 </main>
 <script>
 "use strict";
@@ -93,11 +93,11 @@ const byID=new Map(groups.map(r=>[r.id,r]));
 const num=(rows,key)=>rows.reduce((s,r)=>s+Number(r[key]),0);
 const tag=(text,style="idle")=>'<span class="tag '+style+'">'+escapeText(text)+'</span>';
 const sourceLink=path=>'<a href="../../'+escapeText(path)+'">'+escapeText(path.split("/").pop())+'</a>';
-const labels={shape:"Shape",nozzle:"Nozzle",ambient:"Ambient",expansion:"Expansion",gas:"Gas",time:"Operation",sample:"Evidence",suite:"Study",throat_area_m2:"Throat (m²)",area_ratio:"Area ratio",profile:"Gamma / K",pressure:"Pressure",solver_status:"Solver",signature:"Signature"};
+const labels={shape:"Shape",nozzle:"Nozzle",ambient:"Ambient",expansion:"Expansion",gas:"Gas",time:"Operation",sample:"Evidence",suite:"Study",throat_area_m2:"Throat (m²)",area_ratio:"Area ratio",profile:"Gamma / K",pressure:"Pressure",solver_status:"Solver",signature:"Signature",regions:"Regions"};
 const unique=field=>Object.fromEntries([...new Set(points.map(p=>p[field]))].sort((a,b)=>Number(a)-Number(b)).map(v=>[v,v]));
 const probeFilters={suite:{baseline:"Original 15",crossed:"Crossed inputs",ratio:"Target ratios"},throat_area_m2:unique("throat_area_m2"),area_ratio:unique("area_ratio"),
 profile:Object.fromEntries(points.map(p=>[p.gamma,p.gamma+" / "+p.total_temperature_K])),pressure:{fixed:"Fixed only",...Object.fromEntries(points.filter(p=>p.suite==="baseline").map(p=>[p.ambient_pressure_Pa,p.ambient_pressure_Pa+" Pa"]))},
-expansion:axes.expansion,solver_status:unique("solver_status"),signature:unique("signature")};
+expansion:axes.expansion,regions:unique("regions"),solver_status:unique("solver_status"),signature:unique("signature")};
 const matrixFilters={...axes,sample:{sampled:"Sampled",unrun:"Unrun",failed:"Any numerical failure"}};
 const filters={matrix:{},probes:{}};
 let view="matrix", page=0, selected=[], pointGroup="";
@@ -121,6 +121,9 @@ function same(row,filter){return Object.entries(filter).every(([k,v])=>{
 function heat(){
  const f={...filters.matrix};delete f.ambient;delete f.expansion;delete f.sample;
  const scope=groups.filter(r=>same(r,f)),k=$("metric").value;
+ const summary=$("regionSummary");
+ summary.hidden=k!=="regions";
+ summary.textContent=num(scope,"regions_outputs")+" maps · "+num(scope,"maps_with_overlap")+" with overlapping regions. Counts follow shape, nozzle, gas and operation filters.";
  const head=["Ambient pressure","Pe/Pa < 0.5","Overexpanded","Matched","Underexpanded","Pe/Pa ≥ 5","Free expansion"];
  const body=Object.entries(axes.ambient).map(([a,label])=>"<tr><td>"+escapeText(label)+"</td>"+Object.keys(axes.expansion).map(e=>{
   const members=scope.filter(r=>r.ambient===a&&r.expansion===e);
@@ -131,7 +134,7 @@ function heat(){
   return '<td><button data-band="'+a+'" data-regime="'+e+'" class="'+style+'" aria-label="'+escapeText(label+" "+axes.expansion[e]+" "+text)+'">'+text+'</button></td>';
  }).join("")+"</tr>");
  $("heat").innerHTML=table(head,body);
- $("interpret").textContent=({visual:"Matched tubes use the requested display length. Cases with shock zones stopped at the one-cell limit.",signature:"Synthetic gray profiles supply the optical properties. Matched tubes have no shock zones for this bridge.",fpa:"This sweep supplies no resolved ray grids. Detector fixtures are listed under Product evidence."})[k]+" Pe/Pa is exit pressure divided by ambient pressure. The 0.5 and 5 splits organize tests only. They cannot identify separation or a Mach disk.";
+ $("interpret").textContent=({regions:"A map requires actual source polygons. Matched tubes supply none. Select an operating point to inspect its regions.",visual:"Matched tubes use the requested display length. Cases with shock zones stopped at the one-cell limit.",signature:"Synthetic gray profiles supply the optical properties. Matched tubes have no shock zones for this bridge.",fpa:"This sweep supplies no resolved ray grids. Detector fixtures are listed under Product evidence."})[k]+" Pe/Pa is exit pressure divided by ambient pressure. The 0.5 and 5 splits organize tests only. They cannot identify separation or a Mach disk.";
 }
 function configure(){
  const opts=view==="matrix"?matrixFilters:probeFilters;
@@ -146,14 +149,14 @@ function render(){
  if(matrix)selected.sort((a,b)=>Number(!!b.points)-Number(!!a.points));
  const visible=selected.slice(page*size,page*size+size);
  $("results").textContent=fmt(selected.length)+(matrix?" groups · "+num(selected,"points")+" points · "+num(selected,"failures")+" failures":" points · "+selected.filter(p=>p.solver_status==="numerical_failure").length+" failures"+(pointGroup?" · "+pointGroup:""));
- const headers=matrix?["Shape","Nozzle","Ambient","Expansion","Gas","Operation","Visual","Signature","FPA","Next"]:["Case","Throat m²","Ae/At","γ","T₀ K","Ambient Pa","Pe/Pa","Solver","Applicability","Visual","Signature"];
+ const headers=matrix?["Shape","Nozzle","Ambient","Expansion","Gas","Operation","Regions","Tube","Signature","FPA","Source gate"]:["Case","Throat m²","Ae/At","γ","T₀ K","Ambient Pa","Pe/Pa","Solver","Applicability","Regions","Tube","Signature"];
  const body=visible.map((r,i)=>{
-  const cells=matrix?Object.keys(axes).map(k=>escapeText(axes[k][r[k]])).concat(["visual","signature","fpa"].map(k=>productStatus(r,k)),[r.next_gate]):[r.case_id,r.throat_area_m2,r.area_ratio,r.gamma,r.total_temperature_K,r.ambient_pressure_Pa,r.exit_to_ambient_pressure_ratio,tag(r.solver_status,r.solver_status==="numerical_failure"?"fail":"pass"),r.validity_status,r.visual,r.signature];
+  const cells=matrix?Object.keys(axes).map(k=>escapeText(axes[k][r[k]])).concat(["regions","visual","signature","fpa"].map(k=>productStatus(r,k)),[r.next_gate]):[r.case_id,r.throat_area_m2,r.area_ratio,r.gamma,r.total_temperature_K,r.ambient_pressure_Pa,r.exit_to_ambient_pressure_ratio,tag(r.solver_status,r.solver_status==="numerical_failure"?"fail":"pass"),r.validity_status,'<a href="regions.html#'+encodeURIComponent(r.case_id)+'">'+(r.regions==="mapped"?r.zone_count+" zones":escapeText(r.regions))+'</a>',r.visual,r.signature];
   cells[0]='<button class="link" data-open="'+(page*size+i)+'">'+cells[0]+'</button>';
   return "<tr>"+cells.map(v=>"<td>"+v+"</td>").join("")+"</tr>";
  });
  $("list").innerHTML=table(headers,body.length?body:['<tr><td colspan="'+headers.length+'">No matching entries. Reset filters to see the full inventory.</td></tr>']);
- $("legend").textContent=matrix?"Select a shape for its limits and next work. Mixed means some points returned an output.":"Select a case for exit conditions, solver termination and reasons. No point supplies resolved FPA rays.";
+ $("legend").textContent=matrix?"Select a shape for its source limits. WP2-R is the first product goal. Mixed means some points returned an output.":"Select a case for exit conditions, solver termination and reasons. No point supplies resolved FPA rays.";
  $("prev").disabled=!page;$("next").disabled=(page+1)*size>=selected.length;
  $("download").disabled=!selected.length;
  $("page").textContent=(selected.length?page+1:0)+" / "+Math.ceil(selected.length/size);
@@ -168,7 +171,7 @@ function show(name){
 }
 function detail(i){
  const r=selected[i],g=view==="matrix"?r:byID.get(r.group),gate=plan.gates[g.next_gate];
- const item=view==="matrix"?"<p>"+escapeText(plan.nozzles[g.nozzle][1])+"</p>":"<p>"+escapeText(r.case_id+" · Pe "+r.exit_static_pressure_Pa+" Pa · Mach "+r.exit_mach+" · "+r.zone_count+" zones · "+r.termination_reason+" · FPA "+r.fpa)+"</p><p>"+escapeText(r.reasons||"Inside the basic study bounds.")+"</p>";
+ const item=view==="matrix"?"<p>"+escapeText(plan.nozzles[g.nozzle][1])+"</p>":"<p>"+escapeText(r.case_id+" · Pe "+r.exit_static_pressure_Pa+" Pa · Mach "+r.exit_mach+" · "+r.zone_count+" zones · "+r.termination_reason+" · FPA "+r.fpa)+'</p><p><a href="regions.html#'+encodeURIComponent(r.case_id)+'">'+(r.regions==="mapped"?"Open region map":"Review missing regions")+'</a></p><p>' +escapeText(r.reasons||"Inside the basic study bounds.")+"</p>";
  $("detail").innerHTML='<article><div class="row"><strong>'+escapeText(g.id)+'</strong><button id="dismiss">Close</button></div>'+item+'<p>'+escapeText(g.source_gap+" · "+g.next_gate+" — "+gate[0])+'</p><p>'+escapeText(gate[2])+'</p>'+sourceLink(gate[3])+(g.points&&view==="matrix"?'<button class="link" id="drill">Inspect '+g.points+' points</button>':'')+'</article>';
  $("detail").hidden=false;$("dismiss").onclick=()=>$("detail").hidden=true;
  if($("drill"))$("drill").onclick=()=>{pointGroup=g.id;filters.probes={};show("probes");$("tabs").scrollIntoView()};
@@ -195,7 +198,7 @@ $("productCards").innerHTML=Object.values(plan.products).map(p=>'<h3 class="subh
  const [status,body,...links]=p[id];return '<article><strong>'+name+'</strong> &nbsp; '+tag(status,"mix")+'<p>'+escapeText(body)+'</p>'+links.map(sourceLink).join(" ")+'</article>';
 }).join("")+'</div>').join("");
 $("families").innerHTML=Object.entries(plan.nozzles).map(([id,[tier,desc,ref]])=>'<article><strong>'+axes.nozzle[id]+'</strong> &nbsp; '+tag(tier)+'<p>'+escapeText(desc)+'</p>'+sourceLink(ref)+'</article>').join("");
-$("gates").innerHTML=Object.entries(plan.gates).map(([id,[name,stage,exit,file]])=>'<article><div class="row"><h3><span class="code">'+id+'</span> &nbsp; '+name+'</h3>'+tag(stage,stage==="Now"?"pass":stage==="Blocked"?"fail":stage==="Partial"?"mix":"idle")+'</div><p>'+escapeText(exit)+'</p>'+sourceLink(file)+'</article>').join("");
+$("gates").innerHTML=Object.entries(plan.gates).map(([id,[name,stage,exit,file]])=>'<article><div class="row"><h3><span class="code">'+id+'</span> &nbsp; '+name+'</h3>'+tag(stage,stage==="Now"||stage==="First"?"pass":stage==="Blocked"?"fail":stage==="Partial"?"mix":"idle")+'</div><p>'+escapeText(exit)+'</p>'+sourceLink(file)+'</article>').join("");
 show("matrix");
 </script>
 </html>

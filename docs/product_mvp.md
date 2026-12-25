@@ -11,6 +11,46 @@ The repository's `docs/validation/PRODUCT_LANE_STATUS.md` records lane boundarie
 
 ## Visualization
 
+### Simple spatial regions
+
+Open the [offline viewer](coverage/regions.html) locally to inspect the sweep.
+Select a region or table row to see its state and exact vertices. Download
+the nozzle input for a case to rerun it, or use the bundled example.
+
+```bash
+exhaust-plume-visualize --regions \
+  --config fixtures/products/visual_regions_v1.json \
+  --output-dir region-output
+```
+
+From a checkout with dependencies installed, you can also run
+`PYTHONPATH=src python3 -m exhaust_plume.products.visual_cli` with the
+same options.
+
+Supply one raw `NozzleValidityCase` with geometry, total state, ambient
+conditions, gas and solver settings. Choose a fresh output directory.
+The example gives six regions in the first cell. Its last two regions share
+some space, so values there depend on the selected zone.
+
+- `visual_regions.html` is an offline interactive gallery. Use
+  `--no-preview` for data only. Neither path requires the plotting extra.
+- `visual_regions.json` preserves the typed axisymmetric zone field. Each
+  polygon contains ordered [x, r] vertices in metres, measured downstream
+  from the nozzle exit and radially from the axis. States include Mach,
+  pressure in Pa, temperature in K and density in kg/m³.
+- `visual_regions.csv` contains one row per region, its properties and
+  the polygon as JSON. Zone numbers can skip discarded regions.
+- `visual_regions_case.json` records the input, solver assessment, result
+  and snapshot IDs, digests and overlapping zone pairs.
+
+Matched pressure, failed solves and missing regions cause a nonzero exit.
+The command leaves existing exports untouched. These exploratory
+polygons can have gaps and overlaps. They provide no unique state in
+shared interiors or prediction of total plume length. The curved example
+currently supplies a centerline and sections.
+
+### Sectioned tube
+
 `exhaust-plume-visualize` consumes a wrapped or raw straight visual definition:
 
 ```bash

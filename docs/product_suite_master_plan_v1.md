@@ -1,5 +1,7 @@
 # Radiant Plume coverage matrix and master roadmap
 
+[Open spatial regions](coverage/regions.html) ·
+[Region polygons](coverage/regions_v1.csv) ·
 [Open the interactive matrix](coverage/index.html) ·
 [All operating groups](coverage/matrix_v1.csv) ·
 [Individual cases](coverage/probes_v1.csv) ·
@@ -11,35 +13,58 @@ the older execution queues. The [integration record](product_suite_candidate_rec
 tracks branch history. The [completion ledger](product_suite_completion_plan_v1.md)
 holds experiment results, including failed attempts.
 
-**Next, resolve the 33-sample entropy wedge and the two continued cells.**
-Use the signed, uniform first cell and weak terminal case as regression
-controls (WP3-A). Add degrees of freedom to the variable-entropy wedge
-(WP3-B). In the three-cell reference, compare fitted shock tangents with
-the normals used by the flux audit, then close the failing jumps and cell
-balances (WP3-R). Keep both tolerances fixed.
+## First goal — Simple visualization of spatial regions
 
-For the parallel pressure study, hold the second baseline nozzle and gas fixed and
-sample between `geometry-2-pressure-2` (10,000 Pa, marginal geometry) and
-`geometry-2-pressure-3` (100 Pa, numerical failure). Record termination,
-fields and flux residuals across each transition (WP3-P). Check for multiple
-failure intervals. The quick-look solver cannot qualify the physical source.
-Candidate review and evidence recovery can start immediately.
+Start with the [offline region viewer](coverage/regions.html). Choose a
+nozzle, gas profile and operating point. Select a polygon or a table row to
+see its source ID, label, vertices and flow state. The input and result
+downloads reproduce the selected case. The [MVP guide](product_mvp.md)
+covers the same workflow from the command line.
+
+**WP2-R comes first.** Deliver faithful, inspectable polygons for the
+straight circular nozzle. The first version covers the basic solver's
+first cell, with downstream distance x and radius r in metres. Each region
+can be revolved about x. Preserve gaps, report intersecting interiors and
+show why a case has no map. Keep tube coverage separate. This display can
+ship for exploration while the conservation work continues.
+
+Next, investigate the shared interiors at the final compression and the
+unfilled areas between waves. Keep the original results available for
+comparison. A unique state at a point requires a documented boundary rule,
+tests for gaps and overlaps, and a source that supports that interpretation.
+Then expand the pressure range and nozzle families. Extend to curved plumes
+when the provider supplies spatial regions in a defined frame. The current
+curved example supplies a centerline and sections.
+
+WP2 retains independent visualization checks. Signature and FPA follow
+with separate acceptance decisions. The first-cell and conservation
+failures remain visible below and still limit the physical claims.
 
 ## Current coverage
 
 <!-- coverage:start -->
 
-Screening baseline `6dc11c80` · 2026-12-25
+Screening baseline `cde5260f` · 2026-12-25
 
 **3,276 planning groups · 10 sampled groups · 216 operating points · 0 products externally accepted.**
 
 The sweep covers steady, straight, equivalent circular nozzles with constant gamma. Curved, mission and detector fixtures are separate component checks.
 
-| Product | Straight | Curved / washed | Acceptance work |
+| Product | Straight | Curved / washed | Product work |
 | --- | --- | --- | --- |
-| Visualization | Bounded geometry | Engineering model | WP2 |
+| Visualization | Spatial regions | Tube only | WP2-R |
 | Signature | Synthetic optics | Diagnostic optics | WP4 |
 | Focal-plane array | Synthetic detector | Synthetic detector | WP5 |
+
+### First product milestone · Spatial regions
+
+**87 maps · 627 retained polygons · 27 matched points without zones · 102 blocked points.**
+
+[Explore the region maps](coverage/regions.html) or [download the polygon table](coverage/regions_v1.csv).
+
+The spatial capability returned maps for 51 overexpanded and 36 underexpanded cases. All maps are exploratory and stop at one cell.
+
+**84 maps contain overlapping interiors.** 3 have no detected overlap. The viewer marks intersections and preserves gaps. A map alone cannot assign a unique state everywhere.
 
 ### First-cell and conservation checks
 
@@ -71,23 +96,23 @@ boundary remains open.
 
 Each point counts once. The 15 original cases are a subset of the fixed-pressure rows.
 
-| Study | Points | Solver failures | Visual outputs, marginal | Synthetic signatures | FPA frames |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| 101,325 Pa | 27 | 15 | 12 | 12 | 0 |
-| 10,000 Pa | 27 | 6 | 21 | 21 | 0 |
-| 100 Pa | 27 | 27 | 0 | 0 | 0 |
-| 1 Pa | 27 | 27 | 0 | 0 | 0 |
-| 0.01 Pa | 27 | 27 | 0 | 0 | 0 |
-| Pe/Pa = 0.85 | 27 | 0 | 27 | 27 | 0 |
-| Pe/Pa = 1 | 27 | 0 | 27 | 0 | 0 |
-| Pe/Pa = 1.2 | 27 | 0 | 27 | 27 | 0 |
-| **Total** | 216 | 102 | 114 | 87 | 0 |
+| Study | Points | Solver failures | Region maps | Tubes, marginal | Synthetic signatures | FPA frames |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 101,325 Pa | 27 | 15 | 12 | 12 | 12 | 0 |
+| 10,000 Pa | 27 | 6 | 21 | 21 | 21 | 0 |
+| 100 Pa | 27 | 27 | 0 | 0 | 0 | 0 |
+| 1 Pa | 27 | 27 | 0 | 0 | 0 | 0 |
+| 0.01 Pa | 27 | 27 | 0 | 0 | 0 | 0 |
+| Pe/Pa = 0.85 | 27 | 0 | 27 | 27 | 27 | 0 |
+| Pe/Pa = 1 | 27 | 0 | 0 | 27 | 0 | 0 |
+| Pe/Pa = 1.2 | 27 | 0 | 27 | 27 | 27 | 0 |
+| **Total** | 216 | 102 | 87 | 114 | 87 | 0 |
 
 Solver applicability was inside at 9 points, marginal at 105 and outside at 102. These labels apply to the basic solver only.
 
 ### Nozzle results at fixed pressure
 
-Each fraction counts marginal visual outputs over attempted points. Area ratio and throat area give two views of the same cases.
+Each fraction counts returned region maps over attempted points. Area ratio and throat area give two views of the same cases.
 
 | Nozzle parameter | 101,325 Pa | 10,000 Pa | 100 Pa | 1 Pa | 0.01 Pa |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -114,17 +139,18 @@ The generator runs `scripts.validate_product_lanes` on local fixtures. These che
 
 ### Delivery order and exit criteria
 
-Run the “Now” tasks in parallel. Later work depends on the source, data and product gates below.
+Deliver the simple region map first. Keep the research checks reproducible while extending visualization. Signature and FPA follow independently.
 
 | Work | Stage | Close when |
 | --- | --- | --- |
-| **WP0** Review the unified candidate | Now | Refresh the upstream delta, record a decision for each included path and verify the committed review against its base. Retire the stale release freeze only after qualification. |
-| **WP1** Secure comparable evidence | Now | Verify the corpus, alignment archive and provider assets. Record rights, hashes, case conditions, units, uncertainty, operators and disjoint calibration and holdout sets before fitting. |
+| **WP2-R** Deliver simple spatial regions | First | Reproduce every returned polygon and state in the viewer and exports. Flag overlapping interiors, leave gaps open and suppress maps for matched or failed cases. Next resolve region boundaries for a unique state before enabling point sampling. |
+| **WP0** Review the unified candidate | Parallel | Refresh the upstream delta, record a decision for each included path and verify the committed review against its base. Retire the stale release freeze only after qualification. |
+| **WP1** Secure comparable evidence | Parallel | Verify the corpus, alignment archive and provider assets. Record rights, hashes, case conditions, units, uncertainty, operators and disjoint calibration and holdout sets before fitting. |
 | **WP3-A** Extend the first cell beyond uniform flow | Partial | The axial reference and weak terminal case pass at 9, 17 and 33 samples. Resolve characteristic intersections for nonuniform postshock flow and verify the complete perimeter, jumps and cell fluxes below 1e-7 on independent cases. |
-| **WP3-B** Conserve the variable-entropy wedge | Now | Resolve the 33-sample failure by refining the four-triangle discretization. Retain the six characteristic equations, pressure lineage and 0.01 local limit. Then verify the first forward pair and the downstream boundary. |
+| **WP3-B** Conserve the variable-entropy wedge | Research | Resolve the 33-sample failure by refining the four-triangle discretization. Retain the six characteristic equations, pressure lineage and 0.01 local limit. Then verify the first forward pair and the downstream boundary. |
 | **WP3-C** Couple the global field | Next | Find a forward interface update that decreases the signed conservative residual after a fresh field solve. Verify both sides, ambient boundaries and conservative fluxes across distinct cases and meshes. |
 | **WP3-R** Conserve the reflected chain | Partial | Reconstruct the shock normals in cells 2 and 3 and close the individual mass, momentum and energy balances below 1e-7. Repeat on distinct meshes and sources, check overlap and compare held-out cell lengths. |
-| **WP3-P** Map pressure transitions | Now | Locate failures between 10 kPa and 100 Pa at fixed nozzle and gas. Resolve or explicitly reject separation, high expansion and Mach disks. Sweep both sides of the matched boundary without silent fallback. |
+| **WP3-P** Map pressure transitions | Parallel | Locate failures between 10 kPa and 100 Pa at fixed nozzle and gas. Resolve or explicitly reject separation, high expansion and Mach disks. Sweep both sides of the matched boundary without silent fallback. |
 | **WP3-V** Establish low-density limits | Design | Use local length and mean free path to check continuum applicability. Verify any transition to a rarefied model and test zero ambient pressure separately without dividing by zero. |
 | **WP3-N** Qualify nozzle families | Next | Vary throat size, area ratio, contour and inlet state independently. Verify exit mass, momentum and energy flux and profile uncertainty before coupling to the plume. |
 | **WP3-W** Connect the curved plume | Next | Transfer a qualified exit or near field to the washed integral model. Test the zero-crossflow limit and nonzero wind, entrainment and trajectory sweeps against matched observations. |
@@ -143,7 +169,9 @@ Open the HTML locally. Select a product and pressure cell, then select a
 shape in the table to inspect the limiting issue and its next work package.
 Sampled groups link to individual operating points. The product evidence tab
 links to tests and fixtures for both shapes. Export filtered rows as CSV.
-The two complete CSVs join on `matrix.id = probes.group`.
+Join groups to cases on `matrix.id = probes.group`. Join polygons to cases
+on `case_id` and `result_id = region_result_id`. The viewer links use
+`regions.html#<case_id>`.
 
 Each row describes one combination of shape, nozzle family, ambient pressure,
 expansion, gas model and operating mode. It has separate local results and
@@ -153,7 +181,11 @@ study only. A row can contain several different throat areas or exit states.
 - **Unrun** means the sweep contains no case for that group. Some groups
   need a feasibility decision before implementation. **Blocked** means no
   downstream output passed the prerequisites. **Mixed** means some did.
-- **Marginal** records a bounded visual result. **Synthetic** records an
+- **Mapped** requires a spatial field. **No zones** means the solver
+  matched ambient pressure and provided a tube only. `regions_outputs`
+  counts maps, `maps_with_overlap` counts affected maps and `visual_outputs`
+  counts tubes. `region_gate` points to the first product milestone.
+- **Marginal** records a bounded tube result. **Synthetic** records an
   intensity calculation using prescribed optical properties. **No rays**
   means this source cannot supply eligible resolved radiance to FPA.
 - **Open** means no independent acceptance for the product and group.
@@ -210,13 +242,33 @@ steady, straight, supersonic equivalent-area exits throughout.
 The curved demonstration starts from a prescribed source at 101,325 Pa with
 constant entrainment. It verifies a component without a nozzle handoff.
 
-The visual probe checks 16 sections, an 8 m extent limit, frame, channels,
+The region probe requests the typed axisymmetric field from the same
+snapshot as the tube. It checks the zone IDs, vertices, labels, angles,
+pressure, temperature, density and Mach against a separate run of the same
+solver. The overlap test checks for positive-area intersections between
+polygon interiors, excluding shared edges and coordinate roundoff. It
+cannot establish completeness or physical accuracy.
+
+The tube probe checks 16 sections, an 8 m extent limit, frame, channels,
 geometry and claim bounds. Matched outputs use the requested display extent
 and supply no shock zones. All 87 cases with zones reached the one-cell
 construction limit. They cannot establish the downstream plume length.
 The separate gray Signature probe checks two
 directions and three wavelengths with supplied test coefficients. Neither
 output supplies the resolved ray grid required for a detector image.
+
+### Parallel solver investigations
+
+Keep the signed uniform cell and weak terminal case as regression controls
+(WP3-A). Refine the 33-sample variable-entropy wedge (WP3-B). Compare the
+fitted shock tangents in the continued cells with the flux audit normals
+and close the failing jumps and balances (WP3-R). Keep the tolerances fixed.
+
+Hold the second baseline nozzle and gas fixed between
+`geometry-2-pressure-2` (10,000 Pa, marginal geometry) and
+`geometry-2-pressure-3` (100 Pa, numerical failure). Record termination,
+fields and flux residuals across each transition (WP3-P). Check for multiple
+failure intervals. The quick-look solver cannot qualify the physical source.
 
 ## Maintaining the roadmap
 
@@ -237,7 +289,7 @@ python3 -m scripts.coverage_matrix --check
 python3 -m scripts.test_lanes --check
 ```
 
-The generator owns the current coverage section, CSVs and viewer. The
+The generator owns the current coverage section, CSVs and both viewers. The
 drift check reruns the study, the [flow fixtures](../scripts/coverage_first_cell.py)
 and component checks. It also verifies the referenced files. External
 acceptance requires a recorded, provider-specific comparison and review.
@@ -276,7 +328,7 @@ manifest all identify one clean, exact candidate.
 
 | Product | Deliverable | Required evidence for acceptance | Current position |
 | --- | --- | --- | --- |
-| **Visualization** | Renderer-neutral views for supported plume geometry, fields, regions, slices, projections, paths, time series, and diagnostics. Every result carries units, axes, frame, masks, fidelity, and source lineage where applicable. | Matched, rights-cleared geometry or feature observations; predeclared measurement operators, uncertainty, and held-out cases. | Standard contracts and local galleries have broad coverage. External geometry/feature acceptance remains open. |
+| **Visualization** | Renderer-neutral views for supported plume geometry, fields, regions, slices, projections, paths, time series, and diagnostics. Every result carries units, axes, frame, masks, fidelity, and source lineage where applicable. | Matched, rights-cleared geometry or feature observations; predeclared measurement operators, uncertainty, and held-out cases. | The first delivery exposes native x/r polygons and flags overlaps. Curved geometry remains a tube. External geometry/feature acceptance remains open. |
 | **Signature** | Source-bound spectral outputs queried by wavelength, direction, position, and mission time. Keep spectral radiant intensity, resolved radiance, radial radiance distributions, and band-integrated quantities distinct. | Eligible flow, chemistry, radiation, atmosphere, and ray operators compared with provider-bound spectral/angular/spatial/time observations in the same measurement space. | State replay and a bounded vertical mission propagator pass focused local checks. The propagator has no flight-data validation and is not a qualified vehicle or plume model. No physical Signature comparison is accepted. |
 | **FPA** | Compose eligible resolved radiance through camera/optics, exposure, detector, pixels, noise/full-well behavior, and digitization. Preserve separate charge, saturation, and ADC semantics. | Calibrated optics and detector metadata plus held-out measured pixel/count observations; qualify noise, saturation, masks, and digitization. | Synthetic/local operator evidence only. No calibrated FPA provider or measured image/count set is admitted. |
 
@@ -311,6 +363,7 @@ claim ceiling, and next dependency in the completion ledger.
 
 | ID | Work package | Main deliverables | Exit gate |
 | --- | --- | --- | --- |
+| **WP2-R — Simple spatial regions** | Inspect and export straight, axisymmetric regions by nozzle and pressure. | Offline viewer, original zone fields, case inputs, polygon table and overlap reports. | Match every retained zone and state. Expose missing cases and ambiguity. Keep point sampling outside the initial display. |
 | **WP0 — Candidate control** | Reconcile committed branch changes and dirty worktree separately; map each path to a product, contract, fidelity lane, and evidence record; settle the integration base and conflict plan. | Reviewed, dispositioned candidate inventory and small integration units. | No unexplained paths; no unmerged index; conflicts resolved in reviewed units; exact source and release scope chosen. |
 | **WP1 — Evidence and rights** | Restore exact validation archives; verify archive/member hashes, provenance, source/member rights, units, frames, uncertainty, measurement operators, and disjoint development/validation/holdout splits. Find provider-matched data for every external claim, including FPA. | Reproducible evidence manifest and product-specific comparison plan. | Every observation is admissible and comparable to a named provider in the same measurement space, or the associated claim remains explicitly unaccepted. |
 | **WP2 — Visualization** | Finish the standard result/view matrix across supported APIs; provide useful sections, slices, projections, field maps, region/feature views, trajectory/time views, and residual/uncertainty displays. Mark unsupported combinations explicitly. | Stable renderer-neutral API, examples, and provider-specific evaluation bundles. | Contract and rendering checks pass; a rights-cleared, matched, held-out geometry/feature comparison passes for every claimed lane. |
@@ -323,8 +376,9 @@ claim ceiling, and next dependency in the completion ledger.
 
 ```mermaid
 flowchart TD
+    A[WP2-R: simple spatial regions] --> V[WP2: Visualization acceptance]
     C[WP0: candidate and contracts] --> R[WP6: integration and release]
-    D[WP1: data, rights, operators] --> V[WP2: Visualization acceptance]
+    D[WP1: data, rights, operators] --> V
     D --> S[WP4: Signature acceptance]
     D --> F[WP5: FPA acceptance]
     P[WP3: admitted physical flow] --> H[Production shock-cell chains]

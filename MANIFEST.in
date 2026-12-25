@@ -54,6 +54,7 @@ include docs/validation/provider_comparison_preflight_v1.json
 include docs/validation/provider_validation_acquisition_matrix_v1.md
 include scripts/__init__.py
 include scripts/coverage_matrix.html
+include scripts/coverage_regions.html
 include scripts/coverage_matrix.py
 include scripts/coverage_probes.py
 include scripts/coverage_first_cell.py
@@ -72,6 +73,7 @@ include tests/fixtures/legacy_baseline/reflected_boundary.json
 include tests/src/models/nozzle/test_contour.py
 include tests/src/models/nozzle/test_geometry.py
 include tests/src/models/nozzle/test_quasi1d_profile.py
+include tests/src/products/test_cli_mvp.py
 include tests/src/products/test_fpa_gallery.py
 include tests/src/products/test_mission_timeline.py
 include tests/src/products/test_model_signature.py

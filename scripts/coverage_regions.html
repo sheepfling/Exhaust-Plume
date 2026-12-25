@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Spatial regions · Radiant Plume</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f7f8;color:#162f41;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+header{background:#112e41;color:white;border-top:5px solid #38bbac}
+.wrap,main{max-width:1320px;margin:auto;padding:22px 4%}
+h1,h2,p{margin:0}h1{font-size:clamp(32px,4vw,46px);letter-spacing:-.04em;font-weight:620;line-height:1.2;margin:17px 0 6px}h2{font-size:20px;letter-spacing:-.02em}
+a{color:#076960;text-underline-offset:3px}header a{color:#b1efe6}header p{color:#c3d7e2}
+.row,.actions{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap}.row{justify-content:space-between}
+small,label,th,.brand{font:600 11px/1.5 ui-monospace,monospace;text-transform:uppercase;letter-spacing:.06em;color:#4b6576}
+.brand{color:#7ee4d6;letter-spacing:.14em}code{font:13px ui-monospace,monospace;overflow-wrap:anywhere}
+.controls{display:grid;grid-template-columns:1fr 1fr 1.2fr 1.6fr;gap:12px}
+select,button,.action{font:500 14px/1.45 -apple-system,BlinkMacSystemFont,sans-serif;color:#16354a;background:white;border:1px solid #b4c8d1;border-radius:6px;padding:7px 10px;cursor:pointer;text-decoration:none}
+select{display:block;width:100%;margin-top:4px;letter-spacing:0;text-transform:none}button:hover,.action:hover{background:#e4f2f0}
+:focus-visible{outline:3px solid #1287c3;outline-offset:2px}button:disabled{cursor:default;opacity:.5}
+#examples{margin:12px 0 18px;color:#556b78;font-size:13px}#examples a{font-weight:550}
+.card{background:white;border:1px solid #c9d8dd;border-radius:10px;min-width:0;overflow:hidden}
+.pad{padding:16px 20px}.hint{color:#486273;font-size:14px}
+#identity{background:#edf4f5;border-bottom:1px solid #cfdee3}
+#info{margin-top:4px}.pill{background:#daeeea;color:#055b55;border-radius:5px;padding:4px 9px;font-size:13px;font-weight:600}
+#plot{display:block;width:100%}#plot text{font:13px ui-monospace,monospace;fill:#456173}
+.scroll{overflow:auto}#plot polygon[data-zone]{cursor:pointer}#plot polygon[data-zone]:hover{fill-opacity:.7}
+#notice{font-size:14px;background:#e4f4ef;color:#075c50;padding:10px 20px}
+#notice.warn{background:#fff2d6;color:#75480c}#empty{padding:34px 20px;background:#fffaf1}
+#empty p{max-width:790px;margin-top:6px}
+.split{display:grid;grid-template-columns:minmax(0,2.25fr) minmax(310px,1fr);gap:16px;margin:16px 0}
+table{border-collapse:collapse;width:100%;font-size:14px;white-space:nowrap;text-align:right}
+th,td{padding:8px 12px;border-bottom:1px solid #e1eaed}th{background:#eff4f6}th:first-child,td:first-child{text-align:left}
+td button{border:none;padding:3px;background:transparent;text-align:left}td b{display:inline-block;min-width:26px;background:var(--swatch);color:#102a38;padding:1px 6px;border-radius:4px;text-align:center;margin-right:9px}
+tr.active{background:#e2f1ef;box-shadow:inset 4px 0 #08736c}tbody tr:hover{background:#f1f8f8}
+#detail{background:#153649;color:#f8fbfd}#detail small{color:#95e7da}#detail h2{margin:7px 0}#detail p{font-size:14px;color:#cee2eb}
+#detail pre{font:12px/1.8 ui-monospace,monospace;overflow:auto;margin-bottom:0}
+footer{margin:18px 0;font-size:14px}#field{background:#086761;color:white;border-color:#086761}#field:hover{background:#10514c}
+[hidden]{display:none!important}
+@media(max-width:900px){.split{grid-template-columns:1fr}.controls{grid-template-columns:1fr 1fr}}
+@media(max-width:540px){#plot text{font-size:11px}.pad{padding:14px}label{min-width:0;letter-spacing:0;font-size:10px}.controls label:nth-child(n+3){grid-column:span 2}.row,.actions{gap:8px 12px}.wrap,main{padding:16px 4%}}
+</style>
+<header><div class="wrap">
+<div class="row"><span class="brand">Radiant Plume &nbsp; / &nbsp; Visualization</span><a href="index.html">Coverage matrix ↗</a></div>
+<h1>Spatial regions</h1>
+<div class="row"><p>First cell · Straight circular nozzle · Exploratory model</p><span id="count"></span></div>
+</div></header>
+<main>
+<div class="controls">
+<label>Throat area (m²)<select id="throat"></select></label>
+<label>Exit / throat area<select id="ratio"></select></label>
+<label>Gas γ / total temperature<select id="gas"></select></label>
+<label>Ambient pressure or exit / ambient<select id="pressure"></select></label>
+</div>
+<nav class="actions" id="examples">Examples
+<a href="#T2-A2-G2-under">Underexpanded</a><a href="#geometry-1-pressure-1">Overexpanded</a>
+<a href="#T2-A2-G1-P2">No detected overlap</a><a href="#T2-A2-G2-matched">Matched</a><a href="#geometry-2-pressure-3">Failed solve</a>
+</nav>
+<section class="card">
+<div class="pad" id="identity" aria-live="polite">
+<div class="row"><div class="actions"><h2 id="regime"></h2><code id="name"></code></div><span class="pill" id="status"></span></div>
+<p id="info" class="hint"></p></div>
+<div id="empty" hidden><h2 id="reason"></h2><p id="why"></p></div>
+<div id="map">
+<div class="row pad"><p class="hint">Select a region on the plot or in the table. Blank space has no assigned state.</p>
+<div class="actions"><label for="scale">Radial scale</label><select id="scale" style="width:auto;margin:0"><option value="1">1× · True scale</option><option value="3">3× · Enlarged</option></select></div></div>
+<div class="scroll"><svg id="plot" role="img" aria-label="Region polygons in downstream distance and radius, in metres"></svg></div>
+<div id="notice"></div>
+</div>
+</section>
+<div class="split" id="states">
+<section class="card"><div class="row pad"><h2>Region states</h2><small>Source zone numbers</small></div>
+<div class="scroll"><table>
+<thead><tr><th>Region</th><th>Mach</th><th>Pressure (Pa)</th><th>Temp (K)</th><th>ρ (kg/m³)</th></tr></thead><tbody></tbody>
+</table></div></section>
+<section id="detail" class="card pad" aria-live="polite"></section>
+</div>
+<footer>
+<div class="actions"><button id="field">Download region JSON</button><button id="config">Download nozzle input</button>
+<a class="action" href="regions_v1.csv" download>All polygons (CSV)</a></div>
+<p class="hint" style="margin-top:14px" id="source"></p>
+<p class="hint">The nozzle exit is at x = 0. Radius r is measured from the axis. Revolve each polygon about x for its axisymmetric volume.
+The construction stops after one cell. It gives no prediction of the full plume length.</p>
+</footer>
+</main>
+<script id="cases" type="application/json">/* REGION_CASES */</script>
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const cases = JSON.parse($('#cases').textContent);
+const fmt = (v,d=5) => Number(v).toLocaleString('en-US',{maximumSignificantDigits:d});
+const colors = ['#64cfc0','#ffbc66','#8abbee','#e6a4ba','#b7abe7','#9fcf80','#f39078','#e1cf68'];
+const axes = ['throat','ratio','gas','pressure'];
+const selects = axes.map(id => $('#'+id));
+const keys = ({point:p}) => [p.throat_area_m2,p.area_ratio,p.gamma,
+  p.suite==='ratio' ? 'Pe/Pa = '+p.exit_to_ambient_pressure_ratio : fmt(p.ambient_pressure_Pa,7)+' Pa'];
+const summary = c => c.field ? c.field.zones.length+' regions' : c.point.regions==='no zones'?'No zones':'Failed solve';
+const zoneNumber = z => z.zone_id.split('-').pop();
+const initial = 'T2-A2-G2-under';
+let current, selected;
+$('#count').textContent = cases.filter(c=>c.field).length+' maps from '+cases.length+' operating points';
+for(let i=0;i<3;i++){
+  const values = [...new Set(cases.map(c=>keys(c)[i]))].sort((a,b)=>Number(a)-Number(b));
+  for(const v of values){
+    const label = i===2 ? v+' / '+fmt(cases.find(c=>keys(c)[2]===v).case.total_temperature_K)+' K' : v;
+    selects[i].add(new Option(label,v));
+  }
+}
+function matches(c){return keys(c).slice(0,3).every((v,i)=>v===selects[i].value)}
+for(const sel of selects) sel.onchange = ()=>{
+  const c = cases.find(c=>matches(c)&&keys(c)[3]===selects[3].value);
+  if(c){
+    history.pushState(null,'','#'+c.case.case_id);
+    render();
+  }
+};
+function draw(){
+  if(!current?.field) return;
+  const zones = current.field.zones, vertices = zones.flatMap(z=>z.polygon_xr_m);
+  const xmax = Math.max(...vertices.map(q=>q[0])), rmax = Math.max(...vertices.map(q=>q[1]));
+  const width = $('#plot').clientWidth, compact = width<640;
+  const left=compact?73:90, length=width-left-(compact?26:42), nTicks=compact?3:6;
+  const x = v=>left+v*length/xmax, rScale=length/xmax*Number($('#scale').value);
+  const base = Math.max(compact?68:95,rmax*rScale+28), y = r=>base-r*rScale;
+  const pts = z=>z.polygon_xr_m.map(([a,b])=>x(a)+','+y(b)).join(' ');
+  const plot = $('#plot');
+  plot.setAttribute('viewBox',[0,0,width,base+64].join(' '));
+  let svg='<defs><pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse"><rect width="5" height="5" fill="#fff2bb"/><path d="M0 5L5 0" stroke="#702207" stroke-width="2"/></pattern>';
+  const pairs = current.overlaps.map(pair=>pair.map(id=>zones.find(z=>z.zone_id===id)));
+  pairs.forEach(([a],i)=>svg+='<clipPath id="cut'+i+'"><polygon points="'+pts(a)+'"/></clipPath>');
+  svg+='</defs>';
+  const ticks = rmax*rScale<42?1:base<125?2:4;
+  for(let j=0;j<=ticks;j++){
+    const r=rmax*j/ticks;
+    svg+='<path d="M'+left+' '+y(r)+'h'+length+'" stroke="#d9e4e7"/><text x="'+(left-9)+'" y="'+(y(r)+4)+'" text-anchor="end">'+fmt(r,3)+'</text>';
+  }
+  for(let j=0;j<=nTicks;j++){
+    const a=xmax*j/nTicks;
+    svg+='<path d="M'+x(a)+' 15V'+base+'" stroke="#d9e4e7"/><text text-anchor="middle" x="'+x(a)+'" y="'+(base+23)+'">'+fmt(a,4)+'</text>';
+  }
+  svg+='<path d="M'+left+' 12V'+base+'h'+length+'" fill="none" stroke="#6c8896"/>';
+  svg+='<text transform="translate(17 '+base/2+') rotate(-90)" text-anchor="middle">r (m)</text><text x="'+(left+length/2)+'" y="'+(base+49)+'" text-anchor="middle">Downstream x (m)</text>';
+  zones.forEach((z,i)=>{
+    svg+='<polygon data-zone="'+i+'" points="'+pts(z)+'" fill="'+colors[i%colors.length]+'" stroke="#345363" stroke-width=".8"><title>'+z.zone_id+' · '+z.region_label+'</title></polygon>';
+  });
+  svg+='<g pointer-events="none">';
+  const z=zones[selected];
+  svg+='<polygon points="'+pts(z)+'" fill="none" stroke="#0b3349" stroke-width="2.5"/>';
+  for(const [a,b] of z.polygon_xr_m) svg+='<circle cx="'+x(a)+'" cy="'+y(b)+'" r="3" fill="#112e41"/>';
+  zones.forEach((item,i)=>{
+    const points=item.polygon_xr_m;
+    const mean=idx=>points.reduce((s,p)=>s+p[idx],0)/points.length;
+    const area=Math.abs(points.reduce((s,[a,b],k)=>{
+      const [c,d]=points[(k+1)%points.length];
+      return s+x(a)*y(d)-x(c)*y(b);
+    },0))/2;
+    if(area>2400) svg+='<text style="fill:#152f40;font-weight:700" text-anchor="middle" x="'+x(mean(0))+'" y="'+(y(mean(1))+4)+'">'+zoneNumber(item)+'</text>';
+  });
+  pairs.forEach(([a,b],i)=>{
+    // The marker locates the shared axial range. Clip the hatch to the actual intersection.
+    const bounds = [a,b].map(item=>item.polygon_xr_m.map(q=>q[0]));
+    const start = Math.max(...bounds.map(v=>Math.min(...v)));
+    const end = Math.min(...bounds.map(v=>Math.max(...v)));
+    const center = x((start+end)/2);
+    svg+='<polygon class="overlap" points="'+pts(b)+'" clip-path="url(#cut'+i+')" fill="url(#hatch)"/>';
+    svg+='<path d="M'+center+' 15V'+base+'" stroke="#a2470f" stroke-dasharray="3 4"/>';
+    svg+='<path d="M'+center+' 16l-6 -9h12z" fill="#a2470f"/>';
+  });
+  plot.innerHTML=svg+'</g>';
+}
+function selectRegion(i){
+  selected=i;
+  const z=current.field.zones[i];
+  document.querySelectorAll('tbody tr').forEach((row,j)=>{
+    row.classList.toggle('active',i===j);
+    row.querySelector('button').setAttribute('aria-pressed',i===j);
+  });
+  const angle = v=>v===null?'—':fmt(v,6)+' rad';
+  $('#detail').innerHTML='<small>'+z.zone_id+' · '+z.region_type+'</small><h2>'+z.region_label+'</h2>'+
+    '<p>Turn '+angle(z.turn_angle_rad)+' &nbsp; · &nbsp; Shock '+angle(z.shock_angle_rad)+'</p><br>'+
+    '<small>Vertices &nbsp; / &nbsp; x, r (m)</small><pre>'+z.polygon_xr_m.map(q=>q.join(', ')).join('\n')+'</pre>';
+  draw();
+}
+$('#plot').onclick=e=>{if(e.target.hasAttribute('data-zone')) selectRegion(+e.target.dataset.zone)};
+$('#scale').onchange=draw;
+window.addEventListener('resize',draw);
+function render(){
+  const id=location.hash.slice(1)||initial;
+  current=cases.find(c=>c.case.case_id===id);
+  $('#name').textContent=id;
+  $('#map').hidden=$('#states').hidden=$('#field').disabled=!current?.field;
+  $('#empty').hidden=!!current?.field;
+  $('#config').disabled=!current;
+  for(const key of ['#plot','tbody','#detail','#source','#info','#notice']) $(key).replaceChildren();
+  if(!current){
+    selects.forEach(s=>s.disabled=true);
+    selects.forEach(s=>s.selectedIndex=-1);
+    $('#regime').textContent='Unknown input';
+    $('#status').textContent='Unavailable';
+    $('#reason').textContent='Case ID outside this sweep';
+    $('#why').textContent='Choose an example to open a recorded case.';
+    return;
+  }
+  const {point:p,field,overlaps}=current;
+  selects.forEach(s=>s.disabled=false);
+  const values=keys(current);
+  selects.slice(0,3).forEach((s,i)=>s.value=values[i]);
+  selects[3].replaceChildren();
+  for(const c of cases.filter(matches).sort((a,b)=>Number(a.point.suite==='ratio')-Number(b.point.suite==='ratio')||Number(b.point.ambient_pressure_Pa)-Number(a.point.ambient_pressure_Pa))){
+    const key=keys(c)[3];
+    selects[3].add(new Option(key+' · '+summary(c),key));
+  }
+  selects[3].value=values[3];
+  $('#regime').textContent=p.regime[0].toUpperCase()+p.regime.slice(1);
+  $('#status').textContent=summary(current)+' · '+p.validity_status;
+  $('#info').textContent='Ambient '+fmt(p.ambient_pressure_Pa,7)+' Pa   ·   Exit '+fmt(p.exit_static_pressure_Pa,7)+' Pa   ·   Pe/Pa '+fmt(p.exit_to_ambient_pressure_ratio)+'   ·   Exit Mach '+fmt(p.exit_mach);
+  if(!field){
+    $('#reason').textContent=p.regions==='no zones'?'No shock regions at matched pressure':'No region field returned';
+    $('#why').textContent=p.regions==='no zones'?'The solver returns a display tube only. Its requested length gives no shock boundaries.':p.reasons||p.termination_reason;
+    return;
+  }
+  $('#notice').classList.toggle('warn',!!overlaps.length);
+  $('#notice').textContent=overlaps.length?'Orange marker and hatching indicate overlap between '+overlaps.map(pair=>pair.join(' and ')).join(', ')+'. The solver assigns two states to the shared area.':'No overlapping interiors detected. Gaps and shared edges are left as supplied.';
+  field.zones.forEach((z,i)=>{
+    const row=$('tbody').insertRow();
+    row.innerHTML='<td><button style="--swatch:'+colors[i%colors.length]+'"><b>'+zoneNumber(z)+'</b>'+z.region_label+'</button></td>'+
+      [z.mach,z.static_pressure_Pa,z.static_temperature_K,z.density_kgpm3].map(v=>'<td>'+fmt(v,6)+'</td>').join('');
+    row.querySelector('button').onclick=()=>selectRegion(i);
+  });
+  $('#source').textContent=field.metadata.output_frame_id+' · '+p.termination_reason+' · Result '+field.metadata.result_id;
+  selectRegion(0);
+}
+function save(key){
+  if(!current?.[key]) return;
+  const url=URL.createObjectURL(new Blob([JSON.stringify(current[key],null,2)+'\n'],{type:'application/json'}));
+  const a=document.createElement('a');
+  a.href=url;
+  a.download=current.case.case_id+'-'+key+'.json';
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+$('#field').onclick=()=>save('field');
+$('#config').onclick=()=>save('case');
+window.addEventListener('hashchange',render);
+render();
+</script>
+</html>

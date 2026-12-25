@@ -221,3 +221,83 @@ def test_region_overlap_on_live_snapshots_preserves_raw_result(case_id, expected
   assert overlap_pairs(result.zones) == expected
   assert result.model_dump() == raw
 ####
+
+
+def _region_cases():
+  html = (coverage.COVERAGE / 'regions.html').read_text(encoding='utf-8')
+  data = html.split('<script id="cases" type="application/json">', 1)[1].split('</script>', 1)[0]
+  return json.loads(data)
+####
+
+
+def test_region_goal_counts_actual_maps_separately_from_tubes():
+  plan = _plan()
+  assert next(iter(plan['gates'])) == plan['products']['visual']['gate'] == 'WP2-R'
+  groups = _csv('matrix_v1.csv')
+  assert all(r['region_gate'] == 'WP2-R' for r in groups)
+  assert sum(int(r['regions_outputs']) for r in groups) == 87
+  assert sum(int(r['maps_with_overlap']) for r in groups) == 84
+  assert sum(int(r['points']) for r in groups if r['regions'] == 'No zones') == 27
+  points = _csv('probes_v1.csv')
+  assert Counter(p['regions'] for p in points) == {'mapped': 87, 'no zones': 27, 'blocked': 102}
+  assert Counter(p['regime'] for p in points if p['regions'] == 'mapped') == {'overexpanded': 51, 'underexpanded': 36}
+  cases = _region_cases()
+  assert len(cases) == len(points) == 216
+  for entry, point in zip(cases, points, strict=True):
+    assert entry['case']['case_id'] == entry['point']['case_id'] == point['case_id']
+    assert len(entry['overlaps']) == int(point['overlapping_pairs'])
+    if point['regions'] == 'mapped':
+      assert entry['field']['metadata']['result_id'] == point['region_result_id']
+      assert len(entry['field']['zones']) == int(point['zone_count']) > 0
+    else:
+      assert entry['field'] is None and not entry['overlaps']
+      assert point['region_result_id'] == ''
+      assert (point['regions'] == 'no zones') == (point['regime'] == 'matched')
+      assert (point['regions'] == 'blocked') == (point['solver_status'] == 'numerical_failure')
+    ####
+  ####
+####
+
+
+def test_polygon_table_joins_the_exact_fields_and_retains_each_overlap_peer():
+  rows = _csv('regions_v1.csv')
+  by_zone = {(row['case_id'], row['zone_id']): row for row in rows}
+  assert len(rows) == len(by_zone) == 627
+  for entry in _region_cases():
+    if entry['field'] is None:
+      continue
+    ####
+    meta = entry['field']['metadata']
+    for zone in entry['field']['zones']:
+      row = by_zone.pop((entry['case']['case_id'], zone['zone_id']))
+      assert row['result_id'] == meta['result_id']
+      assert row['snapshot_id'] == meta['snapshot']['snapshot_id']
+      assert row['output_frame_id'] == meta['output_frame_id'] == 'straight-axisymmetric-xr'
+      assert row['applicability'] == 'marginal' and row['termination_reason'] == 'max-cell-limit'
+      assert json.loads(row['polygon_xr_m']) == zone['polygon_xr_m']
+      for key, value in zone.items():
+        if key != 'polygon_xr_m':
+          assert row[key] == ('' if value is None else str(value))
+        ####
+      ####
+      assert row['overlaps_zone_ids'].split() == [
+        peer for pair in entry['overlaps'] if zone['zone_id'] in pair for peer in pair if peer != zone['zone_id']
+      ]
+    ####
+  ####
+  assert not by_zone
+####
+
+
+def test_first_view_reproduces_the_command_line_example(tmp_path):
+  from exhaust_plume.products.visual_cli import main
+
+  fixture = coverage.ROOT / 'fixtures/products/visual_regions_v1.json'
+  example = json.loads(fixture.read_text(encoding='utf-8'))
+  entry = next(item for item in _region_cases() if item['case']['case_id'] == example['case_id'])
+  assert entry['case'] == example
+  assert main(['--regions', '--config', str(fixture), '--output-dir', str(tmp_path)]) == 0
+  assert json.loads((tmp_path / 'visual_regions.json').read_bytes()) == entry['field']
+  record = json.loads((tmp_path / 'visual_regions_case.json').read_bytes())
+  assert record['overlapping_zone_pairs'] == entry['overlaps']
+####

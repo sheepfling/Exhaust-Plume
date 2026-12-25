@@ -4,6 +4,21 @@ The [coverage matrix and master roadmap](product_suite_master_plan_v1.md)
 owns current scope, status and priorities. Earlier queues in this ledger
 describe their respective candidates.
 
+### 2026-12-25 — Simple spatial regions first (WP2-R)
+
+The [region viewer](coverage/regions.html) and [polygon table](coverage/regions_v1.csv)
+use the same provider as the `--regions` command at `cde5260f`. The 216-case
+sweep and separate command runs yielded 87 one-cell maps with 627 regions.
+All 27 matched cases and 102 numerical failures produced no region export.
+The probe checks the source geometry and state for every returned polygon.
+
+In 84 maps the last two retained polygons overlap. Three cases have no
+detected overlap, `T1-A2-G1-P2`, `T2-A2-G1-P2` and `T3-A2-G1-P2`. None of
+these checks certifies continuous coverage. The viewer flags ambiguous
+interiors and leaves blank space unassigned. Investigate the final compression
+and gaps before offering unique point values. Keep the curved tube separate
+until a provider can supply a curved region field.
+
 ### 2026-12-25 — Signed first cell and conservation
 
 Solver checkpoint `300b96df` follows `453296fe`. The [live flow table](coverage/first_cell_v1.csv)

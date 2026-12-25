@@ -1,5 +1,5 @@
 {
-  "baseline": "6dc11c80be0b4c84897ed592f19d62408ede32e2",
+  "baseline": "cde5260fd484b2031457bbb360ea7d9604b75a29",
   "date": "2026-12-25",
   "flow_limits": "The uniform first cell and the weak reflected terminal solve are separate references. The four-triangle wedge misses its limit at 33 samples. Both handoffs in the reflected chain carry state, but cells 2 and 3 fail the shock jump and flux audits. The downstream mixed-regime boundary remains open.",
   "axes": {
@@ -21,10 +21,10 @@
   },
   "products": {
     "visual": {
-      "label": "Visualization", "gate": "WP2",
-      "exit": "Compare lengths, radii, centerlines, regions and field features with independent observations in matching frames. Retain masks, units and uncertainty.",
-      "straight": ["Bounded geometry", "Basic shock cells, reduced chains and straight integral views. A matched tube ends at the requested extent.", "tests/src/providers/test_shock_cell_visual.py", "tests/src/providers/test_straight_integral_visual.py"],
-      "curved": ["Engineering model", "The 101,325 Pa fixture uses 81 stations over 8 m and prescribed entrainment. No nozzle-resolved curved shock field.", "tests/src/providers/test_curved_visual.py", "fixtures/products/visualization_demo_cases_v1.json"]
+      "label": "Visualization", "gate": "WP2-R",
+      "exit": "First deliver inspectable and exportable x/r polygons, with source IDs, state, units, overlap diagnostics and clear missing cases. WP2 covers independent feature validation.",
+      "straight": ["Spatial regions", "One-cell exploratory polygons for circular nozzles. The tube view also covers matched cases. Shared interiors have no unique assignment.", "fixtures/products/visual_regions_v1.json", "tests/src/products/test_cli_mvp.py"],
+      "curved": ["Tube only", "The 101,325 Pa fixture uses 81 stations over 8 m and prescribed entrainment. No nozzle-resolved curved shock field.", "tests/src/providers/test_curved_visual.py", "fixtures/products/visualization_demo_cases_v1.json"]
     },
     "signature": {
       "label": "Signature", "gate": "WP4",
@@ -40,13 +40,14 @@
     }
   },
   "gates": {
-    "WP0": ["Review the unified candidate", "Now", "Refresh the upstream delta, record a decision for each included path and verify the committed review against its base. Retire the stale release freeze only after qualification.", "docs/product_suite_candidate_reconciliation_v1.md"],
-    "WP1": ["Secure comparable evidence", "Now", "Verify the corpus, alignment archive and provider assets. Record rights, hashes, case conditions, units, uncertainty, operators and disjoint calibration and holdout sets before fitting.", "docs/validation/provider_comparison_preflight_v1.json"],
+    "WP2-R": ["Deliver simple spatial regions", "First", "Reproduce every returned polygon and state in the viewer and exports. Flag overlapping interiors, leave gaps open and suppress maps for matched or failed cases. Next resolve region boundaries for a unique state before enabling point sampling.", "tests/src/validation/test_coverage_matrix.py"],
+    "WP0": ["Review the unified candidate", "Parallel", "Refresh the upstream delta, record a decision for each included path and verify the committed review against its base. Retire the stale release freeze only after qualification.", "docs/product_suite_candidate_reconciliation_v1.md"],
+    "WP1": ["Secure comparable evidence", "Parallel", "Verify the corpus, alignment archive and provider assets. Record rights, hashes, case conditions, units, uncertainty, operators and disjoint calibration and holdout sets before fitting.", "docs/validation/provider_comparison_preflight_v1.json"],
     "WP3-A": ["Extend the first cell beyond uniform flow", "Partial", "The axial reference and weak terminal case pass at 9, 17 and 33 samples. Resolve characteristic intersections for nonuniform postshock flow and verify the complete perimeter, jumps and cell fluxes below 1e-7 on independent cases.", "scripts/coverage_first_cell.py"],
-    "WP3-B": ["Conserve the variable-entropy wedge", "Now", "Resolve the 33-sample failure by refining the four-triangle discretization. Retain the six characteristic equations, pressure lineage and 0.01 local limit. Then verify the first forward pair and the downstream boundary.", "tests/src/validation/test_moc_euler_entropy_characteristic_field.py"],
+    "WP3-B": ["Conserve the variable-entropy wedge", "Research", "Resolve the 33-sample failure by refining the four-triangle discretization. Retain the six characteristic equations, pressure lineage and 0.01 local limit. Then verify the first forward pair and the downstream boundary.", "tests/src/validation/test_moc_euler_entropy_characteristic_field.py"],
     "WP3-C": ["Couple the global field", "Next", "Find a forward interface update that decreases the signed conservative residual after a fresh field solve. Verify both sides, ambient boundaries and conservative fluxes across distinct cases and meshes.", "tests/src/models/moc/test_global_physical_closure_state_tolerance.py"],
     "WP3-R": ["Conserve the reflected chain", "Partial", "Reconstruct the shock normals in cells 2 and 3 and close the individual mass, momentum and energy balances below 1e-7. Repeat on distinct meshes and sources, check overlap and compare held-out cell lengths.", "tests/src/models/moc/test_first_cell_free_boundary.py"],
-    "WP3-P": ["Map pressure transitions", "Now", "Locate failures between 10 kPa and 100 Pa at fixed nozzle and gas. Resolve or explicitly reject separation, high expansion and Mach disks. Sweep both sides of the matched boundary without silent fallback.", "docs/coverage/probes_v1.csv"],
+    "WP3-P": ["Map pressure transitions", "Parallel", "Locate failures between 10 kPa and 100 Pa at fixed nozzle and gas. Resolve or explicitly reject separation, high expansion and Mach disks. Sweep both sides of the matched boundary without silent fallback.", "docs/coverage/probes_v1.csv"],
     "WP3-V": ["Establish low-density limits", "Design", "Use local length and mean free path to check continuum applicability. Verify any transition to a rarefied model and test zero ambient pressure separately without dividing by zero.", "docs/validity_envelope.md"],
     "WP3-N": ["Qualify nozzle families", "Next", "Vary throat size, area ratio, contour and inlet state independently. Verify exit mass, momentum and energy flux and profile uncertainty before coupling to the plume.", "tests/src/models/nozzle/test_quasi1d_profile.py"],
     "WP3-W": ["Connect the curved plume", "Next", "Transfer a qualified exit or near field to the washed integral model. Test the zero-crossflow limit and nonzero wind, entrainment and trajectory sweeps against matched observations.", "tests/src/providers/test_curved_visual.py"],

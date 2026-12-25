@@ -6,16 +6,22 @@ from itertools import product
 from math import isfinite
 
 from exhaust_plume import (
-  AmbientInput, NozzleGeometry, Pose, VISUAL_SECTIONED_TUBE_V1, VisualSampling,
+  AmbientInput, NozzleGeometry, VISUAL_SECTIONED_TUBE_V1, VisualSampling,
   VisualSectionedTubeRequest, default_validity_cases, derive_ambient_state,
   derive_nozzle_exit_from_geometry, evaluate_nozzle_case,
+)
+from exhaust_plume.contracts import (
+  AxisymmetricZoneFieldRequest, SPATIAL_AXISYMMETRIC_ZONE_FIELD_CAPABILITY,
+  SPATIAL_AXISYMMETRIC_ZONE_FIELD_V1,
 )
 from exhaust_plume.models.shock_cells import ShockCellSolveConfig, solve_shock_cells
 from exhaust_plume.products import (
   GrayRadiationProfile, ModelSignatureSampling, ModelVisualizationLane,
   evaluate_model_signature, standardize_model_visualization,
 )
-from exhaust_plume.providers import ShockCellVisualDefinition, ShockCellVisualProvider
+from exhaust_plume.products._region_geometry import overlap_pairs
+from exhaust_plume.products._visual_regions import region_snapshot
+from exhaust_plume.providers import ShockCellVisualDefinition
 from exhaust_plume.validation.lane_contracts import validate_straight_visual_result
 
 
@@ -58,42 +64,52 @@ def study_cases():
 ####
 
 
-def _visual(state, ambient):
+def _visual(snapshot, state):
   definition = ShockCellVisualDefinition(nozzle_radius_m=state.radius_m)
   request = VisualSectionedTubeRequest(
     output_frame_id=definition.plume_frame_id,
     sampling=VisualSampling(maximum_section_count=16, maximum_axial_extent_m=8.0),
     requested_channels=('core_radius_fraction', 'opacity_weight'),
   )
-  session = ShockCellVisualProvider().create_session(definition=definition)
-  try:
-    snapshot = session.create_snapshot(
-      time_s=0.0,
-      source_pose=Pose(frame_id='world', translation_m=(0., 0., 0.), rotation_xyzw=(0., 0., 0., 1.)),
-      dynamic_state={'nozzle_exit': state}, ambient_state={'ambient': ambient},
-    )
-    result = snapshot.evaluate(VISUAL_SECTIONED_TUBE_V1, request)
-    report = validate_straight_visual_result(result, request, expected_output_frame_id=definition.plume_frame_id)
-    if (report.status != 'passed' or report.section_count != 16
-        or result.metadata.applicability.status.value != 'marginal'):
-      raise ValueError(f'Invalid visual result: {report}')
-    ####
-    return result.metadata.applicability.status.value
-  finally:
-    session.close()
+  result = snapshot.evaluate(VISUAL_SECTIONED_TUBE_V1, request)
+  report = validate_straight_visual_result(result, request, expected_output_frame_id=definition.plume_frame_id)
+  if (report.status != 'passed' or report.section_count != 16
+      or result.metadata.applicability.status.value != 'marginal'):
+    raise ValueError(f'Invalid visual result: {report}')
   ####
+  return result
 ####
 
 
-def _signature(state, ambient, case):
+def _regions(snapshot, tube, solved):
+  """Check the typed native region field against the independent solver run."""
+  field = snapshot.evaluate(SPATIAL_AXISYMMETRIC_ZONE_FIELD_V1, AxisymmetricZoneFieldRequest())
+  metadata = field.metadata
+  if (metadata.snapshot != tube.metadata.snapshot
+      or metadata.output_frame_id != tube.metadata.output_frame_id
+      or metadata.provenance.model_lineage_id != 'shock-cell-basic-v1'
+      or metadata.applicability.status.value != 'marginal'):
+    raise ValueError('Spatial region metadata does not match the requested basic study')
+  ####
+  for zone, source in zip(field.zones, solved.zones, strict=True):
+    if (zone.zone_id != source.zone_id or zone.cell_index != source.cell_index
+        or zone.polygon_xr_m != tuple(map(tuple, source.vertices_xr_m))
+        or not zone.region_label or zone.region_label != source.region_label
+        or zone.region_type != source.region_type or zone.phase != source.region_type
+        or zone.shock_angle_rad != source.shock_angle_rad or zone.turn_angle_rad != source.turn_angle_rad
+        or zone.static_pressure_Pa != source.flow.static_pressure
+        or zone.static_temperature_K != source.flow.static_temperature
+        or zone.density_kgpm3 != source.flow.static_density or zone.mach != source.flow.mach):
+      raise ValueError(f'Spatial region differs from source zone {source.zone_id}')
+    ####
+  ####
+  return field
+####
+
+
+def _signature(solved):
   # A caller-supplied gray fixture exercises the bridge independently of the
   # appearance-only visual provider. No spectral prediction from gas state.
-  solved = solve_shock_cells(ShockCellSolveConfig(
-    exit=state, ambient=ambient, max_cells=case.max_cells,
-    expansion_characteristics=case.expansion_characteristics,
-    compression_characteristics=case.compression_characteristics,
-    pressure_match_rtol=case.pressure_match_rtol,
-  ))
   bundle = standardize_model_visualization(solved, lane=ModelVisualizationLane.BASIC_SHOCK_CELL)
   result = evaluate_model_signature(
     bundle,
@@ -127,15 +143,47 @@ def run_probes():
     row['suite'] = suite
     row['reasons'] = ' / '.join(row['reasons'])
     row.update(shape='straight', nozzle='round', gas='perfect', time='steady', fpa='no resolved rays')
-    row['visual'] = row['signature'] = 'blocked'
+    row['visual'] = row['signature'] = row['regions'] = 'blocked'
+    row.update(region_result_id='', overlapping_pairs=0)
+    field = None
+    pairs = ()
     if row['validity_status'] != 'outside':
       state = _exit(case)
       ambient = derive_ambient_state(
         AmbientInput(pressure_Pa=case.ambient_pressure_Pa, temperature_K=case.ambient_temperature_K), case.gas,
       )
-      row['visual'] = _visual(state, ambient)
-      row['signature'] = _signature(state, ambient, case) if row['zone_count'] else 'no zones'
+      with region_snapshot(case, state, ambient) as snapshot:
+        tube = _visual(snapshot, state)
+        row['visual'] = tube.metadata.applicability.status.value
+        if snapshot.supports(SPATIAL_AXISYMMETRIC_ZONE_FIELD_CAPABILITY) != bool(assessment.zone_count):
+          raise ValueError(f'{case.case_id}: spatial capability disagrees with the zone count')
+        ####
+        if assessment.zone_count:
+          solved = solve_shock_cells(ShockCellSolveConfig(
+            exit=state, ambient=ambient, max_cells=case.max_cells,
+            expansion_characteristics=case.expansion_characteristics,
+            compression_characteristics=case.compression_characteristics,
+            pressure_match_rtol=case.pressure_match_rtol,
+          ))
+          field = _regions(snapshot, tube, solved)
+          if len(field.zones) != assessment.zone_count:
+            raise ValueError(f'{case.case_id}: spatial field has an unexpected number of regions')
+          ####
+          pairs = overlap_pairs(field.zones)
+          row.update(regions='mapped', region_result_id=field.metadata.result_id, overlapping_pairs=len(pairs))
+          row['signature'] = _signature(solved)
+        else:
+          row.update(regions='no zones', signature='no zones')
+        ####
+      ####
     ####
+    # The page carries full-precision inputs and the unmodified typed result.
+    # Keep these nested values out of the operating-point CSV.
+    row['region_data'] = {
+      'case': case.model_dump(mode='json'),
+      'field': field.model_dump(mode='json') if field is not None else None,
+      'overlaps': pairs,
+    }
     yield {k: format(v, '.9g') if isinstance(v, float) else v for k, v in row.items()}
   ####
 ####

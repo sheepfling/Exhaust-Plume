@@ -2132,6 +2132,7 @@ boundaries remain in the manuscript crosswalk and evidence register.
   Path-matched test: none found (may be covered by grouped tests).
   Static test-import references:
   - [`tests/src/products/test_cli_mvp.py`](../../tests/src/products/test_cli_mvp.py)
+  - [`tests/src/validation/test_coverage_matrix.py`](../../tests/src/validation/test_coverage_matrix.py)
 - [`workflow_comparison.py`](../../src/exhaust_plume/products/workflow_comparison.py)
   Summary: Lineage-aware diagnostics between compatible strict product results.
   Path-matched test: none found (may be covered by grouped tests).

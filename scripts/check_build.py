@@ -73,6 +73,10 @@ ROADMAP_VERIFICATION_FILES = (
   'scripts/__init__.py',
   'scripts/coverage_matrix.py',
   'scripts/coverage_matrix.html',
+  'scripts/coverage_regions.html',
+  'docs/coverage/regions.html',
+  'docs/coverage/regions_v1.csv',
+  'tests/src/products/test_cli_mvp.py',
   'scripts/coverage_probes.py',
   'scripts/coverage_first_cell.py',
   'scripts/validate_moc_primitives.py',
@@ -107,6 +111,8 @@ def _local_markdown_targets(name: str, content: str) -> set[str]:
 ####
 REQUIRED_WHEEL_MODULES = (
   'exhaust_plume/products/_export_staging.py',
+  'exhaust_plume/products/_visual_regions.py',
+  'exhaust_plume/products/_region_geometry.py',
   'exhaust_plume/products/visual_cli.py',
   'exhaust_plume/products/signature_cli.py',
   'exhaust_plume/validation/cli.py',
@@ -153,7 +159,7 @@ def verify_wheel_contents(path: Path) -> bytes:
       raise ValueError('wheel lacks console entry points')
     ####
     parser = configparser.ConfigParser(interpolation=None)
-    parser.optionxform = str
+    parser.optionxform = lambda optionstr: optionstr  # Console script names are case sensitive.
     try:
       parser.read_string(archive.read(entry_points).decode('utf-8'))
     except (UnicodeError, configparser.Error) as error:

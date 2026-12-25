@@ -1,5 +1,11 @@
 # Visualization evaluation plan v1
 
+The [master roadmap](product_suite_master_plan_v1.md) puts the
+[simple spatial region viewer](coverage/regions.html) first. Verify that
+each displayed polygon and state matches its source and that shared
+interiors and missing cases remain explicit. Independent comparisons
+below are still required for physical acceptance.
+
 ## Purpose
 
 The visualization surface is an evaluation and debugging tool for the public
