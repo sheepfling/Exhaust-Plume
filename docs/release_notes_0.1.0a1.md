@@ -1,5 +1,8 @@
 # Exhaust Plume `0.1.0a1`
 
+Historical release notes for the alpha baseline. See the
+[current product roadmap](product_suite_execution_roadmap_v1.md) for suite status.
+
 The `0.1.0a1` release is the reproducible merged baseline for the initial
 visual and spectral lookup products. It is identified by the immutable tag
 [`v0.1.0a1`](https://github.com/sheepfling/Exhaust-Plume/releases/tag/v0.1.0a1)

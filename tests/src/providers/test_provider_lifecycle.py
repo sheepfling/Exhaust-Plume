@@ -82,6 +82,30 @@ def makeProvider(metadata_factory: MetadataFactory) -> StaticPlumeProvider:
 ####
 
 
+@pytest.mark.parametrize('field', ['provider_id', 'provider_version', 'display_name'])
+def test_descriptor_rejects_blank_identity_text(field: str) -> None:
+  data = makeDescriptor().model_dump()
+  data[field] = '  '
+  with pytest.raises(ValueError, match='non-whitespace'):
+    ProviderDescriptor.model_validate(data)
+  ####
+####
+
+
+def test_descriptor_rejects_ambiguous_backend_and_retention_values() -> None:
+  data = makeDescriptor().model_dump()
+  with pytest.raises(ValueError, match='unique'):
+    ProviderDescriptor.model_validate({**data, 'supported_backends': (ExecutionBackend.CPU,) * 2})
+  ####
+  for value in (True, 1.5, '2', -1):
+    with pytest.raises(ValueError):
+      ProviderDescriptor.model_validate({**data, 'retained_snapshots': value})
+    ####
+  ####
+  assert ProviderDescriptor.model_validate({**data, 'retained_snapshots': 0}).retained_snapshots == 0
+####
+
+
 def testStaticProviderAdvertisesOnlySuppliedCapability(metadata_factory: MetadataFactory) -> None:
   provider = makeProvider(metadata_factory)
   assert provider.descriptor.capabilities == (VISUAL_SECTIONED_TUBE_V1,)

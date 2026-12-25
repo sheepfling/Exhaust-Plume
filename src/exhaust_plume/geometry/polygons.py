@@ -56,7 +56,7 @@ def _segments_intersect(a: np.ndarray, b: np.ndarray, c: np.ndarray, d: np.ndarr
   if second[1] == 0 and _on_segment(c, d, b, tolerance):
     return True
   ####
-  return first[0] != first[1] and second[0] != second[1]
+  return first[0] * first[1] < 0 and second[0] * second[1] < 0
 ####
 
 

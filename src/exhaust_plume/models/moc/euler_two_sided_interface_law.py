@@ -1,13 +1,17 @@
-"""Solver-owned research response law for a two-sided moving shock.
+"""Solver-owned research response law for a two-sided shock-front trial.
 
-The fixed-front two-sided field already contains the two pieces needed for a
-bounded front-tracking response: an upstream state/total-pressure source band
-and an interior downstream state on the retained physical mesh.  This module
-uses those states in the moving Rankine--Hugoniot mass equation to derive a
-dimensional normal front speed, evaluates all three flux channels in the
-front-relative frame, advances only the unconstrained interior shock samples,
-resamples the upstream field by identity, and refits an exact Euler-consistent
-shock before rebuilding the open companion strip.
+The fixed-front two-sided field retains the exact post-shock boundary trace and
+interior cell samples.  Pinned endpoint samples always use the exact boundary
+trace, including when a positive probe fraction selects interior diagnostic
+samples at unpinned locations.  Those interior states are not shock jump
+states; their mass-balance speed is only a pseudo-time geometry direction.
+This module does not solve a time-dependent Euler field or verify physical
+shock-front evolution.
+
+For either probe mode, the candidate response evaluates the ALE mass,
+normal-momentum, and total-energy fluxes, advances only unconstrained interior
+shock samples, resamples the upstream field by identity, and refits an exact
+Euler-consistent shock before rebuilding the open companion strip.
 
 This is deliberately a research law, not canonical free-boundary closure.  It
 does not invent a subsonic field, move an endpoint without a boundary law, or
@@ -232,10 +236,10 @@ class MocEulerTwoSidedInterfaceLawRequest:
   pseudo_time_step_s: float = 1.0e-8
   relaxation: float = 0.5
   maximum_normal_displacement_m: float = 1.0e-3
-  # The interface state is the one-sided post-front limit.  A positive
-  # fraction samples just inside the retained downstream cell for the
-  # research response; zero selects the explicitly retained post-shock
-  # boundary state and is the stationary-equilibrium/front-limit path.
+  # Zero selects the exact post-shock boundary trace at every sample. Positive
+  # fractions use that exact trace at pinned endpoints and sample inside the
+  # downstream cell elsewhere. Interior samples are diagnostic only; they are
+  # not physical shock jump states or front-evolution evidence.
   downstream_probe_fraction: float = 0.01
   companion_separation_m: float = 0.5
   companion_seed_flow_angle_rad: float = 0.0
@@ -391,6 +395,14 @@ class MocEulerTwoSidedInterfaceLawRequest:
       'relaxation': self.relaxation,
       'maximum_normal_displacement_m': self.maximum_normal_displacement_m,
       'downstream_probe_fraction': self.downstream_probe_fraction,
+      'downstream_probe_mode': (
+        'post-shock-boundary-trace'
+        if self.downstream_probe_fraction == 0.0
+        else 'interior-cell-diagnostic'
+      ),
+      'anchored_endpoint_probe_mode': 'post-shock-boundary-trace',
+      'front_evolution_mode': 'pseudo-time-geometry-relaxation',
+      'physical_front_evolution_verified': False,
       'companion_separation_m': self.companion_separation_m,
       'companion_seed_flow_angle_rad': self.companion_seed_flow_angle_rad,
       'anchor_endpoint_samples': self.anchor_endpoint_samples,
@@ -586,6 +598,7 @@ class MocEulerTwoSidedInterfaceLawResult:
       'law_id': MOC_EULER_TWO_SIDED_INTERFACE_LAW_ID,
       'status': self.status.value,
       'response_ready': self.response_ready,
+      'physical_front_evolution_verified': False,
       'request': None if self.request is None else self.request.as_report(),
       'source_lineage_verified': self.source_lineage_verified,
       'downstream_probe_verified': self.downstream_probe_verified,
@@ -869,7 +882,19 @@ def _probe_downstream_field(
     normal_x = -normal_x
     normal_y = -normal_y
   ####
-  probe_fraction = request.downstream_probe_fraction
+  anchor_count = request.anchor_endpoint_samples
+  anchored_endpoint = bool(
+    index < anchor_count
+    or index >= len(shock_points) - anchor_count
+  )
+  # Pinned endpoints use the exact front limit even when interior samples
+  # drive the research-only pseudo-time response. In particular, the attached
+  # zero-strength endpoint has no density jump from which to infer a speed.
+  probe_fraction = (
+    0.0
+    if anchored_endpoint and request.downstream_probe_fraction > 0.0
+    else request.downstream_probe_fraction
+  )
   if probe_fraction == 0.0:
     if (
       len(field.post_shock_boundary_states) != len(shock_points)
@@ -1101,8 +1126,12 @@ def build_solver_owned_euler_two_sided_interface_response(
       )
       density_jump = downstream_density - upstream_density
       if abs(density_jump) <= 1.0e-12 * max(upstream_density, downstream_density, 1.0):
+        anchored_endpoint = bool(
+          index < request.anchor_endpoint_samples
+          or index >= len(probes) - request.anchor_endpoint_samples
+        )
         if (
-          request.downstream_probe_fraction != 0.0
+          (request.downstream_probe_fraction != 0.0 and not anchored_endpoint)
           or not _front_limit_state_compatible(
             upstream_state,
             upstream_pressure,
@@ -1125,19 +1154,29 @@ def build_solver_owned_euler_two_sided_interface_response(
       ####
       upstream_relative_velocity = upstream_normal_velocity - speed
       downstream_relative_velocity = downstream_normal_velocity - speed
+      # Apply the ALE flux F_n - s U in the shock-normal direction.  In
+      # particular, total-energy flux is (rho E + p) u_n - s rho E; the
+      # pressure contribution cannot be absorbed into h (u_n - s) for a
+      # moving front.
       signed_mass_residual = (
         downstream_density * downstream_relative_velocity
         - upstream_density * upstream_relative_velocity
       )
       signed_momentum_residual = (
-        downstream_density * downstream_relative_velocity**2
+        downstream_density
+        * downstream_normal_velocity
+        * downstream_relative_velocity
         + downstream_pressure_static
-        - upstream_density * upstream_relative_velocity**2
+        - upstream_density
+        * upstream_normal_velocity
+        * upstream_relative_velocity
         - upstream_pressure_static
       )
       signed_energy_residual = (
-        downstream_h * downstream_relative_velocity
-        - upstream_h * upstream_relative_velocity
+        downstream_h * downstream_normal_velocity
+        - speed * (downstream_h - downstream_pressure_static)
+        - upstream_h * upstream_normal_velocity
+        + speed * (upstream_h - upstream_pressure_static)
       )
       upstream_entropy_log = (
         log(upstream_pressure_static)
@@ -1174,6 +1213,7 @@ def build_solver_owned_euler_two_sided_interface_response(
       )
     ####
   except (ArithmeticError, FloatingPointError, TypeError, ValueError) as error:
+    completed_probes = tuple(probes[: len(speeds)])
     return _failure(
       MocEulerTwoSidedInterfaceLawStatus.DOWNSTREAM_PROBE_FAILURE,
       f'Rankine--Hugoniot front-speed response failed: {error}',
@@ -1181,11 +1221,21 @@ def build_solver_owned_euler_two_sided_interface_response(
       current_field_iteration=current_field_iteration,
       source_lineage_verified=True,
       downstream_probe_verified=True,
-      probe_points_m=tuple(probe.probe_point_m for probe in probes),
-      probe_normals=tuple((probe.normal_x, probe.normal_y) for probe in probes),
-      downstream_probe_states=tuple(probe.state for probe in probes),
+      # Keep the partial response arrays row-aligned. The exception message
+      # identifies the first sample whose front-speed channel could not be
+      # formed; do not let result validation replace that typed solver failure.
+      probe_points_m=tuple(
+        probe.probe_point_m for probe in completed_probes
+      ),
+      probe_normals=tuple(
+        (probe.normal_x, probe.normal_y) for probe in completed_probes
+      ),
+      interface_normal_speeds_m_s=tuple(speeds),
+      downstream_probe_states=tuple(
+        probe.state for probe in completed_probes
+      ),
       downstream_probe_total_pressure_Pa=tuple(
-        probe.total_pressure_Pa for probe in probes
+        probe.total_pressure_Pa for probe in completed_probes
       ),
       downstream_field_source=downstream_field_source,
       downstream_field_lineage_verified=downstream_field_lineage_verified,
@@ -1343,6 +1393,8 @@ def build_solver_owned_euler_two_sided_interface_response(
       position_tolerance_m=request.position_tolerance_m,
       residual_tolerance=request.residual_tolerance,
       allow_zero_strength_endpoints=shock.zero_strength_endpoints_allowed,
+      allow_zero_strength_start=shock.zero_strength_start_allowed,
+      allow_zero_strength_end=shock.zero_strength_end_allowed,
     )
   except (ArithmeticError, FloatingPointError, TypeError, ValueError) as error:
     return _failure(
@@ -1544,10 +1596,19 @@ def build_solver_owned_euler_two_sided_interface_response(
     downstream_field_source=downstream_field_source,
     downstream_field_lineage_verified=downstream_field_lineage_verified,
     message=(
-      'solver-owned Rankine--Hugoniot front response built from the retained '
-      'upstream source band and downstream physical cell probes; the regenerated '
-      'companion field remains research-only and must be consumed by an exact '
-      'field re-solve'
+      (
+        'exact post-shock boundary trace selected; the candidate remains '
+        'research-only and the surrounding time-dependent front evolution '
+        'is not solved'
+      )
+      if request.downstream_probe_fraction == 0.0
+      else
+      (
+        'interior downstream cell sample selected for a pseudo-time geometry '
+        'diagnostic between exact post-shock traces at the pinned endpoints; '
+        'the interior samples are not shock jump states or physical front '
+        'speeds, and the regenerated field remains research-only'
+      )
     ),
   )
 ####

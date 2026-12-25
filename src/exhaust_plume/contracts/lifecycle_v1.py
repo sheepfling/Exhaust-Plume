@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from types import MappingProxyType
 from typing import Any, Generic, Mapping, Protocol, TypeVar, runtime_checkable
 
@@ -12,9 +13,11 @@ from exhaust_plume.contracts.common_v1 import (
   ProviderDescriptor,
   SessionMetadata,
   SnapshotMetadata,
+  canonical_digest,
 )
 from exhaust_plume.contracts.errors import (
   InvalidProductRequestError,
+  ProductSnapshotExpiredError,
   UnsupportedProductCapabilityError,
   UnsupportedProductVersionError,
 )
@@ -108,6 +111,13 @@ class ImmutableProductSnapshot:
   ####
 
   def evaluate(self, capability: CapabilitySpec[RequestT, ResultT], request: RequestT) -> ResultT:
+    expiration = self.metadata.expires_at_utc
+    if expiration is not None:
+      deadline = datetime.fromisoformat(expiration.replace('Z', '+00:00'))
+      if datetime.now(timezone.utc) >= deadline:
+        raise ProductSnapshotExpiredError(f'snapshot expired: {self.metadata.snapshot_id}')
+      ####
+    ####
     if not self.supports(capability.capability):
       if any(candidate.name == capability.capability.name for candidate in self._evaluators):
         raise UnsupportedProductVersionError(
@@ -115,6 +125,18 @@ class ImmutableProductSnapshot:
         )
       ####
       raise UnsupportedProductCapabilityError(f'unsupported capability: {capability.capability.wire_id}')
+    ####
+    # A caller cannot redefine a registered wire capability with different DTOs.
+    from exhaust_plume.contracts.specs_v1 import PRIMARY_PRODUCT_CAPABILITY_SPECS
+
+    canonical = PRIMARY_PRODUCT_CAPABILITY_SPECS.get(capability.capability.wire_id)
+    if canonical is not None and (
+      capability.request_type is not canonical.request_type
+      or capability.result_type is not canonical.result_type
+    ):
+      raise InvalidProductRequestError(
+        f'{capability.capability.wire_id} must use its canonical request and result types'
+      )
     ####
     if not isinstance(request, capability.request_type):
       raise InvalidProductRequestError(
@@ -127,6 +149,18 @@ class ImmutableProductSnapshot:
           f'{capability.capability.wire_id} evaluator returned {type(result).__name__}, '
           f'expected {capability.result_type.__name__}'
       )
+    ####
+    metadata = getattr(result, 'metadata', None)
+    if metadata is not None:
+      if metadata.capability != capability.capability:
+        raise TypeError(f'{capability.capability.wire_id} evaluator returned a different capability')
+      ####
+      if metadata.snapshot != self.metadata:
+        raise TypeError(f'{capability.capability.wire_id} evaluator returned a different snapshot')
+      ####
+      if metadata.request_digest_sha256 != canonical_digest(request):
+        raise TypeError(f'{capability.capability.wire_id} evaluator returned a different request digest')
+      ####
     ####
     return result
   ####

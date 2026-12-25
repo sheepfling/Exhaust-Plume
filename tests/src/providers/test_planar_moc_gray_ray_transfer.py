@@ -30,6 +30,7 @@ def _definition() -> PlanarMocGrayRayTransferDefinition:
     extrusion_depth_m=0.25,
     field_id='retained-planar-field',
   )
+####
 
 
 def _snapshot():
@@ -44,6 +45,7 @@ def _snapshot():
     dynamic_state={},
     ambient_state={},
   )
+####
 
 
 def test_planar_provider_composes_cell_wise_transfer_in_ray_order() -> None:
@@ -71,6 +73,7 @@ def test_planar_provider_composes_cell_wise_transfer_in_ray_order() -> None:
   assert result.metadata.provenance.metadata['field_id'] == 'retained-planar-field'
   assert result.metadata.provenance.metadata['extrusion_depth_m'] == '0.25'
   assert result.metadata.claims.geometry.value == 'illustrative'
+####
 
 
 def test_planar_provider_preserves_miss_and_out_of_plane_validity() -> None:
@@ -91,6 +94,7 @@ def test_planar_provider_preserves_miss_and_out_of_plane_validity() -> None:
   assert result.ray_status[1].code is SampleStatusCode.OUTSIDE_APPLICABILITY
   assert result.validity_mask == ((True, True), (False, False))
   assert result.metadata.applicability.status.value == 'marginal'
+####
 
 
 def test_planar_definition_rejects_nonmatching_cells_and_invalid_geometry() -> None:
@@ -112,3 +116,5 @@ def test_planar_definition_rejects_nonmatching_cells_and_invalid_geometry() -> N
       source_function_w_sr_m_by_cell=((1.0, 1.0),),
       absorption_coefficient_per_m_by_cell=((1.0, 1.0),),
     )
+  ####
+####

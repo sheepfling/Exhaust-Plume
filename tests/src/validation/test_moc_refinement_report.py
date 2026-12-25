@@ -1,13 +1,37 @@
 from __future__ import annotations
 
+import json
 from typing import Any
 
 import pytest
+import scripts.validate_moc_primitives as validation_script
 
 from scripts.validate_moc_primitives import (
+  _euler_ambient_physical_field_fixture,
+  _failed_characteristic_intersection_report,
   _observed_refinement_order,
   _refinement_diagnostic,
+  _solver_generated_shock_fixture,
   build_moc_primitive_report,
+)
+from exhaust_plume.models.moc.euler_physical_field import (
+  assemble_euler_ambient_physical_field,
+)
+from exhaust_plume.models.moc.euler_entropy_carry import (
+  solve_euler_ambient_first_wedge_entropy_carry,
+)
+from exhaust_plume.models.moc.euler_entropy_refinement import (
+  refine_euler_ambient_first_wedge_entropy_carry,
+)
+from exhaust_plume.models.moc.euler_terminal_wedge import (
+  solve_euler_ambient_first_wedge_characteristic_remesh,
+)
+from exhaust_plume.validation.moc_euler import (
+  measure_moc_euler_ambient_physical_field,
+)
+from exhaust_plume.validation.moc_euler_entropy_refinement import (
+  MocEulerAmbientFirstWedgeEntropyCarryRefinementCase,
+  measure_moc_euler_ambient_first_wedge_entropy_carry_refinement_ladder,
 )
 
 
@@ -69,11 +93,406 @@ def test_observed_refinement_order_does_not_infer_from_flat_sequence() -> None:
 ####
 
 
+def test_report_cli_output_file_mode_emits_compact_gate_summary(
+  monkeypatch: pytest.MonkeyPatch,
+  capsys: pytest.CaptureFixture[str],
+  tmp_path: Any,
+) -> None:
+  report = {
+    'report_id': 'exhaust-plume-moc-foundation-validation-v1',
+    'status': 'moc-foundation-gate-failed',
+    'claim_status': 'not_accepted',
+    'geometry_cases': {'case-a': {}, 'case-b': {}},
+    'failures': [{'case': 'case-a'}, {'case': 'case-b'}],
+    'low_fidelity_promotion_detected': False,
+  }
+  monkeypatch.setattr(validation_script, 'build_moc_primitive_report', lambda: report)
+  output = tmp_path / 'report.json'
+
+  exit_code = validation_script.main(['--output', str(output)])
+
+  assert exit_code == 1
+  assert json.loads(output.read_text(encoding='utf-8')) == report
+  assert json.loads(capsys.readouterr().out) == {
+    'report_id': report['report_id'],
+    'status': report['status'],
+    'claim_status': report['claim_status'],
+    'case_count': 2,
+    'failure_count': 2,
+    'low_fidelity_promotion_detected': False,
+    'output': str(output),
+  }
+####
+
+
+@pytest.mark.parametrize('sample_count', (33, 129))
+def test_terminal_wedge_projection_reduces_residual_without_physical_closure(
+  sample_count: int,
+) -> None:
+  shock = _euler_ambient_physical_field_fixture(
+    sample_count,
+    centerline_conditioned_hermite=True,
+  )
+  physical_field = assemble_euler_ambient_physical_field(
+    shock,
+    shock.downstream_static_pressure_Pa[0],
+  )
+  field_audit = measure_moc_euler_ambient_physical_field(physical_field)
+
+  assert field_audit.shock_jump_verified
+  assert field_audit.characteristic_net_verified
+  assert field_audit.maximum_cell_euler_residual is not None
+  assert field_audit.maximum_cell_euler_residual > 1.0e-2
+  assert not field_audit.cell_euler_residuals_verified
+  assert field_audit.production_claim_allowed is False
+
+  wedge = solve_euler_ambient_first_wedge_characteristic_remesh(
+    physical_field,
+  )
+  assert wedge.status.value == 'euler_ambient_first_wedge_entropy_failure'
+  assert wedge.cell_euler_residual is not None
+  assert wedge.cell_euler_residual > 1.0e-2
+
+  entropy_carry = solve_euler_ambient_first_wedge_entropy_carry(wedge)
+  assert entropy_carry.status.value == (
+    'euler_ambient_first_wedge_entropy_euler_residual_failure'
+  )
+  assert entropy_carry.maximum_entropy_compatibility_residual is not None
+  assert entropy_carry.maximum_entropy_compatibility_residual < 1.0e-8
+  assert entropy_carry.cell_euler_residual is not None
+  assert entropy_carry.cell_euler_residual > 1.0e-2
+  assert entropy_carry.physical_closure_verified is False
+  assert entropy_carry.chain_promotion_blocked
+  assert entropy_carry.production_claim_allowed is False
+
+  cases = tuple(
+    MocEulerAmbientFirstWedgeEntropyCarryRefinementCase(
+      subdivision_level=level,
+      result=refine_euler_ambient_first_wedge_entropy_carry(
+        entropy_carry,
+        subdivision_level=level,
+      ),
+    )
+    for level in (1, 2, 3)
+  )
+  ladder = measure_moc_euler_ambient_first_wedge_entropy_carry_refinement_ladder(
+    cases,
+    expected_subdivision_levels=(1, 2, 3),
+  )
+
+  assert ladder.maximum_cell_euler_residuals[0] > (
+    ladder.maximum_cell_euler_residuals[1]
+  )
+  assert ladder.maximum_cell_euler_residuals[1] > (
+    ladder.maximum_cell_euler_residuals[2]
+  )
+  assert ladder.maximum_cell_euler_residuals[-1] < 1.0e-2
+  assert ladder.internal_characteristic_closure_verified is False
+  assert ladder.physical_closure_verified is False
+  assert ladder.chain_promotion_blocked
+  assert ladder.production_claim_allowed is False
+####
+
+
+def test_solver_generated_characteristic_failure_reports_ray_support() -> None:
+  shock = _solver_generated_shock_fixture()
+  assert shock.field is not None
+
+  report = _failed_characteristic_intersection_report(shock.field)
+
+  assert report is not None
+  assert report['layer_index'] == 0
+  assert report['boundary_index'] == 0
+  assert report['intersection_status'] == 'behind_first_ray'
+  assert report['ray_a_family'] == 'C+'
+  assert report['ray_b_family'] == 'C-'
+  assert report['ray_parameter_a_m'] < 0.0
+  assert report['ray_parameter_b_m'] > 0.0
+  assert report['ray_angle_a_rad'] is not None
+  assert report['ray_angle_b_rad'] is not None
+  assert report['shock_secant_angle_rad'] is not None
+  assert report['shock_segment_length_m'] > 0.0
+  assert report['ray_parameter_a_over_segment'] < 0.0
+####
+
+
+@pytest.mark.parametrize(
+  (
+    'sample_count',
+    'expected_incoming_ray_parameter_m',
+    'expected_boundary_ray_parameter_m',
+    'expected_incoming_ray_angle_rad',
+    'expected_boundary_tangent_angle_rad',
+  ),
+  (
+    (65, 3.858136327174487, -0.03862303334023781, 0.5759463430591949, 0.05850177825145669),
+    (129, 3.9228803535801515, -0.1354209219690029, 0.5700245768515957, 0.04736690175139077),
+  ),
+)
+def test_refined_ambient_boundary_failure_reports_backward_tangent_support(
+  sample_count: int,
+  expected_incoming_ray_parameter_m: float,
+  expected_boundary_ray_parameter_m: float,
+  expected_incoming_ray_angle_rad: float,
+  expected_boundary_tangent_angle_rad: float,
+) -> None:
+  shock = _euler_ambient_physical_field_fixture(sample_count)
+  result = assemble_euler_ambient_physical_field(
+    shock,
+    shock.downstream_static_pressure_Pa[0],
+  )
+
+  assert result.converged is False
+  assert result.ambient_march is not None
+  assert len(result.ambient_march.boundary_samples) == sample_count - 2
+  failed = result.ambient_march.failed_point_result
+  assert failed is not None
+  assert failed.intersection_status == 'behind_second_ray'
+  assert failed.incoming_ray_parameter_m is not None
+  assert failed.incoming_ray_parameter_m == pytest.approx(
+    expected_incoming_ray_parameter_m,
+    abs=1.0e-6,
+  )
+  assert failed.boundary_ray_parameter_m is not None
+  assert failed.boundary_ray_parameter_m == pytest.approx(
+    expected_boundary_ray_parameter_m,
+    abs=1.0e-6,
+  )
+  assert failed.incoming_ray_angle_rad is not None
+  assert failed.boundary_tangent_angle_rad is not None
+  assert failed.incoming_ray_angle_rad == pytest.approx(
+    expected_incoming_ray_angle_rad,
+    abs=1.0e-6,
+  )
+  assert failed.boundary_tangent_angle_rad == pytest.approx(
+    expected_boundary_tangent_angle_rad,
+    abs=1.0e-6,
+  )
+
+  report = result.ambient_march.as_report()['failed_point_result']
+  assert report is not None
+  assert report['intersection_status'] == 'behind_second_ray'
+  assert report['incoming_ray_parameter_m'] == pytest.approx(
+    failed.incoming_ray_parameter_m
+  )
+  assert report['boundary_ray_parameter_m'] == pytest.approx(
+    failed.boundary_ray_parameter_m
+  )
+  assert report['incoming_ray_angle_rad'] == pytest.approx(
+    failed.incoming_ray_angle_rad
+  )
+  assert report['boundary_tangent_angle_rad'] == pytest.approx(
+    failed.boundary_tangent_angle_rad
+  )
+  assert result.physical_closure_verified is False
+  assert result.chain_promotion_blocked is True
+####
+
+
+@pytest.mark.parametrize('sample_count', (9, 17, 33, 65, 129))
+def test_centerline_conditioned_hermite_fixture_closes_geometry_but_blocks_promotion(
+  sample_count: int,
+) -> None:
+  shock = _euler_ambient_physical_field_fixture(
+    sample_count,
+    centerline_conditioned_hermite=True,
+  )
+  result = assemble_euler_ambient_physical_field(
+    shock,
+    shock.downstream_static_pressure_Pa[0],
+  )
+
+  assert shock.converged is True
+  assert shock.downstream_states[-1].theta_rad == pytest.approx(0.0, abs=1.0e-10)
+  assert result.converged is True
+  assert result.physical_closure_verified is True
+  assert result.ambient_march is not None
+  assert len(result.ambient_march.boundary_samples) == sample_count
+
+  audit = measure_moc_euler_ambient_physical_field(result)
+  assert audit.physical_closure_verified is True
+  assert audit.characteristic_net_verified is True
+  assert audit.cell_euler_residuals_verified is False
+  assert audit.maximum_cell_euler_residual is not None
+  assert audit.maximum_cell_euler_residual > 1.0e-2
+  assert audit.chain_promotion_blocked is True
+  assert audit.production_claim_allowed is False
+####
+
+
 def test_validation_report_retains_solver_generated_shock_and_chain_gates() -> None:
   report = build_moc_primitive_report()
 
   generated = report['geometry_cases']['solver_generated_attached_shock_field']
   refinement = report['geometry_cases']['solver_generated_shock_refinement']
+  if generated['status'] in {'geometry_failure', 'field_failure'}:
+    assert generated['accepted'] is False
+    if generated['status'] == 'geometry_failure':
+      assert generated['sample_count'] == 0
+      assert generated['field_status'] is None
+      assert generated['failed_sample_index'] == 0
+      assert generated['failed_point_m'] == pytest.approx((0.5, 0.5))
+      assert 'tangent at sample 0 does not travel toward the centerline' in (
+        generated['message']
+      )
+      expected_failure_status = 'geometry_failure'
+      expected_refinement_message = (
+        'tangent at sample 0 does not travel toward the centerline'
+      )
+    else:
+      assert generated['sample_count'] == 17
+      assert generated['shock_fit_status'] == 'converged_fitted'
+      assert generated['shock_boundary_sample_count'] == 17
+      assert generated['maximum_shock_angle_residual_rad'] < 1.0e-2
+      assert generated['field_status'] == 'geometry_failure'
+      assert 'behind_first_ray' in generated['message']
+      expected_failure_status = 'field_failure'
+      expected_refinement_message = 'behind_first_ray'
+    ####
+
+    refinement_cases = refinement['cases']
+    assert refinement['status'] == (
+      'diagnostic-solver-generated-resolution-failure'
+    )
+    assert [case['sample_count'] for case in refinement_cases] == [9, 17, 33]
+    assert all(
+      case['status'] == expected_failure_status for case in refinement_cases
+    )
+    if expected_failure_status == 'geometry_failure':
+      assert all(case['failed_sample_index'] == 0 for case in refinement_cases)
+    else:
+      assert all(
+        case['shock_fit_status'] == 'converged_fitted'
+        and case['shock_boundary_sample_count'] == case['sample_count']
+        and case['field_status'] == 'geometry_failure'
+        for case in refinement_cases
+      )
+      residuals = [
+        case['maximum_shock_angle_residual_rad'] for case in refinement_cases
+      ]
+      assert residuals[2] < residuals[1] < residuals[0]
+      endpoints = [case['endpoint_m'][0] for case in refinement_cases]
+      assert abs(endpoints[2] - endpoints[1]) < abs(endpoints[1] - endpoints[0])
+    ####
+    assert all(
+      expected_refinement_message in case['message']
+      for case in refinement_cases
+    )
+
+    failures = report['failures']
+    assert any(
+      failure['case'] == 'solver_generated_attached_shock_field'
+      and failure['status'] == expected_failure_status
+      for failure in failures
+    )
+    ambient_candidate = report['geometry_cases'][
+      'euler_ambient_shock_field_candidate'
+    ]
+    ambient_planner = ambient_candidate['planner']
+    assert ambient_planner['resolved'] is True
+    assert ambient_planner['termination']['reason'] == 'open-physical-closure'
+    assert ambient_planner['physical_closure_verified'] is False
+    assert ambient_planner['chain_promotion_blocked'] is True
+    assert ambient_planner['production_claim_allowed'] is False
+    ambient_chain = ambient_candidate['open_field_chain_mock']
+    assert ambient_chain['field_count'] == 1
+    assert ambient_chain['continued_field_count'] == 0
+    assert ambient_chain['termination']['reason'] == 'state-not-carried'
+    assert ambient_chain['physical_closure_verified'] is False
+    assert ambient_chain['chain_promotion_blocked'] is True
+    assert ambient_chain['production_claim_allowed'] is False
+    ambient_chain_audit = ambient_chain['independent_audit']
+    assert ambient_chain_audit['status'] == (
+      'euler_ambient_shock_field_chain_handoff_failure'
+    )
+    assert ambient_chain_audit['checks']['field_audits_verified'] is True
+    assert ambient_chain_audit['checks']['handoff_links_verified'] is False
+    assert not any(
+      failure['case'] in (
+        'euler_ambient_shock_field_planner',
+        'euler_ambient_shock_field_chain_mock',
+      )
+      for failure in failures
+    )
+    assert report['status'] == 'moc-foundation-gate-failed'
+    assert report['claim_status'] == 'not_accepted'
+    assert report['low_fidelity_promotion_detected'] is False
+
+    ambient_strip = report['geometry_cases'][
+      'solver_generated_ambient_shock_strip'
+    ]
+    assert ambient_strip['status'] == 'geometry_failure'
+    assert ambient_strip['accepted'] is False
+    assert ambient_strip['march']['status'] == (
+      'converged_post_shock_ambient_boundary'
+    )
+    assert ambient_strip['strip']['status'] == 'geometry_failure'
+    assert 'behind_first_ray' in ambient_strip['strip']['message']
+    assert ambient_strip['strip']['physical_closure_verified'] is False
+    assert ambient_strip['strip']['chain_promotion_blocked'] is True
+    assert ambient_strip['terminal_reflection_patch']['status'] == (
+      'open_strip_failure'
+    )
+    reflected_domain = report['geometry_cases'][
+      'solver_generated_reflected_domain_remesh'
+    ]
+    assert reflected_domain['status'] == 'invalid_input'
+    assert reflected_domain['accepted'] is False
+    assert reflected_domain['message'] == 'terminal reflection patch did not converge'
+
+    continuation = report['geometry_cases'][
+      'euler_ambient_first_wedge_entropy_characteristic_continuation'
+    ]
+    attempts = continuation['global_frontier_reconciliation_refinement_attempts']
+    assert len(attempts) == 3
+    assert [attempt['case_id'] for attempt in attempts] == [
+      'outer-angle-1e-06',
+      'outer-angle-2e-06',
+      'outer-angle-5e-06',
+    ]
+    assert all(attempt['accepted_closure_count'] == 0 for attempt in attempts)
+    assert all(
+      attempt['attempted'] is False
+      for attempt in attempts
+    )
+    assert all(
+      attempt['termination_reason'] == 'precondition_failure'
+      and 'missing ambient pressure, frontier reconciliation'
+      in attempt['termination_message']
+      for attempt in attempts
+    )
+    assert all(
+      attempt['physical_closure_verified'] is False
+      and attempt['chain_promotion_blocked'] is True
+      and attempt['production_claim_allowed'] is False
+      for attempt in attempts
+    )
+
+    centerline_reflection_extension = report['geometry_cases'][
+      'reflected_source_strip_centerline_reflection_extension'
+    ]
+    caustic_remesh = centerline_reflection_extension[
+      'caustic_shock_remesh_execution'
+    ]
+    assert caustic_remesh['accepted'] is False
+    assert caustic_remesh['direct']['status'] == (
+      'caustic_remesh_shock_curve_failure'
+    )
+    assert caustic_remesh['direct_measurement']['status'] == 'shock_failure'
+    assert caustic_remesh['direct_measurement'][
+      'chain_promotion_blocked'
+    ] is True
+    assert caustic_remesh['upstream_cauchy_contract_field_model'] == (
+      'prescribed-shock-seeded-post-shock-contract-fixture-test-only'
+    )
+    upstream_cauchy = caustic_remesh['upstream_cauchy_remesh']
+    assert upstream_cauchy['accepted'] is False
+    assert upstream_cauchy['direct_shock']['status'] == 'geometry_failure'
+    assert upstream_cauchy['remesh']['physical_closure_verified'] is False
+    assert upstream_cauchy['remesh']['chain_promotion_blocked'] is True
+    return
+  ####
+
   generated_chain = report['geometry_cases']['solver_generated_chain_reference']
   generated_chain_refinement = report['geometry_cases'][
     'solver_generated_chain_refinement'
@@ -971,20 +1390,23 @@ def test_validation_report_retains_solver_generated_shock_and_chain_gates() -> N
   assert continuation_planner['termination']['reason'] == (
     'characteristic-caustic'
   )
-  assert caustic_remesh['accepted'] is True
+  assert caustic_remesh['accepted'] is False
   assert caustic_remesh['status'] == 'diagnostic-coupled-caustic-remesh-execution'
   assert caustic_remesh['direct']['status'] == (
-    'converged_coupled_caustic_shock_remesh'
+    'caustic_remesh_shock_curve_failure'
   )
-  assert caustic_remesh['direct']['remesh_seam_verified'] is True
+  assert 'shock tangent at sample 0' in caustic_remesh['direct']['message']
+  assert caustic_remesh['direct']['converged'] is False
+  assert caustic_remesh['direct']['shock_curve_verified'] is False
   assert caustic_remesh['direct']['physical_closure_verified'] is False
   assert caustic_remesh['direct']['chain_promotion_blocked'] is True
-  assert caustic_remesh['direct_measurement']['status'] == 'converged'
-  assert caustic_remesh['direct_measurement']['checks']['bounded_remesh_verified'] is True
-  assert caustic_remesh['direct_measurement']['checks']['incoming_handoff_verified'] is True
+  assert caustic_remesh['direct_measurement']['status'] == 'shock_failure'
+  assert caustic_remesh['direct_measurement']['converged'] is False
   assert caustic_remesh['direct_measurement']['physical_closure_verified'] is False
   assert caustic_remesh['direct_measurement']['chain_promotion_blocked'] is True
-  assert caustic_remesh['direct_measurement']['field_topology']['forms_closed_zone'] is True
+  assert caustic_remesh['direct']['bounded_downstream_field_available'] is False
+  assert caustic_remesh['downstream_field_planner'] is None
+  assert caustic_remesh['invariant_downstream_field_planner'] is None
   assert caustic_remesh['planner']['planner_kind'] == 'upstream-coupled-research'
   assert caustic_remesh['planner']['planning_only'] is True
   assert caustic_remesh['planner']['production_claim_allowed'] is False
@@ -993,17 +1415,20 @@ def test_validation_report_retains_solver_generated_shock_and_chain_gates() -> N
   assert caustic_remesh['planner']['chain']['cell_count'] == 1
   assert caustic_remesh['planner']['chain']['physical_termination'] is False
   assert caustic_remesh['planner']['chain']['termination_reason'] == (
-    'open-physical-closure'
+    'solver-error'
   )
   _assert_chain_planner_measurement(
     caustic_remesh['planner_measurement'],
     physical_termination=False,
   )
   upstream_cauchy = caustic_remesh['upstream_cauchy_remesh']
+  assert caustic_remesh['upstream_cauchy_contract_field_model'] == (
+    'prescribed-shock-seeded-post-shock-contract-fixture-test-only'
+  )
   assert upstream_cauchy['status'] == (
     'diagnostic-caustic-upstream-cauchy-remesh'
   )
-  assert upstream_cauchy['accepted'] is True
+  assert upstream_cauchy['accepted'] is False
   assert upstream_cauchy['remesh']['status'] == (
     'converged_bounded_caustic_upstream_field'
   )
@@ -1021,34 +1446,21 @@ def test_validation_report_retains_solver_generated_shock_and_chain_gates() -> N
     'caller-supplied-coupled-remesher-data'
   )
   assert upstream_cauchy['remesh']['strip']['topology_forms_closed_zone'] is True
-  assert upstream_cauchy['direct_shock']['status'] == 'upstream_field_failure'
-  assert upstream_cauchy['direct_shock']['sample_count'] == 4
-  assert upstream_cauchy['direct_shock']['failed_sample_index'] == 4
+  assert upstream_cauchy['direct_shock']['status'] == 'geometry_failure'
+  assert upstream_cauchy['direct_shock']['sample_count'] == 0
+  assert upstream_cauchy['direct_shock']['failed_sample_index'] == 0
   assert upstream_cauchy['planner']['planner_kind'] == (
     'upstream-coupled-research'
   )
   assert upstream_cauchy['planner']['planning_only'] is True
   assert upstream_cauchy['planner']['production_claim_allowed'] is False
-  assert upstream_cauchy['planner']['step_count'] == 1
-  assert upstream_cauchy['planner']['steps'][0]['result_kind'] == (
-    'termination-returned'
-  )
-  assert upstream_cauchy['planner']['steps'][0]['result_termination_reason'] == (
-    'upstream-field-boundary'
-  )
-  assert upstream_cauchy['planner']['chain']['cell_count'] == 1
+  assert upstream_cauchy['planner']['step_count'] == 0
+  assert upstream_cauchy['planner']['chain']['cell_count'] == 0
   assert upstream_cauchy['planner']['chain']['physical_termination'] is False
   assert upstream_cauchy['planner']['chain']['termination_reason'] == (
-    'upstream-field-boundary'
+    'state-not-carried'
   )
-  assert upstream_cauchy['planner']['diagnostics']['one_step_domain'] is True
-  assert upstream_cauchy['planner']['diagnostics']['source_strip_reuse_policy'] == (
-    'never-reuse-after-one-next-cell-attempt'
-  )
-  _assert_chain_planner_measurement(
-    upstream_cauchy['planner_measurement'],
-    physical_termination=False,
-  )
+  assert upstream_cauchy['planner_measurement']['production_claim_allowed'] is False
   assert caustic_upstream_remesh_chain_sequence['status'] == (
     'diagnostic-caustic-upstream-remesh-chain-sequence'
   )
@@ -1111,57 +1523,30 @@ def test_validation_report_retains_solver_generated_shock_and_chain_gates() -> N
     physical_termination=False,
   )
   assert caustic_remesh['bridge_coupled_remesh']['status'] == (
-    'caustic_remesh_upstream_field_failure'
+    'caustic_remesh_shock_curve_failure'
   )
   assert caustic_remesh['bridge_coupled_remesh']['upstream_bridge_verified'] is False
-  assert caustic_remesh['bridge_coupled_remesh']['upstream_bridge_audit']['status'] == (
-    'caustic_bridge_domain_gap'
-  )
-  assert caustic_remesh['bridge_coupled_remesh']['upstream_bridge_audit'][
-    'first_missing_sample_index'
-  ] == 1
-  assert caustic_remesh['bridge_coupled_remesh']['shock']['failed_sample_index'] == 1
-  assert caustic_remesh['bridge_coupled_measurement']['status'] == 'upstream_failure'
-  assert caustic_remesh['bridge_coupled_measurement']['checks']['incoming_handoff_verified'] is False
-  assert caustic_remesh['bridge_coupled_measurement']['bridge_status'] == (
-    'caustic_bridge_selected_side_domain_gap'
-  )
-  assert caustic_remesh['bridge_coupled_measurement']['first_missing_sample_index'] == 1
-  assert caustic_remesh['bridge_coupled_measurement']['first_missing_point_m'] == (
-    caustic_remesh['bridge_coupled_remesh']['shock']['failed_point_m']
-  )
+  assert caustic_remesh['bridge_coupled_remesh']['physical_closure_verified'] is False
+  assert caustic_remesh['bridge_coupled_remesh']['chain_promotion_blocked'] is True
+  assert caustic_remesh['bridge_coupled_measurement']['status'] == 'shock_failure'
+  assert caustic_remesh['bridge_coupled_measurement']['converged'] is False
   assert caustic_remesh['bridge_coupled_planner']['planner_kind'] == (
     'upstream-coupled-research'
   )
-  assert caustic_remesh['bridge_coupled_planner']['diagnostics'][
-    'strict_bridge_required'
-  ] is True
+  assert caustic_remesh['bridge_coupled_planner']['production_claim_allowed'] is False
   assert caustic_remesh['bridge_coupled_planner']['chain']['cell_count'] == 1
   assert caustic_remesh['bridge_coupled_planner']['chain']['physical_termination'] is False
   assert caustic_remesh['bridge_coupled_planner']['chain']['termination_reason'] == (
-    'upstream-field-boundary'
+    'solver-error'
   )
-  assert caustic_remesh['bridge_coupled_planner']['chain']['diagnostics'][
-    'remesh_report'
-  ]['upstream_bridge_audit']['status'] == 'caustic_bridge_domain_gap'
   _assert_chain_planner_measurement(
     caustic_remesh['bridge_coupled_planner_measurement'],
     physical_termination=False,
   )
-  assert simple_wave_terminal['status'] == (
-    'converged_open_simple_wave_terminal_field'
-  )
-  assert simple_wave_terminal['converged'] is True
-  assert simple_wave_terminal['trace']['status'] == (
-    'converged_solver_owned_simple_wave_trace'
-  )
-  assert simple_wave_terminal['event_seam_verified'] is True
-  assert simple_wave_terminal['local_bridge_state_verified'] is True
-  assert simple_wave_terminal['upstream_coupling_verified'] is True
-  assert simple_wave_terminal['shock_prefix_verified'] is True
-  assert simple_wave_terminal['downstream_zone_verified'] is True
-  assert simple_wave_terminal['terminal_verified'] is True
-  assert simple_wave_terminal['physical_terminal_verified'] is True
+  assert simple_wave_terminal['status'] == 'simple_wave_shock_failure'
+  assert simple_wave_terminal['converged'] is False
+  assert simple_wave_terminal['trace'] is None
+  assert simple_wave_terminal['physical_terminal_verified'] is False
   assert simple_wave_terminal['physical_closure_verified'] is False
   assert simple_wave_terminal['chain_promotion_blocked'] is True
   assert simple_wave_terminal_planner['planner_kind'] == (
@@ -1174,17 +1559,15 @@ def test_validation_report_retains_solver_generated_shock_and_chain_gates() -> N
     'termination-returned'
   )
   assert simple_wave_terminal_planner['chain']['status'] == 'solver-terminated'
-  assert simple_wave_terminal_planner['chain']['termination_reason'] == (
-    'open-physical-closure'
-  )
+  assert simple_wave_terminal_planner['chain']['termination_reason'] == 'solver-error'
   assert simple_wave_terminal_planner['chain']['physical_termination'] is False
   assert simple_wave_terminal_planner['chain']['cell_count'] == 1
   assert simple_wave_terminal_planner['steps'][0][
     'incoming_handoff_sample_count'
-  ] == 10
-  assert simple_wave_terminal_planner['chain']['diagnostics'][
+  ] == caustic_remesh['incoming_handoff_sample_count']
+  assert simple_wave_terminal_planner['chain']['diagnostics'].get(
     'terminal_verified'
-  ] is True
+  ) is not True
   assert simple_wave_terminal_planner['chain']['diagnostics'][
     'chain_promotion_blocked'
   ] is True

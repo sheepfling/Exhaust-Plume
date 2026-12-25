@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 from enum import Enum
-from math import asin, atan, cos, inf, isfinite, pi, sin, sqrt
+from math import asin, atan, atan2, cos, inf, isfinite, pi, sin, sqrt
 
 import numpy as np
 
@@ -149,6 +149,10 @@ class CharacteristicPointResult:
   iterations: int
   intersection_status: str | None = None
   message: str = ''
+  ray_parameter_a_m: float | None = None
+  ray_parameter_b_m: float | None = None
+  ray_angle_a_rad: float | None = None
+  ray_angle_b_rad: float | None = None
 
   @property
   def converged(self) -> bool:
@@ -493,9 +497,21 @@ def interior_characteristic_point(
   previous_point: tuple[float, float] | None = None
   last_intersection_status: str | None = None
   last_geometry_residual: float | None = None
+  last_ray_parameter_a_m: float | None = None
+  last_ray_parameter_b_m: float | None = None
+  last_ray_angle_a_rad: float | None = None
+  last_ray_angle_b_rad: float | None = None
   for iteration in range(1, maximum_iterations + 1):
     plus_ray = _characteristic_ray(plus_source, CharacteristicFamily.PLUS, target_state=state)
     minus_ray = _characteristic_ray(minus_source, CharacteristicFamily.MINUS, target_state=state)
+    last_ray_angle_a_rad = atan2(
+      float(plus_ray.direction[1]),
+      float(plus_ray.direction[0]),
+    )
+    last_ray_angle_b_rad = atan2(
+      float(minus_ray.direction[1]),
+      float(minus_ray.direction[0]),
+    )
     intersection = intersect_rays(
       plus_ray,
       minus_ray,
@@ -504,6 +520,8 @@ def interior_characteristic_point(
     )
     last_intersection_status = intersection.status.value
     last_geometry_residual = intersection.residual
+    last_ray_parameter_a_m = intersection.parameter_a
+    last_ray_parameter_b_m = intersection.parameter_b
     if not intersection.is_success or intersection.point is None:
       failure_status, failure_message = _intersection_failure(intersection)
       return CharacteristicPointResult(
@@ -516,6 +534,10 @@ def interior_characteristic_point(
         iterations=iteration,
         intersection_status=intersection.status.value,
         message=failure_message,
+        ray_parameter_a_m=intersection.parameter_a,
+        ray_parameter_b_m=intersection.parameter_b,
+        ray_angle_a_rad=last_ray_angle_a_rad,
+        ray_angle_b_rad=last_ray_angle_b_rad,
       )
     ####
     point = (float(intersection.point[0]), float(intersection.point[1]))
@@ -538,6 +560,10 @@ def interior_characteristic_point(
       iterations=maximum_iterations,
       intersection_status=last_intersection_status,
       message='interior characteristic geometry did not converge',
+      ray_parameter_a_m=last_ray_parameter_a_m,
+      ray_parameter_b_m=last_ray_parameter_b_m,
+      ray_angle_a_rad=last_ray_angle_a_rad,
+      ray_angle_b_rad=last_ray_angle_b_rad,
     )
   ####
   residual_plus = state.k_plus - k_plus
@@ -553,6 +579,10 @@ def interior_characteristic_point(
       iterations=iteration,
       intersection_status=last_intersection_status,
       message='interior characteristic compatibility residual exceeded tolerance',
+      ray_parameter_a_m=last_ray_parameter_a_m,
+      ray_parameter_b_m=last_ray_parameter_b_m,
+      ray_angle_a_rad=last_ray_angle_a_rad,
+      ray_angle_b_rad=last_ray_angle_b_rad,
     )
   ####
   return CharacteristicPointResult(
@@ -564,6 +594,10 @@ def interior_characteristic_point(
     geometry_residual=last_geometry_residual,
     iterations=iteration,
     intersection_status=last_intersection_status,
+    ray_parameter_a_m=last_ray_parameter_a_m,
+    ray_parameter_b_m=last_ray_parameter_b_m,
+    ray_angle_a_rad=last_ray_angle_a_rad,
+    ray_angle_b_rad=last_ray_angle_b_rad,
   )
 ####
 

@@ -1,0 +1,60 @@
+{
+  "schema_id": "nasa-plug20-bos-visualization-candidate@1",
+  "source_id": "nasa_plug20_bos_2020",
+  "source_title": "Plug20 Test Report",
+  "authors": ["James E. Bridges", "Gary P. Podboy", "Mark P. Wernet"],
+  "publication": "NASA/TM-20210010291 / E-19927 (2021)",
+  "source_record_url": "https://ntrs.nasa.gov/citations/20210010291",
+  "source_pdf_url": "https://ntrs.nasa.gov/api/citations/20210010291/downloads/TM-20210010291.pdf",
+  "source_pdf_sha256": null,
+  "source_pdf_digest_status": "not computed; source PDF is not staged locally",
+  "source_terms": "NASA NTRS record states Public and Work of the US Government; Public Use Permitted. Appendix-member terms and credits have not been inspected.",
+  "case": {
+    "facility": "NASA Glenn Aero-Acoustic Propulsion Laboratory, Nozzle Acoustic Test Rig",
+    "measurement_period": "March 2020",
+    "vehicle_or_system": "dual-stream turbofan exhaust with internal mixer and external plug configurations",
+    "configuration_count": 7,
+    "nozzle_pressure_ratio_range": [1.5, 2.3],
+    "flight_mach": 0.3,
+    "source_state_note": "The public record describes simulated flight-stream testing; per-case operating tables and image registration are not yet extracted."
+  },
+  "measurement_space": "Background-oriented schlieren images of flow near the nozzle and nozzle geometry in CAD format; report appendices also include acoustic measurements outside this candidate's scope.",
+  "available_payloads": {
+    "ntrs_appendix_links": [
+      "https://ntrs.nasa.gov/api/citations/20210010291/downloads/AppdxA.zip",
+      "https://ntrs.nasa.gov/api/citations/20210010291/downloads/AppdxB.zip",
+      "https://ntrs.nasa.gov/api/citations/20210010291/downloads/AppdxC.zip",
+      "https://ntrs.nasa.gov/api/citations/20210010291/downloads/AppdxD.zip"
+    ],
+    "appendix_bytes_staged": false,
+    "appendix_member_inventory": null,
+    "appendix_roles_from_report": {
+      "AppdxA.zip": "STEP CAD files, one nozzle configuration per file",
+      "AppdxB.zip": "far-field acoustic spectra and Plug20_Database.txt with rig flow and ambient conditions keyed by facility reading number",
+      "AppdxC.zip": "BOS displacement maps in image pixels, with axial and vertical components; flow is right-to-left",
+      "AppdxD.zip": "phased-array acoustic source-distribution TIFFs"
+    },
+    "background_oriented_schlieren_images": "Appendix C; image calibration, scale, and member identity not verified",
+    "nozzle_cad": "Appendix A; member identity and units not verified",
+    "acoustic_payloads": "Appendices B and D are documented but out of scope for this Visualization candidate"
+  },
+  "candidate_uses": {
+    "visualization": "Candidate for a separate dual-stream turbofan/plug-nozzle view evaluation if appendix images have usable spatial calibration, case metadata, and uncertainty. Compare registered geometric features in image space; do not infer 3-D flow from a single schlieren view.",
+    "basic_rocket_shock_cell_solver": "Not currently provider-matched: the test uses a dual-stream turbofan with a Mach 0.3 flight stream, not the simple rocket/nozzle quick-look assumptions.",
+    "signature": "Not eligible from the reported BOS and CAD payloads; no spectral radiance or radiometric calibration is identified.",
+    "focal_plane_array": "Not eligible; no calibrated detector pixel/count observations are identified."
+  },
+  "required_follow_up": [
+    "Acquire the four NTRS appendix ZIPs and record their exact bytes and hashes; inspect archives safely and inventory members without extracting untrusted paths.",
+    "Inspect report and appendix credits, data terms, and any member-specific restrictions before creating derived observations.",
+    "Bind each BOS image to nozzle configuration, pressure ratio, flight Mach, coordinate frame, scale, registration, and measurement uncertainty.",
+    "Verify whether any current Visualization provider supports the dual-stream plug-nozzle conditions; otherwise retain the source as a future provider lead.",
+    "If eligible, predeclare image-space feature operators and disjoint configuration holdouts before comparison."
+  ],
+  "provider_comparison_created": false,
+  "observations_admitted": false,
+  "visualization_validation_verified": false,
+  "signature_validation_verified": false,
+  "fpa_validation_verified": false,
+  "production_claim_allowed": false
+}

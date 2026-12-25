@@ -1,0 +1,55 @@
+{
+  "schema_id": "exhaust-plume.validation-candidate-manifest@1",
+  "candidate_id": "nasa_wilkes_plif_underexpanded_2006",
+  "status": "plot_digitized_screening_candidate",
+  "claim_status": "not_accepted",
+  "source": {
+    "record_url": "https://ntrs.nasa.gov/citations/20060004779",
+    "paper_url": "https://ntrs.nasa.gov/api/citations/20060004779/downloads/20060004779.pdf",
+    "paper_sha256": "f82c9f7d6ebd165e5e5fbd2d2349784d84220614fd21aef13f1b31ae733d9955",
+    "rights_note": "NASA NTRS record reports Public Use Permitted",
+    "figures": [9, 10, 11]
+  },
+  "supplement": {
+    "readme": "supplements/nasa_wilkes_plif_features_v1/README.md",
+    "zip": "supplements/nasa_wilkes_plif_features_v1.zip",
+    "zip_sha256": "1e81f7d2fdb8848e1ab8c5d30a218476fd1a0de7f97d201d0c20495ec6cb66ce",
+    "csv": "supplements/nasa_wilkes_plif_features_v1/wilkes_plif_feature_points_candidate.csv",
+    "csv_sha256": "aca60a6069c76813d8357c4d7f5fecf0259d1583e02e8d2b82777ffe3db57ee7",
+    "metadata": "supplements/nasa_wilkes_plif_features_v1/digitization_metadata.json",
+    "metadata_sha256": "9c6da56dd98f532e0eb3fae4f120f073438ca3c9efc19014dd0486ae76487304",
+    "digitizer": "supplements/nasa_wilkes_plif_features_v1/scripts/digitize_nasa_wilkes_plif_features.py",
+    "digitizer_sha256": "a6928f64625fbd1f2ca4756123d62368d02bc5278051530f9307778ebb9c4478"
+  },
+  "candidate_marker_detections": {
+    "total_panel_detections": 113,
+    "figure_9": 35,
+    "figure_10": 40,
+    "figure_11": 38,
+    "unique_operating_points_known": false,
+    "cross_figure_correspondence_known": false
+  },
+  "scope": {
+    "measurement_space": "planar PLIF plume geometry features",
+    "features": [
+      "primary wavelength / exit diameter",
+      "Mach-disk diameter / exit diameter",
+      "Mach-disk location / exit diameter"
+    ],
+    "provider_comparison_eligible": false,
+    "held_out_split_defined": false,
+    "blocking_reasons": [
+      "per-marker Reynolds number and operating-case identity are unavailable",
+      "cross-figure marker correspondence is unavailable",
+      "no matching sonic-orifice provider contract has been established",
+      "pointwise experimental uncertainty is not reported"
+    ],
+    "does_not_support": [
+      "spectral radiance or Signature acceptance",
+      "ray-transfer validation",
+      "focal-plane-array validation",
+      "rocket-plume validation",
+      "raw PLIF measurement claims"
+    ]
+  }
+}

@@ -73,6 +73,9 @@ class MocEulerAmbientFirstWedgeEntropyCharacteristicContinuationRemeshAuditStatu
   TOPOLOGY_FAILURE = (
     'entropy_characteristic_continuation_remesh_topology_failure'
   )
+  CELL_OVERLAP_FAILURE = (
+    'entropy_characteristic_continuation_remesh_cell_overlap_failure'
+  )
   EULER_RESIDUAL_FAILURE = (
     'entropy_characteristic_continuation_remesh_euler_residual_failure'
   )
@@ -217,6 +220,208 @@ def _close(value: float, expected: float, tolerance: float) -> bool:
 ####
 
 
+def _triangle_overlap_penetration(
+  first: Sequence[tuple[float, float]],
+  second: Sequence[tuple[float, float]],
+  tolerance_m: float,
+) -> float | None:
+  """Return positive interior overlap depth, excluding shared edges."""
+
+  if len(first) != 3 or len(second) != 3:
+    return None
+  ####
+  minimum_penetration = float('inf')
+  for triangle in (first, second):
+    for index, point in enumerate(triangle):
+      following = triangle[(index + 1) % 3]
+      edge_x = following[0] - point[0]
+      edge_y = following[1] - point[1]
+      edge_length = hypot(edge_x, edge_y)
+      if edge_length <= tolerance_m:
+        return None
+      ####
+      axis = (-edge_y / edge_length, edge_x / edge_length)
+      first_projection = tuple(
+        vertex[0] * axis[0] + vertex[1] * axis[1]
+        for vertex in first
+      )
+      second_projection = tuple(
+        vertex[0] * axis[0] + vertex[1] * axis[1]
+        for vertex in second
+      )
+      penetration = min(max(first_projection), max(second_projection)) - max(
+        min(first_projection),
+        min(second_projection),
+      )
+      if penetration <= tolerance_m:
+        return None
+      ####
+      minimum_penetration = min(minimum_penetration, penetration)
+    ####
+  ####
+  return minimum_penetration
+####
+
+
+def _audit_cell_triangle_overlaps(
+  samples: Sequence[MocEulerAmbientFirstWedgeCellSample],
+  *,
+  position_tolerance_m: float,
+  retained_pair_limit: int = 32,
+) -> tuple[int, tuple[tuple[int, int], ...], float | None]:
+  """Find positive-area triangle overlaps with an x-sweep broad phase."""
+
+  bounds = tuple(
+    (
+      min(point[0] for point in sample.vertices_xr_m),
+      max(point[0] for point in sample.vertices_xr_m),
+      min(point[1] for point in sample.vertices_xr_m),
+      max(point[1] for point in sample.vertices_xr_m),
+      index,
+    )
+    for index, sample in enumerate(samples)
+  )
+  ordered = sorted(bounds)
+  active: list[tuple[float, float, float, float, int]] = []
+  overlap_count = 0
+  overlap_pairs: list[tuple[int, int]] = []
+  maximum_penetration: float | None = None
+  for current in ordered:
+    min_x, _max_x, min_y, max_y, current_index = current
+    active = [
+      candidate
+      for candidate in active
+      if candidate[1] > min_x + position_tolerance_m
+    ]
+    for candidate in active:
+      if (
+        min(max_y, candidate[3])
+        - max(min_y, candidate[2])
+        <= position_tolerance_m
+      ):
+        continue
+      ####
+      first_index = candidate[4]
+      penetration = _triangle_overlap_penetration(
+        samples[first_index].vertices_xr_m,
+        samples[current_index].vertices_xr_m,
+        position_tolerance_m,
+      )
+      if penetration is None:
+        continue
+      ####
+      overlap_count += 1
+      if len(overlap_pairs) < retained_pair_limit:
+        overlap_pairs.append((first_index, current_index))
+      ####
+      maximum_penetration = max(
+        penetration,
+        maximum_penetration if maximum_penetration is not None else 0.0,
+      )
+    ####
+    active.append(current)
+  ####
+  return overlap_count, tuple(overlap_pairs), maximum_penetration
+####
+
+
+def _audit_characteristic_network(
+  result: MocEulerAmbientFirstWedgeEntropyCharacteristicContinuationRemeshResult,
+  source: MocEulerAmbientFirstWedgeEntropyCharacteristicContinuationResult,
+) -> bool:
+  """Verify the remesh retains every solved boundary and characteristic edge."""
+
+  def point_key(point: tuple[float, float]) -> tuple[float, float]:
+    return round(float(point[0]), 12), round(float(point[1]), 12)
+  ####
+
+  mesh_edges = {
+    tuple(sorted((point_key(first), point_key(second))))
+    for sample in result.cell_samples
+    for first, second in (
+      (sample.vertices_xr_m[0], sample.vertices_xr_m[1]),
+      (sample.vertices_xr_m[1], sample.vertices_xr_m[2]),
+      (sample.vertices_xr_m[2], sample.vertices_xr_m[0]),
+    )
+  }
+  required_edges: set[tuple[tuple[float, float], tuple[float, float]]] = set()
+  side_count = result.subdivision_side_count
+  for parent_index, parent in enumerate(source.cell_samples):
+    if len(parent.states) != 3:
+      return False
+    ####
+    base_indices = (0, 1, 2) if parent_index % 2 == 0 else (1, 2, 0)
+    base_start = parent.states[base_indices[0]]
+    base_end = parent.states[base_indices[1]]
+    base_points = tuple(
+      point_key(
+        (
+          base_start.x_m + fraction * (base_end.x_m - base_start.x_m),
+          base_start.y_m + fraction * (base_end.y_m - base_start.y_m),
+        )
+      )
+      for fraction in (
+        index / side_count for index in range(side_count + 1)
+      )
+    )
+    required_edges.update(
+      tuple(sorted((first, second)))
+      for first, second in zip(base_points[:-1], base_points[1:], strict=True)
+    )
+  ####
+  for edge in result.characteristic_edges:
+    points = tuple(point_key(point) for point in edge.points_xr_m)
+    required_edges.update(
+      tuple(sorted((first, second)))
+      for first, second in zip(points[:-1], points[1:], strict=True)
+    )
+  ####
+  plus_chains: dict[tuple[int, int], list[tuple[float, tuple[float, float]]]] = {}
+  minus_chains: dict[tuple[int, int], list[tuple[float, tuple[float, float]]]] = {}
+  for intersection in result.interior_characteristic_intersections:
+    point = point_key((intersection.state.x_m, intersection.state.y_m))
+    plus_chains.setdefault(
+      (intersection.parent_cell_index, intersection.plus_source_row_index),
+      [],
+    ).append((intersection.plus_forward_margin_m, point))
+    minus_chains.setdefault(
+      (intersection.parent_cell_index, intersection.minus_source_row_index),
+      [],
+    ).append((intersection.minus_forward_margin_m, point))
+  ####
+  for chains in (plus_chains, minus_chains):
+    for (parent_index, source_row_index), chain in chains.items():
+      if (
+        parent_index < 0
+        or parent_index >= len(source.cell_samples)
+        or source_row_index < 0
+        or source_row_index > side_count
+      ):
+        return False
+      ####
+      parent = source.cell_samples[parent_index]
+      base_indices = (0, 1, 2) if parent_index % 2 == 0 else (1, 2, 0)
+      base_start = parent.states[base_indices[0]]
+      base_end = parent.states[base_indices[1]]
+      fraction = source_row_index / side_count
+      source_point = point_key(
+        (
+          base_start.x_m + fraction * (base_end.x_m - base_start.x_m),
+          base_start.y_m + fraction * (base_end.y_m - base_start.y_m),
+        )
+      )
+      ordered = [point for _margin, point in sorted(chain)]
+      points = [source_point, *ordered]
+      required_edges.update(
+        tuple(sorted((first, second)))
+        for first, second in zip(points[:-1], points[1:], strict=True)
+      )
+    ####
+  ####
+  return bool(required_edges and required_edges.issubset(mesh_edges))
+####
+
+
 def _sequence_close(
   actual: Sequence[float],
   expected: Sequence[float],
@@ -339,6 +544,11 @@ class MocEulerAmbientFirstWedgeEntropyCharacteristicContinuationRemeshAudit:
   pressure_lineage_tolerance: float = 1.0e-8
   cell_residual_tolerance: float = 1.0e-2
   message: str = ''
+  cell_overlap_pair_count: int = 0
+  cell_overlap_pairs: tuple[tuple[int, int], ...] = ()
+  maximum_overlap_penetration_m: float | None = None
+  cell_overlaps_verified: bool = False
+  characteristic_network_verified: bool = False
 
   def __post_init__(self) -> None:
     if not isinstance(
@@ -368,6 +578,7 @@ class MocEulerAmbientFirstWedgeEntropyCharacteristicContinuationRemeshAudit:
       'state_sample_count',
       'characteristic_edge_count',
       'interior_characteristic_intersection_count',
+      'cell_overlap_pair_count',
     ):
       value = getattr(self, name)
       if isinstance(value, bool) or not isinstance(value, int) or value < 0:
@@ -382,6 +593,37 @@ class MocEulerAmbientFirstWedgeEntropyCharacteristicContinuationRemeshAudit:
       raise ValueError('cell_euler_residuals must be finite and nonnegative')
     ####
     object.__setattr__(self, 'cell_euler_residuals', residuals)
+    overlap_pairs = tuple(
+      (int(first), int(second)) for first, second in self.cell_overlap_pairs
+    )
+    if any(
+      first < 0 or second < 0 or first == second
+      for first, second in overlap_pairs
+    ):
+      raise ValueError('cell_overlap_pairs must contain distinct nonnegative indices')
+    ####
+    if len(overlap_pairs) > 32:
+      raise ValueError('cell_overlap_pairs may retain at most 32 pairs')
+    ####
+    object.__setattr__(self, 'cell_overlap_pairs', overlap_pairs)
+    if self.maximum_overlap_penetration_m is not None:
+      penetration = float(self.maximum_overlap_penetration_m)
+      if not isfinite(penetration) or penetration < 0.0:
+        raise ValueError(
+          'maximum_overlap_penetration_m must be finite and nonnegative'
+        )
+      ####
+      object.__setattr__(self, 'maximum_overlap_penetration_m', penetration)
+    ####
+    if not isinstance(self.cell_overlaps_verified, bool):
+      raise TypeError('cell_overlaps_verified must be a bool')
+    ####
+    if not isinstance(self.characteristic_network_verified, bool):
+      raise TypeError('characteristic_network_verified must be a bool')
+    ####
+    if self.cell_overlap_pair_count and self.cell_overlaps_verified:
+      raise ValueError('overlapping cells cannot be marked verified')
+    ####
     if self.maximum_cell_euler_residual is not None:
       maximum = float(self.maximum_cell_euler_residual)
       if not isfinite(maximum) or maximum < 0.0:
@@ -478,6 +720,8 @@ class MocEulerAmbientFirstWedgeEntropyCharacteristicContinuationRemeshAudit:
     return bool(
       self.source_continuation_gates_verified
       and self.topology_verified
+      and self.cell_overlaps_verified
+      and self.characteristic_network_verified
       and self.cell_samples_verified
       and self.edge_points_covered
       and self.edge_traces_verified
@@ -527,6 +771,10 @@ class MocEulerAmbientFirstWedgeEntropyCharacteristicContinuationRemeshAudit:
       'interior_characteristic_intersection_count': (
         self.interior_characteristic_intersection_count
       ),
+      'cell_overlap_pair_count': self.cell_overlap_pair_count,
+      'cell_overlap_pairs': [list(pair) for pair in self.cell_overlap_pairs],
+      'maximum_overlap_penetration_m': self.maximum_overlap_penetration_m,
+      'characteristic_network_verified': self.characteristic_network_verified,
       'maximum_geometry_residual': self.maximum_geometry_residual,
       'maximum_compatibility_residual': self.maximum_compatibility_residual,
       'maximum_pressure_residual': self.maximum_pressure_residual,
@@ -547,6 +795,8 @@ class MocEulerAmbientFirstWedgeEntropyCharacteristicContinuationRemeshAudit:
       'checks': {
         'source_continuation_gates_verified': self.source_continuation_gates_verified,
         'topology_verified': self.topology_verified,
+        'cell_overlaps_verified': self.cell_overlaps_verified,
+        'characteristic_network_verified': self.characteristic_network_verified,
         'cell_samples_verified': self.cell_samples_verified,
         'edge_points_covered': self.edge_points_covered,
         'edge_traces_verified': self.edge_traces_verified,
@@ -614,6 +864,10 @@ def _failure(
   continuation_boundary_verified: bool = False,
   residuals_finite: bool = False,
   residuals_verified: bool = False,
+  cell_overlap_pair_count: int = 0,
+  cell_overlap_pairs: Sequence[tuple[int, int]] = (),
+  maximum_overlap_penetration_m: float | None = None,
+  cell_overlaps_verified: bool = False,
   status_consistent: bool = False,
   fidelity_flags_verified: bool = False,
   position_tolerance_m: float = 1.0e-8,
@@ -702,6 +956,10 @@ def _failure(
       if result is None
       else result.interior_characteristic_intersections_verified
     ),
+    cell_overlap_pair_count=cell_overlap_pair_count,
+    cell_overlap_pairs=tuple(cell_overlap_pairs),
+    maximum_overlap_penetration_m=maximum_overlap_penetration_m,
+    cell_overlaps_verified=cell_overlaps_verified,
     position_tolerance_m=position_tolerance_m,
     characteristic_residual_tolerance=characteristic_residual_tolerance,
     pressure_lineage_tolerance=pressure_lineage_tolerance,
@@ -1157,6 +1415,15 @@ def measure_moc_euler_ambient_first_wedge_entropy_characteristic_continuation_re
       cell_residual_tolerance=cell_tolerance,
     )
   ####
+  (
+    cell_overlap_pair_count,
+    cell_overlap_pairs,
+    maximum_overlap_penetration,
+  ) = _audit_cell_triangle_overlaps(
+    result.cell_samples,
+    position_tolerance_m=position_tolerance,
+  )
+  cell_overlaps_verified = cell_overlap_pair_count == 0
   cell_samples_verified = bool(
     len(result.cells) == len(result.cell_samples)
     and all(
@@ -1338,6 +1605,10 @@ def measure_moc_euler_ambient_first_wedge_entropy_characteristic_continuation_re
       )
     )
   ####
+  characteristic_network_verified = _audit_characteristic_network(
+    result,
+    source,
+  )
   continuation_boundary_verified = bool(
     result.continuation_boundary_kind is MocChainBoundaryKind.POST_SHOCK_FIELD_PERIMETER
     and result.continuation_boundary_verified
@@ -1399,6 +1670,7 @@ def measure_moc_euler_ambient_first_wedge_entropy_characteristic_continuation_re
     and continuation_boundary_verified
     and residuals_finite
     and intersections_verified
+    and characteristic_network_verified
   )
   flags_verified = bool(
     not result.physical_closure_verified
@@ -1426,8 +1698,10 @@ def measure_moc_euler_ambient_first_wedge_entropy_characteristic_continuation_re
     audit_result_status = audit_status.TOPOLOGY_FAILURE
   elif not edge_traces_verified or not geometry_verified or not compatibility_verified:
     audit_result_status = audit_status.EDGE_FAILURE
-  elif not intersections_verified:
+  elif not intersections_verified or not characteristic_network_verified:
     audit_result_status = audit_status.INTERSECTION_FAILURE
+  elif not cell_overlaps_verified:
+    audit_result_status = audit_status.CELL_OVERLAP_FAILURE
   elif not pressure_lineage_carried or not continuation_boundary_verified:
     audit_result_status = audit_status.EDGE_FAILURE
   elif not residuals_finite:
@@ -1460,6 +1734,11 @@ def measure_moc_euler_ambient_first_wedge_entropy_characteristic_continuation_re
     maximum_intersection_pressure_residual=maximum_intersection_pressure,
     cell_euler_residuals=residuals,
     maximum_cell_euler_residual=maximum_residual,
+    cell_overlap_pair_count=cell_overlap_pair_count,
+    cell_overlap_pairs=cell_overlap_pairs,
+    maximum_overlap_penetration_m=maximum_overlap_penetration,
+    cell_overlaps_verified=cell_overlaps_verified,
+    characteristic_network_verified=characteristic_network_verified,
     source_continuation_gates_verified=source_gates,
     topology_verified=topology_verified,
     cell_samples_verified=cell_samples_verified,
@@ -1493,6 +1772,10 @@ def measure_moc_euler_ambient_first_wedge_entropy_characteristic_continuation_re
       'shock closure, external validation, and physical chain promotion remain '
       'separate gates'
       if audit_result_status is audit_status.CONVERGED_LOCAL_AUDIT
+      else 'independent characteristic-remesh audit found positive-area overlapping triangle interiors'
+      if audit_result_status is audit_status.CELL_OVERLAP_FAILURE
+      else 'independent characteristic-remesh audit found an incomplete characteristic edge network'
+      if not characteristic_network_verified
       else 'independent characteristic-edge remesh audit failed one or more gates'
     ),
   )

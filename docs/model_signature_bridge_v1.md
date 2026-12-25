@@ -32,23 +32,74 @@ and non-LTE effects remain caller-owned. The bridge labels this path
 `radiation=spectral_engineering`; it remains non-production until source and
 measurement validation gates pass.
 
+`AxisymmetricRadialRadianceProfile` provides a bounded cross-section transfer
+operator for radially tabulated spectral source per unit path length and
+absorption. It computes exact annular chord lengths, composes near-side and
+far-side shells in ray order, and returns line-of-sight spectral radiance,
+background transmittance, optical depth, masks, axial station, and frame. This
+matches the measurement-space distinction used by NASA-CR-68540's `N_r`
+profiles: radial spectral radiance per unit radius is an input to the chord
+measurement, not ordinary per-ray radiance or source radiant intensity. The
+operator represents one axisymmetric plane; it does not model axial
+variation, infer chemistry or opacity from flow, or qualify a source.
+`absorption_coefficients_from_zone_emissivity` converts a finite-zone
+emissivity using `alpha = -ln(1 - epsilon) / a` and returns the coefficients,
+zone widths, validity mask, and operator identity together. Apply its mask to
+the radial profile (combined with any source-profile mask); emissivity equal
+to one is rejected when valid because it implies unbounded absorption for a
+finite zone.
+
+NASA-CR-68540's figures remain candidate-only. The report derives its radial
+profiles from line-of-sight radiance and transmittance under local
+thermodynamic-equilibrium and radial-symmetry assumptions, and warns that a
+scan which omits the plume's zero-radiance outer zone cannot support a
+meaningful inversion. See the [NASA source record and claim limits](validation/provider_validation_acquisition_matrix_v1.md#screened-source-nasa-cr-68540-radial-zone-radiometry-profiles).
+No figure points or uncertainties are admitted yet, so this operator adds a
+reusable forward measurement map without closing Signature validation.
+
 ## Lane matrix
 
-| Flow lane | Current signature path | Status | Ceiling |
-| --- | --- | --- | --- |
-| `shock-cell-basic-v1` | Straight sectioned support + explicit gray or LTE line profile + orthographic ray integration | Ready with profile | Gray approximate or spectral engineering; visual model remains low-order |
-| `shock-cell-reduced-order-v1` | Same bridge | Ready with profile | Gray approximate or spectral engineering; downstream train remains calibrated/reduced-order |
-| `straight-integral-v1` | Same bridge | Ready with profile | Gray approximate or spectral engineering; top-hat integral geometry is not resolved radiation |
-| `washed-integral-v1` | Isolated `plume.curved-gray-ray-transfer` path provider | Gray/line engineering only; production claim blocked | No resolved curved-flow radiation, chemistry, atmosphere, detector, or FPA claim |
-| `planar-moc-primitives-v1` | Requires planar field/ray transport | Blocked | The sectioned-tube envelope is illustrative only |
+These are explicit downstream Signature compositions over Visualization
+sources. They do not add Signature capabilities to the source-flow providers,
+and their output does not inherit the source lane's geometry accuracy as
+radiation evidence.
 
-The four supported lanes produce the canonical
-`plume.signature.spectral-radiant-intensity@1` result through
-`evaluate_model_signature`. Gray profiles declare
-`radiation=gray_approximate`; line profiles declare
-`radiation=spectral_engineering`. Both declare `derivation=adapted` and
-`production_claim_allowed=false`. Neither path is a chemical-population,
-atmospheric-path, detector, or focal-plane-array prediction.
+| Flow lane | Required Signature composition | Local readiness | Claim ceiling and FPA boundary |
+| --- | --- | --- | --- |
+| `shock-cell-basic-v1` | Straight support plus caller-owned gray or LTE line profile | Ready with profile | Gray-approximate or caller-bound spectral engineering only; no production Signature or FPA source claim |
+| `shock-cell-reduced-order-v1` | Straight support plus caller-owned gray or LTE line profile | Ready with profile | Engineering Signature only; scaled downstream geometry and calibration remain visible; no production Signature or FPA source claim |
+| `straight-integral-v1` | Straight support plus caller-owned gray or LTE line profile | Ready with profile | Supporting/reference integral Signature only; no production Signature or FPA source claim |
+| `washed-integral-v1` | Curved support plus explicit profile through the path-aware curved ray provider | Ready with profile | Curved gray or caller-bound spectral engineering only; no production Signature or FPA source claim |
+| `planar-moc-primitives-v1` | Retained planar cells plus per-cell gray profile and explicit extrusion depth | Ready only with aligned planar profile | Research-only planar-slice Signature; the comparison envelope is not 3-D geometry and is not an FPA source |
+
+All five compositions return the canonical
+`plume.signature.spectral-radiant-intensity@1` through
+`evaluate_model_signature` when their lane-specific profile and support
+contracts pass. Gray profiles declare `radiation=gray_approximate`; caller-
+bound LTE line profiles declare `radiation=spectral_engineering`. These
+results declare `derivation=adapted` and
+`production_claim_allowed=false`. The planar path remains a 2-D slice.
+None of these Signature outputs is a resolved ray-radiance product or an FPA
+input. FPA requires a separate eligible ray-transfer result and its own
+optics, detector, and held-out observation gates.
+
+## Table-backed Signature lookup
+
+`SignatureTableDefinition` stores source spectral radiant intensity on an
+explicit wavelength grid and an axisymmetric direction-cosine grid, with an
+optional caller-supplied time axis. The declared interpolation policy applies
+to each axis; the default provider rejects requests outside the table domain.
+Its output is unresolved spectral radiant intensity in `W sr⁻¹ m⁻¹`, not
+resolved spectral radiance.
+
+An optional time axis interpolates the supplied table slices. It does not
+derive engine depletion, throttle, chemistry, altitude, or atmospheric
+conditions. Those state changes must select or resolve data through the
+mission-state callbacks and retain their own provenance. Source position and
+attitude belong to the snapshot/mission state; intrinsic radiant intensity
+does not receive range loss. A sensor-space radiance query requires an
+explicit ray-transfer and atmospheric-path chain, and FPA requires that
+eligible resolved input plus calibrated camera and detector operators.
 
 ## Required handoff
 
@@ -120,9 +171,12 @@ caller; the provider does not infer them from plume temperature or geometry.
 The optical profile is caller-owned and is never inferred from the flow
 channels. Straight variable-radius supports use the existing conservative
 piecewise-capsule intersection policy. A sectioned profile is restricted to a
-straight support and is split by axial section planes. Curved and planar models
-fail with a typed `ModelSignatureBlockedError` until their transport providers
-are implemented.
+straight support and is split by axial section planes. Curved integral
+compositions use path-aware curved transport with an explicit optical profile.
+Planar MOC compositions require a `PlanarMocGrayRadiationProfile` aligned to
+the retained field cells and an explicit extrusion depth. Unsupported
+combinations raise `ModelSignatureBlockedError`. Both compositions remain
+research or engineering studies without production or FPA eligibility.
 
 Atmospheric transmission is a separate, caller-owned measurement operator. Use
 `AtmosphericPathLayer` and `compose_atmospheric_path_layers` when a path must
@@ -161,10 +215,19 @@ samples, it returns the visual product and a typed blocked signature assessment
 rather than fabricating a straight-ray result. Curved integral samples use the
 separate gray path provider, but remain approximate and non-production.
 
+Signature flow, optical, and optional atmospheric-path inputs are returned as
+one `MissionSignatureInputs` bundle. The bundle carries a digest of the exact
+mission state used to resolve those inputs. Both mission Signature evaluators
+reject a bundle from another time, pose, dynamic state, or ambient state, and
+retain the accepted input-state digest in Signature provenance. The combined
+`MissionProductEvaluator` also passes its exact standardized visualization to
+the resolver and checks that the bundle uses that same visualization.
+
 ```python
 from exhaust_plume.api.v1 import Pose
 from exhaust_plume.products import (
   MissionProductEvaluator,
+  MissionSignatureInputs,
   MissionState,
   MissionTimeline,
   MissionVisualizationEvaluator,
@@ -200,7 +263,11 @@ visualization_evaluator = MissionVisualizationEvaluator(
 )
 products = MissionProductEvaluator(
   visualization_evaluator=visualization_evaluator,
-  optical_profile_at=optical_profile_for_state,
+  signature_inputs_at=lambda state, visualization: MissionSignatureInputs.for_state(
+    state,
+    visualization=visualization,
+    optical_profile=optical_profile_for_state(state),
+  ),
 )
 sample_at_t = products.sample_at(0.0)
 visual_at_t = sample_at_t.visual_product
@@ -215,33 +282,100 @@ orthographic integration directions remain in the plume-local support frame.
 The resolver callbacks are intentionally caller-owned: they are where a
 trajectory/atmosphere model, throttle-to-nozzle closure, propellant depletion
 model, chemistry model, and optical-property source must be connected and
-validated. No such physics is inferred by the schedule adapter.
+validated. The bundle digest verifies which mission state the resolver binds
+to its inputs; it does not verify their physical correctness. No such physics
+is inferred by the schedule adapter.
 
 `MissionSignatureEvaluator.query_at(...)` is the arbitrary-time point-query
-seam. It first resolves the prescribed mission state and re-runs the explicit
-flow and optical callbacks at that state, then selects one direction and
-wavelength from the resulting Signature. It therefore supports a moving or
-throttling vehicle without interpolating neighboring Signature values. The
-returned query retains the exact result ID, status, validity, uncertainty, and
-spectral radiant-intensity units.
+seam. It first resolves the prescribed mission state and asks `inputs_at` for
+a state-bound flow, optical, and optional atmospheric-path bundle, then selects
+one direction and wavelength from the resulting Signature. It therefore
+supports a moving or throttling vehicle without interpolating neighboring
+Signature values. The returned query retains the exact result ID, status,
+validity, uncertainty, and spectral radiant-intensity units.
+
+## Mission-time resolved ray radiance
+
+`MissionRayTransferEvaluator` exposes wavelength-resolved spectral radiance
+without requiring a camera or detector composition. Its caller-owned
+`ray_transfer_at` resolver is invoked for each requested mission state and
+returns the exact `SpectralRayTransferRequest`/`SpectralRayTransferResult`
+pair. The adapter verifies the request digest, frame, mission time, source
+pose, dynamic-state digest, ambient-state digest, and matrix dimensions before
+returning a sample.
+
+`evaluate_request_at(time_s=..., request=...)` evaluates a caller-selected ray
+and wavelength grid at an in-range mission time. Configure
+`ray_transfer_for_request_at(state, request)` when the provider must execute
+that new grid. If it is omitted, the evaluator reuses `ray_transfer_at(state)`
+only when its request is canonically identical to the explicit request;
+otherwise it raises an error instead of relabeling a result from another
+grid. Both paths bind the returned result to the exact mission state and
+request.
+
+`query_at(time_s=..., ray_index=..., wavelength_index=...)` resolves a fresh
+state, including interpolated trajectory fields declared by
+`MissionTimeline`, then selects an exact ray and wavelength. It preserves the
+ray origin, direction, interval, source position, transmittance, optional
+optical depth, hit, status, and result identity. It does not interpolate
+radiance between mission times or rays. Invalid-ray wire placeholders are
+returned as `None` in the query so zero placeholder radiance is not mistaken
+for a physical zero. Each query carries the source result ID, request digest,
+snapshot ID, full mission-state digest, and dynamic/ambient snapshot digests.
+A `MissionRayTransferTimeline` holds exact sampled times on one wavelength
+axis and ray-index layout; the caller must preserve ray-index meaning across
+resolver calls because the request contract has no separate ray identifier.
+
+This remains resolved ray radiance, distinct from the far-field spectral
+radiant intensity above. It can feed the separate FPA composition below;
+adding this query seam does not qualify the source physics.
 
 ## Mission-time FPA composition
 
 `MissionFpaEvaluator` is the separate downstream composition seam for a
 time-varying ray-transfer result. Its `ray_transfer_at` callback returns the
-explicit wavelength axis and the provider
-`SpectralRayTransferResult` for the requested `MissionState`; camera pixel
-geometry, detector response, exposure, and optional ADC policy are supplied by
-their own callbacks. The adapter requires the ray snapshot time and source
-pose to exactly match the timeline sample, then runs
+exact `SpectralRayTransferRequest` and its provider
+`SpectralRayTransferResult` for the requested `MissionState`; the pixel
+geometry callback receives that request and binds its ray-to-pixel ordering
+to the request digest. The adapter checks the request/result digest, frame,
+and sample dimensions before integrating. Detector response, exposure, and
+optional ADC policy are supplied by their own callbacks. It also requires the
+ray snapshot time and source pose to exactly match the timeline sample, then runs
 `integrate_spectral_ray_result_to_fpa` and optionally
 `digitize_expected_electrons`. `sample_at` returns the source-bound
 `FpaVisualizationInput`, while `project_at` resolves the renderer-neutral FPA
 view.
 
-This is an instrument-bound expected-electron/expected-ADC composition only.
-It does not infer camera pointing, atmosphere, chemistry, noise realizations,
-detection decisions, or measured counts, and it does not turn the FPA boundary
+For an explicitly posed ideal pinhole camera, the geometry callback can use
+`build_pinhole_fpa_ray_grid`. It emits one ray through each pixel center from
+the caller-supplied `FpaCameraPose`, focal length, pixel pitch, and principal
+point, and binds the pixel order to the exact ray-request digest. The camera
+frame convention is +x right, +y up, +z forward; the local ray is proportional
+to `((column + 0.5 - cx) * pitch_x, (cy - row - 0.5) * pitch_y, focal_length)`.
+This is the inverse of the declared distortion-free pinhole projection model
+([OpenCV camera model](https://docs.opencv.org/3.4.10/d9/d0c/group__calib3d.html)).
+
+For a camera with calibrated radial and tangential lens distortion, use
+`build_brown_conrady_fpa_ray_grid` with `FpaBrownConradyDistortion`. The
+versioned Brown-Conrady mapping inverts each pixel center with a damped Newton
+solve, rejects a singular or folded local Jacobian, and fails if the solution
+leaves the declared normalized calibration radius. The coefficients remain
+attached to `FpaCameraOptics`; their canonical calibration digest is retained
+through pixel geometry, expected image, digitized output, and FPA view schema
+`plume.visualization.fpa-view@5`. FPA view specs can bind the exact expected
+image, seeded detector realization, and sampled digitization digests in addition
+to the upstream ray result. Generated rays remain bound to the exact
+request digest. This is a mapping implementation, not evidence that a
+particular lens has been calibrated or validated. Both mappers require
+collection quadrature weights from the caller and do not infer aperture
+etendue, vignetting, or detector response.
+
+The downstream FPA view can display deterministic expectations and explicitly
+seeded synthetic noise/digitization samples. Raw photo-plus-dark charge,
+full-well-stored charge, measured electron samples, detector saturation, and
+ADC rail clipping remain separate quantities with exact image/sample
+lineage. These synthetic samples do not infer calibrated detector behavior,
+detection decisions, or measured counts, and they do not turn the FPA boundary
 into a public plume provider. The far-field Signature result and the ray
 transfer consumed by the FPA remain separate products with separate claim
 ceilings.

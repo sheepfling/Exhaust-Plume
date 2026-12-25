@@ -138,6 +138,11 @@ def testSignatureProductIsIntrinsicAndShapeChecked() -> None:
   )
   assert product.includes_range_loss is False
   assert product.includes_external_atmosphere is False
+  with pytest.raises(ValidationError, match='nonnegative'):
+    SpectralRadiantIntensityProduct.model_validate({
+      **product.model_dump(), 'radiant_intensity': ((-1., 12.), (8., 9.)),
+    })
+  ####
   with pytest.raises(ValidationError):
     SpectralRadiantIntensityProduct(
         metadata=makeMetadata(SIGNATURE_SPECTRAL_RADIANT_INTENSITY_V1),
@@ -171,6 +176,11 @@ def testRayTransferSeparatesSourceRadianceAndBackgroundTransmittance() -> None:
       )
   )
   assert composed == pytest.approx((77., 103.))
+  with pytest.raises(ValidationError, match='nonnegative'):
+    SpectralRayTransferProduct.model_validate({
+      **product.model_dump(), 'source_radiance': ((-1., 3.),),
+    })
+  ####
   with pytest.raises(ValidationError):
     SpectralRayTransferProduct(
         metadata=makeMetadata(OPTICAL_SPECTRAL_RAY_TRANSFER_V1),

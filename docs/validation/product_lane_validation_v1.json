@@ -99,7 +99,7 @@
       "camera_mapping_model_id": "declared-ray-to-pixel-mapping-v1",
       "camera_optics_contract_passed": true,
       "camera_optics_id": "synthetic-camera-optics-v1",
-      "claim_ceiling": "Deterministic expected-electron and expected-ADC-count adapters only; no externally validated FPA image, measured detector-count, noise-realization, or detection claim.",
+      "claim_ceiling": "Expected-electron and expected-ADC expectations plus reproducibly seeded synthetic noise samples; no calibrated or externally validated FPA image, detector-count, or noise model claim, and no detection claim.",
       "digitization_contract_passed": true,
       "digitization_operator_id": "op.sensor.fpa-digitization",
       "digitization_policy_id": "synthetic-adc-v1",
@@ -122,6 +122,39 @@
         ]
       ],
       "lane_id": "focal-plane-array-v1",
+      "noise_realization_content_sha256": "4e3ec00535c626a9f67dc5b47bc09a06d8cb1b19b6143f0a68cbcd90e1d651db",
+      "noise_realization_detector_saturated_mask": [
+        [
+          false,
+          false
+        ]
+      ],
+      "noise_realization_full_well_capacity_e": null,
+      "noise_realization_numpy_version": "2.4.2",
+      "noise_realization_operator_id": "op.sensor.fpa-noise-realization",
+      "noise_realization_rng_id": "numpy.random.PCG64",
+      "noise_realization_seed": 20261117,
+      "noise_sample_digitization_operator_id": "op.sensor.fpa-noise-digitization",
+      "noise_sample_digitized_content_sha256": "3c9bd86d6613f5396c42ba169b8117633d1d84e6c0d40c772177c6dae64aca2d",
+      "noise_sample_digitized_counts": [
+        [
+          98,
+          1
+        ]
+      ],
+      "noise_sample_digitized_detector_saturated_mask": [
+        [
+          false,
+          false
+        ]
+      ],
+      "noise_sample_digitized_saturated_mask": [
+        [
+          false,
+          false
+        ]
+      ],
+      "noise_sampling_contract_passed": true,
       "pixel_detector_contract_passed": true,
       "pixel_detector_operator_id": "op.sensor.fpa-pixel-detector",
       "pixel_grid_shape": [
@@ -186,11 +219,11 @@
       "signature": {
         "heatmap_time_s": 5.0,
         "heatmap_valid_direction_count": 2,
-        "query_source_result_id": "3451904d81eb00e6d96db771",
+        "query_source_result_id": "38b1bbd8e8ad72e1b11f2061",
         "result_ids": [
-          "beb5a19799c35c89eb604a12",
-          "3451904d81eb00e6d96db771",
-          "293d9dc0de2c46988f2af3c3"
+          "f375cd8fcffbdf21501531f6",
+          "38b1bbd8e8ad72e1b11f2061",
+          "2f25b1c55193bb31082fc315"
         ],
         "status": "passed",
         "timeline_schema": "plume.signature.angular-timeline@1"
@@ -569,7 +602,7 @@
           "section_count": 16
         }
       ],
-      "claim_ceiling": "Engineering-approximate straight visual geometry and named display features only.",
+      "claim_ceiling": "Quick-look only: unverified, engineering-approximate straight visual geometry and named display features; not a mainline or production decision source.",
       "contract_conformance": true,
       "deterministic_serialization": true,
       "external_comparison": {
@@ -587,6 +620,7 @@
         {
           "contract_conformance": true,
           "deterministic_serialization": true,
+          "diagnostic_feature_outputs": [],
           "diagnostic_feature_series": null,
           "feature_outputs": [],
           "local_geometry_invariants": {
@@ -642,6 +676,9 @@
         {
           "contract_conformance": true,
           "deterministic_serialization": true,
+          "diagnostic_feature_outputs": [
+            "centerline_compression_endpoint_proxy_m"
+          ],
           "diagnostic_feature_series": {
             "branch_ids": [
               "underexpanded",
@@ -656,7 +693,7 @@
               26805042.062062804,
               29038795.567234702
             ],
-            "feature_id": "mach_disk_position_m",
+            "feature_id": "centerline_compression_endpoint_proxy_m",
             "feature_unit": "m",
             "measurement_space": "physical-geometry-diagnostic",
             "model_lane_id": "shock-cell-basic-v1",
@@ -672,14 +709,11 @@
             ],
             "values": [
               17.567257848696432,
-              19.194153280237416,
+              19.194153280237423,
               20.909125215129983
             ]
           },
-          "feature_outputs": [
-            "mach_disk_position_m",
-            "operating_pressure_or_branch_id"
-          ],
+          "feature_outputs": [],
           "local_geometry_invariants": {
             "cases": [
               {
@@ -733,7 +767,7 @@
       ],
       "standardized_model_lanes": {
         "bundle_count": 5,
-        "claim_ceiling": "Common renderer-neutral visualization contract only; reduced-order and planar-MOC bundles retain their declared non-production ceilings.",
+        "claim_ceiling": "Quick-look and renderer-neutral visualization only; all five bundles are non-production. The basic shock-cell lane is unverified engineering-approximate geometry, not a mainline decision source.",
         "claim_separation_passed": true,
         "common_bundle_shape_passed": true,
         "deterministic_bundle_serialization_passed": true,
@@ -751,7 +785,7 @@
         ],
         "production_claim_allowed": {
           "planar-moc-primitives-v1": false,
-          "shock-cell-basic-v1": true,
+          "shock-cell-basic-v1": false,
           "shock-cell-reduced-order-v1": false,
           "straight-integral-v1": false,
           "washed-integral-v1": false

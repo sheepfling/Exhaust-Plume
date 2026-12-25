@@ -1,5 +1,8 @@
 # Planar MOC and continued shock-cell-chain work plan v1
 
+This record tracks one research lane. The [suite execution roadmap](product_suite_execution_roadmap_v1.md)
+governs product acceptance and release.
+
 This is the long-running plan for the higher-fidelity planar method-of-
 characteristics (MOC) lane and its eventual continued cell chain. It is
 separate from the fast visualization solver and from the calibrated

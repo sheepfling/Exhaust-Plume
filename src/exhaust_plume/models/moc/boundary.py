@@ -45,6 +45,10 @@ class MocFreeBoundaryPointResult:
   iterations: int
   intersection_status: str | None = None
   message: str = ''
+  incoming_ray_parameter_m: float | None = None
+  boundary_ray_parameter_m: float | None = None
+  incoming_ray_angle_rad: float | None = None
+  boundary_tangent_angle_rad: float | None = None
 
   @property
   def converged(self) -> bool:
@@ -196,6 +200,10 @@ def solve_ambient_pressure_free_boundary_point(
   previous_point = (previous_boundary.x_m, previous_boundary.y_m)
   last_geometry_residual: float | None = None
   last_intersection_status: str | None = None
+  last_incoming_ray_parameter_m: float | None = None
+  last_boundary_ray_parameter_m: float | None = None
+  last_incoming_ray_angle_rad: float | None = None
+  last_boundary_tangent_angle_rad: float | None = None
   for iteration in range(1, maximum_iterations + 1):
     incoming_characteristic_angle = (
       incoming.theta_rad + incoming.mu_rad
@@ -211,6 +219,8 @@ def solve_ambient_pressure_free_boundary_point(
       incoming_characteristic_angle + boundary_characteristic_angle
     )
     boundary_angle = 0.5 * (previous_boundary.theta_rad + boundary_theta)
+    last_incoming_ray_angle_rad = incoming_angle
+    last_boundary_tangent_angle_rad = boundary_angle
     incoming_ray = Ray2D(
       origin=np.asarray((incoming.x_m, incoming.y_m), dtype=float),
       direction=np.asarray((cos(incoming_angle), sin(incoming_angle)), dtype=float),
@@ -226,6 +236,8 @@ def solve_ambient_pressure_free_boundary_point(
     )
     last_intersection_status = intersection.status.value
     last_geometry_residual = intersection.residual
+    last_incoming_ray_parameter_m = intersection.parameter_a
+    last_boundary_ray_parameter_m = intersection.parameter_b
     if not intersection.is_success or intersection.point is None:
       status = (
         MocPrimitiveStatus.GEOMETRY_FAILURE
@@ -243,6 +255,10 @@ def solve_ambient_pressure_free_boundary_point(
         iterations=iteration,
         intersection_status=last_intersection_status,
         message=f'free-boundary characteristic intersection failed: {last_intersection_status}',
+        incoming_ray_parameter_m=last_incoming_ray_parameter_m,
+        boundary_ray_parameter_m=last_boundary_ray_parameter_m,
+        incoming_ray_angle_rad=last_incoming_ray_angle_rad,
+        boundary_tangent_angle_rad=last_boundary_tangent_angle_rad,
       )
     ####
     point = (float(intersection.point[0]), float(intersection.point[1]))
@@ -266,6 +282,10 @@ def solve_ambient_pressure_free_boundary_point(
       iterations=maximum_iterations,
       intersection_status=last_intersection_status,
       message='free-boundary characteristic geometry did not converge',
+      incoming_ray_parameter_m=last_incoming_ray_parameter_m,
+      boundary_ray_parameter_m=last_boundary_ray_parameter_m,
+      incoming_ray_angle_rad=last_incoming_ray_angle_rad,
+      boundary_tangent_angle_rad=last_boundary_tangent_angle_rad,
     )
   ####
   pressure = total_pressure_Pa / (
@@ -294,6 +314,10 @@ def solve_ambient_pressure_free_boundary_point(
       if status is MocPrimitiveStatus.CONVERGED
       else 'free-boundary pressure residual exceeded tolerance'
     ),
+    incoming_ray_parameter_m=last_incoming_ray_parameter_m,
+    boundary_ray_parameter_m=last_boundary_ray_parameter_m,
+    incoming_ray_angle_rad=last_incoming_ray_angle_rad,
+    boundary_tangent_angle_rad=last_boundary_tangent_angle_rad,
   )
 ####
 

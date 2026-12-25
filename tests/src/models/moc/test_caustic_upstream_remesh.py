@@ -1,20 +1,21 @@
 from __future__ import annotations
 
 from dataclasses import replace
-from math import cos, sin
+from math import cos, sin, tan
 
 import pytest
 
 from exhaust_plume import AmbientInput, CaloricallyPerfectGas, NozzleExitInput
 from exhaust_plume.models.moc import (
   CharacteristicState,
+  MocChainBoundarySample,
   MocCausticUpstreamRemeshRequest,
   MocCausticUpstreamRemeshStatus,
   MocChainContinuationPolicy,
   MocChainPlannerKind,
   MocChainStatus,
   MocChainTerminationReason,
-  MocPostShockChainCellSolve,
+  MocReflectedDomainOuterSourceStatus,
   extend_source_characteristic_strip_centerline_reflection,
   assemble_source_characteristic_strip,
   build_caustic_shock_seed,
@@ -24,6 +25,7 @@ from exhaust_plume.models.moc import (
   solve_caustic_upstream_remesh,
   solve_marched_attached_shock_from_source_strip,
   solve_reflected_free_boundary,
+  solve_reflected_domain_outer_source_curve,
   solve_uniform_attached_shock_field,
   solve_underexpanded_expansion_fan,
 )
@@ -194,6 +196,12 @@ def test_caustic_upstream_remesh_request_preserves_legacy_positional_defaults():
   assert legacy.position_tolerance_m == request.position_tolerance_m
   assert legacy.invariant_tolerance == request.invariant_tolerance
   assert legacy.incoming_handoff == ()
+  assert legacy.centerline_total_pressure_Pa == (
+    request.total_pressure_Pa,
+  ) * len(request.centerline_source_states)
+  assert legacy.outer_total_pressure_Pa == (
+    request.total_pressure_Pa,
+  ) * len(request.outer_source_states)
 ####
 
 
@@ -229,6 +237,140 @@ def test_caustic_upstream_remesh_assembles_an_explicit_bounded_cauchy_field():
 ####
 
 
+def test_caustic_upstream_remesh_carries_family_total_pressure_rows():
+  request = _request()
+  centerline_pressures = tuple(
+    request.total_pressure_Pa * (1.0 - 0.002 * index)
+    for index in range(len(request.centerline_source_states))
+  )
+  outer_pressures = tuple(
+    request.total_pressure_Pa * (1.0 - 0.003 * index)
+    for index in range(len(request.outer_source_states))
+  )
+  variable_request = replace(
+    request,
+    centerline_total_pressure_Pa=centerline_pressures,
+    outer_total_pressure_Pa=outer_pressures,
+  )
+
+  result = solve_caustic_upstream_remesh(variable_request)
+
+  assert result.converged
+  assert result.strip is not None
+  assert result.strip.total_pressure_model == (
+    'source-family-carried-total-pressure'
+  )
+  assert result.strip.plus_source_total_pressure_Pa == centerline_pressures
+  assert result.strip.minus_source_total_pressure_Pa == outer_pressures
+  for state, total_pressure in zip(
+    variable_request.centerline_source_states,
+    centerline_pressures,
+    strict=True,
+  ):
+    assert result.strip.total_pressure_at((state.x_m, state.y_m)) == pytest.approx(
+      total_pressure
+    )
+  ####
+  assert result.strip.static_pressure_at(variable_request.event_point_m) == pytest.approx(
+    variable_request.seed.edge_states[0].static_pressure_Pa
+  )
+  for state, total_pressure in zip(
+    variable_request.outer_source_states,
+    outer_pressures,
+    strict=True,
+  ):
+    expected_static_pressure = total_pressure / (
+      1.0 + 0.5 * (state.gamma - 1.0) * state.mach**2
+    ) ** (state.gamma / (state.gamma - 1.0))
+    assert result.strip.static_pressure_at((state.x_m, state.y_m)) == pytest.approx(
+      expected_static_pressure
+    )
+  ####
+  report = variable_request.as_report()
+  assert report['total_pressure_model'] == (
+    'source-family-carried-total-pressure'
+  )
+  assert report['centerline_total_pressure_Pa'] == list(centerline_pressures)
+  assert report['outer_total_pressure_Pa'] == list(outer_pressures)
+  assert result.physical_closure_verified is False
+  assert result.chain_promotion_blocked
+####
+
+
+def test_caustic_shock_march_samples_carried_pressure_until_support_ends():
+  request = _request()
+  centerline_pressures = tuple(
+    request.total_pressure_Pa * (1.0 - 0.001 * index)
+    for index in range(len(request.centerline_source_states))
+  )
+  outer_pressures = tuple(
+    request.total_pressure_Pa * (1.0 - 0.002 * index)
+    for index in range(len(request.outer_source_states))
+  )
+  variable_request = replace(
+    request,
+    centerline_total_pressure_Pa=centerline_pressures,
+    outer_total_pressure_Pa=outer_pressures,
+  )
+  remesh = solve_caustic_upstream_remesh(variable_request)
+  assert remesh.strip is not None
+
+  shock = solve_marched_attached_shock_from_source_strip(
+    remesh.strip,
+    variable_request.event_point_m,
+    downstream_flow_angle_rad=0.05,
+    sample_count=9,
+    shock_angle_tolerance_rad=0.2,
+    allow_negative_turn=True,
+  )
+
+  assert shock.status.value == 'upstream_field_failure'
+  assert shock.sample_count == 4
+  assert shock.failed_sample_index == 4
+  assert len(shock.upstream_pressure_Pa) == len(shock.shock_points_m) == 4
+  for point, pressure in zip(
+    shock.shock_points_m,
+    shock.upstream_pressure_Pa,
+    strict=True,
+  ):
+    assert remesh.strip.static_pressure_at(point) == pytest.approx(pressure)
+  ####
+  assert remesh.physical_closure_verified is False
+  assert remesh.chain_promotion_blocked
+####
+
+
+def test_caustic_upstream_remesh_requires_complete_pressure_rows_and_event_match():
+  request = _request()
+  pressures = (request.total_pressure_Pa,) * len(
+    request.centerline_source_states
+  )
+  with pytest.raises(ValueError, match='supplied together'):
+    replace(
+      request,
+      centerline_total_pressure_Pa=pressures,
+      outer_total_pressure_Pa=(),
+    )
+  ####
+  mismatched_outer = list(request.outer_total_pressure_Pa)
+  mismatched_outer[0] *= 0.99
+  with pytest.raises(ValueError, match='must match the caustic seed'):
+    replace(
+      request,
+      centerline_total_pressure_Pa=pressures,
+      outer_total_pressure_Pa=tuple(mismatched_outer),
+    )
+  ####
+  with pytest.raises(ValueError, match='must match its state trace'):
+    replace(
+      request,
+      centerline_total_pressure_Pa=pressures[:-1],
+      outer_total_pressure_Pa=request.outer_total_pressure_Pa,
+    )
+  ####
+####
+
+
 def test_caustic_upstream_remesh_rejects_an_event_trace_that_does_not_seam():
   request = _request()
   assert request.outer_source_states[0].x_m > 0.0
@@ -249,6 +391,32 @@ def test_caustic_upstream_remesh_rejects_an_event_trace_that_does_not_seam():
   assert result.as_chain_termination_decision().reason is (
     MocChainTerminationReason.CHARACTERISTIC_CAUSTIC
   )
+####
+
+
+def test_underpressured_caustic_seed_cannot_seed_ambient_outer_source_curve():
+  request = _request()
+  ambient_pressure = 101325.0
+  edge_pressures = tuple(
+    edge.static_pressure_Pa for edge in request.seed.edge_states
+  )
+  assert all(
+    pressure is not None and pressure < ambient_pressure
+    for pressure in edge_pressures
+  )
+
+  result = solve_reflected_domain_outer_source_curve(
+    request.centerline_source_states,
+    request.selected_upstream_state,
+    ambient_pressure,
+    request.total_pressure_Pa,
+  )
+
+  assert result.status is MocReflectedDomainOuterSourceStatus.SEED_FAILURE
+  assert result.point_results == ()
+  assert 'does not match ambient static pressure' in result.message
+  assert result.physical_closure_verified is False
+  assert result.chain_promotion_blocked
 ####
 
 
@@ -277,7 +445,7 @@ def test_caustic_upstream_remesh_rejects_centerline_data_after_the_event():
 ####
 
 
-def test_caustic_upstream_remesh_is_a_bounded_source_for_one_chain_attempt():
+def test_caustic_upstream_remesh_stops_at_bounded_source_domain():
   request = _request()
   remesh = solve_caustic_upstream_remesh(request)
   assert remesh.strip is not None
@@ -285,29 +453,32 @@ def test_caustic_upstream_remesh_is_a_bounded_source_for_one_chain_attempt():
   direct = solve_marched_attached_shock_from_source_strip(
     remesh.strip,
     request.event_point_m,
-    downstream_flow_angle_rad=0.2,
+    downstream_flow_angle_rad=0.05,
     sample_count=9,
     shock_angle_tolerance_rad=0.2,
+    allow_negative_turn=True,
   )
   assert direct.sample_count == 4
   assert direct.failed_sample_index == 4
   assert direct.status.value == 'upstream_field_failure'
-
   reference = solve_uniform_attached_shock_field(
-    CharacteristicState(0.5, 0.5, -0.2, 2.0, 1.4),
+    CharacteristicState(0.5, 0.5, 0.2, 2.0, 1.4),
     100000.0,
     (0.5, 0.5),
     outer_downstream_flow_angle_rad=0.05,
     sample_count=9,
+    allow_negative_turn=True,
   )
   assert reference.field is not None
+  assert not reference.field.converged
+  assert 'behind_first_ray' in reference.field.message
   planner = plan_caustic_upstream_remesh_shock_chain(
     reference.field,
     remesh,
     start_point_m=request.event_point_m,
     start_x_m=0.2,
     end_x_m=0.6,
-    downstream_flow_angle_rad=0.2,
+    downstream_flow_angle_rad=0.05,
     sample_count=9,
     shock_angle_tolerance_rad=0.2,
     policy=MocChainContinuationPolicy(max_cells=2, require_state_carry=True),
@@ -315,119 +486,102 @@ def test_caustic_upstream_remesh_is_a_bounded_source_for_one_chain_attempt():
 
   assert planner.planner_kind is MocChainPlannerKind.UPSTREAM_COUPLED_RESEARCH
   assert planner.production_claim_allowed is False
-  assert planner.chain.status is MocChainStatus.SOLVER_TERMINATED
-  assert planner.chain.cell_count == 1
-  assert planner.chain.termination_reason is (
-    MocChainTerminationReason.UPSTREAM_FIELD_BOUNDARY
-  )
+  assert planner.chain.status is MocChainStatus.INVALID_INPUT
+  assert planner.chain.cell_count == 0
+  assert planner.chain.termination_reason is MocChainTerminationReason.INVALID_INPUT
   assert planner.chain.physical_termination is False
-  assert len(planner.steps) == 1
-  assert planner.steps[0].result_kind == 'termination-returned'
-  assert planner.steps[0].result_termination_reason is (
-    MocChainTerminationReason.UPSTREAM_FIELD_BOUNDARY
-  )
-  assert planner.diagnostics['one_step_domain'] is True
-  assert planner.diagnostics['caustic_upstream_remesh']['status'] == (
-    MocCausticUpstreamRemeshStatus.CONVERGED_BOUNDED_FIELD.value
-  )
+  assert planner.steps == ()
+  assert 'chain seed field is not converged' in planner.chain.message
+  assert 'behind_first_ray' in planner.chain.message
 ####
 
 
-def test_caustic_upstream_remesh_sequence_requires_fresh_domains_per_cell(
-  monkeypatch: pytest.MonkeyPatch,
-):
-  initial = solve_caustic_upstream_remesh(_request())
-  replacement = solve_caustic_upstream_remesh(
-    _request(invariant_step=0.005, theta_step=-0.005)
+def test_source_strip_shock_wrapper_accepts_a_bounded_zero_strength_start_trace():
+  # This remesh is a prescribed Cauchy contract fixture, not a source-admitted
+  # nozzle field; the test only verifies bounded trace plumbing and fail-closed
+  # behavior when the later shock leaves the supplied domain.
+  request = _request()
+  remesh = solve_caustic_upstream_remesh(request)
+  assert remesh.strip is not None
+  strip = remesh.strip
+  start_state = strip.state_at(request.event_point_m)
+  assert start_state is not None
+
+  sample_count = 9
+  next_y = start_state.y_m * (1.0 - 1.0 / (sample_count - 1))
+  dy = next_y - start_state.y_m
+  mach_tangent_rad = start_state.theta_rad - start_state.mu_rad
+  next_point = (
+    start_state.x_m + dy / tan(mach_tangent_rad),
+    next_y,
   )
-  assert initial.converged and initial.strip is not None
-  assert replacement.converged and replacement.strip is not None
-  assert initial.strip is not replacement.strip
+  next_state = strip.state_at(next_point)
+  assert next_state is not None
+  trace = (
+    MocChainBoundarySample(
+      state=start_state,
+      total_pressure_Pa=request.total_pressure_Pa,
+    ),
+    MocChainBoundarySample(
+      state=next_state,
+      total_pressure_Pa=request.total_pressure_Pa,
+    ),
+  )
+
+  def downstream_angle_at(index: int, point_m: tuple[float, float]) -> float:
+    if index == 0:
+      return start_state.theta_rad
+    ####
+    state = strip.state_at(point_m)
+    assert state is not None
+    return state.theta_rad - 0.01
+  ####
+
+  result = solve_marched_attached_shock_from_source_strip(
+    strip,
+    request.event_point_m,
+    downstream_flow_angle_at=downstream_angle_at,
+    sample_count=sample_count,
+    shock_angle_tolerance_rad=0.2,
+    allow_zero_strength_start=True,
+    zero_strength_start_trace=trace,
+    allow_negative_turn=True,
+  )
+
+  assert result.status.value == 'upstream_field_failure'
+  assert result.sample_count == 4
+  assert result.failed_sample_index == 4
+####
+
+
+def test_caustic_upstream_remesh_sequence_rejects_nonconverged_seed_field():
+  initial = solve_caustic_upstream_remesh(_request())
+  assert initial.converged
 
   reference = solve_uniform_attached_shock_field(
-    CharacteristicState(0.5, 0.5, -0.2, 2.0, 1.4),
+    CharacteristicState(0.5, 0.5, 0.2, 2.0, 1.4),
     100000.0,
     (0.5, 0.5),
     outer_downstream_flow_angle_rad=0.05,
     sample_count=9,
+    allow_negative_turn=True,
   )
   assert reference.field is not None
-  source_strips = []
-
-  def fake_source_solver(
-    current,
-    _next_cell_index,
-    incoming_handoff,
-    source_strip,
-    **kwargs,
-  ):
-    del kwargs
-    source_strips.append(source_strip)
-    incoming = tuple(incoming_handoff)
-    next_field = solve_uniform_attached_shock_field(
-      CharacteristicState(
-        current.end_x_m + 0.01,
-        0.25,
-        -0.2,
-        2.0,
-        1.4,
-      ),
-      100000.0,
-      (current.end_x_m + 0.01, 0.25),
-      outer_downstream_flow_angle_rad=0.05,
-      sample_count=9,
-    )
-    assert next_field.field is not None
-    field = replace(
-      next_field.field,
-      incoming_handoff_states=tuple(sample.state for sample in incoming),
-      incoming_handoff_total_pressure_Pa=tuple(
-        sample.total_pressure_Pa for sample in incoming
-      ),
-      upstream_boundary_total_pressure_Pa=(
-        min(sample.total_pressure_Pa for sample in incoming),
-      ) * len(next_field.field.upstream_boundary_states),
-    )
-    return MocPostShockChainCellSolve(
-      field=field,
-      end_x_m=current.end_x_m + 0.02,
-    )
-  ####
-
-  monkeypatch.setattr(
-    'exhaust_plume.models.moc.planner.solve_marched_attached_shock_chain_cell_from_source_strip_or_termination',
-    fake_source_solver,
-  )
+  assert not reference.field.converged
+  assert 'behind_first_ray' in reference.field.message
 
   provider_calls = []
 
-  def remesh_for_handoff(incoming_handoff):
-    assert replacement.request is not None
-    return replace(
-      replacement,
-      request=replace(
-        replacement.request,
-        incoming_handoff=tuple(incoming_handoff),
-      ),
-    )
-  ####
-
   def remesh_at(current, next_cell_index, incoming_handoff):
-    provider_calls.append((current.cell_index, next_cell_index, incoming_handoff))
-    # Return a new result object each time, but deliberately retain the same
-    # source strip.  The first call is valid only because it records the exact
-    # prior handoff; the second call must still be rejected as source reuse.
-    return remesh_for_handoff(incoming_handoff)
+    provider_calls.append((current, next_cell_index, incoming_handoff))
+    return initial
   ####
 
   planner = plan_caustic_upstream_remesh_shock_chain_sequence(
     reference.field,
     initial,
     remesh_at,
-    start_point_at=lambda current, _index, _remesh: (
-      current.end_x_m + 0.01,
-      0.25,
-    ),
+    start_point_at=lambda _current, _index, _remesh: (0.6, 0.25),
     start_x_m=0.5,
     end_x_m=0.6,
     downstream_flow_angle_rad=0.05,
@@ -437,53 +591,10 @@ def test_caustic_upstream_remesh_sequence_requires_fresh_domains_per_cell(
 
   assert planner.planner_kind is MocChainPlannerKind.UPSTREAM_COUPLED_RESEARCH
   assert planner.production_claim_allowed is False
-  assert planner.chain.cell_count == 3
-  assert planner.chain.termination_reason is MocChainTerminationReason.UPSTREAM_FIELD_BOUNDARY
-  assert planner.chain.physical_termination is False
-  assert planner.handoff_links_verified is True
-  assert source_strips == [initial.strip, replacement.strip]
-  assert len(provider_calls) == 2
-  assert provider_calls[0][2] == planner.chain.cells[1].continuation_boundary
-  assert provider_calls[1][2] == planner.chain.cells[2].continuation_boundary
-  assert planner.diagnostics['one_step_domain'] is False
-  assert planner.diagnostics['upstream_remesh_domain_count'] == 2
-  assert planner.diagnostics['upstream_remesh_domain_attempt_count'] == 3
-  assert planner.diagnostics['upstream_remesh_reuse_policy'] == (
-    'fresh-bounded-caustic-remesh-required-per-cell'
-  )
-  reused_attempt = planner.diagnostics['upstream_remesh_domain_attempts'][2]
-  first_provider_attempt = planner.diagnostics['upstream_remesh_domain_attempts'][1]
-  assert first_provider_attempt['incoming_handoff_verified'] is True
-  assert reused_attempt['fresh_remesh'] is False
-  assert reused_attempt['fresh_strip'] is False
-  assert planner.chain.diagnostics['remesh_reuse_policy'] == (
-    'reject-reused-caustic-remesh-or-source-strip'
-  )
-
-  missing_provenance = plan_caustic_upstream_remesh_shock_chain_sequence(
-    reference.field,
-    initial,
-    lambda _current, _next_cell_index, _incoming_handoff: replacement,
-    start_point_at=lambda current, _index, _remesh: (
-      current.end_x_m + 0.01,
-      0.25,
-    ),
-    start_x_m=0.5,
-    end_x_m=0.6,
-    downstream_flow_angle_rad=0.05,
-    sample_count=9,
-    policy=MocChainContinuationPolicy(max_cells=3, require_state_carry=True),
-  )
-  assert missing_provenance.chain.cell_count == 2
-  assert missing_provenance.chain.termination_reason is (
-    MocChainTerminationReason.UPSTREAM_FIELD_BOUNDARY
-  )
-  handoff_attempt = missing_provenance.diagnostics[
-    'upstream_remesh_domain_attempts'
-  ][1]
-  assert handoff_attempt['role'] == 'remesh-provider-handoff-seam'
-  assert handoff_attempt['incoming_handoff_verified'] is False
-  assert missing_provenance.chain.diagnostics['remesh_reuse_policy'] == (
-    'require-exact-incoming-handoff-provenance'
-  )
+  assert planner.chain.status is MocChainStatus.INVALID_INPUT
+  assert planner.chain.cell_count == 0
+  assert planner.chain.termination_reason is MocChainTerminationReason.INVALID_INPUT
+  assert provider_calls == []
+  assert 'chain seed field is not converged' in planner.chain.message
+  assert 'behind_first_ray' in planner.chain.message
 ####

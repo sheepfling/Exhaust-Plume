@@ -6,8 +6,14 @@ from exhaust_plume import AmbientInput, CaloricallyPerfectGas, NozzleExitInput
 from exhaust_plume.models.moc import (
   CharacteristicFamily,
   CharacteristicState,
+  MocCellClosureStatus,
+  MocChainBoundaryKind,
+  MocChainBoundarySample,
+  MocChainCell,
+  MocChainGeometryFidelity,
   MocCausticSimpleWaveTerminalStatus,
   MocCausticSimpleWaveTraceStatus,
+  MocCharacteristicCell,
   MocChainPlannerKind,
   MocChainTerminationReason,
   build_caustic_shock_seed,
@@ -18,15 +24,57 @@ from exhaust_plume.models.moc import (
   solve_caustic_simple_wave_terminal_remesh,
   solve_reflected_free_boundary,
   solve_underexpanded_expansion_fan,
-  solve_uniform_attached_shock_field,
-  validate_moc_mesh,
 )
-from exhaust_plume.models.moc.compression import solve_normal_shock_terminal
-from exhaust_plume.models.moc.post_shock import fit_attached_shock_boundary
 from exhaust_plume.models.nozzle.exit_state import (
   derive_ambient_state,
   derive_uniform_nozzle_exit,
 )
+
+
+def _planner_seed_cell(total_pressure_Pa: float) -> MocChainCell:
+  """Return a test-only planner contract seed with prescribed boundary data."""
+
+  mesh = (
+    MocCharacteristicCell(
+      cell_index=0,
+      cell_kind='synthetic-planner-seed-lower',
+      vertices_xr_m=((0.2, 0.0), (0.5, 0.0), (0.5, 0.2)),
+      centerline_indices=(0, 1),
+      boundary_indices=(0,),
+    ),
+    MocCharacteristicCell(
+      cell_index=1,
+      cell_kind='synthetic-planner-seed-upper',
+      vertices_xr_m=((0.2, 0.0), (0.5, 0.2), (0.2, 0.2)),
+      centerline_indices=(0, 1),
+      boundary_indices=(0,),
+    ),
+  )
+  boundary = tuple(
+    MocChainBoundarySample(
+      state=CharacteristicState(
+        x_m=0.5 + 0.1 * index,
+        y_m=0.0,
+        theta_rad=0.0,
+        mach=2.0,
+        gamma=1.4,
+      ),
+      total_pressure_Pa=total_pressure_Pa,
+    )
+    for index in range(3)
+  )
+  return MocChainCell(
+    cell_index=1,
+    start_x_m=0.2,
+    end_x_m=0.5,
+    mesh=mesh,
+    geometry_fidelity=MocChainGeometryFidelity.RESOLVED_PLANAR_MOC,
+    physical_closure=MocCellClosureStatus.CLOSED,
+    diagnostics={'fixture': 'synthetic-planner-contract-seed'},
+    continuation_boundary=boundary,
+    continuation_boundary_kind=MocChainBoundaryKind.CENTERLINE_TRACE,
+  )
+####
 
 
 def _fixture():
@@ -72,30 +120,15 @@ def _fixture():
     upstream_edge_index=0,
   )
   assert prepared.request is not None
+  request = prepared.request
 
-  reference = solve_uniform_attached_shock_field(
-    CharacteristicState(
-      0.5,
-      0.5,
-      -0.2,
-      2.0,
-      1.4,
-    ),
-    100000.0,
-    (0.5, 0.5),
-    outer_downstream_flow_angle_rad=0.05,
-    sample_count=9,
-  )
-  assert reference.field is not None
-  current = reference.field.as_coupled_chain_cell(
-    start_x_m=0.2,
-    end_x_m=0.5,
-  )
-  return prepared.request, current
+  assert request.seed.total_pressure_Pa is not None
+  current = _planner_seed_cell(request.seed.total_pressure_Pa)
+  return request, current
 ####
 
 
-def test_solver_owned_simple_wave_reaches_open_typed_terminal() -> None:
+def test_solver_owned_simple_wave_fails_closed_for_wrong_way_shock_geometry() -> None:
   request, current = _fixture()
   trace = build_caustic_simple_wave_trace(request)
 
@@ -120,34 +153,21 @@ def test_solver_owned_simple_wave_reaches_open_typed_terminal() -> None:
     current.continuation_boundary,
   )
 
-  assert result.status is MocCausticSimpleWaveTerminalStatus.CONVERGED_OPEN_TERMINAL_FIELD
-  assert result.converged
+  assert result.status is MocCausticSimpleWaveTerminalStatus.SHOCK_FAILURE
+  assert not result.converged
   assert result.event_seam_verified
-  assert result.local_bridge_state_verified
-  assert result.upstream_coupling_verified
-  assert result.shock_prefix_verified
-  assert result.downstream_zone_verified
-  assert result.terminal_verified
-  assert result.physical_terminal_verified
+  assert result.local_bridge_state_verified is False
+  assert result.upstream_coupling_verified is False
+  assert result.shock_prefix_verified is False
+  assert result.downstream_zone_verified is False
+  assert result.terminal_verified is False
+  assert result.physical_terminal_verified is False
   assert result.physical_closure_verified is False
   assert result.chain_promotion_blocked
   assert result.shock is not None
-  assert result.shock.status.value == 'subsonic_terminal_required'
-  assert result.shock_fit is not None
-  assert result.shock_fit.converged
-  assert result.continuation is not None
-  assert result.continuation.converged
-  assert result.first_layer is not None
-  assert result.first_layer.converged
-  assert result.zone is not None
-  assert result.zone.converged
-  assert result.zone.state_sampling_available
-  assert result.zone.topology.forms_closed_zone
-  assert result.zone.physical_closure_status == 'open'
-  assert result.terminal is not None
-  assert result.terminal.subsonic
-  assert result.terminal.downstream_mach is not None
-  assert result.terminal.downstream_mach < 1.0
+  assert result.shock.status.value == 'geometry_failure'
+  assert result.shock.failed_sample_index == 0
+  assert 'does not travel toward the centerline' in result.shock.message
   assert result.incoming_handoff_states == tuple(
     sample.state for sample in current.continuation_boundary
   )
@@ -155,49 +175,10 @@ def test_solver_owned_simple_wave_reaches_open_typed_terminal() -> None:
     sample.total_pressure_Pa for sample in current.continuation_boundary
   )
 
-  assert result.shock is not None
-  independent_fit = fit_attached_shock_boundary(
-    result.shock.upstream_states,
-    result.shock.upstream_pressure_Pa,
-    result.shock.shock_points_m,
-    result.shock.downstream_flow_angles_rad,
-    shock_angle_tolerance_rad=0.2,
-  )
-  assert independent_fit.converged
-  assert independent_fit.maximum_shock_angle_residual_rad == pytest.approx(
-    result.shock_fit.maximum_shock_angle_residual_rad,
-  )
-  assert result.zone is not None
-  independent_topology = validate_moc_mesh(result.zone.cells)
-  assert independent_topology.connected
-  assert independent_topology.forms_closed_zone
-  assert independent_topology.nonmanifold_edge_count == 0
-  assert result.shock_fit is not None
-  independent_pressure_ratios = tuple(
-    sample.downstream_total_pressure_Pa / sample.upstream_total_pressure_Pa
-    for sample in independent_fit.boundary_states
-  )
-  assert all(0.0 < ratio < 1.0 for ratio in independent_pressure_ratios)
-  assert min(independent_pressure_ratios) == pytest.approx(
-    result.zone.minimum_post_shock_total_pressure_ratio,
-  )
-  assert result.terminal is not None
-  assert result.terminal.upstream_state is not None
-  assert result.terminal.upstream_pressure_Pa is not None
-  independent_terminal = solve_normal_shock_terminal(
-    result.terminal.upstream_state,
-    upstream_pressure_Pa=result.terminal.upstream_pressure_Pa,
-    shock_point_m=result.terminal.shock_point_m,
-  )
-  assert independent_terminal.converged
-  assert independent_terminal.subsonic
-  assert independent_terminal.downstream_mach == pytest.approx(
-    result.terminal.downstream_mach,
-  )
   report = result.as_report()
   assert report['trace']['model'] == 'solver-owned-constant-invariant-simple-wave-trace'
   assert report['chain_termination_decision']['reason'] == (
-    MocChainTerminationReason.OPEN_PHYSICAL_CLOSURE.value
+    MocChainTerminationReason.SOLVER_ERROR.value
   )
 ####
 
@@ -215,7 +196,7 @@ def test_simple_wave_terminal_planner_records_one_step_without_promotion() -> No
   assert planner.chain.cell_count == 1
   assert planner.chain.resolved
   assert planner.chain.status.value == 'solver-terminated'
-  assert planner.chain.termination_reason is MocChainTerminationReason.OPEN_PHYSICAL_CLOSURE
+  assert planner.chain.termination_reason is MocChainTerminationReason.SOLVER_ERROR
   assert planner.chain.physical_termination is False
   assert len(planner.steps) == 1
   assert planner.steps[0].incoming_handoff_sample_count == len(
@@ -226,6 +207,6 @@ def test_simple_wave_terminal_planner_records_one_step_without_promotion() -> No
   assert planner.diagnostics['upstream_field_model'] == (
     'solver-owned-constant-invariant-simple-wave-trace'
   )
-  assert planner.chain.diagnostics['terminal_verified'] is True
+  assert planner.chain.diagnostics['terminal_verified'] is False
   assert planner.chain.diagnostics['chain_promotion_blocked'] is True
 ####

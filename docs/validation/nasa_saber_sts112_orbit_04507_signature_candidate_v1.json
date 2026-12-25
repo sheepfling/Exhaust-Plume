@@ -1,0 +1,96 @@
+{
+  "eligibility": {
+    "does_not_support": [
+      "near-nozzle shock-cell geometry or local exhaust-flow validation",
+      "intrinsic spectral radiant intensity or a wavelength-resolved spectrum",
+      "per-ray radiance or an FPA pixel/count comparison",
+      "a source-provider comparison without atmospheric transport, H2O/O3 radiative transfer, limb geometry, and channel-response operators"
+    ],
+    "local_plume_threshold_screen_passed": true,
+    "physical_validation_verified": false,
+    "production_claim_allowed": false,
+    "provider_comparison_created": false,
+    "supports": [
+      "reproduction of one published plume-detection event in the SABER H2O broadband channel",
+      "a geolocated, time-stamped line-of-sight channel-radiance profile for a transported upper-atmosphere plume candidate"
+    ]
+  },
+  "launch_reference": {
+    "computed_elapsed_hours": 5.6735516666666665,
+    "launch_time_source": "NASA STS-112 engineering photographic analysis; launch day 2002-10-07, day-of-year 280, 19:45:51.018 UTC.",
+    "launch_time_utc": "2002-10-07T19:45:51.026000Z",
+    "mission": "STS-112",
+    "official_launch_record_url": "https://ntrs.nasa.gov/api/citations/20060013429/downloads/20060013429.pdf",
+    "paper_table_note": "The 2003 paper's Table 2 prints 'Oct 6, 19:46 UT'; the NASA launch record and the paper's surrounding text say Oct 7. The measured orbit time and reported 5.7-hour delta agree with Oct 7.",
+    "source_paper_reported_elapsed_hours": 5.7
+  },
+  "measurement": {
+    "channel_5_percent_response_edges_um": [
+      6.382,
+      7.305
+    ],
+    "channel_center_wavelength_um": 6.812,
+    "channel_index_zero_based": 4,
+    "channel_name": "H2O",
+    "channel_response_source_url": "https://agupubs.onlinelibrary.wiley.com/doi/full/10.1029/2023EA002999",
+    "event_index_zero_based": 41,
+    "event_number": 42,
+    "netcdf_sigma_attributes": {},
+    "netcdf_sigma_channel_value": 0.05000000074505806,
+    "orbit_date_yyyyddd": 2002281,
+    "orbit_number": "04507",
+    "peak": {
+      "radiance_over_published_mean_noise": 10.378340708224902,
+      "radiance_w_m2_sr": 0.00021794515487272292,
+      "tangent_altitude_km": 97.99050903320312,
+      "tangent_latitude_deg": 27.060367584228516,
+      "tangent_longitude_deg_east": 299.12908935546875,
+      "time_utc": "2002-10-08T01:26:15.812000Z"
+    },
+    "published_detection_threshold_w_m2_sr": 8e-05,
+    "published_mean_noise_level_w_m2_sr": 2.1e-05,
+    "radiance_quantity": "broadband channel radiance; it is not wavelength-resolved spectral radiance or radiant intensity",
+    "radiance_units": "watts/m2/sr",
+    "scan_mode": "down",
+    "sigma_interpretation": "The sigma variable has no units or descriptive attributes in this file; its 0.05 value is not interpreted as a radiance uncertainty.",
+    "threshold_component": {
+      "altitude_max_km": 100.5940933227539,
+      "altitude_min_km": 94.25956726074219,
+      "altitude_span_km": 6.334526062011719,
+      "finite_2km_thickness_rule_passed": true,
+      "first_array_index": 842,
+      "last_array_index": 859,
+      "minimum_radiance_within_peak_plus_minus_1km_w_m2_sr": 0.00020261139434296638,
+      "sample_count": 18
+    }
+  },
+  "schema_id": "nasa-saber-sts112-signature-screen@1",
+  "source": {
+    "archive_checksum_manifest_url": "https://cdaweb.gsfc.nasa.gov/pub/data/timed/saber/level1b_netCDF/2002/281/SHA1SUM",
+    "archive_file_url": "https://cdaweb.gsfc.nasa.gov/pub/data/timed/saber/level1b_netCDF/2002/281/SABER_L1B_2002281_04507_02.0.nc.gz",
+    "archive_sha1_computed": "46bb5eddd0235e88cb112321c437bc0bfac820d3",
+    "archive_sha1_expected": "46bb5eddd0235e88cb112321c437bc0bfac820d3",
+    "archive_sha1_verified": true,
+    "archive_sha256_computed": "857a678df048e0cfab9c5f86839054ba3c57fa4bf8deaffd92ec452e0a1f6af1",
+    "archive_terms": "Publicly released NASA/SPDF science-data archive; asset-specific redistribution terms were not separately reviewed for this screen.",
+    "compressed_size_bytes": 14654742,
+    "dataset_description": "TIMED/SABER Level 1B calibrated radiance profiles",
+    "dataset_id": "TIMED_L1BV20_SABER",
+    "netcdf_global_metadata": {
+      "Calibration_Version": "02.0",
+      "Data_End_Time": "2002281022135",
+      "Data_Product_Type": "Preliminary L1B Results",
+      "Data_Product_Version": "02.0",
+      "Data_Start_Time": "2002281004512",
+      "Filename": "SABER_L1B_2002281_04507_02.0.nc",
+      "Mission": "TIMED",
+      "Orbitnumber": "04507",
+      "Product_Format_Version": "001",
+      "Software_Version": "02.0",
+      "Title": "SABER Level1B Product!"
+    },
+    "paper_record_url": "https://agupubs.onlinelibrary.wiley.com/doi/full/10.1029/2003GL017627"
+  },
+  "source_id": "timed_saber_sts112_orbit_04507",
+  "status": "source-bound radiance screen; no provider comparison accepted"
+}

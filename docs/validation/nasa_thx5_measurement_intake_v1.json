@@ -1,0 +1,101 @@
+{
+  "case_id": "SMC020-2001",
+  "limitations": [
+    "the PIV/Raman flow measurements are not a complete nozzle-exit radial thermodynamic state",
+    "the datasets include turbulent mixing and must not be treated as inviscid MOC truth without a matched measurement operator",
+    "the two PIV workbook velocity values come from separate measurement arrangements and must remain separate",
+    "no uncertainty mapping to an Exhaust-Plume model output has been accepted"
+  ],
+  "matched_provider_comparison_created": false,
+  "physical_validation_verified": false,
+  "piv": {
+    "nearest_x_over_d_1_plane": {
+      "coordinate_offset_over_d": 0.006143700787401674,
+      "measured_x_over_d": 1.0061437007874017,
+      "operator_id": "op.measurement.nasa-thx5-piv-nearest-plane-v1",
+      "row_count": 244
+    },
+    "nozzle_diameter_m": 0.0508,
+    "row_count": 236924,
+    "source_member": "source_members/PIV_Processing_Results_THX19/SMC020/2001/Streamwise_PIV/smc020_2001_MN_99.dat",
+    "source_sha256": "fd8ea14d958e83c2cf01e66cf5270e82123098f043e47705248afe43be0c0d85",
+    "variable_names": [
+      "X mm",
+      "Y mm",
+      "U m/s",
+      "V m/s",
+      "Velocity m/s",
+      "Flow Angle",
+      "Vorticity 1/s",
+      "u'v' [m^2/s^2] ",
+      "u'u' [m^2/s^2] ",
+      "v'v' [m^2/s^2] ",
+      "Total Turb m/s",
+      "NUM"
+    ]
+  },
+  "production_claim_allowed": false,
+  "raman": {
+    "density": {
+      "operator_id": "op.measurement.nasa-thx5-raman-exact-station-v1",
+      "radial_point_counts": [
+        14,
+        15,
+        14,
+        13,
+        10,
+        9,
+        9,
+        7,
+        6
+      ],
+      "source_member": "source_members/Raman_Processing_Results_THX19/SMC020/2001/Density/THX5_20Nov19b_21Nov19_Radial_Rho_all_stat.dat",
+      "source_sha256": "d46acf4cdf1913f9bb9255e0347025aafbf44f69dacc158115bc4301a8f71849",
+      "station_x_over_d": [
+        1.0,
+        2.0,
+        4.0,
+        6.0,
+        8.0,
+        10.0,
+        12.0,
+        16.0,
+        20.0
+      ],
+      "units": "kg/m^3"
+    },
+    "temperature": {
+      "operator_id": "op.measurement.nasa-thx5-raman-exact-station-v1",
+      "radial_point_counts": [
+        14,
+        15,
+        14,
+        13,
+        10,
+        9,
+        9,
+        7,
+        6
+      ],
+      "source_member": "source_members/Raman_Processing_Results_THX19/SMC020/2001/Temperature/THX5_20Nov19b_21Nov19_Radial_stat_c.dat",
+      "source_sha256": "4fb119652f3dd80aea9dce711ea50188bf9c25e8594beee278f78ad295443005",
+      "station_x_over_d": [
+        1.0,
+        2.0,
+        4.0,
+        6.0,
+        8.0,
+        10.0,
+        12.0,
+        16.0,
+        20.0
+      ],
+      "units": "K"
+    }
+  },
+  "schema_id": "nasa-thx5-loaded-dataset@1",
+  "source_id": "nasa_thx5_supersonic_jets_2020",
+  "source_profile_admitted": false,
+  "source_record_url": "https://ntrs.nasa.gov/citations/20205007269",
+  "subset_sha256": "eccfde233fc3d3275845b7b99ad46643d4f98547cdfb6ec688ff02a7085dcf75"
+}

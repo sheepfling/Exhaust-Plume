@@ -29,7 +29,7 @@ from exhaust_plume.models.moc.primitives import CharacteristicState
 from exhaust_plume.models.moc.source_strip import (
   MocSourceCharacteristicStripResult,
   MocSourceStripCausticShockSeedResult,
-  assemble_source_characteristic_strip,
+  assemble_source_characteristic_strip_with_source_pressures,
 )
 
 __all__ = (
@@ -82,6 +82,11 @@ class MocCausticUpstreamRemeshRequest:
   ``outer_source_states[0]`` is the selected one-sided pre-shock state at the
   caustic event.  Later outer samples are the trace that a coupled physical
   remesher must provide.  No default outer trace is generated here.
+
+  ``total_pressure_Pa`` remains the reference/legacy value and must match the
+  caustic seed. Optional family rows retain supplied nonuniform total-pressure
+  lineage in the bounded strip; they do not infer entropy production or solve
+  entropy transport.
   """
 
   seed: MocSourceStripCausticShockSeedResult
@@ -99,6 +104,10 @@ class MocCausticUpstreamRemeshRequest:
   # prior chain handoff so the upstream-domain solve cannot be detached from
   # the cell being continued.
   incoming_handoff: tuple[MocChainBoundarySample, ...] = ()
+  # Optional family pressure rows retain entropy changes across a continued
+  # shock field. Omitting both keeps the legacy uniform-pressure behavior.
+  centerline_total_pressure_Pa: tuple[float, ...] = ()
+  outer_total_pressure_Pa: tuple[float, ...] = ()
 
   def __post_init__(self) -> None:
     if not isinstance(self.seed, MocSourceStripCausticShockSeedResult):
@@ -146,6 +155,9 @@ class MocCausticUpstreamRemeshRequest:
         'caustic upstream remesh requires a bounded detected caustic event'
       )
     ####
+    if isinstance(self.total_pressure_Pa, bool):
+      raise ValueError('total_pressure_Pa must be finite and positive')
+    ####
     pressure = float(self.total_pressure_Pa)
     if not isfinite(pressure) or pressure <= 0.0:
       raise ValueError('total_pressure_Pa must be finite and positive')
@@ -161,6 +173,63 @@ class MocCausticUpstreamRemeshRequest:
     ):
       raise ValueError(
         'total_pressure_Pa must match the caustic seed total pressure'
+      )
+    ####
+    try:
+      centerline_pressure_values = tuple(self.centerline_total_pressure_Pa)
+      outer_pressure_values = tuple(self.outer_total_pressure_Pa)
+    except TypeError as error:
+      raise ValueError('source total-pressure rows must be iterable') from error
+    ####
+    if bool(centerline_pressure_values) != bool(outer_pressure_values):
+      raise ValueError(
+        'centerline and outer total-pressure rows must be supplied together'
+      )
+    ####
+    if not centerline_pressure_values:
+      centerline_pressure_values = (pressure,) * len(centerline)
+      outer_pressure_values = (pressure,) * len(outer)
+    ####
+    if (
+      len(centerline_pressure_values) != len(centerline)
+      or len(outer_pressure_values) != len(outer)
+    ):
+      raise ValueError(
+        'each source total-pressure row must match its state trace'
+      )
+    ####
+    normalized_pressure_rows: list[tuple[float, ...]] = []
+    for row_name, row in (
+      ('centerline_total_pressure_Pa', centerline_pressure_values),
+      ('outer_total_pressure_Pa', outer_pressure_values),
+    ):
+      values: list[float] = []
+      for value in row:
+        if isinstance(value, bool):
+          raise ValueError(f'{row_name} values must be finite and positive')
+        ####
+        try:
+          resolved = float(value)
+        except (TypeError, ValueError, OverflowError) as error:
+          raise ValueError(
+            f'{row_name} values must be finite and positive'
+          ) from error
+        ####
+        if not isfinite(resolved) or resolved <= 0.0:
+          raise ValueError(f'{row_name} values must be finite and positive')
+        ####
+        values.append(resolved)
+      ####
+      normalized_pressure_rows.append(tuple(values))
+    ####
+    centerline_pressure_values, outer_pressure_values = normalized_pressure_rows
+    if abs(outer_pressure_values[0] - float(seed_pressure)) > 1.0e-12 * max(
+      1.0,
+      abs(outer_pressure_values[0]),
+      abs(float(seed_pressure)),
+    ):
+      raise ValueError(
+        'outer total pressure at the event must match the caustic seed'
       )
     ####
     try:
@@ -210,6 +279,12 @@ class MocCausticUpstreamRemeshRequest:
     object.__setattr__(self, 'outer_source_states', outer)
     object.__setattr__(self, 'total_pressure_Pa', pressure)
     object.__setattr__(self, 'incoming_handoff', incoming_handoff)
+    object.__setattr__(
+      self,
+      'centerline_total_pressure_Pa',
+      centerline_pressure_values,
+    )
+    object.__setattr__(self, 'outer_total_pressure_Pa', outer_pressure_values)
     object.__setattr__(self, 'centerline_y_m', centerline_y)
     object.__setattr__(self, 'outer_boundary_kind', boundary_kind)
     object.__setattr__(self, 'position_tolerance_m', tolerance)
@@ -243,6 +318,21 @@ class MocCausticUpstreamRemeshRequest:
     return float(pressure)
   ####
 
+  @property
+  def total_pressure_model(self) -> str:
+    """Describe the pressure lineage used by the source traces."""
+
+    pressures = (
+      *self.centerline_total_pressure_Pa,
+      *self.outer_total_pressure_Pa,
+    )
+    return (
+      'uniform-isentropic-source-strip'
+      if all(value == self.total_pressure_Pa for value in pressures)
+      else 'source-family-carried-total-pressure'
+    )
+  ####
+
   def as_report(self) -> dict[str, object]:
     return {
       'event_point_m': self.event_point_m,
@@ -250,6 +340,11 @@ class MocCausticUpstreamRemeshRequest:
       'centerline_source_count': len(self.centerline_source_states),
       'outer_source_count': len(self.outer_source_states),
       'total_pressure_Pa': self.total_pressure_Pa,
+      'centerline_total_pressure_Pa': list(
+        self.centerline_total_pressure_Pa
+      ),
+      'outer_total_pressure_Pa': list(self.outer_total_pressure_Pa),
+      'total_pressure_model': self.total_pressure_model,
       'incoming_handoff_sample_count': len(self.incoming_handoff),
       'incoming_handoff_points_m': [
         list(sample.point_m) for sample in self.incoming_handoff
@@ -433,10 +528,12 @@ def solve_caustic_upstream_remesh(
 ) -> MocCausticUpstreamRemeshResult:
   """Assemble and verify the explicit Cauchy patch at a caustic.
 
-  This function solves compatibility and topology only.  The outer trace is
-  never generated, extended, or extrapolated.  Consequently a converged
-  result supplies a bounded upstream field for research continuation while
-  keeping shock/entropy and ambient closure as separate gates.
+  This function solves compatibility and topology only. The supplied family
+  total-pressure rows are carried through the source-strip assembler; missing
+  rows use the legacy uniform reference value. The outer trace is never
+  generated, extended, or extrapolated. Consequently a converged result
+  supplies a bounded upstream field for research continuation while keeping
+  entropy transport, shock, and ambient closure as separate gates.
   """
 
   if not isinstance(request, MocCausticUpstreamRemeshRequest):
@@ -523,10 +620,11 @@ def solve_caustic_upstream_remesh(
     )
   ####
 
-  strip = assemble_source_characteristic_strip(
+  strip = assemble_source_characteristic_strip_with_source_pressures(
     centerline,
     outer,
-    request.total_pressure_Pa,
+    request.centerline_total_pressure_Pa,
+    request.outer_total_pressure_Pa,
     position_tolerance_m=position_tolerance,
     invariant_tolerance=invariant_tolerance,
   )
@@ -580,7 +678,7 @@ def solve_caustic_upstream_remesh(
       outer_trace_verified=outer_trace_verified,
       message=(
         'assembled caustic upstream field did not reproduce the selected '
-        'event state and isentropic static pressure'
+        'event state and carried static pressure'
       ),
     )
   ####

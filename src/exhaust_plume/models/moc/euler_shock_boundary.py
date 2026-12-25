@@ -255,6 +255,8 @@ class MocEulerShockBoundaryCurveResult:
   chain_promotion_blocked: bool = True
   production_claim_allowed: bool = False
   zero_strength_endpoints_allowed: bool = False
+  zero_strength_start_allowed: bool = False
+  zero_strength_end_allowed: bool = False
   message: str = ''
 
   def __post_init__(self) -> None:
@@ -364,6 +366,8 @@ class MocEulerShockBoundaryCurveResult:
       'chain_promotion_blocked',
       'production_claim_allowed',
       'zero_strength_endpoints_allowed',
+      'zero_strength_start_allowed',
+      'zero_strength_end_allowed',
     ):
       if not isinstance(getattr(self, name), bool):
         raise TypeError(f'{name} must be a bool')
@@ -451,6 +455,8 @@ class MocEulerShockBoundaryCurveResult:
       'chain_promotion_blocked': self.chain_promotion_blocked,
       'production_claim_allowed': self.production_claim_allowed,
       'zero_strength_endpoints_allowed': self.zero_strength_endpoints_allowed,
+      'zero_strength_start_allowed': self.zero_strength_start_allowed,
+      'zero_strength_end_allowed': self.zero_strength_end_allowed,
       'message': self.message,
     }
   ####
@@ -871,6 +877,9 @@ def fit_euler_consistent_shock_boundary(
   shock_angle_tolerance_rad: float = 1.0e-8,
   residual_tolerance: float = 1.0e-8,
   allow_zero_strength_endpoints: bool = False,
+  allow_zero_strength_start: bool | None = None,
+  allow_zero_strength_end: bool | None = None,
+  collect_all_geometry_residuals: bool = False,
 ) -> MocEulerShockBoundaryCurveResult:
   """Fit a sampled shock curve using the conservative turn orientation.
 
@@ -881,11 +890,15 @@ def fit_euler_consistent_shock_boundary(
   still only a shock Cauchy boundary.  If its tangent lies inside the
   downstream Mach cone, a companion boundary is required before a two-family
   post-shock field can be assembled.  When
-  ``allow_zero_strength_endpoints`` is enabled, the first and last samples may
-  be exact Mach-wave endpoints (zero turn, unchanged Mach number and total
-  pressure).  Those endpoints are retained as degenerate boundary samples;
-  non-endpoint samples must still share one non-degenerate characteristic
-  orientation.
+  ``allow_zero_strength_endpoints`` preserves the legacy option to allow both
+  ends to be exact Mach-wave endpoints. ``allow_zero_strength_start`` and
+  ``allow_zero_strength_end`` override that policy independently. An allowed
+  endpoint is treated as zero-strength only when its requested turn is within
+  the angle tolerance; other samples must still share one non-degenerate
+  characteristic orientation. ``collect_all_geometry_residuals`` is a
+  diagnostic mode that continues after local tangent mismatches so every
+  sample's signed mismatch can be inspected. It still returns a geometry
+  failure and does not relax any acceptance gate.
   """
 
   try:
@@ -932,6 +945,37 @@ def fit_euler_consistent_shock_boundary(
       shock_angle_tolerance_rad=angle_tolerance,
     )
   ####
+  for name, value in (
+    ('allow_zero_strength_start', allow_zero_strength_start),
+    ('allow_zero_strength_end', allow_zero_strength_end),
+  ):
+    if value is not None and not isinstance(value, bool):
+      return _curve_failure(
+        MocEulerShockBoundaryStatus.INVALID_INPUT,
+        f'{name} must be a bool or None',
+        residual_tolerance=tolerance,
+        shock_angle_tolerance_rad=angle_tolerance,
+      )
+    ####
+  ####
+  if not isinstance(collect_all_geometry_residuals, bool):
+    return _curve_failure(
+      MocEulerShockBoundaryStatus.INVALID_INPUT,
+      'collect_all_geometry_residuals must be a bool',
+      residual_tolerance=tolerance,
+      shock_angle_tolerance_rad=angle_tolerance,
+    )
+  ####
+  zero_strength_start_allowed = (
+    allow_zero_strength_endpoints
+    if allow_zero_strength_start is None
+    else allow_zero_strength_start
+  )
+  zero_strength_end_allowed = (
+    allow_zero_strength_endpoints
+    if allow_zero_strength_end is None
+    else allow_zero_strength_end
+  )
   if len(samples) < 2:
     return _curve_failure(
       MocEulerShockBoundaryStatus.INVALID_INPUT,
@@ -1039,6 +1083,8 @@ def fit_euler_consistent_shock_boundary(
   completed_energy: list[float] = []
   completed_tangent: list[float] = []
   completed_orientations: list[MocEulerShockBoundaryOrientation] = []
+  completed_zero_strength_endpoints: list[bool] = []
+  first_geometry_failure: tuple[int, float] | None = None
 
   def failure(
     status: MocEulerShockBoundaryStatus,
@@ -1049,6 +1095,11 @@ def fit_euler_consistent_shock_boundary(
       message,
       residual_tolerance=tolerance,
       shock_angle_tolerance_rad=angle_tolerance,
+      zero_strength_endpoints_allowed=(
+        zero_strength_start_allowed and zero_strength_end_allowed
+      ),
+      zero_strength_start_allowed=zero_strength_start_allowed,
+      zero_strength_end_allowed=zero_strength_end_allowed,
       upstream_states=tuple(completed_upstream),
       downstream_states=tuple(completed_downstream),
       shock_points_m=tuple(completed_points),
@@ -1085,9 +1136,12 @@ def fit_euler_consistent_shock_boundary(
     zip(samples, pressures, points, target_angles, strict=True)
   ):
     turn = state.theta_rad - target_angle
+    endpoint_zero_strength_allowed = bool(
+      (index == 0 and zero_strength_start_allowed)
+      or (index == len(samples) - 1 and zero_strength_end_allowed)
+    )
     is_zero_strength_endpoint = bool(
-      allow_zero_strength_endpoints
-      and index in (0, len(samples) - 1)
+      endpoint_zero_strength_allowed
       and abs(turn) <= angle_tolerance
     )
     if is_zero_strength_endpoint:
@@ -1203,11 +1257,17 @@ def fit_euler_consistent_shock_boundary(
     completed_energy.append(energy)
     completed_tangent.append(tangent_residual)
     completed_orientations.append(orientation)
+    completed_zero_strength_endpoints.append(is_zero_strength_endpoint)
     if abs(tangent_residual) > angle_tolerance:
-      return failure(
-        MocEulerShockBoundaryStatus.GEOMETRY_FAILURE,
-        f'shock curve sample {index} tangent disagrees with attached shock angle by {tangent_residual}',
-      )
+      if first_geometry_failure is None:
+        first_geometry_failure = (index, tangent_residual)
+      ####
+      if not collect_all_geometry_residuals:
+        return failure(
+          MocEulerShockBoundaryStatus.GEOMETRY_FAILURE,
+          f'shock curve sample {index} tangent disagrees with attached shock angle by {tangent_residual}',
+        )
+      ####
     ####
     if max(mass, momentum, energy) > tolerance:
       return failure(
@@ -1220,8 +1280,7 @@ def fit_euler_consistent_shock_boundary(
     value
     for index, value in enumerate(completed_orientations)
     if not (
-      allow_zero_strength_endpoints
-      and index in (0, len(completed_orientations) - 1)
+      completed_zero_strength_endpoints[index]
       and value is MocEulerShockBoundaryOrientation.CHARACTERISTIC_DEGENERATE
     )
   )
@@ -1241,6 +1300,13 @@ def fit_euler_consistent_shock_boundary(
     return failure(
       MocEulerShockBoundaryStatus.CHARACTERISTIC_ORIENTATION_FAILURE,
       'shock curve crosses downstream characteristic orientations',
+    )
+  ####
+  if first_geometry_failure is not None:
+    index, tangent_residual = first_geometry_failure
+    return failure(
+      MocEulerShockBoundaryStatus.GEOMETRY_FAILURE,
+      f'shock curve sample {index} tangent disagrees with attached shock angle by {tangent_residual}; collected all local geometry residuals for diagnosis',
     )
   ####
   orientation = (
@@ -1272,7 +1338,11 @@ def fit_euler_consistent_shock_boundary(
     maximum_tangent_residual_rad=max(abs(value) for value in completed_tangent),
     residual_tolerance=tolerance,
     shock_angle_tolerance_rad=angle_tolerance,
-    zero_strength_endpoints_allowed=allow_zero_strength_endpoints,
+    zero_strength_endpoints_allowed=(
+      zero_strength_start_allowed and zero_strength_end_allowed
+    ),
+    zero_strength_start_allowed=zero_strength_start_allowed,
+    zero_strength_end_allowed=zero_strength_end_allowed,
     message=(
       'locally Euler-consistent shock boundary converged; '
       + (
@@ -1296,6 +1366,8 @@ def fit_euler_consistent_shock_boundary_from_geometry(
   shock_angle_tolerance_rad: float = 1.0e-8,
   residual_tolerance: float = 1.0e-8,
   allow_zero_strength_endpoints: bool = False,
+  allow_zero_strength_start: bool | None = None,
+  allow_zero_strength_end: bool | None = None,
 ) -> MocEulerShockBoundaryCurveResult:
   """Reconcile downstream turns to a retained shock geometry.
 
@@ -1311,9 +1383,9 @@ def fit_euler_consistent_shock_boundary_from_geometry(
   post-shock field, or a continued chain cell.  In particular, a successful
   curve is not evidence that the retained geometry came from a globally
   coupled free-boundary solution.  With
-  ``allow_zero_strength_endpoints`` enabled, the first and last geometry
-  tangents may be exact Mach-wave tangents; the ordinary fitter retains those
-  samples as zero-strength endpoints.
+  ``allow_zero_strength_endpoints`` preserves the legacy option to allow both
+  ends to be zero-strength Mach-wave tangents. ``allow_zero_strength_start``
+  and ``allow_zero_strength_end`` override the policy independently.
   """
 
   try:
@@ -1359,6 +1431,29 @@ def fit_euler_consistent_shock_boundary_from_geometry(
       shock_angle_tolerance_rad=angle_tolerance,
     )
   ####
+  for name, value in (
+    ('allow_zero_strength_start', allow_zero_strength_start),
+    ('allow_zero_strength_end', allow_zero_strength_end),
+  ):
+    if value is not None and not isinstance(value, bool):
+      return _curve_failure(
+        MocEulerShockBoundaryStatus.INVALID_INPUT,
+        f'{name} must be a bool or None',
+        residual_tolerance=tolerance,
+        shock_angle_tolerance_rad=angle_tolerance,
+      )
+    ####
+  ####
+  zero_strength_start_allowed = (
+    allow_zero_strength_endpoints
+    if allow_zero_strength_start is None
+    else allow_zero_strength_start
+  )
+  zero_strength_end_allowed = (
+    allow_zero_strength_endpoints
+    if allow_zero_strength_end is None
+    else allow_zero_strength_end
+  )
   if len(samples) < 2:
     return _curve_failure(
       MocEulerShockBoundaryStatus.INVALID_INPUT,
@@ -1459,8 +1554,10 @@ def fit_euler_consistent_shock_boundary_from_geometry(
     beta = state.theta_rad - shock_angle
     mach_angle = state.mu_rad
     is_zero_strength_endpoint = bool(
-      allow_zero_strength_endpoints
-      and index in (0, len(points) - 1)
+      (
+        (index == 0 and zero_strength_start_allowed)
+        or (index == len(points) - 1 and zero_strength_end_allowed)
+      )
       and abs(beta - mach_angle) <= angle_tolerance
     )
     if (
@@ -1518,5 +1615,7 @@ def fit_euler_consistent_shock_boundary_from_geometry(
     shock_angle_tolerance_rad=angle_tolerance,
     residual_tolerance=tolerance,
     allow_zero_strength_endpoints=allow_zero_strength_endpoints,
+    allow_zero_strength_start=zero_strength_start_allowed,
+    allow_zero_strength_end=zero_strength_end_allowed,
   )
 ####

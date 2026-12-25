@@ -9,7 +9,7 @@ from __future__ import annotations
 from typing import Protocol, runtime_checkable
 from uuid import UUID
 
-from pydantic import Field, model_validator
+from pydantic import Field, field_validator, model_validator
 
 from exhaust_plume.api.contracts import ProductResult, SnapshotRequest, StrictFrozenModel
 
@@ -27,8 +27,20 @@ class ProviderDescriptor(StrictFrozenModel):
   capabilities: tuple[CapabilityAdvertisement, ...]
   static_time: bool
 
+  @field_validator('provider_type', 'provider_version')
+  @classmethod
+  def validate_identity_text(cls, value: str) -> str:
+    if not value.strip():
+      raise ValueError('provider identity text must not be blank')
+    ####
+    return value
+  ####
+
   @model_validator(mode='after')
   def validate_capabilities(self) -> ProviderDescriptor:
+    if not self.capabilities:
+      raise ValueError('provider must advertise at least one capability')
+    ####
     identities = [(capability.capability_id, capability.schema_version) for capability in self.capabilities]
     if len(set(identities)) != len(identities):
       raise ValueError('provider capabilities must be unique')

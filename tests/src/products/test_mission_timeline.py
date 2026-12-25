@@ -1,18 +1,24 @@
 from __future__ import annotations
 
-from dataclasses import replace
+from collections.abc import Callable, Sequence
+from copy import copy
+from dataclasses import dataclass, replace
+import json
 from math import sqrt
 
 import pytest
 
 from exhaust_plume.api.v1 import (
     Pose,
+    SampleStatus,
     SampleStatusCode,
     SPECTRAL_RAY_TRANSFER_V1,
     SpectralRayTransferRequest,
+    SpectralSignatureResult,
     TimeModel,
     VisualSampling,
     VisualSectionedTubeRequest,
+    canonical_digest,
 )
 from exhaust_plume.contracts.ray_transfer_v1 import (
     SpectralRayTransferResult as ProviderSpectralRayTransferResult,
@@ -20,10 +26,17 @@ from exhaust_plume.contracts.ray_transfer_v1 import (
 from exhaust_plume.geometry import SectionedTubeSupport
 from exhaust_plume.products import (
     GrayRadiationProfile,
+    GrayOpticalProfile,
+    MissionControlPoint,
+    MissionControlSchedule,
     MissionFpaEvaluator,
     MissionFpaTimeline,
     MissionProductEvaluator,
+    MissionRayTransferSample,
+    MissionRayTransferEvaluator,
+    MissionRayTransferTimeline,
     MissionSignatureEvaluator,
+    MissionSignatureInputs,
     MissionState,
     MissionTimeline,
     MissionTimelineRangeError,
@@ -31,16 +44,31 @@ from exhaust_plume.products import (
     ModelSignatureSampling,
     ModelSignatureReadiness,
     ModelVisualizationLane,
+    PdasMissionAtmosphereProfile,
+    PressureCorrectedRocketEngine,
+    SignatureAngularBinning,
     LineRadiationProfile,
     SignatureTimeline,
+    SignatureTimelineSample,
     SignatureTimelineQuery,
+    SignatureTimelineSelectionError,
     SectionedGrayRadiationProfile,
+    StandardizedModelVisualization,
     SpectralLine,
+    VerticalMissionPropagator,
     build_signature_angular_heatmap,
+    build_signature_direction_series,
     evaluate_model_signature,
+    render_mission_signature_timeline_gallery,
+    render_signature_timeline_gallery,
     standardize_model_visualization,
 )
-from exhaust_plume.providers import GrayRayTransferDefinition, GrayRayTransferProvider
+from exhaust_plume.providers import (
+    GrayRayTransferDefinition,
+    GrayRayTransferProvider,
+    PlanarMocGrayRayTransferDefinition,
+    PlanarMocGrayRayTransferProvider,
+)
 from exhaust_plume.validation import (
     AtmosphericPathLayer,
     DetectorResponse,
@@ -49,9 +77,9 @@ from exhaust_plume.validation import (
     FpaPixelGeometry,
 )
 
-from src.models.moc.test_reflected_domain import _patch
 from src.products.test_model_signature import _profile, _straight_bundles
 from src.products.test_model_visualization import (
+    _MocResult,
     _basic_result,
     _curved_result,
     _reduced_result,
@@ -110,12 +138,82 @@ def _profile_for_state(state: MissionState) -> GrayRadiationProfile:
 ####
 
 
-def _fpa_geometry() -> FpaPixelGeometry:
+def _signature_inputs_for_state(
+    visualization: StandardizedModelVisualization,
+    optical_profile_at: Callable[[MissionState], GrayOpticalProfile],
+    atmospheric_path_layers_at: Callable[
+        [MissionState], Sequence[AtmosphericPathLayer] | None
+    ] | None = None,
+) -> Callable[[MissionState], MissionSignatureInputs]:
+    def resolve(state: MissionState) -> MissionSignatureInputs:
+        layers = (
+            None
+            if atmospheric_path_layers_at is None
+            else atmospheric_path_layers_at(state)
+        )
+        return MissionSignatureInputs.for_state(
+            state,
+            visualization=visualization,
+            optical_profile=optical_profile_at(state),
+            atmospheric_path_layers=layers,
+        )
+    ####
+    return resolve
+####
+
+
+def _product_signature_inputs_for_state(
+    optical_profile_at: Callable[[MissionState], GrayOpticalProfile],
+    atmospheric_path_layers_at: Callable[
+        [MissionState], Sequence[AtmosphericPathLayer] | None
+    ] | None = None,
+) -> Callable[[MissionState, StandardizedModelVisualization], MissionSignatureInputs]:
+    def resolve(
+        state: MissionState,
+        visualization: StandardizedModelVisualization,
+    ) -> MissionSignatureInputs:
+        layers = (
+            None
+            if atmospheric_path_layers_at is None
+            else atmospheric_path_layers_at(state)
+        )
+        return MissionSignatureInputs.for_state(
+            state,
+            visualization=visualization,
+            optical_profile=optical_profile_at(state),
+            atmospheric_path_layers=layers,
+        )
+    ####
+    return resolve
+####
+
+
+def _synthetic_moc_visualization_result():
+    """Return a display fixture that does not claim physical MOC closure."""
+
+    result = _MocResult()
+    result.field = copy(result.field)
+    result.field.physical_closure_verified = False
+    result.field.production_claim_allowed = False
+    result.status = "synthetic-visualization-test-fixture"
+    result.physical_closure_verified = False
+    result.production_claim_allowed = False
+    result.production_promotion_gates = {
+        "physical_closure_verified": False,
+        "canonical_free_boundary_verified": False,
+        "refinement_verified": False,
+    }
+    return result
+####
+
+
+def _fpa_geometry(request: SpectralRayTransferRequest) -> FpaPixelGeometry:
     return FpaPixelGeometry(
         width_px=2,
         height_px=1,
         ray_pixel_indices_row_col=((0, 0), (0, 1)),
         ray_collection_weights_m2_sr=(1.0e-6, 2.0e-6),
+        ray_request_digest_sha256=canonical_digest(request),
         camera_optics=FpaCameraOptics(
             camera_id="mission-camera",
             focal_length_m=0.05,
@@ -139,7 +237,7 @@ def _detector_for_mission() -> DetectorResponse:
 
 def _ray_transfer_for_state(
     state: MissionState,
-) -> tuple[tuple[float, ...], ProviderSpectralRayTransferResult]:
+) -> tuple[SpectralRayTransferRequest, ProviderSpectralRayTransferResult]:
     definition = GrayRayTransferDefinition(
         frame_id="sensor",
         support=SectionedTubeSupport(
@@ -159,21 +257,22 @@ def _ray_transfer_for_state(
             dynamic_state=state.snapshot_dynamic_state(),
             ambient_state=state.snapshot_ambient_state(),
         )
+        request = SpectralRayTransferRequest(
+            ray_frame_id="sensor",
+            ray_origins_m=((-2.0, 0.0, 0.0), (4.0, 0.0, 0.0)),
+            ray_directions=((1.0, 0.0, 0.0), (-1.0, 0.0, 0.0)),
+            ray_t_min_m=(0.0, 0.0),
+            ray_t_max_m=(10.0, 10.0),
+            wavelengths_m=definition.wavelengths_m,
+        )
         result = snapshot.evaluate(
             SPECTRAL_RAY_TRANSFER_V1,
-            SpectralRayTransferRequest(
-                ray_frame_id="sensor",
-                ray_origins_m=((-2.0, 0.0, 0.0), (4.0, 0.0, 0.0)),
-                ray_directions=((1.0, 0.0, 0.0), (-1.0, 0.0, 0.0)),
-                ray_t_min_m=(0.0, 0.0),
-                ray_t_max_m=(10.0, 10.0),
-                wavelengths_m=definition.wavelengths_m,
-            ),
+            request,
         )
     finally:
         session.close()
     ####
-    return definition.wavelengths_m, result
+    return request, result
 ####
 
 
@@ -215,13 +314,606 @@ def test_timeline_interpolates_vehicle_state_and_cursor_is_functional() -> None:
 ####
 
 
+def test_propagated_mission_timeline_feeds_three_bound_products() -> None:
+    initial_state = MissionState(
+        time_s=0.0,
+        source_pose=_pose((0.0, 0.0, 1_000.0)),
+        geopotential_altitude_m=1_000.0,
+        throttle_fraction=0.5,
+        remaining_propellant_mass_kg=100.0,
+        operating_point_id="boost",
+    )
+    propagator = VerticalMissionPropagator(
+        engine=PressureCorrectedRocketEngine(
+            engine_id="test-booster",
+            version="1",
+            vacuum_thrust_N=10_000.0,
+            mass_flow_kg_s=0.1,
+            exit_area_m2=0.01,
+        ),
+        controls=MissionControlSchedule((
+            MissionControlPoint(0.0, 0.5, "boost"),
+            MissionControlPoint(2.0, 0.5, "boost"),
+        )),
+        atmosphere=PdasMissionAtmosphereProfile(),
+        dry_mass_kg=500.0,
+        maximum_step_s=0.2,
+    )
+    propagation = propagator.propagate(initial_state, (0.0, 1.0, 2.0))
+    visualization = _straight_bundles()[0]
+    evaluator = MissionSignatureEvaluator(
+        timeline=propagation.timeline,
+        inputs_at=_signature_inputs_for_state(visualization, _profile_for_state),
+        sampling=ModelSignatureSampling(
+            source_to_observer_directions=((1.0, 0.0, 0.0),),
+            transverse_sample_count=5,
+        ),
+    )
+    visual_evaluator = MissionVisualizationEvaluator(
+        timeline=propagation.timeline,
+        visualization_at=lambda _state: visualization,
+        request=VisualSectionedTubeRequest(
+            output_frame_id=visualization.frame_id,
+            sampling=VisualSampling(maximum_section_count=8),
+        ),
+    )
+    fpa_evaluator = MissionFpaEvaluator(
+        timeline=propagation.timeline,
+        ray_transfer_at=_ray_transfer_for_state,
+        geometry_at=lambda _state, request: _fpa_geometry(request),
+        detector_at=lambda _state: _detector_for_mission(),
+        exposure_s_at=lambda _state: 1.0,
+    )
+
+    times_s = (0.0, 0.5, 1.0, 2.0)
+    visual_samples = tuple(visual_evaluator.sample_at(time_s) for time_s in times_s)
+    signature_timeline = evaluator.evaluate_timeline(times_s)
+    fpa_timeline = fpa_evaluator.evaluate_timeline(times_s)
+
+    assert signature_timeline.times_s == times_s
+    assert fpa_timeline.times_s == times_s
+    assert tuple(sample.state.time_s for sample in visual_samples) == times_s
+    for index, (visual_sample, signature_sample, fpa_sample) in enumerate(
+        zip(visual_samples, signature_timeline.samples, fpa_timeline.samples, strict=True)
+    ):
+        state = propagation.timeline.sample_at(times_s[index])
+        visual_snapshot = visual_sample.visual_product.metadata.snapshot
+        assert visual_snapshot.time_s == state.time_s
+        assert visual_snapshot.source_pose == state.source_pose
+        assert visual_snapshot.dynamic_state_digest_sha256 == canonical_digest(
+            state.snapshot_dynamic_state()
+        )
+        assert visual_snapshot.ambient_state_digest_sha256 == canonical_digest(
+            state.snapshot_ambient_state()
+        )
+
+        signature_snapshot = signature_sample.result.metadata.snapshot
+        optical_profile = _profile_for_state(state)
+        expected_dynamic_state = {
+            "flow_model_lane": visualization.lane_id,
+            "flow_model_id": visualization.model_id,
+            "optical_profile_id": optical_profile.profile_id,
+            "caller_dynamic_state": state.snapshot_dynamic_state(),
+        }
+        assert signature_snapshot.time_s == state.time_s
+        assert signature_snapshot.source_pose == state.source_pose
+        assert signature_snapshot.dynamic_state_digest_sha256 == canonical_digest(
+            expected_dynamic_state
+        )
+        assert signature_snapshot.ambient_state_digest_sha256 == canonical_digest(
+            state.snapshot_ambient_state()
+        )
+        assert fpa_sample.state == state
+        assert fpa_sample.ray_transfer.metadata.snapshot.time_s == state.time_s
+        assert fpa_sample.ray_transfer.metadata.snapshot.source_pose == state.source_pose
+        assert fpa_sample.ray_transfer.metadata.snapshot.dynamic_state_digest_sha256 == canonical_digest(
+            state.snapshot_dynamic_state()
+        )
+        assert fpa_sample.ray_transfer.metadata.snapshot.ambient_state_digest_sha256 == canonical_digest(
+            state.snapshot_ambient_state()
+        )
+    ####
+    assert propagation.physical_validation_verified is False
+    assert propagation.production_claim_allowed is False
+####
+
+
+def test_mission_state_deep_freezes_nested_context_values() -> None:
+    chemistry = {"h2o_mole_fraction": 0.1}
+    calibration_tags = ["nominal", "chamber-a"]
+    state = MissionState(
+        time_s=0.0,
+        source_pose=_pose((0.0, 0.0, 0.0)),
+        dynamic_state={
+            "chemistry": chemistry,
+            "calibration_tags": calibration_tags,
+        },
+    )
+
+    chemistry["h2o_mole_fraction"] = 0.9
+    calibration_tags.append("mutated")
+
+    assert state.dynamic_state["chemistry"]["h2o_mole_fraction"] == pytest.approx(0.1)
+    assert state.dynamic_state["calibration_tags"] == ("nominal", "chamber-a")
+    with pytest.raises(TypeError):
+        state.dynamic_state["chemistry"]["h2o_mole_fraction"] = 0.5
+    ####
+####
+
+
+@pytest.mark.parametrize('field', ('dynamic_state', 'ambient_state'))
+def test_mission_context_rejects_ambiguous_nested_keys(field: str) -> None:
+    with pytest.raises(ValueError, match='context keys must be strings'):
+        MissionState(
+            time_s=0.0,
+            source_pose=_pose((0.0, 0.0, 0.0)),
+            **{field: {'nested': [{1: 'numeric', '1': 'text'}]}},
+        )
+    ####
+####
+
+
+def test_mission_context_rejects_mutable_objects_and_cycles() -> None:
+    @dataclass
+    class MutableValue:
+        value: float
+    ####
+
+    cycle: list[object] = []
+    cycle.append(cycle)
+    for value in (MutableValue(1.0), cycle, float('nan')):
+        with pytest.raises(ValueError, match='canonicalizable contract data'):
+            MissionState(
+                time_s=0.0,
+                source_pose=_pose((0.0, 0.0, 0.0)),
+                dynamic_state={'value': value},
+            )
+        ####
+    ####
+####
+
+
+def test_timeline_linearly_interpolates_only_declared_nested_context_paths() -> None:
+    lower = MissionState(
+        time_s=0.0,
+        source_pose=_pose((0.0, 0.0, 0.0)),
+        throttle_fraction=1.0,
+        dynamic_state={
+            "engine_mode": "boost",
+            "chemistry": {"h2o_mole_fraction": 0.1, "co_mole_fraction": 0.2},
+        },
+        ambient_state={"atmosphere_model": "lower", "pressure_Pa": 100_000.0},
+    )
+    upper = MissionState(
+        time_s=10.0,
+        source_pose=_pose((0.0, 0.0, 1_000.0)),
+        throttle_fraction=0.5,
+        dynamic_state={
+            "engine_mode": "sustain",
+            "chemistry": {"h2o_mole_fraction": 0.3, "co_mole_fraction": 0.4},
+        },
+        ambient_state={"atmosphere_model": "upper", "pressure_Pa": 80_000.0},
+    )
+    timeline = MissionTimeline(
+        (lower, upper),
+        linear_dynamic_state_paths=("chemistry.h2o_mole_fraction",),
+        linear_ambient_state_paths=("pressure_Pa",),
+    )
+
+    midpoint = timeline.cursor_at().advance_to(5.0).state
+
+    assert midpoint.dynamic_state["engine_mode"] == "boost"
+    assert midpoint.dynamic_state["chemistry"]["h2o_mole_fraction"] == pytest.approx(0.2)
+    assert midpoint.dynamic_state["chemistry"]["co_mole_fraction"] == pytest.approx(0.2)
+    assert midpoint.ambient_state["atmosphere_model"] == "lower"
+    assert midpoint.ambient_state["pressure_Pa"] == pytest.approx(90_000.0)
+    assert timeline.sample_at(10.0) == upper
+    assert timeline.sample_at(0.0) == lower
+####
+
+
+def test_interpolated_mission_state_binds_visual_signature_and_fpa_products() -> None:
+    timeline = MissionTimeline(
+        (
+            MissionState(
+                time_s=0.0,
+                source_pose=_pose((0.0, 0.0, 0.0)),
+                operating_point_id="boost",
+                dynamic_state={
+                    "engine_mode": "boost",
+                    "chemistry": {"emission_scale": 0.1},
+                },
+                ambient_state={"atmosphere_model": "lower", "pressure_Pa": 100_000.0},
+            ),
+            MissionState(
+                time_s=10.0,
+                source_pose=_pose((0.0, 0.0, 1_000.0)),
+                operating_point_id="sustain",
+                dynamic_state={
+                    "engine_mode": "sustain",
+                    "chemistry": {"emission_scale": 0.3},
+                },
+                ambient_state={"atmosphere_model": "upper", "pressure_Pa": 80_000.0},
+            ),
+        ),
+        linear_dynamic_state_paths=("chemistry.emission_scale",),
+        linear_ambient_state_paths=("pressure_Pa",),
+    )
+    visualization = _straight_bundles()[0]
+    visual_evaluator = MissionVisualizationEvaluator(
+        timeline=timeline,
+        visualization_at=lambda _state: visualization,
+        request=VisualSectionedTubeRequest(
+            output_frame_id=visualization.frame_id,
+            sampling=VisualSampling(maximum_section_count=8),
+        ),
+    )
+    signature_evaluator = MissionSignatureEvaluator(
+        timeline=timeline,
+        inputs_at=_signature_inputs_for_state(
+            visualization,
+            lambda state: GrayRadiationProfile(
+                wavelengths_m=(1.0e-6, 2.0e-6, 3.0e-6),
+                source_function_w_sr_m=(
+                    state.dynamic_state["chemistry"]["emission_scale"],
+                    2.0 * state.dynamic_state["chemistry"]["emission_scale"],
+                    3.0 * state.dynamic_state["chemistry"]["emission_scale"],
+                ),
+                absorption_coefficient_per_m=(0.5, 1.0, 1.5),
+                profile_id=f"mission-cross-product-{state.time_s:g}",
+            ),
+            lambda state: (
+                AtmosphericPathLayer(
+                    source_function_w_sr_m=(0.5, 0.5, 0.5),
+                    absorption_coefficient_per_m=(0.0, 0.0, 0.0),
+                    length_m=state.ambient_state["pressure_Pa"] / 100_000.0,
+                    layer_id=f"pressure-path-{state.time_s:g}",
+                ),
+            ),
+        ),
+        sampling=ModelSignatureSampling(
+            source_to_observer_directions=((1.0, 0.0, 0.0),),
+            transverse_sample_count=5,
+        ),
+    )
+    fpa_evaluator = MissionFpaEvaluator(
+        timeline=timeline,
+        ray_transfer_at=_ray_transfer_for_state,
+        geometry_at=lambda _state, request: _fpa_geometry(request),
+        detector_at=lambda _state: _detector_for_mission(),
+        exposure_s_at=lambda state: (
+            1.0
+            + state.dynamic_state["chemistry"]["emission_scale"]
+            + state.ambient_state["pressure_Pa"] / 200_000.0
+        ),
+    )
+
+    times_s = (0.0, 5.0, 10.0)
+    visual_samples = tuple(visual_evaluator.sample_at(time_s) for time_s in times_s)
+    signature_timeline = signature_evaluator.evaluate_timeline(times_s)
+    fpa_timeline = fpa_evaluator.evaluate_timeline(times_s)
+
+    assert signature_timeline.times_s == times_s
+    assert fpa_timeline.times_s == times_s
+    assert tuple(sample.state.time_s for sample in visual_samples) == times_s
+    assert len({sample.visual_product.metadata.snapshot.snapshot_id for sample in visual_samples}) == 3
+    assert len({sample.result.metadata.result_id for sample in signature_timeline.samples}) == 3
+    assert len(
+        {sample.ray_transfer.metadata.snapshot.snapshot_id for sample in fpa_timeline.samples}
+    ) == 3
+
+    for index, (visual_sample, signature_sample, fpa_sample) in enumerate(
+        zip(visual_samples, signature_timeline.samples, fpa_timeline.samples, strict=True)
+    ):
+        state = visual_sample.state
+        signature = signature_sample.result
+
+        assert signature_sample.time_s == state.time_s == fpa_sample.state.time_s
+        assert fpa_sample.state == state
+        assert visual_sample.visual_product.metadata.snapshot.dynamic_state_digest_sha256 == (
+            canonical_digest(state.snapshot_dynamic_state())
+        )
+        assert visual_sample.visual_product.metadata.snapshot.ambient_state_digest_sha256 == (
+            canonical_digest(state.snapshot_ambient_state())
+        )
+        assert signature.metadata.snapshot.ambient_state_digest_sha256 == (
+            canonical_digest(state.snapshot_ambient_state())
+        )
+        assert all(all(row) for row in signature.validity_mask)
+        assert fpa_sample.ray_transfer.metadata.snapshot.dynamic_state_digest_sha256 == (
+            canonical_digest(state.snapshot_dynamic_state())
+        )
+        assert fpa_sample.ray_transfer.metadata.snapshot.ambient_state_digest_sha256 == (
+            canonical_digest(state.snapshot_ambient_state())
+        )
+        assert all(all(row) for row in fpa_sample.image.validity_mask)
+        assert fpa_sample.exposure_s == pytest.approx((1.6, 1.65, 1.7)[index])
+    ####
+    midpoint = visual_samples[1].state
+    assert midpoint.dynamic_state["engine_mode"] == "boost"
+    assert midpoint.dynamic_state["chemistry"]["emission_scale"] == pytest.approx(0.2)
+    assert midpoint.ambient_state["atmosphere_model"] == "lower"
+    assert midpoint.ambient_state["pressure_Pa"] == pytest.approx(90_000.0)
+    assert signature_timeline.samples[0].result.spectral_radiant_intensity != (
+        signature_timeline.samples[-1].result.spectral_radiant_intensity
+    )
+    assert fpa_timeline.samples[0].image.expected_electrons != (
+        fpa_timeline.samples[-1].image.expected_electrons
+    )
+
+    query = signature_evaluator.query_at(
+        time_s=5.0,
+        direction_index=0,
+        wavelength_index=1,
+    )
+    midpoint_signature = signature_timeline.samples[1].result
+    assert query.source_result_id == midpoint_signature.metadata.result_id
+    assert query.spectral_radiant_intensity_w_sr_m == pytest.approx(
+        midpoint_signature.spectral_radiant_intensity[0][1]
+    )
+####
+
+
+def test_timeline_rejects_undeclared_or_nonnumeric_interpolated_context_paths() -> None:
+    timeline_states = _timeline().states
+
+    with pytest.raises(ValueError, match="must exist at every schedule node"):
+        MissionTimeline(
+            timeline_states,
+            linear_dynamic_state_paths=("chemistry.h2o_mole_fraction",),
+        )
+    ####
+    with pytest.raises(ValueError, match="must be finite numeric data"):
+        MissionTimeline(
+            timeline_states,
+            linear_dynamic_state_paths=("engine_mode",),
+        )
+    ####
+    with pytest.raises(ValueError, match="must be unique"):
+        MissionTimeline(
+            timeline_states,
+            linear_dynamic_state_paths=("engine_mode", "engine_mode"),
+        )
+    ####
+    overflowing_states = (
+        MissionState(
+            time_s=0.0,
+            source_pose=_pose((0.0, 0.0, 0.0)),
+            dynamic_state={"chemistry": {"emission_scale": 10**1000}},
+        ),
+        MissionState(
+            time_s=1.0,
+            source_pose=_pose((0.0, 0.0, 1.0)),
+            dynamic_state={"chemistry": {"emission_scale": 1.0}},
+        ),
+    )
+    with pytest.raises(ValueError, match="must be finite numeric data"):
+        MissionTimeline(
+            overflowing_states,
+            linear_dynamic_state_paths=("chemistry.emission_scale",),
+        )
+    ####
+####
+
+
+def test_mission_signature_timeline_keeps_invalid_samples_masked_and_uncertainty_bound() -> None:
+    visualization = _straight_bundles()[0]
+    evaluator = MissionSignatureEvaluator(
+        timeline=_timeline(),
+        inputs_at=_signature_inputs_for_state(visualization, _profile_for_state),
+        sampling=ModelSignatureSampling(
+            source_to_observer_directions=((1.0, 0.0, 0.0),),
+            transverse_sample_count=5,
+        ),
+    )
+    valid_timeline = evaluator.evaluate_timeline((0.0, 5.0, 10.0))
+    initial_sample = valid_timeline.samples[0]
+    middle_sample = valid_timeline.samples[1]
+    final_sample = valid_timeline.samples[2]
+
+    def with_declared_uncertainty(
+        sample: SignatureTimelineSample,
+        uncertainty: tuple[float, float, float],
+        fixture_id: str,
+    ) -> SpectralSignatureResult:
+        payload = sample.result.model_dump(mode="python")
+        payload["metadata"]["result_id"] = canonical_digest(
+            {"parent_result_id": sample.result.metadata.result_id, "fixture": fixture_id}
+        )[:24]
+        payload["absolute_standard_uncertainty"] = (uncertainty,)
+        return SpectralSignatureResult.model_validate(payload)
+    ####
+
+    invalid_payload = middle_sample.result.model_dump(mode="python")
+    invalid_payload["metadata"]["result_id"] = canonical_digest(
+        {"parent_result_id": middle_sample.result.metadata.result_id, "fixture": "invalid-middle"}
+    )[:24]
+    invalid_payload["spectral_radiant_intensity"] = ((0.0, 0.0, 0.0),)
+    invalid_payload["validity_mask"] = ((False, False, False),)
+    invalid_payload["absolute_standard_uncertainty"] = ((0.0, 0.0, 0.0),)
+    invalid_payload["direction_status"] = (
+        SampleStatus(
+            code=SampleStatusCode.OUTSIDE_APPLICABILITY,
+            message="declared invalid mission sample fixture",
+        ),
+    )
+    invalid_result = SpectralSignatureResult.model_validate(invalid_payload)
+    masked_timeline = SignatureTimeline(
+        (
+            SignatureTimelineSample(
+                initial_sample.request,
+                with_declared_uncertainty(initial_sample, (0.01, 0.02, 0.03), "initial-uncertainty"),
+            ),
+            SignatureTimelineSample(middle_sample.request, invalid_result),
+            SignatureTimelineSample(
+                final_sample.request,
+                with_declared_uncertainty(final_sample, (0.03, 0.04, 0.05), "final-uncertainty"),
+            ),
+        )
+    )
+
+    initial_query = masked_timeline.query_at(
+        time_s=0.0,
+        direction_index=0,
+        wavelength_index=1,
+    )
+    query = masked_timeline.query_at(
+        time_s=5.0,
+        direction_index=0,
+        wavelength_index=1,
+    )
+    series = build_signature_direction_series(
+        masked_timeline,
+        direction_index=0,
+        wavelength_index=1,
+    )
+
+    assert query.valid is False
+    assert query.spectral_radiant_intensity_w_sr_m is None
+    assert query.absolute_standard_uncertainty_w_sr_m is None
+    assert query.status.code is SampleStatusCode.OUTSIDE_APPLICABILITY
+    assert initial_query.valid is True
+    assert initial_query.absolute_standard_uncertainty_w_sr_m == pytest.approx(0.02)
+    assert series.times_s == (0.0, 5.0, 10.0)
+    assert series.validity_mask == (True, False, True)
+    assert series.spectral_radiant_intensity_w_sr_m[1] is None
+    assert series.absolute_standard_uncertainty_w_sr_m == (0.02, None, 0.04)
+    assert series.result_ids[1] == invalid_result.metadata.result_id
+####
+
+
+def test_mission_fpa_timeline_propagates_provider_invalid_ray_to_pixel_mask() -> None:
+    wavelengths_m = (1.0e-6, 2.0e-6, 3.0e-6)
+    definition = PlanarMocGrayRayTransferDefinition(
+        frame_id="world",
+        polygons_xr_m=(((-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)),),
+        wavelengths_m=wavelengths_m,
+        source_function_w_sr_m_by_cell=((2.0, 3.0, 4.0),),
+        absorption_coefficient_per_m_by_cell=((0.5, 1.0, 1.5),),
+        extrusion_depth_m=1.0,
+        field_id="mission-invalid-mask-fixture",
+    )
+    provider = PlanarMocGrayRayTransferProvider()
+
+    def ray_transfer_for_state(
+        state: MissionState,
+    ) -> tuple[SpectralRayTransferRequest, ProviderSpectralRayTransferResult]:
+        session = provider.create_session(definition=definition)
+        try:
+            snapshot = session.create_snapshot(
+                time_s=state.time_s,
+                source_pose=state.source_pose,
+                dynamic_state=state.snapshot_dynamic_state(),
+                ambient_state=state.snapshot_ambient_state(),
+            )
+            first_origin = (2.0, 0.0, 1.0) if state.time_s == 5.0 else (2.0, 0.0, 0.0)
+            request = SpectralRayTransferRequest(
+                ray_frame_id="world",
+                ray_origins_m=(first_origin, (2.0, 0.5, 0.0)),
+                ray_directions=((-1.0, 0.0, 0.0), (-1.0, 0.0, 0.0)),
+                ray_t_min_m=(0.0, 0.0),
+                ray_t_max_m=(4.0, 4.0),
+                wavelengths_m=wavelengths_m,
+            )
+            result = snapshot.evaluate(
+                SPECTRAL_RAY_TRANSFER_V1,
+                request,
+            )
+        finally:
+            session.close()
+        ####
+        return request, result
+    ####
+
+    evaluator = MissionFpaEvaluator(
+        timeline=_timeline(),
+        ray_transfer_at=ray_transfer_for_state,
+        geometry_at=lambda _state, request: _fpa_geometry(request),
+        detector_at=lambda _state: _detector_for_mission(),
+        exposure_s_at=lambda _state: 1.0,
+    )
+
+    timeline = evaluator.evaluate_timeline((0.0, 5.0, 10.0))
+    initial, invalid, final = timeline.samples
+
+    assert timeline.times_s == (0.0, 5.0, 10.0)
+    assert initial.image.validity_mask == ((True, True),)
+    assert invalid.ray_transfer.ray_status[0].code is SampleStatusCode.OUTSIDE_APPLICABILITY
+    assert invalid.image.validity_mask == ((False, True),)
+    assert invalid.image.expected_electrons[0][0] == 0.0
+    assert invalid.image.noise_variance_e2[0][0] == 0.0
+    assert invalid.image.expected_electrons[0][1] > 0.0
+    assert final.image.validity_mask == ((True, True),)
+    assert invalid.ray_transfer.metadata.snapshot.dynamic_state_digest_sha256 == canonical_digest(
+        invalid.state.snapshot_dynamic_state()
+    )
+    assert invalid.ray_transfer.metadata.snapshot.ambient_state_digest_sha256 == canonical_digest(
+        invalid.state.snapshot_ambient_state()
+    )
+####
+
+
+def test_signature_evaluator_binds_interpolated_chemistry_to_exact_snapshot() -> None:
+    timeline = MissionTimeline(
+        (
+            MissionState(
+                time_s=0.0,
+                source_pose=_pose((0.0, 0.0, 0.0)),
+                dynamic_state={"chemistry": {"emission_scale": 0.1}},
+            ),
+            MissionState(
+                time_s=10.0,
+                source_pose=_pose((0.0, 0.0, 1_000.0)),
+                dynamic_state={"chemistry": {"emission_scale": 0.3}},
+            ),
+        ),
+        linear_dynamic_state_paths=("chemistry.emission_scale",),
+    )
+    visualization = _straight_bundles()[0]
+    evaluator = MissionSignatureEvaluator(
+        timeline=timeline,
+        inputs_at=_signature_inputs_for_state(
+            visualization,
+            lambda state: GrayRadiationProfile(
+                wavelengths_m=(1.0e-6, 2.0e-6, 3.0e-6),
+                source_function_w_sr_m=(
+                    state.dynamic_state["chemistry"]["emission_scale"],
+                    2.0 * state.dynamic_state["chemistry"]["emission_scale"],
+                    3.0 * state.dynamic_state["chemistry"]["emission_scale"],
+                ),
+                absorption_coefficient_per_m=(0.5, 1.0, 1.5),
+                profile_id=f"mission-chemistry-{state.time_s:g}",
+            ),
+        ),
+        sampling=ModelSignatureSampling(
+            source_to_observer_directions=((1.0, 0.0, 0.0),),
+            transverse_sample_count=5,
+        ),
+    )
+
+    sample = evaluator.sample_at(5.0)
+    expected_snapshot_state = {
+        "flow_model_lane": sample.visualization.lane_id,
+        "flow_model_id": sample.visualization.model_id,
+        "optical_profile_id": sample.optical_profile.profile_id,
+        "caller_dynamic_state": sample.state.snapshot_dynamic_state(),
+    }
+
+    assert sample.state.dynamic_state["chemistry"]["emission_scale"] == pytest.approx(0.2)
+    assert sample.signature.metadata.snapshot.dynamic_state_digest_sha256 == canonical_digest(
+        expected_snapshot_state
+    )
+    assert sample.signature.metadata.snapshot.time_s == pytest.approx(5.0)
+    assert sample.signature.spectral_radiant_intensity[0][0] > 0.0
+####
+
+
 def test_mission_evaluator_resolves_and_records_prescribed_time_state() -> None:
     timeline = _timeline()
     visualization = _straight_bundles()[0]
     evaluator = MissionSignatureEvaluator(
         timeline=timeline,
-        visualization_at=lambda _state: visualization,
-        optical_profile_at=_profile_for_state,
+        inputs_at=_signature_inputs_for_state(visualization, _profile_for_state),
         sampling=ModelSignatureSampling(
             source_to_observer_directions=((1.0, 0.0, 0.0),),
             transverse_sample_count=5,
@@ -236,10 +928,212 @@ def test_mission_evaluator_resolves_and_records_prescribed_time_state() -> None:
     assert midpoint.signature.metadata.snapshot.source_pose == midpoint.state.source_pose
     assert midpoint.signature.metadata.claims.time_model is TimeModel.PRESCRIBED_TRANSIENT
     assert midpoint.signature.metadata.provenance.metadata["signature_time_model"] == "prescribed_transient"
+    expected_inputs = MissionSignatureInputs.for_state(
+        midpoint.state,
+        visualization=midpoint.visualization,
+        optical_profile=midpoint.optical_profile,
+    )
+    assert midpoint.signature.metadata.provenance.metadata[
+        "mission_signature_input_state_digest_sha256"
+    ] == expected_inputs.state_digest_sha256
     assert midpoint.signature.metadata.snapshot.dynamic_state_digest_sha256 != (initial.signature.metadata.snapshot.dynamic_state_digest_sha256)
     assert final.signature.metadata.snapshot.ambient_state_digest_sha256 != (initial.signature.metadata.snapshot.ambient_state_digest_sha256)
     assert midpoint.signature.spectral_radiant_intensity != initial.signature.spectral_radiant_intensity
     assert final.signature.spectral_radiant_intensity != initial.signature.spectral_radiant_intensity
+####
+
+
+def test_mission_signature_gallery_binds_state_tracks_to_exact_angular_samples(
+    tmp_path,
+) -> None:
+    import matplotlib
+
+    matplotlib.use('Agg')
+    timeline = MissionTimeline(
+        (
+            MissionState(
+                time_s=0.0,
+                source_pose=_pose((0.0, 0.0, 0.0)),
+                geopotential_altitude_m=0.0,
+                throttle_fraction=1.0,
+                remaining_propellant_mass_kg=100.0,
+                operating_point_id='boost',
+                dynamic_state={'chemistry': {'emission_scale': 0.1}},
+                ambient_state={'pressure_pa': 101_325.0},
+            ),
+            MissionState(
+                time_s=10.0,
+                source_pose=_pose((100.0, 0.0, 1_000.0)),
+                geopotential_altitude_m=1_000.0,
+                throttle_fraction=0.4,
+                remaining_propellant_mass_kg=40.0,
+                operating_point_id='sustain',
+                dynamic_state={'chemistry': {'emission_scale': 0.3}},
+                ambient_state={'pressure_pa': 26_436.0},
+            ),
+        ),
+        linear_dynamic_state_paths=('chemistry.emission_scale',),
+        linear_ambient_state_paths=('pressure_pa',),
+    )
+    visualization = _straight_bundles()[0]
+    evaluator = MissionSignatureEvaluator(
+        timeline=timeline,
+        inputs_at=_signature_inputs_for_state(visualization, _profile_for_state),
+        sampling=ModelSignatureSampling(
+            source_to_observer_directions=((1.0, 0.0, 0.0), (0.0, 1.0, 0.0)),
+            transverse_sample_count=5,
+        ),
+    )
+
+    manifest = render_mission_signature_timeline_gallery(
+        evaluator,
+        (0.0, 5.0, 10.0),
+        tmp_path,
+        wavelength_index=1,
+        binning=SignatureAngularBinning(azimuth_bin_count=4, elevation_bin_count=2),
+    )
+
+    payload = json.loads(manifest.manifest_path.read_text(encoding='utf-8'))
+    interactive = (tmp_path / 'signature_timeline_interactive.html').read_text(
+        encoding='utf-8'
+    )
+    state_csv = (tmp_path / 'signature_timeline_mission_states.csv').read_text(
+        encoding='utf-8'
+    )
+    assert manifest.times_s == (0.0, 5.0, 10.0)
+    assert len(manifest.mission_state_digests_sha256) == 3
+    assert manifest.mission_state_artifact_path == 'signature_timeline_mission_states.csv'
+    assert payload['mission_state_digests_sha256'] == list(
+        manifest.mission_state_digests_sha256
+    )
+    assert 'signature.mission-state-inputs' in {
+        artifact['view_id'] for artifact in payload['artifacts']
+    }
+    assert 'signature.mission-state-tracks' in {
+        artifact['view_id'] for artifact in payload['artifacts']
+    }
+    assert 'emission_scale' in interactive
+    assert 'pressure_pa' in interactive
+    assert '0.2' in interactive
+    assert '0.2' in state_csv
+    assert 'signature_mission_state.png' in {path.name for path in tmp_path.iterdir()}
+
+    exact_sample = evaluator.sample_at(5.0)
+    stale_state = replace(exact_sample.state, throttle_fraction=0.2)
+    with pytest.raises(ValueError, match='mission dynamic state must match'):
+        render_signature_timeline_gallery(
+            SignatureTimeline((
+                SignatureTimelineSample(
+                    request=exact_sample.request,
+                    result=exact_sample.signature,
+                ),
+            )),
+            tmp_path / 'mismatched-state',
+            mission_states=(stale_state,),
+        )
+    ####
+####
+
+
+def test_mission_signature_evaluator_rejects_inputs_bound_to_another_state() -> None:
+    timeline = _timeline()
+    visualization = _straight_bundles()[0]
+    state = timeline.sample_at(5.0)
+    stale_state = replace(state, throttle_fraction=0.6)
+    stale_inputs = MissionSignatureInputs.for_state(
+        stale_state,
+        visualization=visualization,
+        optical_profile=_profile_for_state(stale_state),
+    )
+    evaluator = MissionSignatureEvaluator(
+        timeline=timeline,
+        inputs_at=lambda _state: stale_inputs,
+    )
+
+    with pytest.raises(ValueError, match="exact mission state"):
+        evaluator.sample_at(5.0)
+    ####
+####
+
+
+def test_mission_samples_reject_mixed_visual_and_signature_lineage() -> None:
+    visualization = _straight_bundles()[0]
+    visual = _visual_evaluator(visualization)
+    first_visual, second_visual = visual.sample_at(0.0), visual.sample_at(5.0)
+    with pytest.raises(ValueError, match="visual product must bind"):
+        replace(first_visual, visual_product=second_visual.visual_product)
+    ####
+    with pytest.raises(ValueError, match="visual product must bind"):
+        replace(first_visual, state=second_visual.state)
+    ####
+
+    evaluator = MissionSignatureEvaluator(
+        timeline=_timeline(),
+        inputs_at=_signature_inputs_for_state(visualization, _profile_for_state),
+    )
+    first, second = evaluator.sample_at(0.0), evaluator.sample_at(5.0)
+    with pytest.raises(ValueError, match="exact mission request"):
+        replace(first, request=first.request.model_copy(update={"allow_partial_results": True}))
+    ####
+    with pytest.raises(ValueError, match="exact mission state"):
+        replace(first, state=second.state)
+    ####
+    with pytest.raises(ValueError, match="flow and optical profile"):
+        replace(first, optical_profile=second.optical_profile)
+    ####
+####
+
+
+def test_combined_product_rejects_mixed_signature_inputs() -> None:
+    visualization = _straight_bundles()[0]
+    evaluator = MissionProductEvaluator(
+        visualization_evaluator=_visual_evaluator(visualization),
+        signature_inputs_at=_product_signature_inputs_for_state(_profile_for_state),
+    )
+    first, second = evaluator.sample_at(0.0), evaluator.sample_at(5.0)
+    with pytest.raises(ValueError, match="flow, optics"):
+        replace(first, optical_profile=second.optical_profile)
+    ####
+    with pytest.raises(ValueError, match="assessment must match"):
+        replace(first, optical_profile=None)
+    ####
+    with pytest.raises(ValueError, match="availability"):
+        replace(first, signature=None)
+    ####
+    with pytest.raises(ValueError, match="exact mission time"):
+        replace(first, signature=second.signature)
+    ####
+    with pytest.raises(ValueError, match="atmospheric path"):
+        replace(first, atmospheric_path_layers=(
+            AtmosphericPathLayer(
+                source_function_w_sr_m=(0.0, 0.0, 0.0),
+                absorption_coefficient_per_m=(0.0, 0.0, 0.0),
+                length_m=1.0,
+                layer_id="other-path",
+            ),
+        ))
+    ####
+####
+
+
+def test_combined_mission_product_rejects_signature_inputs_from_another_state() -> None:
+    timeline = _timeline()
+    visualization = _straight_bundles()[0]
+    state = timeline.sample_at(5.0)
+    stale_state = replace(state, throttle_fraction=0.6)
+    stale_inputs = MissionSignatureInputs.for_state(
+        stale_state,
+        visualization=visualization,
+        optical_profile=_profile_for_state(stale_state),
+    )
+    evaluator = MissionProductEvaluator(
+        visualization_evaluator=_visual_evaluator(visualization),
+        signature_inputs_at=lambda _state, _visualization: stale_inputs,
+    )
+
+    with pytest.raises(ValueError, match="exact mission state"):
+        evaluator.sample_at(5.0)
+    ####
 ####
 
 
@@ -260,9 +1154,11 @@ def test_mission_signature_resolves_explicit_atmospheric_path_per_state() -> Non
 
     evaluator = MissionSignatureEvaluator(
         timeline=timeline,
-        visualization_at=lambda _state: visualization,
-        optical_profile_at=_profile_for_state,
-        atmospheric_path_layers_at=atmospheric_path_for_state,
+        inputs_at=_signature_inputs_for_state(
+            visualization,
+            _profile_for_state,
+            atmospheric_path_layers_at=atmospheric_path_for_state,
+        ),
         sampling=ModelSignatureSampling(
             source_to_observer_directions=((1.0, 0.0, 0.0),),
             transverse_sample_count=5,
@@ -290,8 +1186,7 @@ def test_mission_signature_query_re_evaluates_an_arbitrary_time_without_output_i
     visualization = _straight_bundles()[0]
     evaluator = MissionSignatureEvaluator(
         timeline=timeline,
-        visualization_at=lambda _state: visualization,
-        optical_profile_at=_profile_for_state,
+        inputs_at=_signature_inputs_for_state(visualization, _profile_for_state),
         sampling=ModelSignatureSampling(
             source_to_observer_directions=((1.0, 0.0, 0.0),),
             transverse_sample_count=5,
@@ -316,13 +1211,68 @@ def test_mission_signature_query_re_evaluates_an_arbitrary_time_without_output_i
 ####
 
 
+def test_mission_signature_value_query_evaluates_an_exact_direction_and_wavelength() -> None:
+    timeline = _timeline()
+    visualization = _straight_bundles()[0]
+    inputs_at = _signature_inputs_for_state(visualization, _profile_for_state)
+    evaluator = MissionSignatureEvaluator(
+        timeline=timeline,
+        inputs_at=inputs_at,
+        sampling=ModelSignatureSampling(
+            source_to_observer_directions=((1.0, 0.0, 0.0),),
+            transverse_sample_count=5,
+        ),
+    )
+    reference = MissionSignatureEvaluator(
+        timeline=timeline,
+        inputs_at=inputs_at,
+        sampling=ModelSignatureSampling(
+            source_to_observer_directions=((0.0, 1.0, 0.0),),
+            transverse_sample_count=5,
+        ),
+    ).query_at(time_s=5.0, direction_index=0, wavelength_index=1)
+
+    query = evaluator.query_values_at(
+        time_s=5.0,
+        direction=(0.0, 1.0, 0.0),
+        wavelength_m=2.0e-6,
+    )
+
+    assert query == reference
+    assert query.time_s == pytest.approx(5.0)
+    assert query.direction == (0.0, 1.0, 0.0)
+    assert query.wavelength_m == pytest.approx(2.0e-6)
+    assert query.valid is True
+####
+
+
+def test_mission_signature_value_query_rejects_off_grid_wavelength_without_interpolation() -> None:
+    visualization = _straight_bundles()[0]
+    evaluator = MissionSignatureEvaluator(
+        timeline=_timeline(),
+        inputs_at=_signature_inputs_for_state(visualization, _profile_for_state),
+        sampling=ModelSignatureSampling(
+            source_to_observer_directions=((1.0, 0.0, 0.0),),
+            transverse_sample_count=5,
+        ),
+    )
+
+    with pytest.raises(SignatureTimelineSelectionError, match="not an exact sample"):
+        evaluator.query_values_at(
+            time_s=5.0,
+            direction=(0.0, 1.0, 0.0),
+            wavelength_m=2.5e-6,
+        )
+    ####
+####
+
+
 def test_mission_signature_evaluator_builds_exact_timeline_for_angular_views() -> None:
     timeline = _timeline()
     visualization = _straight_bundles()[0]
     evaluator = MissionSignatureEvaluator(
         timeline=timeline,
-        visualization_at=lambda _state: visualization,
-        optical_profile_at=_profile_for_state,
+        inputs_at=_signature_inputs_for_state(visualization, _profile_for_state),
         sampling=ModelSignatureSampling(
             source_to_observer_directions=((1.0, 0.0, 0.0), (0.0, 1.0, 0.0)),
             transverse_sample_count=5,
@@ -349,8 +1299,7 @@ def test_mission_signature_evaluator_rejects_empty_or_nonmonotonic_timeline() ->
     visualization = _straight_bundles()[0]
     evaluator = MissionSignatureEvaluator(
         timeline=_timeline(),
-        visualization_at=lambda _state: visualization,
-        optical_profile_at=_profile_for_state,
+        inputs_at=_signature_inputs_for_state(visualization, _profile_for_state),
         sampling=ModelSignatureSampling(
             source_to_observer_directions=((1.0, 0.0, 0.0),),
             transverse_sample_count=5,
@@ -375,7 +1324,7 @@ def test_mission_fpa_evaluator_composes_explicit_ray_detector_and_adc_at_time() 
     evaluator = MissionFpaEvaluator(
         timeline=_timeline(),
         ray_transfer_at=_ray_transfer_for_state,
-        geometry_at=lambda _state: _fpa_geometry(),
+        geometry_at=lambda _state, request: _fpa_geometry(request),
         detector_at=lambda _state: _detector_for_mission(),
         exposure_s_at=lambda state: 1.0 + state.time_s / 10.0,
         digitization_policy_at=lambda _state: policy,
@@ -403,11 +1352,243 @@ def test_mission_fpa_evaluator_composes_explicit_ray_detector_and_adc_at_time() 
 ####
 
 
+def test_mission_ray_transfer_queries_exact_radiance_at_interpolated_state() -> None:
+    evaluator = MissionRayTransferEvaluator(
+        timeline=_timeline(),
+        ray_transfer_at=_ray_transfer_for_state,
+    )
+
+    initial = evaluator.query_at(
+        time_s=0.0,
+        ray_index=0,
+        wavelength_index=1,
+    )
+    midpoint = evaluator.query_at(
+        time_s=5.0,
+        ray_index=0,
+        wavelength_index=1,
+    )
+    interpolated = evaluator.query_at(
+        time_s=2.5,
+        ray_index=0,
+        wavelength_index=1,
+    )
+
+    assert initial.valid and midpoint.valid and interpolated.valid
+    assert initial.spectral_radiance_W_m2_sr_m is not None
+    assert midpoint.spectral_radiance_W_m2_sr_m == pytest.approx(
+        initial.spectral_radiance_W_m2_sr_m
+    )
+    assert midpoint.time_s == pytest.approx(5.0)
+    assert midpoint.source_position_m == pytest.approx((50.0, 10.0, 500.0))
+    assert midpoint.source_position_frame_id == "world"
+    assert midpoint.ray_origin_m == (-2.0, 0.0, 0.0)
+    assert midpoint.ray_direction == (1.0, 0.0, 0.0)
+    assert midpoint.wavelength_m == pytest.approx(2.0e-6)
+    assert midpoint.request_digest_sha256 == initial.request_digest_sha256
+    assert midpoint.snapshot_id
+    assert midpoint.mission_state_digest_sha256 != initial.mission_state_digest_sha256
+    assert interpolated.time_s == pytest.approx(2.5)
+    assert interpolated.source_position_m == pytest.approx((25.0, 5.0, 250.0))
+
+    timeline = evaluator.evaluate_timeline((0.0, 5.0, 10.0))
+    assert isinstance(timeline, MissionRayTransferTimeline)
+    assert timeline.times_s == (0.0, 5.0, 10.0)
+    timeline_query = timeline.query_at(
+        time_s=5.0,
+        ray_index=0,
+        wavelength_index=1,
+    )
+    assert timeline_query.time_s == midpoint.time_s
+    assert timeline_query.spectral_radiance_W_m2_sr_m == pytest.approx(
+        midpoint.spectral_radiance_W_m2_sr_m
+    )
+    with pytest.raises(MissionTimelineRangeError, match="exact ray-transfer timeline sample"):
+        timeline.sample_at(2.5)
+    ####
+####
+
+
+def test_mission_ray_transfer_evaluates_custom_request_at_interpolated_state() -> None:
+    timeline = _timeline()
+    request = SpectralRayTransferRequest(
+        ray_frame_id="sensor",
+        ray_origins_m=((-2.0, 0.25, 0.0),),
+        ray_directions=((1.0, 0.0, 0.0),),
+        ray_t_min_m=(0.0,),
+        ray_t_max_m=(10.0,),
+        wavelengths_m=(1.5e-6, 2.5e-6),
+    )
+    resolver_calls: list[tuple[MissionState, SpectralRayTransferRequest]] = []
+
+    def ray_transfer_for_request(
+        state: MissionState,
+        exact_request: SpectralRayTransferRequest,
+    ) -> ProviderSpectralRayTransferResult:
+        resolver_calls.append((state, exact_request))
+        definition = GrayRayTransferDefinition(
+            frame_id="sensor",
+            support=SectionedTubeSupport(
+                frame_id="sensor",
+                centers_m=((0.0, 0.0, 0.0), (2.0, 0.0, 0.0)),
+                radii_m=(1.0, 1.0),
+            ),
+            wavelengths_m=exact_request.wavelengths_m,
+            source_function_w_sr_m=tuple(
+                2.0 + index for index, _ in enumerate(exact_request.wavelengths_m)
+            ),
+            absorption_coefficient_per_m=tuple(
+                0.5 + index for index, _ in enumerate(exact_request.wavelengths_m)
+            ),
+        )
+        session = GrayRayTransferProvider().create_session(definition=definition)
+        try:
+            snapshot = session.create_snapshot(
+                time_s=state.time_s,
+                source_pose=state.source_pose,
+                dynamic_state=state.snapshot_dynamic_state(),
+                ambient_state=state.snapshot_ambient_state(),
+            )
+            return snapshot.evaluate(SPECTRAL_RAY_TRANSFER_V1, exact_request)
+        finally:
+            session.close()
+        ####
+    ####
+
+    evaluator = MissionRayTransferEvaluator(
+        timeline=timeline,
+        ray_transfer_at=_ray_transfer_for_state,
+        ray_transfer_for_request_at=ray_transfer_for_request,
+    )
+    sample = evaluator.evaluate_request_at(time_s=2.5, request=request)
+    query = sample.query_at(ray_index=0, wavelength_index=1)
+
+    assert resolver_calls == [(timeline.sample_at(2.5), request)]
+    assert sample.request == request
+    assert sample.state.time_s == pytest.approx(2.5)
+    assert sample.result.metadata.request_digest_sha256 == canonical_digest(request)
+    assert sample.result.metadata.snapshot.time_s == pytest.approx(2.5)
+    assert sample.result.metadata.snapshot.dynamic_state_digest_sha256 == canonical_digest(
+        sample.state.snapshot_dynamic_state()
+    )
+    assert query.valid
+    assert query.ray_origin_m == request.ray_origins_m[0]
+    assert query.wavelength_m == pytest.approx(2.5e-6)
+    assert query.spectral_radiance_W_m2_sr_m is not None
+####
+
+
+def test_mission_ray_transfer_explicit_request_requires_exact_grid_or_resolver() -> None:
+    timeline = _timeline()
+    state = timeline.sample_at(5.0)
+    request, _ = _ray_transfer_for_state(state)
+    evaluator = MissionRayTransferEvaluator(
+        timeline=timeline,
+        ray_transfer_at=_ray_transfer_for_state,
+    )
+
+    matching = evaluator.evaluate_request_at(time_s=5.0, request=request)
+    assert matching.request == request
+    assert matching.state == state
+
+    different_request = request.model_copy(
+        update={"quality_profile": "higher-resolution"}
+    )
+    with pytest.raises(ValueError, match="request-specific ray-transfer resolver"):
+        evaluator.evaluate_request_at(time_s=5.0, request=different_request)
+    ####
+
+    bad_resolver = MissionRayTransferEvaluator(
+        timeline=timeline,
+        ray_transfer_at=_ray_transfer_for_state,
+        ray_transfer_for_request_at=lambda requested_state, _request: (
+            _ray_transfer_for_state(requested_state)[1]
+        ),
+    )
+    with pytest.raises(ValueError, match="exact request"):
+        bad_resolver.evaluate_request_at(time_s=5.0, request=different_request)
+    ####
+####
+
+
+def test_mission_ray_transfer_rejects_stale_state_and_request_results() -> None:
+    timeline = _timeline()
+    stale_state_evaluator = MissionRayTransferEvaluator(
+        timeline=timeline,
+        ray_transfer_at=lambda _state: _ray_transfer_for_state(timeline.states[0]),
+    )
+    with pytest.raises(ValueError, match="time_s must exactly match"):
+        stale_state_evaluator.sample_at(5.0)
+    ####
+
+    def mismatched_request(state: MissionState):
+        request, result = _ray_transfer_for_state(state)
+        return request.model_copy(update={"quality_profile": "different"}), result
+    ####
+
+    mismatched_evaluator = MissionRayTransferEvaluator(
+        timeline=timeline,
+        ray_transfer_at=mismatched_request,
+    )
+    with pytest.raises(ValueError, match="exact request"):
+        mismatched_evaluator.sample_at(5.0)
+    ####
+####
+
+
+def test_mission_ray_query_masks_failed_placeholders() -> None:
+    state = _timeline().states[0]
+    request, result = _ray_transfer_for_state(state)
+    payload = result.model_dump(mode="python")
+    wavelength_count = len(request.wavelengths_m)
+    payload["source_spectral_radiance"] = [
+        list(row) for row in payload["source_spectral_radiance"]
+    ]
+    payload["background_transmittance"] = [
+        list(row) for row in payload["background_transmittance"]
+    ]
+    payload["validity_mask"] = [list(row) for row in payload["validity_mask"]]
+    payload["ray_status"] = list(payload["ray_status"])
+    payload["hit_mask"] = list(payload["hit_mask"])
+    payload["source_spectral_radiance"][0] = [0.0] * wavelength_count
+    payload["background_transmittance"][0] = [1.0] * wavelength_count
+    payload["validity_mask"][0] = [False] * wavelength_count
+    payload["ray_status"][0] = SampleStatus(
+        code=SampleStatusCode.BACKEND_FAILURE,
+        message="synthetic failed-ray fixture",
+    )
+    payload["hit_mask"][0] = False
+    if payload["optical_depth"] is not None:
+        payload["optical_depth"] = [list(row) for row in payload["optical_depth"]]
+        payload["optical_depth"][0] = [0.0] * wavelength_count
+    ####
+    if payload["plume_intersection_t_m"] is not None:
+        payload["plume_intersection_t_m"] = list(payload["plume_intersection_t_m"])
+        payload["plume_intersection_t_m"][0] = None
+    ####
+    failed_result = ProviderSpectralRayTransferResult.model_validate(payload)
+
+    query = MissionRayTransferSample(
+        state=state,
+        request=request,
+        result=failed_result,
+    ).query_at(0, 1)
+
+    assert not query.valid
+    assert query.spectral_radiance_W_m2_sr_m is None
+    assert query.background_transmittance is None
+    assert query.optical_depth is None
+    assert not query.hit
+    assert query.plume_intersection_t_m is None
+    assert query.status.code is SampleStatusCode.BACKEND_FAILURE
+####
+
+
 def test_mission_fpa_evaluator_resolves_background_and_atmospheric_path_per_state() -> None:
     evaluator = MissionFpaEvaluator(
         timeline=_timeline(),
         ray_transfer_at=_ray_transfer_for_state,
-        geometry_at=lambda _state: _fpa_geometry(),
+        geometry_at=lambda _state, request: _fpa_geometry(request),
         detector_at=lambda _state: _detector_for_mission(),
         exposure_s_at=lambda _state: 1.0,
         background_spectral_radiance_at=lambda state: (
@@ -446,7 +1627,7 @@ def test_mission_fpa_evaluator_builds_exact_compatible_timeline() -> None:
     evaluator = MissionFpaEvaluator(
         timeline=_timeline(),
         ray_transfer_at=_ray_transfer_for_state,
-        geometry_at=lambda _state: _fpa_geometry(),
+        geometry_at=lambda _state, request: _fpa_geometry(request),
         detector_at=lambda _state: _detector_for_mission(),
         exposure_s_at=lambda state: 1.0 + state.time_s / 10.0,
     )
@@ -466,11 +1647,47 @@ def test_mission_fpa_evaluator_builds_exact_compatible_timeline() -> None:
 ####
 
 
+def test_mission_fpa_sample_rejects_mixed_product_lineage() -> None:
+    evaluator = MissionFpaEvaluator(
+        timeline=_timeline(),
+        ray_transfer_at=_ray_transfer_for_state,
+        geometry_at=lambda _state, request: _fpa_geometry(request),
+        detector_at=lambda _state: _detector_for_mission(),
+        exposure_s_at=lambda _state: 1.0,
+    )
+    first, second = evaluator.evaluate_timeline((0.0, 5.0)).samples
+    with pytest.raises(ValueError, match="snapshot time_s"):
+        replace(first, state=second.state)
+    ####
+    with pytest.raises(ValueError, match="source must match"):
+        replace(first, source=second.source)
+    ####
+    with pytest.raises(ValueError, match="image must bind"):
+        replace(first, image=second.image)
+    ####
+    with pytest.raises(ValueError, match="exposure"):
+        replace(first, exposure_s=2.0)
+    ####
+    with pytest.raises(ValueError, match="visualization inputs"):
+        replace(first, inputs=second.inputs)
+    ####
+    changed_image = replace(
+        first.image,
+        expected_electrons=tuple(
+            tuple(value + 1.0 for value in row) for row in first.image.expected_electrons
+        ),
+    )
+    with pytest.raises(ValueError, match="exact mission transfer and instrument inputs"):
+        replace(first, image=changed_image, inputs=replace(first.inputs, image=changed_image))
+    ####
+####
+
+
 def test_mission_fpa_evaluator_rejects_empty_or_nonmonotonic_timeline() -> None:
     evaluator = MissionFpaEvaluator(
         timeline=_timeline(),
         ray_transfer_at=_ray_transfer_for_state,
-        geometry_at=lambda _state: _fpa_geometry(),
+        geometry_at=lambda _state, request: _fpa_geometry(request),
         detector_at=lambda _state: _detector_for_mission(),
         exposure_s_at=lambda _state: 1.0,
     )
@@ -485,28 +1702,42 @@ def test_mission_fpa_evaluator_rejects_empty_or_nonmonotonic_timeline() -> None:
 
 
 def test_mission_fpa_timeline_rejects_changed_detector_measurement_space() -> None:
-    evaluator = MissionFpaEvaluator(
-        timeline=_timeline(),
-        ray_transfer_at=_ray_transfer_for_state,
-        geometry_at=lambda _state: _fpa_geometry(),
-        detector_at=lambda _state: _detector_for_mission(),
-        exposure_s_at=lambda _state: 1.0,
-    )
-    fpa_timeline = evaluator.evaluate_timeline((0.0, 5.0))
     changed_detector = DetectorResponse(
         wavelengths_m=(1.0e-6, 2.0e-6, 3.0e-6),
         quantum_efficiency=(0.4, 0.6, 0.7),
         optical_throughput=(0.8, 0.9, 1.0),
         response_id="changed-mission-detector",
     )
+    evaluator = MissionFpaEvaluator(
+        timeline=_timeline(),
+        ray_transfer_at=_ray_transfer_for_state,
+        geometry_at=lambda _state, request: _fpa_geometry(request),
+        detector_at=lambda state: (
+            _detector_for_mission() if state.time_s == 0.0 else changed_detector
+        ),
+        exposure_s_at=lambda _state: 1.0,
+    )
 
     with pytest.raises(ValueError, match="one detector response"):
-        MissionFpaTimeline(
-            (
-                fpa_timeline.samples[0],
-                replace(fpa_timeline.samples[1], detector=changed_detector),
-            )
-        )
+        evaluator.evaluate_timeline((0.0, 5.0))
+    ####
+####
+
+
+def test_mission_fpa_timeline_rejects_changed_digitization_policy() -> None:
+    evaluator = MissionFpaEvaluator(
+        timeline=_timeline(),
+        ray_transfer_at=_ray_transfer_for_state,
+        geometry_at=lambda _state, request: _fpa_geometry(request),
+        detector_at=lambda _state: _detector_for_mission(),
+        exposure_s_at=lambda _state: 1.0,
+        digitization_policy_at=lambda state: FpaDigitizationPolicy(
+            electrons_per_count=1.0 if state.time_s == 0.0 else 2.0,
+            bit_depth=8,
+        ),
+    )
+    with pytest.raises(ValueError, match="one digitization policy"):
+        evaluator.evaluate_timeline((0.0, 5.0))
     ####
 ####
 
@@ -515,7 +1746,7 @@ def test_mission_fpa_evaluator_rejects_a_ray_snapshot_from_another_mission_time(
     evaluator = MissionFpaEvaluator(
         timeline=_timeline(),
         ray_transfer_at=lambda _state: _ray_transfer_for_state(_timeline().states[0]),
-        geometry_at=lambda _state: _fpa_geometry(),
+        geometry_at=lambda _state, request: _fpa_geometry(request),
         detector_at=lambda _state: _detector_for_mission(),
         exposure_s_at=lambda _state: 1.0,
     )
@@ -531,8 +1762,8 @@ def test_mission_fpa_evaluator_rejects_a_ray_snapshot_from_another_dynamic_state
 
     def stale_dynamic_ray_transfer(
         state: MissionState,
-    ) -> tuple[tuple[float, ...], ProviderSpectralRayTransferResult]:
-        _wavelengths, result = _ray_transfer_for_state(
+    ) -> tuple[SpectralRayTransferRequest, ProviderSpectralRayTransferResult]:
+        request, result = _ray_transfer_for_state(
             MissionState(
                 time_s=state.time_s,
                 source_pose=state.source_pose,
@@ -544,13 +1775,13 @@ def test_mission_fpa_evaluator_rejects_a_ray_snapshot_from_another_dynamic_state
                 ambient_state=state.ambient_state,
             )
         )
-        return _wavelengths, result
+        return request, result
     ####
 
     evaluator = MissionFpaEvaluator(
         timeline=timeline,
         ray_transfer_at=stale_dynamic_ray_transfer,
-        geometry_at=lambda _state: _fpa_geometry(),
+        geometry_at=lambda _state, request: _fpa_geometry(request),
         detector_at=lambda _state: _detector_for_mission(),
         exposure_s_at=lambda _state: 1.0,
     )
@@ -566,8 +1797,8 @@ def test_mission_fpa_evaluator_rejects_a_ray_snapshot_from_another_ambient_state
 
     def stale_ambient_ray_transfer(
         state: MissionState,
-    ) -> tuple[tuple[float, ...], ProviderSpectralRayTransferResult]:
-        _wavelengths, result = _ray_transfer_for_state(
+    ) -> tuple[SpectralRayTransferRequest, ProviderSpectralRayTransferResult]:
+        request, result = _ray_transfer_for_state(
             MissionState(
                 time_s=state.time_s,
                 source_pose=state.source_pose,
@@ -579,13 +1810,13 @@ def test_mission_fpa_evaluator_rejects_a_ray_snapshot_from_another_ambient_state
                 ambient_state=timeline.states[1].ambient_state,
             )
         )
-        return _wavelengths, result
+        return request, result
     ####
 
     evaluator = MissionFpaEvaluator(
         timeline=timeline,
         ray_transfer_at=stale_ambient_ray_transfer,
-        geometry_at=lambda _state: _fpa_geometry(),
+        geometry_at=lambda _state, request: _fpa_geometry(request),
         detector_at=lambda _state: _detector_for_mission(),
         exposure_s_at=lambda _state: 1.0,
     )
@@ -604,7 +1835,7 @@ def test_all_five_lanes_emit_canonical_visual_products_at_mission_time() -> None
             (ModelVisualizationLane.REDUCED_ORDER_SHOCK_TRAIN, _reduced_result()),
             (ModelVisualizationLane.STRAIGHT_INTEGRAL, _straight_result()),
             (ModelVisualizationLane.CURVED_INTEGRAL, _curved_result()),
-            (ModelVisualizationLane.PLANAR_MOC, _patch()[0]),
+            (ModelVisualizationLane.PLANAR_MOC, _synthetic_moc_visualization_result()),
         )
     )
 
@@ -622,22 +1853,22 @@ def test_all_five_lanes_emit_canonical_visual_products_at_mission_time() -> None
 
 
 def test_combined_mission_product_evaluator_preserves_visual_when_signature_is_blocked() -> None:
+    straight_visualization = _straight_bundles()[0]
+    curved_visualization = standardize_model_visualization(
+        _curved_result(),
+        lane=ModelVisualizationLane.CURVED_INTEGRAL,
+    )
     straight_products = MissionProductEvaluator(
-        visualization_evaluator=_visual_evaluator(_straight_bundles()[0]),
-        optical_profile_at=_profile_for_state,
+        visualization_evaluator=_visual_evaluator(straight_visualization),
+        signature_inputs_at=_product_signature_inputs_for_state(_profile_for_state),
         sampling=ModelSignatureSampling(
             source_to_observer_directions=((1.0, 0.0, 0.0),),
             transverse_sample_count=5,
         ),
     )
     curved_products = MissionProductEvaluator(
-        visualization_evaluator=_visual_evaluator(
-            standardize_model_visualization(
-                _curved_result(),
-                lane=ModelVisualizationLane.CURVED_INTEGRAL,
-            )
-        ),
-        optical_profile_at=_profile_for_state,
+        visualization_evaluator=_visual_evaluator(curved_visualization),
+        signature_inputs_at=_product_signature_inputs_for_state(_profile_for_state),
     )
 
     straight_sample = straight_products.sample_at(5.0)
@@ -645,8 +1876,17 @@ def test_combined_mission_product_evaluator_preserves_visual_when_signature_is_b
 
     assert straight_sample.signature_available
     assert straight_sample.signature is not None
+    assert straight_sample.optical_profile is not None
     assert straight_sample.signature.metadata.snapshot.time_s == pytest.approx(5.0)
     assert straight_sample.signature.metadata.claims.time_model is TimeModel.PRESCRIBED_TRANSIENT
+    expected_signature_inputs = MissionSignatureInputs.for_state(
+        straight_sample.state,
+        visualization=straight_sample.visualization,
+        optical_profile=straight_sample.optical_profile,
+    )
+    assert straight_sample.signature.metadata.provenance.metadata[
+        "mission_signature_input_state_digest_sha256"
+    ] == expected_signature_inputs.state_digest_sha256
     assert curved_sample.visual_product.metadata.claims.time_model is TimeModel.PRESCRIBED_TRANSIENT
     assert curved_sample.signature is not None
     assert curved_sample.signature.metadata.claims.radiation.value == "gray_approximate"
@@ -659,13 +1899,15 @@ def test_combined_mission_product_evaluator_carries_explicit_atmospheric_path() 
     visualization = _straight_bundles()[0]
     evaluator = MissionProductEvaluator(
         visualization_evaluator=_visual_evaluator(visualization),
-        optical_profile_at=_profile_for_state,
-        atmospheric_path_layers_at=lambda state: (
-            AtmosphericPathLayer(
-                source_function_w_sr_m=(0.5, 0.5, 0.5),
-                absorption_coefficient_per_m=(0.0, 0.0, 0.0),
-                length_m=1.0,
-                layer_id=f"combined-path-{state.time_s:g}",
+        signature_inputs_at=_product_signature_inputs_for_state(
+            _profile_for_state,
+            atmospheric_path_layers_at=lambda state: (
+                AtmosphericPathLayer(
+                    source_function_w_sr_m=(0.5, 0.5, 0.5),
+                    absorption_coefficient_per_m=(0.0, 0.0, 0.0),
+                    length_m=1.0,
+                    layer_id=f"combined-path-{state.time_s:g}",
+                ),
             ),
         ),
         sampling=ModelSignatureSampling(
@@ -704,8 +1946,7 @@ def test_mission_signature_evaluator_accepts_section_varying_profile_resolver() 
 
     evaluator = MissionSignatureEvaluator(
         timeline=_timeline(),
-        visualization_at=lambda _state: visualization,
-        optical_profile_at=sectioned_profile_for_state,
+        inputs_at=_signature_inputs_for_state(visualization, sectioned_profile_for_state),
         sampling=ModelSignatureSampling(
             source_to_observer_directions=((1.0, 0.0, 0.0),),
             transverse_sample_count=5,
@@ -742,8 +1983,7 @@ def test_mission_signature_evaluator_accepts_explicit_lte_line_profile_resolver(
 
     evaluator = MissionSignatureEvaluator(
         timeline=_timeline(),
-        visualization_at=lambda _state: visualization,
-        optical_profile_at=line_profile_for_state,
+        inputs_at=_signature_inputs_for_state(visualization, line_profile_for_state),
         sampling=ModelSignatureSampling(
             source_to_observer_directions=((1.0, 0.0, 0.0),),
             transverse_sample_count=5,
@@ -792,4 +2032,44 @@ def test_timeline_rejects_partial_scalar_schedule() -> None:
             )
         )
     ####
+####
+
+
+def test_mission_interpolation_handles_large_finite_opposite_endpoints() -> None:
+    lower = MissionState(
+        time_s=-1.0e308, source_pose=_pose((-1.0e308, 0.0, 0.0)),
+        geopotential_altitude_m=-1.0e308, dynamic_state={'value': -1.0e308},
+    )
+    upper = MissionState(
+        time_s=1.0e308, source_pose=_pose((1.0e308, 0.0, 0.0)),
+        geopotential_altitude_m=1.0e308, dynamic_state={'value': 1.0e308},
+    )
+    timeline = MissionTimeline((lower, upper), linear_dynamic_state_paths=('value',))
+    midpoint = timeline.sample_at(0.0)
+    assert midpoint.source_pose.translation_m == (0.0, 0.0, 0.0)
+    assert midpoint.geopotential_altitude_m == 0.0
+    assert midpoint.dynamic_state['value'] == 0.0
+####
+
+
+def test_mission_time_rejects_out_of_range_numeric_conversion() -> None:
+    with pytest.raises(TypeError, match='time_s must be numeric'):
+        MissionState(time_s=10 ** 1000, source_pose=_pose((0.0, 0.0, 0.0)))
+    ####
+    timeline = _timeline()
+    with pytest.raises(TypeError, match='time_s must be numeric'):
+        timeline.sample_at(10 ** 1000)
+    ####
+####
+
+
+def test_mission_digest_excludes_internal_lookup_cache() -> None:
+    timeline = _timeline()
+    expected = canonical_digest({
+        'states': timeline.states,
+        'linear_dynamic_state_paths': timeline.linear_dynamic_state_paths,
+        'linear_ambient_state_paths': timeline.linear_ambient_state_paths,
+    })
+    assert canonical_digest(timeline) == expected
+    assert canonical_digest(_timeline()) == expected
 ####

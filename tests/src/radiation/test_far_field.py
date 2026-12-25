@@ -32,7 +32,7 @@ def _request() -> SpectralRayTransferRequest:
   return SpectralRayTransferRequest(
     ray_frame_id='sensor',
     ray_origins_m=((-2.0, 0.0, 0.0), (-2.0, 0.0, 0.0), (-2.0, 2.0, 0.0)),
-    ray_directions=((1.0, 0.0, 0.0),) * 3,
+    ray_directions=((1.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0)),
     ray_t_min_m=(0.0, 0.0, 0.0),
     ray_t_max_m=(10.0, 10.0, 10.0),
     wavelengths_m=(1.5e-6, 2.5e-6),
@@ -58,7 +58,7 @@ def _ray_result():
 def _integration() -> FarFieldRayIntegration:
   return FarFieldRayIntegration(
     direction_frame_id='sensor',
-    source_to_observer_directions=((1.0, 0.0, 0.0), (0.0, 1.0, 0.0)),
+    source_to_observer_directions=((-1.0, 0.0, 0.0), (0.0, -1.0, 0.0)),
     ray_direction_indices=(0, 0, 1),
     ray_projected_area_weights_m2=(0.25, 0.75, 1.0),
   )
@@ -108,6 +108,21 @@ def test_far_field_from_rays_rejects_request_or_weight_mismatch() -> None:
   changed_request = _request().model_copy(update={'ray_t_max_m': (9.0, 10.0, 10.0)})
   with pytest.raises(ValueError, match='request digest'):
     far_field_from_rays(changed_request, ray_result, _integration())
+  ####
+  invalid_intervals = ray_result.model_copy(update={
+    'plume_intersection_t_m': ((2.0, 11.0), ray_result.plume_intersection_t_m[1], None),
+  })
+  with pytest.raises(ValueError, match='within the requested ray interval'):
+    far_field_from_rays(_request(), invalid_intervals, _integration())
+  ####
+  wrong_direction = FarFieldRayIntegration(
+    direction_frame_id='sensor',
+    source_to_observer_directions=((1.0, 0.0, 0.0), (0.0, -1.0, 0.0)),
+    ray_direction_indices=(0, 0, 1),
+    ray_projected_area_weights_m2=(0.25, 0.75, 1.0),
+  )
+  with pytest.raises(ValueError, match='must oppose'):
+    far_field_from_rays(_request(), ray_result, wrong_direction)
   ####
   with pytest.raises(ValueError, match='ray count'):
     far_field_from_rays(

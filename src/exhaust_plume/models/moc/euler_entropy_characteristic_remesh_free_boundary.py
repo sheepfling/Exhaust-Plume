@@ -1,17 +1,17 @@
 """Free-boundary closure probe for a bounded characteristic continuation remesh.
 
 The solver-owned remesh is a diagnostic upstream band, not an accepted Euler
-field.  This module gives that band an explicit, bounded callback seam for a
-reflected/free-boundary shock attempt.  Leaving the remesh is reported as a
-domain boundary by default; an opt-in terminal C+ bridge can cover one
-explicitly solved downstream triangle.  No extrapolated upstream state and no
-physical shock-cell-chain cell are created.
+field. This module gives that band an explicit, bounded callback seam for a
+reflected/free-boundary shock attempt. Leaving the remesh is reported as a
+domain boundary by default; the opt-in outgoing C+ layer marches across the
+exact C− frontier and admits only locally residual-gated cells. No
+extrapolated upstream state or physical shock-cell-chain cell is created.
 """
 
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
 from math import exp, isfinite, log
 from typing import Any
@@ -38,6 +38,7 @@ from exhaust_plume.models.moc.euler_entropy_characteristic_frontier import (
   audit_euler_ambient_first_wedge_entropy_characteristic_remesh_frontier_path,
   extract_euler_ambient_first_wedge_entropy_characteristic_remesh_frontier,
 )
+from exhaust_plume.models.moc.euler_entropy_carry import _cell_euler_residual
 from exhaust_plume.models.moc.euler_first_wedge_remesh import (
   MocEulerAmbientFirstWedgeCellSample,
 )
@@ -94,9 +95,14 @@ def _finite_point(point_m: Sequence[float]) -> tuple[float, float] | None:
 
 @dataclass(frozen=True, slots=True)
 class _FrontierBridgeDiagnosticSampler:
-  """Sample one bounded terminal bridge followed by the retained remesh."""
+  """Sample a bounded outgoing layer followed by the retained remesh."""
 
   samples: tuple[MocEulerAmbientFirstWedgeCellSample, ...]
+  _bounds: tuple[tuple[float, float, float, float], ...] = field(
+    init=False,
+    repr=False,
+    compare=False,
+  )
 
   def __post_init__(self) -> None:
     samples = tuple(self.samples)
@@ -107,6 +113,19 @@ class _FrontierBridgeDiagnosticSampler:
       raise TypeError('frontier bridge samples must be typed cell samples')
     ####
     object.__setattr__(self, 'samples', samples)
+    object.__setattr__(
+      self,
+      '_bounds',
+      tuple(
+        (
+          min(point[0] for point in sample.vertices_xr_m),
+          max(point[0] for point in sample.vertices_xr_m),
+          min(point[1] for point in sample.vertices_xr_m),
+          max(point[1] for point in sample.vertices_xr_m),
+        )
+        for sample in samples
+      ),
+    )
   ####
 
   def _weights_at(
@@ -127,17 +146,63 @@ class _FrontierBridgeDiagnosticSampler:
     if not isfinite(tolerance) or tolerance <= 0.0:
       raise ValueError('position_tolerance_m must be finite and positive')
     ####
-    for sample in self.samples:
+    selected: tuple[
+      tuple[float, float, float],
+      MocEulerAmbientFirstWedgeCellSample,
+    ] | None = None
+    reference_signature: tuple[float, float, float, float] | None = None
+    for sample, bounds in zip(self.samples, self._bounds, strict=True):
+      if (
+        point[0] < bounds[0] - tolerance
+        or point[0] > bounds[1] + tolerance
+        or point[1] < bounds[2] - tolerance
+        or point[1] > bounds[3] + tolerance
+      ):
+        continue
+      ####
       weights = _triangle_weights(
         point,
         sample.vertices_xr_m,
         tolerance,
       )
       if weights is not None:
-        return weights, sample
+        signature = (
+          sum(
+            weight * state.theta_rad
+            for weight, state in zip(weights, sample.states, strict=True)
+          ),
+          sum(
+            weight * state.nu_rad
+            for weight, state in zip(weights, sample.states, strict=True)
+          ),
+          sum(
+            weight * log(pressure)
+            for weight, pressure in zip(
+              weights,
+              sample.total_pressure_Pa,
+              strict=True,
+            )
+          ),
+          sample.states[0].gamma,
+        )
+        if reference_signature is None:
+          selected = (weights, sample)
+          reference_signature = signature
+        elif any(
+          abs(value - reference) > 1.0e-8
+          for value, reference in zip(
+            signature,
+            reference_signature,
+            strict=True,
+          )
+        ):
+          # A point covered by conflicting remesh triangles has no unique
+          # source state. Never make mesh ordering choose the upstream flow.
+          return None
+        ####
       ####
     ####
-    return None
+    return selected
   ####
 
   def state_at(
@@ -248,57 +313,246 @@ def _solve_outgoing_frontier_bridge(
   characteristic_residual_tolerance: float,
   maximum_iterations: int,
 ) -> tuple[
-  MocEulerAmbientFirstWedgeEntropyCharacteristicSegmentResult | None,
-  MocEulerAmbientFirstWedgeCellSample | None,
+  tuple[MocEulerAmbientFirstWedgeEntropyCharacteristicSegmentResult, ...],
+  tuple[MocEulerAmbientFirstWedgeCellSample, ...],
+  tuple[float, ...],
+  bool,
 ]:
-  """Solve one bounded C+ triangle from the exact C- frontier to ambient."""
+  """March a connected ambient C+ layer from the exact C- frontier."""
 
   if (
     not frontier.converged
     or len(frontier.samples) < 2
     or remesh.source_pressure_gradient is None
   ):
-    return None, None
+    return (), (), (), False
   ####
-  outer = frontier.samples[0]
-  axis = frontier.samples[-1]
-  segment = _solve_ambient_segment(
-    axis.state,
-    axis.total_pressure_Pa,
-    outer.state,
-    remesh.source_pressure_gradient,
-    ambient_pressure_Pa,
-    target_centerline_y_m,
-    position_tolerance_m=position_tolerance_m,
-    characteristic_residual_tolerance=characteristic_residual_tolerance,
-    maximum_iterations=maximum_iterations,
-  )
-  if (
-    not segment.converged
-    or segment.end_state is None
-    or segment.end_total_pressure_Pa is None
-  ):
-    return segment, None
-  ####
-  endpoint = segment.end_state
+  source = frontier.samples
+  outer = source[0]
   try:
-    bridge_sample = MocEulerAmbientFirstWedgeCellSample(
-      vertices_xr_m=(
-        outer.point_m,
-        axis.point_m,
-        (endpoint.x_m, endpoint.y_m),
-      ),
-      states=(outer.state, axis.state, endpoint),
-      total_pressure_Pa=(
-        outer.total_pressure_Pa,
-        axis.total_pressure_Pa,
-        segment.end_total_pressure_Pa,
-      ),
+    outer_static_pressure = outer.total_pressure_Pa / (
+      1.0
+      + 0.5 * (outer.state.gamma - 1.0) * outer.state.mach * outer.state.mach
+    ) ** (outer.state.gamma / (outer.state.gamma - 1.0))
+    ambient_pressure_residual = abs(
+      log(outer_static_pressure / ambient_pressure_Pa)
     )
   except (ArithmeticError, FloatingPointError, TypeError, ValueError):
-    return segment, None
+    return (), (), (), False
   ####
-  return segment, bridge_sample
+  if ambient_pressure_residual > characteristic_residual_tolerance:
+    return (), (), (), False
+  ####
+
+  def make_cell(
+    vertices: tuple[tuple[float, float], ...],
+    states: tuple[CharacteristicState, ...],
+    total_pressure: tuple[float, ...],
+  ) -> tuple[MocEulerAmbientFirstWedgeCellSample, float, float] | None:
+    signed_area = 0.5 * sum(
+      first[0] * second[1] - second[0] * first[1]
+      for first, second in zip(vertices, (*vertices[1:], vertices[0]))
+    )
+    if not isfinite(signed_area) or abs(signed_area) <= 1.0e-24:
+      return None
+    ####
+    try:
+      sample = MocEulerAmbientFirstWedgeCellSample(
+        vertices_xr_m=vertices,
+        states=states,
+        total_pressure_Pa=total_pressure,
+      )
+      residual = _cell_euler_residual(vertices, states, total_pressure)
+    except (ArithmeticError, FloatingPointError, TypeError, ValueError):
+      return None
+    ####
+    return sample, residual, signed_area
+  ####
+
+  segments: list[MocEulerAmbientFirstWedgeEntropyCharacteristicSegmentResult] = []
+  cells: list[MocEulerAmbientFirstWedgeCellSample] = []
+  residuals: list[float] = []
+  boundary = [outer]
+  orientation = 0.0
+  residual_tolerance = remesh.cell_residual_tolerance
+  for index in range(1, len(source)):
+    current = source[index]
+    segment = _solve_ambient_segment(
+      current.state,
+      current.total_pressure_Pa,
+      boundary[-1].state,
+      remesh.source_pressure_gradient,
+      ambient_pressure_Pa,
+      target_centerline_y_m,
+      position_tolerance_m=position_tolerance_m,
+      characteristic_residual_tolerance=characteristic_residual_tolerance,
+      maximum_iterations=maximum_iterations,
+    )
+    segments.append(segment)
+    if (
+      not segment.converged
+      or segment.end_state is None
+      or segment.end_total_pressure_Pa is None
+      or segment.end_state.x_m
+      <= boundary[-1].point_m[0] + position_tolerance_m
+    ):
+      return tuple(segments), tuple(cells), tuple(residuals), False
+    ####
+    endpoint = MocChainBoundarySample(
+      state=segment.end_state,
+      total_pressure_Pa=segment.end_total_pressure_Pa,
+    )
+    previous_source = source[index - 1]
+    if index == 1:
+      candidate = make_cell(
+        (
+          previous_source.point_m,
+          current.point_m,
+          endpoint.point_m,
+        ),
+        (previous_source.state, current.state, endpoint.state),
+        (
+          previous_source.total_pressure_Pa,
+          current.total_pressure_Pa,
+          endpoint.total_pressure_Pa,
+        ),
+      )
+      if candidate is None:
+        return tuple(segments), tuple(cells), tuple(residuals), False
+      ####
+      sample, residual, signed_area = candidate
+      orientation = 1.0 if signed_area > 0.0 else -1.0
+      if residual > residual_tolerance:
+        return tuple(segments), tuple(cells), tuple(residuals), False
+      ####
+      cells.append(sample)
+      residuals.append(residual)
+      boundary.append(endpoint)
+      continue
+    ####
+    previous_boundary = boundary[-1]
+    candidates = (
+      (
+        (
+          (
+            previous_source.point_m,
+            current.point_m,
+            endpoint.point_m,
+          ),
+          (
+            previous_source.state,
+            current.state,
+            endpoint.state,
+          ),
+          (
+            previous_source.total_pressure_Pa,
+            current.total_pressure_Pa,
+            endpoint.total_pressure_Pa,
+          ),
+        ),
+        (
+          (
+            previous_source.point_m,
+            endpoint.point_m,
+            previous_boundary.point_m,
+          ),
+          (
+            previous_source.state,
+            endpoint.state,
+            previous_boundary.state,
+          ),
+          (
+            previous_source.total_pressure_Pa,
+            endpoint.total_pressure_Pa,
+            previous_boundary.total_pressure_Pa,
+          ),
+        ),
+      ),
+      (
+        (
+          (
+            previous_source.point_m,
+            current.point_m,
+            previous_boundary.point_m,
+          ),
+          (
+            previous_source.state,
+            current.state,
+            previous_boundary.state,
+          ),
+          (
+            previous_source.total_pressure_Pa,
+            current.total_pressure_Pa,
+            previous_boundary.total_pressure_Pa,
+          ),
+        ),
+        (
+          (
+            current.point_m,
+            endpoint.point_m,
+            previous_boundary.point_m,
+          ),
+          (
+            current.state,
+            endpoint.state,
+            previous_boundary.state,
+          ),
+          (
+            current.total_pressure_Pa,
+            endpoint.total_pressure_Pa,
+            previous_boundary.total_pressure_Pa,
+          ),
+        ),
+      ),
+    )
+    diagonal_options: list[
+      tuple[
+        float,
+        tuple[
+          tuple[MocEulerAmbientFirstWedgeCellSample, float, float],
+          tuple[MocEulerAmbientFirstWedgeCellSample, float, float],
+        ],
+      ]
+    ] = []
+    for candidate_triangles in candidates:
+      built = tuple(
+        make_cell(vertices, states, total_pressure)
+        for vertices, states, total_pressure in candidate_triangles
+      )
+      if any(triangle is None for triangle in built):
+        continue
+      ####
+      resolved = (built[0], built[1])
+      assert resolved[0] is not None and resolved[1] is not None
+      if any(
+        (1.0 if triangle[2] > 0.0 else -1.0) != orientation
+        or triangle[1] > residual_tolerance
+        for triangle in resolved
+      ):
+        continue
+      ####
+      diagonal_options.append(
+        (max(triangle[1] for triangle in resolved), resolved)
+      )
+    ####
+    if not diagonal_options:
+      return tuple(segments), tuple(cells), tuple(residuals), False
+    ####
+    _, selected = min(diagonal_options, key=lambda option: option[0])
+    for sample, residual, _ in selected:
+      cells.append(sample)
+      residuals.append(residual)
+    ####
+    boundary.append(endpoint)
+  ####
+  expected_cell_count = 2 * len(source) - 3
+  verified = bool(
+    len(segments) == len(source) - 1
+    and len(cells) == expected_cell_count
+    and len(residuals) == expected_cell_count
+    and all(residual <= residual_tolerance for residual in residuals)
+  )
+  return tuple(segments), tuple(cells), tuple(residuals), verified
 ####
 
 
@@ -332,6 +586,12 @@ class MocEulerAmbientFirstWedgeEntropyCharacteristicRemeshFreeBoundaryResult:
   outgoing_frontier_bridge: (
     MocEulerAmbientFirstWedgeEntropyCharacteristicSegmentResult | None
   ) = None
+  outgoing_frontier_layer_segments: tuple[
+    MocEulerAmbientFirstWedgeEntropyCharacteristicSegmentResult, ...
+  ] = ()
+  outgoing_frontier_layer_cells: tuple[MocEulerAmbientFirstWedgeCellSample, ...] = ()
+  outgoing_frontier_layer_cell_euler_residuals: tuple[float, ...] = ()
+  allow_negative_turn: bool = False
 
   def __post_init__(self) -> None:
     if not isinstance(
@@ -358,12 +618,52 @@ class MocEulerAmbientFirstWedgeEntropyCharacteristicRemeshFreeBoundaryResult:
     if not isinstance(self.outgoing_frontier_bridge_enabled, bool):
       raise TypeError('outgoing_frontier_bridge_enabled must be a bool')
     ####
+    if not isinstance(self.allow_negative_turn, bool):
+      raise TypeError('allow_negative_turn must be a bool')
+    ####
     if self.outgoing_frontier_bridge is not None and not isinstance(
       self.outgoing_frontier_bridge,
       MocEulerAmbientFirstWedgeEntropyCharacteristicSegmentResult,
     ):
       raise TypeError('outgoing_frontier_bridge must be typed or None')
     ####
+    layer_segments = tuple(self.outgoing_frontier_layer_segments)
+    if any(
+      not isinstance(
+        segment,
+        MocEulerAmbientFirstWedgeEntropyCharacteristicSegmentResult,
+      )
+      for segment in layer_segments
+    ):
+      raise TypeError('outgoing_frontier_layer_segments must be typed')
+    ####
+    layer_cells = tuple(self.outgoing_frontier_layer_cells)
+    if any(
+      not isinstance(cell, MocEulerAmbientFirstWedgeCellSample)
+      for cell in layer_cells
+    ):
+      raise TypeError('outgoing_frontier_layer_cells must be typed')
+    ####
+    layer_residuals = tuple(
+      float(value) for value in self.outgoing_frontier_layer_cell_euler_residuals
+    )
+    if any(not isfinite(value) or value < 0.0 for value in layer_residuals):
+      raise ValueError(
+        'outgoing_frontier_layer_cell_euler_residuals must be finite and nonnegative'
+      )
+    ####
+    if len(layer_cells) != len(layer_residuals):
+      raise ValueError(
+        'outgoing frontier layer cells and Euler residuals must align'
+      )
+    ####
+    object.__setattr__(self, 'outgoing_frontier_layer_segments', layer_segments)
+    object.__setattr__(self, 'outgoing_frontier_layer_cells', layer_cells)
+    object.__setattr__(
+      self,
+      'outgoing_frontier_layer_cell_euler_residuals',
+      layer_residuals,
+    )
     if self.physical_field is not None and not isinstance(
       self.physical_field,
       MocAmbientPhysicalFieldResult,
@@ -488,16 +788,87 @@ class MocEulerAmbientFirstWedgeEntropyCharacteristicRemeshFreeBoundaryResult:
 
   @property
   def outgoing_frontier_bridge_verified(self) -> bool:
-    """Whether the optional terminal C+ bridge was locally solved."""
+    """Whether the complete optional characteristic layer was locally solved."""
 
     return bool(
       self.outgoing_frontier_bridge_enabled
       and self.outgoing_frontier_bridge is not None
       and self.outgoing_frontier_bridge.converged
-      and self.outgoing_frontier_bridge.start_state is not None
-      and self.outgoing_frontier_bridge.end_state is not None
-      and self.outgoing_frontier_bridge.start_total_pressure_Pa is not None
-      and self.outgoing_frontier_bridge.end_total_pressure_Pa is not None
+      and self.outgoing_frontier_layer_segments
+      and self.outgoing_frontier_bridge
+      is self.outgoing_frontier_layer_segments[0]
+      and self.outgoing_frontier_layer_verified
+    )
+  ####
+
+  @property
+  def outgoing_frontier_layer_verified(self) -> bool:
+    frontier = (
+      None
+      if self.frontier_coverage is None
+      else self.frontier_coverage.frontier
+    )
+    if (
+      not self.outgoing_frontier_bridge_enabled
+      or frontier is None
+      or not frontier.converged
+      or self.remesh is None
+      or len(frontier.samples) < 2
+    ):
+      return False
+    ####
+    expected_segment_count = len(frontier.samples) - 1
+    expected_cell_count = 2 * len(frontier.samples) - 3
+    if (
+      len(self.outgoing_frontier_layer_segments) != expected_segment_count
+      or len(self.outgoing_frontier_layer_cells) != expected_cell_count
+      or len(self.outgoing_frontier_layer_cell_euler_residuals)
+      != expected_cell_count
+    ):
+      return False
+    ####
+    boundary_x = frontier.samples[0].point_m[0]
+    for source_sample, segment in zip(
+      frontier.samples[1:],
+      self.outgoing_frontier_layer_segments,
+      strict=True,
+    ):
+      if (
+        not segment.converged
+        or segment.family.value != 'C+'
+        or segment.start_state != source_sample.state
+        or segment.start_total_pressure_Pa != source_sample.total_pressure_Pa
+        or segment.end_state is None
+        or segment.end_total_pressure_Pa is None
+        or segment.end_state.x_m <= boundary_x + self.position_tolerance_m
+      ):
+        return False
+      ####
+      boundary_x = segment.end_state.x_m
+    ####
+    if any(
+      residual > self.remesh.cell_residual_tolerance
+      for residual in self.outgoing_frontier_layer_cell_euler_residuals
+    ):
+      return False
+    ####
+    areas = tuple(
+      0.5
+      * sum(
+        first[0] * second[1] - second[0] * first[1]
+        for first, second in zip(
+          cell.vertices_xr_m,
+          (*cell.vertices_xr_m[1:], cell.vertices_xr_m[0]),
+        )
+      )
+      for cell in self.outgoing_frontier_layer_cells
+    )
+    if any(abs(area) <= 1.0e-24 for area in areas):
+      return False
+    ####
+    orientation = 1.0 if areas[0] > 0.0 else -1.0
+    return all(
+      (1.0 if area > 0.0 else -1.0) == orientation for area in areas
     )
   ####
 
@@ -670,8 +1041,23 @@ class MocEulerAmbientFirstWedgeEntropyCharacteristicRemeshFreeBoundaryResult:
         'outgoing_frontier_bridge_enabled': (
           self.outgoing_frontier_bridge_enabled
         ),
+        'allow_negative_turn': self.allow_negative_turn,
         'outgoing_frontier_bridge_verified': (
           self.outgoing_frontier_bridge_verified
+        ),
+        'outgoing_frontier_layer_verified': (
+          self.outgoing_frontier_layer_verified
+        ),
+        'outgoing_frontier_layer_segment_count': (
+          len(self.outgoing_frontier_layer_segments)
+        ),
+        'outgoing_frontier_layer_cell_count': (
+          len(self.outgoing_frontier_layer_cells)
+        ),
+        'outgoing_frontier_layer_maximum_cell_euler_residual': (
+          None
+          if not self.outgoing_frontier_layer_cell_euler_residuals
+          else max(self.outgoing_frontier_layer_cell_euler_residuals)
         ),
         'outgoing_frontier_bridge_status': (
           None
@@ -741,6 +1127,16 @@ class MocEulerAmbientFirstWedgeEntropyCharacteristicRemeshFreeBoundaryResult:
         if self.outgoing_frontier_bridge is None
         else self.outgoing_frontier_bridge.as_report()
       ),
+      'outgoing_frontier_layer_verified': self.outgoing_frontier_layer_verified,
+      'outgoing_frontier_layer': {
+        'segment_count': len(self.outgoing_frontier_layer_segments),
+        'cell_count': len(self.outgoing_frontier_layer_cells),
+        'maximum_cell_euler_residual': (
+          None
+          if not self.outgoing_frontier_layer_cell_euler_residuals
+          else max(self.outgoing_frontier_layer_cell_euler_residuals)
+        ),
+      },
       'frontier_coverage_status': self.frontier_coverage_status,
       'frontier_coverage': (
         None
@@ -761,6 +1157,7 @@ class MocEulerAmbientFirstWedgeEntropyCharacteristicRemeshFreeBoundaryResult:
       'target_centerline_flow_angle_rad': self.target_centerline_flow_angle_rad,
       'allow_zero_strength_attachment': self.allow_zero_strength_attachment,
       'allow_zero_strength_endpoints': self.allow_zero_strength_endpoints,
+      'allow_negative_turn': self.allow_negative_turn,
       'shock_sample_count': self.shock_sample_count,
       'covered_sample_count': self.covered_sample_count,
       'first_missing_sample_index': self.first_missing_sample_index,
@@ -804,6 +1201,12 @@ def _result(
   outgoing_frontier_bridge: (
     MocEulerAmbientFirstWedgeEntropyCharacteristicSegmentResult | None
   ) = None,
+  outgoing_frontier_layer_segments: Sequence[
+    MocEulerAmbientFirstWedgeEntropyCharacteristicSegmentResult
+  ] = (),
+  outgoing_frontier_layer_cells: Sequence[MocEulerAmbientFirstWedgeCellSample] = (),
+  outgoing_frontier_layer_cell_euler_residuals: Sequence[float] = (),
+  allow_negative_turn: bool = False,
   message: str,
 ) -> MocEulerAmbientFirstWedgeEntropyCharacteristicRemeshFreeBoundaryResult:
   return MocEulerAmbientFirstWedgeEntropyCharacteristicRemeshFreeBoundaryResult(
@@ -827,6 +1230,12 @@ def _result(
     allow_zero_strength_endpoints=allow_zero_strength_endpoints,
     outgoing_frontier_bridge_enabled=outgoing_frontier_bridge_enabled,
     outgoing_frontier_bridge=outgoing_frontier_bridge,
+    outgoing_frontier_layer_segments=tuple(outgoing_frontier_layer_segments),
+    outgoing_frontier_layer_cells=tuple(outgoing_frontier_layer_cells),
+    outgoing_frontier_layer_cell_euler_residuals=tuple(
+      outgoing_frontier_layer_cell_euler_residuals
+    ),
+    allow_negative_turn=allow_negative_turn,
     message=message,
   )
 ####
@@ -855,17 +1264,21 @@ def solve_euler_ambient_first_wedge_entropy_characteristic_remesh_free_boundary(
   maximum_shooting_iterations: int = 40,
   allow_zero_strength_attachment: bool = False,
   allow_zero_strength_endpoints: bool = False,
+  allow_negative_turn: bool = False,
   zero_strength_start_trace: Sequence[MocChainBoundarySample] | None = None,
   use_outgoing_frontier_bridge: bool = False,
 ) -> MocEulerAmbientFirstWedgeEntropyCharacteristicRemeshFreeBoundaryResult:
   """Probe reflected closure without treating the remesh as a physical field.
 
   When ``use_outgoing_frontier_bridge`` is enabled, the exact dense outgoing
-  ``C-`` frontier seeds one locally solved ambient ``C+`` triangle.  That
-  triangle is a bounded diagnostic source only; it does not alter the remesh
+  ``C-`` frontier seeds a connected, locally solved ambient ``C+`` layer.
+  Its cells remain a bounded diagnostic source; they do not alter the remesh
   or authorize promotion into a physical shock-cell chain.
   """
 
+  if not isinstance(allow_negative_turn, bool):
+    raise ValueError('allow_negative_turn must be a bool')
+  ####
   source_residual = None if remesh is None else remesh.maximum_cell_euler_residual
   source_euler_verified = bool(
     remesh is not None and remesh.cell_euler_residuals_verified
@@ -879,6 +1292,7 @@ def solve_euler_ambient_first_wedge_entropy_characteristic_remesh_free_boundary(
       .INVALID_INPUT,
       None,
       message='remesh must be a typed continuation remesh result',
+      allow_negative_turn=allow_negative_turn,
     )
   ####
   try:
@@ -896,6 +1310,7 @@ def solve_euler_ambient_first_wedge_entropy_characteristic_remesh_free_boundary(
     'source_maximum_cell_euler_residual': source_residual,
     'source_cell_euler_residuals_verified': source_euler_verified,
     'position_tolerance_m': position_tolerance_m,
+    'allow_negative_turn': allow_negative_turn,
   }
   if any(not isinstance(sample, MocChainBoundarySample) for sample in handoff):
     return _result(
@@ -964,6 +1379,9 @@ def solve_euler_ambient_first_wedge_entropy_characteristic_remesh_free_boundary(
     'allow_zero_strength_endpoints': allow_zero_strength_endpoints,
     'outgoing_frontier_bridge_enabled': use_outgoing_frontier_bridge,
     'outgoing_frontier_bridge': None,
+    'outgoing_frontier_layer_segments': (),
+    'outgoing_frontier_layer_cells': (),
+    'outgoing_frontier_layer_cell_euler_residuals': (),
   }
   if not all(
     isfinite(value)
@@ -1055,7 +1473,12 @@ def solve_euler_ambient_first_wedge_entropy_characteristic_remesh_free_boundary(
         **base,
       )
     ####
-    bridge_segment, bridge_sample = _solve_outgoing_frontier_bridge(
+    (
+      layer_segments,
+      layer_cells,
+      layer_residuals,
+      layer_verified,
+    ) = _solve_outgoing_frontier_bridge(
       remesh,
       frontier,
       ambient_pressure,
@@ -1064,8 +1487,12 @@ def solve_euler_ambient_first_wedge_entropy_characteristic_remesh_free_boundary(
       characteristic_residual_tolerance=pressure_tolerance,
       maximum_iterations=maximum_segment_iterations,
     )
+    bridge_segment = layer_segments[0] if layer_segments else None
     base['outgoing_frontier_bridge'] = bridge_segment
-    if bridge_segment is None or bridge_sample is None:
+    base['outgoing_frontier_layer_segments'] = layer_segments
+    base['outgoing_frontier_layer_cells'] = layer_cells
+    base['outgoing_frontier_layer_cell_euler_residuals'] = layer_residuals
+    if not layer_verified or bridge_segment is None:
       frontier_coverage = (
         audit_euler_ambient_first_wedge_entropy_characteristic_remesh_frontier_path(
           frontier,
@@ -1073,23 +1500,26 @@ def solve_euler_ambient_first_wedge_entropy_characteristic_remesh_free_boundary(
           position_tolerance_m=tolerance,
         )
       )
-      bridge_status = (
-        None if bridge_segment is None else bridge_segment.status.value
+      failed_segment = next(
+        (segment for segment in layer_segments if not segment.converged),
+        None,
       )
+      bridge_status = None if failed_segment is None else failed_segment.status.value
       return _result(
         MocEulerAmbientFirstWedgeEntropyCharacteristicRemeshFreeBoundaryStatus
         .REFLECTED_FIELD_FAILURE,
         remesh,
         message=(
-          'outgoing frontier ambient C+ bridge did not converge or could not '
-          f'form a bounded diagnostic triangle (status={bridge_status})'
+          'outgoing frontier ambient C+ layer did not close its ordered '
+          'characteristic cells within the local Euler gate '
+          f'(status={bridge_status})'
         ),
         frontier_coverage=frontier_coverage,
         **base,
       )
     ####
     bridge_sampler = _FrontierBridgeDiagnosticSampler(
-      (bridge_sample, *remesh.cell_samples),
+      (*layer_cells, *remesh.cell_samples),
     )
   ####
 
@@ -1173,6 +1603,7 @@ def solve_euler_ambient_first_wedge_entropy_characteristic_remesh_free_boundary(
       allow_zero_strength_attachment=allow_zero_strength_attachment,
       zero_strength_start_trace=zero_strength_start_trace,
       allow_zero_strength_endpoints=allow_zero_strength_endpoints,
+      allow_negative_turn=allow_negative_turn,
     )
   except (ArithmeticError, FloatingPointError, TypeError, ValueError) as error:
     frontier_coverage = (

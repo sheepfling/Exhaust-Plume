@@ -1,14 +1,102 @@
 {
+  "alignment_archive_evidence": {
+    "actual_sha256": null,
+    "archive_id": "mvp-validation-alignment-v1",
+    "errors": [
+      "alignment archive path was not supplied for this release run",
+      "provider preflight digest does not match the supplied archive bytes"
+    ],
+    "expected_sha256": "569aa7f0572f454a1a539b2fbecd977107aced9cab8eb2e65f01c814f8494ceb",
+    "filename": "plume_mvp_validation_alignment_v1.zip",
+    "payload_supplied": false,
+    "status": "unverified",
+    "verified_for_this_run": false
+  },
   "checks": {
+    "alignment_archive_verified": false,
     "all_active_lanes_have_local_release_evidence": true,
     "candidate_worktree_clean": false,
+    "ci_evidence_verified": false,
+    "committed_candidate_review_verified": false,
     "documentation_only_follow_on_verified": false,
     "fpa_provider_guard_passed": true,
+    "integration_base_verified": false,
     "low_fidelity_promotion_detected": false,
     "mission_time_composition_passed": true,
+    "package_artifacts_verified": false,
+    "product_acceptance": {
+      "focal_plane_array": false,
+      "signature": false,
+      "visualization": false
+    },
+    "provider_assets_reverified": false,
     "provider_preflight_release_ready": false,
     "release_freeze_matches_candidate_head": false,
-    "release_provenance_ready": false
+    "release_provenance_ready": false,
+    "standardized_visual_claims_passed": true
+  },
+  "ci_evidence": {
+    "errors": [
+      "CI report was not supplied"
+    ],
+    "verified": false
+  },
+  "committed_candidate_review_errors": [
+    "cannot read committed review evidence for revision 'b73cb609066c0e35c2bf2f4377ba2bec5f22493a': CalledProcessError"
+  ],
+  "downstream_signature_compositions": [
+    {
+      "adapter_ids": [
+        "plume.signature.model-gray-bridge@1",
+        "plume.signature.model-lte-line-bridge@1",
+        "plume.signature.model-lte-line-sectioned-bridge@1"
+      ],
+      "claim_ceiling": "gray-approximate or caller-bound spectral engineering; no production physical Signature claim",
+      "fpa_source_eligible": false,
+      "output_capability": "plume.signature.spectral-radiant-intensity@1",
+      "production_claim_allowed": false,
+      "required_input": "request-bound sectioned-tube support plus an explicit caller-owned gray or LTE line profile",
+      "source_model_lanes": [
+        "shock-cell-basic-v1",
+        "shock-cell-reduced-order-v1",
+        "straight-integral-v1"
+      ]
+    },
+    {
+      "adapter_ids": [
+        "plume.signature.model-gray-bridge@1",
+        "plume.signature.model-lte-line-bridge@1",
+        "plume.signature.model-lte-line-sectioned-bridge@1"
+      ],
+      "claim_ceiling": "curved gray or caller-bound spectral engineering; no production physical Signature claim",
+      "fpa_source_eligible": false,
+      "output_capability": "plume.signature.spectral-radiant-intensity@1",
+      "production_claim_allowed": false,
+      "required_input": "request-bound curved support plus an explicit caller-owned optical profile and the path-aware curved ray-transfer provider",
+      "source_model_lanes": [
+        "washed-integral-v1"
+      ]
+    },
+    {
+      "adapter_ids": [
+        "plume.signature.model-planar-moc-gray-bridge@1"
+      ],
+      "claim_ceiling": "research-only planar slice Signature; no resolved 3-D or production claim",
+      "fpa_source_eligible": false,
+      "output_capability": "plume.signature.spectral-radiant-intensity@1",
+      "production_claim_allowed": false,
+      "required_input": "retained planar field plus an explicit per-cell gray profile and extrusion depth",
+      "source_model_lanes": [
+        "planar-moc-primitives-v1"
+      ]
+    }
+  ],
+  "integration_base_evidence": {
+    "matches_upstream": false,
+    "reason": "candidate does not include current upstream tracking history",
+    "upstream_in_candidate": false,
+    "upstream_main": "f7c8b5ab25e6a0690b394f6adab330f3afe4044a",
+    "verified": false
   },
   "lanes": [
     {
@@ -27,7 +115,9 @@
       "product_report_status": null,
       "promotion_guard": {
         "advertised_disjoint_from_forbidden": true,
-        "low_fidelity_promotion_detected": false
+        "low_fidelity_promotion_detected": false,
+        "production_claim_allowed": false,
+        "production_claim_declaration_passed": true
       },
       "provider_ids": [
         "plume.visual.planar-moc"
@@ -35,9 +125,36 @@
     },
     {
       "advertised_capabilities": [
+        "plume.optical.spectral-ray-transfer@1"
+      ],
+      "claim_ceiling": "Research-only gray transfer through an explicit retained 2-D planar-MOC slice and caller-supplied extrusion depth; no resolved 3-D, chemistry, detector, FPA, or external-validation claim",
+      "complexity_policy": "separate planar slice transport lane; does not change the planar flow closure or straight optical-transfer ceiling",
+      "external_validation_status": "not-applicable",
+      "forbidden_capabilities": [
+        "plume.signature.spectral-radiant-intensity@1",
+        "plume.image.spectral-radiance@1"
+      ],
+      "lane_id": "planar-moc-gray-transfer-v1",
+      "local_release_ready": false,
+      "local_release_status": "not-released-validation-pending",
+      "matrix_status": "experimental",
+      "product_evidence_source": null,
+      "product_report_status": null,
+      "promotion_guard": {
+        "advertised_disjoint_from_forbidden": true,
+        "low_fidelity_promotion_detected": false,
+        "production_claim_allowed": null,
+        "production_claim_declaration_passed": true
+      },
+      "provider_ids": [
+        "plume.planar-moc-gray-ray-transfer"
+      ]
+    },
+    {
+      "advertised_capabilities": [
         "plume.visual.sectioned-tube@1"
       ],
-      "claim_ceiling": "Engineering-approximate straight visual geometry and named display features only.",
+      "claim_ceiling": "Quick-look only: unverified engineering-approximate provider geometry; not a mainline or production decision source. A separate explicit-profile Signature adapter may produce non-production engineering studies, but the provider supplies no radiation or resolved rays and the lane is not FPA-eligible",
       "complexity_policy": "frozen-ceiling; higher fidelity requires a new lane",
       "external_validation_status": "pending",
       "forbidden_capabilities": [
@@ -47,13 +164,15 @@
       ],
       "lane_id": "shock-cell-basic-v1",
       "local_release_ready": true,
-      "local_release_status": "scoped-local-release",
+      "local_release_status": "scoped-quick-look-only",
       "matrix_status": "active",
       "product_evidence_source": "committed-product-report.lanes.visual",
       "product_report_status": "passed",
       "promotion_guard": {
         "advertised_disjoint_from_forbidden": true,
-        "low_fidelity_promotion_detected": false
+        "low_fidelity_promotion_detected": false,
+        "production_claim_allowed": false,
+        "production_claim_declaration_passed": true
       },
       "provider_ids": [
         "plume.straight-analytical",
@@ -80,7 +199,9 @@
       "product_report_status": "passed",
       "promotion_guard": {
         "advertised_disjoint_from_forbidden": true,
-        "low_fidelity_promotion_detected": false
+        "low_fidelity_promotion_detected": false,
+        "production_claim_allowed": null,
+        "production_claim_declaration_passed": true
       },
       "provider_ids": [
         "signature.table-lookup"
@@ -106,7 +227,9 @@
       "product_report_status": null,
       "promotion_guard": {
         "advertised_disjoint_from_forbidden": true,
-        "low_fidelity_promotion_detected": false
+        "low_fidelity_promotion_detected": false,
+        "production_claim_allowed": false,
+        "production_claim_declaration_passed": true
       },
       "provider_ids": [
         "plume.shock-train-reduced-order"
@@ -128,7 +251,9 @@
       "product_report_status": "passed",
       "promotion_guard": {
         "advertised_disjoint_from_forbidden": true,
-        "low_fidelity_promotion_detected": false
+        "low_fidelity_promotion_detected": false,
+        "production_claim_allowed": false,
+        "production_claim_declaration_passed": true
       },
       "provider_ids": [
         "plume.visual.curved-integral"
@@ -153,7 +278,9 @@
       "product_report_status": "passed",
       "promotion_guard": {
         "advertised_disjoint_from_forbidden": true,
-        "low_fidelity_promotion_detected": false
+        "low_fidelity_promotion_detected": false,
+        "production_claim_allowed": null,
+        "production_claim_declaration_passed": true
       },
       "provider_ids": [
         "plume.gray-ray-transfer"
@@ -178,7 +305,9 @@
       "product_report_status": "diagnostic-only",
       "promotion_guard": {
         "advertised_disjoint_from_forbidden": true,
-        "low_fidelity_promotion_detected": false
+        "low_fidelity_promotion_detected": false,
+        "production_claim_allowed": null,
+        "production_claim_declaration_passed": true
       },
       "provider_ids": [
         "plume.curved-gray-ray-transfer"
@@ -186,7 +315,7 @@
     },
     {
       "advertised_capabilities": [],
-      "claim_ceiling": "Deterministic expected-electron and expected-ADC-count adapters only; no externally validated FPA image, measured detector-count, noise-realization, or detection claim.",
+      "claim_ceiling": "Expected-electron and expected-ADC expectations plus reproducibly seeded synthetic noise samples; no calibrated or externally validated FPA image, detector-count, or noise model claim, and no detection claim.",
       "complexity_policy": null,
       "external_validation_status": "not-recorded",
       "forbidden_capabilities": [],
@@ -198,7 +327,9 @@
       "product_report_status": "boundary-validated-downstream",
       "promotion_guard": {
         "advertised_disjoint_from_forbidden": true,
-        "low_fidelity_promotion_detected": false
+        "low_fidelity_promotion_detected": false,
+        "production_claim_allowed": null,
+        "production_claim_declaration_passed": true
       },
       "provider_ids": []
     }
@@ -238,11 +369,11 @@
     "signature": {
       "heatmap_time_s": 5.0,
       "heatmap_valid_direction_count": 2,
-      "query_source_result_id": "3451904d81eb00e6d96db771",
+      "query_source_result_id": "38b1bbd8e8ad72e1b11f2061",
       "result_ids": [
-        "beb5a19799c35c89eb604a12",
-        "3451904d81eb00e6d96db771",
-        "293d9dc0de2c46988f2af3c3"
+        "f375cd8fcffbdf21501531f6",
+        "38b1bbd8e8ad72e1b11f2061",
+        "2f25b1c55193bb31082fc315"
       ],
       "status": "passed",
       "timeline_schema": "plume.signature.angular-timeline@1"
@@ -259,6 +390,31 @@
       "status": "passed"
     }
   },
+  "package_artifact_evidence": {
+    "artifacts": {
+      "source": {
+        "actual_sha256": null,
+        "expected_sha256": null
+      },
+      "wheel": {
+        "actual_sha256": null,
+        "expected_sha256": "98ea144a29761f8cae9b63817c14fdb7fb1dffe1c3c8018e483ab57aee2403c3"
+      }
+    },
+    "errors": [
+      "wheel artifact was not supplied or is missing",
+      "source artifact was not supplied or is missing",
+      "build provenance record was not supplied"
+    ],
+    "verified": false
+  },
+  "provider_asset_evidence": {
+    "errors": [
+      "provider asset root and manifest are required"
+    ],
+    "status": "blocked"
+  },
+  "provider_capability_scope": "products lists direct provider contracts, including the optical intermediate. product_capabilities identifies the three product acceptance targets. Downstream compositions do not change provider capabilities.",
   "release_policy": {
     "external_validation_required_for_product_claim": true,
     "fpa_is_downstream_adapter_only_until_provider_validation": true,
@@ -266,7 +422,7 @@
     "low_fidelity_promotion_forbidden": true
   },
   "release_provenance": {
-    "candidate_head_commit": "bc1133725dc74ae73fb2d954bb0d5b20750c4187",
+    "candidate_head_commit": "af5e90be12182e7721779d898b75be928e867c16",
     "candidate_head_matches_recorded_freeze": false,
     "candidate_head_matches_validated_code_commit": false,
     "candidate_worktree_clean": false,
@@ -277,6 +433,17 @@
   "report_id": "exhaust-plume-lane-release-manifest-v1",
   "schema_version": "plume.lane-release-manifest@1",
   "source_commit": "b73cb609066c0e35c2bf2f4377ba2bec5f22493a",
+  "standardized_visual_claim_audit": {
+    "all_declared_non_production": true,
+    "lane_claims": {
+      "planar-moc-primitives-v1": false,
+      "shock-cell-basic-v1": false,
+      "shock-cell-reduced-order-v1": false,
+      "straight-integral-v1": false,
+      "washed-integral-v1": false
+    },
+    "violations": []
+  },
   "umbrella_release": {
     "blockers": [
       "all current provider-specific external comparisons remain blocked by missing provider-bound measurement-space outputs, physical scenario assets, or accepted product-specific measurement-operator mappings",
@@ -284,9 +451,17 @@
       "separately named MVP alignment archive is not yet verified",
       "planar MOC first-cell closure is not complete; the CJ-UEJ external reference comparison is quantified diagnostic evidence only and remains not accepted",
       "first-cell correlation has no accepted physical solver-length comparison while shock closure remains open",
+      "committed candidate review is incomplete or does not match the integration delta",
+      "candidate does not include the current upstream tracking history",
+      "release package artifacts are not verified against the freeze",
+      "complete current online CI evidence is not verified",
       "release freeze does not identify the current candidate HEAD and the follow-on commit is not documentation-only release evidence",
       "candidate worktree is not clean; release evidence must be generated from a committed candidate",
-      "provider comparison preflight is not externally accepted"
+      "provider comparison preflight is not externally accepted",
+      "provider-bound asset bytes were not reverified for this release run",
+      "visualization has no accepted provider-bound product comparison",
+      "signature has no accepted provider-bound product comparison",
+      "focal_plane_array has no accepted provider-bound product comparison"
     ],
     "release_ready": false
   },

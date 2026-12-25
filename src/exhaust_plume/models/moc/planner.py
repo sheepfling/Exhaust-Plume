@@ -5196,31 +5196,37 @@ class MocPrescribedPostShockChainMock:
   shock_start_offset_m: float = 0.20
   shock_sample_spacing_m: float = 0.02
   shock_geometry_scale_per_cell: float = 0.0
-  # The default line is tangent to a weak attached shock for M=2, gamma=1.4.
-  # It is deliberately still prescribed geometry, but the local fit below now
-  # proves that it is compatible with the requested attached-shock branch
-  # before the field is assembled.  The varying downstream angles keep the
-  # characteristic mesh nondegenerate.
+  # The default line and states satisfy the weak reflected-shock relation for
+  # M=2, gamma=1.4. Geometry remains prescribed by this diagnostic fixture;
+  # the local fit checks its signed attached-shock compatibility before field
+  # assembly. The negative turns use the explicit reflected-compression
+  # convention, and the downstream angles vary to keep the mesh nondegenerate.
   shock_ordinates_m: tuple[float, ...] = (
-    0.08237108456402913,
-    0.06177831342302184,
-    0.04118554228201456,
-    0.020592771141007285,
+    0.04864987087002748,
+    0.03648740315252061,
+    0.02432493543501374,
+    0.01216246771750687,
     0.0,
   )
   # Explicit normalized coordinates map the prior carried pressure trace to
   # the prescribed next-shock samples.  This remains a fixture mapping, not
   # a solved streamline/free-boundary relation.
   shock_pressure_coordinates: tuple[float, ...] | None = None
-  downstream_flow_angles_rad: tuple[float, ...] = (-0.16, -0.12, -0.08, -0.04, 0.0)
-  upstream_flow_angle_start_rad: float = -0.22316537247754467
-  upstream_flow_angle_step_rad: float = 0.01953284223794056
+  downstream_flow_angles_rad: tuple[float, ...] = (
+    -0.03578430008273173,
+    -0.036280253607924945,
+    -0.03172029916724656,
+    -0.02061790355088644,
+    0.0,
+  )
+  upstream_flow_angle_start_rad: float = 0.06421569991726828
+  upstream_flow_angle_step_rad: float = 0.05894607502068294
   upstream_flow_angles_rad: tuple[float, ...] = (
-    -0.22316537247754467,
-    -0.204175961115758,
-    -0.18482733549527713,
-    -0.16511536988179235,
-    -0.14503421352578244,
+    0.06421569991726828,
+    0.11371974639207505,
+    0.16827970083275345,
+    0.22938209644911356,
+    0.3,
   )
   mach: float = 2.0
   gamma: float = 1.4
@@ -5768,6 +5774,7 @@ class MocPrescribedPostShockChainMock:
       shock_points,
       self.downstream_flow_angles_rad,
       branch=ShockBranch.WEAK,
+      allow_negative_turn=True,
     )
     if not fit.converged:
       raise ValueError(
@@ -5811,9 +5818,56 @@ class MocPrescribedPostShockChainMock:
       incoming_handoff=handoff,
     )
     if not field.converged:
-      raise ValueError(
-        'prescribed post-shock chain planner mock produced a non-converged '
-        f'field: {field.message}'
+      upstream_total_pressures = tuple(
+        sample.upstream_total_pressure_Pa
+        for sample in fit.boundary_states
+      )
+      downstream_total_pressures = tuple(
+        sample.downstream_total_pressure_Pa
+        for sample in fit.boundary_states
+      )
+      return MocChainTerminationDecision(
+        physical_termination=False,
+        reason=MocChainTerminationReason.OPEN_PHYSICAL_CLOSURE,
+        message=(
+          'prescribed post-shock chain mock could not form a connected '
+          f'characteristic field: {field.message}'
+        ),
+        diagnostics={
+          'fixture_model': 'prescribed-post-shock-chain-mock',
+          'shock_fit_status': fit.status.value,
+          'shock_fit_converged': fit.converged,
+          'maximum_shock_angle_residual_rad': (
+            fit.maximum_shock_angle_residual_rad
+          ),
+          'post_shock_field_status': field.status.value,
+          'post_shock_field_physical_closure_status': (
+            field.physical_closure_status
+          ),
+          'post_shock_field_message': field.message,
+          'prescribed_shock_points_m': [list(point) for point in shock_points],
+          'incoming_handoff_total_pressure_Pa': [
+            sample.total_pressure_Pa for sample in handoff
+          ],
+          'upstream_total_pressure_range_Pa': [
+            min(upstream_total_pressures),
+            max(upstream_total_pressures),
+          ],
+          'downstream_total_pressure_range_Pa': [
+            min(downstream_total_pressures),
+            max(downstream_total_pressures),
+          ],
+          'pressure_loss_verified': all(
+            0.0 < downstream < upstream
+            for upstream, downstream in zip(
+              upstream_total_pressures,
+              downstream_total_pressures,
+              strict=True,
+            )
+          ),
+          'chain_promotion_blocked': True,
+          'production_claim_allowed': False,
+        },
       )
     ####
     return MocPostShockChainCellSolve(
@@ -5844,7 +5898,7 @@ class MocSolverGeneratedPostShockChainReference:
   sample_count: int = 9
   mach: float = 2.0
   gamma: float = 1.4
-  upstream_flow_angle_rad: float = -0.20
+  upstream_flow_angle_rad: float = 0.20
   downstream_flow_angle_scale_rad_per_m: float = 0.10
   target_centerline_y_m: float = 0.0
   branch: ShockBranch = ShockBranch.WEAK
@@ -6016,6 +6070,7 @@ class MocSolverGeneratedPostShockChainReference:
       ),
       sample_count=self.sample_count,
       branch=self.branch,
+      allow_negative_turn=True,
     )
     return result
   ####
@@ -8106,6 +8161,10 @@ def plan_terminal_reflection_patch_chain(
   invariant_tolerance: float = 1.0e-10,
   shock_angle_tolerance_rad: float = 1.0e-2,
   maximum_segment_iterations: int = 24,
+  allow_zero_strength_start: bool = False,
+  zero_strength_start_trace: Sequence[MocChainBoundarySample] | None = None,
+  allow_zero_strength_endpoints: bool = False,
+  allow_negative_turn: bool = False,
   policy: MocChainContinuationPolicy | None = None,
 ) -> MocChainPlannerResult:
   """Plan one terminal-reflection handoff through the generic chain audit.
@@ -8158,6 +8217,10 @@ def plan_terminal_reflection_patch_chain(
       invariant_tolerance=invariant_tolerance,
       shock_angle_tolerance_rad=shock_angle_tolerance_rad,
       maximum_segment_iterations=maximum_segment_iterations,
+      allow_zero_strength_start=allow_zero_strength_start,
+      zero_strength_start_trace=zero_strength_start_trace,
+      allow_zero_strength_endpoints=allow_zero_strength_endpoints,
+      allow_negative_turn=allow_negative_turn,
     )
     if isinstance(solved, MocChainTerminationDecision):
       return solved
@@ -8707,6 +8770,7 @@ def plan_caustic_upstream_bridge_chain(
   invariant_tolerance: float = 1.0e-10,
   shock_angle_tolerance_rad: float = 1.0e-2,
   maximum_segment_iterations: int = 24,
+  allow_negative_turn: bool = False,
   policy: MocChainContinuationPolicy | None = None,
 ) -> MocChainPlannerResult:
   """Plan a one-step shock attempt across an explicit caustic bridge.
@@ -8763,6 +8827,7 @@ def plan_caustic_upstream_bridge_chain(
       invariant_tolerance=invariant_tolerance,
       shock_angle_tolerance_rad=shock_angle_tolerance_rad,
       maximum_segment_iterations=maximum_segment_iterations,
+      allow_negative_turn=allow_negative_turn,
     )
     diagnostics = {
       'termination_model': 'caustic-upstream-bridge',
@@ -8897,6 +8962,7 @@ def plan_caustic_upstream_bridge_invariant_chain(
   maximum_downstream_angle_rad: float = 0.9,
   maximum_invariant_scan_samples: int = 64,
   maximum_invariant_iterations: int = 80,
+  allow_negative_turn: bool = False,
   policy: MocChainContinuationPolicy | None = None,
 ) -> MocChainPlannerResult:
   """Plan an invariant-conditioned one-step caustic bridge shock attempt."""
@@ -8950,6 +9016,7 @@ def plan_caustic_upstream_bridge_invariant_chain(
       maximum_downstream_angle_rad=maximum_downstream_angle_rad,
       maximum_invariant_scan_samples=maximum_invariant_scan_samples,
       maximum_invariant_iterations=maximum_invariant_iterations,
+      allow_negative_turn=allow_negative_turn,
     )
     diagnostics = {
       'termination_model': 'invariant-caustic-upstream-bridge',
@@ -9089,6 +9156,7 @@ def plan_caustic_shock_remesh_chain(
   maximum_downstream_angle_rad: float = 0.9,
   maximum_invariant_scan_samples: int = 64,
   maximum_invariant_iterations: int = 80,
+  allow_negative_turn: bool = False,
   policy: MocChainContinuationPolicy | None = None,
   _upstream_bridge: MocCausticUpstreamBridge | None = None,
 ) -> MocChainPlannerResult:
@@ -9114,6 +9182,9 @@ def plan_caustic_shock_remesh_chain(
   ####
   if downstream_invariant_at is not None and not callable(downstream_invariant_at):
     raise TypeError('downstream_invariant_at must be callable when supplied')
+  ####
+  if not isinstance(allow_negative_turn, bool):
+    raise ValueError('allow_negative_turn must be a bool')
   ####
   if _upstream_bridge is not None and not isinstance(
     _upstream_bridge,
@@ -9210,6 +9281,7 @@ def plan_caustic_shock_remesh_chain(
         maximum_downstream_angle_rad=maximum_downstream_angle_rad,
         maximum_invariant_scan_samples=maximum_invariant_scan_samples,
         maximum_invariant_iterations=maximum_invariant_iterations,
+        allow_negative_turn=allow_negative_turn,
       )
     else:
       result = solve_caustic_shock_remesh_from_upstream_bridge(
@@ -9228,6 +9300,7 @@ def plan_caustic_shock_remesh_chain(
         maximum_downstream_angle_rad=maximum_downstream_angle_rad,
         maximum_invariant_scan_samples=maximum_invariant_scan_samples,
         maximum_invariant_iterations=maximum_invariant_iterations,
+        allow_negative_turn=allow_negative_turn,
       )
     ####
     return remesh_decision(result, next_cell_index)
@@ -9255,6 +9328,7 @@ def plan_caustic_shock_remesh_chain(
       'caustic_shock_remesh_request': request.as_report(),
       'one_step_domain': True,
       'physical_closure_pending': True,
+      'allow_negative_turn': allow_negative_turn,
       'upstream_field_model': (
         'bounded-old-family-restarted-family-bridge'
         if _upstream_bridge is not None
@@ -10079,6 +10153,7 @@ def plan_caustic_shock_remesh_chain_from_upstream_bridge(
   maximum_downstream_angle_rad: float = 0.9,
   maximum_invariant_scan_samples: int = 64,
   maximum_invariant_iterations: int = 80,
+  allow_negative_turn: bool = False,
   policy: MocChainContinuationPolicy | None = None,
 ) -> MocChainPlannerResult:
   """Plan a caustic remesh using the strict bounded upstream bridge."""
@@ -10103,6 +10178,7 @@ def plan_caustic_shock_remesh_chain_from_upstream_bridge(
     maximum_downstream_angle_rad=maximum_downstream_angle_rad,
     maximum_invariant_scan_samples=maximum_invariant_scan_samples,
     maximum_invariant_iterations=maximum_invariant_iterations,
+    allow_negative_turn=allow_negative_turn,
     policy=policy,
     _upstream_bridge=bridge,
   )
@@ -10110,6 +10186,7 @@ def plan_caustic_shock_remesh_chain_from_upstream_bridge(
   diagnostics.update({
     'upstream_field_model': 'bounded-old-family-restarted-family-bridge',
     'strict_bridge_required': True,
+    'allow_negative_turn': allow_negative_turn,
   })
   return replace(
     planner,
@@ -15476,6 +15553,7 @@ def plan_euler_ambient_first_wedge_entropy_characteristic_shock_coupling_probe(
   invariant_tolerance: float = 1.0e-10,
   shock_angle_tolerance_rad: float = 1.0e-2,
   maximum_segment_iterations: int = 24,
+  allow_negative_turn: bool = False,
 ) -> MocEulerAmbientFirstWedgeEntropyCharacteristicFieldChainPlannerResult:
   """Run one bounded shock attempt through the entropy-field chain seam.
 
@@ -15521,6 +15599,7 @@ def plan_euler_ambient_first_wedge_entropy_characteristic_shock_coupling_probe(
       invariant_tolerance=invariant_tolerance,
       shock_angle_tolerance_rad=shock_angle_tolerance_rad,
       maximum_segment_iterations=maximum_segment_iterations,
+      allow_negative_turn=allow_negative_turn,
     )
     attempt_report = attempt.as_report()
     attempt_reports.append(attempt_report)
@@ -15587,6 +15666,7 @@ def plan_euler_ambient_first_wedge_entropy_characteristic_free_boundary_probe(
   maximum_shooting_iterations: int = 40,
   allow_zero_strength_attachment: bool = False,
   allow_zero_strength_endpoints: bool = False,
+  allow_negative_turn: bool = False,
   zero_strength_start_trace: Sequence[MocChainBoundarySample] | None = None,
 ) -> MocEulerAmbientFirstWedgeEntropyCharacteristicFieldChainPlannerResult:
   """Run one bounded reflected/free-boundary attempt through the chain seam.
@@ -16145,6 +16225,7 @@ def plan_euler_ambient_first_wedge_entropy_characteristic_remesh_free_boundary_p
   maximum_shooting_iterations: int = 40,
   allow_zero_strength_attachment: bool = False,
   allow_zero_strength_endpoints: bool = False,
+  allow_negative_turn: bool = False,
   zero_strength_start_trace: Sequence[MocChainBoundarySample] | None = None,
   use_outgoing_frontier_bridge: bool = False,
 ) -> MocEulerAmbientFirstWedgeEntropyCharacteristicFieldChainPlannerResult:
@@ -16156,6 +16237,8 @@ def plan_euler_ambient_first_wedge_entropy_characteristic_remesh_free_boundary_p
   dense C- frontier seeds one locally solved ambient C+ triangle before the
   shock attempt.  The planner still never converts either diagnostic region
   or a geometrically closed candidate into a physical shock-cell-chain cell.
+  ``allow_negative_turn`` explicitly exposes the reflected compression branch;
+  the existing centerline geometry and promotion gates remain enforced.
   """
 
   if not isinstance(
@@ -16169,6 +16252,9 @@ def plan_euler_ambient_first_wedge_entropy_characteristic_remesh_free_boundary_p
   ####
   if not isinstance(use_outgoing_frontier_bridge, bool):
     raise ValueError('use_outgoing_frontier_bridge must be a bool')
+  ####
+  if not isinstance(allow_negative_turn, bool):
+    raise ValueError('allow_negative_turn must be a bool')
   ####
   if (
     isinstance(subdivision_side_count, bool)
@@ -16288,6 +16374,7 @@ def plan_euler_ambient_first_wedge_entropy_characteristic_remesh_free_boundary_p
       maximum_shooting_iterations=maximum_shooting_iterations,
       allow_zero_strength_attachment=allow_zero_strength_attachment,
       allow_zero_strength_endpoints=allow_zero_strength_endpoints,
+      allow_negative_turn=allow_negative_turn,
       zero_strength_start_trace=zero_strength_start_trace,
       use_outgoing_frontier_bridge=use_outgoing_frontier_bridge,
     )
@@ -16429,6 +16516,7 @@ def plan_euler_ambient_first_wedge_entropy_characteristic_remesh_free_boundary_p
       else latest_frontier_coverage.get('first_exterior_signed_offset_m')
     ),
     'outgoing_frontier_bridge_enabled': use_outgoing_frontier_bridge,
+    'allow_negative_turn': allow_negative_turn,
     'outgoing_frontier_bridge_verified': bool(
       closure_reports
       and closure_reports[-1].get('outgoing_frontier_bridge_verified', False)
@@ -17506,7 +17594,8 @@ def plan_source_strip_shock_chain(
   A source strip supplies upstream state and pressure samples for one new
   shock attempt.  It is not reused as though it were a downstream chain
   field: a successful first attempt may produce one new field, after which
-  the planner returns an explicit non-physical one-step-domain stop.  A
+  the planner returns an explicit non-physical one-step-domain stop. The seed
+  is validated before continuation. Once a valid seed is available, a
   source-strip caustic is preserved as a typed characteristic stop before
   the shock solver is called.
   """
@@ -22850,6 +22939,55 @@ def plan_ambient_closed_post_shock_chain_terminal_reflection_patch_ambient_closu
 
   if not isinstance(seed, MocPhysicalPostShockFieldResult):
     raise TypeError('seed must be a MocPhysicalPostShockFieldResult')
+  ####
+  if mock is not None and not isinstance(
+    mock,
+    MocPrescribedMixedRegimeClosureMock,
+  ):
+    raise TypeError(
+      'mock must be a MocPrescribedMixedRegimeClosureMock or None'
+    )
+  ####
+  if solver is not None and not isinstance(
+    solver,
+    MocSolverGeneratedMixedRegimeClosureReference,
+  ):
+    raise TypeError(
+      'solver must be a MocSolverGeneratedMixedRegimeClosureReference or None'
+    )
+  ####
+  if variable_entropy_solver is not None and not isinstance(
+    variable_entropy_solver,
+    MocSolverGeneratedVariableEntropyMixedRegimeClosureReference,
+  ):
+    raise TypeError(
+      'variable_entropy_solver must be a '
+      'MocSolverGeneratedVariableEntropyMixedRegimeClosureReference or None'
+    )
+  ####
+  if solve_field is not None and not callable(solve_field):
+    raise TypeError('solve_field must be callable when supplied')
+  ####
+  supplied_modes = sum(
+    value is not None
+    for value in (mock, solver, variable_entropy_solver, solve_field)
+  )
+  if supplied_modes > 1:
+    raise ValueError(
+      'supply only one of mock, solver, variable_entropy_solver, or solve_field'
+    )
+  ####
+  if attach_mixed_regime_field and variable_entropy_solver is not None:
+    raise ValueError(
+      'the variable-entropy reference cannot attach its research field to '
+      'the terminal mixed-regime closure'
+    )
+  ####
+  if free_boundary_refinement_sample_counts is not None and solver is None:
+    raise ValueError(
+      'free-boundary refinement sample counts require the solver-owned '
+      'mixed-regime reference'
+    )
   ####
   fixture = (
     MocTerminalReflectionPatchAmbientClosureChainReference()

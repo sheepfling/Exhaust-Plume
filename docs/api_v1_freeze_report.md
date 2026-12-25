@@ -1,5 +1,9 @@
 # API-010 — v1 API freeze report
 
+This is the historical 0.1.0a2 contract freeze. Current suite acceptance and
+release status are tracked in the [execution roadmap](product_suite_execution_roadmap_v1.md)
+and [release audit](validation/completion_requirement_audit_v1.json).
+
 Status: **accepted for the 0.1.0a2 development line**.
 
 The canonical public authority is `exhaust_plume.api.v1`, backed by the

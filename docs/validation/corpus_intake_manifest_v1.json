@@ -1,6 +1,16 @@
 {
   "manifest_id": "exhaust-plume-validation-corpus-intake-v1",
   "status": "corpus-and-alignment-verified-provider-validation-pending",
+  "current_payload_availability": {
+    "checked_at_utc": "2026-12-12T22:31:27Z",
+    "status": "not-present",
+    "scope": [
+      "recorded attachment paths",
+      "searched temporary directories",
+      "reachable Git objects"
+    ],
+    "note": "Prior archive and member-checksum verification is historical. The current workspace has checksum manifests but not either ZIP payload; restore the exact archives before a fresh intake or provider preflight."
+  },
   "source_repository": "sheepfling/Exhaust-Plume",
   "source_handoff": {
     "pull_request": 5,
@@ -54,6 +64,32 @@
         "retrieved_at_utc": "2026-11-15T20:52:11Z",
         "license_status": "alignment metadata verified; redistribution review pending"
       }
+    }
+  ],
+  "validation_supplements": [
+    {
+      "supplement_id": "rw-ige-001-primary-v1",
+      "filename": "rw_ige_001_primary_v1.zip",
+      "sha256": "917d56c540da7476d2a2b807609cd1ccc7ae65c0c70ef6d05dcc4258c13c5a84",
+      "benchmark_id": "RW-IGE-001",
+      "case_id": "rw_ige_001_ct0p008_psi180",
+      "record_count": 355,
+      "data_member": "data/rw_ige_001_velocity_profiles.csv",
+      "data_member_sha256": "490c3e4879491900ddfc246b40fee6835f28a28e3b73fc65a659d6c8f6b0c6ca",
+      "metadata_member": "data/rw_ige_001_digitization_metadata.json",
+      "metadata_member_sha256": "7be72fd4b968a407e0d1c5fda89c5b5cf2a8f5b9f1ffa02ecc2658ef2a4bc551",
+      "figure_member": "source_excerpts/rw_ige_001_nasa_tm_2016_219008_figure10.png",
+      "figure_member_sha256": "34ce1019683c4771a1b7d1f057789f93be348c327038f4529ccdcc8073ab3889",
+      "source_pdf_sha256": "00b2e9dcb1fcf09f8961205a0b708085fb6d423077ce7fcabd81eba881f09d21",
+      "evidence_scope": "digitized published rotor-outwash Figure 10 velocity markers; supporting flow evidence only",
+      "product_acceptance_eligible": false,
+      "limitations": [
+        "published-figure digitization, not raw experimental data",
+        "digitization uncertainty is separate from instrument uncertainty",
+        "one occluded marker is reconstructed and explicitly flagged",
+        "ground-pressure observations are absent",
+        "not a plume Visualization, Signature, ray-transfer, or FPA acceptance dataset"
+      ]
     }
   ]
 }

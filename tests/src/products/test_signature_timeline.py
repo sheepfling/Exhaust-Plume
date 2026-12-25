@@ -60,7 +60,7 @@ def _definition() -> SignatureTableDefinition:
 ####
 
 
-def _timeline() -> SignatureTimeline:
+def _timeline(times_s: tuple[float, ...] = (0.0, 2.0)) -> SignatureTimeline:
     definition = _definition()
     request = _request()
     configuration = SignatureTableConfiguration(time_model=TimeModel.PRESCRIBED_TRANSIENT)
@@ -75,7 +75,7 @@ def _timeline() -> SignatureTimeline:
                     time_s=time_s,
                 ),
             )
-            for time_s in (0.0, 2.0)
+            for time_s in times_s
         )
     )
 ####
@@ -90,6 +90,14 @@ def test_direction_projection_uses_declared_azimuth_elevation_convention() -> No
     assert north.azimuth_deg == pytest.approx(90.0)
     assert zenith.azimuth_deg == pytest.approx(0.0)
     assert zenith.elevation_deg == pytest.approx(90.0)
+####
+
+
+@pytest.mark.parametrize('direction', ((0.0, 0.0, 0.0), (2.0, 0.0, 0.0)))
+def test_direction_projection_requires_a_unit_vector(direction: tuple[float, float, float]) -> None:
+    with pytest.raises(ValueError, match='unit length'):
+        direction_to_azimuth_elevation(direction)
+    ####
 ####
 
 
@@ -192,6 +200,18 @@ def test_point_query_masks_invalid_wire_placeholders_and_rejects_nonexact_time()
 ####
 
 
+def test_timeline_rejects_result_paired_with_same_shape_different_spectral_axes() -> None:
+    timeline = _timeline()
+    mismatched_request = timeline.samples[0].request.model_copy(
+        update={"wavelengths_m": (1.1e-6, 2.0e-6)}
+    )
+
+    with pytest.raises(ValueError, match="request digest must match the exact request"):
+        SignatureTimelineSample(mismatched_request, timeline.samples[0].result)
+    ####
+####
+
+
 def test_heatmap_keeps_invalid_direction_samples_out_of_display_aggregate() -> None:
     timeline = _timeline()
     payload = timeline.samples[1].result.model_dump(mode="python")
@@ -237,12 +257,37 @@ def test_heatmap_keeps_invalid_direction_samples_out_of_display_aggregate() -> N
 ####
 
 
+def test_heatmap_mean_remains_finite_for_large_valid_samples() -> None:
+    timeline = _timeline()
+    payload = timeline.samples[0].result.model_dump(mode='python')
+    payload['spectral_radiant_intensity'] = ((1.0e308, 1.0e308),) * 5
+    payload['absolute_standard_uncertainty'] = ((1.0e308, 1.0e308),) * 5
+    result = SpectralSignatureResult.model_validate(payload)
+    large = SignatureTimeline((SignatureTimelineSample(timeline.samples[0].request, result),))
+    heatmap = build_signature_angular_heatmap(
+        large, time_s=0.0, wavelength_index=0,
+        binning=SignatureAngularBinning(azimuth_bin_count=1, elevation_bin_count=1),
+    )
+    cell = heatmap.cell_at(0, 0)
+    assert cell.mean_spectral_radiant_intensity_w_sr_m == 1.0e308
+    assert cell.mean_absolute_standard_uncertainty_w_sr_m == 1.0e308
+####
+
+
 def test_timeline_rejects_changed_direction_or_wavelength_axes() -> None:
     timeline = _timeline()
-    changed_request = _request().model_copy(update={"wavelengths_m": (1.0e-6, 3.0e-6)})
+    changed_request = _request().model_copy(update={"wavelengths_m": (1.1e-6, 2.0e-6)})
+    changed_result = evaluate_signature_table_asset(
+        _definition(),
+        changed_request,
+        configuration=SignatureTableConfiguration(
+            time_model=TimeModel.PRESCRIBED_TRANSIENT
+        ),
+        time_s=2.0,
+    )
     changed_sample = SignatureTimelineSample(
         request=changed_request,
-        result=timeline.samples[1].result,
+        result=changed_result,
     )
 
     with pytest.raises(ValueError, match="one wavelength axis"):
@@ -278,6 +323,30 @@ def test_timeline_rejects_mixed_source_position_frames() -> None:
 ####
 
 
+def test_timeline_gallery_closes_figure_on_save_failure(tmp_path, monkeypatch) -> None:
+    import matplotlib
+
+    matplotlib.use('Agg')
+    from matplotlib import pyplot as plt
+    from matplotlib.figure import Figure
+
+    existing = set(plt.get_fignums())
+
+    def fail_save(*args, **kwargs):
+        raise OSError('save failed')
+    ####
+
+    monkeypatch.setattr(Figure, 'savefig', fail_save)
+    with pytest.raises(OSError, match='save failed'):
+        render_signature_timeline_gallery(
+            _timeline(), tmp_path, wavelength_index=1,
+            binning=SignatureAngularBinning(azimuth_bin_count=4, elevation_bin_count=2),
+        )
+    ####
+    assert set(plt.get_fignums()) == existing
+####
+
+
 def test_signature_timeline_gallery_preserves_exact_time_and_lineage(tmp_path) -> None:
     import matplotlib
 
@@ -300,4 +369,36 @@ def test_signature_timeline_gallery_preserves_exact_time_and_lineage(tmp_path) -
     assert manifest.manifest_path.is_file()
     assert all((tmp_path / artifact.path).is_file() for artifact in manifest.artifacts)
     assert (tmp_path / "signature_timeline_direction_series.csv").read_text(encoding="utf-8").count("\n") == 5
+####
+
+
+def test_signature_timeline_gallery_renders_partial_heatmap_rows(tmp_path) -> None:
+    import matplotlib
+
+    matplotlib.use("Agg")
+    timeline = _timeline((0.0, 0.5, 1.0, 1.5, 2.0))
+
+    manifest = render_signature_timeline_gallery(
+        timeline,
+        tmp_path,
+        wavelength_index=1,
+        binning=SignatureAngularBinning(azimuth_bin_count=4, elevation_bin_count=2),
+    )
+
+    assert manifest.times_s == (0.0, 0.5, 1.0, 1.5, 2.0)
+    assert (tmp_path / "signature_timeline_heatmaps.png").is_file()
+    assert all((tmp_path / artifact.path).is_file() for artifact in manifest.artifacts)
+    interactive_path = tmp_path / "signature_timeline_interactive.html"
+    interactive_html = interactive_path.read_text(encoding="utf-8")
+    assert 'type="range"' in interactive_html
+    assert "exact samples only" in interactive_html
+    assert all(sample.result.metadata.result_id in interactive_html for sample in timeline.samples)
+    assert "https://" not in interactive_html
+####
+
+
+def test_direction_projection_rejects_numeric_overflow() -> None:
+    with pytest.raises(TypeError, match='must be numeric'):
+        direction_to_azimuth_elevation((10 ** 1000, 0.0, 0.0))
+    ####
 ####

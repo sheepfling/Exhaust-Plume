@@ -6,6 +6,7 @@ from bisect import bisect_right
 from dataclasses import asdict, dataclass, field
 from enum import Enum
 from math import exp, isfinite, log, sqrt
+from numbers import Real
 from typing import Any, Mapping
 
 from exhaust_plume.api.v1 import (
@@ -59,16 +60,40 @@ class LookupInterpolationPolicy(str, Enum):
 ####
 
 
-def _validate_axis(values: tuple[float, ...], field_name: str, *, minimum_count: int = 2) -> None:
-  if len(values) < minimum_count:
-    raise ProviderConfigurationError(f'{field_name} requires at least {minimum_count} values')
+def _finite_real(value: object, field_name: str) -> float:
+  if isinstance(value, bool) or not isinstance(value, Real):
+    raise ProviderConfigurationError(f'{field_name} must contain real numeric values')
   ####
-  if not all(isfinite(value) for value in values):
+  try:
+    normalized = float(value)
+  except (OverflowError, TypeError, ValueError) as error:
+    raise ProviderConfigurationError(f'{field_name} must contain finite values') from error
+  ####
+  if not isfinite(normalized):
     raise ProviderConfigurationError(f'{field_name} must contain finite values')
   ####
-  if any(next_value <= value for value, next_value in zip(values, values[1:])):
+  return normalized
+####
+
+
+def _normalize_axis(
+    values: object,
+    field_name: str,
+    *,
+    minimum_count: int = 2,
+) -> tuple[float, ...]:
+  try:
+    axis = tuple(_finite_real(value, field_name) for value in values)  # type: ignore[union-attr]
+  except TypeError as error:
+    raise ProviderConfigurationError(f'{field_name} must be a numeric sequence') from error
+  ####
+  if len(axis) < minimum_count:
+    raise ProviderConfigurationError(f'{field_name} requires at least {minimum_count} values')
+  ####
+  if any(next_value <= value for value, next_value in zip(axis, axis[1:])):
     raise ProviderConfigurationError(f'{field_name} must be strictly increasing')
   ####
+  return axis
 ####
 
 
@@ -99,20 +124,28 @@ def _validate_asset_sha256(value: str | None) -> None:
   if value is None:
     return
   ####
-  if len(value) != 64 or any(character not in '0123456789abcdefABCDEF' for character in value):
+  if not isinstance(value, str) or len(value) != 64 or any(
+    character not in '0123456789abcdefABCDEF' for character in value
+  ):
     raise ProviderConfigurationError('asset_sha256 must be a 64-character hexadecimal digest')
   ####
 ####
 
 
-def _validate_unit_vector(value: Vector3, field_name: str) -> None:
-  if not all(isfinite(component) for component in value):
-    raise ProviderConfigurationError(f'{field_name} must be finite')
+def _normalize_unit_vector(value: object, field_name: str) -> Vector3:
+  try:
+    components = tuple(_finite_real(component, field_name) for component in value)  # type: ignore[union-attr]
+  except TypeError as error:
+    raise ProviderConfigurationError(f'{field_name} must be a numeric 3-vector') from error
   ####
-  norm = sqrt(sum(component * component for component in value))
+  if len(components) != 3:
+    raise ProviderConfigurationError(f'{field_name} must be a numeric 3-vector')
+  ####
+  norm = sqrt(sum(component * component for component in components))
   if abs(norm - 1.0) > 1.0e-6:
     raise ProviderConfigurationError(f'{field_name} must be unit length')
   ####
+  return components  # type: ignore[return-value]
 ####
 
 
@@ -140,15 +173,22 @@ class SignatureTableDefinition:
   asset_sha256: str | None = field(default=None, compare=False, repr=False)
 
   def __post_init__(self) -> None:
-    if not self.frame_id or not self.asset_id or not self.operating_point_id:
+    if any(
+      not isinstance(value, str) or not value
+      for value in (self.frame_id, self.asset_id, self.operating_point_id)
+    ):
       raise ProviderConfigurationError('signature table frame_id, asset_id, and operating_point_id must not be empty')
     ####
-    _validate_axis(self.wavelengths_m, 'wavelengths_m')
-    _validate_axis(self.direction_cosine_nodes, 'direction_cosine_nodes', minimum_count=1)
-    if self.direction_cosine_nodes[0] < -1.0 or self.direction_cosine_nodes[-1] > 1.0:
+    wavelengths = _normalize_axis(self.wavelengths_m, 'wavelengths_m')
+    direction_cosine_nodes = _normalize_axis(
+      self.direction_cosine_nodes,
+      'direction_cosine_nodes',
+      minimum_count=1,
+    )
+    if direction_cosine_nodes[0] < -1.0 or direction_cosine_nodes[-1] > 1.0:
       raise ProviderConfigurationError('direction cosine nodes must lie in [-1, 1]')
     ####
-    _validate_unit_vector(self.axis_direction, 'axis_direction')
+    axis_direction = _normalize_unit_vector(self.axis_direction, 'axis_direction')
     wavelength_interpolation = _coerce_policy(
       self.wavelength_interpolation,
       'wavelength_interpolation',
@@ -169,7 +209,7 @@ class SignatureTableDefinition:
       ),
     )
     if (
-      len(self.direction_cosine_nodes) == 1
+      len(direction_cosine_nodes) == 1
       and angular_interpolation is not LookupInterpolationPolicy.EXACT_ONLY
     ):
       raise ProviderConfigurationError(
@@ -185,52 +225,48 @@ class SignatureTableDefinition:
         LookupInterpolationPolicy.EXACT_ONLY,
       ),
     )
-    time_nodes = tuple(float(value) for value in self.time_nodes_s)
-    if time_nodes:
-      _validate_axis(time_nodes, 'time_nodes_s', minimum_count=1)
-    ####
+    time_nodes = _normalize_axis(
+      self.time_nodes_s,
+      'time_nodes_s',
+      minimum_count=0,
+    )
+    normalized_source_conditions: dict[str, float | None] = {}
     for field_name, value in (
         ('source_total_pressure_Pa', self.source_total_pressure_Pa),
         ('source_total_temperature_K', self.source_total_temperature_K),
         ('ambient_pressure_Pa', self.ambient_pressure_Pa),
     ):
-      if value is not None and (not isfinite(value) or value <= 0.0):
+      normalized_value = (
+        None if value is None else _finite_real(value, field_name)
+      )
+      if normalized_value is not None and normalized_value <= 0.0:
         raise ProviderConfigurationError(f'{field_name} must be finite and positive when supplied')
       ####
+      normalized_source_conditions[field_name] = normalized_value
     ####
-    expected_shape = (len(self.direction_cosine_nodes), len(self.wavelengths_m))
-    _validate_matrix(self.spectral_radiant_intensity_w_sr_m, expected_shape, 'spectral_radiant_intensity_w_sr_m')
-    if self.absolute_standard_uncertainty_w_sr_m is not None:
-      _validate_matrix(
+    expected_shape = (len(direction_cosine_nodes), len(wavelengths))
+    normalized_intensity = _normalize_matrix(
+      self.spectral_radiant_intensity_w_sr_m,
+      expected_shape,
+      'spectral_radiant_intensity_w_sr_m',
+    )
+    normalized_uncertainty = (
+      None
+      if self.absolute_standard_uncertainty_w_sr_m is None
+      else _normalize_matrix(
         self.absolute_standard_uncertainty_w_sr_m,
         expected_shape,
         'absolute_standard_uncertainty_w_sr_m',
       )
-    ####
-    normalized_intensity = _readonly_matrix(self.spectral_radiant_intensity_w_sr_m)
-    normalized_uncertainty = (
-      _readonly_matrix(self.absolute_standard_uncertainty_w_sr_m)
-      if self.absolute_standard_uncertainty_w_sr_m is not None
-      else None
-    )
-    normalized_intensity_by_time = (
-      _readonly_tensor(self.spectral_radiant_intensity_w_sr_m_by_time)
-      if self.spectral_radiant_intensity_w_sr_m_by_time is not None
-      else None
-    )
-    normalized_uncertainty_by_time = (
-      _readonly_tensor(self.absolute_standard_uncertainty_w_sr_m_by_time)
-      if self.absolute_standard_uncertainty_w_sr_m_by_time is not None
-      else None
     )
     if time_nodes:
-      if normalized_intensity_by_time is None:
+      if self.spectral_radiant_intensity_w_sr_m_by_time is None:
         raise ProviderConfigurationError(
           'spectral_radiant_intensity_w_sr_m_by_time is required when time_nodes_s is supplied'
         )
       ####
-      _validate_tensor(
-        normalized_intensity_by_time,
+      normalized_intensity_by_time = _normalize_tensor(
+        self.spectral_radiant_intensity_w_sr_m_by_time,
         (len(time_nodes), *expected_shape),
         'spectral_radiant_intensity_w_sr_m_by_time',
       )
@@ -239,14 +275,14 @@ class SignatureTableDefinition:
           'spectral_radiant_intensity_w_sr_m must equal the first time slice'
         )
       ####
-      if normalized_uncertainty_by_time is not None:
+      if self.absolute_standard_uncertainty_w_sr_m_by_time is not None:
         if normalized_uncertainty is None:
           raise ProviderConfigurationError(
             'absolute_standard_uncertainty_w_sr_m is required when time-sliced uncertainty is supplied'
           )
         ####
-        _validate_tensor(
-          normalized_uncertainty_by_time,
+        normalized_uncertainty_by_time = _normalize_tensor(
+          self.absolute_standard_uncertainty_w_sr_m_by_time,
           (len(time_nodes), *expected_shape),
           'absolute_standard_uncertainty_w_sr_m_by_time',
         )
@@ -255,16 +291,27 @@ class SignatureTableDefinition:
             'absolute_standard_uncertainty_w_sr_m must equal the first time-sliced uncertainty'
           )
         ####
+      else:
+        normalized_uncertainty_by_time = None
       ####
-    elif normalized_intensity_by_time is not None or normalized_uncertainty_by_time is not None:
+    elif (
+      self.spectral_radiant_intensity_w_sr_m_by_time is not None
+      or self.absolute_standard_uncertainty_w_sr_m_by_time is not None
+    ):
       raise ProviderConfigurationError(
         'time_nodes_s is required when time-sliced table values are supplied'
       )
+    else:
+      normalized_intensity_by_time = None
+      normalized_uncertainty_by_time = None
     ####
     _validate_asset_sha256(self.asset_sha256)
-    object.__setattr__(self, 'wavelengths_m', tuple(float(value) for value in self.wavelengths_m))
-    object.__setattr__(self, 'direction_cosine_nodes', tuple(float(value) for value in self.direction_cosine_nodes))
-    object.__setattr__(self, 'axis_direction', tuple(float(value) for value in self.axis_direction))
+    object.__setattr__(self, 'wavelengths_m', wavelengths)
+    object.__setattr__(self, 'direction_cosine_nodes', direction_cosine_nodes)
+    object.__setattr__(self, 'axis_direction', axis_direction)
+    object.__setattr__(self, 'source_total_pressure_Pa', normalized_source_conditions['source_total_pressure_Pa'])
+    object.__setattr__(self, 'source_total_temperature_K', normalized_source_conditions['source_total_temperature_K'])
+    object.__setattr__(self, 'ambient_pressure_Pa', normalized_source_conditions['ambient_pressure_Pa'])
     object.__setattr__(self, 'spectral_radiant_intensity_w_sr_m', normalized_intensity)
     object.__setattr__(self, 'absolute_standard_uncertainty_w_sr_m', normalized_uncertainty)
     object.__setattr__(self, 'wavelength_interpolation', wavelength_interpolation)
@@ -291,8 +338,16 @@ class SignatureTableConfiguration:
   time_model: TimeModel = TimeModel.STEADY
 
   def __post_init__(self) -> None:
-    if not self.provider_id or not self.provider_version:
+    if (
+      not isinstance(self.provider_id, str)
+      or not self.provider_id
+      or not isinstance(self.provider_version, str)
+      or not self.provider_version
+    ):
       raise ProviderConfigurationError('signature table provider identity must not be empty')
+    ####
+    if not isinstance(self.allow_extrapolation, bool):
+      raise ProviderConfigurationError('allow_extrapolation must be a boolean')
     ####
     try:
       object.__setattr__(self, 'radiation_claim', RadiationClaim(self.radiation_claim))
@@ -304,41 +359,48 @@ class SignatureTableConfiguration:
 ####
 
 
-def _validate_matrix(
-    matrix: TableMatrix,
+def _normalize_matrix(
+    matrix: object,
     expected_shape: tuple[int, int],
     field_name: str,
-) -> None:
-  if len(matrix) != expected_shape[0] or any(len(row) != expected_shape[1] for row in matrix):
+) -> TableMatrix:
+  try:
+    normalized = tuple(
+      tuple(_finite_real(value, field_name) for value in row)
+      for row in matrix  # type: ignore[union-attr]
+    )
+  except TypeError as error:
+    raise ProviderConfigurationError(f'{field_name} must be a numeric matrix') from error
+  ####
+  if len(normalized) != expected_shape[0] or any(
+    len(row) != expected_shape[1] for row in normalized
+  ):
     raise ProviderConfigurationError(f'{field_name} must have shape {expected_shape}')
   ####
-  if any(not isfinite(value) or value < 0.0 for row in matrix for value in row):
+  if any(value < 0.0 for row in normalized for value in row):
     raise ProviderConfigurationError(f'{field_name} must be finite and nonnegative')
   ####
+  return normalized
 ####
 
 
-def _validate_tensor(
-    tensor: TableTensor,
+def _normalize_tensor(
+    tensor: object,
     expected_shape: tuple[int, int, int],
     field_name: str,
-) -> None:
-  if len(tensor) != expected_shape[0]:
+) -> TableTensor:
+  try:
+    slices = tuple(tensor)  # type: ignore[arg-type]
+  except TypeError as error:
+    raise ProviderConfigurationError(f'{field_name} must be a numeric tensor') from error
+  ####
+  if len(slices) != expected_shape[0]:
     raise ProviderConfigurationError(f'{field_name} must have shape {expected_shape}')
   ####
-  for matrix in tensor:
-    _validate_matrix(matrix, expected_shape[1:], field_name)
-  ####
-####
-
-
-def _readonly_matrix(matrix: TableMatrix) -> TableMatrix:
-  return tuple(tuple(float(value) for value in row) for row in matrix)
-####
-
-
-def _readonly_tensor(tensor: TableTensor) -> TableTensor:
-  return tuple(_readonly_matrix(matrix) for matrix in tensor)
+  return tuple(
+    _normalize_matrix(matrix, expected_shape[1:], field_name)
+    for matrix in slices
+  )
 ####
 
 
@@ -807,23 +869,21 @@ class SignatureTableSession:
     if self._closed:
       raise ProviderClosedError('signature table session is closed')
     ####
-    if not isfinite(time_s):
-      raise ProviderConfigurationError('time_s must be finite')
-    ####
+    normalized_time = _finite_real(time_s, 'time_s')
     dynamic_digest = canonical_digest(dynamic_state)
     ambient_digest = canonical_digest(ambient_state)
     provider_digest = _semantic_definition_digest(self._definition)
     metadata = SnapshotMetadata(
       snapshot_id=canonical_digest({
         'session': self._metadata.session_id,
-        'time_s': time_s,
+        'time_s': normalized_time,
         'dynamic': dynamic_digest,
         'ambient': ambient_digest,
         'provider': provider_digest,
         'source_pose': source_pose,
       })[:24],
       session_id=self._metadata.session_id,
-      time_s=time_s,
+      time_s=normalized_time,
       source_pose=source_pose,
       dynamic_state_digest_sha256=dynamic_digest,
       ambient_state_digest_sha256=ambient_digest,

@@ -167,12 +167,20 @@ class MocReflectedDomainGlobalBoundaryStateJointRefinementMeasurement:
       == len(case_ids)
       == len(resolutions)
       == len(fingerprints)
-      == len(baseline)
-      == len(refreshed)
-      == len(baseline_channels)
-      == len(refreshed_channels)
     ):
-      raise ValueError('refinement summaries must match the case count')
+      raise ValueError('refinement case identities must match the case count')
+    ####
+    summary_lengths = (
+      len(baseline),
+      len(refreshed),
+      len(baseline_channels),
+      len(refreshed_channels),
+    )
+    if any(length not in (0, len(cases)) for length in summary_lengths):
+      raise ValueError(
+        'each available refinement summary must cover every case; '
+        'unavailable summaries must be empty'
+      )
     ####
     if any(not value for value in case_ids):
       raise ValueError('case_ids must be non-empty')
@@ -493,23 +501,35 @@ def measure_moc_global_boundary_state_joint_refinement(
       for indices in grouped.values()
     )
   )
-  baseline = tuple(
-    result.baseline_residual_norm
-    for result in results
-    if result.baseline_residual_norm is not None
+  baseline_values = tuple(result.baseline_residual_norm for result in results)
+  refreshed_values = tuple(result.refreshed_residual_norm for result in results)
+  baseline = (
+    tuple(float(value) for value in baseline_values)
+    if all(value is not None for value in baseline_values)
+    else ()
   )
-  refreshed = tuple(
-    result.refreshed_residual_norm
-    for result in results
-    if result.refreshed_residual_norm is not None
+  refreshed = (
+    tuple(float(value) for value in refreshed_values)
+    if all(value is not None for value in refreshed_values)
+    else ()
   )
-  baseline_channels = tuple(
+  baseline_channel_values = tuple(
     result.baseline_dimensioned_channel_maxima
     for result in results
   )
-  refreshed_channels = tuple(
+  refreshed_channel_values = tuple(
     result.refreshed_dimensioned_channel_maxima
     for result in results
+  )
+  baseline_channels = (
+    baseline_channel_values
+    if all(len(values) == 3 for values in baseline_channel_values)
+    else ()
+  )
+  refreshed_channels = (
+    refreshed_channel_values
+    if all(len(values) == 3 for values in refreshed_channel_values)
+    else ()
   )
   dimensioned_channels_verified = bool(
     all(result.dimensioned_channels_verified for result in results)

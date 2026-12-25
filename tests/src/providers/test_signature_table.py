@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 from exhaust_plume.contracts import (
@@ -57,6 +59,69 @@ def _snapshot(
     dynamic_state={},
     ambient_state={},
   )
+####
+
+
+@pytest.mark.parametrize(
+  'updates',
+  (
+    {'wavelengths_m': (True, 2.0e-6, 3.0e-6)},
+    {'direction_cosine_nodes': (False, 0.0, 0.5)},
+    {'axis_direction': (True, 0.0, 0.0)},
+    {
+      'spectral_radiant_intensity_w_sr_m': (
+        (True, 1.5, 2.5),
+        (1.0, 2.0, 3.0),
+        (1.5, 2.5, 3.5),
+      ),
+    },
+    {
+      'absolute_standard_uncertainty_w_sr_m': (
+        (0.05, 0.05, 0.05),
+        ('0.1', 0.1, 0.1),
+        (0.15, 0.15, 0.15),
+      ),
+    },
+    {'source_total_pressure_Pa': True},
+    {'time_nodes_s': ('0.0',)},
+  ),
+)
+def test_signature_table_rejects_boolean_and_string_numeric_data(
+    updates: dict[str, object],
+) -> None:
+  with pytest.raises(ProviderConfigurationError, match='real numeric values'):
+    replace(_definition(), **updates)
+  ####
+####
+
+
+def test_signature_table_rejects_invalid_numeric_configuration_and_snapshot_time() -> None:
+  with pytest.raises(ProviderConfigurationError, match='allow_extrapolation must be a boolean'):
+    SignatureTableConfiguration(allow_extrapolation=1)  # type: ignore[arg-type]
+  ####
+  with pytest.raises(ProviderConfigurationError, match='real numeric values'):
+    _snapshot(time_s=True)  # type: ignore[arg-type]
+  ####
+####
+
+
+def test_signature_table_rejects_boolean_values_in_time_slices() -> None:
+  definition = _definition()
+  invalid_second_slice = (
+    (True, 2.5, 3.5),
+    (2.0, 3.0, 4.0),
+    (2.5, 3.5, 4.5),
+  )
+  with pytest.raises(ProviderConfigurationError, match='real numeric values'):
+    replace(
+      definition,
+      time_nodes_s=(0.0, 1.0),
+      spectral_radiant_intensity_w_sr_m_by_time=(
+        definition.spectral_radiant_intensity_w_sr_m,
+        invalid_second_slice,
+      ),
+    )
+  ####
 ####
 
 

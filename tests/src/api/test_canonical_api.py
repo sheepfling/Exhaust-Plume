@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib
+import re
 from pathlib import Path
 from uuid import uuid4
 
@@ -236,6 +237,43 @@ def test_lifecycle_adapters_round_trip_canonical_result_and_request() -> None:
   )
   round_tripped = canonical_snapshot.evaluate(v1.VISUAL_SECTIONED_TUBE_V1, typed_request)
   assert round_tripped is result
+  changed_request = typed_request.model_copy(update={'output_frame_id': 'other'})
+  with pytest.raises(v1.ContractViolationError, match='does not match the request'):
+    canonical_snapshot.evaluate(v1.VISUAL_SECTIONED_TUBE_V1, changed_request)
+  ####
+  with pytest.raises(v1.ContractViolationError, match='requires'):
+    canonical_snapshot.evaluate(v1.VISUAL_SECTIONED_TUBE_V1, v1.Pose(
+      frame_id='world', translation_m=(0.0, 0.0, 0.0), rotation_xyzw=(0.0, 0.0, 0.0, 1.0),
+    ))
+  ####
+
+  class _LegacySession:
+    def snapshot(self, request: SnapshotRequest) -> _LegacySnapshot:
+      return _LegacySnapshot()
+    ####
+  ####
+
+  session_adapter = v1.LegacySessionCanonicalAdapter(
+    session=_LegacySession(),
+    supported_capabilities=(v1.VISUAL_SECTIONED_TUBE_CAPABILITY,),
+    result_adapters={v1.VISUAL_SECTIONED_TUBE_CAPABILITY.wire_id: lambda value: value},
+  )
+  snapshot_adapter = session_adapter.create_snapshot(
+    time_s=0.0, source_pose=source_pose, dynamic_state={}, ambient_state={},
+  )
+  assert snapshot_adapter.evaluate(v1.VISUAL_SECTIONED_TUBE_V1, typed_request) is result
+  for state in (
+    {'time_s': 1.0, 'source_pose': source_pose, 'dynamic_state': {}, 'ambient_state': {}},
+    {'time_s': 0.0, 'source_pose': source_pose.model_copy(update={'frame_id': 'other'}),
+     'dynamic_state': {}, 'ambient_state': {}},
+    {'time_s': 0.0, 'source_pose': source_pose, 'dynamic_state': {'throttle': 0.5}, 'ambient_state': {}},
+    {'time_s': 0.0, 'source_pose': source_pose, 'dynamic_state': {}, 'ambient_state': {'pressure': 1.0}},
+  ):
+    mismatched = session_adapter.create_snapshot(**state)
+    with pytest.raises(v1.ContractViolationError, match='snapshot state'):
+      mismatched.evaluate(v1.VISUAL_SECTIONED_TUBE_V1, typed_request)
+    ####
+  ####
 ####
 
 
@@ -269,4 +307,23 @@ def test_root_contract_imports_remain_compatible() -> None:
   assert exhaust_plume.SpectralSignatureResult is v1.SpectralSignatureResult
   assert exhaust_plume.VersionedSpectralRayTransferResult is v1.VersionedSpectralRayTransferResult
   assert api.v1 is v1
+####
+
+
+def test_documented_public_inventory_matches_exports() -> None:
+  inventory = (ROOT / 'docs/api_008a_public_symbol_inventory.md').read_text(encoding='utf-8')
+  sections = re.findall(
+    r'## `([^`]+)` \((\d+) symbols\)\n(.*?)(?=\n## |\Z)', inventory, re.DOTALL
+  )
+  assert len(sections) == 6
+  assert {name for name, _, _ in sections} == {
+    'exhaust_plume.api', 'exhaust_plume.api.v1', 'exhaust_plume.contracts',
+    'exhaust_plume.products', 'exhaust_plume.providers', 'exhaust_plume',
+  }
+  for name, count, body in sections:
+    listed = re.findall(r'^- `([^`]+)`', body, re.MULTILINE)
+    exported = importlib.import_module(name).__all__
+    assert len(listed) == len(set(listed)) == int(count), name
+    assert set(listed) == set(exported), name
+  ####
 ####

@@ -16,6 +16,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from math import atan2, degrees, hypot, isfinite
+from statistics import mean
 from typing import Any, cast
 
 from exhaust_plume.api.v1 import (
@@ -23,6 +24,7 @@ from exhaust_plume.api.v1 import (
     SampleStatus,
     SpectralSignatureRequest,
     SpectralSignatureResult,
+  canonical_digest,
 )
 
 __all__ = (
@@ -63,7 +65,7 @@ def _finite(name: str, value: object) -> float:
     ####
     try:
         numeric = float(cast(Any, value))
-    except (TypeError, ValueError) as error:
+    except (TypeError, ValueError, OverflowError) as error:
         raise TypeError(f"{name} must be numeric") from error
     ####
     if not isfinite(numeric):
@@ -95,6 +97,10 @@ def direction_to_azimuth_elevation(direction: tuple[float, float, float]) -> Ang
         raise TypeError("direction must be a three-coordinate tuple")
     ####
     x, y, z = tuple(_finite(f"direction[{index}]", value) for index, value in enumerate(direction))
+    norm = hypot(x, y, z)
+    if abs(norm - 1.0) > 1.0e-6:
+        raise ValueError("direction must be unit length")
+    ####
     azimuth_deg = degrees(atan2(y, x))
     if azimuth_deg >= 180.0:
         azimuth_deg = -180.0
@@ -128,6 +134,11 @@ class SignatureTimelineSample:
         ####
         if self.request.direction_frame_id != self.result.metadata.output_frame_id:
             raise ValueError("request direction_frame_id must equal the signature result output frame")
+        ####
+        if self.result.metadata.request_digest_sha256 != canonical_digest(self.request):
+            raise ValueError(
+                "signature result request digest must match the exact request"
+            )
         ####
         direction_count = len(self.request.source_to_observer_directions)
         wavelength_count = len(self.request.wavelengths_m)
@@ -560,7 +571,7 @@ def build_signature_angular_heatmap(
                     sample.result.spectral_radiant_intensity[direction_index][selected_wavelength_index]
                     for direction_index in valid_indices
                 )
-                mean_intensity = sum(values) / len(values)
+                mean_intensity = mean(values)
                 if sample.result.absolute_standard_uncertainty is None:
                     mean_uncertainty = None
                 else:
@@ -568,7 +579,7 @@ def build_signature_angular_heatmap(
                         sample.result.absolute_standard_uncertainty[direction_index][selected_wavelength_index]
                         for direction_index in valid_indices
                     )
-                    mean_uncertainty = sum(uncertainties) / len(uncertainties)
+                    mean_uncertainty = mean(uncertainties)
                 ####
             else:
                 mean_intensity = None

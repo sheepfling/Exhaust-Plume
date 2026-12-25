@@ -21,6 +21,7 @@ from exhaust_plume.contracts.ray_transfer_v1 import (
   SPECTRAL_RAY_TRANSFER_CAPABILITY,
   SpectralRayTransferRequest,
   SpectralRayTransferResult,
+  validate_ray_intervals_for_request,
 )
 from exhaust_plume.contracts.signature_v1 import (
   SPECTRAL_RADIANT_INTENSITY_CAPABILITY,
@@ -166,8 +167,19 @@ def far_field_from_rays(
   if any(len(row) != wavelength_count for row in ray_result.source_spectral_radiance):
     raise ValueError('ray result wavelength count must match the ray request')
   ####
+  validate_ray_intervals_for_request(ray_request, ray_result)
   if len(integration.ray_direction_indices) != ray_count:
     raise ValueError('integration ray count must match the ray request')
+  ####
+  for ray_direction, direction_index in zip(
+    ray_request.ray_directions, integration.ray_direction_indices, strict=True,
+  ):
+    observer_direction = integration.source_to_observer_directions[direction_index]
+    if sqrt(sum((ray + observer) ** 2 for ray, observer in zip(
+      ray_direction, observer_direction, strict=True,
+    ))) > 1.0e-6:
+      raise ValueError('ray direction must oppose its assigned source-to-observer direction')
+    ####
   ####
   signature_request = SpectralSignatureRequest(
     direction_frame_id=integration.direction_frame_id,

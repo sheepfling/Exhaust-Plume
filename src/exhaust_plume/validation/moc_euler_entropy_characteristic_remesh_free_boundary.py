@@ -22,6 +22,7 @@ from exhaust_plume.models.moc.free_boundary import MocFreeBoundaryShockStatus
 from exhaust_plume.models.moc.primitives import CharacteristicFamily, CharacteristicState, inverse_prandtl_meyer_angle_rad
 from exhaust_plume.validation.moc_euler import (
   MocPhysicalFieldEulerAudit,
+  _cell_flux_residual,
   measure_moc_physical_field_euler_audit,
 )
 from exhaust_plume.validation.moc_euler_entropy_characteristic_continuation_remesh import (
@@ -191,12 +192,12 @@ def _sample_bridge_cell(
 
 def _combined_diagnostic_sample(
   remesh: Any,
-  bridge_sample: MocEulerAmbientFirstWedgeCellSample | None,
+  bridge_samples: Sequence[MocEulerAmbientFirstWedgeCellSample],
   point_m: tuple[float, float],
   *,
   position_tolerance_m: float,
 ) -> tuple[CharacteristicState, float] | None:
-  if bridge_sample is not None:
+  for bridge_sample in bridge_samples:
     sampled = _sample_bridge_cell(
       bridge_sample,
       point_m,
@@ -234,165 +235,324 @@ def _independent_frontier_bridge(
   *,
   position_tolerance_m: float,
   state_tolerance: float,
-) -> tuple[bool, MocEulerAmbientFirstWedgeCellSample | None, str | None]:
-  """Audit the cached C+ bridge using independent residual equations."""
+  cell_residual_tolerance: float,
+) -> tuple[bool, tuple[MocEulerAmbientFirstWedgeCellSample, ...], str | None]:
+  """Audit every C+ layer segment and cell with validation-side equations."""
 
   if not result.outgoing_frontier_bridge_enabled:
-    return True, None, None
+    return True, (), None
   ####
-  segment = result.outgoing_frontier_bridge
+  segments = result.outgoing_frontier_layer_segments
+  cached_cells = result.outgoing_frontier_layer_cells
+  cached_cell_residuals = result.outgoing_frontier_layer_cell_euler_residuals
   if (
     not frontier.converged
     or len(frontier.samples) < 2
-    or segment is None
-    or not segment.converged
-    or segment.family is not CharacteristicFamily.PLUS
-    or segment.start_state is None
-    or segment.end_state is None
-    or segment.start_total_pressure_Pa is None
-    or segment.end_total_pressure_Pa is None
+    or len(segments) != len(frontier.samples) - 1
+    or len(cached_cells) != 2 * len(frontier.samples) - 3
+    or len(cached_cell_residuals) != len(cached_cells)
+    or not segments
+    or result.outgoing_frontier_bridge is not segments[0]
   ):
     return (
       False,
-      None,
-      None if segment is None else segment.status.value,
+      (),
+      None
+      if not segments
+      else segments[0].status.value,
     )
   ####
   remesh = result.remesh
   gradient = None if remesh is None else remesh.source_pressure_gradient
   ambient_pressure = result.ambient_pressure_Pa
   if gradient is None or ambient_pressure is None:
-    return False, None, segment.status.value
+    return False, (), segments[0].status.value
   ####
   outer = frontier.samples[0]
-  axis = frontier.samples[-1]
-  start = segment.start_state
-  endpoint = segment.end_state
+  boundary_state = outer.state
+  boundary_total_pressure = outer.total_pressure_Pa
   try:
-    displacement = (endpoint.x_m - start.x_m, endpoint.y_m - start.y_m)
-    length = hypot(*displacement)
-    start_direction = start.direction(CharacteristicFamily.PLUS)
-    end_direction = endpoint.direction(CharacteristicFamily.PLUS)
-    average_direction = (
-      0.5 * (start_direction[0] + end_direction[0]),
-      0.5 * (start_direction[1] + end_direction[1]),
+    outer_static_pressure = boundary_total_pressure / (
+      1.0
+      + 0.5 * (boundary_state.gamma - 1.0) * boundary_state.mach**2
+    ) ** (boundary_state.gamma / (boundary_state.gamma - 1.0))
+    if abs(log(outer_static_pressure / ambient_pressure)) > (
+      remesh.pressure_lineage_tolerance
+    ):
+      return False, (), segments[0].status.value
+    ####
+  except (ArithmeticError, FloatingPointError, TypeError, ValueError):
+    return False, (), segments[0].status.value
+  ####
+  reconstructed_cells: list[MocEulerAmbientFirstWedgeCellSample] = []
+  reconstructed_cell_residuals: list[float] = []
+  orientation = 0.0
+
+  def make_triangle(
+    records: tuple[tuple[tuple[float, float], CharacteristicState, float], ...],
+  ) -> tuple[MocEulerAmbientFirstWedgeCellSample, float, float] | None:
+    vertices = tuple(record[0] for record in records)
+    states = tuple(record[1] for record in records)
+    pressures = tuple(record[2] for record in records)
+    signed_area = 0.5 * sum(
+      first[0] * second[1] - second[0] * first[1]
+      for first, second in zip(vertices, (*vertices[1:], vertices[0]))
     )
-    average_length = hypot(*average_direction)
-    geometry = (
-      float('inf')
-      if length <= 0.0 or average_length <= 0.0
-      else (
-        displacement[0] * average_direction[1]
-        - displacement[1] * average_direction[0]
-      ) / (length * average_length)
-    )
-    boundary_displacement = (
-      endpoint.x_m - outer.state.x_m,
-      endpoint.y_m - outer.state.y_m,
-    )
-    boundary_length = hypot(*boundary_displacement)
-    boundary_angle = 0.5 * (outer.state.theta_rad + endpoint.theta_rad)
-    boundary = (
-      float('inf')
-      if boundary_length <= 0.0
-      else (
-        boundary_displacement[0] * sin(boundary_angle)
-        - boundary_displacement[1] * cos(boundary_angle)
-      ) / boundary_length
-    )
-    average_theta = 0.5 * (start.theta_rad + endpoint.theta_rad)
-    normal_gradient = (
-      gradient[0] * -sin(average_theta)
-      + gradient[1] * cos(average_theta)
-    )
-    average_mach = 0.5 * (start.mach + endpoint.mach)
-    average_gamma = 0.5 * (start.gamma + endpoint.gamma)
-    compatibility_source = (
-      -sqrt(max(average_mach * average_mach - 1.0, 0.0))
-      / (average_gamma * average_mach**3)
-      * normal_gradient
-      * length
-    )
-    compatibility = endpoint.k_plus - start.k_plus - compatibility_source
-    transported_pressure = segment.start_total_pressure_Pa * exp(
-      gradient[0] * (endpoint.x_m - start.x_m)
-      + gradient[1] * (endpoint.y_m - start.y_m)
-    )
-    static_pressure = transported_pressure / (
-      1.0 + 0.5 * (endpoint.gamma - 1.0) * endpoint.mach * endpoint.mach
-    ) ** (endpoint.gamma / (endpoint.gamma - 1.0))
-    pressure = log(static_pressure / ambient_pressure)
-    geometry_residual = max(abs(geometry), abs(boundary))
-    cached_residuals = (
-      segment.geometry_residual,
-      segment.compatibility_residual,
-      segment.pressure_residual,
-    )
-    recomputed_residuals = (
-      geometry_residual,
-      abs(compatibility),
-      abs(pressure),
-    )
-    residuals_match = all(
-      cached is not None
-      and isfinite(float(cached))
-      and abs(float(cached) - recomputed) <= state_tolerance * max(
-        1.0,
-        abs(float(cached)),
-        abs(recomputed),
+    if not isfinite(signed_area) or abs(signed_area) <= 1.0e-24:
+      return None
+    ####
+    try:
+      sample = MocEulerAmbientFirstWedgeCellSample(
+        vertices_xr_m=vertices,
+        states=states,
+        total_pressure_Pa=pressures,
       )
-      for cached, recomputed in zip(
-        cached_residuals,
-        recomputed_residuals,
-        strict=True,
-      )
-    )
-    endpoints_match = bool(
-      _state_matches(
-        start,
-        axis.state,
+      residual = _cell_flux_residual(vertices, states, pressures)
+    except (ArithmeticError, FloatingPointError, TypeError, ValueError):
+      return None
+    ####
+    return sample, residual, signed_area
+  ####
+
+  for index, segment in enumerate(segments, start=1):
+    source = frontier.samples[index]
+    if (
+      not segment.converged
+      or segment.family is not CharacteristicFamily.PLUS
+      or segment.start_state is None
+      or segment.end_state is None
+      or segment.start_total_pressure_Pa is None
+      or segment.end_total_pressure_Pa is None
+      or not _state_matches(
+        segment.start_state,
+        source.state,
         position_tolerance_m=position_tolerance_m,
         state_tolerance=state_tolerance,
       )
-      and abs(segment.start_total_pressure_Pa - axis.total_pressure_Pa)
-      <= state_tolerance * max(
-        1.0,
-        abs(segment.start_total_pressure_Pa),
-        abs(axis.total_pressure_Pa),
+      or abs(segment.start_total_pressure_Pa - source.total_pressure_Pa)
+      > state_tolerance * max(1.0, abs(source.total_pressure_Pa))
+      or segment.end_state.x_m
+      <= boundary_state.x_m + position_tolerance_m
+    ):
+      return False, tuple(reconstructed_cells), segment.status.value
+    ####
+    start = segment.start_state
+    endpoint = segment.end_state
+    try:
+      displacement = (endpoint.x_m - start.x_m, endpoint.y_m - start.y_m)
+      length = hypot(*displacement)
+      start_direction = start.direction(CharacteristicFamily.PLUS)
+      end_direction = endpoint.direction(CharacteristicFamily.PLUS)
+      average_direction = (
+        0.5 * (start_direction[0] + end_direction[0]),
+        0.5 * (start_direction[1] + end_direction[1]),
       )
-      and abs(segment.end_total_pressure_Pa - transported_pressure)
-      <= state_tolerance * max(
-        1.0,
-        abs(segment.end_total_pressure_Pa),
-        abs(transported_pressure),
+      average_length = hypot(*average_direction)
+      geometry = (
+        float('inf')
+        if length <= 0.0 or average_length <= 0.0
+        else (
+          displacement[0] * average_direction[1]
+          - displacement[1] * average_direction[0]
+        ) / (length * average_length)
       )
+      boundary_displacement = (
+        endpoint.x_m - boundary_state.x_m,
+        endpoint.y_m - boundary_state.y_m,
+      )
+      boundary_length = hypot(*boundary_displacement)
+      boundary_angle = 0.5 * (boundary_state.theta_rad + endpoint.theta_rad)
+      boundary = (
+        float('inf')
+        if boundary_length <= 0.0
+        else (
+          boundary_displacement[0] * sin(boundary_angle)
+          - boundary_displacement[1] * cos(boundary_angle)
+        ) / boundary_length
+      )
+      average_theta = 0.5 * (start.theta_rad + endpoint.theta_rad)
+      normal_gradient = (
+        gradient[0] * -sin(average_theta)
+        + gradient[1] * cos(average_theta)
+      )
+      average_mach = 0.5 * (start.mach + endpoint.mach)
+      average_gamma = 0.5 * (start.gamma + endpoint.gamma)
+      compatibility_source = (
+        -sqrt(max(average_mach * average_mach - 1.0, 0.0))
+        / (average_gamma * average_mach**3)
+        * normal_gradient
+        * length
+      )
+      compatibility = endpoint.k_plus - start.k_plus - compatibility_source
+      transported_pressure = segment.start_total_pressure_Pa * exp(
+        gradient[0] * (endpoint.x_m - start.x_m)
+        + gradient[1] * (endpoint.y_m - start.y_m)
+      )
+      static_pressure = transported_pressure / (
+        1.0 + 0.5 * (endpoint.gamma - 1.0) * endpoint.mach**2
+      ) ** (endpoint.gamma / (endpoint.gamma - 1.0))
+      pressure = log(static_pressure / ambient_pressure)
+      geometry_residual = max(abs(geometry), abs(boundary))
+      recomputed_residuals = (
+        geometry_residual,
+        abs(compatibility),
+        abs(pressure),
+      )
+      cached_residuals = (
+        segment.geometry_residual,
+        segment.compatibility_residual,
+        segment.pressure_residual,
+      )
+      residuals_match = all(
+        cached is not None
+        and isfinite(float(cached))
+        and abs(float(cached) - recomputed) <= state_tolerance * max(
+          1.0,
+          abs(float(cached)),
+          abs(recomputed),
+        )
+        for cached, recomputed in zip(
+          cached_residuals,
+          recomputed_residuals,
+          strict=True,
+        )
+      )
+      pressure_matches = abs(segment.end_total_pressure_Pa - transported_pressure) <= (
+        state_tolerance * max(1.0, abs(segment.end_total_pressure_Pa))
+      )
+      residuals_pass = bool(
+        geometry_residual <= remesh.characteristic_residual_tolerance
+        and abs(compatibility) <= remesh.characteristic_residual_tolerance
+        and abs(pressure) <= remesh.pressure_lineage_tolerance
+      )
+    except (ArithmeticError, FloatingPointError, TypeError, ValueError):
+      return False, tuple(reconstructed_cells), segment.status.value
+    ####
+    if not (residuals_match and pressure_matches and residuals_pass):
+      return False, tuple(reconstructed_cells), segment.status.value
+    ####
+    previous_source = frontier.samples[index - 1]
+    current_record = (endpoint.x_m, endpoint.y_m), endpoint, segment.end_total_pressure_Pa
+    previous_boundary_record = (
+      (boundary_state.x_m, boundary_state.y_m),
+      boundary_state,
+      boundary_total_pressure,
     )
-    residuals_pass = bool(
-      geometry_residual <= remesh.characteristic_residual_tolerance
-      and abs(compatibility) <= remesh.characteristic_residual_tolerance
-      and abs(pressure) <= remesh.pressure_lineage_tolerance
+    previous_source_record = (
+      previous_source.point_m,
+      previous_source.state,
+      previous_source.total_pressure_Pa,
     )
-    bridge_sample = MocEulerAmbientFirstWedgeCellSample(
-      vertices_xr_m=(
-        outer.point_m,
-        axis.point_m,
-        (endpoint.x_m, endpoint.y_m),
-      ),
-      states=(outer.state, axis.state, endpoint),
-      total_pressure_Pa=(
-        outer.total_pressure_Pa,
-        axis.total_pressure_Pa,
-        segment.end_total_pressure_Pa,
-      ),
-    )
-  except (ArithmeticError, FloatingPointError, TypeError, ValueError):
-    return False, None, segment.status.value
+    source_record = (source.point_m, source.state, source.total_pressure_Pa)
+    if index == 1:
+      built = make_triangle((previous_source_record, source_record, current_record))
+      if built is None:
+        return False, tuple(reconstructed_cells), segment.status.value
+      ####
+      orientation = 1.0 if built[2] > 0.0 else -1.0
+      if built[1] > cell_residual_tolerance:
+        return False, tuple(reconstructed_cells), segment.status.value
+      ####
+      reconstructed_cells.append(built[0])
+      reconstructed_cell_residuals.append(built[1])
+    else:
+      candidates = (
+        (
+          (previous_source_record, source_record, current_record),
+          (previous_source_record, current_record, previous_boundary_record),
+        ),
+        (
+          (previous_source_record, source_record, previous_boundary_record),
+          (source_record, current_record, previous_boundary_record),
+        ),
+      )
+      valid_options: list[
+        tuple[
+          float,
+          tuple[
+            tuple[MocEulerAmbientFirstWedgeCellSample, float, float],
+            tuple[MocEulerAmbientFirstWedgeCellSample, float, float],
+          ],
+        ]
+      ] = []
+      for candidate in candidates:
+        built_pair = tuple(make_triangle(triangle) for triangle in candidate)
+        if any(triangle is None for triangle in built_pair):
+          continue
+        ####
+        pair = (built_pair[0], built_pair[1])
+        assert pair[0] is not None and pair[1] is not None
+        if any(
+          (1.0 if triangle[2] > 0.0 else -1.0) != orientation
+          for triangle in pair
+        ):
+          continue
+        ####
+        valid_options.append((max(triangle[1] for triangle in pair), pair))
+      ####
+      if not valid_options:
+        return False, tuple(reconstructed_cells), segment.status.value
+      ####
+      _, selected = min(valid_options, key=lambda option: option[0])
+      for sample, residual, _ in selected:
+        if residual > cell_residual_tolerance:
+          return False, tuple(reconstructed_cells), segment.status.value
+        ####
+        reconstructed_cells.append(sample)
+        reconstructed_cell_residuals.append(residual)
+      ####
+    ####
+    boundary_state = endpoint
+    boundary_total_pressure = segment.end_total_pressure_Pa
   ####
-  return (
-    bool(endpoints_match and residuals_match and residuals_pass),
-    bridge_sample if endpoints_match and residuals_match else None,
-    segment.status.value,
-  )
+  if len(reconstructed_cells) != len(cached_cells):
+    return False, tuple(reconstructed_cells), segments[0].status.value
+  ####
+  for reconstructed, cached, residual, cached_residual in zip(
+    reconstructed_cells,
+    cached_cells,
+    reconstructed_cell_residuals,
+    cached_cell_residuals,
+    strict=True,
+  ):
+    if (
+      any(
+        hypot(actual[0] - expected[0], actual[1] - expected[1])
+        > position_tolerance_m
+        for actual, expected in zip(
+          reconstructed.vertices_xr_m,
+          cached.vertices_xr_m,
+          strict=True,
+        )
+      )
+      or any(
+        not _state_matches(
+          actual,
+          expected,
+          position_tolerance_m=position_tolerance_m,
+          state_tolerance=state_tolerance,
+        )
+        for actual, expected in zip(
+          reconstructed.states,
+          cached.states,
+          strict=True,
+        )
+      )
+      or any(
+        abs(actual - expected) > state_tolerance * max(1.0, abs(expected))
+        for actual, expected in zip(
+          reconstructed.total_pressure_Pa,
+          cached.total_pressure_Pa,
+          strict=True,
+        )
+      )
+      or abs(residual - cached_residual)
+      > state_tolerance * max(1.0, abs(residual), abs(cached_residual))
+    ):
+      return False, tuple(reconstructed_cells), segments[0].status.value
+    ####
+  ####
+  return True, tuple(reconstructed_cells), segments[0].status.value
 ####
 
 
@@ -830,12 +990,13 @@ def measure_moc_euler_ambient_first_wedge_entropy_characteristic_remesh_free_bou
     position_tolerance_m=position_tolerance_m,
     state_tolerance=state_tolerance,
   )
-  bridge_verified, bridge_sample, bridge_status = (
+  bridge_verified, bridge_samples, bridge_status = (
     _independent_frontier_bridge(
       result,
       frontier,
       position_tolerance_m=position_tolerance_m,
       state_tolerance=state_tolerance,
+      cell_residual_tolerance=cell_residual_tolerance,
     )
   )
   shock = result.shock
@@ -855,7 +1016,7 @@ def measure_moc_euler_ambient_first_wedge_entropy_characteristic_remesh_free_bou
       for index, (point, expected_state, expected_pressure) in enumerate(path):
         sampled = _combined_diagnostic_sample(
           remesh,
-          bridge_sample,
+          bridge_samples,
           point,
           position_tolerance_m=position_tolerance_m,
         )

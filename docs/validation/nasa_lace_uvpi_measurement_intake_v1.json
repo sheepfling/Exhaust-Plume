@@ -1,0 +1,115 @@
+{
+  "schema_id": "nasa-lace-uvpi-measurement-intake@1",
+  "source_id": "lace_uvpi_rocket_plume_observations_1990_1993",
+  "status": "source-backed acquisition lead; raw frame data not staged",
+  "source_records": [
+    {
+      "title": "The Ultraviolet Plume Instrument (UVPI)",
+      "document_id": "19930019595",
+      "record_url": "https://ntrs.nasa.gov/citations/19930019595",
+      "report_url": "https://ntrs.nasa.gov/api/citations/19930019595/downloads/19930019595.pdf",
+      "source_role": "program and archive summary",
+      "reported_scope": "More than 150 seconds of calibrated plume images from four rocket launches; processed imagery archived at SDIO Plumes Data Center and SDIO Backgrounds Data Center."
+    },
+    {
+      "title": "UVPI Imaging from the LACE Satellite: The Nihka Rocket Plume",
+      "report_number": "NRL/FR/8121--93-9537",
+      "report_date": "1993-07-12",
+      "report_url": "https://citeseerx.ist.psu.edu/document?doi=f03d7bb4af1a018f1720d6a2713f9f5b03c47ca8&repid=rep1&type=pdf",
+      "distribution_statement": "Approved for public release; distribution unlimited.",
+      "source_role": "primary case report, image summaries, radiometric reductions, and trajectory tables"
+    },
+    {
+      "title": "Ultraviolet Plume Instrument Calibration and Sensor Assessment",
+      "report_number": "NRL/FR/8105--93-9564",
+      "report_date": "1993-09-01",
+      "report_url": "https://citeseerx.ist.psu.edu/document?doi=4647bd24530b90540f2cb5fceff1943bb902bc33&repid=rep1&type=pdf",
+      "distribution_statement": "Approved for public release; distribution unlimited.",
+      "source_role": "instrument response, calibration, digitized-image model, and radiometric correction methods"
+    },
+    {
+      "title": "The Backgrounds Data Center",
+      "document_id": "19930019625",
+      "record_url": "https://ntrs.nasa.gov/citations/19930019625",
+      "source_role": "historical archive architecture and access description",
+      "reported_scope": "The 1993 report describes the SDIO Backgrounds Data Center as a prime archive, with searchable summary/program catalogs and remote access planned for unclassified catalogs and data. This does not verify a current service or custodian."
+    },
+    {
+      "title": "UVPI Imaging from the LACE Satellite: The Strypi Rocket Plume",
+      "report_number": "ADA270967",
+      "record_url": "https://ntrl.ntis.gov/NTRL/dashboard/searchResults/titleDetail/ADA270967.xhtml",
+      "source_role": "related mission/case report record; raw frame payload not linked"
+    }
+  ],
+  "cases": [
+    {
+      "case_id": "nihka_black_brant_x_third_stage_1990-08-25",
+      "observation_date": "1990-08-25",
+      "vehicle": "Black Brant X, third-stage Nihka solid rocket motor",
+      "camera": "UVPI plume camera",
+      "filter_id": "PC-I",
+      "bandpass_nm": [220, 320],
+      "plume_camera_images_in_report_interval": 96,
+      "reported_interval_s": 3.23,
+      "reported_average_range_km": 450.7,
+      "reported_products": [
+        "superposed spatial plume image",
+        "apparent spatial radiance contours",
+        "filter-band radiometric summary",
+        "spectral radiant-intensity estimate"
+      ],
+      "source_location": "NRL/FR/8121--93-9537, Sections 3-5 and 9; Appendix A"
+    },
+    {
+      "case_id": "strypi_antares_star27_1991-02-18",
+      "observation_date": "1991-02-18",
+      "vehicle": "Strypi upper stages Antares and Star 27",
+      "reported_altitude_km": 110,
+      "reported_range_km": [450, 550],
+      "reported_bandpasses_nm": [[195, 295], [220, 320], [235, 350], [300, 320]],
+      "reported_products": [
+        "UVPI plume imagery",
+        "filter-band spectral-radiance estimates",
+        "spectral radiant-intensity estimates"
+      ],
+      "source_location": "NTRL report record ADA270967"
+    }
+  ],
+  "raw_data_availability": {
+    "raw_frames_in_workspace": false,
+    "per_frame_counts_or_photoevents_in_workspace": false,
+    "per_frame_time_gain_exposure_and_filter_records_in_workspace": false,
+    "current_archive_custodian_verified": false,
+    "current_download_or_request_route_verified": false,
+    "request_sent": false,
+    "historical_archive_statement": "The 1993 NASA workshop paper names the SDIO Plumes Data Center at Arnold AFB for plume observations and the SDIO Backgrounds Data Center at NRL for UVPI observations. The 1993 NRL calibration report identifies the Backgrounds Data Center, Code 7604, Washington, DC 20375-5352, phone (202) 767-1760, as a historical copy-request contact. Current organization, custody, phone, and access route remain unverified.",
+    "historical_contact_source": "NRL/FR/8105--93-9564, section 1.3; contact details are historical and must not be treated as a verified current request route."
+  },
+  "measurement_scope": {
+    "visualization": "Potential coarse image-space plume extent/intensity comparison after raw frames and camera/trajectory geometry are acquired. The reported roughly 45 m resolution at 500 km does not establish shock-cell geometry.",
+    "signature": "Potential broad-band, line-of-sight measurement comparison after filter response, calibration, geometry, background, and the report's reference-spectrum reduction assumptions are reproduced. Not a wavelength-resolved source spectrum.",
+    "ray_transfer": "Not directly eligible: camera pixels integrate radiance along a line of sight and do not measure per-ray source radiance or transmittance separately.",
+    "focal_plane_array": "Potential actual image/pixel operator validation if original pixel frames/counts, camera response, gain/exposure, PSF, background, and calibration lineage are obtained.",
+    "mission_time": "Potential discrete observation-time samples only if per-frame timestamps and synchronized vehicle and observer ephemerides are obtained; these observations do not provide a vehicle/propulsion propagator.",
+    "flow_source": "Not eligible to admit a local plume-flow field; the observations do not provide resolved thermodynamic or velocity state."
+  },
+  "required_follow_up": [
+    "Verify the current custodian and request/access route, using the SDIO Plumes Data Center at Arnold AFB and NRL Backgrounds Data Center Code 7604 only as historical leads.",
+    "Acquire original per-frame pixel data or photoevent/count products, not only the report's colored composites.",
+    "Acquire frame-level time, gain, exposure, active filter, detector response, calibration constants, point-spread function, and background records.",
+    "Bind spacecraft attitude/pointing, target and observer ephemerides, range, aspect angle, and trajectory to each frame.",
+    "Record data-level access and reuse terms separately from the reports' public-release markings.",
+    "Define per-case measurement operators, uncertainty, and a disjoint calibration/validation/holdout split before any comparison."
+  ],
+  "limitations": [
+    "The Nihka report's radiometric reconstruction assumes a reference spectral shape; its filter-band camera is not a wavelength-resolved spectrometer.",
+    "The report's spatial image is line-of-sight integrated and convolved with the camera point-spread function; it is not resolved ray radiance or a local plume cross-section.",
+    "The report figures and summaries are derived products, not the original per-frame detector observations.",
+    "The historical data-center descriptions do not establish that the raw payload remains available or that it may be redistributed.",
+    "No provider-bound comparison, held-out acceptance, physical source admission, or production claim is created by this intake record."
+  ],
+  "provider_comparison_created": false,
+  "physical_validation_verified": false,
+  "product_acceptance_eligible": false,
+  "production_claim_allowed": false
+}

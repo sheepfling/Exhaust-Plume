@@ -48,5 +48,6 @@ python3 -m pytest -q
 The visual and signature product lanes intentionally include cross-lane
 adapters. Their tests assert the adapter’s declared readiness and claim
 ceiling; they do not merge the underlying model lanes. In particular, the
-curved-integral and planar-MOC paths must report a typed signature block until
-their own transport providers exist.
+curved-integral and planar-MOC paths require their own explicit transport
+profiles and retain separate non-production claim ceilings. Unsupported
+combinations report a typed signature block.

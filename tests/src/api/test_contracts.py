@@ -24,6 +24,7 @@ from exhaust_plume.api import (
     SectionedTubePayload,
     SnapshotRequest,
     SpeciesMassFlow,
+    SpectralRadiantIntensityPayload,
     SpectralRayTransferPayload,
     SupportDefinition,
     TimeAccessPolicy,
@@ -160,6 +161,31 @@ def test_ray_transfer_requires_values_to_match_validity_mask() -> None:
 ####
 
 
+def test_radiometric_payloads_reject_negative_intensity_and_source_radiance() -> None:
+  with pytest.raises(ValidationError, match='radiant intensity must be nonnegative'):
+    SpectralRadiantIntensityPayload(
+        directions=((1., 0., 0.),),
+        wavelengths_m=(3.e-6,),
+        radiant_intensity_W_sr_m=((-0.1,),),
+        validity_mask=((True,),),
+    )
+  ####
+
+  with pytest.raises(ValidationError, match='source radiance must be nonnegative'):
+    SpectralRayTransferPayload(
+        ray_ids=('ray-1',),
+        origins_m=((0., 0., 0.),),
+        directions=((1., 0., 0.),),
+        wavelengths_m=(3.e-6,),
+        source_radiance_W_m2_sr_m=((-0.1,),),
+        background_transmittance=((.9,),),
+        validity_mask=((True,),),
+        item_status=(ItemStatus.OK,),
+    )
+  ####
+####
+
+
 def test_flux_section_checks_pressure_residual_and_second_moment() -> None:
   section = PlumeFluxSection(
       time_s=0.,
@@ -187,6 +213,11 @@ def test_flux_section_checks_pressure_residual_and_second_moment() -> None:
   invalid = section.model_dump(mode='python')
   invalid['pressure_match_relative_residual'] = .1
   with pytest.raises(ValidationError, match='pressure_match_relative_residual'):
+    PlumeFluxSection.model_validate(invalid)
+  ####
+  invalid = section.model_dump(mode='python')
+  invalid['cross_section_second_moment_m2'] = ((-.01, 0.), (0., -.01))
+  with pytest.raises(ValidationError, match='positive semidefinite'):
     PlumeFluxSection.model_validate(invalid)
   ####
 ####

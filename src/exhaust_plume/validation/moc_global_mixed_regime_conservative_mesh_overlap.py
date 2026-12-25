@@ -56,14 +56,17 @@ _ENTROPY_PROXY_REFERENCE = 1.0
 
 class _LineageFailure(ValueError):
     pass
+####
 
 
 class _StateFailure(ValueError):
     pass
+####
 
 
 class _GeometryFailure(ValueError):
     pass
+####
 
 
 class MocReflectedDomainGlobalMixedRegimeConservativeMeshOverlapStatus(
@@ -78,9 +81,9 @@ class MocReflectedDomainGlobalMixedRegimeConservativeMeshOverlapStatus(
     LINEAGE_FAILURE = "conservative-mesh-overlap-lineage-failure"
     GEOMETRY_FAILURE = "conservative-mesh-overlap-geometry-failure"
     STATE_FAILURE = "conservative-mesh-overlap-state-failure"
-
-
 ####
+
+
 
 
 class MocReflectedDomainGlobalMixedRegimeConservativeMeshOverlapAuditStatus(
@@ -93,22 +96,23 @@ class MocReflectedDomainGlobalMixedRegimeConservativeMeshOverlapAuditStatus(
     INVALID_INPUT = "invalid_input"
     LINEAGE_FAILURE = "conservative-mesh-overlap-audit-lineage-failure"
     REPLAY_FAILURE = "conservative-mesh-overlap-audit-replay-failure"
-
-
 ####
+
+
 
 
 def _finite_point(value: Any, name: str) -> tuple[float, float]:
     if any(isinstance(component, bool) for component in value):
         raise ValueError(f"{name} must not contain boolean coordinates")
+    ####
     point = tuple(float(component) for component in value)
     if len(point) != 2 or any(not isfinite(component) for component in point):
         raise ValueError(f"{name} must contain finite 2-D points")
     ####
     return point
-
-
 ####
+
+
 
 
 def _signed_area(polygon: tuple[tuple[float, float], ...]) -> float:
@@ -117,9 +121,9 @@ def _signed_area(polygon: tuple[tuple[float, float], ...]) -> float:
         (polygon[index][0] - origin_x) * (polygon[(index + 1) % len(polygon)][1] - origin_y) - (polygon[(index + 1) % len(polygon)][0] - origin_x) * (polygon[index][1] - origin_y)
         for index in range(len(polygon))
     )
-
-
 ####
+
+
 
 
 def _cross(
@@ -127,9 +131,9 @@ def _cross(
     second: tuple[float, float],
 ) -> float:
     return first[0] * second[1] - first[1] * second[0]
-
-
 ####
+
+
 
 
 def _validate_polygon(
@@ -166,9 +170,9 @@ def _validate_polygon(
         raise ValueError(f"{name} must be convex and consistently ordered")
     ####
     return polygon
-
-
 ####
+
+
 
 
 def _clean_polygon(
@@ -179,14 +183,15 @@ def _clean_polygon(
     for point in polygon:
         if not clean or np.hypot(point[0] - clean[-1][0], point[1] - clean[-1][1]) > tolerance_m:
             clean.append(point)
+        ####
     ####
     if len(clean) > 1 and np.hypot(clean[0][0] - clean[-1][0], clean[0][1] - clean[-1][1]) <= tolerance_m:
         clean.pop()
     ####
     return tuple(clean)
-
-
 ####
+
+
 
 
 def _clip_convex_polygon(
@@ -242,9 +247,9 @@ def _clip_convex_polygon(
         output = list(_clean_polygon(output, tolerance_m))
     ####
     return tuple(output)
-
-
 ####
+
+
 
 
 def _primitive(
@@ -260,6 +265,7 @@ def _primitive(
         raise ValueError("conservative state pressure must be positive")
     ####
     return density, pressure
+####
 
 
 def _entropy_density(
@@ -277,9 +283,9 @@ def _entropy_density(
         raise ValueError("specific entropy density must be finite")
     ####
     return value
-
-
 ####
+
+
 
 
 @dataclass(frozen=True, slots=True)
@@ -322,8 +328,8 @@ class MocReflectedDomainGlobalMixedRegimeConservativeMeshOverlapRequest:
             raise ValueError("position_tolerance_m must be finite and positive")
         ####
         object.__setattr__(self, "position_tolerance_m", tolerance)
-
     ####
+
 
     def as_report(self) -> dict[str, Any]:
         return {
@@ -337,11 +343,11 @@ class MocReflectedDomainGlobalMixedRegimeConservativeMeshOverlapRequest:
             "global_coupling_verified": False,
             "production_claim_allowed": False,
         }
-
     ####
-
-
 ####
+
+
+
 
 
 @dataclass(frozen=True, slots=True)
@@ -358,6 +364,7 @@ class MocReflectedDomainGlobalMixedRegimeCellOverlapFragment:
             value = getattr(self, name)
             if isinstance(value, bool) or not isinstance(value, int) or value < 0:
                 raise ValueError(f"{name} must be a nonnegative integer")
+            ####
         ####
         polygon = tuple(_finite_point(point, "intersection_polygon_m") for point in self.intersection_polygon_m)
         if len(polygon) < 3 or abs(_signed_area(polygon)) <= 0.0:
@@ -372,11 +379,11 @@ class MocReflectedDomainGlobalMixedRegimeCellOverlapFragment:
         ####
         object.__setattr__(self, "intersection_polygon_m", polygon)
         object.__setattr__(self, "area_m2", area)
-
     ####
-
-
 ####
+
+
+
 
 
 @dataclass(frozen=True, slots=True)
@@ -444,6 +451,7 @@ class MocReflectedDomainGlobalMixedRegimeConservativeMeshOverlapResult:
         ):
             if not isinstance(getattr(self, name), bool):
                 raise TypeError(f"{name} must be a bool")
+            ####
         ####
         if self.global_coupling_verified or self.production_claim_allowed:
             raise ValueError("mesh overlap evidence cannot claim coupling or production")
@@ -519,8 +527,8 @@ class MocReflectedDomainGlobalMixedRegimeConservativeMeshOverlapResult:
             object.__setattr__(self, "maximum_absolute_entropy_proxy_log_residual", value)
         ####
         object.__setattr__(self, "message", str(self.message))
-
     ####
+
 
     @property
     def local_overlap_verified(self) -> bool:
@@ -535,8 +543,8 @@ class MocReflectedDomainGlobalMixedRegimeConservativeMeshOverlapResult:
             and self.overlap_residuals_measured
             and self.independent_audit_verified
         )
-
     ####
+
 
     def as_report(self) -> dict[str, Any]:
         return {
@@ -580,11 +588,11 @@ class MocReflectedDomainGlobalMixedRegimeConservativeMeshOverlapResult:
             "claim_status": ("research-only-conservative-overlap-remap; the overlap data are not consumed by a fresh two-domain PDE solve"),
             "message": self.message,
         }
-
     ####
-
-
 ####
+
+
+
 
 
 @dataclass(frozen=True, slots=True)
@@ -616,10 +624,11 @@ class MocReflectedDomainGlobalMixedRegimeConservativeMeshOverlapAudit:
         ):
             if not isinstance(getattr(self, name), bool):
                 raise TypeError(f"{name} must be a bool")
+            ####
         ####
         object.__setattr__(self, "message", str(self.message))
-
     ####
+
 
     @property
     def verified(self) -> bool:
@@ -631,11 +640,11 @@ class MocReflectedDomainGlobalMixedRegimeConservativeMeshOverlapAudit:
             and self.residuals_recomputed
             and self.lineage_recomputed
         )
-
     ####
-
-
 ####
+
+
+
 
 
 def _state_profile(values: Any, name: str) -> tuple[tuple[float, ...], ...]:
@@ -648,9 +657,9 @@ def _state_profile(values: Any, name: str) -> tuple[tuple[float, ...], ...]:
         raise ValueError(f"{name} must contain finite four-component states")
     ####
     return states
-
-
 ####
+
+
 
 
 def _mesh_inputs(
@@ -708,6 +717,7 @@ def _mesh_inputs(
             _primitive(state, source_gamma)
         except ValueError as error:
             raise _StateFailure(str(error)) from error
+        ####
     ####
     source_gas_constant = float(source_request.gas_constant_J_kgK)
     downstream_gas_constant = float(downstream_request.gas_constant_J_kgK)
@@ -722,9 +732,9 @@ def _mesh_inputs(
         source_gamma,
         source_gas_constant,
     )
-
-
 ####
+
+
 
 
 def _lineage_status(
@@ -774,9 +784,9 @@ def _lineage_status(
         )
     ####
     return source_ok, downstream_ok, target_ok
-
-
 ####
+
+
 
 
 def _compute_overlap(
@@ -797,7 +807,6 @@ def _compute_overlap(
         gamma,
         gas_constant,
     ) = _mesh_inputs(request)
-    ####
     fragments: list[MocReflectedDomainGlobalMixedRegimeCellOverlapFragment] = []
     covered_areas = [0.0] * len(downstream_polygons)
     remap_integrals = [[0.0] * 4 for _ in downstream_polygons]
@@ -858,7 +867,6 @@ def _compute_overlap(
             remap_entropy_integrals[downstream_index] += source_entropy_density * area
             source_entropy_inventory += source_entropy_density * area
             downstream_entropy_inventory += target_entropy_density * area
-            ####
             source_density, source_pressure = _primitive(source_states[source_index], gamma)
             target_density, target_pressure = _primitive(
                 downstream_states[downstream_index],
@@ -979,9 +987,9 @@ def _compute_overlap(
         "conservative_remap_verified": remap_conservative,
         "overlap_residuals_measured": bool(fragments and all(isfinite(value) for value in residual) and isfinite(entropy_residual) and isfinite(relative_entropy_residual)),
     }
-
-
 ####
+
+
 
 
 def _failure(
@@ -994,9 +1002,9 @@ def _failure(
         request=request,
         message=message,
     )
-
-
 ####
+
+
 
 
 def measure_reflected_domain_global_mixed_regime_conservative_mesh_overlap(
@@ -1060,12 +1068,11 @@ def measure_reflected_domain_global_mixed_regime_conservative_mesh_overlap(
         message=message,
         **values,
     )
-    ####
     audit = audit_reflected_domain_global_mixed_regime_conservative_mesh_overlap(provisional)
     return replace(provisional, independent_audit_verified=audit.verified)
-
-
 ####
+
+
 
 
 def _close_tuple(
@@ -1075,13 +1082,14 @@ def _close_tuple(
     tolerance: float,
 ) -> bool:
     return bool(len(first) == len(second) and all(abs(left - right) <= tolerance * max(abs(left), abs(right), 1.0) for left, right in zip(first, second, strict=True)))
+####
 
 
 def _close_scalar(first: float, second: float, *, tolerance: float) -> bool:
     return abs(first - second) <= tolerance * max(abs(first), abs(second), 1.0)
-
-
 ####
+
+
 
 
 def audit_reflected_domain_global_mixed_regime_conservative_mesh_overlap(
@@ -1254,6 +1262,4 @@ def audit_reflected_domain_global_mixed_regime_conservative_mesh_overlap(
         lineage_recomputed=lineage,
         message=("cell intersections, exact coverage, conservative remap, and residuals were independently replayed" if verified else "retained overlap evidence differs from independent replay"),
     )
-
-
 ####

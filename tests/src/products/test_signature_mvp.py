@@ -66,6 +66,29 @@ def test_signature_mvp_renders_spectral_and_angular_views(tmp_path: Path) -> Non
 ####
 
 
+def test_signature_plot_closes_figure_on_save_failure(tmp_path: Path, monkeypatch) -> None:
+  import matplotlib
+  matplotlib.use('Agg')
+  from matplotlib import pyplot as plt
+  from matplotlib.figure import Figure
+
+  definition = load_signature_table_asset(ROOT / 'fixtures/products/signature_asset_v1.json')
+  request = load_spectral_signature_request(ROOT / 'fixtures/products/signature_request_v1.json')
+  result = evaluate_signature_table_asset(definition, request)
+  existing = set(plt.get_fignums())
+
+  def fail_save(*args, **kwargs):
+    raise OSError('save failed')
+  ####
+
+  monkeypatch.setattr(Figure, 'savefig', fail_save)
+  with pytest.raises(OSError, match='save failed'):
+    render_signature_plots(definition, request, result, tmp_path)
+  ####
+  assert set(plt.get_fignums()) == existing
+####
+
+
 def test_signature_mvp_supports_time_slices_and_explicit_operating_points() -> None:
   definition = load_signature_table_asset(ROOT / 'fixtures/products/signature_time_asset_v1.json')
   request = SpectralSignatureRequest(
@@ -94,4 +117,38 @@ def test_signature_mvp_supports_time_slices_and_explicit_operating_points() -> N
       time_s=0.5,
     )
   ####
+####
+
+
+def test_signature_exports_reject_same_shape_different_request(tmp_path: Path) -> None:
+  definition = load_signature_table_asset(ROOT / 'fixtures/products/signature_asset_v1.json')
+  request = load_spectral_signature_request(ROOT / 'fixtures/products/signature_request_v1.json')
+  result = evaluate_signature_table_asset(definition, request)
+  changed = request.model_copy(update={'wavelengths_m': tuple(w * 1.01 for w in request.wavelengths_m)})
+
+  with pytest.raises(ValueError, match='request digest'):
+    write_signature_result_csv(definition, changed, result, tmp_path / 'result.csv')
+  ####
+  with pytest.raises(ValueError, match='request digest'):
+    render_signature_plots(definition, changed, result, tmp_path / 'plots')
+  ####
+  assert not (tmp_path / 'result.csv').exists()
+  assert not (tmp_path / 'plots').exists()
+####
+
+
+def test_signature_exports_reject_different_table_definition(tmp_path: Path) -> None:
+  from dataclasses import replace
+
+  definition = load_signature_table_asset(ROOT / 'fixtures/products/signature_asset_v1.json')
+  request = load_spectral_signature_request(ROOT / 'fixtures/products/signature_request_v1.json')
+  result = evaluate_signature_table_asset(definition, request)
+  changed = replace(definition, axis_direction=(0.0, 1.0, 0.0))
+  with pytest.raises(ValueError, match='table definition'):
+    write_signature_result_csv(changed, request, result, tmp_path / 'result.csv')
+  ####
+  with pytest.raises(ValueError, match='table definition'):
+    render_signature_plots(changed, request, result, tmp_path / 'plots')
+  ####
+  assert not (tmp_path / 'result.csv').exists()
 ####

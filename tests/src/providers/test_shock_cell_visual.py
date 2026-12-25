@@ -171,7 +171,7 @@ def test_shock_cell_visual_exposes_explicit_diagnostic_feature_series() -> None:
     scenario_id='repository-local-feature-case',
     branch_ids=('loading',),
   )
-  assert series.feature_id == 'mach_disk_position_m'
+  assert series.feature_id == 'centerline_compression_endpoint_proxy_m'
   assert series.coordinate_id == 'nozzle_exit_total_pressure_Pa'
   assert series.measurement_space == 'physical-geometry-diagnostic'
   assert series.branch_ids == ('loading',)

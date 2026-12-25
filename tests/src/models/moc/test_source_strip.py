@@ -34,11 +34,11 @@ from exhaust_plume.models.nozzle.exit_state import (
 )
 
 
-def _reflected_boundary_fixture():
+def _reflected_boundary_fixture(mach: float = 2.0, characteristic_count: int = 8):
   gas = CaloricallyPerfectGas.dry_air()
   exit_state = derive_uniform_nozzle_exit(
     NozzleExitInput(
-      mach=2.0,
+      mach=mach,
       total_pressure_Pa=2.0e6,
       total_temperature_K=900.0,
       exit_radius_m=0.05,
@@ -52,7 +52,7 @@ def _reflected_boundary_fixture():
   fan = solve_underexpanded_expansion_fan(
     exit_state,
     ambient,
-    characteristic_count=8,
+    characteristic_count=characteristic_count,
   )
   reflected = solve_reflected_free_boundary(fan, exit_state, ambient)
   assert reflected.converged
@@ -297,6 +297,206 @@ def test_centerline_reflection_extension_carries_a_physical_boundary_law() -> No
   )
   assert report['domain_x_extent_m'] == restart.family_band.domain_x_extent_m
   assert report['domain_y_extent_m'] == restart.family_band.domain_y_extent_m
+####
+
+
+def test_source_strip_remesh_retains_nonuniform_total_pressure_lineage() -> None:
+  exit_state, ambient, reflected = _reflected_boundary_fixture(
+    mach=2.0,
+    characteristic_count=8,
+  )
+  plus_pressures = tuple(
+    2.0e6 - index * 10_000.0
+    for index in range(len(reflected.centerline_states))
+  )
+  minus_pressures = tuple(
+    1.9e6 - index * 8_000.0
+    for index in range(len(reflected.boundary_states))
+  )
+  base_strip = source_strip_module.assemble_source_characteristic_strip_with_source_pressures(
+    reflected.centerline_states,
+    reflected.boundary_states,
+    plus_pressures,
+    minus_pressures,
+  )
+  assert base_strip.converged
+  assert base_strip.total_pressure_model == 'source-family-carried-total-pressure'
+
+  extension = extend_source_characteristic_strip_centerline_reflection(
+    reflected.centerline_states,
+    reflected.boundary_states,
+    exit_state.total_pressure_Pa,
+    ambient.pressure_Pa,
+    additional_sample_count=1,
+  )
+  assert extension.frontier is not None
+  assert extension.plus_source_states[-1] is not None
+  extended_minus_pressures = (*minus_pressures, minus_pressures[-1] - 8_000.0)
+  new_plus_pressure = plus_pressures[-1] - 10_000.0
+
+  missing_pressure_result = source_strip_module.remesh_source_strip_frontier(
+    base_strip,
+    extension.plus_source_states[-1],
+    extension.minus_source_states,
+    extension.frontier,
+  )
+  assert missing_pressure_result.status is MocSourceStripRemeshStatus.INVALID_INPUT
+  assert 'nonuniform source strip' in missing_pressure_result.message
+
+  remesh = source_strip_module.remesh_source_strip_frontier(
+    base_strip,
+    extension.plus_source_states[-1],
+    extension.minus_source_states,
+    extension.frontier,
+    plus_source_total_pressure_Pa=new_plus_pressure,
+    minus_source_total_pressure_Pa=extended_minus_pressures,
+  )
+  assert remesh.status is MocSourceStripRemeshStatus.CAUSTIC_REQUIRES_NEW_FAMILY
+  assert remesh.plus_source_total_pressure_Pa == new_plus_pressure
+  assert remesh.minus_source_total_pressure_Pa == extended_minus_pressures
+  assert remesh.nodes
+  assert all(
+    node.total_pressure_Pa == extended_minus_pressures[node.boundary_index]
+    for node in remesh.nodes
+  )
+  assert remesh.converged is False
+  stop = remesh.as_chain_termination_decision()
+  assert stop.physical_termination is False
+  assert stop.reason is MocChainTerminationReason.CHARACTERISTIC_CAUSTIC
+
+  mismatched_prefix = (
+    minus_pressures[0] - 1.0,
+    *minus_pressures[1:],
+    extended_minus_pressures[-1],
+  )
+  rejected_prefix = source_strip_module.remesh_source_strip_frontier(
+    base_strip,
+    extension.plus_source_states[-1],
+    extension.minus_source_states,
+    extension.frontier,
+    plus_source_total_pressure_Pa=new_plus_pressure,
+    minus_source_total_pressure_Pa=mismatched_prefix,
+  )
+  assert rejected_prefix.status is MocSourceStripRemeshStatus.INVALID_INPUT
+  assert 'preserve the base-strip source prefix' in rejected_prefix.message
+
+  boolean_pressure = (*minus_pressures, True)
+  rejected_boolean = source_strip_module.remesh_source_strip_frontier(
+    base_strip,
+    extension.plus_source_states[-1],
+    extension.minus_source_states,
+    extension.frontier,
+    plus_source_total_pressure_Pa=new_plus_pressure,
+    minus_source_total_pressure_Pa=boolean_pressure,
+  )
+  assert rejected_boolean.status is MocSourceStripRemeshStatus.INVALID_INPUT
+####
+
+
+@pytest.mark.parametrize('mach', (1.9, 2.0))
+def test_centerline_reflected_caustic_refinement_stays_a_rejected_open_seed(
+  mach: float,
+) -> None:
+  event_points = []
+  angle_jumps = []
+  mach_jumps = []
+  pressure_jumps = []
+  bridge_pressure_losses = []
+  for count in (8, 16, 32, 64):
+    exit_state, ambient, reflected = _reflected_boundary_fixture(mach, count)
+    extension = extend_source_characteristic_strip_centerline_reflection(
+      reflected.centerline_states,
+      reflected.boundary_states,
+      exit_state.total_pressure_Pa,
+      ambient.pressure_Pa,
+      additional_sample_count=1,
+    )
+
+    assert extension.status is MocSourceStripContinuationStatus.STRIP_FAILURE
+    assert extension.remesh is not None
+    assert extension.remesh.status is (
+      MocSourceStripRemeshStatus.CAUSTIC_REQUIRES_NEW_FAMILY
+    )
+    event = extension.remesh.caustic_event
+    assert event is not None
+    assert event.detected
+    assert event.caustic_point_m is not None
+    assert event.crossing_edge_indices == ((1, 3),)
+    seed = build_caustic_shock_seed(event, exit_state.total_pressure_Pa)
+    assert seed.status is MocSourceStripCausticSeedStatus.CONVERGED_ONE_SIDED_SEED
+    assert seed.shock_state_solved is False
+    assert seed.physical_closure_verified is False
+    assert seed.chain_promotion_blocked is True
+    assert seed.flow_angle_jump_rad is not None
+    assert seed.static_pressure_jump_Pa is not None
+    assert all(edge.state is not None for edge in seed.edge_states)
+    assert all(edge.family is CharacteristicFamily.MINUS for edge in seed.edge_states)
+
+    shock_resolution = resolve_caustic_shock_seed(seed)
+    assert shock_resolution.status is (
+      MocCausticShockResolutionStatus.NO_ENTROPY_ADMISSIBLE_CANDIDATE
+    )
+    assert shock_resolution.physical_closure_verified is False
+    assert shock_resolution.chain_promotion_blocked is True
+
+    opposite_state = seed.edge_states[1].state
+    assert opposite_state is not None
+    bridge = solve_caustic_shock_bridge(
+      seed,
+      CharacteristicFamily.PLUS,
+      opposite_state.k_plus,
+      upstream_edge_index=0,
+    )
+    assert bridge.status is MocCausticShockBridgeStatus.CONVERGED_LOCAL_COMPATIBILITY
+    assert bridge.entropy_admissible
+    assert bridge.compression is not None
+    assert bridge.compression.total_pressure_ratio is not None
+    assert 0.0 < bridge.compression.total_pressure_ratio < 1.0
+    assert bridge.shock_curve_verified is False
+    assert bridge.physical_closure_verified is False
+    assert bridge.chain_promotion_blocked is True
+    bridge_pressure_losses.append(
+      1.0 - bridge.compression.total_pressure_ratio
+    )
+
+    first_state = seed.edge_states[0].state
+    second_state = seed.edge_states[1].state
+    assert first_state is not None and second_state is not None
+    event_points.append(event.caustic_point_m)
+    angle_jumps.append(seed.flow_angle_jump_rad)
+    mach_jumps.append(abs(second_state.mach - first_state.mach))
+    pressure_jumps.append(seed.static_pressure_jump_Pa)
+  ####
+
+  axial_changes = tuple(
+    event_points[index][0] - event_points[index + 1][0]
+    for index in range(len(event_points) - 1)
+  )
+  radial_changes = tuple(
+    event_points[index + 1][1] - event_points[index][1]
+    for index in range(len(event_points) - 1)
+  )
+  assert all(change > 0.0 for change in (*axial_changes, *radial_changes))
+  assert all(
+    0.45 < finer / coarser < 0.55
+    for changes in (axial_changes, radial_changes)
+    for coarser, finer in zip(changes[:-1], changes[1:], strict=True)
+  )
+  for jumps in (angle_jumps, mach_jumps, pressure_jumps):
+    assert all(
+      0.4 < finer / coarser < 0.55
+      for coarser, finer in zip(jumps[:-1], jumps[1:], strict=True)
+    )
+  ####
+  assert all(loss > 0.0 for loss in bridge_pressure_losses)
+  assert all(
+    0.10 < finer / coarser < 0.16
+    for coarser, finer in zip(
+      bridge_pressure_losses[:-1],
+      bridge_pressure_losses[1:],
+      strict=True,
+    )
+  )
 ####
 
 

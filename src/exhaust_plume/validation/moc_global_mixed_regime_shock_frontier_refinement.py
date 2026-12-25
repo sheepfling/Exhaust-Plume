@@ -14,7 +14,7 @@ from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import Enum
-from math import cos, isfinite, sin, sqrt
+from math import cos, hypot, isfinite, sin, sqrt
 from typing import Any
 
 from exhaust_plume.models.moc.global_mixed_regime_normal_closure import (
@@ -73,12 +73,16 @@ from exhaust_plume.models.moc.global_physical_closure import (
   MocReflectedDomainGlobalPhysicalClosureResult,
   moc_reflected_domain_global_physical_closure_fingerprint,
 )
-from exhaust_plume.models.moc.primitives import CharacteristicFamily
+from exhaust_plume.models.moc.primitives import (
+  CharacteristicFamily,
+  CharacteristicState,
+)
 
 __all__ = (
   'MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_SHOCK_FRONTIER_REFINEMENT_OPERATOR_ID',
   'MocReflectedDomainGlobalMixedRegimeShockFrontierRefinementStatus',
   'MocReflectedDomainGlobalMixedRegimeShockFrontierRefinementCase',
+  'MocReflectedDomainGlobalMixedRegimeShockNormalOrientationEvidence',
   'MocReflectedDomainGlobalMixedRegimeShockFrontierRefinementStep',
   'MocReflectedDomainGlobalMixedRegimeShockFrontierRefinementMeasurement',
   'run_reflected_domain_global_mixed_regime_shock_frontier_step',
@@ -163,6 +167,249 @@ def _interface_normals(
     normals.append((-tangent_y / length, tangent_x / length))
   ####
   return tuple(normals)
+####
+
+
+@dataclass(frozen=True, slots=True)
+class MocReflectedDomainGlobalMixedRegimeShockNormalOrientationEvidence:
+  """Research evidence for normals directed from the shock's upstream side."""
+
+  orientation: str
+  normals_m: tuple[tuple[float, float], ...]
+  normal_velocity_drop_dimensionless: tuple[float, ...]
+  zero_strength_sample_indices: tuple[int, ...]
+  maximum_tangential_velocity_jump_fraction: float
+
+  def __post_init__(self) -> None:
+    if self.orientation != 'upstream-to-downstream':
+      raise ValueError('orientation must be upstream-to-downstream')
+    ####
+    raw_normals = tuple(self.normals_m)
+    if any(len(normal) != 2 for normal in raw_normals):
+      raise ValueError('normals_m must contain 2-D vectors')
+    ####
+    normals = tuple(
+      (float(normal[0]), float(normal[1])) for normal in raw_normals
+    )
+    drops = tuple(
+      float(value) for value in self.normal_velocity_drop_dimensionless
+    )
+    zero_indices = tuple(self.zero_strength_sample_indices)
+    if any(
+      isinstance(index, bool) or not isinstance(index, int)
+      for index in zero_indices
+    ):
+      raise ValueError('zero-strength sample indices must be integers')
+    ####
+    if len(normals) < 2 or len(normals) != len(drops):
+      raise ValueError('normal orientation samples must be aligned and contain at least two points')
+    ####
+    if any(
+      not all(isfinite(component) for component in normal)
+      or abs(hypot(*normal) - 1.0) > 1.0e-8
+      for normal in normals
+    ):
+      raise ValueError('normals_m must contain finite unit vectors')
+    ####
+    if any(not isfinite(value) or value < 0.0 for value in drops):
+      raise ValueError('normal velocity drops must be finite and nonnegative')
+    ####
+    if (
+      len(set(zero_indices)) != len(zero_indices)
+      or any(index < 0 or index >= len(drops) for index in zero_indices)
+      or any(
+        (drops[index] == 0.0) != (index in zero_indices)
+        for index in range(len(drops))
+      )
+    ):
+      raise ValueError('zero-strength sample indices must identify zero drops')
+    ####
+    tangential_fraction = float(self.maximum_tangential_velocity_jump_fraction)
+    if (
+      not isfinite(tangential_fraction)
+      or tangential_fraction < 0.0
+      or tangential_fraction > 1.0
+    ):
+      raise ValueError('maximum tangential jump fraction must be in [0, 1]')
+    ####
+    object.__setattr__(self, 'normals_m', normals)
+    object.__setattr__(self, 'normal_velocity_drop_dimensionless', drops)
+    object.__setattr__(self, 'zero_strength_sample_indices', zero_indices)
+    object.__setattr__(
+      self,
+      'maximum_tangential_velocity_jump_fraction',
+      tangential_fraction,
+    )
+  ####
+
+  def as_report(self) -> dict[str, Any]:
+    return {
+      'orientation': self.orientation,
+      'normals_m': [list(normal) for normal in self.normals_m],
+      'normal_velocity_drop_dimensionless': list(
+        self.normal_velocity_drop_dimensionless
+      ),
+      'zero_strength_sample_indices': list(self.zero_strength_sample_indices),
+      'maximum_tangential_velocity_jump_fraction': (
+        self.maximum_tangential_velocity_jump_fraction
+      ),
+    }
+  ####
+####
+
+
+def _dimensionless_speed(state: CharacteristicState) -> float:
+  """Return speed divided by the shared ``sqrt(R * T0)`` shock scale."""
+
+  total_to_static_temperature = (
+    1.0 + 0.5 * (state.gamma - 1.0) * state.mach * state.mach
+  )
+  return state.mach * sqrt(state.gamma / total_to_static_temperature)
+####
+
+
+def _orient_normals_from_one_sided_shock_states(
+  points: Sequence[tuple[float, float]],
+  upstream_states: Sequence[CharacteristicState],
+  downstream_states: Sequence[CharacteristicState],
+  upstream_pressure_Pa: Sequence[float],
+  downstream_pressure_Pa: Sequence[float],
+) -> MocReflectedDomainGlobalMixedRegimeShockNormalOrientationEvidence:
+  """Orient a fitted front using its exact compressive one-sided state jump.
+
+  The normalized velocity uses the common total-temperature and gas-constant
+  scale, which cancels when determining direction. Zero-strength endpoints
+  are retained, but cannot vote on orientation.
+  """
+
+  aligned = (
+    len(points)
+    == len(upstream_states)
+    == len(downstream_states)
+    == len(upstream_pressure_Pa)
+    == len(downstream_pressure_Pa)
+  )
+  if not aligned or len(points) < 2:
+    raise ValueError(
+      'shock-normal orientation requires aligned geometry and one-sided states'
+    )
+  ####
+  geometric_normals = _interface_normals(points)
+  compressive_signs: list[int] = []
+  projected_drops: list[float | None] = []
+  tangential_fractions: list[float] = []
+  zero_strength: list[int] = []
+  for index, (point, upstream, downstream, pressure_up, pressure_down, normal) in enumerate(
+    zip(
+      points,
+      upstream_states,
+      downstream_states,
+      upstream_pressure_Pa,
+      downstream_pressure_Pa,
+      geometric_normals,
+      strict=True,
+    )
+  ):
+    if abs(upstream.gamma - downstream.gamma) > 1.0e-12:
+      raise ValueError(
+        f'shock sample {index} changes gamma across the one-sided state pair'
+      )
+    ####
+    coordinate_scale = max(abs(point[0]), abs(point[1]), 1.0)
+    position_tolerance = 1.0e-9 * coordinate_scale
+    if (
+      hypot(upstream.x_m - point[0], upstream.y_m - point[1])
+      > position_tolerance
+      or hypot(downstream.x_m - point[0], downstream.y_m - point[1])
+      > position_tolerance
+    ):
+      raise ValueError(
+        f'shock sample {index} one-sided states do not share the front point'
+      )
+    ####
+    pressure_up = float(pressure_up)
+    pressure_down = float(pressure_down)
+    pressure_scale = max(abs(pressure_up), abs(pressure_down), 1.0)
+    pressure_jump = pressure_down - pressure_up
+    pressure_tolerance = 1.0e-10 * pressure_scale
+    speed_up = _dimensionless_speed(upstream)
+    speed_down = _dimensionless_speed(downstream)
+    velocity_jump = (
+      speed_up * cos(upstream.theta_rad)
+      - speed_down * cos(downstream.theta_rad),
+      speed_up * sin(upstream.theta_rad)
+      - speed_down * sin(downstream.theta_rad),
+    )
+    velocity_jump_norm = hypot(*velocity_jump)
+    velocity_scale = max(speed_up, speed_down, 1.0)
+    velocity_tolerance = 1.0e-10 * velocity_scale
+    if pressure_jump < -pressure_tolerance:
+      raise ValueError(
+        f'shock sample {index} is expansive and cannot orient a compressive front'
+      )
+    ####
+    if pressure_jump <= pressure_tolerance:
+      if velocity_jump_norm > velocity_tolerance:
+        raise ValueError(
+          f'shock sample {index} has a velocity jump without a pressure jump'
+        )
+      ####
+      zero_strength.append(index)
+      projected_drops.append(None)
+      continue
+    ####
+    if velocity_jump_norm <= velocity_tolerance:
+      raise ValueError(
+        f'shock sample {index} has a pressure jump without a velocity jump'
+      )
+    ####
+    projection = (
+      velocity_jump[0] * normal[0] + velocity_jump[1] * normal[1]
+    )
+    if abs(projection) <= 1.0e-6 * velocity_jump_norm:
+      raise ValueError(
+        f'shock sample {index} velocity jump is tangent to the fitted front'
+      )
+    ####
+    tangent = (-normal[1], normal[0])
+    tangential_fraction = abs(
+      velocity_jump[0] * tangent[0] + velocity_jump[1] * tangent[1]
+    ) / velocity_jump_norm
+    if tangential_fraction > 1.0e-2:
+      raise ValueError(
+        f'shock sample {index} one-sided velocity jump is not normal to the front'
+      )
+    ####
+    tangential_fractions.append(tangential_fraction)
+    projected_drops.append(projection)
+    compressive_signs.append(1 if projection > 0.0 else -1)
+  ####
+  if not compressive_signs or any(
+    sign != compressive_signs[0] for sign in compressive_signs
+  ):
+    raise ValueError(
+      'compressive one-sided states do not establish one consistent shock-normal orientation'
+    )
+  ####
+  orientation_sign = compressive_signs[0]
+  oriented_normals = tuple(
+    (orientation_sign * normal[0], orientation_sign * normal[1])
+    for normal in geometric_normals
+  )
+  drops = tuple(
+    0.0 if projection is None else orientation_sign * projection
+    for projection in projected_drops
+  )
+  return MocReflectedDomainGlobalMixedRegimeShockNormalOrientationEvidence(
+    orientation='upstream-to-downstream',
+    normals_m=oriented_normals,
+    normal_velocity_drop_dimensionless=drops,
+    zero_strength_sample_indices=tuple(zero_strength),
+    maximum_tangential_velocity_jump_fraction=max(
+      tangential_fractions,
+      default=0.0,
+    ),
+  )
 ####
 
 
@@ -321,6 +568,7 @@ class MocReflectedDomainGlobalMixedRegimeShockFrontierRefinementStep:
   case_id: str
   sample_start_index: int
   closure: MocReflectedDomainGlobalPhysicalClosureResult
+  shock_normal_orientation: MocReflectedDomainGlobalMixedRegimeShockNormalOrientationEvidence
   state_equation_request: MocReflectedDomainGlobalMixedRegimeUpstreamStateEquationRequest
   state_equation: MocReflectedDomainGlobalMixedRegimeUpstreamStateEquationResult
   state_equation_audit: MocReflectedDomainGlobalMixedRegimeUpstreamStateEquationAudit
@@ -350,6 +598,12 @@ class MocReflectedDomainGlobalMixedRegimeShockFrontierRefinementStep:
       MocReflectedDomainGlobalPhysicalClosureResult,
     ):
       raise TypeError('closure must be a typed global physical closure')
+    ####
+    if not isinstance(
+      self.shock_normal_orientation,
+      MocReflectedDomainGlobalMixedRegimeShockNormalOrientationEvidence,
+    ):
+      raise TypeError('shock_normal_orientation must retain typed state evidence')
     ####
     if (
       isinstance(self.sample_start_index, bool)
@@ -489,6 +743,35 @@ class MocReflectedDomainGlobalMixedRegimeShockFrontierRefinementStep:
   ####
 
   @property
+  def shock_normal_orientation_verified(self) -> bool:
+    global_euler = self.closure.global_euler
+    shock = None if global_euler is None else global_euler.shock_boundary
+    interface_request = self.transonic_interface.request
+    if shock is None or interface_request is None:
+      return False
+    ####
+    try:
+      replay = _orient_normals_from_one_sided_shock_states(
+        tuple(sample.point_m for sample in self.characteristic_frame.samples),
+        shock.upstream_states[self.sample_start_index :],
+        shock.downstream_states[self.sample_start_index :],
+        shock.upstream_static_pressure_Pa[self.sample_start_index :],
+        shock.downstream_static_pressure_Pa[self.sample_start_index :],
+      )
+    except (ArithmeticError, IndexError, TypeError, ValueError):
+      return False
+    ####
+    return bool(
+      replay == self.shock_normal_orientation
+      and interface_request.interface_normals_m == replay.normals_m
+      and replay.orientation == 'upstream-to-downstream'
+      and all(
+        drop >= 0.0 for drop in replay.normal_velocity_drop_dimensionless
+      )
+    )
+  ####
+
+  @property
   def independent_audits_verified(self) -> bool:
     return bool(
       self.state_equation_audit.converged
@@ -519,6 +802,7 @@ class MocReflectedDomainGlobalMixedRegimeShockFrontierRefinementStep:
       and self.transonic_interface.converged
       and self.transonic_interface.supersonic_sample_count
       == len(self.characteristic_frame.samples)
+      and self.shock_normal_orientation_verified
       and self.characteristic_handoff.interface_handoff_verified
       and self.characteristic_handoff.incoming_characteristic_count > 0
       and self.compatibility.converged
@@ -569,9 +853,13 @@ class MocReflectedDomainGlobalMixedRegimeShockFrontierRefinementStep:
       'source_lineage_verified': self.source_lineage_verified,
       'independent_audits_verified': self.independent_audits_verified,
       'frontier_regime_verified': self.frontier_regime_verified,
+      'shock_normal_orientation_verified': (
+        self.shock_normal_orientation_verified
+      ),
       'fidelity_isolation_verified': self.fidelity_isolation_verified,
       'locally_verified': self.locally_verified,
       'metrics': {
+        'shock_normal_orientation': self.shock_normal_orientation.as_report(),
         'maximum_mach': max(
           (sample.mach for sample in self.characteristic_frame.samples),
           default=None,
@@ -581,6 +869,12 @@ class MocReflectedDomainGlobalMixedRegimeShockFrontierRefinementStep:
         ),
         'incoming_characteristic_count': (
           self.characteristic_handoff.incoming_characteristic_count
+        ),
+        'transverse_incoming_characteristic_count': len(
+          self.characteristic_handoff.transverse_incoming_characteristic_indices
+        ),
+        'grazing_characteristic_indices': (
+          self.characteristic_handoff.grazing_characteristic_indices
         ),
         'maximum_invariant_residual': (
           self.compatibility.maximum_invariant_residual
@@ -954,12 +1248,22 @@ def _run_case(
   if source_band is None or source_band.ambient_pressure_Pa is None:
     raise ValueError('physical closure retains no ambient pressure for interface')
   ####
+  global_euler = case.closure.global_euler
+  shock = None if global_euler is None else global_euler.shock_boundary
+  if shock is None:
+    raise ValueError('physical closure retains no one-sided shock states')
+  ####
+  shock_normal_orientation = _orient_normals_from_one_sided_shock_states(
+    tuple(sample.point_m for sample in frame.samples),
+    shock.upstream_states[case.sample_start_index :],
+    shock.downstream_states[case.sample_start_index :],
+    shock.upstream_static_pressure_Pa[case.sample_start_index :],
+    shock.downstream_static_pressure_Pa[case.sample_start_index :],
+  )
   interface = solve_reflected_domain_global_mixed_regime_transonic_interface(
     MocReflectedDomainGlobalMixedRegimeTransonicInterfaceRequest(
       characteristic_frame=frame,
-      interface_normals_m=_interface_normals(
-        tuple(sample.point_m for sample in frame.samples)
-      ),
+      interface_normals_m=shock_normal_orientation.normals_m,
       ambient_pressure_Pa=source_band.ambient_pressure_Pa,
       component_tolerance=case.component_tolerance,
       require_supersonic_characteristic_data=True,
@@ -981,6 +1285,7 @@ def _run_case(
       transonic_interface=interface,
       transonic_interface_audit=interface_audit,
       incoming_family=CharacteristicFamily.MINUS,
+      incoming_normal_sign=1.0,
     )
   )
   if not handoff.interface_handoff_verified:
@@ -1099,6 +1404,7 @@ def _run_case(
     case_id=case.case_id,
     sample_start_index=case.sample_start_index,
     closure=case.closure,
+    shock_normal_orientation=shock_normal_orientation,
     state_equation_request=state_request,
     state_equation=state_equation,
     state_equation_audit=state_equation_audit,

@@ -93,7 +93,12 @@ class MocReflectedDomainGlobalMixedRegimeUpstreamCharacteristicEquationAuditStat
 
 @dataclass(frozen=True, slots=True)
 class MocReflectedDomainGlobalMixedRegimeUpstreamCharacteristicEquationRequest:
-  """Exact interface/audit handoff requested by the future equation."""
+  """Exact interface/audit handoff requested by the future equation.
+
+  ``grazing_normal_projection_tolerance`` is a dimensionless diagnostic band
+  for rays nearly tangent to the supplied interface normal. It does not set
+  the normal orientation or assert which physical domain a ray enters.
+  """
 
   transonic_interface: (
     MocReflectedDomainGlobalMixedRegimeTransonicInterfaceResult
@@ -106,6 +111,7 @@ class MocReflectedDomainGlobalMixedRegimeUpstreamCharacteristicEquationRequest:
   incoming_family: CharacteristicFamily = CharacteristicFamily.PLUS
   incoming_normal_sign: float = 1.0
   characteristic_alignment_tolerance: float = 1.0e-8
+  grazing_normal_projection_tolerance: float = 1.0e-2
   source: str = (
     MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_UPSTREAM_CHARACTERISTIC_EQUATION_MODEL
   )
@@ -147,6 +153,21 @@ class MocReflectedDomainGlobalMixedRegimeUpstreamCharacteristicEquationRequest:
       'characteristic_alignment_tolerance',
       alignment_tolerance,
     )
+    grazing_tolerance = float(self.grazing_normal_projection_tolerance)
+    if (
+      not isfinite(grazing_tolerance)
+      or grazing_tolerance <= 0.0
+      or grazing_tolerance > 1.0
+    ):
+      raise ValueError(
+        'grazing_normal_projection_tolerance must be finite and in (0, 1]'
+      )
+    ####
+    object.__setattr__(
+      self,
+      'grazing_normal_projection_tolerance',
+      grazing_tolerance,
+    )
     source = str(self.source)
     if not source:
       raise ValueError('source must be non-empty')
@@ -172,6 +193,9 @@ class MocReflectedDomainGlobalMixedRegimeUpstreamCharacteristicEquationRequest:
       'characteristic_alignment_tolerance': (
         self.characteristic_alignment_tolerance
       ),
+      'grazing_normal_projection_tolerance': (
+        self.grazing_normal_projection_tolerance
+      ),
       'source': self.source,
       'research_only': True,
       'production_claim_allowed': False,
@@ -182,7 +206,13 @@ class MocReflectedDomainGlobalMixedRegimeUpstreamCharacteristicEquationRequest:
 
 @dataclass(frozen=True, slots=True)
 class MocReflectedDomainGlobalMixedRegimeUpstreamCharacteristicEquationResult:
-  """Audited local handoff with canonical equation claims still closed."""
+  """Audited handoff with grazing diagnostics and equation claims closed.
+
+  Sign-directed incoming/outgoing indices are retained for local analysis.
+  ``equation_ready`` additionally requires every incoming sample to clear the
+  configured grazing band, then requires the independent normal/equation
+  closure flags.
+  """
 
   status: MocReflectedDomainGlobalMixedRegimeUpstreamCharacteristicEquationStatus
   request: MocReflectedDomainGlobalMixedRegimeUpstreamCharacteristicEquationRequest | None
@@ -190,6 +220,7 @@ class MocReflectedDomainGlobalMixedRegimeUpstreamCharacteristicEquationResult:
   supersonic_sample_indices: tuple[int, ...] = ()
   incoming_characteristic_indices: tuple[int, ...] = ()
   outgoing_characteristic_indices: tuple[int, ...] = ()
+  grazing_characteristic_indices: tuple[int, ...] = ()
   interface_lineage_verified: bool = False
   subsonic_boundary_condition_consumed: bool = False
   supersonic_characteristic_data_consumed: bool = False
@@ -220,6 +251,7 @@ class MocReflectedDomainGlobalMixedRegimeUpstreamCharacteristicEquationResult:
     supersonic = tuple(int(index) for index in self.supersonic_sample_indices)
     incoming = tuple(int(index) for index in self.incoming_characteristic_indices)
     outgoing = tuple(int(index) for index in self.outgoing_characteristic_indices)
+    grazing = tuple(int(index) for index in self.grazing_characteristic_indices)
     if any(index < 0 for index in (*subsonic, *supersonic)):
       raise ValueError('sample indices must be nonnegative')
     ####
@@ -239,6 +271,9 @@ class MocReflectedDomainGlobalMixedRegimeUpstreamCharacteristicEquationResult:
         'incoming and outgoing characteristic indices must partition supersonic samples'
       )
     ####
+    if not set(grazing).issubset(set(supersonic)):
+      raise ValueError('grazing characteristic indices must be supersonic samples')
+    ####
     if (
       isinstance(self.incoming_characteristic_count, bool)
       or not isinstance(self.incoming_characteristic_count, int)
@@ -255,6 +290,7 @@ class MocReflectedDomainGlobalMixedRegimeUpstreamCharacteristicEquationResult:
     object.__setattr__(self, 'supersonic_sample_indices', supersonic)
     object.__setattr__(self, 'incoming_characteristic_indices', incoming)
     object.__setattr__(self, 'outgoing_characteristic_indices', outgoing)
+    object.__setattr__(self, 'grazing_characteristic_indices', grazing)
     for name in (
       'interface_lineage_verified',
       'subsonic_boundary_condition_consumed',
@@ -304,9 +340,32 @@ class MocReflectedDomainGlobalMixedRegimeUpstreamCharacteristicEquationResult:
   def equation_ready(self) -> bool:
     return bool(
       self.interface_handoff_verified
-      and self.incoming_characteristic_count > 0
+      and self.incoming_characteristic_transversality_verified
       and self.normal_closure_verified
       and self.upstream_characteristic_equation_consumed
+    )
+  ####
+
+  @property
+  def transverse_incoming_characteristic_indices(self) -> tuple[int, ...]:
+    """Incoming samples whose rays clear the configured grazing band."""
+
+    grazing = set(self.grazing_characteristic_indices)
+    return tuple(
+      index
+      for index in self.incoming_characteristic_indices
+      if index not in grazing
+    )
+  ####
+
+  @property
+  def incoming_characteristic_transversality_verified(self) -> bool:
+    """Whether every sign-directed incoming sample is non-grazing."""
+
+    return bool(
+      self.incoming_characteristic_indices
+      and len(self.transverse_incoming_characteristic_indices)
+      == len(self.incoming_characteristic_indices)
     )
   ####
 
@@ -333,7 +392,14 @@ class MocReflectedDomainGlobalMixedRegimeUpstreamCharacteristicEquationResult:
       'supersonic_sample_indices': self.supersonic_sample_indices,
       'incoming_characteristic_indices': self.incoming_characteristic_indices,
       'outgoing_characteristic_indices': self.outgoing_characteristic_indices,
+      'grazing_characteristic_indices': self.grazing_characteristic_indices,
+      'transverse_incoming_characteristic_indices': (
+        self.transverse_incoming_characteristic_indices
+      ),
       'incoming_characteristic_count': self.incoming_characteristic_count,
+      'incoming_characteristic_transversality_verified': (
+        self.incoming_characteristic_transversality_verified
+      ),
       'interface_lineage_verified': self.interface_lineage_verified,
       'subsonic_boundary_condition_consumed': (
         self.subsonic_boundary_condition_consumed
@@ -351,8 +417,8 @@ class MocReflectedDomainGlobalMixedRegimeUpstreamCharacteristicEquationResult:
       'request': None if self.request is None else self.request.as_report(),
       'claim_status': (
         'research-only upstream characteristic-equation handoff; exact '
-        'subsonic boundary data are retained, but incoming characteristics and '
-        'normal/free-boundary closure must be supplied before equation closure'
+        'grazing characteristics are retained as diagnostics and do not count '
+        'as transverse equation input; normal/free-boundary closure remains open'
       ),
       'message': self.message,
     }
@@ -523,6 +589,7 @@ def admit_reflected_domain_global_mixed_regime_upstream_characteristic_equation(
   )
   incoming_indices: list[int] = []
   outgoing_indices: list[int] = []
+  grazing_indices: list[int] = []
   for sample in interface.flux_samples:
     characteristic = sample.frame_sample.characteristic_state
     if characteristic is None:
@@ -542,9 +609,17 @@ def admit_reflected_domain_global_mixed_regime_upstream_characteristic_equation(
     else:
       outgoing_indices.append(sample.sample_index)
     ####
+    if (
+      isfinite(signed_normal_projection)
+      and abs(signed_normal_projection)
+      <= request.grazing_normal_projection_tolerance
+    ):
+      grazing_indices.append(sample.sample_index)
+    ####
   ####
   incoming = tuple(incoming_indices)
   outgoing = tuple(outgoing_indices)
+  grazing = tuple(grazing_indices)
   lineage = bool(
     interface.frame_lineage_verified
     and interface.regime_separation_verified
@@ -561,6 +636,7 @@ def admit_reflected_domain_global_mixed_regime_upstream_characteristic_equation(
       supersonic_sample_indices=supersonic_indices,
       incoming_characteristic_indices=incoming,
       outgoing_characteristic_indices=outgoing,
+      grazing_characteristic_indices=grazing,
       interface_lineage_verified=False,
       subsonic_boundary_condition_consumed=bool(subsonic_indices),
       supersonic_characteristic_data_consumed=bool(supersonic_indices),
@@ -579,6 +655,7 @@ def admit_reflected_domain_global_mixed_regime_upstream_characteristic_equation(
       supersonic_sample_indices=supersonic_indices,
       incoming_characteristic_indices=incoming,
       outgoing_characteristic_indices=outgoing,
+      grazing_characteristic_indices=grazing,
       interface_lineage_verified=True,
       subsonic_boundary_condition_consumed=bool(subsonic_indices),
       supersonic_characteristic_data_consumed=bool(supersonic_indices),
@@ -596,6 +673,7 @@ def admit_reflected_domain_global_mixed_regime_upstream_characteristic_equation(
       supersonic_sample_indices=supersonic_indices,
       incoming_characteristic_indices=incoming,
       outgoing_characteristic_indices=outgoing,
+      grazing_characteristic_indices=grazing,
       interface_lineage_verified=True,
       subsonic_boundary_condition_consumed=bool(subsonic_indices),
       supersonic_characteristic_data_consumed=bool(supersonic_indices),
@@ -609,6 +687,7 @@ def admit_reflected_domain_global_mixed_regime_upstream_characteristic_equation(
     supersonic_sample_indices=supersonic_indices,
     incoming_characteristic_indices=incoming,
     outgoing_characteristic_indices=outgoing,
+    grazing_characteristic_indices=grazing,
     interface_lineage_verified=True,
     subsonic_boundary_condition_consumed=bool(subsonic_indices),
     supersonic_characteristic_data_consumed=bool(supersonic_indices),
@@ -678,6 +757,8 @@ def audit_reflected_domain_global_mixed_regime_upstream_characteristic_equation(
     == result.incoming_characteristic_indices
     and replay.outgoing_characteristic_indices
     == result.outgoing_characteristic_indices
+    and replay.grazing_characteristic_indices
+    == result.grazing_characteristic_indices
     and replay.incoming_characteristic_count
     == result.incoming_characteristic_count
   )

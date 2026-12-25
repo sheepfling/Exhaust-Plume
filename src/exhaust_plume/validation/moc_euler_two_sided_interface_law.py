@@ -695,15 +695,20 @@ def measure_moc_euler_two_sided_interface_law(
           downstream_density * downstream_relative
           - upstream_density * upstream_relative
         )
+        # Independently recompute the moving-surface flux F_n - s U.  The
+        # energy channel includes the pressure-speed contribution through
+        # (rho E + p) u_n - s rho E.
         signed_momentum = (
-          downstream_density * downstream_relative**2
+          downstream_density * downstream_normal * downstream_relative
           + downstream_static
-          - upstream_density * upstream_relative**2
+          - upstream_density * upstream_normal * upstream_relative
           - upstream_static
         )
         signed_energy = (
-          downstream_h * downstream_relative
-          - upstream_h * upstream_relative
+          downstream_h * downstream_normal
+          - speed * (downstream_h - downstream_static)
+          - upstream_h * upstream_normal
+          + speed * (upstream_h - upstream_static)
         )
         expected_entropy_log_ratios.append(
           (

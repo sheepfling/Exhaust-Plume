@@ -6,6 +6,8 @@ uses that retained data to measure two different pieces of evidence:
 
 * Rankine--Hugoniot mass, momentum, and energy flux jumps on every fitted
   shock sample; and
+* an independent reconstruction of the shock/ambient characteristic net;
+  and
 * a conservative flux residual around every assembled characteristic cell.
 
 The audit is intentionally independent of the MOC solver's closure flags.  A
@@ -45,9 +47,12 @@ from exhaust_plume.models.moc.euler_shock_boundary import (
 from exhaust_plume.models.moc.primitives import (
   CharacteristicFamily,
   CharacteristicState,
+  centerline_characteristic_point,
+  interior_characteristic_point,
   prandtl_meyer_angle_rad,
 )
 from exhaust_plume.models.moc.topology import validate_moc_mesh
+from exhaust_plume.models.moc.zone import MocCharacteristicNode
 
 __all__ = (
   'MOC_PHYSICAL_FIELD_EULER_AUDIT_OPERATOR_ID',
@@ -121,6 +126,7 @@ class MocPhysicalFieldEulerAuditStatus(str, Enum):
   INVALID_INPUT = 'invalid_input'
   FIELD_FAILURE = 'euler_audit_field_failure'
   SHOCK_JUMP_FAILURE = 'euler_audit_shock_jump_failure'
+  CHARACTERISTIC_FAILURE = 'euler_audit_characteristic_net_failure'
   CELL_RESIDUAL_FAILURE = 'euler_audit_cell_residual_failure'
 ####
 
@@ -129,8 +135,8 @@ class MocPhysicalFieldEulerAuditStatus(str, Enum):
 class MocPhysicalFieldEulerAudit:
   """Independent shock-jump and cell-flux evidence for one physical field.
 
-  ``converged`` means that the audit reconstructed finite data for every
-  retained shock sample and cell and that the shock flux-jump gate passed.
+  ``converged`` means that the shock jumps, characteristic net, and cell
+  flux reconstruction passed their local gates.
   ``cell_euler_residuals_verified`` is kept separate because a characteristic
   mesh's cell residual is a discretization diagnostic whose tolerance must be
   selected independently of the local shock jump.  Neither flag is the
@@ -154,11 +160,17 @@ class MocPhysicalFieldEulerAudit:
   cell_euler_residuals_verified: bool
   field_topology_verified: bool
   residual_tolerance: float
+  characteristic_net_verified: bool = False
+  characteristic_node_count: int = 0
+  maximum_characteristic_geometry_residual_m: float | None = None
+  maximum_characteristic_invariant_residual: float | None = None
+  maximum_characteristic_pressure_relative_residual: float | None = None
   canonical_euler_verified: bool = False
   chain_promotion_blocked: bool = True
   production_claim_allowed: bool = False
   message: str = ''
   operator_id: str = MOC_PHYSICAL_FIELD_EULER_AUDIT_OPERATOR_ID
+  cell_euler_equation_residuals: tuple[tuple[float, float, float, float], ...] = ()
 
   def __post_init__(self) -> None:
     if not isinstance(self.status, MocPhysicalFieldEulerAuditStatus):
@@ -174,6 +186,13 @@ class MocPhysicalFieldEulerAudit:
       if isinstance(value, bool) or not isinstance(value, int) or value < 0:
         raise ValueError(f'{name} must be a nonnegative integer')
       ####
+    ####
+    if (
+      isinstance(self.characteristic_node_count, bool)
+      or not isinstance(self.characteristic_node_count, int)
+      or self.characteristic_node_count < 0
+    ):
+      raise ValueError('characteristic_node_count must be a nonnegative integer')
     ####
     residual_tolerance = float(self.residual_tolerance)
     if not isfinite(residual_tolerance) or residual_tolerance <= 0.0:
@@ -192,11 +211,46 @@ class MocPhysicalFieldEulerAudit:
       ####
       object.__setattr__(self, name, values)
     ####
+    equation_residuals = tuple(
+      tuple(float(value) for value in row)
+      for row in self.cell_euler_equation_residuals
+    )
+    if any(
+      len(row) != 4
+      or any(not isfinite(value) or value < 0.0 for value in row)
+      for row in equation_residuals
+    ):
+      raise ValueError(
+        'cell_euler_equation_residuals must contain four finite nonnegative '
+        'values per cell'
+      )
+    ####
+    if equation_residuals and len(equation_residuals) != len(self.cell_euler_residuals):
+      raise ValueError(
+        'cell_euler_equation_residuals must align with cell_euler_residuals'
+      )
+    ####
+    if equation_residuals and any(
+      max(equation_row) != residual
+      for equation_row, residual in zip(
+        equation_residuals,
+        self.cell_euler_residuals,
+        strict=True,
+      )
+    ):
+      raise ValueError(
+        'each cell_euler_residual must equal the maximum equation residual'
+      )
+    ####
+    object.__setattr__(self, 'cell_euler_equation_residuals', equation_residuals)
     for name in (
       'maximum_shock_jump_mass_residual',
       'maximum_shock_jump_momentum_residual',
       'maximum_shock_jump_energy_residual',
       'maximum_cell_euler_residual',
+      'maximum_characteristic_geometry_residual_m',
+      'maximum_characteristic_invariant_residual',
+      'maximum_characteristic_pressure_relative_residual',
     ):
       value = getattr(self, name)
       if value is not None:
@@ -212,6 +266,7 @@ class MocPhysicalFieldEulerAudit:
       'cell_euler_residuals_finite',
       'cell_euler_residuals_verified',
       'field_topology_verified',
+      'characteristic_net_verified',
       'canonical_euler_verified',
       'chain_promotion_blocked',
       'production_claim_allowed',
@@ -230,18 +285,19 @@ class MocPhysicalFieldEulerAudit:
 
   @property
   def converged(self) -> bool:
-    """Whether finite local evidence and all shock jump gates passed."""
+    """Whether every local Euler and characteristic-net gate passed."""
 
     return self.status is MocPhysicalFieldEulerAuditStatus.CONVERGED_LOCAL_AUDIT
   ####
 
   @property
   def local_euler_consistency_verified(self) -> bool:
-    """Whether both shock jumps and the requested cell residual bound passed."""
+    """Whether shock jumps, the characteristic net, and cell residuals pass."""
 
     return bool(
       self.converged
       and self.shock_jump_verified
+      and self.characteristic_net_verified
       and self.cell_euler_residuals_verified
     )
   ####
@@ -267,6 +323,21 @@ class MocPhysicalFieldEulerAudit:
       ),
       'shock_jump_energy_residuals': list(self.shock_jump_energy_residuals),
       'cell_euler_residuals': list(self.cell_euler_residuals),
+      'cell_euler_equation_order': [
+        'mass',
+        'momentum_x',
+        'momentum_y',
+        'energy',
+      ],
+      'cell_euler_equation_residuals': [
+        {
+          'mass': row[0],
+          'momentum_x': row[1],
+          'momentum_y': row[2],
+          'energy': row[3],
+        }
+        for row in self.cell_euler_equation_residuals
+      ],
       'maximum_shock_jump_mass_residual': (
         self.maximum_shock_jump_mass_residual
       ),
@@ -277,6 +348,16 @@ class MocPhysicalFieldEulerAudit:
         self.maximum_shock_jump_energy_residual
       ),
       'maximum_cell_euler_residual': self.maximum_cell_euler_residual,
+      'characteristic_node_count': self.characteristic_node_count,
+      'maximum_characteristic_geometry_residual_m': (
+        self.maximum_characteristic_geometry_residual_m
+      ),
+      'maximum_characteristic_invariant_residual': (
+        self.maximum_characteristic_invariant_residual
+      ),
+      'maximum_characteristic_pressure_relative_residual': (
+        self.maximum_characteristic_pressure_relative_residual
+      ),
       'checks': {
         'shock_jump_verified': self.shock_jump_verified,
         'cell_euler_residuals_finite': self.cell_euler_residuals_finite,
@@ -285,6 +366,7 @@ class MocPhysicalFieldEulerAudit:
           self.local_euler_consistency_verified
         ),
         'field_topology_verified': self.field_topology_verified,
+        'characteristic_net_verified': self.characteristic_net_verified,
         'physical_closure_verified': self.physical_closure_verified,
         'canonical_euler_verified': self.canonical_euler_verified,
         'chain_promotion_blocked': self.chain_promotion_blocked,
@@ -294,7 +376,7 @@ class MocPhysicalFieldEulerAudit:
       'canonical_free_boundary_verified': False,
       'external_validation_verified': False,
       'claim_status': (
-        'independent-local-euler-shock-and-cell audit; canonical reflected '
+        'independent-local-euler shock, characteristic-net, and cell audit; canonical reflected '
         'free-boundary/euler and external validation remain pending'
       ),
       'message': self.message,
@@ -429,6 +511,29 @@ def _cell_flux_residual(
   states: tuple[Any, ...],
   pressures: tuple[float, ...],
 ) -> float:
+  """Independently audit normalized Euler balances with a shared ``R*T0``.
+
+  The characteristic state omits dimensional gas properties. Per-equation
+  normalization uses, per equation, the sum of edge length times maximum
+  endpoint flux magnitude. It cancels the common positive ideal-gas ``R*T0``
+  and pressure scales when total temperature is common over the cell. The
+  result is dimensionless, not a dimensional flux.
+  """
+
+  return max(
+    _cell_flux_equation_residuals(vertices, states, pressures),
+    default=0.0,
+  )
+####
+
+
+def _cell_flux_equation_residuals(
+  vertices: tuple[tuple[float, float], ...],
+  states: tuple[Any, ...],
+  pressures: tuple[float, ...],
+) -> tuple[float, float, float, float]:
+  """Return normalized mass, x/y momentum, and energy balances for one cell."""
+
   if len(vertices) != len(states) or len(vertices) != len(pressures):
     raise ValueError('cell vertices and Euler samples must have equal lengths')
   ####
@@ -448,7 +553,7 @@ def _cell_flux_residual(
     for state, pressure in zip(states, pressures, strict=True)
   )
   residual = [0.0, 0.0, 0.0, 0.0]
-  scale = 0.0
+  scales = [0.0, 0.0, 0.0, 0.0]
   for index, (first, second) in enumerate(
     zip(vertices, (*vertices[1:], vertices[0]))
   ):
@@ -474,16 +579,342 @@ def _cell_flux_residual(
       residual[component] += 0.5 * length * (
         first_flux[component] + second_flux[component]
       )
+      scales[component] += length * max(
+        abs(first_flux[component]),
+        abs(second_flux[component]),
+      )
     ####
-    scale += length * max(
-      1.0,
-      max(abs(value) for value in first_flux),
-      max(abs(value) for value in second_flux),
+  ####
+  equation_residuals: list[float] = []
+  for value, scale in zip(residual, scales, strict=True):
+    if not isfinite(value) or not isfinite(scale):
+      raise ValueError('Euler cell flux residual is non-finite')
+    ####
+    if scale <= 0.0:
+      if value != 0.0:
+        raise ValueError('Euler equation has residual but no flux scale')
+      ####
+      equation_residuals.append(0.0)
+    else:
+      equation_residuals.append(abs(value) / scale)
+    ####
+  ####
+  return (
+    equation_residuals[0],
+    equation_residuals[1],
+    equation_residuals[2],
+    equation_residuals[3],
+  )
+####
+
+
+@dataclass(frozen=True, slots=True)
+class _CharacteristicNetAudit:
+  verified: bool
+  node_count: int
+  maximum_geometry_residual_m: float | None
+  maximum_invariant_residual: float | None
+  maximum_pressure_relative_residual: float | None
+  message: str
+####
+
+
+def _audit_post_shock_characteristic_net(
+  field: MocPhysicalPostShockFieldResult,
+  *,
+  position_tolerance_m: float,
+  invariant_tolerance: float,
+  pressure_tolerance: float,
+) -> _CharacteristicNetAudit:
+  """Rederive shock C+/ambient C- nodes and their centerline traces."""
+
+  shock_points = tuple(field.shock_boundary_points_m)
+  shock_states = tuple(field.post_shock_boundary_states)
+  shock_pressures = tuple(field.post_shock_boundary_total_pressure_Pa)
+  ambient = field.ambient_boundary
+  ambient_points = tuple(ambient.points_m)
+  ambient_states = tuple(ambient.states)
+  ambient_pressures = tuple(ambient.total_pressure_Pa)
+  sample_count = len(shock_points)
+  nodes = tuple(field.nodes)
+  geometry_residuals: list[float] = []
+  invariant_residuals: list[float] = []
+  pressure_residuals: list[float] = []
+
+  def failed(message: str) -> _CharacteristicNetAudit:
+    return _CharacteristicNetAudit(
+      verified=False,
+      node_count=len(nodes),
+      maximum_geometry_residual_m=max(geometry_residuals, default=None),
+      maximum_invariant_residual=max(invariant_residuals, default=None),
+      maximum_pressure_relative_residual=max(pressure_residuals, default=None),
+      message=message,
     )
   ####
-  return _relative_residual(
-    sqrt(sum(value * value for value in residual)),
-    scale,
+
+  if sample_count < 2 or not (
+    len(shock_states)
+    == len(shock_pressures)
+    == len(ambient_points)
+    == len(ambient_states)
+    == len(ambient_pressures)
+    == sample_count
+  ):
+    return failed('shock and ambient characteristic source traces do not align')
+  ####
+  expected_pairs = {
+    (plus_index, minus_index)
+    for plus_index in range(sample_count)
+    for minus_index in range(plus_index + 1)
+  }
+  nodes_by_pair: dict[tuple[int, int], MocCharacteristicNode] = {}
+  for node in nodes:
+    if not isinstance(node, MocCharacteristicNode):
+      return failed('characteristic net contains an untyped node')
+    ####
+    pair = (node.centerline_index, node.boundary_index)
+    if (
+      any(isinstance(index, bool) or not isinstance(index, int) for index in pair)
+      or pair not in expected_pairs
+      or pair in nodes_by_pair
+    ):
+      return failed(f'characteristic node source pairing is invalid: {pair!r}')
+    ####
+    nodes_by_pair[pair] = node
+  ####
+  if set(nodes_by_pair) != expected_pairs:
+    return failed(
+      'characteristic net does not cover the complete shock/ambient source-pair grid'
+    )
+  ####
+
+  for plus_index, minus_index in sorted(expected_pairs):
+    node = nodes_by_pair[(plus_index, minus_index)]
+    shock_state = shock_states[plus_index]
+    ambient_state = ambient_states[minus_index]
+    expected_pressure = ambient_pressures[minus_index]
+    if plus_index == minus_index:
+      expected_point = ambient_points[minus_index]
+      expected_state = ambient_state
+      invariant_residual = max(
+        abs(ambient_state.k_plus - shock_state.k_plus),
+        abs(ambient_state.gamma - shock_state.gamma),
+      )
+      displacement_x = expected_point[0] - shock_state.x_m
+      displacement_y = expected_point[1] - shock_state.y_m
+      geometry_residual = 0.0
+      if hypot(displacement_x, displacement_y) > position_tolerance_m:
+        direction_angle = 0.5 * (
+          shock_state.theta_rad
+          + shock_state.mu_rad
+          + ambient_state.theta_rad
+          + ambient_state.mu_rad
+        )
+        direction_x = cos(direction_angle)
+        direction_y = sin(direction_angle)
+        forward_distance = (
+          displacement_x * direction_x + displacement_y * direction_y
+        )
+        if forward_distance <= position_tolerance_m:
+          return failed(
+            f'diagonal C+ endpoint is not forward at source pair '
+            f'({plus_index}, {minus_index})'
+          )
+        ####
+        geometry_residual = abs(
+          displacement_x * direction_y - displacement_y * direction_x
+        )
+      ####
+    else:
+      point_result = interior_characteristic_point(
+        shock_state,
+        ambient_state,
+        position_tolerance_m=position_tolerance_m,
+        invariant_tolerance=invariant_tolerance,
+      )
+      if (
+        not point_result.converged
+        or point_result.point_m is None
+        or point_result.state is None
+      ):
+        return failed(
+          f'independent characteristic intersection failed at source pair '
+          f'({plus_index}, {minus_index}): {point_result.message}'
+        )
+      ####
+      expected_point = point_result.point_m
+      expected_state = point_result.state
+      invariant_residual = max(
+        abs(float(point_result.invariant_residual_plus or 0.0)),
+        abs(float(point_result.invariant_residual_minus or 0.0)),
+      )
+      geometry_residual = abs(float(point_result.geometry_residual or 0.0))
+    ####
+    geometry_residual = max(
+      geometry_residual,
+      hypot(
+        node.point_m[0] - expected_point[0],
+        node.point_m[1] - expected_point[1],
+      ),
+      hypot(
+        node.state.x_m - node.point_m[0],
+        node.state.y_m - node.point_m[1],
+      ),
+    )
+    invariant_residual = max(
+      invariant_residual,
+      abs(node.state.k_plus - shock_state.k_plus),
+      abs(node.state.k_minus - ambient_state.k_minus),
+      abs(node.state.theta_rad - expected_state.theta_rad),
+      abs(node.state.mach - expected_state.mach),
+      abs(node.state.gamma - expected_state.gamma),
+    )
+    if node.total_pressure_Pa is None or not isfinite(
+      float(node.total_pressure_Pa)
+    ):
+      return failed(
+        f'characteristic node has no finite pressure at {plus_index, minus_index}'
+      )
+    ####
+    pressure_residual = abs(
+      float(node.total_pressure_Pa) - expected_pressure
+    ) / max(1.0, abs(expected_pressure))
+    geometry_residuals.append(geometry_residual)
+    invariant_residuals.append(invariant_residual)
+    pressure_residuals.append(pressure_residual)
+    if geometry_residual > position_tolerance_m:
+      return failed(
+        f'characteristic node geometry disagrees with source pair '
+        f'({plus_index}, {minus_index})'
+      )
+    ####
+    if invariant_residual > invariant_tolerance:
+      return failed(
+        f'characteristic node invariants disagree with source pair '
+        f'({plus_index}, {minus_index})'
+      )
+    ####
+    if pressure_residual > pressure_tolerance:
+      return failed(
+        f'characteristic node pressure disagrees with ambient source '
+        f'{minus_index}'
+      )
+    ####
+  ####
+
+  expected_centerline: list[
+    tuple[tuple[float, float], CharacteristicState, float]
+  ] = [(shock_points[-1], shock_states[-1], shock_pressures[-1])]
+  if field.characteristic_layer_count == sample_count:
+    for index, ambient_state in enumerate(ambient_states):
+      axis_result = centerline_characteristic_point(
+        ambient_state,
+        CharacteristicFamily.MINUS,
+        position_tolerance_m=position_tolerance_m,
+        invariant_tolerance=invariant_tolerance,
+      )
+      if (
+        not axis_result.converged
+        or axis_result.point_m is None
+        or axis_result.state is None
+      ):
+        return failed(
+          f'independent ambient C- centerline trace failed at source {index}: '
+          f'{axis_result.message}'
+        )
+      ####
+      expected_centerline.append(
+        (axis_result.point_m, axis_result.state, ambient_pressures[index])
+      )
+    ####
+  elif field.characteristic_layer_count == sample_count - 1:
+    expected_centerline.extend(
+      (
+        nodes_by_pair[(sample_count - 1, index)].point_m,
+        nodes_by_pair[(sample_count - 1, index)].state,
+        ambient_pressures[index],
+      )
+      for index in range(sample_count - 2, -1, -1)
+    )
+    expected_centerline.append(
+      (ambient_points[-1], ambient_states[-1], ambient_pressures[-1])
+    )
+  else:
+    return failed(
+      'characteristic layer count does not identify a supported centerline topology'
+    )
+  ####
+  if not (
+    len(field.centerline_boundary_points_m)
+    == len(field.centerline_boundary_states)
+    == len(field.centerline_boundary_total_pressure_Pa)
+    == len(expected_centerline)
+  ):
+    return failed('centerline trace does not align with the rederived characteristic net')
+  ####
+  actual_centerline = tuple(
+    (point, state, pressure)
+    for point, state, pressure in zip(
+      field.centerline_boundary_points_m,
+      field.centerline_boundary_states,
+      field.centerline_boundary_total_pressure_Pa,
+      strict=True,
+    )
+  )
+  expected_traces = (
+    (tuple(expected_centerline),)
+    if field.characteristic_layer_count == sample_count
+    else (tuple(expected_centerline), tuple(reversed(expected_centerline)))
+  )
+  centerline_matches = False
+  for expected_trace in expected_traces:
+    trace_geometry: list[float] = []
+    trace_invariants: list[float] = []
+    trace_pressures: list[float] = []
+    for actual, expected in zip(actual_centerline, expected_trace, strict=True):
+      actual_point, actual_state, actual_pressure = actual
+      expected_point, expected_state, expected_pressure = expected
+      trace_geometry.append(
+        hypot(
+          actual_point[0] - expected_point[0],
+          actual_point[1] - expected_point[1],
+        )
+      )
+      trace_invariants.append(max(
+        abs(actual_state.x_m - expected_state.x_m),
+        abs(actual_state.y_m - expected_state.y_m),
+        abs(actual_state.theta_rad - expected_state.theta_rad),
+        abs(actual_state.mach - expected_state.mach),
+        abs(actual_state.gamma - expected_state.gamma),
+        abs(actual_state.k_plus - expected_state.k_plus),
+        abs(actual_state.k_minus - expected_state.k_minus),
+      ))
+      trace_pressures.append(
+        abs(actual_pressure - expected_pressure)
+        / max(1.0, abs(expected_pressure))
+      )
+    ####
+    geometry_residuals.extend(trace_geometry)
+    invariant_residuals.extend(trace_invariants)
+    pressure_residuals.extend(trace_pressures)
+    if (
+      max(trace_geometry, default=0.0) <= position_tolerance_m
+      and max(trace_invariants, default=0.0) <= invariant_tolerance
+      and max(trace_pressures, default=0.0) <= pressure_tolerance
+    ):
+      centerline_matches = True
+    ####
+  ####
+  if not centerline_matches:
+    return failed('centerline trace disagrees with rederived ambient C- characteristics')
+  ####
+  return _CharacteristicNetAudit(
+    verified=True,
+    node_count=len(nodes),
+    maximum_geometry_residual_m=max(geometry_residuals, default=None),
+    maximum_invariant_residual=max(invariant_residuals, default=None),
+    maximum_pressure_relative_residual=max(pressure_residuals, default=None),
+    message='shock C+ and ambient C- nodes and centerline traces independently rederived',
   )
 ####
 
@@ -504,6 +935,11 @@ def _failure(
   cell_euler_residuals_verified: bool = False,
   field_topology_verified: bool = False,
   residual_tolerance: float = 1.0e-8,
+  characteristic_net_verified: bool = False,
+  characteristic_node_count: int = 0,
+  maximum_characteristic_geometry_residual_m: float | None = None,
+  maximum_characteristic_invariant_residual: float | None = None,
+  maximum_characteristic_pressure_relative_residual: float | None = None,
 ) -> MocPhysicalFieldEulerAudit:
   maxima = tuple(
     max(values) if values else None
@@ -532,6 +968,17 @@ def _failure(
     cell_euler_residuals_verified=cell_euler_residuals_verified,
     field_topology_verified=field_topology_verified,
     residual_tolerance=residual_tolerance,
+    characteristic_net_verified=characteristic_net_verified,
+    characteristic_node_count=characteristic_node_count,
+    maximum_characteristic_geometry_residual_m=(
+      maximum_characteristic_geometry_residual_m
+    ),
+    maximum_characteristic_invariant_residual=(
+      maximum_characteristic_invariant_residual
+    ),
+    maximum_characteristic_pressure_relative_residual=(
+      maximum_characteristic_pressure_relative_residual
+    ),
     message=message,
   )
 ####
@@ -1600,15 +2047,19 @@ def measure_moc_physical_field_euler_audit(
   shock_residual_tolerance: float = 1.0e-8,
   cell_residual_tolerance: float = 1.0e-2,
   position_tolerance_m: float = 1.0e-10,
+  characteristic_invariant_tolerance: float = 1.0e-8,
+  characteristic_pressure_tolerance: float = 1.0e-8,
 ) -> MocPhysicalFieldEulerAudit:
-  """Reconstruct normalized Euler fluxes from a retained physical field.
+  """Independently reconstruct characteristic and Euler evidence.
 
   The normalized reconstruction uses ``R*T0 = 1``.  Since the field carries
   Mach number, flow angle, gamma, and total pressure but not a dimensional
   total temperature, this removes an arbitrary scale while preserving all
   local Rankine--Hugoniot ratios and conservative flux residuals.  The
   caller-selected ``cell_residual_tolerance`` is a diagnostic threshold, not
-  a canonical product gate.
+  a canonical product gate. The shock/ambient characteristic net is also
+  rederived from its retained source traces and does not trust field closure
+  flags or stored node residuals.
   """
 
   if not isinstance(field, MocPhysicalPostShockFieldResult):
@@ -1621,6 +2072,12 @@ def measure_moc_physical_field_euler_audit(
     shock_tolerance = float(shock_residual_tolerance)
     cell_tolerance = float(cell_residual_tolerance)
     position_tolerance = float(position_tolerance_m)
+    characteristic_invariant_tolerance_value = float(
+      characteristic_invariant_tolerance
+    )
+    characteristic_pressure_tolerance_value = float(
+      characteristic_pressure_tolerance
+    )
   except (TypeError, ValueError):
     return _failure(
       MocPhysicalFieldEulerAuditStatus.INVALID_INPUT,
@@ -1630,7 +2087,13 @@ def measure_moc_physical_field_euler_audit(
   ####
   if not all(
     isfinite(value) and value > 0.0
-    for value in (shock_tolerance, cell_tolerance, position_tolerance)
+    for value in (
+      shock_tolerance,
+      cell_tolerance,
+      position_tolerance,
+      characteristic_invariant_tolerance_value,
+      characteristic_pressure_tolerance_value,
+    )
   ):
     raise ValueError('Euler audit tolerances must be finite and positive')
   ####
@@ -1758,6 +2221,7 @@ def measure_moc_physical_field_euler_audit(
     )
   ####
   cell_residuals: list[float] = []
+  cell_equation_residuals: list[tuple[float, float, float, float]] = []
   try:
     for (vertices, states, pressures) in cell_samples:
       if any(value is None for value in pressures):
@@ -1765,13 +2229,13 @@ def measure_moc_physical_field_euler_audit(
           'bounded cell sampling returned a missing total pressure'
         )
       ####
-      cell_residuals.append(
-        _cell_flux_residual(
-          tuple((float(point[0]), float(point[1])) for point in vertices),
-          tuple(states),
-          tuple(float(value) for value in pressures),
-        )
+      equation_residuals = _cell_flux_equation_residuals(
+        tuple((float(point[0]), float(point[1])) for point in vertices),
+        tuple(states),
+        tuple(float(value) for value in pressures),
       )
+      cell_equation_residuals.append(equation_residuals)
+      cell_residuals.append(max(equation_residuals))
     ####
   except (ArithmeticError, FloatingPointError, TypeError, ValueError) as error:
     return _failure(
@@ -1799,11 +2263,34 @@ def measure_moc_physical_field_euler_audit(
     and field.topology.forms_closed_zone
     and field.topology.nonmanifold_edge_count == 0
   )
+  try:
+    characteristic_audit = _audit_post_shock_characteristic_net(
+      field,
+      position_tolerance_m=position_tolerance,
+      invariant_tolerance=characteristic_invariant_tolerance_value,
+      pressure_tolerance=characteristic_pressure_tolerance_value,
+    )
+  except (ArithmeticError, FloatingPointError, TypeError, ValueError) as error:
+    characteristic_audit = _CharacteristicNetAudit(
+      verified=False,
+      node_count=len(field.nodes),
+      maximum_geometry_residual_m=None,
+      maximum_invariant_residual=None,
+      maximum_pressure_relative_residual=None,
+      message=f'independent characteristic-net reconstruction failed: {error}',
+    )
+  ####
   if not shock_verified:
     status = MocPhysicalFieldEulerAuditStatus.SHOCK_JUMP_FAILURE
     message = (
       'local shock Rankine--Hugoniot Euler flux jump exceeded tolerance; '
       'cell residuals were retained as diagnostic evidence'
+    )
+  elif not characteristic_audit.verified:
+    status = MocPhysicalFieldEulerAuditStatus.CHARACTERISTIC_FAILURE
+    message = (
+      'independent shock C+/ambient C- characteristic-net audit failed: '
+      f'{characteristic_audit.message}'
     )
   elif not cells_verified:
     status = MocPhysicalFieldEulerAuditStatus.CELL_RESIDUAL_FAILURE
@@ -1812,7 +2299,8 @@ def measure_moc_physical_field_euler_audit(
     status = MocPhysicalFieldEulerAuditStatus.CONVERGED_LOCAL_AUDIT
     message = (
       'independent normalized Euler audit reconstructed shock mass/momentum/'
-      'energy jumps and finite conservative cell residuals; canonical reflected '
+      'energy jumps, the shock/ambient characteristic net, and finite '
+      'conservative cell residuals; canonical reflected '
       'free-boundary/Euler closure remains pending'
     )
   ####
@@ -1825,6 +2313,7 @@ def measure_moc_physical_field_euler_audit(
     shock_jump_momentum_residuals=tuple(jump_momentum),
     shock_jump_energy_residuals=tuple(jump_energy),
     cell_euler_residuals=tuple(cell_residuals),
+    cell_euler_equation_residuals=tuple(cell_equation_residuals),
     maximum_shock_jump_mass_residual=max(jump_mass),
     maximum_shock_jump_momentum_residual=max(jump_momentum),
     maximum_shock_jump_energy_residual=max(jump_energy),
@@ -1834,6 +2323,17 @@ def measure_moc_physical_field_euler_audit(
     cell_euler_residuals_verified=cells_verified,
     field_topology_verified=topology_verified,
     residual_tolerance=cell_tolerance,
+    characteristic_net_verified=characteristic_audit.verified,
+    characteristic_node_count=characteristic_audit.node_count,
+    maximum_characteristic_geometry_residual_m=(
+      characteristic_audit.maximum_geometry_residual_m
+    ),
+    maximum_characteristic_invariant_residual=(
+      characteristic_audit.maximum_invariant_residual
+    ),
+    maximum_characteristic_pressure_relative_residual=(
+      characteristic_audit.maximum_pressure_relative_residual
+    ),
     message=message,
   )
 ####
@@ -1848,6 +2348,9 @@ class MocEulerAmbientPhysicalFieldAuditStatus(str, Enum):
   AMBIENT_FAILURE = 'euler_ambient_physical_field_audit_ambient_failure'
   FIELD_FAILURE = 'euler_ambient_physical_field_audit_field_failure'
   ENTROPY_FAILURE = 'euler_ambient_physical_field_audit_entropy_failure'
+  CHARACTERISTIC_FAILURE = (
+    'euler_ambient_physical_field_audit_characteristic_failure'
+  )
   CELL_RESIDUAL_FAILURE = (
     'euler_ambient_physical_field_audit_cell_residual_failure'
   )
@@ -1876,6 +2379,7 @@ class MocEulerAmbientPhysicalFieldAudit:
   physical_closure_verified: bool
   chain_promotion_blocked: bool
   production_claim_allowed: bool
+  characteristic_net_verified: bool = False
   maximum_shock_jump_mass_residual: float | None = None
   maximum_shock_jump_momentum_residual: float | None = None
   maximum_shock_jump_energy_residual: float | None = None
@@ -1917,6 +2421,7 @@ class MocEulerAmbientPhysicalFieldAudit:
     for name in (
       'shock_jump_verified',
       'cell_euler_residuals_verified',
+      'characteristic_net_verified',
       'physical_field_verified',
       'entropy_lineage_verified',
       'physical_closure_verified',
@@ -1950,6 +2455,7 @@ class MocEulerAmbientPhysicalFieldAudit:
       self.converged
       and self.shock_jump_verified
       and self.cell_euler_residuals_verified
+      and self.characteristic_net_verified
       and self.physical_field_verified
       and self.physical_closure_verified
       and self.chain_promotion_blocked
@@ -1979,6 +2485,7 @@ class MocEulerAmbientPhysicalFieldAudit:
       'checks': {
         'shock_jump_verified': self.shock_jump_verified,
         'cell_euler_residuals_verified': self.cell_euler_residuals_verified,
+        'characteristic_net_verified': self.characteristic_net_verified,
         'physical_field_verified': self.physical_field_verified,
         'entropy_lineage_verified': self.entropy_lineage_verified,
         'physical_closure_verified': self.physical_closure_verified,
@@ -2012,6 +2519,7 @@ def _ambient_physical_field_audit_failure(
   physical_closure_verified: bool = False,
   chain_promotion_blocked: bool = True,
   production_claim_allowed: bool = False,
+  characteristic_net_verified: bool = False,
   maximum_shock_jump_mass_residual: float | None = None,
   maximum_shock_jump_momentum_residual: float | None = None,
   maximum_shock_jump_energy_residual: float | None = None,
@@ -2029,6 +2537,7 @@ def _ambient_physical_field_audit_failure(
     physical_closure_verified=physical_closure_verified,
     chain_promotion_blocked=chain_promotion_blocked,
     production_claim_allowed=production_claim_allowed,
+    characteristic_net_verified=characteristic_net_verified,
     maximum_shock_jump_mass_residual=maximum_shock_jump_mass_residual,
     maximum_shock_jump_momentum_residual=maximum_shock_jump_momentum_residual,
     maximum_shock_jump_energy_residual=maximum_shock_jump_energy_residual,
@@ -2155,6 +2664,8 @@ def measure_moc_euler_ambient_physical_field(
       shock_residual_tolerance=shock_tolerance,
       cell_residual_tolerance=cell_tolerance,
       position_tolerance_m=position_tolerance,
+      characteristic_pressure_tolerance=pressure_tolerance_value,
+      characteristic_invariant_tolerance=invariant_tolerance_value,
     )
   except (ArithmeticError, FloatingPointError, TypeError, ValueError) as error:
     return _ambient_physical_field_audit_failure(
@@ -2198,6 +2709,7 @@ def measure_moc_euler_ambient_physical_field(
     field_cell_count=cell_count,
     shock_jump_verified=shock_jump_verified,
     cell_euler_residuals_verified=field_audit.cell_euler_residuals_verified,
+    characteristic_net_verified=field_audit.characteristic_net_verified,
     physical_field_verified=physical_field_verified,
     entropy_lineage_verified=result.entropy_lineage_verified,
     physical_closure_verified=physical_closure_verified,
@@ -2217,6 +2729,12 @@ def measure_moc_euler_ambient_physical_field(
   if not shock_jump_verified:
     status = MocEulerAmbientPhysicalFieldAuditStatus.SHOCK_FAILURE
     message = 'independent shock Rankine--Hugoniot audit exceeded tolerance'
+  elif not field_audit.characteristic_net_verified:
+    status = MocEulerAmbientPhysicalFieldAuditStatus.CHARACTERISTIC_FAILURE
+    message = (
+      'independent shock C+/ambient C- characteristic-net audit failed: '
+      f'{field_audit.message}'
+    )
   elif not physical_field_verified:
     status = MocEulerAmbientPhysicalFieldAuditStatus.FIELD_FAILURE
     message = 'independent physical-field topology or state-sampling audit failed'
@@ -4058,7 +4576,11 @@ def measure_moc_euler_ambient_shock_field(
       'ambient shock-field audit requires a converged locally Euler-verified shock curve',
       field_status=shock_status,
       shock_sample_count=0 if shock is None else len(shock.shock_points_m),
-      cell_count=0 if field.field is None else field.field.cell_count,
+      cell_count=(
+        len(field.attachment_patch.cells)
+        if field.field is None and field.attachment_patch is not None
+        else 0 if field.field is None else field.field.cell_count
+      ),
       shock_residual_tolerance=shock_tolerance,
       cell_residual_tolerance=cell_tolerance,
       position_tolerance_m=position_tolerance,
@@ -4428,6 +4950,64 @@ def measure_moc_euler_ambient_shock_field(
       and companion_audit.local_euler_consistency_verified
     )
   ####
+  attachment_patch_verified = False
+  if (
+    field.attachment_patch is not None
+    and field.shock_boundary is not None
+    and field.ambient_march is not None
+  ):
+    from exhaust_plume.validation.moc_euler_attachment_lattice import (
+      measure_moc_euler_ambient_attachment_lattice,
+    )
+    from exhaust_plume.validation.moc_euler_attachment_patch import (
+      build_moc_euler_ambient_attachment_patch,
+    )
+
+    lattice_audit = measure_moc_euler_ambient_attachment_lattice(
+      field.shock_boundary,
+      field.ambient_march,
+      position_tolerance_m=position_tolerance,
+      invariant_tolerance=invariant_tolerance_value,
+      pressure_tolerance=pressure_tolerance_value,
+    )
+    independently_built_patch = build_moc_euler_ambient_attachment_patch(
+      lattice_audit,
+      position_tolerance_m=position_tolerance,
+      invariant_tolerance=invariant_tolerance_value,
+      pressure_tolerance=pressure_tolerance_value,
+      cell_residual_tolerance=cell_tolerance,
+    )
+    model_patch = field.attachment_patch
+    model_nodes = {
+      (node.centerline_index, node.boundary_index): node
+      for node in model_patch.nodes
+    }
+    audited_nodes = {
+      (node.plus_source_index, node.minus_source_index): node
+      for node in independently_built_patch.nodes
+    }
+    node_evidence_matches = bool(
+      set(model_nodes) == set(audited_nodes)
+      and all(
+        model_nodes[pair].point_m == audited_nodes[pair].point_m
+        and model_nodes[pair].state == audited_nodes[pair].state
+        and model_nodes[pair].total_pressure_Pa
+        == audited_nodes[pair].total_pressure_Pa
+        for pair in model_nodes
+      )
+    )
+    attachment_patch_verified = bool(
+      independently_built_patch.converged
+      and model_patch.converged
+      and lattice_audit.full_lattice_verified
+      and model_patch.unsupported_source_pairs
+      == independently_built_patch.unsupported_source_pairs
+      and model_patch.cells == independently_built_patch.cells
+      and model_patch.topology == independently_built_patch.topology
+      and node_evidence_matches
+    )
+    companion_field_verified = companion_field_verified or attachment_patch_verified
+  ####
   promotion_flags_verified = bool(
     shock.physical_closure_verified is False
     and shock.chain_promotion_blocked
@@ -4457,6 +5037,14 @@ def measure_moc_euler_ambient_shock_field(
         field.field.physical_closure_verified is False
         and field.field.chain_promotion_blocked
         and field.field.production_claim_allowed is False
+      )
+    )
+    and (
+      field.attachment_patch is None
+      or (
+        field.attachment_patch.physical_closure_verified is False
+        and field.attachment_patch.chain_promotion_blocked
+        and field.attachment_patch.production_claim_allowed is False
       )
     )
   )
@@ -4490,7 +5078,7 @@ def measure_moc_euler_ambient_shock_field(
     message = (
       'independent exact-Euler ambient shock-field audit verified shock jumps, '
       'ambient pressure/tangency, C+ lineage, entropy consistency, and the '
-      'open-field local strip; reflected closure remains pending'
+      'source-supported local patch; reflected closure remains pending'
     )
   ####
   return MocEulerAmbientShockFieldAudit(
@@ -4498,7 +5086,11 @@ def measure_moc_euler_ambient_shock_field(
     field_status=field.status.value,
     shock_sample_count=shock_count,
     ambient_sample_count=ambient_count,
-    cell_count=0 if field.field is None else field.field.cell_count,
+    cell_count=(
+      len(field.attachment_patch.cells)
+      if field.field is None and field.attachment_patch is not None
+      else 0 if field.field is None else field.field.cell_count
+    ),
     shock_jump_mass_residuals=tuple(jump_mass),
     shock_jump_momentum_residuals=tuple(jump_momentum),
     shock_jump_energy_residuals=tuple(jump_energy),

@@ -334,6 +334,7 @@ class MocAmbientShockStripResult:
   message: str = ''
   terminal_trace_position_tolerance_m: float = 1.0e-10
   terminal_trace_invariant_tolerance: float = 1.0e-10
+  terminal_trace_forward_tolerance_m: float | None = None
 
   def __post_init__(self) -> None:
     for name in (
@@ -346,6 +347,22 @@ class MocAmbientShockStripResult:
       ####
       object.__setattr__(self, name, value)
     ####
+    forward_tolerance = self.terminal_trace_forward_tolerance_m
+    if forward_tolerance is None:
+      forward_tolerance = self.terminal_trace_position_tolerance_m
+    else:
+      forward_tolerance = float(forward_tolerance)
+    ####
+    if not isfinite(forward_tolerance) or forward_tolerance <= 0.0:
+      raise ValueError(
+        'terminal_trace_forward_tolerance_m must be finite and positive'
+      )
+    ####
+    object.__setattr__(
+      self,
+      'terminal_trace_forward_tolerance_m',
+      forward_tolerance,
+    )
   ####
 
   @property
@@ -385,6 +402,7 @@ class MocAmbientShockStripResult:
       self.terminal_trace_samples,
       CharacteristicFamily.PLUS,
       position_tolerance_m=self.terminal_trace_position_tolerance_m,
+      forward_position_tolerance_m=self.terminal_trace_forward_tolerance_m,
       invariant_tolerance=self.terminal_trace_invariant_tolerance,
     )
   ####
@@ -417,6 +435,7 @@ class MocAmbientShockStripResult:
       'terminal_trace_family': CharacteristicFamily.PLUS.value,
       'terminal_trace_position_tolerance_m': self.terminal_trace_position_tolerance_m,
       'terminal_trace_invariant_tolerance': self.terminal_trace_invariant_tolerance,
+      'terminal_trace_forward_tolerance_m': self.terminal_trace_forward_tolerance_m,
       'terminal_trace_validation': self.terminal_trace_validation.as_report(),
       'source_families': {'shock': 'C+', 'ambient': 'C-'},
       'maximum_geometry_residual_m': self.maximum_geometry_residual_m,

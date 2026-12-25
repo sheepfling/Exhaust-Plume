@@ -1,4 +1,4 @@
-"""Standalone planar method-of-characteristics primitives.
+"""Standalone planar and axisymmetric method-of-characteristics primitives.
 
 The MOC namespace is intentionally separate from the compatibility-backed
 shock-cell solver.  Nothing in this package changes the claim ceiling or
@@ -19,6 +19,39 @@ from exhaust_plume.models.moc.primitives import (
   maximum_prandtl_meyer_angle_rad,
   prandtl_meyer_angle_rad,
   supersonic_mach_from_stagnation_pressure_ratio,
+)
+from exhaust_plume.models.moc.rotational_characteristics import (
+  MocRotationalCharacteristicPointResult,
+  MocRotationalCharacteristicState,
+  MocRotationalCharacteristicStatus,
+  rotational_interior_characteristic_point,
+  shock_entropy_jump_from_total_pressures_and_mach,
+  shock_entropy_jump_over_R,
+)
+from exhaust_plume.models.moc.axisymmetric_rotational_characteristics import (
+  MocAxisymmetricNozzleAxisState,
+  MocAxisymmetricNozzleStartlineResult,
+  MocAxisymmetricNozzleStartlineStatus,
+  MocAxisymmetricRotationalCharacteristicPointResult,
+  MocAxisymmetricRotationalCharacteristicState,
+  MocAxisymmetricRotationalCharacteristicStatus,
+  MocAxisymmetricRotationalFieldNode,
+  MocAxisymmetricRotationalFieldResult,
+  MocAxisymmetricRotationalFieldStatus,
+  build_axisymmetric_nozzle_startline,
+  march_axisymmetric_nozzle_startline,
+  axisymmetric_rotational_interior_characteristic_point,
+)
+from exhaust_plume.models.moc.planar_nozzle_startline import (
+  MocPlanarNozzleStartlineResult,
+  MocPlanarNozzleStartlineStatus,
+  build_planar_nozzle_startline,
+)
+from exhaust_plume.models.moc.planar_cauchy_net import (
+  MocPlanarCauchyNetNode,
+  MocPlanarCauchyNetResult,
+  MocPlanarCauchyNetStatus,
+  march_planar_nozzle_cauchy_net,
 )
 from exhaust_plume.models.moc.fan import (
   MocExpansionFanCell,
@@ -66,6 +99,15 @@ from exhaust_plume.models.moc.euler_characteristic_field import (
   MocEulerCompanionFieldResult,
   assemble_euler_consistent_companion_characteristic_strip,
 )
+from exhaust_plume.models.moc.nozzle_lip_expansion import (
+  MocNozzleLipExpansionFanResult,
+  MocNozzleLipExpansionFanSample,
+  MocNozzleLipExpansionFanStatus,
+  MocNozzleLipExpansionResult,
+  MocNozzleLipExpansionStatus,
+  sample_moc_nozzle_lip_expansion_fan,
+  solve_moc_nozzle_lip_expansion,
+)
 from exhaust_plume.models.moc.euler_ambient_field import (
   MocEulerAmbientBoundaryMarchStatus,
   MocEulerAmbientBoundaryMarchResult,
@@ -78,6 +120,11 @@ from exhaust_plume.models.moc.euler_ambient_field import (
   MocEulerAmbientShockFieldResult,
   assemble_euler_ambient_shock_field,
   assemble_euler_ambient_shock_field_from_companion,
+)
+from exhaust_plume.models.moc.euler_ambient_attachment import (
+  MocEulerAmbientAttachmentPatchStatus,
+  MocEulerAmbientAttachmentPatchResult,
+  assemble_euler_ambient_attachment_patch,
 )
 from exhaust_plume.models.moc.euler_post_shock import (
   MocEulerPostShockFieldStatus,
@@ -269,6 +316,13 @@ from exhaust_plume.models.moc.physical_field_euler_reconciliation import (
   compose_moc_physical_field_euler_boundary_pressure_target,
   solve_moc_physical_field_euler_reconciliation,
 )
+from exhaust_plume.models.moc.physical_field_euler_entropy_state import (
+  MOC_PHYSICAL_FIELD_EULER_ENTROPY_STATE_MODEL,
+  MocPhysicalFieldEulerEntropyStateReconciliationRequest,
+  MocPhysicalFieldEulerEntropyStateReconciliationResult,
+  MocPhysicalFieldEulerEntropyStateReconciliationStatus,
+  solve_moc_physical_field_euler_entropy_state_reconciliation,
+)
 from exhaust_plume.models.moc.boundary import (
   MocFreeBoundaryPointResult,
   MocFreeBoundaryResult,
@@ -276,6 +330,17 @@ from exhaust_plume.models.moc.boundary import (
   solve_ambient_pressure_free_boundary_point,
   solve_ambient_pressure_free_boundary,
   solve_reflected_free_boundary,
+)
+from exhaust_plume.models.moc.nozzle_lip_reflected_boundary import (
+  MocNozzleLipReflectedBoundaryResult,
+  MocNozzleLipReflectedBoundaryStatus,
+  march_nozzle_lip_fan_to_reflected_boundary,
+)
+from exhaust_plume.models.moc.reflected_wave_origin import (
+  MocReflectedWaveOriginCandidate,
+  MocReflectedWaveOriginResult,
+  MocReflectedWaveOriginStatus,
+  locate_reflected_wave_origin_candidate,
 )
 from exhaust_plume.models.moc.ambient_boundary import (
   MocAmbientBoundarySample,
@@ -286,6 +351,7 @@ from exhaust_plume.models.moc.ambient_boundary import (
   validate_post_shock_ambient_boundary,
 )
 from exhaust_plume.models.moc.free_boundary import (
+  MocFreeBoundaryShockGeometryDiagnostic,
   MocFreeBoundaryShockResult,
   MocFreeBoundaryShockStatus,
   MocCausticBridgeShockSolveResult,
@@ -834,6 +900,11 @@ from exhaust_plume.models.moc.terminal_patch import (
   MocTerminalReflectionPatchResult,
   assemble_terminal_trace_centerline_patch,
 )
+from exhaust_plume.models.moc.euler_ambient_attachment_reflection import (
+  MocEulerAmbientAttachmentReflectionStatus,
+  MocEulerAmbientAttachmentReflectionResult,
+  continue_euler_ambient_attachment_reflection,
+)
 from exhaust_plume.models.moc.terminal_patch_solver import (
   MocTerminalPatchShockCouplingStatus,
   MocTerminalPatchShockCouplingResult,
@@ -904,6 +975,25 @@ from exhaust_plume.models.moc.post_shock import (
   fit_attached_shock_boundary,
   sample_post_shock_zone_along_shock_path,
   validate_closed_post_shock_field,
+)
+from exhaust_plume.models.moc.rotational_field import (
+  MocRotationalCharacteristicFieldResult,
+  MocRotationalCharacteristicFieldStatus,
+  MocRotationalCharacteristicOrientation,
+  MocRotationalCharacteristicNode,
+  MocRotationalShockFrontBuildResult,
+  MocRotationalShockFrontBuildStatus,
+  assemble_rotational_companion_characteristic_strip,
+  build_rotational_shock_front,
+  classify_rotational_characteristic_front,
+  march_rotational_characteristic_layers,
+)
+from exhaust_plume.models.moc.rotational_source_strip import (
+  MocRotationalAmbientInterpolation,
+  MocRotationalSourceStripConfiguration,
+  MocRotationalSourceStripResult,
+  MocRotationalSourceStripStatus,
+  assemble_source_bound_rotational_shock_ambient_strip,
 )
 from exhaust_plume.models.moc.planner import (
   MocChainPlannerKind,
@@ -1074,6 +1164,36 @@ __all__ = (
   'CharacteristicFamily',
   'CharacteristicPointResult',
   'CharacteristicState',
+  'MocRotationalCharacteristicPointResult',
+  'MocRotationalCharacteristicState',
+  'MocRotationalCharacteristicStatus',
+  'MocAxisymmetricNozzleAxisState',
+  'MocAxisymmetricNozzleStartlineResult',
+  'MocAxisymmetricNozzleStartlineStatus',
+  'MocAxisymmetricRotationalCharacteristicPointResult',
+  'MocAxisymmetricRotationalCharacteristicState',
+  'MocAxisymmetricRotationalCharacteristicStatus',
+  'MocAxisymmetricRotationalFieldNode',
+  'MocAxisymmetricRotationalFieldResult',
+  'MocAxisymmetricRotationalFieldStatus',
+  'MocPlanarNozzleStartlineResult',
+  'MocPlanarNozzleStartlineStatus',
+  'build_planar_nozzle_startline',
+  'MocPlanarCauchyNetNode',
+  'MocPlanarCauchyNetResult',
+  'MocPlanarCauchyNetStatus',
+  'march_planar_nozzle_cauchy_net',
+  'MocRotationalCharacteristicFieldResult',
+  'MocRotationalCharacteristicFieldStatus',
+  'MocRotationalCharacteristicOrientation',
+  'MocRotationalCharacteristicNode',
+  'MocRotationalShockFrontBuildResult',
+  'MocRotationalShockFrontBuildStatus',
+  'MocRotationalAmbientInterpolation',
+  'MocRotationalSourceStripConfiguration',
+  'MocRotationalSourceStripResult',
+  'MocRotationalSourceStripStatus',
+  'assemble_source_bound_rotational_shock_ambient_strip',
   'MocPrimitiveStatus',
   'MocExpansionFanCell',
   'MocExpansionFanResult',
@@ -1221,6 +1341,11 @@ __all__ = (
   'MocPhysicalFieldEulerReconciliationRequest',
   'MocPhysicalFieldEulerReconciliationResult',
   'solve_moc_physical_field_euler_reconciliation',
+  'MOC_PHYSICAL_FIELD_EULER_ENTROPY_STATE_MODEL',
+  'MocPhysicalFieldEulerEntropyStateReconciliationStatus',
+  'MocPhysicalFieldEulerEntropyStateReconciliationRequest',
+  'MocPhysicalFieldEulerEntropyStateReconciliationResult',
+  'solve_moc_physical_field_euler_entropy_state_reconciliation',
   'build_moc_transonic_shock_interface_profile',
   'build_moc_transonic_shock_interface_profile_from_field',
   'build_moc_transonic_shock_interface_profile_from_field_placement',
@@ -1370,9 +1495,14 @@ __all__ = (
   'MocFreeBoundaryResult',
   'MocFreeBoundaryPointResult',
   'MocReflectedBoundaryResult',
+  'MocReflectedWaveOriginCandidate',
+  'MocReflectedWaveOriginResult',
+  'MocReflectedWaveOriginStatus',
+  'locate_reflected_wave_origin_candidate',
   'MocAmbientBoundarySample',
   'MocAmbientBoundaryStatus',
   'MocAmbientPressureBoundaryResult',
+  'MocFreeBoundaryShockGeometryDiagnostic',
   'MocFreeBoundaryShockResult',
   'MocFreeBoundaryShockStatus',
   'solve_marched_attached_shock_chain_cell_from_source_strip',
@@ -1692,6 +1822,16 @@ __all__ = (
   'centerline_characteristic_point',
   'characteristic_invariants',
   'interior_characteristic_point',
+  'rotational_interior_characteristic_point',
+  'build_axisymmetric_nozzle_startline',
+  'march_axisymmetric_nozzle_startline',
+  'axisymmetric_rotational_interior_characteristic_point',
+  'classify_rotational_characteristic_front',
+  'assemble_rotational_companion_characteristic_strip',
+  'build_rotational_shock_front',
+  'march_rotational_characteristic_layers',
+  'shock_entropy_jump_from_total_pressures_and_mach',
+  'shock_entropy_jump_over_R',
   'inverse_prandtl_meyer_angle_rad',
   'mach_angle_rad',
   'maximum_prandtl_meyer_angle_rad',
@@ -1720,6 +1860,16 @@ __all__ = (
   'MocEulerCompanionFieldStatus',
   'MocEulerCompanionFieldResult',
   'assemble_euler_consistent_companion_characteristic_strip',
+  'MocNozzleLipExpansionResult',
+  'MocNozzleLipExpansionStatus',
+  'MocNozzleLipExpansionFanResult',
+  'MocNozzleLipExpansionFanSample',
+  'MocNozzleLipExpansionFanStatus',
+  'sample_moc_nozzle_lip_expansion_fan',
+  'solve_moc_nozzle_lip_expansion',
+  'MocNozzleLipReflectedBoundaryResult',
+  'MocNozzleLipReflectedBoundaryStatus',
+  'march_nozzle_lip_fan_to_reflected_boundary',
   'MocEulerAmbientBoundaryMarchStatus',
   'MocEulerAmbientBoundaryMarchResult',
   'march_euler_ambient_boundary',
@@ -1731,6 +1881,12 @@ __all__ = (
   'MocEulerAmbientShockFieldResult',
   'assemble_euler_ambient_shock_field',
   'assemble_euler_ambient_shock_field_from_companion',
+  'MocEulerAmbientAttachmentPatchStatus',
+  'MocEulerAmbientAttachmentPatchResult',
+  'assemble_euler_ambient_attachment_patch',
+  'MocEulerAmbientAttachmentReflectionStatus',
+  'MocEulerAmbientAttachmentReflectionResult',
+  'continue_euler_ambient_attachment_reflection',
   'MocEulerAmbientPhysicalFieldStatus',
   'MocEulerAmbientPhysicalFieldResult',
   'assemble_euler_ambient_physical_field',

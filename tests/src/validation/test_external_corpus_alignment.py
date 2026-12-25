@@ -3,7 +3,9 @@ from __future__ import annotations
 import csv
 
 from scripts.validate_external_corpus_alignment import (
+  ALIGNMENT_ARCHIVE_NOT_VERIFIED_BLOCKER,
   REVIEWED_SEMANTIC_CROSSWALKS,
+  _reconcile_alignment_release_blockers,
   reconcile_operator_ids,
   COMMITTED_OPERATOR_REGISTRY,
 )
@@ -92,4 +94,67 @@ def test_complete_scoped_crosswalk_covers_the_external_namespace_without_exact_a
   assert report['semantic_crosswalk']['status'] == 'valid'
   assert report['unreviewed_external_only'] == []
   assert report['exact_namespace_match'] is False
+####
+
+
+def test_verified_alignment_archive_clears_only_its_release_blocker() -> None:
+  blockers = [
+    ALIGNMENT_ARCHIVE_NOT_VERIFIED_BLOCKER,
+    'provider comparisons remain unaccepted',
+  ]
+
+  result = _reconcile_alignment_release_blockers(
+    blockers,
+    {'status': 'verified'},
+  )
+
+  assert result == ['provider comparisons remain unaccepted']
+####
+
+
+def test_missing_or_invalid_alignment_evidence_keeps_or_adds_its_blocker() -> None:
+  blockers = ['provider comparisons remain unaccepted']
+
+  missing = _reconcile_alignment_release_blockers(
+    blockers,
+    {'status': 'not-provided'},
+  )
+  invalid = _reconcile_alignment_release_blockers(
+    [ALIGNMENT_ARCHIVE_NOT_VERIFIED_BLOCKER, *blockers],
+    {'status': 'hash-mismatch'},
+  )
+
+  assert missing == [*blockers, ALIGNMENT_ARCHIVE_NOT_VERIFIED_BLOCKER]
+  assert invalid == [ALIGNMENT_ARCHIVE_NOT_VERIFIED_BLOCKER, *blockers]
+####
+
+
+def test_internal_checksums_require_unique_complete_coverage(tmp_path) -> None:
+  from hashlib import sha256
+  from zipfile import ZipFile
+  from scripts.validate_external_corpus_alignment import _verify_internal_checksums
+
+  digest = sha256(b'data').hexdigest()
+  path = tmp_path / 'corpus.zip'
+
+  def write_checksums(lines: str) -> None:
+    with ZipFile(path, 'w') as archive:
+      archive.writestr('root/a.csv', b'data')
+      archive.writestr('root/b.csv', b'data')
+      archive.writestr('root/CHECKSUMS.sha256', lines)
+    ####
+  ####
+
+  write_checksums(f'{digest}  a.csv\n{digest}  b.csv\n')
+  with ZipFile(path) as archive:
+    assert _verify_internal_checksums(archive)['status'] == 'verified'
+  ####
+  write_checksums(f'{digest}  a.csv\n{digest}  ./a.csv\n')
+  with ZipFile(path) as archive:
+    assert _verify_internal_checksums(archive)['status'] == 'invalid'
+  ####
+  write_checksums('malformed\n')
+  with ZipFile(path) as archive:
+    assert _verify_internal_checksums(archive)['status'] == 'invalid'
+  ####
 ####

@@ -213,7 +213,16 @@ def _cell_euler_residual(
   states: tuple[CharacteristicState, ...],
   pressures: tuple[float, ...],
 ) -> float:
-  """Return the normalized coarse-cell Euler flux residual."""
+  """Return the worst per-equation normalized coarse-cell Euler residual.
+
+  The characteristic state carries no dimensional gas constant or total
+  temperature. This flux reconstruction therefore uses the common ideal-gas
+  reference ``R*T0 = 1``. Each conservation equation is normalized by its own
+  sum of edge length times maximum endpoint flux magnitude. That scale cancels
+  a common positive ``R*T0`` and pressure scale, making the result dimensionless
+  under the common-total-temperature assumption. It is not a dimensional flux
+  or source-admission result.
+  """
 
   if len(vertices) != len(states) or len(vertices) != len(pressures):
     raise ValueError('entropy-carrying cell samples must align')
@@ -270,7 +279,7 @@ def _cell_euler_residual(
     for state, pressure in zip(states, pressures, strict=True)
   )
   residual = [0.0, 0.0, 0.0, 0.0]
-  scale = 0.0
+  scales = [0.0, 0.0, 0.0, 0.0]
   for index, (first, second) in enumerate(
     zip(vertices, (*vertices[1:], vertices[0]))
   ):
@@ -292,14 +301,27 @@ def _cell_euler_residual(
       residual[component] += 0.5 * length * (
         first_flux[component] + second_flux[component]
       )
+      scales[component] += length * max(
+        abs(first_flux[component]),
+        abs(second_flux[component]),
+      )
     ####
-    scale += length * max(
-      1.0,
-      max(abs(value) for value in first_flux),
-      max(abs(value) for value in second_flux),
-    )
   ####
-  return sqrt(sum(value * value for value in residual)) / max(1.0, scale)
+  equation_residuals: list[float] = []
+  for value, scale in zip(residual, scales, strict=True):
+    if not isfinite(value) or not isfinite(scale):
+      raise ValueError('entropy-carrying cell flux residual is non-finite')
+    ####
+    if scale <= 0.0:
+      if value != 0.0:
+        raise ValueError('entropy-carrying cell equation has residual but no flux scale')
+      ####
+      equation_residuals.append(0.0)
+    else:
+      equation_residuals.append(abs(value) / scale)
+    ####
+  ####
+  return max(equation_residuals, default=0.0)
 ####
 
 

@@ -40,14 +40,15 @@ class ProviderExecutionProfile:
   snapshot_retention: SnapshotRetention
 
   def __post_init__(self) -> None:
-    if not self.preferred_device:
+    if not isinstance(self.preferred_device, str) or not self.preferred_device.strip():
       raise ValueError('preferred_device must not be empty')
     ####
-    if self.maximum_direction_batch_size is not None and self.maximum_direction_batch_size < 1:
-      raise ValueError('maximum_direction_batch_size must be positive when supplied')
+    size = self.maximum_direction_batch_size
+    if size is not None and (type(size) is not int or size < 1):
+      raise ValueError('maximum_direction_batch_size must be a positive integer when supplied')
     ####
-    if self.supports_direction_batching and self.maximum_direction_batch_size == 0:
-      raise ValueError('direction batching cannot have a zero maximum size')
+    if not self.supports_direction_batching and size is not None:
+      raise ValueError('maximum_direction_batch_size requires direction batching')
     ####
   ####
 ####

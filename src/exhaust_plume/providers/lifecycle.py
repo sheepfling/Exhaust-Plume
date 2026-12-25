@@ -9,7 +9,7 @@ from __future__ import annotations
 from enum import Enum
 from typing import Protocol, TypeVar, runtime_checkable
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import Field, StrictInt, field_validator, model_validator
 
 from exhaust_plume.products import (
     CapabilityId,
@@ -43,8 +43,17 @@ class ProviderDescriptor(ContractModel):
   time_access_mode: TimeAccessMode
   supported_backends: tuple[ExecutionBackend, ...] = (ExecutionBackend.CPU,)
   thread_safe_sessions: bool = False
-  retained_snapshots: int | None = None
+  retained_snapshots: StrictInt | None = None
   provenance: Provenance
+
+  @field_validator('provider_id', 'provider_version', 'display_name')
+  @classmethod
+  def validateIdentityText(cls, value: str) -> str:
+    if not value.strip():
+      raise ValueError('Provider identity fields must contain non-whitespace text.')
+    ####
+    return value
+  ####
 
   @field_validator('capabilities')
   @classmethod
@@ -63,6 +72,9 @@ class ProviderDescriptor(ContractModel):
     ####
     if not self.supported_backends:
       raise ValueError('Expected at least one supported execution backend.')
+    ####
+    if len(set(self.supported_backends)) != len(self.supported_backends):
+      raise ValueError('Supported execution backends must be unique.')
     ####
     return self
   ####

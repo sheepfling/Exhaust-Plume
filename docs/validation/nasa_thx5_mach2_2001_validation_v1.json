@@ -1,0 +1,65 @@
+{
+  "case_id": "SMC020-2001",
+  "comparison_status": "pending matched-provider/operator review",
+  "limitations": [
+    "the PIV/Raman flow measurements are not a complete nozzle-exit radial thermodynamic state",
+    "the datasets include turbulent mixing and must not be treated as inviscid MOC truth without a matched measurement operator",
+    "the two PIV workbook velocity values come from separate measurement arrangements and must remain separate",
+    "no uncertainty mapping to an Exhaust-Plume model output has been accepted"
+  ],
+  "member_count": 5,
+  "members": [
+    {
+      "archive_path": "PIV_Processing_Results_THX19/SMC020/2001/Streamwise_PIV/smc020_2001_MN_99.dat",
+      "package_path": "source_members/PIV_Processing_Results_THX19/SMC020/2001/Streamwise_PIV/smc020_2001_MN_99.dat",
+      "sha256": "fd8ea14d958e83c2cf01e66cf5270e82123098f043e47705248afe43be0c0d85",
+      "size_bytes": 37908192,
+      "source_zip_compressed_size_bytes": 9898785,
+      "source_zip_crc32": "fc19ee3e"
+    },
+    {
+      "archive_path": "Summary/Rig_Readings/Ujet_avg_exit_velocities_Streamwise_PIV.xlsx",
+      "package_path": "source_members/Summary/Rig_Readings/Ujet_avg_exit_velocities_Streamwise_PIV.xlsx",
+      "sha256": "3d8d1fdb6ad96e673c4005fd27d9601e48bef8ae08be22b3b0fe5c31eba1972a",
+      "size_bytes": 12900,
+      "source_zip_compressed_size_bytes": 9943,
+      "source_zip_crc32": "e70e75a8"
+    },
+    {
+      "archive_path": "Summary/Rig_Readings/Ujet_avg_exit_velocities_CrossStream_PIV.xlsx",
+      "package_path": "source_members/Summary/Rig_Readings/Ujet_avg_exit_velocities_CrossStream_PIV.xlsx",
+      "sha256": "9fa033221ee37fb7a340cb75b87586d23c8eb7233e1dc63501251e3f29033811",
+      "size_bytes": 10395,
+      "source_zip_compressed_size_bytes": 7711,
+      "source_zip_crc32": "50e8dafb"
+    },
+    {
+      "archive_path": "Raman_Processing_Results_THX19/SMC020/2001/Density/THX5_20Nov19b_21Nov19_Radial_Rho_all_stat.dat",
+      "package_path": "source_members/Raman_Processing_Results_THX19/SMC020/2001/Density/THX5_20Nov19b_21Nov19_Radial_Rho_all_stat.dat",
+      "sha256": "d46acf4cdf1913f9bb9255e0347025aafbf44f69dacc158115bc4301a8f71849",
+      "size_bytes": 7284,
+      "source_zip_compressed_size_bytes": 1061,
+      "source_zip_crc32": "bb6bf475"
+    },
+    {
+      "archive_path": "Raman_Processing_Results_THX19/SMC020/2001/Temperature/THX5_20Nov19b_21Nov19_Radial_stat_c.dat",
+      "package_path": "source_members/Raman_Processing_Results_THX19/SMC020/2001/Temperature/THX5_20Nov19b_21Nov19_Radial_stat_c.dat",
+      "sha256": "4fb119652f3dd80aea9dce711ea50188bf9c25e8594beee278f78ad295443005",
+      "size_bytes": 7254,
+      "source_zip_compressed_size_bytes": 1259,
+      "source_zip_crc32": "4e165e0f"
+    }
+  ],
+  "physical_validation_verified": false,
+  "production_claim_allowed": false,
+  "schema_id": "nasa-thx5-validation-candidate@1",
+  "source_archive_etag": "836b7d96b675260b6f91bbee8251c764",
+  "source_archive_size_bytes": 1214054534,
+  "source_id": "nasa_thx5_supersonic_jets_2020",
+  "source_profile_admitted": false,
+  "source_record_url": "https://ntrs.nasa.gov/citations/20205007269",
+  "source_status": "public-use data subset acquired and integrity-checked",
+  "subset_path": "supplements/nasa_thx5_smc020_2001_v1.zip",
+  "subset_sha256": "eccfde233fc3d3275845b7b99ad46643d4f98547cdfb6ec688ff02a7085dcf75",
+  "subset_size_bytes": 11779666
+}

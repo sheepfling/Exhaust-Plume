@@ -28,6 +28,7 @@ class TestLane:
     purpose: str
     claim_boundary: str
     patterns: tuple[str, ...]
+    exclude_patterns: tuple[str, ...] = ()
 ####
 
 
@@ -112,6 +113,17 @@ TEST_LANES = (
             "tests/src/validation/test_cj_uej_component_validation.py",
             "tests/src/validation/test_moc_*.py",
         ),
+        exclude_patterns=(
+            "tests/src/models/moc/test_axisymmetric_rotational_characteristics.py",
+        ),
+    ),
+    TestLane(
+        lane_id="axisymmetric-moc-research-v1",
+        purpose="Axisymmetric perfect-gas rotational MOC primitives and meridional characteristic residuals.",
+        claim_boundary="Local research primitive evidence only; no source-profile consumption, field closure, plume provider, or production claim.",
+        patterns=(
+            "tests/src/models/moc/test_axisymmetric_rotational_characteristics.py",
+        ),
     ),
     TestLane(
         lane_id="visual-product-v1",
@@ -120,8 +132,12 @@ TEST_LANES = (
         patterns=(
             "tests/src/products/test_model_visualization.py",
             "tests/src/products/test_model_gallery.py",
+            "tests/src/products/test_moc_axisymmetric_visualization.py",
+            "tests/src/products/test_moc_rotational_visualization.py",
+            "tests/src/products/test_spatial_capability_gallery.py",
             "tests/src/products/test_visual_mvp.py",
             "tests/src/products/test_visualization_gallery.py",
+            "tests/src/products/test_workflow_v1_gallery.py",
             "tests/src/providers/test_prescribed_visual.py",
             "tests/src/providers/test_curved_visual.py",
             "tests/src/providers/test_moc_visual.py",
@@ -134,6 +150,7 @@ TEST_LANES = (
         claim_boundary="Signature/ray contract evidence only; optical profile and transport readiness remain explicit.",
         patterns=(
             "tests/src/products/test_model_signature.py",
+            "tests/src/products/test_ray_transfer_gallery.py",
             "tests/src/products/test_signature_mvp.py",
             "tests/src/products/test_signature_timeline.py",
             "tests/src/providers/test_gray_ray_transfer.py",
@@ -150,7 +167,10 @@ TEST_LANES = (
         lane_id="mission-time-v1",
         purpose="Prescribed trajectory/state advancement plus visual/signature snapshot lineage.",
         claim_boundary="Scheduling and reproducibility only; physical engine, atmosphere, and chemistry closures remain resolver-owned.",
-        patterns=("tests/src/products/test_mission_timeline.py",),
+        patterns=(
+            "tests/src/products/test_mission_timeline.py",
+            "tests/src/products/test_mission_propagation.py",
+        ),
     ),
     TestLane(
         lane_id="focal-plane-array-v1",
@@ -168,10 +188,18 @@ TEST_LANES = (
         patterns=(
             "tests/src/providers/test_solver_fidelity_boundaries.py",
             "tests/src/validation/test_api_freeze.py",
+            "tests/src/validation/test_build_source_snapshot.py",
+            "tests/src/validation/test_ci_runner.py",
+            "tests/src/validation/test_markdown_policy.py",
+            "tests/src/validation/test_candidate_inventory.py",
             "tests/src/validation/test_external_corpus_alignment.py",
             "tests/src/validation/test_interface_v1_gate.py",
+            "tests/src/validation/test_implementation_packet.py",
             "tests/src/validation/test_lane_*.py",
+            "tests/src/validation/test_nasa_eggers_subset.py",
+            "tests/src/validation/test_nasa_thx5.py",
             "tests/src/validation/test_product_lane_validation.py",
+            "tests/src/validation/test_pytest_junit_summary.py",
             "tests/src/validation/test_provider_comparisons.py",
             "tests/src/validation/test_validation_claims.py",
             "tests/src/validation/test_validation_corpus_intake.py",
@@ -198,7 +226,13 @@ def lane_test_paths(lane: TestLane, *, root: Path = REPO_ROOT) -> tuple[Path, ..
     """Expand a lane's declared test patterns deterministically."""
 
     paths = {path for pattern in lane.patterns for path in root.glob(pattern) if path.is_file()}
-    return tuple(sorted(paths))
+    excluded = {
+        path
+        for pattern in lane.exclude_patterns
+        for path in root.glob(pattern)
+        if path.is_file()
+    }
+    return tuple(sorted(paths - excluded))
 ####
 
 
@@ -239,6 +273,11 @@ def lane_partition_report(*, root: Path = REPO_ROOT) -> dict[str, object]:
         "empty_patterns": empty_patterns,
         "overlaps": {str(path.relative_to(root)): tuple(lane_ids) for path, lane_ids in assignments.items() if len(lane_ids) != 1},
         "unassigned": tuple(str(path.relative_to(root)) for path in sorted(expected - assigned)),
+        "unexpected": tuple(str(path.relative_to(root)) for path in sorted(assigned - expected)),
+        "duplicate_lane_ids": tuple(sorted({
+            lane.lane_id for lane in TEST_LANES
+            if sum(other.lane_id == lane.lane_id for other in TEST_LANES) > 1
+        })),
     }
 ####
 
@@ -260,6 +299,12 @@ def assert_lane_partition(*, root: Path = REPO_ROOT) -> None:
     if unassigned:
         problems.append(f"unassigned tests: {unassigned}")
     ####
+    if report['unexpected']:
+        problems.append(f"non-test assignments: {report['unexpected']}")
+    ####
+    if report['duplicate_lane_ids']:
+        problems.append(f"duplicate lane IDs: {report['duplicate_lane_ids']}")
+    ####
     if problems:
         raise ValueError("test-lane manifest is invalid: " + "; ".join(problems))
     ####
@@ -274,12 +319,22 @@ def pytest_command(
 ) -> tuple[str, ...]:
     """Build a deterministic focused pytest command for one or more lanes."""
 
-    selected = tuple(lane_by_id(lane_id) for lane_id in lane_ids)
+    selected = tuple(lane_by_id(lane_id) for lane_id in dict.fromkeys(lane_ids))
     if not selected:
         raise ValueError("at least one test lane is required")
     ####
-    targets = tuple(str(path.relative_to(REPO_ROOT)) for lane in selected for path in lane_test_paths(lane))
-    return (python, "-m", "pytest", "-q", *extra_pytest_args, *targets)
+    paths = tuple(dict.fromkeys(path for lane in selected for path in lane_test_paths(lane)))
+    if not paths:
+        raise ValueError("selected test lanes contain no test modules")
+    ####
+    targets = tuple(str(path.relative_to(REPO_ROOT)) for path in paths)
+    # argparse retains the separator for REMAINDER. Pytest would treat all
+    # subsequent options as filenames if it received that separator.
+    options = tuple(extra_pytest_args)
+    if options[:1] == ('--',):
+        options = options[1:]
+    ####
+    return (python, "-m", "pytest", "-q", *options, *targets)
 ####
 
 
@@ -297,10 +352,13 @@ def main(argv: Sequence[str] = ()) -> int:
     selection = parser.add_mutually_exclusive_group()
     selection.add_argument("--lane", action="append", choices=tuple(lane.lane_id for lane in TEST_LANES))
     selection.add_argument("--all", action="store_true", help="run every focused lane in manifest order")
-    parser.add_argument("--list", action="store_true", help="list lanes, boundaries, and test counts")
-    parser.add_argument("--check", action="store_true", help="verify exact test-module partitioning without running pytest")
+    selection.add_argument("--list", action="store_true", help="list lanes, boundaries, and test counts")
+    selection.add_argument("--check", action="store_true", help="verify exact test-module partitioning without running pytest")
     parser.add_argument("pytest_args", nargs=argparse.REMAINDER, help="extra pytest arguments after --")
     args = parser.parse_args(argv)
+    if (args.list or args.check) and args.pytest_args:
+        parser.error('pytest arguments require --lane or --all')
+    ####
     try:
         assert_lane_partition()
     except ValueError as error:

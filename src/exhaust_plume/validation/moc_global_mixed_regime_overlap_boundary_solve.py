@@ -61,6 +61,7 @@ class MocReflectedDomainGlobalMixedRegimeOverlapBoundaryConditionMode(
 
     ENTROPY_COMPATIBLE_STATE_TRACE = "entropy-compatible-state-trace"
     REMAPPED_EULER_NORMAL_FLUX = "remapped-euler-normal-flux"
+####
 
 
 class MocReflectedDomainGlobalMixedRegimeOverlapBoundarySolveStatus(
@@ -76,6 +77,7 @@ class MocReflectedDomainGlobalMixedRegimeOverlapBoundarySolveStatus(
     LINEAGE_FAILURE = "overlap-boundary-solve-lineage-failure"
     SOLVER_FAILURE = "overlap-boundary-solve-failure"
     INDEPENDENT_AUDIT_FAILURE = "overlap-boundary-solve-audit-failure"
+####
 
 
 class MocReflectedDomainGlobalMixedRegimeOverlapBoundarySolveAuditStatus(
@@ -89,6 +91,7 @@ class MocReflectedDomainGlobalMixedRegimeOverlapBoundarySolveAuditStatus(
     )
     INVALID_INPUT = "invalid_input"
     REPLAY_FAILURE = "overlap-boundary-solve-replay-failure"
+####
 
 
 @dataclass(frozen=True, slots=True)
@@ -109,11 +112,14 @@ class MocReflectedDomainGlobalMixedRegimeOverlapBoundarySolveRequest:
             MocReflectedDomainGlobalMixedRegimeConservativeMeshOverlapResult,
         ):
             raise TypeError("overlap must be a typed conservative mesh-overlap result")
+        ####
         if not isinstance(
             self.boundary_condition_mode,
             MocReflectedDomainGlobalMixedRegimeOverlapBoundaryConditionMode,
         ):
             raise TypeError("boundary_condition_mode must be a typed overlap boundary mode")
+        ####
+    ####
 
     def as_report(self) -> dict[str, Any]:
         return {
@@ -125,6 +131,8 @@ class MocReflectedDomainGlobalMixedRegimeOverlapBoundarySolveRequest:
             "global_coupling_verified": False,
             "production_claim_allowed": False,
         }
+    ####
+####
 
 
 def _point_matches(
@@ -135,6 +143,7 @@ def _point_matches(
     return abs(first[0] - second[0]) <= tolerance_m and abs(
         first[1] - second[1]
     ) <= tolerance_m
+####
 
 
 def _free_boundary_face_cells(
@@ -145,6 +154,7 @@ def _free_boundary_face_cells(
     polygons = field.cell_vertices_by_cell_m
     if len(points) < 2 or not polygons:
         raise ValueError("downstream field has no boundary faces or cell polygons")
+    ####
     matches: list[int] = []
     for first, second in zip(points, points[1:], strict=False):
         hits: list[int] = []
@@ -159,14 +169,21 @@ def _free_boundary_face_cells(
                 ):
                     hits.append(index)
                     break
+                ####
+            ####
+        ####
         if len(hits) != 1:
             raise ValueError(
                 "each retained free-boundary face must match exactly one downstream cell"
             )
+        ####
         matches.append(hits[0])
+    ####
     if len(set(matches)) != len(matches):
         raise ValueError("free-boundary faces must map to distinct downstream cells")
+    ####
     return tuple(matches)
+####
 
 
 def _bound_profile(
@@ -180,6 +197,7 @@ def _bound_profile(
     request = overlap.request
     if request is None or request.downstream.coupled_field is None:
         raise ValueError("overlap is missing its retained downstream field")
+    ####
     field = request.downstream.coupled_field
     tolerance_m = request.position_tolerance_m
     cell_indices = _free_boundary_face_cells(field, tolerance_m)
@@ -192,19 +210,24 @@ def _bound_profile(
     states_by_cell = overlap.source_remapped_states_by_downstream_cell
     if len(states_by_cell) != len(field.cell_vertices_by_cell_m):
         raise ValueError("remapped state count does not match the downstream mesh")
+    ####
     states: list[tuple[float, float, float, float]] = []
     for index in cell_indices:
         state = states_by_cell[index]
         if state is None or len(state) != 4 or any(not isfinite(value) for value in state):
             raise ValueError("a free-boundary face has no finite remapped source state")
+        ####
         states.append(state)
+    ####
     target_points = request.contract.conservative_state_profile_points_m
     if len(target_points) != len(face_midpoints) or any(
         not _point_matches(first, second, tolerance_m)
         for first, second in zip(target_points, face_midpoints, strict=True)
     ):
         raise ValueError("overlap contract points do not match the retained face midpoints")
+    ####
     return cell_indices, face_midpoints, stations, tuple(states)
+####
 
 
 def _overlap_euler_normal_flux_profile(
@@ -217,15 +240,19 @@ def _overlap_euler_normal_flux_profile(
 
     if overlap.request is None or overlap.request.downstream.coupled_request is None:
         raise ValueError("overlap is missing its retained downstream request")
+    ####
     field = overlap.request.downstream.coupled_field
     if field is None:
         raise ValueError("overlap is missing its retained downstream field")
+    ####
     request = overlap.request.downstream.coupled_request
     gamma = float(request.mixed_regime_request.control_section.samples[0].gamma)
     if not isfinite(gamma) or gamma <= 1.0:
         raise ValueError("downstream gamma must be finite and greater than one")
+    ####
     if len(cell_indices) != len(face_midpoints) or len(source_states) != len(face_midpoints):
         raise ValueError("overlap flux inputs must align one-to-one with boundary faces")
+    ####
 
     points = field.free_boundary_points_m
     tolerance_m = overlap.request.position_tolerance_m
@@ -253,18 +280,21 @@ def _overlap_euler_normal_flux_profile(
         )
         if len(matching_edges) != 1:
             raise ValueError("each overlap face must bind to one oriented downstream cell edge")
+        ####
         edge_start, edge_end = matching_edges[0]
         delta_x = edge_end[0] - edge_start[0]
         delta_y = edge_end[1] - edge_start[1]
         segment_length = sqrt(delta_x * delta_x + delta_y * delta_y)
         if not isfinite(segment_length) or segment_length <= 0.0:
             raise ValueError("overlap boundary contains a degenerate face")
+        ####
         normal_x = delta_y / segment_length
         normal_y = -delta_x / segment_length
 
         density, momentum_x, momentum_y, total_energy = state
         if not all(isfinite(value) for value in state) or density <= 0.0:
             raise ValueError("overlap source state must be finite with positive density")
+        ####
         velocity_x = momentum_x / density
         velocity_y = momentum_y / density
         pressure = (gamma - 1.0) * (
@@ -273,6 +303,7 @@ def _overlap_euler_normal_flux_profile(
         )
         if not isfinite(pressure) or pressure <= 0.0:
             raise ValueError("overlap source state must have positive ideal-gas pressure")
+        ####
         normal_velocity = velocity_x * normal_x + velocity_y * normal_y
         sound_speed = sqrt(gamma * pressure / density)
         flux = (
@@ -291,7 +322,9 @@ def _overlap_euler_normal_flux_profile(
                 scheme="euler-normal-flux-from-overlap-remapped-cell-average-v1",
             )
         )
+    ####
     return tuple(targets)
+####
 
 
 @dataclass(frozen=True, slots=True)
@@ -327,11 +360,13 @@ class MocReflectedDomainGlobalMixedRegimeOverlapBoundarySolveResult:
             MocReflectedDomainGlobalMixedRegimeOverlapBoundarySolveStatus,
         ):
             raise TypeError("status must be a typed overlap-boundary solve status")
+        ####
         if self.request is not None and not isinstance(
             self.request,
             MocReflectedDomainGlobalMixedRegimeOverlapBoundarySolveRequest,
         ):
             raise TypeError("request must be a typed overlap-boundary solve request")
+        ####
         for name in (
             "source_frame_verified",
             "request_binding_verified",
@@ -347,10 +382,14 @@ class MocReflectedDomainGlobalMixedRegimeOverlapBoundarySolveResult:
         ):
             if not isinstance(getattr(self, name), bool):
                 raise TypeError(f"{name} must be a bool")
+            ####
+        ####
         if self.global_coupling_verified or self.production_claim_allowed:
             raise ValueError("one-way overlap consumption cannot claim coupling or production")
+        ####
         if not self.chain_promotion_blocked:
             raise ValueError("overlap-boundary evidence must block chain promotion")
+        ####
         object.__setattr__(self, "source_cell_indices", tuple(self.source_cell_indices))
         object.__setattr__(self, "boundary_face_midpoints_m", tuple(self.boundary_face_midpoints_m))
         object.__setattr__(self, "boundary_stations_m", tuple(float(v) for v in self.boundary_stations_m))
@@ -361,7 +400,9 @@ class MocReflectedDomainGlobalMixedRegimeOverlapBoundarySolveResult:
             for target in self.source_flux_profile
         ):
             raise TypeError("source_flux_profile must contain typed flux targets")
+        ####
         object.__setattr__(self, "message", str(self.message))
+    ####
 
     @property
     def verified_research_consumption(self) -> bool:
@@ -390,6 +431,7 @@ class MocReflectedDomainGlobalMixedRegimeOverlapBoundarySolveResult:
             and self.field_audit is not None
             and self.field_audit.candidate is self.field
         )
+    ####
 
     @property
     def local_pde_residuals_pass(self) -> bool:
@@ -400,6 +442,7 @@ class MocReflectedDomainGlobalMixedRegimeOverlapBoundarySolveResult:
             and self.field_audit.converged
             and self.field_audit.local_consistency_verified
         )
+    ####
 
     def as_report(self) -> dict[str, Any]:
         audit = self.field_audit
@@ -459,6 +502,8 @@ class MocReflectedDomainGlobalMixedRegimeOverlapBoundarySolveResult:
             ),
             "message": self.message,
         }
+    ####
+####
 
 
 def solve_reflected_domain_global_mixed_regime_overlap_boundary(
@@ -472,6 +517,7 @@ def solve_reflected_domain_global_mixed_regime_overlap_boundary(
             request=None,
             message="request must be a typed overlap-boundary solve request",
         )
+    ####
     overlap = request.overlap
     overlap_audit = audit_reflected_domain_global_mixed_regime_conservative_mesh_overlap(overlap)
     if not overlap.local_overlap_verified or not overlap_audit.verified:
@@ -480,6 +526,7 @@ def solve_reflected_domain_global_mixed_regime_overlap_boundary(
             request=request,
             message="source overlap and its independent replay must pass before equation consumption",
         )
+    ####
     try:
         cell_indices, midpoints, stations, states = _bound_profile(overlap)
         downstream = overlap.request.downstream
@@ -487,12 +534,16 @@ def solve_reflected_domain_global_mixed_regime_overlap_boundary(
         base_request = downstream.coupled_request
         if base_request is None or downstream.coupled_field is None:
             raise ValueError("downstream result has no exact retained solver request")
+        ####
         if downstream.coupled_field.request is not base_request:
             raise ValueError("downstream field and retained request identities differ")
+        ####
         if base_request.upstream_state_equation is not None:
             raise ValueError("overlap boundary input cannot replace an existing upstream state equation")
+        ####
         if base_request.entropy_closure_profile is not None:
             raise ValueError("overlap boundary input cannot silently replace an entropy closure profile")
+        ####
         if request.boundary_condition_mode is (
             MocReflectedDomainGlobalMixedRegimeOverlapBoundaryConditionMode
             .ENTROPY_COMPATIBLE_STATE_TRACE
@@ -544,12 +595,14 @@ def solve_reflected_domain_global_mixed_regime_overlap_boundary(
                 free_boundary_conservative_flux_profile_source=_FLUX_SOURCE,
                 source=MOC_GLOBAL_MIXED_REGIME_OVERLAP_BOUNDARY_SOLVE_OPERATOR_ID,
             )
+        ####
     except (ArithmeticError, FloatingPointError, TypeError, ValueError) as error:
         return MocReflectedDomainGlobalMixedRegimeOverlapBoundarySolveResult(
             status=MocReflectedDomainGlobalMixedRegimeOverlapBoundarySolveStatus.LINEAGE_FAILURE,
             request=request,
             message=f"overlap boundary frame could not be bound: {error}",
         )
+    ####
     try:
         field = solve_reflected_domain_coupled_euler_free_boundary(fresh_request)
     except (ArithmeticError, FloatingPointError, RuntimeError, TypeError, ValueError) as error:
@@ -566,6 +619,7 @@ def solve_reflected_domain_global_mixed_regime_overlap_boundary(
             request_binding_verified=True,
             message=f"fresh overlap-fed downstream equation solve failed: {error}",
         )
+    ####
     try:
         field_audit = measure_reflected_domain_coupled_euler_free_boundary(field)
     except (ArithmeticError, FloatingPointError, RuntimeError, TypeError, ValueError) as error:
@@ -583,6 +637,7 @@ def solve_reflected_domain_global_mixed_regime_overlap_boundary(
             request_binding_verified=True,
             message=f"independent downstream Euler audit failed to run: {error}",
         )
+    ####
     if request.boundary_condition_mode is (
         MocReflectedDomainGlobalMixedRegimeOverlapBoundaryConditionMode
         .ENTROPY_COMPATIBLE_STATE_TRACE
@@ -626,6 +681,7 @@ def solve_reflected_domain_global_mixed_regime_overlap_boundary(
             field.free_boundary_conservative_flux_profile_frame_verified
         )
         geometry_consumed = bool(field.free_boundary_geometry_profile_consumed)
+    ####
     residuals_recomputed = bool(field_audit.candidate is field and field_audit.residual_channels_recomputed)
     residual_values = (
         field_audit.maximum_conservative_mass_residual,
@@ -691,7 +747,9 @@ def solve_reflected_domain_global_mixed_regime_overlap_boundary(
             residuals_within_tolerance=within_tolerance,
             message=audit.message,
         )
+    ####
     return provisional
+####
 
 
 @dataclass(frozen=True, slots=True)
@@ -723,6 +781,7 @@ class MocReflectedDomainGlobalMixedRegimeOverlapBoundarySolveAudit:
             and self.residuals_recomputed
             and self.promotion_flags_verified
         )
+    ####
 
     def as_report(self) -> dict[str, Any]:
         return {
@@ -740,6 +799,8 @@ class MocReflectedDomainGlobalMixedRegimeOverlapBoundarySolveAudit:
             "production_claim_allowed": False,
             "message": self.message,
         }
+    ####
+####
 
 
 def audit_reflected_domain_global_mixed_regime_overlap_boundary(
@@ -754,6 +815,7 @@ def audit_reflected_domain_global_mixed_regime_overlap_boundary(
             candidate=None,
             message="candidate must be a typed overlap-boundary solve result",
         )
+    ####
     request = candidate.request
     field = candidate.field
     fresh_request = candidate.fresh_request
@@ -764,6 +826,7 @@ def audit_reflected_domain_global_mixed_regime_overlap_boundary(
             candidate=candidate,
             message="candidate does not retain its overlap, fresh request, PDE field, and independent audit",
         )
+    ####
     overlap_audit: MocReflectedDomainGlobalMixedRegimeConservativeMeshOverlapAudit = (
         audit_reflected_domain_global_mixed_regime_conservative_mesh_overlap(request.overlap)
     )
@@ -839,6 +902,7 @@ def audit_reflected_domain_global_mixed_regime_overlap_boundary(
                 and candidate.flux_profile_frame_verified
                 and candidate.boundary_geometry_consumed
             )
+        ####
         replayed = measure_reflected_domain_coupled_euler_free_boundary(field)
         residual_names = (
             "maximum_conservative_mass_residual",
@@ -861,6 +925,7 @@ def audit_reflected_domain_global_mixed_regime_overlap_boundary(
         )
     except (ArithmeticError, FloatingPointError, RuntimeError, TypeError, ValueError):
         pass
+    ####
     promotion_ok = bool(
         not candidate.global_coupling_verified
         and candidate.chain_promotion_blocked
@@ -900,3 +965,4 @@ def audit_reflected_domain_global_mixed_regime_overlap_boundary(
             else "overlap-fed downstream equation evidence did not replay exactly"
         ),
     )
+####

@@ -108,6 +108,7 @@ class MocEulerAmbientFirstWedgeEntropyCharacteristicShockCouplingResult:
   position_tolerance_m: float
   state_tolerance: float
   message: str = ''
+  allow_negative_turn: bool = False
 
   def __post_init__(self) -> None:
     if not isinstance(
@@ -174,6 +175,9 @@ class MocEulerAmbientFirstWedgeEntropyCharacteristicShockCouplingResult:
         raise ValueError(f'{name} must be finite and positive')
       ####
       object.__setattr__(self, name, value)
+    ####
+    if not isinstance(self.allow_negative_turn, bool):
+      raise TypeError('allow_negative_turn must be a bool')
     ####
     object.__setattr__(self, 'message', str(self.message))
   ####
@@ -253,6 +257,7 @@ class MocEulerAmbientFirstWedgeEntropyCharacteristicShockCouplingResult:
         'first_missing_sample_index': self.first_missing_sample_index,
         'path_coverage_verified': self.path_coverage_verified,
         'incoming_handoff_sample_count': len(self.incoming_handoff),
+        'allow_negative_turn': self.allow_negative_turn,
         'physical_closure_verified': False,
         'chain_promotion_blocked': True,
         'production_claim_allowed': False,
@@ -280,6 +285,7 @@ class MocEulerAmbientFirstWedgeEntropyCharacteristicShockCouplingResult:
       'production_claim_allowed': False,
       'position_tolerance_m': self.position_tolerance_m,
       'state_tolerance': self.state_tolerance,
+      'allow_negative_turn': self.allow_negative_turn,
       'chain_termination_decision': (
         self.as_chain_termination_decision().as_report()
       ),
@@ -296,6 +302,7 @@ def _failure(
   incoming_handoff: Sequence[MocChainBoundarySample] = (),
   position_tolerance_m: float = 1.0e-10,
   state_tolerance: float = 1.0e-8,
+  allow_negative_turn: bool = False,
   message: str,
 ) -> MocEulerAmbientFirstWedgeEntropyCharacteristicShockCouplingResult:
   return MocEulerAmbientFirstWedgeEntropyCharacteristicShockCouplingResult(
@@ -310,6 +317,7 @@ def _failure(
     position_tolerance_m=position_tolerance_m,
     state_tolerance=state_tolerance,
     message=message,
+    allow_negative_turn=allow_negative_turn,
   )
 ####
 
@@ -329,6 +337,7 @@ def solve_euler_ambient_first_wedge_entropy_characteristic_shock_coupling(
   invariant_tolerance: float = 1.0e-10,
   shock_angle_tolerance_rad: float = 1.0e-2,
   maximum_segment_iterations: int = 24,
+  allow_negative_turn: bool = False,
 ) -> MocEulerAmbientFirstWedgeEntropyCharacteristicShockCouplingResult:
   """Attempt one attached shock using only a bounded entropy field.
 
@@ -337,21 +346,36 @@ def solve_euler_ambient_first_wedge_entropy_characteristic_shock_coupling(
   handoff and is never treated as an axial section or as a shock curve.
   """
 
+  def _coupling_failure(status, selected_field, **kwargs):
+    if isinstance(allow_negative_turn, bool):
+      kwargs.setdefault('allow_negative_turn', allow_negative_turn)
+    ####
+    return _failure(status, selected_field, **kwargs)
+  ####
+
   if not isinstance(
     field,
     MocEulerAmbientFirstWedgeEntropyCharacteristicFieldResult,
   ):
-    return _failure(
+    return _coupling_failure(
       MocEulerAmbientFirstWedgeEntropyCharacteristicShockCouplingStatus
       .INVALID_INPUT,
       None,
       message='field must be a MocEulerAmbientFirstWedgeEntropyCharacteristicFieldResult',
     )
   ####
+  if not isinstance(allow_negative_turn, bool):
+    return _coupling_failure(
+      MocEulerAmbientFirstWedgeEntropyCharacteristicShockCouplingStatus
+      .INVALID_INPUT,
+      field,
+      message='allow_negative_turn must be a bool',
+    )
+  ####
   try:
     handoff = tuple(incoming_handoff)
   except TypeError:
-    return _failure(
+    return _coupling_failure(
       MocEulerAmbientFirstWedgeEntropyCharacteristicShockCouplingStatus
       .INVALID_INPUT,
       field,
@@ -359,7 +383,7 @@ def solve_euler_ambient_first_wedge_entropy_characteristic_shock_coupling(
     )
   ####
   if any(not isinstance(sample, MocChainBoundarySample) for sample in handoff):
-    return _failure(
+    return _coupling_failure(
       MocEulerAmbientFirstWedgeEntropyCharacteristicShockCouplingStatus
       .INVALID_INPUT,
       field,
@@ -367,7 +391,7 @@ def solve_euler_ambient_first_wedge_entropy_characteristic_shock_coupling(
     )
   ####
   if not field.state_sampling_available:
-    return _failure(
+    return _coupling_failure(
       MocEulerAmbientFirstWedgeEntropyCharacteristicShockCouplingStatus
       .FIELD_REQUIRED,
       field,
@@ -379,7 +403,7 @@ def solve_euler_ambient_first_wedge_entropy_characteristic_shock_coupling(
     )
   ####
   if handoff != field.continuation_boundary:
-    return _failure(
+    return _coupling_failure(
       MocEulerAmbientFirstWedgeEntropyCharacteristicShockCouplingStatus
       .HANDOFF_FAILURE,
       field,
@@ -390,7 +414,7 @@ def solve_euler_ambient_first_wedge_entropy_characteristic_shock_coupling(
     )
   ####
   if not handoff:
-    return _failure(
+    return _coupling_failure(
       MocEulerAmbientFirstWedgeEntropyCharacteristicShockCouplingStatus
       .HANDOFF_FAILURE,
       field,
@@ -400,7 +424,7 @@ def solve_euler_ambient_first_wedge_entropy_characteristic_shock_coupling(
   ####
   point = _finite_point(start_point_m, label='start_point_m')
   if point is None:
-    return _failure(
+    return _coupling_failure(
       MocEulerAmbientFirstWedgeEntropyCharacteristicShockCouplingStatus
       .INVALID_INPUT,
       field,
@@ -409,7 +433,7 @@ def solve_euler_ambient_first_wedge_entropy_characteristic_shock_coupling(
     )
   ####
   if not isfinite(float(target_centerline_y_m)):
-    return _failure(
+    return _coupling_failure(
       MocEulerAmbientFirstWedgeEntropyCharacteristicShockCouplingStatus
       .INVALID_INPUT,
       field,
@@ -420,7 +444,7 @@ def solve_euler_ambient_first_wedge_entropy_characteristic_shock_coupling(
   if hypot(point[0] - handoff[0].state.x_m, point[1] - handoff[0].state.y_m) > (
     float(position_tolerance_m)
   ):
-    return _failure(
+    return _coupling_failure(
       MocEulerAmbientFirstWedgeEntropyCharacteristicShockCouplingStatus
       .HANDOFF_FAILURE,
       field,
@@ -435,7 +459,7 @@ def solve_euler_ambient_first_wedge_entropy_characteristic_shock_coupling(
     position_tolerance = float(position_tolerance_m)
     state_tolerance_value = float(state_tolerance)
   except (TypeError, ValueError):
-    return _failure(
+    return _coupling_failure(
       MocEulerAmbientFirstWedgeEntropyCharacteristicShockCouplingStatus
       .INVALID_INPUT,
       field,
@@ -452,7 +476,7 @@ def solve_euler_ambient_first_wedge_entropy_characteristic_shock_coupling(
     raise ValueError('shock coupling tolerances must be finite and positive')
   ####
   if (downstream_flow_angle_at is None) == (downstream_flow_angle_rad is None):
-    return _failure(
+    return _coupling_failure(
       MocEulerAmbientFirstWedgeEntropyCharacteristicShockCouplingStatus
       .INVALID_INPUT,
       field,
@@ -463,7 +487,7 @@ def solve_euler_ambient_first_wedge_entropy_characteristic_shock_coupling(
     )
   ####
   if not isinstance(branch, ShockBranch):
-    return _failure(
+    return _coupling_failure(
       MocEulerAmbientFirstWedgeEntropyCharacteristicShockCouplingStatus
       .INVALID_INPUT,
       field,
@@ -483,7 +507,7 @@ def solve_euler_ambient_first_wedge_entropy_characteristic_shock_coupling(
     position_tolerance_m=position_tolerance,
   )
   if start_state is None or start_pressure is None:
-    return _failure(
+    return _coupling_failure(
       MocEulerAmbientFirstWedgeEntropyCharacteristicShockCouplingStatus
       .UPSTREAM_FIELD_BOUNDARY,
       field,
@@ -508,19 +532,21 @@ def solve_euler_ambient_first_wedge_entropy_characteristic_shock_coupling(
       incoming_handoff=handoff,
       sample_count=sample_count,
       branch=branch,
+      allow_negative_turn=allow_negative_turn,
       position_tolerance_m=position_tolerance,
       invariant_tolerance=invariant_tolerance,
       shock_angle_tolerance_rad=shock_angle_tolerance_rad,
       maximum_segment_iterations=maximum_segment_iterations,
     )
   except (ArithmeticError, FloatingPointError, TypeError, ValueError) as error:
-    return _failure(
+    return _coupling_failure(
       MocEulerAmbientFirstWedgeEntropyCharacteristicShockCouplingStatus
       .SHOCK_SOLVER_FAILURE,
       field,
       incoming_handoff=handoff,
       position_tolerance_m=position_tolerance,
       state_tolerance=state_tolerance_value,
+      allow_negative_turn=allow_negative_turn,
       message=f'bounded entropy-characteristic shock coupling raised: {error}',
     )
   ####
@@ -630,5 +656,6 @@ def solve_euler_ambient_first_wedge_entropy_characteristic_shock_coupling(
     position_tolerance_m=position_tolerance,
     state_tolerance=state_tolerance_value,
     message=message,
+    allow_negative_turn=allow_negative_turn,
   )
 ####

@@ -32,6 +32,34 @@ from exhaust_plume.products.visual import (
 ROOT = Path(__file__).resolve().parents[3]
 
 
+def test_mesh_rejects_nonintegral_and_degenerate_indices() -> None:
+  from dataclasses import replace
+
+  definition = load_straight_visual_definition(ROOT / 'fixtures/products/visual_asset_v1.json')
+  mesh = build_sectioned_tube_mesh(evaluate_visual_definition(definition, maximum_section_count=3))
+  for face in ((0, 1, 1), (0, 1.5, 2), (False, 1, 2)):
+    with pytest.raises(ValueError, match='vertex indices'):
+      replace(mesh, faces=(face, *mesh.faces[1:]))
+    ####
+  ####
+  with pytest.raises(ValueError, match='section indices'):
+    replace(mesh, face_section_indices=(0.5, *mesh.face_section_indices[1:]))
+  ####
+####
+
+
+def test_mesh_rejects_frame_ids_that_break_obj_comments() -> None:
+  from dataclasses import replace
+
+  definition = load_straight_visual_definition(ROOT / 'fixtures/products/visual_asset_v1.json')
+  mesh = build_sectioned_tube_mesh(evaluate_visual_definition(definition, maximum_section_count=3))
+  for frame_id in ('', 'world\nvertex', 'world\rnext', 'world\x00'):
+    with pytest.raises(ValueError, match='frame_id'):
+      replace(mesh, frame_id=frame_id)
+    ####
+  ####
+####
+
 def test_visual_mvp_exports_deterministic_mesh_and_result(tmp_path: Path) -> None:
   definition = load_straight_visual_definition(ROOT / 'fixtures/products/visual_asset_v1.json')
   result = evaluate_visual_definition(definition, maximum_section_count=5)
@@ -45,7 +73,7 @@ def test_visual_mvp_exports_deterministic_mesh_and_result(tmp_path: Path) -> Non
   assert write_visual_result_json(result, tmp_path / 'result.json').is_file()
   assert write_visual_mesh_json(mesh, tmp_path / 'mesh.json').is_file()
   assert load_straight_visual_definition(write_straight_visual_asset(definition, tmp_path / 'asset.json')) == definition
-  obj_path = write_visual_obj(mesh, tmp_path / 'mesh.obj')
+  obj_path = write_visual_obj(mesh, tmp_path / 'nested' / 'mesh.obj')
   assert obj_path.read_text(encoding='utf-8').startswith('# plume.visual.triangle-mesh@1')
 ####
 
@@ -58,6 +86,27 @@ def test_visual_mvp_renders_preview_with_optional_plot_dependency(tmp_path: Path
   result = evaluate_visual_definition(definition)
   preview = render_visual_preview(result, tmp_path / 'preview.png')
   assert preview.read_bytes().startswith(b'\x89PNG')
+####
+
+
+def test_preview_closes_figure_when_saving_fails(tmp_path: Path, monkeypatch) -> None:
+  import matplotlib
+  matplotlib.use('Agg')
+  from matplotlib import pyplot as plt
+  from matplotlib.figure import Figure
+
+  result = evaluate_visual_definition(load_straight_visual_definition(ROOT / 'fixtures/products/visual_asset_v1.json'))
+  existing = set(plt.get_fignums())
+
+  def fail_save(*args, **kwargs):
+    raise OSError('save failed')
+  ####
+
+  monkeypatch.setattr(Figure, 'savefig', fail_save)
+  with pytest.raises(OSError, match='save failed'):
+    render_visual_preview(result, tmp_path / 'preview.png')
+  ####
+  assert set(plt.get_fignums()) == existing
 ####
 
 
@@ -147,5 +196,14 @@ def test_visual_mvp_does_not_render_a_failed_or_empty_solver_result() -> None:
   ))
   with pytest.raises(ProductOutsideApplicabilityError):
     evaluate_shock_cell_visual(solved, section_count=8)
+  ####
+####
+
+
+@pytest.mark.parametrize('count', (0, 1, -1))
+def test_visual_rejects_invalid_explicit_section_limit(count: int) -> None:
+  definition = load_straight_visual_definition(ROOT / 'fixtures/products/visual_asset_v1.json')
+  with pytest.raises(ValueError, match='maximum_section_count'):
+    evaluate_visual_definition(definition, maximum_section_count=count)
   ####
 ####

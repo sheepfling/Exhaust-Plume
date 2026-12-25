@@ -18592,6 +18592,7 @@ class MocReflectedDomainGlobalEulerShockBoundaryMeasurement:
   maximum_shock_jump_energy_residual: float | None = None
   maximum_cell_euler_residual: float | None = None
   message: str = ''
+  candidate_geometry_verified: bool = False
 
   def __post_init__(self) -> None:
     if not isinstance(
@@ -18624,6 +18625,7 @@ class MocReflectedDomainGlobalEulerShockBoundaryMeasurement:
       'source_field_verified',
       'selected_attempt_verified',
       'initial_geometry_verified',
+      'candidate_geometry_verified',
       'remeshed_geometry_verified',
       'source_frontier_verified',
       'endpoint_tangents_verified',
@@ -18739,6 +18741,7 @@ class MocReflectedDomainGlobalEulerShockBoundaryMeasurement:
         'source_field_verified': self.source_field_verified,
         'selected_attempt_verified': self.selected_attempt_verified,
         'initial_geometry_verified': self.initial_geometry_verified,
+        'candidate_geometry_verified': self.candidate_geometry_verified,
         'remeshed_geometry_verified': self.remeshed_geometry_verified,
         'source_frontier_verified': self.source_frontier_verified,
         'source_frontier_sampling_verified': self.source_frontier_sampling_verified,
@@ -18776,6 +18779,7 @@ def _reflected_domain_global_euler_shock_boundary_measurement_failure(
   source_field_verified: bool = False,
   selected_attempt_verified: bool = False,
   initial_geometry_verified: bool = False,
+  candidate_geometry_verified: bool = False,
   remeshed_geometry_verified: bool = False,
   source_frontier_verified: bool = False,
   endpoint_tangents_verified: bool = False,
@@ -18810,6 +18814,7 @@ def _reflected_domain_global_euler_shock_boundary_measurement_failure(
     source_field_verified=source_field_verified,
     selected_attempt_verified=selected_attempt_verified,
     initial_geometry_verified=initial_geometry_verified,
+    candidate_geometry_verified=candidate_geometry_verified,
     remeshed_geometry_verified=remeshed_geometry_verified,
     source_frontier_verified=source_frontier_verified,
     endpoint_tangents_verified=endpoint_tangents_verified,
@@ -18965,7 +18970,47 @@ def measure_moc_reflected_domain_global_euler_shock_boundary(
       position_tolerance_m=position_tolerance,
     )
   )
+  requested_points = tuple(result.candidate_shock_points_m)
+  geometry_input_points = requested_points or tuple(result.initial_shock_points_m)
   points = tuple(result.remeshed_shock_points_m)
+  projected_indices = {1, len(points) - 2}
+  candidate_geometry_verified = bool(
+    len(geometry_input_points) == len(points)
+    and len(points) >= 3
+    and all(
+      len(point) == 2 and all(isfinite(float(value)) for value in point)
+      for point in geometry_input_points
+    )
+    and all(
+      second[0] > first[0] + position_tolerance
+      and second[1] <= first[1] + position_tolerance
+      for first, second in zip(
+        geometry_input_points,
+        geometry_input_points[1:],
+      )
+    )
+    and all(
+      _caustic_points_match(
+        (geometry_input_points[index],),
+        (candidate_points[index],),
+        position_tolerance_m=position_tolerance,
+      )
+      for index in (
+        (0, len(points) - 1)
+        if requested_points
+        else ()
+      )
+    )
+    and all(
+      _caustic_points_match(
+        (geometry_input_points[index],),
+        (points[index],),
+        position_tolerance_m=position_tolerance,
+      )
+      for index in range(len(points))
+      if index not in projected_indices
+    )
+  )
   remeshed_geometry_verified = bool(
     len(points) >= 3
     and all(
@@ -18978,7 +19023,11 @@ def measure_moc_reflected_domain_global_euler_shock_boundary(
       for first, second in zip(points, points[1:])
     )
   )
-  if not initial_geometry_verified or not remeshed_geometry_verified:
+  if (
+    not initial_geometry_verified
+    or not candidate_geometry_verified
+    or not remeshed_geometry_verified
+  ):
     return _reflected_domain_global_euler_shock_boundary_measurement_failure(
       MocReflectedDomainGlobalEulerShockBoundaryMeasurementStatus.GEOMETRY_FAILURE,
       'global Euler shock-boundary geometry failed independent measurement',
@@ -18987,6 +19036,7 @@ def measure_moc_reflected_domain_global_euler_shock_boundary(
       source_field_verified=True,
       selected_attempt_verified=True,
       initial_geometry_verified=initial_geometry_verified,
+      candidate_geometry_verified=candidate_geometry_verified,
       remeshed_geometry_verified=remeshed_geometry_verified,
       shock_sample_count=len(points),
     )
@@ -19304,6 +19354,7 @@ def measure_moc_reflected_domain_global_euler_shock_boundary(
   )
   physical_closure_verified = bool(
     result.physical_closure_verified
+    and candidate_geometry_verified
     and source_frontier_verified
     and source_frontier_sampling_verified
     and endpoint_tangents_verified
@@ -19341,6 +19392,7 @@ def measure_moc_reflected_domain_global_euler_shock_boundary(
     source_field_verified=source_field_verified,
     selected_attempt_verified=selected_attempt_verified,
     initial_geometry_verified=initial_geometry_verified,
+    candidate_geometry_verified=candidate_geometry_verified,
     remeshed_geometry_verified=remeshed_geometry_verified,
     source_frontier_verified=source_frontier_verified,
     endpoint_tangents_verified=endpoint_tangents_verified,
@@ -19380,7 +19432,11 @@ def measure_moc_reflected_domain_global_euler_shock_boundary(
   elif not source_frontier_sampling_verified:
     status = MocReflectedDomainGlobalEulerShockBoundaryMeasurementStatus.FRONTIER_FAILURE
     message = 'dense source frontier samples failed independent measurement'
-  elif not endpoint_tangents_verified or not upstream_sampling_verified:
+  elif (
+    not candidate_geometry_verified
+    or not endpoint_tangents_verified
+    or not upstream_sampling_verified
+  ):
     status = MocReflectedDomainGlobalEulerShockBoundaryMeasurementStatus.GEOMETRY_FAILURE
     message = 'source-coupled shock geometry failed independent measurement'
   elif not shock_boundary_verified or not ambient_boundary_verified or not physical_field_verified:

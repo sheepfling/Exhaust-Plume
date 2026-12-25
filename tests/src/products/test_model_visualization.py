@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import hashlib
 import json
 from math import pow
+from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
@@ -37,6 +39,7 @@ from exhaust_plume.products import (
   MODEL_VISUALIZATION_LANES,
   ModelVisualizationLane,
   evaluate_standardized_model_visualization,
+  render_model_visualization_gallery_set,
   standardize_all_model_visualizations,
   standardize_model_visualization,
 )
@@ -221,6 +224,43 @@ class _MocResult:
     'canonical_free_boundary_verified': False,
     'refinement_verified': False,
   }
+####
+
+
+@dataclass(frozen=True)
+class _MocResearchField:
+  """Synthetic display fixture with no claim of physical field closure."""
+
+  cells: tuple[_MocCell, ...] = _MocField.cells
+  nodes: tuple[()] = ()
+  shock_boundary_points_m: tuple[tuple[float, float], ...] = _MocField.shock_boundary_points_m
+  ambient_boundary_points_m: tuple[tuple[float, float], ...] = _MocField.ambient_boundary_points_m
+  centerline_boundary_points_m: tuple[tuple[float, float], ...] = _MocField.centerline_boundary_points_m
+  centerline_boundary_states: tuple[CharacteristicState, ...] = _MocField.centerline_boundary_states
+  centerline_boundary_total_pressure_Pa: tuple[float, ...] = _MocField.centerline_boundary_total_pressure_Pa
+  physical_closure_verified: bool = False
+  physical_closure_status: str = 'synthetic-test-only-open-field'
+  state_sampling_available: bool = True
+
+  def state_at(self, point: tuple[float, float]) -> CharacteristicState:
+    return CharacteristicState(
+      x_m=point[0], y_m=point[1], theta_rad=0.0, mach=2.0, gamma=1.4
+    )
+  ####
+
+  def total_pressure_at(self, _point: tuple[float, float]) -> float:
+    return 180_000.0
+  ####
+####
+
+
+@dataclass(frozen=True)
+class _MocResearchResult:
+  status: str = 'synthetic-test-only-open-field'
+  field: _MocResearchField = _MocResearchField()
+  physical_closure_verified: bool = False
+  state_sampling_available: bool = True
+  production_claim_allowed: bool = False
 ####
 
 
@@ -494,9 +534,7 @@ def test_all_five_model_lanes_share_one_bundle_shape() -> None:
   assert tuple(bundle.lane for bundle in bundles) == MODEL_VISUALIZATION_LANES
   assert all(len(bundle.sectioned_tube.sections) >= 2 for bundle in bundles)
   assert all(bundle.sectioned_tube.frame_id == 'source-local' for bundle in bundles)
-  assert bundles[0].claims.production_claim_allowed
-  assert not bundles[1].claims.production_claim_allowed
-  assert not bundles[-1].claims.production_claim_allowed
+  assert all(not bundle.claims.production_claim_allowed for bundle in bundles)
   assert len(bundles[0].fields) == 1
   basic_field = bundles[0].fields[0]
   assert basic_field.region_types == (
@@ -529,6 +567,41 @@ def test_all_five_model_lanes_share_one_bundle_shape() -> None:
     'moc-centerline-boundary',
   }
   json.dumps([bundle.model_dump() for bundle in bundles], allow_nan=False)
+####
+
+
+def test_all_five_standardized_model_outputs_render_as_independent_galleries(
+  tmp_path: Path,
+) -> None:
+  results = {
+    ModelVisualizationLane.BASIC_SHOCK_CELL: _basic_result(),
+    ModelVisualizationLane.REDUCED_ORDER_SHOCK_TRAIN: _reduced_result(),
+    ModelVisualizationLane.STRAIGHT_INTEGRAL: _straight_result(),
+    ModelVisualizationLane.CURVED_INTEGRAL: _curved_result(),
+    ModelVisualizationLane.PLANAR_MOC: _MocResult(),
+  }
+  bundles = standardize_all_model_visualizations(results, section_count=12)
+
+  manifest = render_model_visualization_gallery_set(
+    bundles,
+    tmp_path / 'five-standardized-model-outputs',
+  )
+  root = tmp_path / 'five-standardized-model-outputs'
+  payload = json.loads(manifest.manifest_path.read_text(encoding='utf-8'))
+
+  assert payload['lane_ids'] == [bundle.lane.value for bundle in bundles]
+  assert len({bundle.digest_sha256() for bundle in bundles}) == 5
+  assert len(payload['lanes']) == len(bundles) == 5
+  for bundle, lane in zip(bundles, payload['lanes'], strict=True):
+    assert lane['bundle_digest_sha256'] == bundle.digest_sha256()
+    assert lane['source']['claims']['production_claim_allowed'] is False
+    assert len(lane['artifacts']) == 7
+    for artifact in lane['artifacts']:
+      artifact_path = root / artifact['path']
+      assert artifact_path.is_file()
+      assert hashlib.sha256(artifact_path.read_bytes()).hexdigest() == artifact['sha256']
+    ####
+  ####
 ####
 
 
@@ -1532,6 +1605,14 @@ def test_transonic_interface_visualization_retains_both_regime_samples() -> None
     for warning in bundle.warnings
   )
   json.dumps(bundle.model_dump(), allow_nan=False)
+####
+
+
+@pytest.mark.parametrize('section_count', (True, 3.5))
+def test_model_visualization_requires_integer_section_count(section_count: object) -> None:
+  with pytest.raises(ValueError, match='section_count must be an integer at least two'):
+    standardize_model_visualization(_straight_result(), section_count=section_count)
+  ####
 ####
 
 

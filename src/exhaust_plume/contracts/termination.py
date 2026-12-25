@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import Enum
+from math import isfinite
 from types import MappingProxyType
 from typing import Mapping
 
@@ -40,8 +41,19 @@ class TerminationReport:
   diagnostics: Mapping[str, float | str] = field(default_factory=dict)
 
   def __post_init__(self) -> None:
-    if not self.message:
+    if not isinstance(self.reason, TerminationReason) or type(self.is_physical) is not bool:
+      raise ValueError('termination reason and physical flag must be typed')
+    ####
+    if not isinstance(self.message, str) or not self.message.strip():
       raise ValueError('termination message must not be empty')
+    ####
+    if not isinstance(self.diagnostics, Mapping) or any(
+      not isinstance(key, str) or not key.strip()
+      or isinstance(value, bool) or not isinstance(value, (str, int, float))
+      or (isinstance(value, (int, float)) and not isfinite(value))
+      for key, value in self.diagnostics.items()
+    ):
+      raise ValueError('termination diagnostics must map names to finite numbers or strings')
     ####
     object.__setattr__(self, 'diagnostics', MappingProxyType(dict(self.diagnostics)))
   ####

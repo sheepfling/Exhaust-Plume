@@ -134,7 +134,7 @@ def _terminal_field():
     CharacteristicState(
       x_m=0.5,
       y_m=0.5,
-      theta_rad=-0.2,
+      theta_rad=0.2,
       mach=2.0,
       gamma=1.4,
     ),
@@ -142,6 +142,7 @@ def _terminal_field():
     (0.5, 0.5),
     outer_downstream_flow_angle_rad=0.05,
     sample_count=17,
+    allow_negative_turn=True,
   )
   assert reference.shock_fit is not None
   first = reference.shock_fit.boundary_states[0]
@@ -152,7 +153,7 @@ def _terminal_field():
     lambda point: CharacteristicState(
       x_m=point[0],
       y_m=point[1],
-      theta_rad=-0.2,
+      theta_rad=0.2,
       mach=2.0,
       gamma=1.4,
     ),

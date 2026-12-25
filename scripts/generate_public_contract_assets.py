@@ -9,16 +9,22 @@ from pathlib import Path
 from typing import Any
 
 from exhaust_plume.contracts.capability import CANONICAL_CAPABILITY_IDENTITIES
-from exhaust_plume.contracts.ray_transfer_v1 import SPECTRAL_RAY_TRANSFER_CAPABILITY
 from exhaust_plume.contracts.schema_v1 import PUBLIC_CONTRACT_MODELS, export_public_schemas
-from exhaust_plume.contracts.signature_v1 import SPECTRAL_RADIANT_INTENSITY_CAPABILITY
-from exhaust_plume.contracts.visual_v1 import VISUAL_SECTIONED_TUBE_CAPABILITY
+from exhaust_plume.contracts.specs_v1 import PRIMARY_PRODUCT_CAPABILITY_SPECS
 
-from generate_public_contract_fixtures import (
-  _ray_fixture,
-  _signature_fixture,
-  _visual_fixture,
-)
+if __package__:
+  from .generate_public_contract_fixtures import (
+    _ray_fixture,
+    _signature_fixture,
+    _visual_fixture,
+  )
+else:
+  from generate_public_contract_fixtures import (
+    _ray_fixture,
+    _signature_fixture,
+    _visual_fixture,
+  )
+####
 
 
 MANIFEST_VERSION = 'exhaust-plume-public-contract-manifest-v1'
@@ -54,20 +60,24 @@ def _write_fixtures(directory: Path) -> tuple[Path, ...]:
 
 
 def _capability_manifest() -> list[dict[str, Any]]:
-  primary_schemas = {
-    VISUAL_SECTIONED_TUBE_CAPABILITY.wire_id: (
-      'visual_sectioned_tube_v1',
-      'visual_sectioned_tube_result_v1',
-    ),
-    SPECTRAL_RADIANT_INTENSITY_CAPABILITY.wire_id: (
-      'spectral_signature_v1',
-      'spectral_signature_result_v1',
-    ),
-    SPECTRAL_RAY_TRANSFER_CAPABILITY.wire_id: (
-      'spectral_ray_transfer_v1',
-      'spectral_ray_transfer_result_v1',
-    ),
-  }
+  model_ids = {model: name for name, model in PUBLIC_CONTRACT_MODELS}
+  if len(model_ids) != len(PUBLIC_CONTRACT_MODELS):
+    raise ValueError('public schema registry contains duplicate models')
+  ####
+  primary_schemas = {}
+  for wire_id, spec in PRIMARY_PRODUCT_CAPABILITY_SPECS.items():
+    if wire_id != spec.capability.wire_id:
+      raise ValueError(f'product capability registry key differs: {wire_id}')
+    ####
+    if spec.request_type not in model_ids or spec.result_type not in model_ids:
+      raise ValueError(f'product capability lacks public schemas: {wire_id}')
+    ####
+    primary_schemas[wire_id] = (model_ids[spec.request_type], model_ids[spec.result_type])
+  ####
+  identities = {identity.wire_id for identity in CANONICAL_CAPABILITY_IDENTITIES}
+  if not primary_schemas.keys() <= identities:
+    raise ValueError('product capability is absent from canonical identities')
+  ####
   records: list[dict[str, Any]] = []
   for identity in CANONICAL_CAPABILITY_IDENTITIES:
     request_schema, result_schema = primary_schemas.get(identity.wire_id, (None, None))

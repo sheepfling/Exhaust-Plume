@@ -15,17 +15,21 @@ from __future__ import annotations
 
 from bisect import bisect_left
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from math import acos, isfinite, sin, sqrt
 from types import MappingProxyType
 from typing import Any, TypeAlias, cast
 
 from exhaust_plume.contracts.ray_transfer_v1 import (
+    SpectralRayTransferRequest,
     SpectralRayTransferResult as ProviderSpectralRayTransferResult,
+    validate_ray_intervals_for_request,
 )
 
 from exhaust_plume.api.v1 import (
     Pose,
+    SampleStatus,
+    SampleStatusCode,
     SnapshotMetadata,
     SpectralSignatureRequest,
     SpectralSignatureResult,
@@ -41,6 +45,7 @@ from exhaust_plume.products.model_signature import (
     ModelSignatureAssessment,
     ModelSignatureBlockedError,
     ModelSignatureSampling,
+    PlanarMocGrayRadiationProfile,
     SectionedGrayRadiationProfile,
     SectionedLineRadiationProfile,
     assess_model_signature_readiness,
@@ -53,6 +58,7 @@ from exhaust_plume.products.model_visualization import (
 from exhaust_plume.products.signature_timeline import (
     SignatureTimeline,
     SignatureTimelineQuery,
+    SignatureTimelineSelectionError,
     SignatureTimelineSample,
 )
 from exhaust_plume.validation.fpa_operators import (
@@ -81,7 +87,12 @@ __all__ = (
     "MissionFpaTimeline",
     "MissionProductEvaluator",
     "MissionProductSample",
+    "MissionRayRadianceQuery",
+    "MissionRayTransferEvaluator",
+    "MissionRayTransferSample",
+    "MissionRayTransferTimeline",
     "MissionSignatureEvaluator",
+    "MissionSignatureInputs",
     "MissionSignatureSample",
     "MissionState",
     "MissionTimeline",
@@ -92,20 +103,25 @@ __all__ = (
 
 
 MISSION_TIMELINE_SCHEMA = "plume.mission-timeline@1"
+_MISSION_SIGNATURE_OPTICAL_PROFILES = (
+    GrayRadiationProfile,
+    SectionedGrayRadiationProfile,
+    PlanarMocGrayRadiationProfile,
+    LineRadiationProfile,
+    SectionedLineRadiationProfile,
+)
 
 MissionRayTransferAtState: TypeAlias = tuple[
-    Sequence[float],
+    SpectralRayTransferRequest,
     ProviderSpectralRayTransferResult,
 ]
-
-
 def _finite(name: str, value: object) -> float:
     if isinstance(value, bool):
         raise TypeError(f"{name} must be numeric")
     ####
     try:
         numeric = float(cast(Any, value))
-    except (TypeError, ValueError) as error:
+    except (TypeError, ValueError, OverflowError) as error:
         raise TypeError(f"{name} must be numeric") from error
     ####
     if not isfinite(numeric):
@@ -120,17 +136,52 @@ def _optional_finite(name: str, value: float | None) -> float | None:
 ####
 
 
+def _freeze_context_value(value: object, active: set[int]) -> object:
+    if isinstance(value, Mapping):
+        if id(value) in active:
+            raise ValueError("mission context must not contain cycles")
+        ####
+        if any(not isinstance(key, str) for key in value):
+            raise ValueError("mission context keys must be strings at every depth")
+        ####
+        active.add(id(value))
+        try:
+            return MappingProxyType({
+                key: _freeze_context_value(item, active) for key, item in value.items()
+            })
+        finally:
+            active.remove(id(value))
+        ####
+    ####
+    if isinstance(value, (tuple, list)):
+        if id(value) in active:
+            raise ValueError("mission context must not contain cycles")
+        ####
+        active.add(id(value))
+        try:
+            return tuple(_freeze_context_value(item, active) for item in value)
+        finally:
+            active.remove(id(value))
+        ####
+    ####
+    if value is None or type(value) in (str, bool, int, float):
+        return value
+    ####
+    raise ValueError("mission context values must be JSON scalars, mappings, or sequences")
+####
+
+
 def _copy_context(name: str, value: Mapping[str, object]) -> Mapping[str, object]:
     if not isinstance(value, Mapping):
         raise TypeError(f"{name} must be a mapping")
     ####
-    copied = dict(value)
     try:
-        canonical_digest(copied)
+        frozen = _freeze_context_value(value, set())
+        canonical_digest(frozen)
     except (TypeError, ValueError) as error:
-        raise ValueError(f"{name} must contain canonicalizable contract data") from error
+        raise ValueError(f"{name} must contain canonicalizable contract data: {error}") from error
     ####
-    return MappingProxyType(copied)
+    return cast(Mapping[str, object], frozen)
 ####
 
 
@@ -138,7 +189,105 @@ def _interpolate_scalar(first: float | None, second: float | None, fraction: flo
     if first is None or second is None:
         return None
     ####
+    return _linear_interpolate(first, second, fraction)
+####
+
+
+def _linear_interpolate(first: float, second: float, fraction: float) -> float:
+    # Opposite signs can overflow the endpoint difference even when the
+    # interpolated value is finite.
+    if (first < 0.0 < second) or (second < 0.0 < first):
+        return (1.0 - fraction) * first + fraction * second
+    ####
     return first + (second - first) * fraction
+####
+
+
+def _normalize_context_paths(name: str, values: Sequence[str]) -> tuple[str, ...]:
+    if isinstance(values, str):
+        raise TypeError(f'{name} must be a sequence of dot-separated paths')
+    ####
+    try:
+        paths = tuple(values)
+    except TypeError as error:
+        raise TypeError(f'{name} must be a sequence of dot-separated paths') from error
+    ####
+    if any(not isinstance(path, str) or not path or any(not part for part in path.split('.')) for path in paths):
+        raise ValueError(f'{name} paths must be nonempty dot-separated key paths')
+    ####
+    if len(set(paths)) != len(paths):
+        raise ValueError(f'{name} paths must be unique')
+    ####
+    return paths
+####
+
+
+def _context_path_value(context: Mapping[str, object], path: str) -> object:
+    value: object = context
+    for key in path.split('.'):
+        if not isinstance(value, Mapping) or key not in value:
+            raise KeyError(path)
+        ####
+        value = value[key]
+    ####
+    return value
+####
+
+
+def _finite_context_number(value: object) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    ####
+    try:
+        numeric = float(value)
+    except OverflowError:
+        return None
+    ####
+    return numeric if isfinite(numeric) else None
+####
+
+
+def _thaw_context_value(value: object) -> object:
+    if isinstance(value, Mapping):
+        return {key: _thaw_context_value(item) for key, item in value.items()}
+    ####
+    if isinstance(value, tuple):
+        return tuple(_thaw_context_value(item) for item in value)
+    ####
+    if isinstance(value, list):
+        return [_thaw_context_value(item) for item in value]
+    ####
+    return value
+####
+
+
+def _interpolate_context_paths(
+    lower: Mapping[str, object],
+    upper: Mapping[str, object],
+    paths: tuple[str, ...],
+    fraction: float,
+) -> dict[str, object]:
+    result = cast(dict[str, object], _thaw_context_value(lower))
+    for path in paths:
+        first = _finite_context_number(_context_path_value(lower, path))
+        second = _finite_context_number(_context_path_value(upper, path))
+        if first is None or second is None:
+            raise ValueError(
+                f'interpolated context path {path!r} must contain finite numeric data'
+            )
+        ####
+        current = result
+        parts = path.split('.')
+        for key in parts[:-1]:
+            child = current[key]
+            if not isinstance(child, dict):
+                raise ValueError(f'interpolated context path {path!r} is not a mapping')
+            ####
+            current = child
+        ####
+        current[parts[-1]] = _linear_interpolate(first, second, fraction)
+    ####
+    return result
 ####
 
 
@@ -183,7 +332,7 @@ def _interpolate_pose(first: Pose, second: Pose, fraction: float) -> Pose:
         frame_id=first.frame_id,
         translation_m=cast(
             tuple[float, float, float],
-            tuple(left + (right - left) * fraction for left, right in zip(first.translation_m, second.translation_m)),
+            tuple(_linear_interpolate(left, right, fraction) for left, right in zip(first.translation_m, second.translation_m)),
         ),
         rotation_xyzw=_slerp(first.rotation_xyzw, second.rotation_xyzw, fraction),
     )
@@ -264,6 +413,12 @@ class MissionState:
 ####
 
 
+MissionRayTransferForRequestAtState: TypeAlias = Callable[
+    [MissionState, SpectralRayTransferRequest],
+    ProviderSpectralRayTransferResult,
+]
+
+
 def _resolve_atmospheric_path_layers(
     resolver: Callable[[MissionState], Sequence[AtmosphericPathLayer] | None] | None,
     state: MissionState,
@@ -291,6 +446,178 @@ def _resolve_atmospheric_path_layers(
         )
     ####
     return layers
+####
+
+
+def mission_state_digest_sha256(state: MissionState) -> str:
+    """Digest every mission-state component that can affect a product input."""
+
+    if not isinstance(state, MissionState):
+        raise TypeError("state must be MissionState")
+    ####
+    return canonical_digest(
+        {
+            "schema": MISSION_TIMELINE_SCHEMA,
+            "time_s": state.time_s,
+            "source_pose": state.source_pose.model_dump(mode="json"),
+            "dynamic_state": state.snapshot_dynamic_state(),
+            "ambient_state": state.snapshot_ambient_state(),
+        }
+    )
+####
+
+
+def _validate_mission_ray_transfer_binding(
+    state: MissionState,
+    request: SpectralRayTransferRequest,
+    result: ProviderSpectralRayTransferResult,
+) -> None:
+    if not isinstance(state, MissionState):
+        raise TypeError("state must be MissionState")
+    ####
+    if not isinstance(request, SpectralRayTransferRequest):
+        raise TypeError("ray-transfer request must be SpectralRayTransferRequest")
+    ####
+    if not isinstance(result, ProviderSpectralRayTransferResult):
+        raise TypeError("ray-transfer result must be SpectralRayTransferResult")
+    ####
+    if request.ray_frame_id != result.metadata.output_frame_id:
+        raise ValueError("ray-transfer request frame must match its result frame")
+    ####
+    if result.metadata.request_digest_sha256 != canonical_digest(request):
+        raise ValueError("ray-transfer result must match its exact request")
+    ####
+    snapshot = result.metadata.snapshot
+    if snapshot.time_s != state.time_s:
+        raise ValueError("ray-transfer snapshot time_s must exactly match the mission state")
+    ####
+    if snapshot.source_pose != state.source_pose:
+        raise ValueError("ray-transfer snapshot source_pose must exactly match the mission state")
+    ####
+    expected_dynamic_digest = canonical_digest(state.snapshot_dynamic_state())
+    if snapshot.dynamic_state_digest_sha256 != expected_dynamic_digest:
+        raise ValueError("ray-transfer dynamic state must exactly match the mission state")
+    ####
+    expected_ambient_digest = canonical_digest(state.snapshot_ambient_state())
+    if snapshot.ambient_state_digest_sha256 != expected_ambient_digest:
+        raise ValueError("ray-transfer ambient state must exactly match the mission state")
+    ####
+    expected_shape = (len(request.ray_origins_m), len(request.wavelengths_m))
+    matrices = (
+        ("source_spectral_radiance", result.source_spectral_radiance),
+        ("background_transmittance", result.background_transmittance),
+        ("validity_mask", result.validity_mask),
+    )
+    if result.optical_depth is not None:
+        matrices += (("optical_depth", result.optical_depth),)
+    ####
+    for field_name, matrix in matrices:
+        if len(matrix) != expected_shape[0] or any(
+            len(row) != expected_shape[1] for row in matrix
+        ):
+            raise ValueError(
+                f"ray-transfer {field_name} must align with the exact request axes"
+            )
+        ####
+    ####
+    validate_ray_intervals_for_request(request, result)
+####
+
+
+def _checked_mission_axis_index(name: str, value: object, count: int) -> int:
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise TypeError(f"{name} must be an integer")
+    ####
+    if not 0 <= value < count:
+        raise IndexError(f"{name} is outside the exact ray-transfer request")
+    ####
+    return value
+####
+
+
+@dataclass(frozen=True, slots=True)
+class MissionSignatureInputs:
+    """Flow, optical, and optional path inputs resolved for one exact state."""
+
+    state_digest_sha256: str
+    visualization: StandardizedModelVisualization
+    optical_profile: GrayOpticalProfile
+    atmospheric_path_layers: tuple[AtmosphericPathLayer, ...] | None = None
+
+    def __post_init__(self) -> None:
+        if (
+            len(self.state_digest_sha256) != 64
+            or any(character not in "0123456789abcdef" for character in self.state_digest_sha256)
+        ):
+            raise ValueError("state_digest_sha256 must be a lowercase SHA-256 digest")
+        ####
+        if not isinstance(self.visualization, StandardizedModelVisualization):
+            raise TypeError("visualization must be StandardizedModelVisualization")
+        ####
+        if not isinstance(self.optical_profile, _MISSION_SIGNATURE_OPTICAL_PROFILES):
+            raise TypeError("optical_profile must be a supported mission Signature profile")
+        ####
+        if self.atmospheric_path_layers is not None:
+            layers = tuple(self.atmospheric_path_layers)
+            if not layers or not all(isinstance(layer, AtmosphericPathLayer) for layer in layers):
+                raise TypeError("atmospheric_path_layers must contain AtmosphericPathLayer values")
+            ####
+            object.__setattr__(self, "atmospheric_path_layers", layers)
+        ####
+    ####
+
+    @classmethod
+    def for_state(
+        cls,
+        state: MissionState,
+        *,
+        visualization: StandardizedModelVisualization,
+        optical_profile: GrayOpticalProfile,
+        atmospheric_path_layers: Sequence[AtmosphericPathLayer] | None = None,
+    ) -> "MissionSignatureInputs":
+        """Bind a complete Signature input set to the state that resolved it."""
+
+        return cls(
+            state_digest_sha256=mission_state_digest_sha256(state),
+            visualization=visualization,
+            optical_profile=optical_profile,
+            atmospheric_path_layers=(
+                None if atmospheric_path_layers is None else tuple(atmospheric_path_layers)
+            ),
+        )
+    ####
+####
+
+
+def _validate_mission_signature_inputs(
+    inputs: MissionSignatureInputs,
+    state: MissionState,
+) -> None:
+    if not isinstance(inputs, MissionSignatureInputs):
+        raise TypeError("signature_inputs_at must return MissionSignatureInputs")
+    ####
+    if inputs.state_digest_sha256 != mission_state_digest_sha256(state):
+        raise ValueError("mission Signature inputs must bind the exact mission state")
+    ####
+####
+
+
+def _record_mission_signature_input_binding(
+    signature: SpectralSignatureResult,
+    inputs: MissionSignatureInputs,
+) -> SpectralSignatureResult:
+    metadata = signature.metadata
+    provenance = metadata.provenance
+    provenance_metadata = dict(provenance.metadata)
+    provenance_metadata["mission_signature_input_state_digest_sha256"] = (
+        inputs.state_digest_sha256
+    )
+    provenance_metadata["mission_visualization_digest_sha256"] = canonical_digest(
+        inputs.visualization.model_dump()
+    )
+    updated_provenance = provenance.model_copy(update={"metadata": provenance_metadata})
+    updated_metadata = metadata.model_copy(update={"provenance": updated_provenance})
+    return signature.model_copy(update={"metadata": updated_metadata})
 ####
 
 
@@ -337,13 +664,19 @@ class MissionTimeline:
     """A bounded prescribed mission schedule with deterministic interpolation.
 
     Translation, attitude, altitude, throttle, and remaining propellant mass
-    are interpolated between nodes.  ``operating_point_id`` and the context
-    mappings are held from the lower node because they are discrete/model
-    specific declarations.  Exact node samples always preserve the original
-    declared state.
+    are interpolated between nodes. ``operating_point_id`` and context values
+    are held from the lower node unless their dot-separated paths are listed
+    in ``linear_dynamic_state_paths`` or ``linear_ambient_state_paths``.
+    Declared paths must be finite numeric values at every schedule node. Exact
+    node samples always preserve the original declared state.
     """
 
     states: tuple[MissionState, ...]
+    linear_dynamic_state_paths: tuple[str, ...] = ()
+    linear_ambient_state_paths: tuple[str, ...] = ()
+    _state_times: tuple[float, ...] = field(
+        init=False, repr=False, compare=False, metadata={'canonical': False},
+    )
 
     def __post_init__(self) -> None:
         states = tuple(self.states)
@@ -370,7 +703,41 @@ class MissionTimeline:
                 raise ValueError(f"{field_name} must be supplied at every timeline state or omitted from all states")
             ####
         ####
+        dynamic_paths = _normalize_context_paths(
+            'linear_dynamic_state_paths',
+            self.linear_dynamic_state_paths,
+        )
+        ambient_paths = _normalize_context_paths(
+            'linear_ambient_state_paths',
+            self.linear_ambient_state_paths,
+        )
+        for field_name, paths in (
+            ('dynamic_state', dynamic_paths),
+            ('ambient_state', ambient_paths),
+        ):
+            for path in paths:
+                for state_index, state in enumerate(states):
+                    context = cast(Mapping[str, object], getattr(state, field_name))
+                    try:
+                        value = _context_path_value(context, path)
+                    except KeyError as error:
+                        raise ValueError(
+                            f'{field_name} path {path!r} must exist at every schedule node'
+                        ) from error
+                    ####
+                    if _finite_context_number(value) is None:
+                        raise ValueError(
+                            f'{field_name} path {path!r} must be finite numeric data '
+                            f'at schedule node {state_index}'
+                        )
+                    ####
+                ####
+            ####
+        ####
         object.__setattr__(self, "states", states)
+        object.__setattr__(self, "_state_times", tuple(state.time_s for state in states))
+        object.__setattr__(self, 'linear_dynamic_state_paths', dynamic_paths)
+        object.__setattr__(self, 'linear_ambient_state_paths', ambient_paths)
     ####
 
     @property
@@ -390,14 +757,20 @@ class MissionTimeline:
         if requested_time_s < self.start_time_s or requested_time_s > self.end_time_s:
             raise MissionTimelineRangeError(f"time_s={requested_time_s} lies outside [{self.start_time_s}, {self.end_time_s}]")
         ####
-        state_times = tuple(state.time_s for state in self.states)
-        upper_index = bisect_left(state_times, requested_time_s)
+        upper_index = bisect_left(self._state_times, requested_time_s)
         if self.states[upper_index].time_s == requested_time_s:
             return self.states[upper_index]
         ####
         lower = self.states[upper_index - 1]
         upper = self.states[upper_index]
-        fraction = (requested_time_s - lower.time_s) / (upper.time_s - lower.time_s)
+        span = upper.time_s - lower.time_s
+        if isfinite(span):
+            fraction = (requested_time_s - lower.time_s) / span
+        else:
+            fraction = (requested_time_s * 0.5 - lower.time_s * 0.5) / (
+                upper.time_s * 0.5 - lower.time_s * 0.5
+            )
+        ####
         return MissionState(
             time_s=requested_time_s,
             source_pose=_interpolate_pose(lower.source_pose, upper.source_pose, fraction),
@@ -417,8 +790,18 @@ class MissionTimeline:
                 fraction,
             ),
             operating_point_id=lower.operating_point_id,
-            dynamic_state=lower.dynamic_state,
-            ambient_state=lower.ambient_state,
+            dynamic_state=_interpolate_context_paths(
+                lower.dynamic_state,
+                upper.dynamic_state,
+                self.linear_dynamic_state_paths,
+                fraction,
+            ),
+            ambient_state=_interpolate_context_paths(
+                lower.ambient_state,
+                upper.ambient_state,
+                self.linear_ambient_state_paths,
+                fraction,
+            ),
         )
     ####
 
@@ -522,6 +905,22 @@ class MissionVisualizationSample:
     state: MissionState
     visualization: StandardizedModelVisualization
     visual_product: VisualSectionedTubeResult
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.state, MissionState):
+            raise TypeError("state must be MissionState")
+        ####
+        if not isinstance(self.visualization, StandardizedModelVisualization):
+            raise TypeError("visualization must be StandardizedModelVisualization")
+        ####
+        if not isinstance(self.visual_product, VisualSectionedTubeResult):
+            raise TypeError("visual_product must be VisualSectionedTubeResult")
+        ####
+        expected = _mission_visual_snapshot(self.state, self.visualization)
+        if self.visual_product.metadata.snapshot != expected:
+            raise ValueError("visual product must bind to the exact mission state and visualization")
+        ####
+    ####
 ####
 
 
@@ -619,8 +1018,48 @@ class MissionSignatureSample:
     state: MissionState
     visualization: StandardizedModelVisualization
     optical_profile: GrayOpticalProfile
+    request: SpectralSignatureRequest
     signature: SpectralSignatureResult
     atmospheric_path_layers: tuple[AtmosphericPathLayer, ...] | None = None
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.state, MissionState):
+            raise TypeError("state must be MissionState")
+        ####
+        if not isinstance(self.visualization, StandardizedModelVisualization):
+            raise TypeError("visualization must be StandardizedModelVisualization")
+        ####
+        if not isinstance(self.request, SpectralSignatureRequest):
+            raise TypeError("request must be SpectralSignatureRequest")
+        ####
+        if not isinstance(self.signature, SpectralSignatureResult):
+            raise TypeError("signature must be SpectralSignatureResult")
+        ####
+        metadata = self.signature.metadata
+        if metadata.request_digest_sha256 != canonical_digest(self.request):
+            raise ValueError("signature must bind to the exact mission request")
+        ####
+        if (
+            metadata.snapshot.time_s != self.state.time_s
+            or metadata.snapshot.source_pose != self.state.source_pose
+            or metadata.provenance.metadata.get("mission_signature_input_state_digest_sha256")
+            != mission_state_digest_sha256(self.state)
+        ):
+            raise ValueError("signature must bind to the exact mission state")
+        ####
+        if (
+            metadata.provenance.metadata.get("flow_model_lane") != self.visualization.lane_id
+            or metadata.provenance.metadata.get("flow_model_id") != self.visualization.model_id
+            or metadata.provenance.metadata.get("mission_visualization_digest_sha256")
+            != canonical_digest(self.visualization.model_dump())
+            or metadata.provenance.metadata.get("optical_profile_digest")
+            != canonical_digest(self.optical_profile)
+            or metadata.provenance.metadata.get("atmospheric_path_layer_digest")
+            != ("none" if self.atmospheric_path_layers is None else canonical_digest(self.atmospheric_path_layers))
+        ):
+            raise ValueError("signature must match the mission flow and optical profile")
+        ####
+    ####
 ####
 
 
@@ -628,31 +1067,23 @@ class MissionSignatureSample:
 class MissionSignatureEvaluator:
     """Evaluate a prescribed mission through caller-owned flow/optical resolvers.
 
-    The resolvers are intentionally explicit.  For example, an application
-    can convert altitude to an ambient state, combine throttle with a
-    propulsion table to obtain nozzle conditions, run a selected flow solver,
-    and choose a chemistry/optics profile.  This adapter records that sampled
-    vehicle state while leaving those physical closures visible to the caller.
+    ``inputs_at`` must return one state-bound bundle containing the resolved
+    flow visualization, optical profile, and optional atmospheric path. This
+    keeps the exact state used for each source input explicit in the returned
+    Signature lineage.
     """
 
     timeline: MissionTimeline
-    visualization_at: Callable[[MissionState], StandardizedModelVisualization]
-    optical_profile_at: Callable[[MissionState], GrayOpticalProfile]
+    inputs_at: Callable[[MissionState], MissionSignatureInputs]
     sampling: ModelSignatureSampling | None = None
     allow_partial_results: bool = False
-    atmospheric_path_layers_at: Callable[
-        [MissionState], Sequence[AtmosphericPathLayer] | None
-    ] | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.timeline, MissionTimeline):
             raise TypeError("timeline must be MissionTimeline")
         ####
-        if not callable(self.visualization_at):
-            raise TypeError("visualization_at must be callable")
-        ####
-        if not callable(self.optical_profile_at):
-            raise TypeError("optical_profile_at must be callable")
+        if not callable(self.inputs_at):
+            raise TypeError("inputs_at must be callable")
         ####
         if self.sampling is not None and not isinstance(self.sampling, ModelSignatureSampling):
             raise TypeError("sampling must be ModelSignatureSampling or None")
@@ -660,38 +1091,42 @@ class MissionSignatureEvaluator:
         if not isinstance(self.allow_partial_results, bool):
             raise TypeError("allow_partial_results must be bool")
         ####
-        if self.atmospheric_path_layers_at is not None and not callable(
-            self.atmospheric_path_layers_at
-        ):
-            raise TypeError("atmospheric_path_layers_at must be callable or None")
-        ####
     ####
 
-    def _evaluate_state(self, state: MissionState) -> MissionSignatureSample:
-        visualization = self.visualization_at(state)
-        optical_profile = self.optical_profile_at(state)
-        if not isinstance(visualization, StandardizedModelVisualization):
-            raise TypeError("visualization_at must return StandardizedModelVisualization")
-        ####
-        if not isinstance(
-            optical_profile,
-            (
-                GrayRadiationProfile,
-                SectionedGrayRadiationProfile,
-                LineRadiationProfile,
-                SectionedLineRadiationProfile,
-            ),
-        ):
-            raise TypeError("optical_profile_at must return a supported optical profile")
-        ####
-        atmospheric_path_layers = _resolve_atmospheric_path_layers(
-            self.atmospheric_path_layers_at,
+    def _evaluate_state(
+        self,
+        state: MissionState,
+        *,
+        sampling_override: ModelSignatureSampling | None = None,
+    ) -> MissionSignatureSample:
+        inputs = self.inputs_at(state)
+        return self._evaluate_inputs(
             state,
+            inputs,
+            sampling_override=sampling_override,
         )
+    ####
+
+    def _evaluate_inputs(
+        self,
+        state: MissionState,
+        inputs: MissionSignatureInputs,
+        *,
+        sampling_override: ModelSignatureSampling | None = None,
+    ) -> MissionSignatureSample:
+        _validate_mission_signature_inputs(inputs, state)
+        visualization = inputs.visualization
+        optical_profile = inputs.optical_profile
+        atmospheric_path_layers = inputs.atmospheric_path_layers
+        selected_sampling = (
+            self.sampling
+            if sampling_override is None
+            else sampling_override
+        ) or ModelSignatureSampling()
         signature = evaluate_model_signature(
             visualization,
             optical_profile,
-            sampling=self.sampling,
+            sampling=selected_sampling,
             operating_point_id=state.operating_point_id,
             allow_partial_results=self.allow_partial_results,
             time_s=state.time_s,
@@ -701,10 +1136,19 @@ class MissionSignatureEvaluator:
             atmospheric_path_layers=atmospheric_path_layers,
             time_model=TimeModel.PRESCRIBED_TRANSIENT,
         )
+        signature = _record_mission_signature_input_binding(signature, inputs)
+        request = SpectralSignatureRequest(
+            direction_frame_id=visualization.frame_id,
+            operating_point_id=state.operating_point_id,
+            source_to_observer_directions=selected_sampling.source_to_observer_directions,
+            wavelengths_m=optical_profile.wavelengths_m,
+            allow_partial_results=self.allow_partial_results,
+        )
         return MissionSignatureSample(
             state=state,
             visualization=visualization,
             optical_profile=optical_profile,
+            request=request,
             signature=signature,
             atmospheric_path_layers=atmospheric_path_layers,
         )
@@ -744,17 +1188,9 @@ class MissionSignatureEvaluator:
         samples: list[SignatureTimelineSample] = []
         for time_s in requested_times:
             sample = self.sample_at(time_s)
-            sampling = self.sampling or ModelSignatureSampling()
-            request = SpectralSignatureRequest(
-                direction_frame_id=sample.visualization.frame_id,
-                operating_point_id=sample.state.operating_point_id,
-                source_to_observer_directions=sampling.source_to_observer_directions,
-                wavelengths_m=sample.optical_profile.wavelengths_m,
-                allow_partial_results=self.allow_partial_results,
-            )
             samples.append(
                 SignatureTimelineSample(
-                    request=request,
+                    request=sample.request,
                     result=sample.signature,
                 )
             )
@@ -777,21 +1213,70 @@ class MissionSignatureEvaluator:
         """
 
         sample = self.sample_at(time_s)
-        sampling = self.sampling or ModelSignatureSampling()
-        request = SpectralSignatureRequest(
-            direction_frame_id=sample.visualization.frame_id,
-            operating_point_id=sample.state.operating_point_id,
-            source_to_observer_directions=sampling.source_to_observer_directions,
-            wavelengths_m=sample.optical_profile.wavelengths_m,
-            allow_partial_results=self.allow_partial_results,
-        )
         timeline_sample = SignatureTimelineSample(
-            request=request,
+            request=sample.request,
             result=sample.signature,
         )
         return SignatureTimeline((timeline_sample,)).query_at(
             time_s=sample.state.time_s,
             direction_index=direction_index,
+            wavelength_index=wavelength_index,
+        )
+    ####
+
+    def query_values_at(
+        self,
+        *,
+        time_s: float,
+        direction: tuple[float, float, float],
+        wavelength_m: float,
+    ) -> SignatureTimelineQuery:
+        """Evaluate one exact direction/wavelength at a mission time.
+
+        The requested direction is evaluated directly, even when it is absent
+        from the evaluator's configured direction grid. The wavelength must
+        exactly match the resolved optical profile axis. This method does not
+        interpolate or extrapolate spectral data. The returned Signature
+        remains spectral radiant intensity; it is not ray-resolved radiance.
+        """
+
+        if isinstance(wavelength_m, bool):
+            raise TypeError("wavelength_m must be numeric")
+        ####
+        selected_wavelength_m = _finite("wavelength_m", wavelength_m)
+        if selected_wavelength_m <= 0.0:
+            raise ValueError("wavelength_m must be positive")
+        ####
+        state = self.timeline.sample_at(time_s)
+        inputs = self.inputs_at(state)
+        _validate_mission_signature_inputs(inputs, state)
+        try:
+            wavelength_index = inputs.optical_profile.wavelengths_m.index(
+                selected_wavelength_m
+            )
+        except ValueError as error:
+            raise SignatureTimelineSelectionError(
+                f"wavelength_m={selected_wavelength_m} is not an exact sample "
+                "on the resolved optical profile axis; interpolation is not applied"
+            ) from error
+        ####
+        base_sampling = self.sampling or ModelSignatureSampling()
+        selected_sampling = replace(
+            base_sampling,
+            source_to_observer_directions=(direction,),
+        )
+        sample = self._evaluate_inputs(
+            state,
+            inputs,
+            sampling_override=selected_sampling,
+        )
+        timeline_sample = SignatureTimelineSample(
+            request=sample.request,
+            result=sample.signature,
+        )
+        return SignatureTimeline((timeline_sample,)).query_at(
+            time_s=sample.state.time_s,
+            direction_index=0,
             wavelength_index=wavelength_index,
         )
     ####
@@ -822,6 +1307,41 @@ class MissionProductSample:
     signature: SpectralSignatureResult | None
     atmospheric_path_layers: tuple[AtmosphericPathLayer, ...] | None = None
 
+    def __post_init__(self) -> None:
+        MissionVisualizationSample(self.state, self.visualization, self.visual_product)
+        expected_assessment = assess_model_signature_readiness(
+            self.visualization, optical_profile=self.optical_profile
+        )
+        if self.signature_assessment != expected_assessment:
+            raise ValueError("signature assessment must match the mission flow and optical profile")
+        ####
+        if (self.signature is not None) != expected_assessment.ready:
+            raise ValueError("signature availability must match the mission readiness assessment")
+        ####
+        if self.signature is not None:
+            snapshot = self.signature.metadata.snapshot
+            if snapshot.time_s != self.state.time_s or snapshot.source_pose != self.state.source_pose:
+                raise ValueError("signature must match the exact mission time and source pose")
+            ####
+            binding = self.signature.metadata.provenance.metadata.get(
+                "mission_signature_input_state_digest_sha256"
+            )
+            if binding != mission_state_digest_sha256(self.state):
+                raise ValueError("signature must bind to the exact mission state")
+            ####
+            provenance = self.signature.metadata.provenance.metadata
+            if (
+                provenance.get("mission_visualization_digest_sha256")
+                != canonical_digest(self.visualization.model_dump())
+                or provenance.get("optical_profile_digest") != canonical_digest(self.optical_profile)
+                or provenance.get("atmospheric_path_layer_digest")
+                != ("none" if self.atmospheric_path_layers is None else canonical_digest(self.atmospheric_path_layers))
+            ):
+                raise ValueError("signature must match the mission flow, optics and atmospheric path")
+            ####
+        ####
+    ####
+
     @property
     def signature_available(self) -> bool:
         return self.signature is not None
@@ -833,38 +1353,32 @@ class MissionProductSample:
 class MissionProductEvaluator:
     """Return visual and signature products from the same mission-state sample.
 
-    The visual product is available for every standardized model lane.  When
-    an optical resolver is supplied, the signature is evaluated only if the
-    lane's transport readiness is ``ready``.  Otherwise the returned sample
-    preserves the visual product and exposes the typed readiness block instead
-    of silently substituting a lower-fidelity signature path.
+    The visual product is available for every standardized model lane. When
+    signature inputs are supplied, evaluation requires a state-bound bundle
+    that contains the exact visualization returned for this sample. The
+    signature is evaluated only if the lane's transport readiness is ``ready``;
+    otherwise the visual product remains available with a typed block.
     """
 
     visualization_evaluator: MissionVisualizationEvaluator
-    optical_profile_at: Callable[[MissionState], GrayOpticalProfile] | None = None
+    signature_inputs_at: Callable[
+        [MissionState, StandardizedModelVisualization], MissionSignatureInputs
+    ] | None = None
     sampling: ModelSignatureSampling | None = None
     allow_partial_results: bool = False
-    atmospheric_path_layers_at: Callable[
-        [MissionState], Sequence[AtmosphericPathLayer] | None
-    ] | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.visualization_evaluator, MissionVisualizationEvaluator):
             raise TypeError("visualization_evaluator must be MissionVisualizationEvaluator")
         ####
-        if self.optical_profile_at is not None and not callable(self.optical_profile_at):
-            raise TypeError("optical_profile_at must be callable or None")
+        if self.signature_inputs_at is not None and not callable(self.signature_inputs_at):
+            raise TypeError("signature_inputs_at must be callable or None")
         ####
         if self.sampling is not None and not isinstance(self.sampling, ModelSignatureSampling):
             raise TypeError("sampling must be ModelSignatureSampling or None")
         ####
         if not isinstance(self.allow_partial_results, bool):
             raise TypeError("allow_partial_results must be bool")
-        ####
-        if self.atmospheric_path_layers_at is not None and not callable(
-            self.atmospheric_path_layers_at
-        ):
-            raise TypeError("atmospheric_path_layers_at must be callable or None")
         ####
     ####
 
@@ -875,22 +1389,21 @@ class MissionProductEvaluator:
 
     def _evaluate_visual_sample(self, visual_sample: MissionVisualizationSample) -> MissionProductSample:
         state = visual_sample.state
-        optical_profile = None if self.optical_profile_at is None else self.optical_profile_at(state)
-        atmospheric_path_layers = _resolve_atmospheric_path_layers(
-            self.atmospheric_path_layers_at,
-            state,
+        inputs = (
+            None
+            if self.signature_inputs_at is None
+            else self.signature_inputs_at(state, visual_sample.visualization)
         )
-        if optical_profile is not None and not isinstance(
-            optical_profile,
-            (
-                GrayRadiationProfile,
-                SectionedGrayRadiationProfile,
-                LineRadiationProfile,
-                SectionedLineRadiationProfile,
-            ),
-        ):
-            raise TypeError("optical_profile_at must return a supported optical profile")
+        if inputs is not None:
+            _validate_mission_signature_inputs(inputs, state)
+            if inputs.visualization != visual_sample.visualization:
+                raise ValueError(
+                    "signature inputs must use the exact visualization resolved for this mission state"
+                )
+            ####
         ####
+        optical_profile = None if inputs is None else inputs.optical_profile
+        atmospheric_path_layers = None if inputs is None else inputs.atmospheric_path_layers
         assessment = assess_model_signature_readiness(
             visual_sample.visualization,
             optical_profile=optical_profile,
@@ -910,6 +1423,8 @@ class MissionProductEvaluator:
                 atmospheric_path_layers=atmospheric_path_layers,
                 time_model=TimeModel.PRESCRIBED_TRANSIENT,
             )
+            assert inputs is not None
+            signature = _record_mission_signature_input_binding(signature, inputs)
         ####
         return MissionProductSample(
             state=state,
@@ -954,11 +1469,451 @@ class MissionProductEvaluator:
 
 
 @dataclass(frozen=True, slots=True)
+class MissionRayRadianceQuery:
+    """One exact ray/wavelength radiance sample at a mission state."""
+
+    source_result_id: str
+    request_digest_sha256: str
+    snapshot_id: str
+    mission_state_digest_sha256: str
+    dynamic_state_digest_sha256: str
+    ambient_state_digest_sha256: str
+    time_s: float
+    source_position_frame_id: str
+    source_position_m: tuple[float, float, float]
+    ray_frame_id: str
+    ray_index: int
+    ray_origin_m: tuple[float, float, float]
+    ray_direction: tuple[float, float, float]
+    ray_interval_m: tuple[float, float]
+    wavelength_index: int
+    wavelength_m: float
+    spectral_radiance_W_m2_sr_m: float | None
+    background_transmittance: float | None
+    optical_depth: float | None
+    valid: bool
+    status: SampleStatus
+    hit: bool
+    plume_intersection_t_m: tuple[float, float] | None
+
+    def __post_init__(self) -> None:
+        if (
+            not self.source_result_id
+            or not self.snapshot_id
+            or not self.source_position_frame_id
+            or not self.ray_frame_id
+        ):
+            raise ValueError("ray radiance query source and frame identities must be non-empty")
+        ####
+        for name, digest in (
+            ("request_digest_sha256", self.request_digest_sha256),
+            ("mission_state_digest_sha256", self.mission_state_digest_sha256),
+            ("dynamic_state_digest_sha256", self.dynamic_state_digest_sha256),
+            ("ambient_state_digest_sha256", self.ambient_state_digest_sha256),
+        ):
+            if len(digest) != 64 or any(
+                character not in "0123456789abcdef" for character in digest
+            ):
+                raise ValueError(f"{name} must be a lowercase SHA-256 digest")
+            ####
+        ####
+        object.__setattr__(self, "time_s", _finite("time_s", self.time_s))
+        if len(self.source_position_m) != 3 or not all(
+            isfinite(_finite(f"source_position_m[{index}]", value))
+            for index, value in enumerate(self.source_position_m)
+        ):
+            raise ValueError("source_position_m must be a finite 3-vector")
+        ####
+        if len(self.ray_origin_m) != 3 or not all(
+            isfinite(_finite(f"ray_origin_m[{index}]", value))
+            for index, value in enumerate(self.ray_origin_m)
+        ):
+            raise ValueError("ray_origin_m must be a finite 3-vector")
+        ####
+        if len(self.ray_direction) != 3 or not all(
+            isfinite(_finite(f"ray_direction[{index}]", value))
+            for index, value in enumerate(self.ray_direction)
+        ):
+            raise ValueError("ray_direction must be a finite 3-vector")
+        ####
+        if len(self.ray_interval_m) != 2 or not (
+            isfinite(self.ray_interval_m[0])
+            and isfinite(self.ray_interval_m[1])
+            and 0.0 <= self.ray_interval_m[0] < self.ray_interval_m[1]
+        ):
+            raise ValueError("ray_interval_m must satisfy 0 <= t_min < t_max")
+        ####
+        if isinstance(self.ray_index, bool) or not isinstance(self.ray_index, int) or self.ray_index < 0:
+            raise ValueError("ray_index must be a nonnegative integer")
+        ####
+        if (
+            isinstance(self.wavelength_index, bool)
+            or not isinstance(self.wavelength_index, int)
+            or self.wavelength_index < 0
+        ):
+            raise ValueError("wavelength_index must be a nonnegative integer")
+        ####
+        wavelength_m = _finite("wavelength_m", self.wavelength_m)
+        if wavelength_m <= 0.0:
+            raise ValueError("wavelength_m must be positive")
+        ####
+        if not isinstance(self.valid, bool) or not isinstance(self.hit, bool):
+            raise TypeError("valid and hit must be booleans")
+        ####
+        if not isinstance(self.status, SampleStatus):
+            raise TypeError("status must be SampleStatus")
+        ####
+        if self.valid != (self.status.code is SampleStatusCode.OK):
+            raise ValueError("ray radiance validity must agree with its ray status")
+        ####
+        if self.valid:
+            radiance = _finite(
+                "spectral_radiance_W_m2_sr_m",
+                self.spectral_radiance_W_m2_sr_m,
+            )
+            transmittance = _finite(
+                "background_transmittance", self.background_transmittance
+            )
+            if radiance < 0.0 or not 0.0 <= transmittance <= 1.0:
+                raise ValueError("valid ray radiance and transmittance are outside their physical bounds")
+            ####
+            if self.optical_depth is not None and _finite("optical_depth", self.optical_depth) < 0.0:
+                raise ValueError("optical_depth must be nonnegative")
+            ####
+        elif any(
+            value is not None
+            for value in (
+                self.spectral_radiance_W_m2_sr_m,
+                self.background_transmittance,
+                self.optical_depth,
+            )
+        ):
+            raise ValueError("invalid ray radiance query values must remain masked")
+        elif self.hit or self.plume_intersection_t_m is not None:
+            raise ValueError("invalid ray radiance queries cannot report a plume hit")
+        ####
+        if self.plume_intersection_t_m is not None:
+            interval = self.plume_intersection_t_m
+            if len(interval) != 2 or not (
+                isfinite(interval[0])
+                and isfinite(interval[1])
+                and 0.0 <= interval[0] < interval[1]
+            ):
+                raise ValueError("plume_intersection_t_m must be a valid ray interval")
+            ####
+        ####
+        object.__setattr__(self, "source_position_m", tuple(self.source_position_m))
+        object.__setattr__(self, "ray_origin_m", tuple(self.ray_origin_m))
+        object.__setattr__(self, "ray_direction", tuple(self.ray_direction))
+        object.__setattr__(self, "ray_interval_m", tuple(self.ray_interval_m))
+        object.__setattr__(self, "wavelength_m", wavelength_m)
+        if self.plume_intersection_t_m is not None:
+            object.__setattr__(self, "plume_intersection_t_m", tuple(self.plume_intersection_t_m))
+        ####
+    ####
+####
+
+
+@dataclass(frozen=True, slots=True)
+class MissionRayTransferSample:
+    """One ray-transfer result bound to its exact mission state and request."""
+
+    state: MissionState
+    request: SpectralRayTransferRequest
+    result: ProviderSpectralRayTransferResult
+
+    def __post_init__(self) -> None:
+        _validate_mission_ray_transfer_binding(self.state, self.request, self.result)
+    ####
+
+    @property
+    def wavelengths_m(self) -> tuple[float, ...]:
+        return self.request.wavelengths_m
+    ####
+
+    def query_at(self, ray_index: int, wavelength_index: int) -> MissionRayRadianceQuery:
+        """Return one exact ray/wavelength value without interpolation."""
+
+        ray_index = _checked_mission_axis_index(
+            "ray_index", ray_index, len(self.request.ray_origins_m)
+        )
+        wavelength_index = _checked_mission_axis_index(
+            "wavelength_index", wavelength_index, len(self.request.wavelengths_m)
+        )
+        valid = self.result.validity_mask[ray_index][wavelength_index]
+        return MissionRayRadianceQuery(
+            source_result_id=self.result.metadata.result_id,
+            request_digest_sha256=self.result.metadata.request_digest_sha256,
+            snapshot_id=self.result.metadata.snapshot.snapshot_id,
+            mission_state_digest_sha256=mission_state_digest_sha256(self.state),
+            dynamic_state_digest_sha256=(
+                self.result.metadata.snapshot.dynamic_state_digest_sha256
+            ),
+            ambient_state_digest_sha256=(
+                self.result.metadata.snapshot.ambient_state_digest_sha256
+            ),
+            time_s=self.state.time_s,
+            source_position_frame_id=self.state.source_pose.frame_id,
+            source_position_m=self.state.source_pose.translation_m,
+            ray_frame_id=self.request.ray_frame_id,
+            ray_index=ray_index,
+            ray_origin_m=self.request.ray_origins_m[ray_index],
+            ray_direction=self.request.ray_directions[ray_index],
+            ray_interval_m=(
+                self.request.ray_t_min_m[ray_index],
+                self.request.ray_t_max_m[ray_index],
+            ),
+            wavelength_index=wavelength_index,
+            wavelength_m=self.request.wavelengths_m[wavelength_index],
+            spectral_radiance_W_m2_sr_m=(
+                self.result.source_spectral_radiance[ray_index][wavelength_index]
+                if valid
+                else None
+            ),
+            background_transmittance=(
+                self.result.background_transmittance[ray_index][wavelength_index]
+                if valid
+                else None
+            ),
+            optical_depth=(
+                None
+                if not valid or self.result.optical_depth is None
+                else self.result.optical_depth[ray_index][wavelength_index]
+            ),
+            valid=valid,
+            status=self.result.ray_status[ray_index],
+            hit=self.result.hit_mask[ray_index],
+            plume_intersection_t_m=(
+                None
+                if self.result.plume_intersection_t_m is None
+                else self.result.plume_intersection_t_m[ray_index]
+            ),
+        )
+    ####
+####
+
+
+@dataclass(frozen=True, slots=True)
+class MissionRayTransferTimeline:
+    """Exact ray-transfer samples on one mission ray/wavelength layout.
+
+    Ray origins and directions may change with the mission state. The caller
+    must preserve ray-index meaning across resolver calls; the request schema
+    has no separate stable ray identifier.
+    """
+
+    samples: tuple[MissionRayTransferSample, ...]
+
+    def __post_init__(self) -> None:
+        samples = tuple(self.samples)
+        if not samples:
+            raise ValueError("ray-transfer timeline requires at least one sample")
+        ####
+        if any(not isinstance(sample, MissionRayTransferSample) for sample in samples):
+            raise TypeError("ray-transfer timeline samples must be MissionRayTransferSample")
+        ####
+        if any(
+            second.state.time_s <= first.state.time_s
+            for first, second in zip(samples, samples[1:])
+        ):
+            raise ValueError("ray-transfer timeline times must be strictly increasing")
+        ####
+        reference = samples[0]
+        for sample in samples[1:]:
+            if sample.state.source_pose.frame_id != reference.state.source_pose.frame_id:
+                raise ValueError("ray-transfer timeline must use one source-pose frame")
+            ####
+            if sample.request.ray_frame_id != reference.request.ray_frame_id:
+                raise ValueError("ray-transfer timeline must use one ray frame")
+            ####
+            if sample.request.wavelengths_m != reference.request.wavelengths_m:
+                raise ValueError("ray-transfer timeline must use one wavelength axis")
+            ####
+            if len(sample.request.ray_origins_m) != len(reference.request.ray_origins_m):
+                raise ValueError("ray-transfer timeline must use one ray-index layout")
+            ####
+            if (
+                sample.request.quality_profile != reference.request.quality_profile
+                or sample.request.allow_partial_results
+                != reference.request.allow_partial_results
+            ):
+                raise ValueError("ray-transfer timeline must use one quality and partial-result policy")
+            ####
+        ####
+        object.__setattr__(self, "samples", samples)
+    ####
+
+    @property
+    def times_s(self) -> tuple[float, ...]:
+        return tuple(sample.state.time_s for sample in self.samples)
+    ####
+
+    @property
+    def wavelengths_m(self) -> tuple[float, ...]:
+        return self.samples[0].request.wavelengths_m
+    ####
+
+    def sample_at(self, time_s: float) -> MissionRayTransferSample:
+        selected_time_s = _finite("time_s", time_s)
+        for sample in self.samples:
+            if sample.state.time_s == selected_time_s:
+                return sample
+            ####
+        ####
+        raise MissionTimelineRangeError(
+            f"time_s={selected_time_s} is not an exact ray-transfer timeline sample"
+        )
+    ####
+
+    def query_at(
+        self,
+        *,
+        time_s: float,
+        ray_index: int,
+        wavelength_index: int,
+    ) -> MissionRayRadianceQuery:
+        return self.sample_at(time_s).query_at(ray_index, wavelength_index)
+    ####
+####
+
+
+@dataclass(frozen=True, slots=True)
+class MissionRayTransferEvaluator:
+    """Resolve spectral radiance independently at exact prescribed mission states."""
+
+    timeline: MissionTimeline
+    ray_transfer_at: Callable[[MissionState], MissionRayTransferAtState]
+    ray_transfer_for_request_at: MissionRayTransferForRequestAtState | None = None
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.timeline, MissionTimeline):
+            raise TypeError("timeline must be MissionTimeline")
+        ####
+        if not callable(self.ray_transfer_at):
+            raise TypeError("ray_transfer_at must be callable")
+        ####
+        if self.ray_transfer_for_request_at is not None and not callable(
+            self.ray_transfer_for_request_at
+        ):
+            raise TypeError("ray_transfer_for_request_at must be callable or None")
+        ####
+    ####
+
+    def _evaluate_state(self, state: MissionState) -> MissionRayTransferSample:
+        resolved = self.ray_transfer_at(state)
+        if not isinstance(resolved, tuple) or len(resolved) != 2:
+            raise TypeError(
+                "ray_transfer_at must return (SpectralRayTransferRequest, SpectralRayTransferResult)"
+            )
+        ####
+        return MissionRayTransferSample(
+            state=state,
+            request=resolved[0],
+            result=resolved[1],
+        )
+    ####
+
+    def sample_at(self, time_s: float) -> MissionRayTransferSample:
+        return self._evaluate_state(self.timeline.sample_at(time_s))
+    ####
+
+    def evaluate_timeline(self, times_s: Sequence[float]) -> MissionRayTransferTimeline:
+        try:
+            requested_times = tuple(_finite("times_s item", value) for value in times_s)
+        except TypeError:
+            raise TypeError("times_s must be an iterable of mission times") from None
+        ####
+        if not requested_times:
+            raise ValueError("ray-transfer timeline requires at least one mission time")
+        ####
+        if any(
+            second <= first
+            for first, second in zip(requested_times, requested_times[1:])
+        ):
+            raise ValueError("ray-transfer timeline times must be strictly increasing")
+        ####
+        return MissionRayTransferTimeline(
+            tuple(self.sample_at(time_s) for time_s in requested_times)
+        )
+    ####
+
+    def query_at(
+        self,
+        *,
+        time_s: float,
+        ray_index: int,
+        wavelength_index: int,
+    ) -> MissionRayRadianceQuery:
+        """Resolve a fresh mission state and return one exact radiance sample."""
+
+        return self.sample_at(time_s).query_at(ray_index, wavelength_index)
+    ####
+
+    def evaluate_request_at(
+        self,
+        *,
+        time_s: float,
+        request: SpectralRayTransferRequest,
+    ) -> MissionRayTransferSample:
+        """Evaluate an explicit ray/wavelength request at a prescribed time.
+
+        A request-specific resolver may build a new grid for this call. If
+        none is configured, the state resolver can serve the request only
+        when it already returns the exact same request.
+        """
+
+        if not isinstance(request, SpectralRayTransferRequest):
+            raise TypeError("request must be SpectralRayTransferRequest")
+        ####
+        state = self.timeline.sample_at(time_s)
+        if self.ray_transfer_for_request_at is not None:
+            result = self.ray_transfer_for_request_at(state, request)
+        else:
+            resolved = self.ray_transfer_at(state)
+            if not isinstance(resolved, tuple) or len(resolved) != 2:
+                raise TypeError(
+                    "ray_transfer_at must return "
+                    "(SpectralRayTransferRequest, SpectralRayTransferResult)"
+                )
+            ####
+            resolved_request, result = resolved
+            if not isinstance(resolved_request, SpectralRayTransferRequest):
+                raise TypeError(
+                    "ray_transfer_at must return a SpectralRayTransferRequest"
+                )
+            ####
+            if canonical_digest(resolved_request) != canonical_digest(request):
+                raise ValueError(
+                    "a request-specific ray-transfer resolver is required when "
+                    "request differs from ray_transfer_at output"
+                )
+            ####
+        ####
+        return MissionRayTransferSample(
+            state=state,
+            request=request,
+            result=result,
+        )
+    ####
+
+    def evaluate_cursor(self, cursor: MissionCursor) -> MissionRayTransferSample:
+        if not isinstance(cursor, MissionCursor):
+            raise TypeError("cursor must be MissionCursor")
+        ####
+        if cursor.timeline is not self.timeline:
+            raise ValueError("cursor must originate from this evaluator's timeline")
+        ####
+        return self._evaluate_state(cursor.state)
+    ####
+####
+
+
+@dataclass(frozen=True, slots=True)
 class MissionFpaSample:
     """One explicit downstream FPA evaluation at a mission-state snapshot."""
 
     state: MissionState
-    wavelengths_m: tuple[float, ...]
+    ray_request: SpectralRayTransferRequest
     ray_transfer: ProviderSpectralRayTransferResult
     geometry: FpaPixelGeometry
     detector: DetectorResponse
@@ -970,6 +1925,70 @@ class MissionFpaSample:
     inputs: FpaVisualizationInput
     background_spectral_radiance: tuple[tuple[float, ...], ...] | None = None
     atmospheric_path_layers: tuple[AtmosphericPathLayer, ...] | None = None
+
+    def __post_init__(self) -> None:
+        _validate_mission_ray_transfer_binding(self.state, self.ray_request, self.ray_transfer)
+        expected_source = FpaSourceReference.from_ray_result(
+            self.ray_transfer, request=self.ray_request
+        )
+        if self.source != expected_source:
+            raise ValueError("FPA source must match the exact mission ray result")
+        ####
+        if (
+            self.image.ray_request_digest_sha256 != canonical_digest(self.ray_request)
+            or self.image.ray_result_digest_sha256 != expected_source.content_sha256
+        ):
+            raise ValueError("FPA image must bind to the exact mission ray request and result")
+        ####
+        if (
+            self.image.width_px != self.geometry.width_px
+            or self.image.height_px != self.geometry.height_px
+            or self.image.wavelengths_m != self.ray_request.wavelengths_m
+            or self.image.exposure_s != _finite("exposure_s", self.exposure_s)
+        ):
+            raise ValueError("FPA image must match the mission geometry, wavelengths and exposure")
+        ####
+        if (
+            self.inputs.image != self.image
+            or self.inputs.source != self.source
+            or self.inputs.detector_response != self.detector
+            or self.inputs.camera_optics != self.geometry.camera_optics
+            or self.inputs.digitized != self.digitized
+            or self.inputs.digitization_policy != self.digitization_policy
+        ):
+            raise ValueError("FPA visualization inputs must match the mission sample")
+        ####
+        if self.image.detector_response_id != self.detector.response_id:
+            raise ValueError("FPA image must match the mission detector")
+        ####
+        expected_image = integrate_spectral_ray_result_to_fpa(
+            self.ray_request,
+            self.ray_transfer,
+            geometry=self.geometry,
+            detector=self.detector,
+            exposure_s=self.exposure_s,
+            background_spectral_radiance=self.background_spectral_radiance,
+            atmospheric_path_layers=self.atmospheric_path_layers,
+        )
+        if self.image != expected_image:
+            raise ValueError("FPA image must match the exact mission transfer and instrument inputs")
+        ####
+        if (self.digitized is None) != (self.digitization_policy is None):
+            raise ValueError("FPA digitization requires both output and policy")
+        ####
+        if self.digitization_policy is not None and self.digitized != digitize_expected_electrons(
+            self.image, policy=self.digitization_policy
+        ):
+            raise ValueError("FPA digitization must match the exact image and policy")
+        ####
+    ####
+
+    @property
+    def wavelengths_m(self) -> tuple[float, ...]:
+        """Return the exact wavelength axis from the bound ray request."""
+
+        return self.ray_request.wavelengths_m
+    ####
 
     @property
     def digitized_available(self) -> bool:
@@ -986,9 +2005,11 @@ class MissionFpaTimeline:
 
     A timeline is intentionally stricter than a collection used only for
     logging: every sample must use the same wavelength axis, pixel geometry,
-    and detector response.  This preserves a comparable camera/detector
-    measurement space while allowing the source ray-transfer snapshot,
-    exposure, and expected pixel values to evolve with mission time.
+    detector response, and digitization policy. Pixel mapping is compared independently of its
+    per-request digest, which is expected to change as the mission ray bundle
+    changes. This preserves a comparable camera/detector measurement space
+    while allowing the source ray-transfer snapshot, exposure, and expected
+    pixel values to evolve with mission time.
     """
 
     samples: tuple[MissionFpaSample, ...]
@@ -1012,7 +2033,15 @@ class MissionFpaTimeline:
             if sample.wavelengths_m != reference.wavelengths_m:
                 raise ValueError("FPA timeline samples must use one wavelength axis")
             ####
-            if sample.geometry != reference.geometry:
+            if (
+                sample.geometry.width_px != reference.geometry.width_px
+                or sample.geometry.height_px != reference.geometry.height_px
+                or sample.geometry.ray_pixel_indices_row_col
+                != reference.geometry.ray_pixel_indices_row_col
+                or sample.geometry.ray_collection_weights_m2_sr
+                != reference.geometry.ray_collection_weights_m2_sr
+                or sample.geometry.camera_optics != reference.geometry.camera_optics
+            ):
                 raise ValueError(
                     "FPA timeline samples must use identical pixel geometry"
                 )
@@ -1020,6 +2049,11 @@ class MissionFpaTimeline:
             if sample.detector != reference.detector:
                 raise ValueError(
                     "FPA timeline samples must use one detector response"
+                )
+            ####
+            if sample.digitization_policy != reference.digitization_policy:
+                raise ValueError(
+                    "FPA timeline samples must use one digitization policy"
                 )
             ####
         ####
@@ -1076,8 +2110,8 @@ class MissionFpaTimeline:
         """Project one exact downstream sample into the renderer-neutral FPA view."""
 
         sample = self.sample_at(time_s)
-        resolved_spec = spec or FpaVisualizationSpec.for_source(
-            sample.source,
+        resolved_spec = spec or FpaVisualizationSpec.for_input(
+            sample.inputs,
             view_kind="fpa.overview",
         )
         return project_fpa_view(sample.inputs, resolved_spec)
@@ -1100,7 +2134,7 @@ class MissionFpaEvaluator:
 
     timeline: MissionTimeline
     ray_transfer_at: Callable[[MissionState], MissionRayTransferAtState]
-    geometry_at: Callable[[MissionState], FpaPixelGeometry]
+    geometry_at: Callable[[MissionState, SpectralRayTransferRequest], FpaPixelGeometry]
     detector_at: Callable[[MissionState], DetectorResponse]
     exposure_s_at: Callable[[MissionState], float]
     digitization_policy_at: Callable[
@@ -1150,53 +2184,23 @@ class MissionFpaEvaluator:
         resolved_ray = self.ray_transfer_at(state)
         if not isinstance(resolved_ray, tuple) or len(resolved_ray) != 2:
             raise TypeError(
-                "ray_transfer_at must return (wavelengths_m, SpectralRayTransferResult)"
+                "ray_transfer_at must return (SpectralRayTransferRequest, SpectralRayTransferResult)"
             )
         ####
-        raw_wavelengths, ray_transfer = resolved_ray
+        ray_request, ray_transfer = resolved_ray
+        if not isinstance(ray_request, SpectralRayTransferRequest):
+            raise TypeError(
+                "ray_transfer_at must return a SpectralRayTransferRequest"
+            )
+        ####
         if not isinstance(ray_transfer, ProviderSpectralRayTransferResult):
             raise TypeError(
                 "ray_transfer_at must return the provider SpectralRayTransferResult"
             )
         ####
-        wavelengths = tuple(
-            _finite(f"wavelengths_m[{index}]", value)
-            for index, value in enumerate(raw_wavelengths)
-        )
-        if len(wavelengths) < 2 or any(value <= 0.0 for value in wavelengths):
-            raise ValueError("wavelengths_m must contain at least two positive values")
-        ####
-        if any(
-            right <= left for left, right in zip(wavelengths, wavelengths[1:])
-        ):
-            raise ValueError("wavelengths_m must be strictly increasing")
-        ####
+        _validate_mission_ray_transfer_binding(state, ray_request, ray_transfer)
 
-        snapshot = ray_transfer.metadata.snapshot
-        if snapshot.time_s != state.time_s:
-            raise ValueError(
-                "ray-transfer snapshot time_s must exactly match the mission state"
-            )
-        ####
-        if snapshot.source_pose != state.source_pose:
-            raise ValueError(
-                "ray-transfer snapshot source_pose must exactly match the mission state"
-            )
-        ####
-        expected_dynamic_digest = canonical_digest(state.snapshot_dynamic_state())
-        if snapshot.dynamic_state_digest_sha256 != expected_dynamic_digest:
-            raise ValueError(
-                "ray-transfer snapshot dynamic state must exactly match the mission state"
-            )
-        ####
-        expected_ambient_digest = canonical_digest(state.snapshot_ambient_state())
-        if snapshot.ambient_state_digest_sha256 != expected_ambient_digest:
-            raise ValueError(
-                "ray-transfer snapshot ambient state must exactly match the mission state"
-            )
-        ####
-
-        geometry = self.geometry_at(state)
+        geometry = self.geometry_at(state, ray_request)
         detector = self.detector_at(state)
         if not isinstance(geometry, FpaPixelGeometry):
             raise TypeError("geometry_at must return FpaPixelGeometry")
@@ -1227,10 +2231,13 @@ class MissionFpaEvaluator:
             self.atmospheric_path_layers_at,
             state,
         )
-        source = FpaSourceReference.from_ray_result(ray_transfer)
-        image = integrate_spectral_ray_result_to_fpa(
+        source = FpaSourceReference.from_ray_result(
             ray_transfer,
-            wavelengths,
+            request=ray_request,
+        )
+        image = integrate_spectral_ray_result_to_fpa(
+            ray_request,
+            ray_transfer,
             geometry=geometry,
             detector=detector,
             exposure_s=exposure_s,
@@ -1252,7 +2259,7 @@ class MissionFpaEvaluator:
         )
         return MissionFpaSample(
             state=state,
-            wavelengths_m=wavelengths,
+            ray_request=ray_request,
             ray_transfer=ray_transfer,
             geometry=geometry,
             detector=detector,
@@ -1327,8 +2334,8 @@ class MissionFpaEvaluator:
         """Return a renderer-neutral FPA projection for one mission time."""
 
         sample = self.sample_at(time_s)
-        resolved_spec = spec or FpaVisualizationSpec.for_source(
-            sample.source,
+        resolved_spec = spec or FpaVisualizationSpec.for_input(
+            sample.inputs,
             view_kind="fpa.overview",
         )
         return project_fpa_view(sample.inputs, resolved_spec)

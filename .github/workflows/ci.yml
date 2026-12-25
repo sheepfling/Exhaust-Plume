@@ -22,4 +22,35 @@ jobs:
       - name: Install development dependencies
         run: python -m pip install --editable ".[dev]"
       - name: Run repository CI
-        run: python -m scripts.ci
+        run: |
+          mkdir -p "$RUNNER_TEMP/exhaust-ci"
+          python -m scripts.ci --keep-going \
+            --report "$RUNNER_TEMP/exhaust-ci/ci.json" \
+            --junit "$RUNNER_TEMP/exhaust-ci/pytest.xml"
+      - name: Summarize test evidence
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/exhaust-ci/pytest.xml" ]; then
+            python -m scripts.summarize_pytest_junit \
+              "$RUNNER_TEMP/exhaust-ci/pytest.xml" \
+              --output "$RUNNER_TEMP/exhaust-ci/pytest-summary.json"
+          fi
+      - name: Retain CI evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-evidence-python-${{ matrix.python-version }}
+          path: ${{ runner.temp }}/exhaust-ci/
+          if-no-files-found: warn
+      - name: Build exact-commit distribution evidence
+        if: success() && matrix.python-version == '3.12'
+        run: |
+          python -m scripts.check_build --source-commit "$GITHUB_SHA" \
+            --artifacts "$RUNNER_TEMP/exhaust-release-build"
+      - name: Retain exact-commit distribution evidence
+        if: success() && matrix.python-version == '3.12'
+        uses: actions/upload-artifact@v4
+        with:
+          name: distribution-evidence-${{ github.sha }}
+          path: ${{ runner.temp }}/exhaust-release-build/
+          if-no-files-found: error

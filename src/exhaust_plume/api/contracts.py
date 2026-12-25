@@ -376,6 +376,9 @@ class SpectralRadiantIntensityPayload(StrictFrozenModel):
       if len(values) != wavelength_count or len(mask) != wavelength_count:
         raise ValueError('signature wavelength axis does not match wavelengths_m')
       ####
+      if any(value is not None and value < 0.0 for value in values):
+        raise ValueError('radiant intensity must be nonnegative')
+      ####
       if any(is_valid != (value is not None) for value, is_valid in zip(values, mask)):
         raise ValueError('signature values and validity_mask disagree')
       ####
@@ -435,6 +438,9 @@ class SpectralRayTransferPayload(StrictFrozenModel):
     for source_values, transmittance_values, mask in zip(*matrices):
       if any(len(row) != wavelength_count for row in (source_values, transmittance_values, mask)):
         raise ValueError('ray-transfer wavelength axis does not match wavelengths_m')
+      ####
+      if any(source is not None and source < 0.0 for source in source_values):
+        raise ValueError('source radiance must be nonnegative')
       ####
       if any(value is not None and not 0. <= value <= 1. for value in transmittance_values):
         raise ValueError('background_transmittance must be in [0, 1]')
@@ -504,7 +510,11 @@ class PlumeFluxSection(StrictFrozenModel):
       raise ValueError('cross_section_second_moment_m2 must be symmetric')
     ####
     determinant = moment[0][0] * moment[1][1] - moment[0][1] * moment[1][0]
-    if determinant < -1.e-12:
+    if (
+      moment[0][0] < -1.e-12
+      or moment[1][1] < -1.e-12
+      or determinant < -1.e-12
+    ):
       raise ValueError('cross_section_second_moment_m2 must be positive semidefinite')
     ####
     return self

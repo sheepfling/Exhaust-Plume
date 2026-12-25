@@ -1,5 +1,8 @@
 # Release cleanup: `0.1.0a1`
 
+Historical branch and release cleanup record for the alpha baseline. Current
+candidate integration is tracked in the [reconciliation record](product_suite_candidate_reconciliation_v1.md).
+
 ## Baseline
 
 - Default branch baseline: `main@49d6ffd1839258ce14319e157002005c6d2230e1`.

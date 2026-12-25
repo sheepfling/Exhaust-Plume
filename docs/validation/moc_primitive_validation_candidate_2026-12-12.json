@@ -1,0 +1,1993 @@
+{
+  "artifact_id": "moc-primitive-validation-current-candidate-2026-12-12",
+  "candidate": {
+    "branch": "feature/global-state-feedback",
+    "head": "af5e90be12182e7721779d898b75be928e867c16",
+    "mainline_ref": "upstream/main",
+    "mainline_sha": "f7c8b5ab25e6a0690b394f6adab330f3afe4044a",
+    "tracked_modified_path_count": 125,
+    "untracked_path_count": 127,
+    "worktree_state": "dirty"
+  },
+  "claim_status": "not_accepted",
+  "command": "PYTHONPATH=.:src python3 scripts/validate_moc_primitives.py --output /private/tmp/exhaust_plume_moc_primitive_validation_20261212_negative_turn.json",
+  "generated_date_utc": "2026-12-12",
+  "report_payload": {
+    "format": "JSON compressed with deterministic gzip (mtime=0)",
+    "gzip_path": "moc_primitive_validation_candidate_2026-12-12.json.gz",
+    "raw_bytes": 31768681,
+    "gzip_bytes": 3330384,
+    "compression_ratio": 0.104832,
+    "raw_sha256": "5d392485eaba67b6928bcdbe3e5d5837e6232fbb5643cf0a3697fb178eb379c9",
+    "gzip_sha256": "4b001226f84cddffbccfb48bf0f63f2d47cd043df858e0142c78284ed3472c45",
+    "gzip_round_trip_exact": true
+  },
+  "runtime": {
+    "platform": "macOS-26.6.2-arm64-arm-64bit",
+    "python": "3.12.3"
+  },
+  "schema_id": "exhaust-plume.validation-report-artifact@1",
+  "scope_limitations": [
+    "This is a research/diagnostic MOC foundation run generated from a dirty worktree, not release-frozen evidence.",
+    "The physical foundation gate failed; claim_status remains not_accepted.",
+    "It does not establish provider validation, Signature acceptance, ray-transfer acceptance, or FPA acceptance."
+  ],
+  "source_inputs": {
+    "file_count": 403,
+    "aggregate_sha256": "cb412a214d2d2d233c1118fdf7f0081d4a3e4fcda6d6ba9fc5f1dbfdbfe30fc6",
+    "aggregate_algorithm": "SHA-256 of compact canonical UTF-8 JSON for the path-sorted {path, sha256} list",
+    "files": [
+      {
+        "path": "pyproject.toml",
+        "sha256": "d9c2b2536c3de96e3cafe11998b9212e557d52e29f9cd27ccb1515fc6f6681d4"
+      },
+      {
+        "path": "scripts/validate_moc_primitives.py",
+        "sha256": "df0bc78b8614df6e75baeab8b7b3f2de24ec0a04072ff0ed65fd6b7e41eeff58"
+      },
+      {
+        "path": "src/exhaust_plume/__init__.py",
+        "sha256": "39f647b74773b72a148dd93ec70a8493b832a7aead4798e46fc88aef9243a464"
+      },
+      {
+        "path": "src/exhaust_plume/api/__init__.py",
+        "sha256": "20f21335538f693e4e1e1b02e06301fe1d58d0552907be1b32c8e0914f3b6770"
+      },
+      {
+        "path": "src/exhaust_plume/api/adapters.py",
+        "sha256": "88601adc876ef0b35754cfc074191666995dc51b7c7dd6e4008d8321dcac4ed2"
+      },
+      {
+        "path": "src/exhaust_plume/api/capabilities.py",
+        "sha256": "b4d8320ac1f64d91b231e53c0970ac72d5b9d2aaef965d37b365d52cffa21004"
+      },
+      {
+        "path": "src/exhaust_plume/api/compatibility.py",
+        "sha256": "68f026f4f42fac663562f680172093c3f42a1672671f2aaab2f50ef232e46a89"
+      },
+      {
+        "path": "src/exhaust_plume/api/contracts.py",
+        "sha256": "9c84b6070f22ff576bfaadc6dcc6b1c8ca1f0779427e75e6f3e162489026ef4b"
+      },
+      {
+        "path": "src/exhaust_plume/api/errors.py",
+        "sha256": "a8e707febd8c1f1b02c8a2e2639b48313c6d307bc2258f517ec864122b6fc9e4"
+      },
+      {
+        "path": "src/exhaust_plume/api/lifecycle.py",
+        "sha256": "060dd60b9708d73448122bb097a45697f661f08018721294b2bdaa8d6afbad1d"
+      },
+      {
+        "path": "src/exhaust_plume/api/prescribed.py",
+        "sha256": "e7fe31d33238cb804e8e82b85a53dbab42a17ecdcff1317a547b76b1d3ddfb96"
+      },
+      {
+        "path": "src/exhaust_plume/api/spatial_visualization.py",
+        "sha256": "890b3d26ca409c0f5ca9430e2af42106fa78e4760efd6d892112bcecaf06cc77"
+      },
+      {
+        "path": "src/exhaust_plume/api/v1.py",
+        "sha256": "d77964ca686f6d84f0fbdde01b23fbe75db5cf3f705f6f64f855861f04e3456d"
+      },
+      {
+        "path": "src/exhaust_plume/api/visualization.py",
+        "sha256": "c51c535b32aff6ca4e5eba98c37b4a89b7a294683f9e1d78e4aadce3d34b1974"
+      },
+      {
+        "path": "src/exhaust_plume/api/visualization_spec.py",
+        "sha256": "63005fb01c05b6fc73f5af9cc6b039930a8abe2ac556936eee22b62c5d6ede15"
+      },
+      {
+        "path": "src/exhaust_plume/api/visualization_v1.py",
+        "sha256": "655ca5a05162c6896dbd7e494bb6be31f83279aadd10664851f5c1ff2db2dc44"
+      },
+      {
+        "path": "src/exhaust_plume/compat/__init__.py",
+        "sha256": "0ea148efed94894aa1e7f31f41cc388cdf300d0638654e9ca2263cb2064d4cfa"
+      },
+      {
+        "path": "src/exhaust_plume/compat/legacy_plume.py",
+        "sha256": "eab1d0565381477792124a4cb10aa33cb9bb23de460962fb0daa7ef61fb967b2"
+      },
+      {
+        "path": "src/exhaust_plume/constants.py",
+        "sha256": "4cb95546f839eb75dea36918128f8c99724bc123e813dbb28d50ece747d5db16"
+      },
+      {
+        "path": "src/exhaust_plume/contracts/__init__.py",
+        "sha256": "a3c6f16e0853d051ae0c32eafce17b96d7876b51b021635b07eefa30935955c2"
+      },
+      {
+        "path": "src/exhaust_plume/contracts/capability.py",
+        "sha256": "49751c0852c8e1c3a61eefb77d5f7701cde975058178ab23e2d19ce5a4ed5f74"
+      },
+      {
+        "path": "src/exhaust_plume/contracts/common_v1.py",
+        "sha256": "5036fed996521284c8493b3672644424e22835586491baa044c90fa8b560e25c"
+      },
+      {
+        "path": "src/exhaust_plume/contracts/conformance_v1.py",
+        "sha256": "639e3de50a2a9a74d034d20d720afecf58ce651d3cfa92a9f85eb3ad1182cb83"
+      },
+      {
+        "path": "src/exhaust_plume/contracts/descriptor.py",
+        "sha256": "dae0266b0b4d11b7332be64a50c4c6673c865f56075eb161a288f1ec55aa76d5"
+      },
+      {
+        "path": "src/exhaust_plume/contracts/errors.py",
+        "sha256": "0884ebec76dc035ae748bcc38ebc19209682e27d90eb38893f83b7ccb15524d7"
+      },
+      {
+        "path": "src/exhaust_plume/contracts/execution.py",
+        "sha256": "9aade92ee7136b319c5304f8ed1fb6bd6be663d0cb9498c7fbf343f6898faeef"
+      },
+      {
+        "path": "src/exhaust_plume/contracts/handoff.py",
+        "sha256": "6d33582fc135ae345774d602c5def81c4f0994567a7a564a1bf9186456d54b78"
+      },
+      {
+        "path": "src/exhaust_plume/contracts/lifecycle_v1.py",
+        "sha256": "256340b547882b52e195e5426c5fe8669b68238cfac9dec23435e19330936881"
+      },
+      {
+        "path": "src/exhaust_plume/contracts/provenance.py",
+        "sha256": "43ad888bf5a06b22b4921312ea1fd5356e4c1bd40b88a144d409cf9362dbc8d9"
+      },
+      {
+        "path": "src/exhaust_plume/contracts/radiometry.py",
+        "sha256": "87c0f992fd1cb551aed42b53d8cb64c1bfd59d7cdb696fb94b8aed41d0879ca7"
+      },
+      {
+        "path": "src/exhaust_plume/contracts/ray_transfer_v1.py",
+        "sha256": "7d1fa428cee17000aad17422bc3d8d79b1c0053d468fc8ca270e78b23ad5f5a5"
+      },
+      {
+        "path": "src/exhaust_plume/contracts/schema_v1.py",
+        "sha256": "21c5407e8420d9323187699ef581f84f82dfae5e027450d3148e51d00d0e75e5"
+      },
+      {
+        "path": "src/exhaust_plume/contracts/signature_v1.py",
+        "sha256": "de8ce34bc971ec4ec906197b2162fa9e036585b6a462a5a90a0ae9a091d0c461"
+      },
+      {
+        "path": "src/exhaust_plume/contracts/snapshot.py",
+        "sha256": "f76a5a8fed358b90376b616ad841c58e15e6756622b9216ca4740a3be24f96b7"
+      },
+      {
+        "path": "src/exhaust_plume/contracts/spatial.py",
+        "sha256": "16ca54b7fb31e2ec99dca5465663e33558cee2ddd10fe53a630d4626d624b917"
+      },
+      {
+        "path": "src/exhaust_plume/contracts/specs_v1.py",
+        "sha256": "3260399ecc1b302c47e5d455808fa6e5d7b07b4bbe5c4c47c031457bf1fd63f9"
+      },
+      {
+        "path": "src/exhaust_plume/contracts/termination.py",
+        "sha256": "2a8e9bfe5ac633a07a60d7e83112a20ac23d7d284e973cf3bbe67cc042ba6653"
+      },
+      {
+        "path": "src/exhaust_plume/contracts/visual_v1.py",
+        "sha256": "57f9a8432838e051f07542e44233d6c534330c1e953a739dc87c88db4e328672"
+      },
+      {
+        "path": "src/exhaust_plume/etc/__init__.py",
+        "sha256": "658a053a44bcf7124dcf7adcf75e0ebb7d9acf5f28bcac62c1d5dd5618f5e094"
+      },
+      {
+        "path": "src/exhaust_plume/etc/logging_config.yaml",
+        "sha256": "7c710be21b4172323b78517bbfa8d2e0c74f64e01de35d2011421f43fc680e24"
+      },
+      {
+        "path": "src/exhaust_plume/geometry/__init__.py",
+        "sha256": "b10aa8802c3e85a6e3cc914dba411605c55cf1eae8344790305e8e78cd19d6e0"
+      },
+      {
+        "path": "src/exhaust_plume/geometry/contracts.py",
+        "sha256": "30be8712788dbfc4edd8ed61c8b4970c8894793001123d5dec6ba8693daeb6f9"
+      },
+      {
+        "path": "src/exhaust_plume/geometry/intersections.py",
+        "sha256": "8722a9988c28e78f72755b99277d5fec32f3a8e956386b39cd9815e1111456d1"
+      },
+      {
+        "path": "src/exhaust_plume/geometry/polygons.py",
+        "sha256": "e35e742de3dd7f5c265e324212c7f0d189ee7b53aa7163fb69c9e4a2330795ba"
+      },
+      {
+        "path": "src/exhaust_plume/geometry/ray_intervals.py",
+        "sha256": "edd26a6363871b540565b3de6dbcd05d70b65dafd27beace779c25d5244e8f7b"
+      },
+      {
+        "path": "src/exhaust_plume/log/__init__.py",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": "src/exhaust_plume/log/extra_log_levels.py",
+        "sha256": "ff972c0769087a66878669a352c957e9e9c67326b080495dd3d1c217e51fcc1f"
+      },
+      {
+        "path": "src/exhaust_plume/log/log.py",
+        "sha256": "0cae6d3b9d8a734e46b644c10be0383f090f10787ac16469f59285fb55c6b894"
+      },
+      {
+        "path": "src/exhaust_plume/models/__init__.py",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": "src/exhaust_plume/models/gas/__init__.py",
+        "sha256": "1d077860258ff8212d3f4f6f4e92380d6ed5d22358ab0711d61d1a48f05cdd05"
+      },
+      {
+        "path": "src/exhaust_plume/models/gas/calorically_perfect.py",
+        "sha256": "4d9201e55d86721039622e59f853ea259eb50bfbfdfcc166010efdd7b4780cee"
+      },
+      {
+        "path": "src/exhaust_plume/models/gas/contracts.py",
+        "sha256": "dc538af9363040b6c4f2823b6d4f4864a146a09446cd5157accd1579f8e474d0"
+      },
+      {
+        "path": "src/exhaust_plume/models/gas/frozen_mixture.py",
+        "sha256": "4ce77e14814db5b573f6d045288bc6a0c307286bdc0021596fbddaee39b82f65"
+      },
+      {
+        "path": "src/exhaust_plume/models/integral/__init__.py",
+        "sha256": "e2ed9a392a66bedcfb1f3f6dcb9e397b55365072ce05cf8aa0d199e6a5d26996"
+      },
+      {
+        "path": "src/exhaust_plume/models/integral/straight.py",
+        "sha256": "b7a3c306c82637c667e52694de02132ed139ea8b3acc8d4002dce771b87be156"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/__init__.py",
+        "sha256": "c739b46c78aacebe623be2b91e29e37f9d15b61e8fcc1b29b7f3a220fd9ace93"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/ambient_boundary.py",
+        "sha256": "ee63dc2c36aef7b438a1384c493bccc81905ae7c7946356868027bd813140136"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/ambient_shock_strip.py",
+        "sha256": "49a9fdc613a70acc4edf8cce09ddd8725ca3fe31f593ebe6f4381d9aab7a121b"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/axisymmetric_rotational_characteristics.py",
+        "sha256": "c380ecd732ea52244cbe48ec9f3182609b1650b44e95d75b3f61bd8236c188db"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/boundary.py",
+        "sha256": "db9baf67133528dc14e490940c525672e686ec6d56f188e80b23d338695fd95d"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/caustic_bridge.py",
+        "sha256": "21b37946fd5af33613a042be25601dceee5d05a0264dec0dc08a3ede0e304b5d"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/caustic_continuation.py",
+        "sha256": "cb7463bf76a49990ac1dd1a718c9306d095ec31ac2775e187bc2e7bcde1938ea"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/caustic_remesh.py",
+        "sha256": "9c691da0bce8ee010ada46511fbcaeffd078ae822fd6912a0db4b7720e9180e6"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/caustic_restart.py",
+        "sha256": "35f2e48aea0a69f1b7a9ea566149b3a7c49392189ee9754dca1f75ac66b0acd5"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/caustic_shock.py",
+        "sha256": "eba263f379c34042a52d0788b916749fe895847bd74f9a24d64f227e1fb264ce"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/caustic_terminal.py",
+        "sha256": "f13e99f5f1c376e33347aebb19363f5a0b7875c780ccee58a86978a305fec0a9"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/caustic_upstream_remesh.py",
+        "sha256": "ba41dec69a578c7ae5fbc3bb3cc1c5aca31696ed3066355c7de0195f97f90bfe"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/chain.py",
+        "sha256": "a72963c1334f0a912d9ded5f5254e7d5afc3b3d89ab416b693a21d116ef81fc4"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/compression.py",
+        "sha256": "48b8087812d41b696dfe366e9adaf57247ea648671a7a25b14360bab56f8645a"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/coupled.py",
+        "sha256": "0eeacf481f8f20f1f209bbf48d982356cf3e63403696f3c0073ec14ff89eda27"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/coupled_euler_free_boundary.py",
+        "sha256": "3629b9a85fcfb23c445a69b215151ad6d7b5e308ef3cb4f314351bea21900272"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/euler_ambient_attachment.py",
+        "sha256": "40e1a8cf4435994b8aa84eda1d8a2746a1a66b7a71faef707f01e23faa8fe74e"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/euler_ambient_attachment_reflection.py",
+        "sha256": "06fdab2a64a4f9464114cb24899f0504a45bc2f2aec29aa7e7dfb58d8043d21a"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/euler_ambient_field.py",
+        "sha256": "9013dbd250bc07ef7dbd9b9255e6ddccee301dd48ccdd1d60897a06431b31e82"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/euler_characteristic_field.py",
+        "sha256": "45ce9583cdc573622644779d6b5c817e62f12bcb56782f0483103e96f09af79c"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/euler_entropy_carry.py",
+        "sha256": "5579b657941431f1bb16477f3c9e37198acf0d1d57363d91625ca82eed11a41a"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/euler_entropy_characteristic_continuation.py",
+        "sha256": "fc7c9d7eee0b2107f341faa646104562700e66370ebc2833978dbb48030ce11c"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/euler_entropy_characteristic_continuation_closure.py",
+        "sha256": "7113524b04972467a0099871d9c179a6f4399c3179eea77c86c1062e215a775b"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/euler_entropy_characteristic_continuation_refinement.py",
+        "sha256": "92d5f776f669ab948615648883cd1b44d3a7f39718070b8be34d063da06e8597"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/euler_entropy_characteristic_continuation_remesh.py",
+        "sha256": "5f03527855cb4b3fb257ee18732a67560cbf31e70c87ae05a1bc57d614507115"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/euler_entropy_characteristic_coupling.py",
+        "sha256": "bbc1f4bf1fbf22515e1fd8ec8fda17de1873b4c835ba6fbf01b2bf23c165fd82"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/euler_entropy_characteristic_field.py",
+        "sha256": "1f0c596c8407e07f62104822c4c650d91167355c0d38b0e1d98502cebcb3ca15"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/euler_entropy_characteristic_free_boundary.py",
+        "sha256": "c41bc5d95e38137b9d1a4b1e6471f72111043d6f74b6aa195deb1d90bce1befa"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/euler_entropy_characteristic_frontier.py",
+        "sha256": "c59fd67103e23d738a2e345a8171c25696f086ec806605ae846014cae10303f3"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/euler_entropy_characteristic_frontier_reconciliation.py",
+        "sha256": "b6983c48913c08c67beeee41046696bcdefb4cfe909079095555ab5ba5466766"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/euler_entropy_characteristic_remesh_free_boundary.py",
+        "sha256": "236cc5cf4c946d7b080cf8d75733bbcbeaadbe77826ed81cdce41576eb20ad57"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/euler_entropy_characteristic_transport.py",
+        "sha256": "c75e6d3765560e7e8b9629dd1ef19238711f4389933363bc6f959ab31e4aa865"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/euler_entropy_refinement.py",
+        "sha256": "ae0f70bb8dcd9e15139a6969eaa103453c3026f72a5eb247aea5596fb4b14ae1"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/euler_first_wedge_remesh.py",
+        "sha256": "bbf4592c7557de7dad37628099c8cd22b685692b010527eedda3ff7cb0f00289"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/euler_physical_field.py",
+        "sha256": "18c2b70ec766b4c9a2dee650a78cd9c7887bf2445c6d61439624dfdeac925a2c"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/euler_post_shock.py",
+        "sha256": "c120a47aa1fafbe4af3bab77e3eaf952832199f8da0b73c7f0ae7865ab5d250c"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/euler_shock_boundary.py",
+        "sha256": "0a6531575da81d9a2c03138efeea65f52a27acbcc33ce667a527a5458fb24107"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/euler_terminal_wedge.py",
+        "sha256": "44f6f11467fd3ab585bdc66eb2801991913656f512fa391ec30e766c3a4f5f18"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/euler_two_sided_conservative_residual_solve.py",
+        "sha256": "2e2c58e54a094af26c5339460474630d6bff9807d7fa15708e630e5b9fb2a832"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/euler_two_sided_field_iteration.py",
+        "sha256": "8e040ba5b12c60060fb307247656f0cad6ea637f26af22d02188f934391777d9"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/euler_two_sided_interface_law.py",
+        "sha256": "4a07873efa2b089c68609caa7e27cada4d7db1cab15a83fd039a68394147d993"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/euler_two_sided_moving_interface.py",
+        "sha256": "d81db8df63513d6fe8536c8f14896fbb5d5a223676616086e7a39d5280023aa7"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/euler_two_sided_terminal_closure.py",
+        "sha256": "c01292f23f15997343b6397d28c20cd7873df9777a98e7d1363f8c87ce20c052"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/euler_two_sided_terminal_refinement.py",
+        "sha256": "999ba241f8c49d53cf7d4e7840e9b1bd20ab4a3f934c1ae982a8ab37e7018a02"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/family_band_solver.py",
+        "sha256": "93284098486325076e981281c3cf506a489b0343d61a7c0bc438e9f16de471c4"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/fan.py",
+        "sha256": "23a145a70239dcc12902f12756972a2cd71fc672cbd7a10b20881cdcb4265eca"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/field_continuation.py",
+        "sha256": "11148600ef15d00282cdfccd6de690592e91cfd47070dce5db5a4d362855fd3d"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/first_cell.py",
+        "sha256": "a6b6d339d176b3688385d8efae8883249d502a90cfe6ce7d982de53236c52e53"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/first_cell_candidate.py",
+        "sha256": "7ce85fb7234cfe452f828a0564bff0cc5ce1f4e9d006595c7c049c181a754bab"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/first_cell_closure.py",
+        "sha256": "a1d57056033a0379d1a1505447bb7b2f1e6b2d415c830198c547a7e49842e464"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/first_cell_free_boundary.py",
+        "sha256": "7c4a5b4c408df1398810aa30cf1ef670f7c452b7e3f49d5d371f92c53b274a6a"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/free_boundary.py",
+        "sha256": "39cd9f4828f1ad6a4726c31f3f560ec4acaa3521f129874f2a9eacaf790da20e"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/global_coupled_downstream.py",
+        "sha256": "cc9fac11fbdbb0c5b9d650725779b127c22f92b04407a7298654c44e190885aa"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/global_frontier_reconciliation.py",
+        "sha256": "5cd561ee8d7b061a9b5947b4ce94b1a4fef38d2b51a135decdd605ed458eabaf"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/global_mixed_regime_characteristic_free_boundary.py",
+        "sha256": "73436f946cc099681746ce2eb3a9fb49108e93c032abf13845fe6fdcf03ddf1c"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/global_mixed_regime_normal_closure.py",
+        "sha256": "93e5d30193849a3259491b642c1e3bbde86f9484958c2bc69ca4e0f25450b6a2"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/global_mixed_regime_state_consumer.py",
+        "sha256": "92f294f4c378df2f1b31a8cd5a67a86e7ddefaf0ed3a7accb910624387dfdff2"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/global_mixed_regime_transonic_interface.py",
+        "sha256": "f3c5cb244c1ffd6cbae6d94ec7814908ee630f3f2f8a7850c5311786f7551c94"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/global_mixed_regime_upstream_characteristic_compatibility.py",
+        "sha256": "7b7c1051ac7d40e47ced981eb7b93f4abaa52ad9acecaf69098c2ce93180dd6a"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/global_mixed_regime_upstream_characteristic_equation.py",
+        "sha256": "89ebcb0a87168fa6cac1b4454fbf0be6c45df7cc9e3956f36988c96cfb1f543d"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/global_mixed_regime_upstream_characteristic_frame.py",
+        "sha256": "f50f8a06b9b81152780940be894b879ffb36d83cd8dccad3d1cf19d3b305e034"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/global_mixed_regime_upstream_state_equation.py",
+        "sha256": "e4530cff8cbddec4eff6290f0be0447638a804575adc10445fba2bbe492cc585"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/global_physical_closure.py",
+        "sha256": "c1e5e29336d13a9c249e61482ffc0fa075434ada12c1166938250042287f6613"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/global_two_sided_moving_interface.py",
+        "sha256": "9209f61a95c1b072f4fd2e21a2e9bbb7c19424173b9ce98cc4c832d7669b31eb"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/mixed_regime.py",
+        "sha256": "8177408e79d8d16d76861ba99973130423af3a355a261ff584f9bc7630a7ab8b"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/mixed_regime_entropy.py",
+        "sha256": "390dd757261cd001bdeff56a2501e9634db925d3bca079e431c1ec31f4505370"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/mixed_regime_entropy_transport.py",
+        "sha256": "e55cedacc2bba2a7d0b1969e17d6fefe234511789e49e6b961b98d8fd1a5f891"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/mixed_regime_planar.py",
+        "sha256": "6e80fe94f5c69077863ccc7efb423c15f096575d662217525dcfab4851977a71"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/mixed_regime_planar_free_boundary.py",
+        "sha256": "cd67baa47a83d004be75ac502b28154077136a892483912ef798d51f5ec51b10"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/mixed_regime_variable_entropy.py",
+        "sha256": "30b688309bc1a8071a7a8adfb332d44456ea2bf0178403f01866ec85e09272ed"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/mixed_wave.py",
+        "sha256": "638cd32412b26ac19cf56468b71e5ba7d44739e8c8a4e0a976997cf0be5c14a6"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/moving_mixed_regime_interface.py",
+        "sha256": "95056da273960b20d695ac515764932f1914b9cb0e36ada334d3a8629ba81c50"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/nozzle_lip_expansion.py",
+        "sha256": "37fa0a37783ea07a6ea5241265c8c285eb8168446267ae603160123349dab20f"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/nozzle_lip_reflected_boundary.py",
+        "sha256": "213775356834f759729528f765beee80d67da40da1b091df8be63f87d589d069"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/physical_cell.py",
+        "sha256": "2b50ca8c2ed73e0d15c521e3ddc2027a6afb8bf7b92419db83f2d1c596ea12a7"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/physical_field_euler_entropy_state.py",
+        "sha256": "e336825a969a575311c11adb0e7e5d9039ffc1726a8d5cedcdb0f8a92893ac26"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/physical_field_euler_reconciliation.py",
+        "sha256": "1a632b0d307182555daaa06fb4c8c9208e87f3b845a1e45dff05f0052e606aee"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/physical_field_shock_front.py",
+        "sha256": "d9a7a6993229e822250a070fb211bede9ed2c93db6e4a5156b2ee5282ecde5da"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/planar_cauchy_net.py",
+        "sha256": "12fa121ff2ae9452be2e2fbf1bb74ebc29f6f90715099f6b9ed68df7220ab7d9"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/planar_nozzle_startline.py",
+        "sha256": "d72c804877ab2b2f1699362d234dc2cc9d5ca8651706fb4fa595581b89488f25"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/planner.py",
+        "sha256": "eac02a5e64ad703913c5e11a84643537f1f28280b4103bbafa68a6e948eb5f54"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/post_shock.py",
+        "sha256": "7717567471a31c472feb6118d0bff649825e1659aa3143e9dab270686ce68cc9"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/primitives.py",
+        "sha256": "e978e85fcb25d4643d2ab7051a3e72841ed2ada77bf7d925c2473114abd19011"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/reflected_domain.py",
+        "sha256": "6f5ae3e5cea7166a6dc423ed6637d37de3a004e756fd4c02d489ad5d78a97147"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/reflected_domain_mixed_regime.py",
+        "sha256": "a07d6c7e5e19f053e462fc0f946c6507412d3008cea955eb6f6094d1bdc240e6"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/reflected_wave_origin.py",
+        "sha256": "d114a87cc7b0bd3711cd07589b474b88894c83093a0496e915e591bb58f2457b"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/rotational_characteristics.py",
+        "sha256": "475795de1a08adba7fdbde43ea7157b0866c0de9558740271390af5d01320fc8"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/rotational_field.py",
+        "sha256": "87cbade222c1cc99c121e36f4dc312b08c5096b466478f29d1cd811a3d245097"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/rotational_source_strip.py",
+        "sha256": "e71fb7a52772880bbb039c31a060f0f2d57f93ed2cb12d1cd12b7b20568521ab"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/shock_chain.py",
+        "sha256": "b8aca7f4a988f050aa017017128bdc4eddc8ccd7a17f79f834d5af6ff0b23a9e"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/source_strip.py",
+        "sha256": "c70a5dcc2881a03cc5fd4f1739e33123be94c4fb2d68914e1c472c735c184753"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/terminal_closure.py",
+        "sha256": "910f6fa6ad4f9df581e2afd01c2dbda1fdcea762c21517177c6dd92453b63245"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/terminal_patch.py",
+        "sha256": "eff526ee9a8ade0d73b91606d27f51f7ce4b16a88f47b1ad61bd28f44510cdf4"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/terminal_patch_solver.py",
+        "sha256": "d3643d9486fdee27b39fd58ebc8d77c084c9bcea2d56351d75a8d1da12eb3703"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/topology.py",
+        "sha256": "c2eeefea60a0b90c580412276cd37718958a3967088b012ed5a0a81f5e79a558"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/transonic_attachment.py",
+        "sha256": "5739a4387bf51514e493174a35f160037e3a45718f997014af247e050b9650c1"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/transonic_interface.py",
+        "sha256": "fcb3cbb081e42616d8b5bc952a76622a3e1489b056fbfdfa08fadae17f4b1360"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/transonic_placement.py",
+        "sha256": "0556ac602581e02c6b84117edddc4da80419028ebabacd911817a3c2986df5fd"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/transonic_transition.py",
+        "sha256": "0da5527e675ae1ae7687d2922e4fc094823ce9017827aa5668b443e8b590d76e"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/zone.py",
+        "sha256": "fc70a88dd45cccd219007f999ff94d391d78626876fdca249f75903ae9cffec7"
+      },
+      {
+        "path": "src/exhaust_plume/models/nozzle/__init__.py",
+        "sha256": "7f3512ef6229f69bbc9740684213a04d41946e4bae9c2dc25df572183d798b51"
+      },
+      {
+        "path": "src/exhaust_plume/models/nozzle/area_mach.py",
+        "sha256": "a5558d13c175c50f1ca4053e59edbe17ba26d048019eafe5ffb95030e108b4e7"
+      },
+      {
+        "path": "src/exhaust_plume/models/nozzle/contracts.py",
+        "sha256": "546eb1f517982eef32c0753240df92dc75eb9168e670ddcaeae7e45a1986285f"
+      },
+      {
+        "path": "src/exhaust_plume/models/nozzle/exit_state.py",
+        "sha256": "09c5f7f8c9f71c4470d2c2c380411c682b7aeea26038b58a080b5eac88ebf43c"
+      },
+      {
+        "path": "src/exhaust_plume/models/nozzle/geometry.py",
+        "sha256": "b452289b3a8dbdd1ab90d9c8fee9ae142629d5580cbdbd9811dfe8dc0372987f"
+      },
+      {
+        "path": "src/exhaust_plume/models/plume/__init__.py",
+        "sha256": "b9e495fd2cce8bcce23c1b282bd5ca3f209d7e6d777292d71bebd2b01c8366d3"
+      },
+      {
+        "path": "src/exhaust_plume/models/plume/_curved_plume_common.py",
+        "sha256": "88fa7e0d6e9be88d8ad755a3629c3e4e0a9bda84796279c1da09910bac6192ff"
+      },
+      {
+        "path": "src/exhaust_plume/models/plume/curved_plume.py",
+        "sha256": "fc659148d533225ed766701e81986820b36023c170bd82b8e5a50c1c2ae62d33"
+      },
+      {
+        "path": "src/exhaust_plume/models/plume/curved_plume_ambient.py",
+        "sha256": "4a9fc5494c84c1fc005b5a40d2b6b6893c002605ca3db28d46c14e6f17357b1e"
+      },
+      {
+        "path": "src/exhaust_plume/models/plume/curved_plume_buoyancy.py",
+        "sha256": "4b4447029450001f1e9d91f51841c1ccbe6d5bfce3836b9c864167be970281f8"
+      },
+      {
+        "path": "src/exhaust_plume/models/plume/curved_plume_closures.py",
+        "sha256": "0ea862eedad082755cce4e48f1ac8837e5325534da5d49e794a69a61e4e329ab"
+      },
+      {
+        "path": "src/exhaust_plume/models/plume/curved_plume_entrainment.py",
+        "sha256": "9b3bba05cf93103b0848db81fa41c66779fa28213f471265d4b6109b9d71f429"
+      },
+      {
+        "path": "src/exhaust_plume/models/plume/curved_plume_exact.py",
+        "sha256": "8c2135db90ac828b9f74f018638dd3b22a4ac46ca2ab02251edd858c74cff3bb"
+      },
+      {
+        "path": "src/exhaust_plume/models/plume/curved_plume_geometry.py",
+        "sha256": "24d47ab5fefb058d5a0e696ee944b4805c9bd6cc31ca424b5c41b7ef7ea93c70"
+      },
+      {
+        "path": "src/exhaust_plume/models/plume/curved_plume_solver.py",
+        "sha256": "28e3480c2a5fdde887d04c9f6647a820f82634de6e0b72609712a5928fab4087"
+      },
+      {
+        "path": "src/exhaust_plume/models/plume/curved_plume_state.py",
+        "sha256": "6ba49bca94c289f301a70f0f8e03fa218347d5392b352bf9dd64bf44ac0642b5"
+      },
+      {
+        "path": "src/exhaust_plume/models/plume/motor_parameters.py",
+        "sha256": "7ca06a270577260676a7f23a627f0191bdbcb89b25f32f5bbb3644db383e81bb"
+      },
+      {
+        "path": "src/exhaust_plume/models/plume/plume_solve.py",
+        "sha256": "377324de1b08595c5ae7400c14bf52321a6404e1a87a435f79f44817eda19db9"
+      },
+      {
+        "path": "src/exhaust_plume/models/plume/projected_areas.py",
+        "sha256": "32c4d08c13f8d73a482409df52291606aee8ae9a05f77c54bf19409790f59f81"
+      },
+      {
+        "path": "src/exhaust_plume/models/plume/run_plume_solve.py",
+        "sha256": "deba239f4be939270a294a69acf13f989c32fd5c8799db7fda99bb532884d6e0"
+      },
+      {
+        "path": "src/exhaust_plume/models/plume/visualization.py",
+        "sha256": "58ce0ab3055835fade9fb830c49f264cea472af7ff383e87717bb0f54721d55a"
+      },
+      {
+        "path": "src/exhaust_plume/models/shock_cells/__init__.py",
+        "sha256": "b27c2491769c721218e7c43e8802ed3f37ef354bb200aa4dccf0a3d7008e403a"
+      },
+      {
+        "path": "src/exhaust_plume/models/shock_cells/contracts.py",
+        "sha256": "7c97e19390f2c90d8c0a1539e77915f8f18cbd07e23611cccc638a3f3ba85442"
+      },
+      {
+        "path": "src/exhaust_plume/models/shock_cells/correlations.py",
+        "sha256": "f3301788ea2eee6af14dd8af1fb429f21ee11e8f70b98a37c68e2824e78881ee"
+      },
+      {
+        "path": "src/exhaust_plume/models/shock_cells/fully_expanded.py",
+        "sha256": "8a3698531d4dabc212be117d3ed4f377e6d96ed32f7d09d84578fe968586fd1b"
+      },
+      {
+        "path": "src/exhaust_plume/models/shock_cells/regime.py",
+        "sha256": "63cdc6d911ef263ae12bd1417b7ba8990b83453cd004ab00aaffb60ef4215e4e"
+      },
+      {
+        "path": "src/exhaust_plume/models/shock_cells/solve.py",
+        "sha256": "8fda679522a1d3e789dad229a868cdf438c7ee47950288a30bafd59196f668d8"
+      },
+      {
+        "path": "src/exhaust_plume/models/shock_train/__init__.py",
+        "sha256": "0f8405cd1a46d13a691a7b1fc5ed3980d54321f8dc52559a7013a991b000be6f"
+      },
+      {
+        "path": "src/exhaust_plume/models/shock_train/contracts.py",
+        "sha256": "138f83ac2170fba79d7abc6ea000eb59ebf45ed5a82681f7df3e94c1b5acd644"
+      },
+      {
+        "path": "src/exhaust_plume/models/shock_train/sensitivity.py",
+        "sha256": "b9eed8933ea204ffa53d9e6332a337b1c68afcc004c2b3a990a6efcafd2b4961"
+      },
+      {
+        "path": "src/exhaust_plume/models/shock_train/train.py",
+        "sha256": "b322a51e292a1ee1eacd55c5094e9644db129783568a5580854220f63b5af799"
+      },
+      {
+        "path": "src/exhaust_plume/products/__init__.py",
+        "sha256": "ed42a11850e5d834aa5c0e653e151ef09f3baeaa70d1a4d875abfff14b40a0ae"
+      },
+      {
+        "path": "src/exhaust_plume/products/_base.py",
+        "sha256": "5be3cb752dde405fac14b7579936679abc21e513c76774460098a3b2b7bc86cc"
+      },
+      {
+        "path": "src/exhaust_plume/products/mission_timeline.py",
+        "sha256": "d7c6665c4f272e985181132a840582c8516f7923f894789c8e818e493c50b05a"
+      },
+      {
+        "path": "src/exhaust_plume/products/moc_axisymmetric_visualization.py",
+        "sha256": "75acba622e9c36f93f6438551f0d8b6129b7554efd2c0c0d1d5cf7ba07c6ae88"
+      },
+      {
+        "path": "src/exhaust_plume/products/moc_rotational_visualization.py",
+        "sha256": "efe931e327efc68d8e6bae9e90541a82e80ad0c3bb95482433c9a19c2c963b09"
+      },
+      {
+        "path": "src/exhaust_plume/products/model_signature.py",
+        "sha256": "6ec1740a2c23fba0910a5783fd1864dc23349707299ff4e97cade1412ae61e05"
+      },
+      {
+        "path": "src/exhaust_plume/products/model_visualization.py",
+        "sha256": "3c344e959448f3e3e320798b03657897783b9792989dd795c42f02cfc58716ae"
+      },
+      {
+        "path": "src/exhaust_plume/products/ray_transfer.py",
+        "sha256": "90201544722a4e3fdab69bea98587b768b0a88039181503e157a4f75163d6dc3"
+      },
+      {
+        "path": "src/exhaust_plume/products/signature.py",
+        "sha256": "19e22b8f0fdc93df48763744d0928bb769e28d8ed87cadcca74ac1fbf7e27e43"
+      },
+      {
+        "path": "src/exhaust_plume/products/signature_cli.py",
+        "sha256": "a3b9bd35970d2d8ed8a13f153a302e60b03f0cdaec0429f7825e15407b57e861"
+      },
+      {
+        "path": "src/exhaust_plume/products/signature_timeline.py",
+        "sha256": "cb9e6048a3d37c4466e197de11636bafa66ec65bfba8f310816e9f0a67e6f4fe"
+      },
+      {
+        "path": "src/exhaust_plume/products/supporting.py",
+        "sha256": "137aa61656ec367db4bbdd280ddd1c1ac2ce92f2ee935ae9aa2cb9e14cd058ed"
+      },
+      {
+        "path": "src/exhaust_plume/products/visual.py",
+        "sha256": "20efa677cf630b3759be8f2a052588bb597fa877a3e6bcbeccc5c4810187d837"
+      },
+      {
+        "path": "src/exhaust_plume/products/visual_cli.py",
+        "sha256": "3ab9cd2f7b0bf4aac6bf5b3532b04151893d8a86c283f5093acd60ff76d208ea"
+      },
+      {
+        "path": "src/exhaust_plume/products/workflow_comparison.py",
+        "sha256": "1dcb21d858deb75ec0c088322f8f877c5aa8b272a5835f66aa61e86c21d94c69"
+      },
+      {
+        "path": "src/exhaust_plume/products/workflow_fpa.py",
+        "sha256": "f0c2ce793c0bd57691cfe81bb9c100c00d3549179d3778d4bc30dcdf1d911b75"
+      },
+      {
+        "path": "src/exhaust_plume/products/workflow_fpa_interactive.py",
+        "sha256": "45c75fac3c209aa7d1e8d8fd67808f38a3e88f280224c64825f4333ee2a56d6d"
+      },
+      {
+        "path": "src/exhaust_plume/products/workflow_gallery.py",
+        "sha256": "1c415c58bf8beae748e19c43c67b4684deae05558ebf75caa7519be0d1b9b285"
+      },
+      {
+        "path": "src/exhaust_plume/products/workflow_interactive.py",
+        "sha256": "a021e824cbbdb3c3e34371cb3e74c3f001ad31959973e00d891f9898130edfbb"
+      },
+      {
+        "path": "src/exhaust_plume/products/workflow_model_gallery.py",
+        "sha256": "36e7c2d792a0abdc86816aba3ec7e11b7c0f6d790d96bfdf8f2cda8d81ef834c"
+      },
+      {
+        "path": "src/exhaust_plume/products/workflow_ray_transfer.py",
+        "sha256": "5f49fc712dad82e4ffd3f67b253f018d8d1c6a38f9f36964c4d3c4079818f7fc"
+      },
+      {
+        "path": "src/exhaust_plume/products/workflow_signature.py",
+        "sha256": "0eae1aef5083aad368b0eea4c40797dcd60ad9bab95af6a0612007db3c2ec62b"
+      },
+      {
+        "path": "src/exhaust_plume/products/workflow_spatial_gallery.py",
+        "sha256": "d317f524b5af8dc67fa8c015a5abeb8c8e8e582f70bc07e7e627d8ec62e3f0d2"
+      },
+      {
+        "path": "src/exhaust_plume/products/workflow_v1_gallery.py",
+        "sha256": "2c85e1c5ced6554cb8ccd801c1eada0b5ac8de835b3863a7bdb2f91c3603e7a2"
+      },
+      {
+        "path": "src/exhaust_plume/products/workflow_visual.py",
+        "sha256": "dee036bdf073f85d521b6af078c219c5227947a68819872fc5f2fd5a706ee969"
+      },
+      {
+        "path": "src/exhaust_plume/providers/__init__.py",
+        "sha256": "2e2a472e9f4ed56a273b8322f65a1d4acbe540e8aac21de0a7d33b0ef35332b1"
+      },
+      {
+        "path": "src/exhaust_plume/providers/adapters.py",
+        "sha256": "b11ca35c40a19e6558fc42c901e7ee72bd00af247d3faa4a26a41e169e2dd933"
+      },
+      {
+        "path": "src/exhaust_plume/providers/compatibility.py",
+        "sha256": "44a3e2f46660fd789ac776b60eaab6da5426d1abff0c4ae67d0f18b12eb962b2"
+      },
+      {
+        "path": "src/exhaust_plume/providers/curved_gray_ray_transfer.py",
+        "sha256": "9d8e495c23c425d02a5096b40319c6fb826ad774f92b361c07af42e583d2378e"
+      },
+      {
+        "path": "src/exhaust_plume/providers/curved_visual.py",
+        "sha256": "393033e7c70b500df4d96d3f423baca215154f33467f09bd82f9f428b4481a79"
+      },
+      {
+        "path": "src/exhaust_plume/providers/gray_ray_transfer.py",
+        "sha256": "7760f3c4ccd2adbfe20961e11d90e43ff9be59b627764c3749687244dfdd98db"
+      },
+      {
+        "path": "src/exhaust_plume/providers/lifecycle.py",
+        "sha256": "b62758da3c33a1f6c97d61671e77357d42caf13e16cae285cf9e4b796f461285"
+      },
+      {
+        "path": "src/exhaust_plume/providers/moc_visual.py",
+        "sha256": "dab485aeec027ab53bf536e436c93e5339dcfd0e1ad782fd31b9c47efa168ceb"
+      },
+      {
+        "path": "src/exhaust_plume/providers/planar_moc_gray_ray_transfer.py",
+        "sha256": "b575741ed2aa3c2eff91885987919514ff5d815612dfffb6fd47ad0e0a409037"
+      },
+      {
+        "path": "src/exhaust_plume/providers/prescribed_visual.py",
+        "sha256": "f5d50b2d0aaa1a1b692a3c51a347d18d98dc365c5a7aa7337dbe8fa364398c49"
+      },
+      {
+        "path": "src/exhaust_plume/providers/shock_cell_visual.py",
+        "sha256": "ebc70858917e9f7bb6d429371c98f44a93ade51788178449baa012c2f718bcc9"
+      },
+      {
+        "path": "src/exhaust_plume/providers/shock_diamond.py",
+        "sha256": "33eec32668f4b32f8e041c8b0b4f46681115f2ddb91f31b45e90648aad003470"
+      },
+      {
+        "path": "src/exhaust_plume/providers/shock_train_visual.py",
+        "sha256": "f664dbe027ebcb4f717aa53b615776eb211dff058484af52e6f9d4ff9cd775b6"
+      },
+      {
+        "path": "src/exhaust_plume/providers/signature_table.py",
+        "sha256": "044d145041b97a82c7eecd8d101f4a2465f8ca4ff7f53405d97b3149c270974b"
+      },
+      {
+        "path": "src/exhaust_plume/providers/static.py",
+        "sha256": "86cf4bec6c220d48ef225262ca0d7b812e5db91ea3ad333fd878d3bc4bcc5f7f"
+      },
+      {
+        "path": "src/exhaust_plume/providers/straight_analytical.py",
+        "sha256": "714fd613fb13fff76ae86c70a7af31944e4441f11de7364566c0b1f30dcd8524"
+      },
+      {
+        "path": "src/exhaust_plume/providers/straight_visual.py",
+        "sha256": "ff2723f45538966409543ee29bb4932d5b8eb1495d60fed47fc37a7090d6a064"
+      },
+      {
+        "path": "src/exhaust_plume/radiation/__init__.py",
+        "sha256": "d5666d31a21d54922aa4b45efd95c1be77f05f870bc7c2b5905a7420b8b6ef3f"
+      },
+      {
+        "path": "src/exhaust_plume/radiation/far_field.py",
+        "sha256": "a82cc9eacc2517873fe88b58b6f079ef55d40044c0f2b4e235b2a613f24c3450"
+      },
+      {
+        "path": "src/exhaust_plume/radiation/gray.py",
+        "sha256": "29d9e6168d692b6858b3593f85ceda9b838661e6bd4aba347e45e1f21aaab014"
+      },
+      {
+        "path": "src/exhaust_plume/radiation/lines.py",
+        "sha256": "2204900420876057f1898303bcfe439c564d3ac3e82b29b5bb083c77825aae45"
+      },
+      {
+        "path": "src/exhaust_plume/radiation/planck.py",
+        "sha256": "c2c733b73eaa7eb98eb1b3b1ecf21c954cce38100aa95bd3053ccdd5c6f9cd06"
+      },
+      {
+        "path": "src/exhaust_plume/util/__init__.py",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": "src/exhaust_plume/util/aero/__init__.py",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": "src/exhaust_plume/util/aero/constants.py",
+        "sha256": "dfbcee8d543a3d420b99877a6234123d390f14b4180affbcb621e793939563fa"
+      },
+      {
+        "path": "src/exhaust_plume/util/aero/expansion_fan.py",
+        "sha256": "0da21d1587a855831ec1cd2f7f85452c335f12f79ee79d740b74fa036c48f8b3"
+      },
+      {
+        "path": "src/exhaust_plume/util/aero/flow_state.py",
+        "sha256": "48a326ebc1a6b1c1f9464129f3359e8c3b52e5af9730817d52c6a02a40db73a6"
+      },
+      {
+        "path": "src/exhaust_plume/util/aero/ideal_gas.py",
+        "sha256": "fa64e8d0eb770ed8e1ba4f52af55861778e4dd850fcbf675335936a68947c560"
+      },
+      {
+        "path": "src/exhaust_plume/util/aero/isentropic_flow.py",
+        "sha256": "79b9881bace4dec84e699f6289cffd47cc5ce4a8ba4451f1eaac00fea2d29b52"
+      },
+      {
+        "path": "src/exhaust_plume/util/aero/misc.py",
+        "sha256": "268a6e29a5f9b19aa7ad7cd8ad94fb322817a6bfac30e36d4676305bba690aee"
+      },
+      {
+        "path": "src/exhaust_plume/util/aero/normal_shock.py",
+        "sha256": "19747aabc99f882f0d3a7475a9cf64c4401fd952f4688a787d64f2151558deb9"
+      },
+      {
+        "path": "src/exhaust_plume/util/aero/oblique_shock.py",
+        "sha256": "bae2c070c05e70b92ac90de5c2096804e4458b29a5443c3a6f5a4244ee839f59"
+      },
+      {
+        "path": "src/exhaust_plume/util/aero/shock_validity.py",
+        "sha256": "02f73bbe29c41ed22981cd6d5e15d15a874c5074043e07e3dffec6fe734e7d07"
+      },
+      {
+        "path": "src/exhaust_plume/util/aero/speed_of_sound.py",
+        "sha256": "3c4c41f4bd2894c37d71fd9bef01b3665d71cd90d0a4705a2a7dd22f6df38b66"
+      },
+      {
+        "path": "src/exhaust_plume/util/arg_util.py",
+        "sha256": "6423c49ad442a813b2494757fbdc59699f74080bf236a7b782f8305cf858ad1d"
+      },
+      {
+        "path": "src/exhaust_plume/util/atmosphere/__init__.py",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": "src/exhaust_plume/util/atmosphere/constants.py",
+        "sha256": "b0a8e46bacf4e49b8444d74b4e2871d831f7f3400d6426c94367e90812e86599"
+      },
+      {
+        "path": "src/exhaust_plume/util/atmosphere/pdas_atmosphere_interpolator.py",
+        "sha256": "61a42ef4bca11bf059abb8223ea25e6248dc1cc3a34074e36e73afbc18a47b71"
+      },
+      {
+        "path": "src/exhaust_plume/util/atmosphere/speed_of_sound.py",
+        "sha256": "18f6429b926cd253703ec72e6c23cc2fbbaec4938ddd68c6be74c6b24bca1eef"
+      },
+      {
+        "path": "src/exhaust_plume/util/comparison.py",
+        "sha256": "b59901b25e93a6b23bbf6325c6d3d680c7190d24ddb760a42e938d92b4f9710c"
+      },
+      {
+        "path": "src/exhaust_plume/util/numeric.py",
+        "sha256": "581cc5438a27828a7deb311c70501f575ba3c0d8c4e3d4c9c3f372916aa4024d"
+      },
+      {
+        "path": "src/exhaust_plume/util/physical_constants.py",
+        "sha256": "e52b5c524ff112b3676a71ea61920582799ef3b8421515ec473bd97200a801d2"
+      },
+      {
+        "path": "src/exhaust_plume/util/pretty_table.py",
+        "sha256": "49ed03a981800748c9aa685ef43c23daa5ee53e75956915ccb2929249da18aff"
+      },
+      {
+        "path": "src/exhaust_plume/validation/__init__.py",
+        "sha256": "7b2088176a807430fbaacaf3d6d63061cc10db047df21d84f213c89c6df8f17d"
+      },
+      {
+        "path": "src/exhaust_plume/validation/_moc_reflected_boundary_domain.py",
+        "sha256": "26772d07560e84f0382ab311995f2c7ee9d6bb5b92bbb32afe19e0ac8c54ced9"
+      },
+      {
+        "path": "src/exhaust_plume/validation/claims.py",
+        "sha256": "a1a999da18456d5ac57f72492392c64c00e75959cf06028cf03270d98af4586c"
+      },
+      {
+        "path": "src/exhaust_plume/validation/cli.py",
+        "sha256": "d3a11671ad2a07d18b351f5a3e37ca20cc69384659a90d9b7b4b84978d1466fa"
+      },
+      {
+        "path": "src/exhaust_plume/validation/envelope.py",
+        "sha256": "735430d3d6a72d04357d8d15be6e6eede77198959db345c872802ed778550ef6"
+      },
+      {
+        "path": "src/exhaust_plume/validation/fpa_observation.py",
+        "sha256": "5aa88e8a04b6014489856a2ff52daf174049e59e45f08539ad4695b58f7db93c"
+      },
+      {
+        "path": "src/exhaust_plume/validation/fpa_operators.py",
+        "sha256": "0c8f41d286065d34a75bdac7105a35f53d541aee5c293d6de46dc9ba3131baa4"
+      },
+      {
+        "path": "src/exhaust_plume/validation/fpa_visualization.py",
+        "sha256": "b7aeadb5f698f99e4c88c651da72fd8acae525e3dd7e6374bf6556c275d831d6"
+      },
+      {
+        "path": "src/exhaust_plume/validation/lane_contracts.py",
+        "sha256": "944979457475089f0b16e938b8a2ae243a84cd0654355f5ca08f6f3cb8f17aee"
+      },
+      {
+        "path": "src/exhaust_plume/validation/measurement_operators.py",
+        "sha256": "2fad95a08d4395ab006258df9415f09706cc011b112ac60262644746a09f111c"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_conservative_boundary_flux_audit.py",
+        "sha256": "2888699bc5da6850ee317ee30e51ea72e9e3f39cb395f472a2ebd09a2a453ccd"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_coupled_euler_free_boundary.py",
+        "sha256": "9fada5988544596f9924df7910498a1eca262979b7b2aa9e56f527e11d1f8304"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_coupled_euler_free_boundary_refinement.py",
+        "sha256": "4e2d30daca001f16406b4362f83650441fda1e54e47002b10d1e428febc67767"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_coupled_euler_pressure_continuation.py",
+        "sha256": "14ddc080f3a38f3a77a562c8132c39f25a2ca241fa50c3348e23957a2a4372c8"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_euler.py",
+        "sha256": "4f30475d4fa1b443b18add02d84ca50f2ecfb52e7e39ebdd9b3f404b82ea66f4"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_euler_attachment_lattice.py",
+        "sha256": "7d2a24c46bd3ae567899fedc9dc3c14e59e64227bd55742cb72d00cfb1782884"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_euler_attachment_patch.py",
+        "sha256": "860dc362f160bcf9bd21002c9a25b4c9e22a1d9e587ddb4a0449d82096ce5fd7"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_euler_characteristic.py",
+        "sha256": "f9a60abc128530a62dd7ae0fbda8de9ba9a4c2ef17227a697bad1a775f5d5694"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_euler_entropy.py",
+        "sha256": "b4f90cbd92cee80d75e443dd95cdf8d22a3eef5f91597ce882a4f926e80e8d84"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_euler_entropy_characteristic_chain.py",
+        "sha256": "b591f779aec7b839acd9653a984c00bfc3b38654a23fecef9fa88943a2c616dd"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_euler_entropy_characteristic_continuation.py",
+        "sha256": "39c14de7c9c1d7f57c9df75febb1f05ddfebd7ae5001c91385b2f29c0c0f3db8"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_euler_entropy_characteristic_continuation_chain.py",
+        "sha256": "0d897dda4376d0120822e2de9225e5cc6367415d0ed31eabe5567bae72607d94"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_euler_entropy_characteristic_continuation_closure.py",
+        "sha256": "8bafe994a9af9f2af46541ad481aa124e62beec31a11f6d112ad6a4566f4706b"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_euler_entropy_characteristic_continuation_refinement.py",
+        "sha256": "aceeeae952a981c1406d41f1c18d68ae9fda00f3e505a531cb79e79a83541c09"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_euler_entropy_characteristic_continuation_remesh.py",
+        "sha256": "50e15894134320932ba9af724b5963f5a0f5474f939f687a7c3a768a51bddff8"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_euler_entropy_characteristic_coupling.py",
+        "sha256": "021c3918a3cc51e97ef4f91af1534456efd94c61ae7293e1dcb08adcd3eb4e1f"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_euler_entropy_characteristic_field.py",
+        "sha256": "ca6840ea38d59028088c3c6541d400935b2ac80c011faf8667c2ff7669131d4e"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_euler_entropy_characteristic_free_boundary.py",
+        "sha256": "1c17bbb72e50b917cf05e2ff54a7af4aa7439257274a8bfdacda4377ee33236c"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_euler_entropy_characteristic_frontier_reconciliation.py",
+        "sha256": "2971b0d6973a7f83bd923a1d3feabc341628638b55decff58be0b253026b3c40"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_euler_entropy_characteristic_remesh_free_boundary.py",
+        "sha256": "8cdc8f09c60adc437ed149a01ea254beb5d43aae1a8634c5df5ed388a1abe6ab"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_euler_entropy_refinement.py",
+        "sha256": "cb1d1c48192b374687e441907aaf5fba82fbe184da1ed46a896c814c90e422fc"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_euler_refinement.py",
+        "sha256": "77095cec13a419ba30f8f00d0a2ef94e8f426e6e7c7d39b58bfd561a4d18e8ad"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_euler_two_sided_conservative_residual.py",
+        "sha256": "a1d8c11d2da1840a24a4e16a4548f68779070eff517a7e571b8b504d37d87b12"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_euler_two_sided_entropy_refinement.py",
+        "sha256": "68309c8ef0ae441996fae8aea2fe0cfaa14653c7a1b59cb23fc022a015f97724"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_euler_two_sided_field_iteration.py",
+        "sha256": "3ff0406bff4e12a9e6e2f3dda6d0be61ed1b4b361375ed6d1ba5eba295f01446"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_euler_two_sided_field_refinement.py",
+        "sha256": "dd40822c4477306b6e57737ea677c8a35c83d48957914442905d709960bcc9d8"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_euler_two_sided_interface_field_joint_closure.py",
+        "sha256": "4c9ba8b5b87836b19e69249689a1aff93348b022e8ec5adeba1aee71db8fc043"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_euler_two_sided_interface_law.py",
+        "sha256": "ea6e810c85cd87a35e4a0294b66a60c66f0b2672f24105bdf4ea57421dd0414c"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_euler_two_sided_interface_law_refinement.py",
+        "sha256": "e198996a3163775630a32c4237482e44da4fa8138888efefc1ed9d0888d89c2c"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_euler_two_sided_moving_interface.py",
+        "sha256": "1a9a81997d99e75a0ec5099fff71f9a98c98ff27f7cd127e3d8acd799790a779"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_euler_two_sided_moving_interface_fixed_point.py",
+        "sha256": "4cd6926acec349d2849f58b9efdc181d76f8fa2d29a017a9523b9235e7918eac"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_euler_two_sided_terminal_closure.py",
+        "sha256": "29fe2f3c9c2f09e81c01c974e66bc343c94d11618c22846b7d825afbdb0e0b26"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_euler_two_sided_terminal_refinement.py",
+        "sha256": "ce484444ca99faed97070c11cfd0d1b2f49faa621b8d3a326b43effe999a8781"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_euler_variable_entropy_lineage.py",
+        "sha256": "793f8d6fc56fe77d9c5cfab17bf593902f36425366086b0799cc3a220bc3ae58"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_external_comparisons.py",
+        "sha256": "3820d3bd8781c0e26d0ab59ee1e0014b0f209809c20c1858a08e797f1d6dcec0"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_field_continuation.py",
+        "sha256": "6b6b9c70cc942610d04f9efc9c8452b3e10b34a2c245d9c9011767fce48c0665"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_global_boundary_frame_extension.py",
+        "sha256": "907c935bbd70199c266dc44b1775caab7c7e83aa3932840c568d88fcbf4efc5b"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_global_boundary_frame_negotiation.py",
+        "sha256": "c8879f26a903dfcb118217be48c9f22e035fffac986bde7014353a776825914f"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_global_boundary_state_dimensioned_corrector.py",
+        "sha256": "f5a47e475f06ed878be1a3cb4479a46983cbd0758b9369af018bff990de01917"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_global_boundary_state_feedback.py",
+        "sha256": "491b1b388740e5f0b053718d0e6b1abbb27d76bba5a7a68b4bd7a0f4dc01fd08"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_global_boundary_state_joint_refinement.py",
+        "sha256": "c95fd83922c6e72356f8d00ee242676a16ce9acbbc3732fcd4bb1c0cccda0971"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_global_boundary_state_joint_solve.py",
+        "sha256": "d51ea7e1c911bf92e993b9b55109eaf935936a344bd466636f50ae57ce247ca0"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_global_boundary_state_outer_update.py",
+        "sha256": "27ba1998cc1a6712ad69b0ee4ccd8acc8c6e2375cafff5b7811231fd971fe4e2"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_global_boundary_state_profile_update.py",
+        "sha256": "d35681cc381faa929de0d5b1f07653b336c818df8d099630a0afd14de39170d2"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_global_coupled_boundary_condition_feedback.py",
+        "sha256": "33366d32333458ded5d7e90d9d955db474fdd55ebeb2dd8a87b6189ef8d4e983"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_global_coupled_boundary_condition_feedback_refinement.py",
+        "sha256": "5b2d5798d7fdc2dfe58cb0abc402f61bcb745f47018d5c33f8df951cab9b68f5"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_global_coupled_downstream_feedback.py",
+        "sha256": "f90780c9fc81cdc116e953aedc7e20ccccf234ace47abe1e9e929005147c48bf"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_global_coupled_downstream_refinement.py",
+        "sha256": "9ad53a0f18c35958f14c1937d53674792670a810a9fdbfb98da9ad19055b083f"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_global_coupled_frontier_feedback.py",
+        "sha256": "46e7b4d33e8070748c99b887cd07a0d534ba6921a1f5bf185366896e30070c2f"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_global_coupled_pressure_free_boundary_refinement.py",
+        "sha256": "0ea3ca3e0b974f950415bddf1013a3eb7fd66df69ff869d0aad3e305dfe0bcde"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_global_coupled_shock_cell_chain.py",
+        "sha256": "ff851170a14cf448b470cb5907aad775ea42c11ab6fc05b68d750db3ef917911"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_global_coupled_shock_cell_chain_refinement.py",
+        "sha256": "596371b97a0bcce48806e2f29af72e74f3ae5a2e5a897ff7b732deee23f134e9"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_global_coupled_shock_cell_fit.py",
+        "sha256": "b6b43f4491ccee0f5f190baf36749addb7f458864cc05c98abc8affaaa803a68"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_global_frontier_boundary_condition.py",
+        "sha256": "3c2ddbf86223f399453c4e3f82ff43a11345a5acbc1316a6a1354072735bd251"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_global_frontier_boundary_condition_refinement.py",
+        "sha256": "1c5d62a4a8f11fa583fa53ad18f3f6a8acbe90f7f97d67e69accd67dd5a4bff0"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_global_frontier_fresh_resolve.py",
+        "sha256": "3a89f9035ec65d18f4900025f14a62311c4e220ea115a1999d7c9c851f3ebfd4"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_global_frontier_fresh_resolve_residual.py",
+        "sha256": "74a956096658fee403a72c9bfe12b4fc93852f68f06d47ff0a90d4187b5fa1cc"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_global_frontier_fresh_resolve_residual_refinement.py",
+        "sha256": "25959d0766ff5f105e20d43c12f5c5bc58b9ab66d6f5fac1ac80b75df3997eb8"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_global_frontier_target_pressure_reconciliation.py",
+        "sha256": "e33cf6ea31a204863988949254b28689dc2b142209ae07411b77f206f64236ca"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_global_frontier_target_refinement.py",
+        "sha256": "17f202f183a58a84fd89b083eac5b684ad6d81f9846c9db276182f0ed29d9f84"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_global_frontier_target_resolve.py",
+        "sha256": "87f5b69d26ca90b995fb93d1eaf1cc19f293302a25090a3f5b2d3bbf055c7e74"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_global_mixed_regime_canonical_consumer.py",
+        "sha256": "9b23910d4bdd29225414d4fd0986f62a0bc5785f5bc5ad9c13d4fe25ba5f30e6"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_global_mixed_regime_canonical_consumer_refinement.py",
+        "sha256": "bdb5053c27a2e440f7f3e18d0135138b8c7cc795b0db7f7a9137e36df015bd95"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_global_mixed_regime_characteristic_free_boundary_pressure_correction.py",
+        "sha256": "ec2c54aef6b406cc5b173b1af8a654449c77b03754df5fa97efcf541666deb5d"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_global_mixed_regime_characteristic_free_boundary_pressure_correction_refinement.py",
+        "sha256": "e517b7cf4cabd1be70e128c4653d38add59b14b2343755cad74af12996e151a0"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_global_mixed_regime_conservative_mesh_overlap.py",
+        "sha256": "498801088977c0082d640044ea3ea9eba14c17ad5519944a86fa70f28203babf"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_global_mixed_regime_downstream_characteristic_support.py",
+        "sha256": "2769ee6ff656c303c2643d45ada375c50251109809fe2b02d892eac86cbaae98"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_global_mixed_regime_frontier_residual_exchange.py",
+        "sha256": "9e07b0ab1e1697903139875ce5cf3c418877d88a00e5a98d1f28f676ef87ee1a"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_global_mixed_regime_frontier_residual_exchange_refinement.py",
+        "sha256": "a9f2ddab95d1efaac44a54b0239a94e729d822b3b1fc870728fdd636891797b6"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_global_mixed_regime_global_fixed_point_consumer.py",
+        "sha256": "df1b3609526e40af9a9bbe307b1e610dcebd47465b910ad3627c74b16d579d58"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_global_mixed_regime_joint_fixed_point_refinement.py",
+        "sha256": "25f38143232cb7f8fd75e5541bd3b791ecd91d0a0b7c4ea91b51f475335ee300"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_global_mixed_regime_joint_state_frontier_feedback.py",
+        "sha256": "1fa1d8b6e6fc851e785f1cb92a25382fc028a72458cd9e6ff2b2c6b6b68e64f8"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_global_mixed_regime_joint_state_frontier_feedback_refinement.py",
+        "sha256": "c5368cc3473d8f3f589c1d148660804776a517df2d23d33ac2d0a9d413948aac"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_global_mixed_regime_joint_state_frontier_solve.py",
+        "sha256": "81abee91436365f9e9bb42e63c82c36eecf558879fdbb02c87ffe7fd2fba3e81"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_global_mixed_regime_moving_state_coupled_step.py",
+        "sha256": "afa3bd00e9546c34f69caa4627d39f9cec0dde5d82d0025ecab55b7442f508c6"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_global_mixed_regime_moving_state_coupled_step_refinement.py",
+        "sha256": "688e597505bfdbf893187fcf9b9bd66c3b389a4b9b3e8b5a58227ff196d3400e"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_global_mixed_regime_moving_upstream_state_equation_corrector.py",
+        "sha256": "c571f76bfb10c3c0a4bc727fe4cfac93101d4d8b9238137b62e0bdb9c7690994"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_global_mixed_regime_moving_upstream_state_equation_corrector_refinement.py",
+        "sha256": "8ad86ca4a2f6c5dcaafc56d4ab48f4190edeac10c49afdf9646533a9f0b8e4a5"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_global_mixed_regime_moving_upstream_state_equation_line_search.py",
+        "sha256": "ee329a9e5b051f065048bf14cc95bf9cbbd91088ec8be0832b405cb66bc8774f"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_global_mixed_regime_overlap_boundary_solve.py",
+        "sha256": "50271827a8db756b2ed5c5189db0ee3b50f81b14a6d538bfd4f0586da1b48a52"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_global_mixed_regime_shock_fit_probe.py",
+        "sha256": "05596d44ba8794dac18b4326c06b69ca1eaf84d9aa8f186c99efdfcc1e7d8c4b"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_global_mixed_regime_shock_frontier_refinement.py",
+        "sha256": "323922037201783f94aeefa72f9fc1f9f5176aca137063c25c8403925ed43127"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_global_mixed_regime_state_consumer_refinement.py",
+        "sha256": "e14bfb90cc7dbf131dadda4970299d4eb7781f44b1cdad460f7d998d7c5a758a"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_global_mixed_regime_state_coupled_step.py",
+        "sha256": "554021f00dd1ee860d32c098f7f6f0073bf83d1c01963f0467ffeb9eeb3453b3"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_global_mixed_regime_state_equation.py",
+        "sha256": "8d0c0fb658800eef460c0d6ddd9f910153a26d70567ec6a9ad46eed294aa1d0a"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_global_mixed_regime_state_equation_contract.py",
+        "sha256": "95f555723cd06293c1cd45fc0100be3e1414f269a66b7e6d38ba1cf26209f160"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_global_mixed_regime_state_feedback.py",
+        "sha256": "0f545f4db32d7d7f1d00e1fc5128d3f753877a3528fc1d424e09b3662fd622e3"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_global_mixed_regime_upstream_conservative_reconciliation.py",
+        "sha256": "bccfb79dd6ca610314d893d73492041e65ce40bd9d776b40f6fdd863868bf5a6"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_global_mixed_regime_upstream_state_equation_free_boundary.py",
+        "sha256": "a3c6c6f9aa1c5e81296e9b01133ad25d41fddb4c9492d4c7c46b5af5eb9e3386"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_global_mixed_regime_upstream_state_equation_refinement.py",
+        "sha256": "17e415698aebad1e921181c868e608fdf3550a90abc240bce0c4a6cde10092c2"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_global_mixed_regime_upstream_state_target.py",
+        "sha256": "151cb9d56ffff5dc1518c8b87dd6996463b2716ab075bc94ce0c2c5d79ca1ecb"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_global_physical_field_handoff.py",
+        "sha256": "4160a1f2a8b65d26eb4e65052ab75c38747ae53a7143260c6f07a3aa4c67a8d1"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_global_transonic_closure.py",
+        "sha256": "0ff51931a4e46071806263278501f34ee1530ba70b87f3b2b616ead4297b559c"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_global_transonic_interface.py",
+        "sha256": "3ee32f980462a00385b61d7313f02224420be420a5f81cfc17a62728f633f005"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_global_transonic_mixed_wave_coverage.py",
+        "sha256": "74f527a9517a04698136cf9c6d7d020f541b52e1917d61e9ff4ba7b51c4f0731"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_global_transonic_mixed_wave_downstream.py",
+        "sha256": "a7614c9aa272475303e6b90f8359d64c7fa5478f9623c2b68fc7263189ab67af"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_global_transonic_mixed_wave_entropy_closure.py",
+        "sha256": "e128f51fe138637fc8a9193e0b1047e00b116e5ccce592c84fd4f3354fddc457"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_global_transonic_mixed_wave_interface.py",
+        "sha256": "a16671e8a37afbed756d5eb963f71ad939d506f219b5a89878ec70ad9f0b8787"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_global_transonic_mixed_wave_physical_field.py",
+        "sha256": "94174c7d5b0b22d6e44ebcf4e2c8318f8851893dfd02379cc027d178afda4605"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_global_transonic_mixed_wave_terminal_field.py",
+        "sha256": "015534b2b6adc9f5dff49951b7d3a4f083ed1df8b56959bad852ef62190bdd15"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_global_transonic_mixed_wave_terminal_handoff.py",
+        "sha256": "ecf630cb36e9ffcd359eee3bc1c2eb7c306c5ccf9ea7b9550c7826e352b61ea8"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_global_transonic_mixed_wave_terminal_patch_physical_field.py",
+        "sha256": "8ebf82fe3678ca910fad15995e6726215c181839bc605c32f3deefc1ba3dcba1"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_global_transonic_mixed_wave_terminal_patch_refinement.py",
+        "sha256": "3dcf0fd2bdf99a8145cb855a08e6bba66ab783ab102d053b08639adaa7643527"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_global_transonic_mixed_wave_terminal_probe.py",
+        "sha256": "9af7d72075298ea2af3dcdda8176c2c7aafd32eb75be8096fc403e4e8175bb7e"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_global_two_sided_moving_interface_fixed_point_refinement.py",
+        "sha256": "6d5c18a1fc980cf1b9532a69b47a20c55ae4bec1bd3f0ded85619fc2e637389f"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_global_two_sided_moving_interface_refinement.py",
+        "sha256": "885657bfff91bcba4726c2ae7c56a3e31ecdf3e111ef54a1d46a36307da4e94b"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_measurements.py",
+        "sha256": "42e80cacc8d908d259cd384ea61d3bdfdc078efecf7a1122165abf60972ae190"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_physical_field_euler_entropy_envelope.py",
+        "sha256": "5c673eb84583c57047b69601da9dea601588b2a88dc80b75b61990b330b86203"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_physical_field_euler_entropy_state.py",
+        "sha256": "53a271a9275516bb7cc696aef5201b2f2d4239aa7446579ba22721be94641a66"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_physical_field_euler_reconciliation.py",
+        "sha256": "2dcc880c1f5cde8f996d36601630e04b410c8243f9ff54411a8a7338bcd1f6d2"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_physical_field_euler_reconciliation_refinement.py",
+        "sha256": "84ea1aa665b0517a801748e7b7246a8820b1146492629ca485a3215610af18d1"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_physical_field_shock_front.py",
+        "sha256": "9025e624c7290a7b8e6990c5a6d28c749a141d8c848216cf42369ff6799cae82"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_production_shock_cell_refinement.py",
+        "sha256": "ef50c2a8043e1239adaa57c1f0f0166c8fd7bd03687e03da5b46d23325058f9f"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_reflected_boundary_characteristic_crossing.py",
+        "sha256": "bd86e4bac103dec4d89c43928ecc8a09bb951a934d08d67bd1612e8569cef49a"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_reflected_boundary_ray_envelope.py",
+        "sha256": "9526a8318f9cc865fca1aeefba1bb49760935e2b18e5fb6fb97581135be724df"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_reflected_centerline_characteristic_crossing.py",
+        "sha256": "0a220964fa1a2ffc6f19d2a160f84fcdd8000a98ef554b55df99b1faba6bd326"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_reflected_characteristic_path_refinement.py",
+        "sha256": "c663b6c75ee46113dadc3eceffc9383f45bce51ab7257a273e76705e2747b132"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_reflected_cross_pair_lattice.py",
+        "sha256": "3118c84f367382127a8caf9e01a627beccf6c85d0b86c606fc4b12e9ed1f9107"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_reflected_domain_mixed_regime.py",
+        "sha256": "1780f9175e6a22870534db7ce52d951bd8bc8b18e1e06eb3b3c756bfb2c84ae9"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_reflected_domain_refinement.py",
+        "sha256": "f7c3ee6f2384f61084c20acd452931b49ad0dcb68e1d5728f433f360589fac18"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_reflected_minus_characteristic_path_refinement.py",
+        "sha256": "d00206c5a1753c8cf1cd0b24543bec1936339d1ee06fe7cdfd8f7fd5e9040593"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_reflected_source_strip_caustic_support.py",
+        "sha256": "8ea9c30e2d851d0bcd55e82e653f47467cf487edb8af57733bb17123d6b715d1"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_reflected_wave_origin_companion_support.py",
+        "sha256": "ee3aa0f895d30359660c1abe3b458824d5288338fdc201ab1f722b49ab450131"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_rotational_source_strip.py",
+        "sha256": "dbd7ba0032aad8b723878f03a4026327db58cb7295f26db166617cb6a992fda7"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_rotational_streamline.py",
+        "sha256": "2f1e05358cebb53932456dfaa819d2094dd03851f199a6cd77f732f9e1d228ce"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_shock_normal_mass_flux.py",
+        "sha256": "eec0d803e7537b70e8725f5352953560d875645df44c2e9cdbd60d20daf3bece"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_streamline_total_pressure.py",
+        "sha256": "687e30ad1d520bcd375ef1cca524f7787cf40759762e940c6a57ffa98260b48d"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_transonic_attachment.py",
+        "sha256": "fde454c9649c20795a45eabeb6d173d54d3701313d30f177e1cbf6284f2940ec"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_transonic_characteristic_transport.py",
+        "sha256": "6cc5ff80799e3f1f3fb13d90e808bbfebdc02dcffb75886f74f19ed908f3206d"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_transonic_interface.py",
+        "sha256": "245706142de24c65af35a67d0b530416460f0c82449986523d07d624d037b8e1"
+      },
+      {
+        "path": "src/exhaust_plume/validation/moc_transonic_placement.py",
+        "sha256": "d50aad3bdc48f2d16dda126932774ed369d2dda45e8fa3f121564fb223da3ec7"
+      },
+      {
+        "path": "src/exhaust_plume/validation/nasa_eggers.py",
+        "sha256": "49a003ad6d2d8198e372879759229b1db96f73d0c0554caa4ccb328df75b978f"
+      },
+      {
+        "path": "src/exhaust_plume/validation/nasa_thx5.py",
+        "sha256": "be504f49452a37ef46d692055351ace9eeb61928a20047df30a1e037fba7dc64"
+      },
+      {
+        "path": "src/exhaust_plume/validation/sensor_operators.py",
+        "sha256": "b1d83edb755833eb496cd83f670334b6397c2f705ea2d7a3bac76f8f9a358759"
+      },
+      {
+        "path": "src/exhaust_plume/validation/shock_train_comparisons.py",
+        "sha256": "abcb31116fb4ac0f3055b1f2b685fa4f1c931128168abc12e1b2d07653de1552"
+      },
+      {
+        "path": "src/exhaust_plume/validation/shock_train_validation.py",
+        "sha256": "1cc979f51c1ecaa65fda90014532be9ebf0b46054b7415ce3a53e545b75de88c"
+      },
+      {
+        "path": "src/exhaust_plume/validation/spectral_comparisons.py",
+        "sha256": "169250396e45cf4292eedbad05e37fd400105deef509bd2214fa83965098ebc7"
+      },
+      {
+        "path": "src/exhaust_plume/validation/visual_comparisons.py",
+        "sha256": "df7faffb3ca3e56211aee078f9a11134560ecd1c7a320b799a99e496deeb132a"
+      },
+      {
+        "path": "tests/src/validation/test_moc_refinement_report.py",
+        "sha256": "a4239378fbb381e783e6fa18e77dd424528de659280083e0d67278b0c7dc6985"
+      }
+    ]
+  },
+  "validation_result": {
+    "exit_code": 1,
+    "status": "moc-foundation-gate-failed",
+    "claim_status": "not_accepted",
+    "geometry_case_count": 72,
+    "failure_count": 46,
+    "physical_source_admitted": false,
+    "low_fidelity_promotion_detected": false,
+    "product_acceptance": false
+  },
+  "additional_verification": {
+    "focused_command": "PYTHONPATH=.:src pytest -q tests/src/validation/test_moc_refinement_report.py -k 'refined_ambient_boundary_failure_reports_backward_tangent_support or centerline_conditioned_hermite_fixture'",
+    "focused_exit_code": 0,
+    "focused_result": "7 passed, 5 deselected",
+    "ruff": "passed for scripts/validate_moc_primitives.py and tests/src/validation/test_moc_refinement_report.py",
+    "pyright": "0 errors, 0 warnings, 0 informations for tests/src/validation/test_moc_refinement_report.py",
+    "verification_files": [
+      {
+        "path": "docs/product_suite_candidate_reconciliation_v1.md",
+        "sha256": "5ba640f2413f3037cdbea69c8f67c5e4bf48a75f1586a9bcc6025a06ff68e3f2"
+      },
+      {
+        "path": "docs/product_suite_completion_plan_v1.md",
+        "sha256": "b5830ec5aed2696fc6264a4d2fad1edd98fec7a3684948a623bf5db5ee9d44de"
+      },
+      {
+        "path": "docs/product_suite_execution_roadmap_v1.md",
+        "sha256": "8f9fe967f5017e50340690c7eed2eb3fb6e7c3e2a521c38e168bc5f205833df2"
+      },
+      {
+        "path": "docs/validation/README.md",
+        "sha256": "db51ee26bb2a5991cf4465c9214cfbec76a1c45715b3704f3dd28cc208ebc9eb"
+      },
+      {
+        "path": "docs/validation/moc_reflected_source_owned_pressure_law_v1.json",
+        "sha256": "1e07d5175be86cfa13e07f43240924168940ac6c08d4e54555f83e30e9fe29ad"
+      },
+      {
+        "path": "scripts/validate_moc_primitives.py",
+        "sha256": "df0bc78b8614df6e75baeab8b7b3f2de24ec0a04072ff0ed65fd6b7e41eeff58"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/euler_entropy_characteristic_remesh_free_boundary.py",
+        "sha256": "236cc5cf4c946d7b080cf8d75733bbcbeaadbe77826ed81cdce41576eb20ad57"
+      },
+      {
+        "path": "src/exhaust_plume/models/moc/planner.py",
+        "sha256": "eac02a5e64ad703913c5e11a84643537f1f28280b4103bbafa68a6e948eb5f54"
+      },
+      {
+        "path": "tests/src/models/moc/test_nozzle_lip_expansion.py",
+        "sha256": "4a4b4eda563acd3e2048d5542188294e587b11c77fc26a7334b00745660536b7"
+      },
+      {
+        "path": "tests/src/validation/test_moc_euler_entropy_characteristic_field.py",
+        "sha256": "331f39ce67b17676b2d9d8dce0c71eb7108b1caaab91f78fcbab41fd6ba86a8b"
+      },
+      {
+        "path": "tests/src/validation/test_moc_refinement_report.py",
+        "sha256": "a4239378fbb381e783e6fa18e77dd424528de659280083e0d67278b0c7dc6985"
+      }
+    ],
+    "refined_ambient_boundary_frontier_diagnostic": [
+      {
+        "sample_count": 65,
+        "failed_sample_index": 63,
+        "accepted_ambient_boundary_samples": 63,
+        "status": "euler_ambient_boundary_failure",
+        "intersection_status": "behind_second_ray",
+        "incoming_shock_source": {
+          "point_m": [
+            2.112529296875,
+            0.0078125
+          ],
+          "theta_rad": -0.01637843871852064,
+          "mach": 1.8281980459843448
+        },
+        "previous_ambient_boundary_source": {
+          "point_m": [
+            5.386817507792424,
+            2.1113225416786516
+          ],
+          "theta_rad": 0.05445711164538647,
+          "mach": 1.9883239835964017
+        },
+        "incoming_ray_parameter_m": 3.858136327174487,
+        "boundary_ray_parameter_m": -0.03862303334023781,
+        "incoming_ray_angle_rad": 0.5759463430591949,
+        "boundary_tangent_angle_rad": 0.05850177825145669,
+        "physical_closure_verified": false,
+        "chain_promotion_blocked": true
+      },
+      {
+        "sample_count": 129,
+        "failed_sample_index": 127,
+        "accepted_ambient_boundary_samples": 127,
+        "status": "euler_ambient_boundary_failure",
+        "intersection_status": "behind_second_ray",
+        "incoming_shock_source": {
+          "point_m": [
+            2.11881591796875,
+            0.00390625
+          ],
+          "theta_rad": -0.021329023358628005,
+          "mach": 1.8304707765258361
+        },
+        "previous_ambient_boundary_source": {
+          "point_m": [
+            5.55670971866132,
+            2.1273114520649106
+          ],
+          "theta_rad": 0.03825578094632576,
+          "mach": 1.9884205557870793
+        },
+        "incoming_ray_parameter_m": 3.9228803535801515,
+        "boundary_ray_parameter_m": -0.1354209219690029,
+        "incoming_ray_angle_rad": 0.5700245768515957,
+        "boundary_tangent_angle_rad": 0.04736690175139077,
+        "physical_closure_verified": false,
+        "chain_promotion_blocked": true
+      }
+    ],
+    "diagnostic_scope": "The 65/129 behind_second_ray event is specific to the legacy fixture that imposes the 9-sample terminal secant on only the last chord. A smooth centerline-conditioned control removes that boundary stop but still fails independent cell conservation. Neither fixture establishes production physical closure or product acceptance.",
+    "endpoint_conditioned_hermite_refinement": {
+      "fixture_function": "scripts.validate_moc_primitives._euler_ambient_physical_field_fixture(centerline_conditioned_hermite=True)",
+      "construction": "Cubic Hermite shock curve between x=0.5 m and x=2.125 m; start dx/ds=4.93; terminal tangent is derived as terminal_turn-beta from the exact attached-compression relation so downstream flow angle is zero at the centerline. Final sample secant correction is O(step^2), with secant-based states retained.",
+      "terminal_turn_rad": 0.081637491676426,
+      "terminal_beta_rad": 0.5934933341082509,
+      "terminal_tangent_rad": -0.5118558424318249,
+      "terminal_dx_ds": 1.7799999999999967,
+      "legacy_endpoint_condition_diagnosis": {
+        "legacy_terminal_secant_rad": -0.5118558424318239,
+        "source_of_value": "The fixed value equals the 9-sample polynomial endpoint chord; reusing it on every finer mesh changes only the last point and perturbs the penultimate shock state.",
+        "65_sample_legacy": {
+          "terminal_secant_rad": -0.5118558424318307,
+          "penultimate_theta_forced_rad": -0.01637843871852064,
+          "penultimate_theta_natural_rad": -0.0406691026297218,
+          "ambient_status": "euler_ambient_boundary_failure",
+          "accepted_boundary_samples": 63,
+          "failed_index": 63,
+          "intersection_status": "behind_second_ray",
+          "incoming_parameter_m": 3.858136327174487,
+          "boundary_parameter_m": -0.03862303334023781
+        },
+        "129_sample_legacy": {
+          "terminal_secant_rad": -0.5118558424318307,
+          "penultimate_theta_forced_rad": -0.021329023358628005,
+          "penultimate_theta_natural_rad": -0.047890561777411286,
+          "ambient_status": "euler_ambient_boundary_failure",
+          "accepted_boundary_samples": 127,
+          "failed_index": 127,
+          "intersection_status": "behind_second_ray",
+          "incoming_parameter_m": 3.9228803535801515,
+          "boundary_parameter_m": -0.1354209219690029
+        }
+      },
+      "results": [
+        {
+          "sample_count": 9,
+          "result_status": "converged_euler_ambient_closed_physical_field",
+          "ambient_samples": 9,
+          "terminal_theta_rad": -6.938893903907228e-16,
+          "terminal_x_m": 2.114951171875,
+          "physical_closure_verified": true,
+          "maximum_cell_euler_residual": 0.1868201491140366,
+          "cell_residual_tolerance": 0.01,
+          "cell_residuals_verified": false,
+          "production_claim_allowed": false
+        },
+        {
+          "sample_count": 17,
+          "result_status": "converged_euler_ambient_closed_physical_field",
+          "ambient_samples": 17,
+          "terminal_theta_rad": 9.71445146547012e-16,
+          "terminal_x_m": 2.122513427734375,
+          "physical_closure_verified": true,
+          "maximum_cell_euler_residual": 0.17532762824927356,
+          "cell_residual_tolerance": 0.01,
+          "cell_residuals_verified": false,
+          "production_claim_allowed": false
+        },
+        {
+          "sample_count": 33,
+          "result_status": "converged_euler_ambient_closed_physical_field",
+          "ambient_samples": 33,
+          "terminal_theta_rad": 9.71445146547012e-16,
+          "terminal_x_m": 2.124381561279297,
+          "physical_closure_verified": true,
+          "maximum_cell_euler_residual": 0.16980223834577535,
+          "cell_residual_tolerance": 0.01,
+          "cell_residuals_verified": false,
+          "production_claim_allowed": false
+        },
+        {
+          "sample_count": 65,
+          "result_status": "converged_euler_ambient_closed_physical_field",
+          "ambient_samples": 65,
+          "terminal_theta_rad": -5.800915303666443e-15,
+          "terminal_x_m": 2.124845790863037,
+          "physical_closure_verified": true,
+          "maximum_cell_euler_residual": 0.16706677229265746,
+          "cell_residual_tolerance": 0.01,
+          "cell_residuals_verified": false,
+          "production_claim_allowed": false
+        },
+        {
+          "sample_count": 129,
+          "result_status": "converged_euler_ambient_closed_physical_field",
+          "ambient_samples": 129,
+          "terminal_theta_rad": -5.800915303666443e-15,
+          "terminal_x_m": 2.124961497783661,
+          "physical_closure_verified": true,
+          "maximum_cell_euler_residual": 0.16565786161732082,
+          "cell_residual_tolerance": 0.01,
+          "cell_residuals_verified": false,
+          "production_claim_allowed": false
+        }
+      ],
+      "audit_interpretation": "The smooth endpoint-conditioned control closes its local ambient and centerline geometry from 9 through 129 samples and preserves the promotion stop. Independent conservative cell residuals remain about 0.166 at 129 samples, above the 0.01 audit tolerance; this synthetic fixture is not an admitted source."
+    },
+    "terminal_wedge_projection_guard": {
+      "command": "PYTHONPATH=.:src python3 -m pytest -q tests/src/validation/test_moc_refinement_report.py -k terminal_wedge_projection",
+      "exit_code": 0,
+      "result": "2 passed, 12 deselected",
+      "sample_counts": [
+        33,
+        129
+      ],
+      "characteristic_remesh_cell_euler_residuals": [
+        0.01689377,
+        0.01709631
+      ],
+      "entropy_carry_compatibility_residuals": [
+        1.2629e-12,
+        1.5624e-12
+      ],
+      "entropy_carry_cell_euler_residuals": [
+        0.01668735,
+        0.01688971
+      ],
+      "projected_subcell_max_residuals_by_level_1_2_3": [
+        [
+          0.0187303303,
+          0.0127120179,
+          0.0073139079
+        ],
+        [
+          0.0189346268,
+          0.0128500807,
+          0.0073938223
+        ]
+      ],
+      "internal_characteristic_closure_verified": false,
+      "physical_closure_verified": false,
+      "chain_promotion_blocked": true,
+      "production_claim_allowed": false,
+      "ruff": "passed for tests/src/validation/test_moc_refinement_report.py",
+      "pyright": "0 errors, 0 warnings, 0 informations for tests/src/validation/test_moc_refinement_report.py",
+      "interpretation": "Subcell projection reaches the local residual tolerance but does not establish internal characteristic or physical closure; no source or product promotion is allowed."
+    },
+    "continuation_remesh_32_side_euler_gate": {
+      "command": "PYTHONPATH=.:src python3 -m pytest -q tests/src/validation/test_moc_euler_entropy_characteristic_field.py -k 32_side_characteristic_remesh",
+      "exit_code": 0,
+      "result": "1 passed, 36 deselected in 21.36s",
+      "continuation_cell_count": 7,
+      "continuation_max_cell_euler_residual": 0.01811866197735856,
+      "remesh_subdivision_side_count": 32,
+      "remesh_max_cell_euler_residual": 0.009176712482455534,
+      "local_cell_residual_tolerance": 0.01,
+      "independent_audit_status": "converged_euler_ambient_first_wedge_entropy_characteristic_continuation_remesh_audit",
+      "cell_euler_residuals_verified": true,
+      "interior_characteristic_rows_required": true,
+      "interior_characteristic_intersections_verified": true,
+      "interior_characteristic_closure_verified": false,
+      "physical_closure_verified": false,
+      "chain_promotion_blocked": true,
+      "production_claim_allowed": false,
+      "ruff": "passed for tests/src/validation/test_moc_euler_entropy_characteristic_field.py",
+      "pyright": "0 errors, 0 warnings, 0 informations for tests/src/validation/test_moc_euler_entropy_characteristic_field.py",
+      "interpretation": "The 32-side remesh passes the local conservative cell residual gate and independent bounded-remesh audit. Full internal characteristic and physical closure remain false; no source admission or production promotion is permitted.",
+      "tested_subdivision_side_counts": [
+        16,
+        32
+      ],
+      "maximum_cell_euler_residuals": [
+        0.01186277277568714,
+        0.009176712482455534
+      ],
+      "maximum_cell_euler_residual": 0.009176712482455534,
+      "cell_euler_residuals_verified_by_side_count": [
+        false,
+        true
+      ]
+    },
+    "negative_turn_reflected_boundary_opt_in": {
+      "test_command": "PYTHONPATH=.:src python3 -m pytest -q tests/src/validation/test_moc_euler_entropy_characteristic_field.py -k 'planner_frontier_bridge_remains_nonphysical or negative_turn_stops_without_pressure_root or negative_turn_opt_in_keeps_geometry_gate'",
+      "test_exit_code": 0,
+      "test_result": "3 passed, 36 deselected in 43.41s",
+      "ruff": "passed for remesh free-boundary wrapper, planner, and focused validation module",
+      "pyright": "0 errors, 0 warnings, 0 informations for the same files",
+      "negative_only_bracket_rad_from_upstream_theta": [
+        -0.01,
+        -0.001
+      ],
+      "negative_only_pressure_residuals": [
+        0.03558941695192173,
+        0.0035150421065738764
+      ],
+      "negative_only_result": "ambient_attachment_bracket_failure; no shock samples",
+      "zero_strength_edge_result": {
+        "allow_negative_turn": true,
+        "failed_sample_index": 1,
+        "signed_turn_rad": 0.005380502388849379,
+        "shock_tangent_y_component": 0.5805025099852531,
+        "geometry_gate": "tangent-must-travel-toward-centerline"
+      },
+      "physical_closure_verified": false,
+      "chain_promotion_blocked": true,
+      "production_claim_allowed": false,
+      "interpretation": "The explicit branch is now exposed through this diagnostic wrapper. The negative-only angle bracket has no ambient-pressure root; including the zero-strength edge reproduces the positive-turn geometry rejection. This does not close the reflected source or change promotion gates.",
+      "geometry_gate_regression": {
+        "failed_sample_index": 1,
+        "signed_turn_rad": 0.005380502388849379,
+        "shock_tangent_y_component": 0.5805025099852531,
+        "geometry_gate": "tangent-must-travel-toward-centerline"
+      }
+    },
+    "source_owned_pressure_law_trace": {
+      "command": "PYTHONPATH=.:src pytest -q tests/src/models/moc/test_nozzle_lip_expansion.py",
+      "exit_code": 0,
+      "result": "12 passed in 1.45s",
+      "ruff": "passed for tests/src/models/moc/test_nozzle_lip_expansion.py",
+      "pyright": "0 errors, 0 warnings, 0 informations for tests/src/models/moc/test_nozzle_lip_expansion.py",
+      "diagnostic_artifact": "docs/validation/moc_reflected_source_owned_pressure_law_v1.json",
+      "source_admission": false,
+      "physical_closure_verified": false,
+      "production_claim_allowed": false
+    }
+  }
+}

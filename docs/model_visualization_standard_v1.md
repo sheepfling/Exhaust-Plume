@@ -27,8 +27,16 @@ the extra geometry and provenance needed to inspect the source model.
 evaluation entry point for this bundle shape. Its
 `ModelVisualizationGallerySpec` is bound to the complete bundle digest and
 selects a station, field/channel, and named paths without changing the source
-bundle. The gallery emits JSON plus optional 3-D, orthographic, channel, and
-field/path views; it does not create a provider result or a validation claim.
+bundle. When no spec is supplied, the gallery records the first available
+field and scalar channel as its default selection; the selection is explicit
+in the hashed view spec. The field plot numbers regions and places their
+types/labels in a side index to avoid text overlap. The gallery emits JSON
+plus optional 3-D, orthographic, channel, and field/path views; it does not
+create a provider result or a validation claim.
+Every emitted artifact is listed with its relative path, MIME type, and
+SHA-256 digest in the lane manifest. The five-lane manifest carries those
+digests forward with lane-qualified paths so consumers can verify each file
+without merging lane provenance.
 
 `render_model_visualization_gallery_set(bundles, output_dir)` is the
 five-lane acceptance entry point. It requires exactly one bundle for each
@@ -71,8 +79,10 @@ bundle:
 3. One axial line plot per declared section channel, including its unit and
    semantic description.
 4. Region/cell polygons, when supplied, with a selectable scalar channel,
-   source region labels, and an invalid-sample mask. A missing value remains
-   missing; it is never drawn as zero. For the basic lane, declared
+   source region types and labels, and an explicit invalid-sample legend. A
+   missing value remains missing; it is never drawn as zero. The gallery also
+   exports a field-sample JSON artifact with each polygon, label, value, and
+   validity flag. For the basic lane, declared
    oblique-shock and flow-turn angles are exposed in radians and remain
    masked for regions that do not provide them.
 5. Named boundary-path overlays. For MOC, the shock boundary, ambient
@@ -100,6 +110,13 @@ These checks validate visualization integrity only. They do not promote the
 reduced-order or MOC lanes. The MOC bundle exposes the solver's production
 gates, including canonical free-boundary, independent Euler, refinement, and
 external-validation gates, without changing them.
+
+A static gallery-set run from repository-local contract fixtures rendered all
+five lane adapters into seven artifacts per lane. The field views selected a
+default field/channel where available, and every lane retained
+`production_claim_allowed=false`. This verifies gallery construction and
+presentation only; the fixtures are not provider observations or physical
+validation.
 
 ## Mission-time visualization
 

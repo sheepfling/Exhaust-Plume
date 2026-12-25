@@ -96,6 +96,21 @@ def test_analytical_provider_advertises_visual_only_common_capability() -> None:
 ####
 
 
+def test_documented_analytical_example_runs() -> None:
+  from pathlib import Path
+
+  guide = Path(__file__).resolve().parents[3] / 'docs' / 'product_mvp.md'
+  text = guide.read_text(encoding='utf-8')
+  example = text.split('```python\n', 1)[1].split('```', 1)[0]
+  namespace: dict[str, object] = {}
+  exec(compile(example, str(guide), 'exec'), namespace)
+  result = namespace['result']
+  assert result.metadata.capability == VISUAL_SECTIONED_TUBE_CAPABILITY
+  assert result.metadata.applicability.status.value == 'marginal'
+  assert 2 <= len(result.sections) <= 16
+####
+
+
 def test_first_cell_boundary_uses_physically_classified_pressure_ratios() -> None:
   state = _state(1.2)
   solution = solve_first_cell_from_exit_state(

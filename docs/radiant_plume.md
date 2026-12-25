@@ -20,7 +20,7 @@ The Exhaust-Plume suite is organized around three user-facing products. Visualiz
 | --- | --- | --- | --- |
 | **Visualization** | Radiant Plume Shape | `plume.visual.sectioned-tube@1` | Renderer-neutral geometry and supported field views; display geometry does not establish physical support or radiometric validity. |
 | **Signature** | Radiant Plume Signature | `plume.signature.spectral-radiant-intensity@1` | Unresolved source spectral radiant intensity over wavelength and direction; table-backed engineering results do not claim validated physical spectra. |
-| **Focal-Plane Array (FPA)** | Focal-Plane Array | `plume.image.spectral-radiance@1` (registered downstream image identity) | Composes eligible source/ray results through camera, optics, exposure, and detector operators. Current deterministic adapters are not an externally validated FPA provider. |
+| **Focal-Plane Array (FPA)** | Focal-Plane Array | `plume.image.spectral-radiance@1` (registered downstream image identity) | Composes eligible source/ray results through camera, optics, exposure, and detector operators. Deterministic expectations and seeded synthetic samples are not externally validated FPA observations. |
 
 The current provider lifecycle also exposes the resolved spectral ray-transfer capability, `plume.optical.spectral-ray-transfer@1`. **Sightline** is its optional human-facing label. Ray transfer is a supporting capability for downstream image formation, not a fourth top-level suite product. No provider currently advertises a validated FPA image capability, and no measured-image claim is accepted.
 

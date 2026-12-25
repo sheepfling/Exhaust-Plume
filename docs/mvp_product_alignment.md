@@ -4,10 +4,11 @@
 
 This document is the implementation boundary map for the integrated MVP
 product and curved-kernel work packets. The strict public boundary is
-`exhaust_plume.api`; the DTOs in `exhaust_plume.products` remain a compatibility
-and adapter surface, not a declaration that the v1 schemas are frozen. The
-formal freeze still requires the baseline, consumer inventory, conformance
-harness, and review gate described by the executable program plan.
+`exhaust_plume.api`; `exhaust_plume.products` provides composition and
+adapter surfaces. The [API freeze report](api_v1_freeze_report.md) records
+the accepted development-line baseline. The
+[execution roadmap](product_suite_execution_roadmap_v1.md) tracks the
+remaining product acceptance gates.
 
 The open curved-kernel, product-alignment, and product-contract branches have
 been combined on the integration branch. The integration retains the existing
@@ -41,8 +42,9 @@ The fast straight shock-cell model is intentionally frozen as a bounded
 `shock-cell-basic-v1` lane. It supplies visual geometry and explicitly named
 supporting handoffs; it does not advertise spectral signature, ray transfer, or
 focal-plane capability. The current signature product is an independent
-`signature-table-mvp-v1` lookup lane. Curved/washed flow, optical transfer, and
-detector/FPA work are later lanes with separate providers and validation gates.
+`signature-table-mvp-v1` lookup lane. Curved/washed flow and optical transfer
+have separate providers. Detector/FPA composition remains a downstream adapter
+with independent validation gates.
 
 See [`solver_fidelity_boundaries.md`](solver_fidelity_boundaries.md) and its
 [machine-readable matrix](solver_fidelity_matrix_v1.json) for the change

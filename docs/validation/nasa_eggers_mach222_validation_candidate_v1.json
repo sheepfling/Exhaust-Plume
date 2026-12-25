@@ -1,0 +1,49 @@
+{
+    "axial_centerline_station_count": 30,
+    "case_id": "EGGERS-MACH2.22-QUIESCENT-AIR",
+    "comparison_status": "blocked: current solver lanes cannot produce the measured profile; pointwise uncertainty is unavailable",
+    "comparison_eligibility_report": "nasa_eggers_measurement_intake_v1.json",
+    "exit_profile_first_radial_coordinate_over_radius": 0.0662,
+    "exit_profile_last_radial_coordinate_over_radius": 1.0,
+    "limitations": [
+        "The exit-plane radial table begins at r/R=0.0662 and has no radial-velocity measurement.",
+        "The exit table includes a low-velocity/subsonic outer region and cannot be passed as a complete supersonic MOC nozzle profile.",
+        "The tabulated values have no per-point experimental uncertainty in the staged files.",
+        "The measurements describe a turbulent air jet; they do not validate rocket flow, chemistry, Signature, ray transfer, or FPA behavior."
+    ],
+    "physical_validation_verified": false,
+    "production_claim_allowed": false,
+    "profile_station_count": 30,
+    "reference_scales": {
+        "ambient_pressure_psia": 14.7,
+        "ambient_temperature_R": 525.0,
+        "nozzle_exit_density_lbm_per_ft3": 0.1501,
+        "nozzle_exit_mach": 2.22,
+        "nozzle_exit_radius_in": 0.5035,
+        "nozzle_exit_velocity_ft_per_s": 1765,
+        "plenum_total_pressure_psia": 162.2,
+        "plenum_total_temperature_R": 525.0
+    },
+    "schema_id": "nasa-eggers-axisymmetric-validation-candidate@1",
+    "source_id": "nasa_eggers_axisymmetric_jet_1966",
+    "source_members": [
+        {
+            "archive_path": "source_members/axial.dat",
+            "sha256": "2906887689921848b5eac0ae576eadff1f133619bbd979861235b672b4a9a0f1",
+            "size_bytes": 547,
+            "source_url": "https://www.grc.nasa.gov/WWW/wind/valid/axinoz/axial.dat"
+        },
+        {
+            "archive_path": "source_members/profile.dat",
+            "sha256": "6d2ecd44d1042589aced385fb0cbbb34f9774bb92467559568c5121e722c854f",
+            "size_bytes": 40536,
+            "source_url": "https://www.grc.nasa.gov/WWW/wind/valid/axinoz/profile.dat"
+        }
+    ],
+    "source_profile_admitted": false,
+    "source_record_url": "https://ntrs.nasa.gov/citations/19660027743",
+    "subset_path": "supplements/nasa_eggers_mach222_axisymmetric_v1.zip",
+    "subset_sha256": "768d530ec988da4d6a3049a0a6d1ed98a67376b9b4c59a95b23194372e5fa04b",
+    "subset_size_bytes": 16631,
+    "validation_archive_url": "https://www.grc.nasa.gov/WWW/wind/valid/axinoz/axinoz.html"
+}

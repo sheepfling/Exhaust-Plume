@@ -6,6 +6,12 @@ from exhaust_plume import AmbientInput, CaloricallyPerfectGas, NozzleExitInput
 from exhaust_plume.models.moc import (
   CharacteristicFamily,
   CharacteristicState,
+  MocCellClosureStatus,
+  MocChainBoundaryKind,
+  MocChainBoundarySample,
+  MocChainCell,
+  MocChainGeometryFidelity,
+  MocCharacteristicCell,
   MocCausticFamilyBandInvariantShockStatus,
   MocCausticFamilyBandEnvelopeStatus,
   MocCausticFamilyBandShockStatus,
@@ -24,7 +30,6 @@ from exhaust_plume.models.moc import (
   trace_caustic_family_band_forward_envelope,
   solve_reflected_free_boundary,
   solve_underexpanded_expansion_fan,
-  solve_uniform_attached_shock_field,
 )
 from exhaust_plume.models.nozzle.exit_state import (
   derive_ambient_state,
@@ -71,7 +76,54 @@ def _caustic_band_fixtures():
 ####
 
 
-def test_caustic_band_grows_open_post_shock_zone_to_typed_terminal() -> None:
+def _synthetic_planner_seed() -> MocChainCell:
+  mesh = (
+    MocCharacteristicCell(
+      cell_index=0,
+      cell_kind='synthetic-planner-seed-lower',
+      vertices_xr_m=((0.2, 0.0), (0.5, 0.0), (0.5, 0.2)),
+      centerline_indices=(0, 1),
+      boundary_indices=(0,),
+    ),
+    MocCharacteristicCell(
+      cell_index=1,
+      cell_kind='synthetic-planner-seed-upper',
+      vertices_xr_m=((0.2, 0.0), (0.5, 0.2), (0.2, 0.2)),
+      centerline_indices=(0, 1),
+      boundary_indices=(0,),
+    ),
+  )
+  boundary = tuple(
+    MocChainBoundarySample(
+      state=CharacteristicState(
+        x_m=0.5 + index * 0.1,
+        y_m=0.0,
+        theta_rad=0.0,
+        mach=2.0,
+        gamma=1.4,
+      ),
+      total_pressure_Pa=100000.0,
+    )
+    for index in range(3)
+  )
+  return MocChainCell(
+    cell_index=1,
+    start_x_m=0.2,
+    end_x_m=0.5,
+    mesh=mesh,
+    geometry_fidelity=MocChainGeometryFidelity.RESOLVED_PLANAR_MOC,
+    physical_closure=MocCellClosureStatus.CLOSED,
+    diagnostics={
+      'fixture': 'synthetic-planner-seed',
+      'production_claim_allowed': False,
+    },
+    continuation_boundary=boundary,
+    continuation_boundary_kind=MocChainBoundaryKind.CENTERLINE_TRACE,
+  )
+####
+
+
+def test_caustic_band_rejects_inward_anchor_as_a_centerline_shock() -> None:
   exit_state, ambient, seed = _caustic_band_fixtures()
 
   for anchor_edge_index in (0, 1):
@@ -94,41 +146,19 @@ def test_caustic_band_grows_open_post_shock_zone_to_typed_terminal() -> None:
       sample_count=9,
     )
 
-    assert result.status is MocCausticFamilyBandShockStatus.CONVERGED_OPEN_TERMINAL_FIELD
-    assert result.converged
-    assert result.physical_terminal_verified
+    assert result.status is MocCausticFamilyBandShockStatus.SHOCK_FAILURE
+    assert result.converged is False
+    assert result.physical_terminal_verified is False
     assert result.physical_closure_verified is False
     assert result.chain_promotion_blocked is True
     assert result.shock is not None
-    assert result.shock.status.value == 'subsonic_terminal_required'
-    assert result.shock.sample_count == 8
-    assert result.shock_fit is not None
-    assert result.shock_fit.converged
-    assert result.shock_fit.maximum_shock_angle_residual_rad is not None
-    assert result.shock_fit.maximum_shock_angle_residual_rad <= 0.1
-    assert result.continuation is not None
-    assert result.continuation.converged
-    assert result.first_layer is not None
-    assert result.first_layer.converged
-    assert result.zone is not None
-    assert result.zone.converged
-    assert result.zone.cell_count == 27
-    assert result.zone.topology.connected
-    assert result.zone.topology.forms_closed_zone
-    assert result.zone.topology.nonmanifold_edge_count == 0
-    assert result.zone.physical_closure_status == 'open'
-
-    termination = result.as_chain_termination_decision()
-    assert termination.physical_termination is False
-    assert termination.reason.value == 'open-physical-closure'
-    assert termination.diagnostics['termination_model'] == (
-      'caustic-band-open-terminal-field'
-    )
-    mixed_boundary = result.validate_mixed_regime_boundary(())
-    assert mixed_boundary.status.value == 'subsonic_field_failure'
-    assert mixed_boundary.supersonic_patch_verified
-    assert mixed_boundary.physical_closure_verified is False
-    assert mixed_boundary.chain_promotion_blocked
+    assert result.shock.status.value == 'geometry_failure'
+    assert result.shock.sample_count == 0
+    assert 'does not travel toward the centerline' in result.message
+    assert result.shock_fit is None
+    assert result.continuation is None
+    assert result.first_layer is None
+    assert result.zone is None
   ####
 ####
 
@@ -179,18 +209,7 @@ def test_caustic_origin_envelope_planner_carries_the_prior_perimeter() -> None:
     sample_count=6,
   )
   assert restart.family_band is not None
-  reference = solve_uniform_attached_shock_field(
-    CharacteristicState(.5, .5, -.2, 2.0, 1.4),
-    100000.0,
-    (.5, .5),
-    outer_downstream_flow_angle_rad=.05,
-    sample_count=17,
-  )
-  assert reference.field is not None
-  current = reference.field.as_coupled_chain_cell(
-    start_x_m=.2,
-    end_x_m=.8,
-  )
+  current = _synthetic_planner_seed()
 
   planner = plan_caustic_origin_envelope_chain(
     current,
@@ -236,7 +255,7 @@ def test_caustic_band_shock_solver_does_not_extrapolate_outside_input_domain() -
 ####
 
 
-def test_caustic_band_chain_planner_carries_handoff_and_stops_at_open_mixed_regime() -> None:
+def test_caustic_band_chain_planner_keeps_unsupported_front_nonpromotable() -> None:
   exit_state, ambient, seed = _caustic_band_fixtures()
   restart = restart_characteristic_family_from_caustic(
     seed,
@@ -246,18 +265,7 @@ def test_caustic_band_chain_planner_carries_handoff_and_stops_at_open_mixed_regi
   )
   assert restart.family_band is not None
   band = restart.family_band
-  reference = solve_uniform_attached_shock_field(
-    CharacteristicState(.5, .5, -.2, 2.0, 1.4),
-    100000.0,
-    (.5, .5),
-    outer_downstream_flow_angle_rad=.05,
-    sample_count=17,
-  )
-  assert reference.field is not None
-  current = reference.field.as_coupled_chain_cell(
-    start_x_m=.2,
-    end_x_m=.8,
-  )
+  current = _synthetic_planner_seed()
   start = (
     0.5 * (band.input_edge_points_m[0][0] + band.input_edge_points_m[1][0]),
     0.5 * (band.input_edge_points_m[0][1] + band.input_edge_points_m[1][1]),
@@ -273,14 +281,15 @@ def test_caustic_band_chain_planner_carries_handoff_and_stops_at_open_mixed_regi
   )
 
   assert decision.physical_termination is False
-  assert decision.reason is MocChainTerminationReason.OPEN_PHYSICAL_CLOSURE
+  assert decision.reason is MocChainTerminationReason.SOLVER_ERROR
+  assert decision.diagnostics['termination_model'] == (
+    'caustic-family-band-solver-failure'
+  )
   assert decision.diagnostics['upstream_field_model'] == (
     'bounded-caustic-family-band'
   )
-  assert decision.diagnostics['incoming_handoff_sample_count'] == len(
-    current.continuation_boundary
-  )
-  assert decision.diagnostics['physical_terminal_verified'] is True
+  assert decision.diagnostics['shock_status'] == 'geometry_failure'
+  assert 'does not travel toward the centerline' in decision.diagnostics['message']
 
   planner = plan_caustic_family_band_chain(
     current,
@@ -292,15 +301,19 @@ def test_caustic_band_chain_planner_carries_handoff_and_stops_at_open_mixed_regi
   assert planner.planner_kind.value == 'upstream-coupled-research'
   assert planner.production_claim_allowed is False
   assert planner.chain.status.value == 'solver-terminated'
-  assert planner.chain.termination_reason is MocChainTerminationReason.OPEN_PHYSICAL_CLOSURE
+  assert planner.chain.termination_reason is MocChainTerminationReason.SOLVER_ERROR
   assert planner.chain.cell_count == 1
   assert len(planner.steps) == 1
   assert planner.steps[0].incoming_handoff_sample_count == len(
     current.continuation_boundary
   )
-  assert planner.chain.diagnostics['post_shock_zone_converged'] is True
+  assert planner.chain.diagnostics['termination_model'] == (
+    'caustic-family-band-solver-failure'
+  )
+  assert planner.chain.diagnostics['shock_status'] == 'geometry_failure'
+  assert 'does not travel toward the centerline' in planner.chain.diagnostics['message']
 
-  with pytest.raises(ValueError, match='mixed-regime closure'):
+  with pytest.raises(ValueError, match='did not produce a complete open terminal field'):
     solve_marched_attached_shock_chain_cell_from_caustic_family_band(
       current,
       2,
@@ -313,7 +326,7 @@ def test_caustic_band_chain_planner_carries_handoff_and_stops_at_open_mixed_regi
 ####
 
 
-def test_invariant_caustic_band_chain_reports_the_first_missing_upstream_sample() -> None:
+def test_invariant_caustic_band_chain_stops_on_unsupported_front_geometry() -> None:
   exit_state, ambient, seed = _caustic_band_fixtures()
   restart = restart_characteristic_family_from_caustic(
     seed,
@@ -336,25 +349,17 @@ def test_invariant_caustic_band_chain_reports_the_first_missing_upstream_sample(
     sample_count=9,
   )
 
-  assert result.status is MocCausticFamilyBandInvariantShockStatus.UPSTREAM_DOMAIN_FAILURE
+  assert result.status is MocCausticFamilyBandInvariantShockStatus.SHOCK_FAILURE
   assert result.converged is False
-  assert result.first_missing_sample_index == 4
+  assert result.first_missing_sample_index is None
   assert result.shock is not None
-  assert result.shock.status.value == 'upstream_field_failure'
-  assert result.shock.sample_count == 4
+  assert result.shock.status.value == 'geometry_failure'
+  assert result.shock.sample_count == 0
   assert result.shock_curve_verified is False
   assert result.physical_closure_verified is False
   assert result.chain_promotion_blocked is True
 
-  reference = solve_uniform_attached_shock_field(
-    CharacteristicState(.5, .5, -.2, 2.0, 1.4),
-    100000.0,
-    (.5, .5),
-    outer_downstream_flow_angle_rad=.05,
-    sample_count=17,
-  )
-  assert reference.field is not None
-  current = reference.field.as_coupled_chain_cell(start_x_m=.2, end_x_m=.5)
+  current = _synthetic_planner_seed()
   decision = solve_marched_attached_shock_chain_cell_from_caustic_family_band_with_invariant_boundary_or_termination(
     current,
     2,
@@ -368,12 +373,12 @@ def test_invariant_caustic_band_chain_reports_the_first_missing_upstream_sample(
   )
 
   assert decision.physical_termination is False
-  assert decision.reason is MocChainTerminationReason.UPSTREAM_FIELD_BOUNDARY
-  assert decision.diagnostics['sampled_count'] == 4
-  assert decision.diagnostics['first_missing_sample_index'] == 4
-  assert decision.diagnostics['last_valid_point_m'] == pytest.approx(
-    result.shock.endpoint_m,
+  assert decision.reason is MocChainTerminationReason.SOLVER_ERROR
+  assert decision.diagnostics['termination_model'] == (
+    'invariant-caustic-band-solver-failure'
   )
+  assert decision.diagnostics['shock_status'] == 'geometry_failure'
+  assert 'does not travel toward the centerline' in decision.diagnostics['message']
 
   planner = plan_caustic_family_band_invariant_chain(
     current,
@@ -387,8 +392,12 @@ def test_invariant_caustic_band_chain_reports_the_first_missing_upstream_sample(
   assert planner.planner_kind.value == 'upstream-coupled-research'
   assert planner.production_claim_allowed is False
   assert planner.chain.status.value == 'solver-terminated'
-  assert planner.chain.termination_reason is MocChainTerminationReason.UPSTREAM_FIELD_BOUNDARY
-  assert planner.chain.diagnostics['first_missing_sample_index'] == 4
+  assert planner.chain.termination_reason is MocChainTerminationReason.SOLVER_ERROR
+  assert planner.chain.diagnostics['termination_model'] == (
+    'invariant-caustic-band-solver-failure'
+  )
+  assert planner.chain.diagnostics['shock_status'] == 'geometry_failure'
+  assert 'does not travel toward the centerline' in planner.chain.diagnostics['message']
   assert len(planner.steps) == 1
   assert planner.steps[0].incoming_handoff_sample_count == len(
     current.continuation_boundary

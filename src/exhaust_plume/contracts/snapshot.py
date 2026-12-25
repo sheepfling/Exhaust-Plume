@@ -70,8 +70,12 @@ class PlumeSnapshot:
   snapshot_id: str = 'snapshot-0'
 
   def __post_init__(self) -> None:
-    if not self.snapshot_id:
+    if not isinstance(self.snapshot_id, str) or not self.snapshot_id.strip():
       raise ValueError('snapshot_id must not be empty')
+    ####
+    if (self.provenance.provider_id != self.descriptor.provider_id
+        or self.provenance.provider_version != self.descriptor.provider_version):
+      raise ContractViolationError('snapshot provenance must match the provider descriptor')
     ####
     normalized = dict(self.capabilities)
     if set(normalized) != set(self.descriptor.capability_versions):

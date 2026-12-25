@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import importlib.metadata
 import importlib.resources
+import csv
+import json
+import os
 import shutil
 import subprocess
 import sys
@@ -36,9 +39,36 @@ from exhaust_plume import (
 )
 from exhaust_plume.validation import default_validity_cases, evaluate_validity_matrix
 from exhaust_plume.contracts.specs_v1 import VISUAL_SECTIONED_TUBE_V1
+from exhaust_plume.contracts.schema_v1 import PUBLIC_CONTRACT_MODELS, export_public_schemas
 from exhaust_plume.log.log import configureLogging
 from exhaust_plume.providers import ShockCellAnalyticalProvider
+from exhaust_plume.products import (
+  MissionCursor,
+  MissionState,
+  MissionTimeline,
+  SpectralRayTransferProduct,
+  FpaVisualizationGalleryManifest,
+  load_fpa_gallery_manifest,
+  load_v1_gallery_manifest,
+  verify_fpa_gallery_artifacts,
+  verify_gallery_artifacts,
+  verify_v1_gallery_artifacts,
+  verify_v1_gallery_source,
+  write_fpa_gallery_manifest,
+  write_interactive_fpa_gallery,
+)
 from exhaust_plume.util.physical_constants import PASCAL_PER_ATM
+from exhaust_plume.validation import (
+  FpaCountObservation,
+  FpaDigitizationPolicy,
+  FpaPixelImage,
+  FpaPredictionContext,
+  FpaSourceReference,
+  FpaVisualizationInput,
+  FpaVisualizationSpec,
+  compare_fpa_count_observation,
+  digitize_expected_electrons,
+)
 
 
 def _walk_resources(resource: Any) -> Iterator[Any]:
@@ -63,6 +93,10 @@ def _resource_from_parts(root: Any, parts: tuple[str, ...]) -> Any:
 
 def main() -> None:
   distribution = importlib.metadata.distribution('exhaust-plume')
+  installed_package = Path(exhaust_plume.__file__).resolve()
+  assert installed_package.is_relative_to(Path(sys.prefix).resolve()), (
+      f'Package was imported from outside the installation environment: {installed_package}'
+  )
   package_name = exhaust_plume.__name__
   package_root = importlib.resources.files(package_name)
   package_resources = tuple(_walk_resources(package_root))
@@ -81,7 +115,7 @@ def main() -> None:
 
   python_resources = tuple(resource for resource in package_resources if resource.name.endswith('.py'))
   assert python_resources, 'The installed package contains no Python modules.'
-  checkout_marker = str(Path(__file__).resolve().parents[1])
+  checkout_marker = os.environ['EXHAUST_SMOKE_CHECKOUT_ROOT']
   for resource in python_resources:
     source = resource.read_bytes()
     assert checkout_marker.encode() not in source, f'Embedded checkout path found in {resource}.'
@@ -91,6 +125,24 @@ def main() -> None:
 
   assert exhaust_plume.__version__ == '0.1.0.a2.dev0'
   assert distribution.version == '0.1.0a2.dev0'
+  import pickle
+  from exhaust_plume.contracts.common_v1 import ApiError, ErrorCode
+
+  error = ApiError(code=ErrorCode.INVALID_REQUEST, message='smoke', details={'items': [{'value': 1}]})
+  restored = pickle.loads(pickle.dumps(error))
+  assert restored == error
+  try:
+    restored.details['items'][0]['value'] = 2
+  except TypeError:
+    pass
+  else:
+    raise AssertionError('Installed contract details must remain immutable after serialization.')
+  ####
+  assert all(symbol.__module__.startswith('exhaust_plume.') for symbol in (
+      MissionCursor, MissionState, MissionTimeline, SpectralRayTransferProduct,
+      FpaCountObservation, FpaPixelImage, verify_gallery_artifacts,
+      load_v1_gallery_manifest, verify_v1_gallery_artifacts, verify_v1_gallery_source,
+  ))
   requirements = tuple(distribution.requires or ())
   unconditional_plot_requirements = tuple(
       requirement for requirement in requirements
@@ -99,6 +151,55 @@ def main() -> None:
   assert not unconditional_plot_requirements, 'Core wheel unexpectedly declares plotting dependencies.'
   assert configureLogging()
   assert LookupInterpolationPolicy.LINEAR.value == 'linear'
+  mission = MissionTimeline((MissionState(
+    time_s=0.0,
+    source_pose=Pose(
+      frame_id='world',
+      translation_m=(0.0, 0.0, 0.0),
+      rotation_xyzw=(0.0, 0.0, 0.0, 1.0),
+    ),
+  ),))
+  assert mission.sample_at(0.0).source_pose.frame_id == 'world'
+  image = FpaPixelImage(
+    width_px=1,
+    height_px=1,
+    wavelengths_m=(1.0e-6, 2.0e-6),
+    exposure_s=0.01,
+    expected_electrons=((12.0,),),
+    dark_electrons=((0.0,),),
+    noise_variance_e2=((12.0,),),
+    validity_mask=((True,),),
+    source_semantics='source-only',
+    detector_response_id='installed-smoke-detector',
+    camera_optics_id='installed-smoke-optics',
+    camera_mapping_model_id='installed-smoke-mapping',
+  )
+  counts = digitize_expected_electrons(
+    image, policy=FpaDigitizationPolicy(electrons_per_count=2.0, bit_depth=8),
+  )
+  assert counts.counts == ((6,),)
+  assert counts.source_image_sha256 == image.content_sha256
+  observation = FpaCountObservation(
+    observation_id='synthetic-smoke', benchmark_id='smoke-benchmark',
+    case_id='smoke-case', sample_id='smoke-sample', source_id='synthetic',
+    source_data_sha256='a' * 64, frame_id='smoke-frame', time_s=0.0,
+    width_px=1, height_px=1, counts=((7,),), validity_mask=((True,),),
+    saturated_mask=((False,),), exposure_s=0.01,
+    detector_response_id='installed-smoke-detector',
+    camera_optics_id='installed-smoke-optics',
+    camera_mapping_model_id='installed-smoke-mapping',
+    digitization_policy_id=counts.digitization_policy_id, digitization_bit_depth=8,
+  )
+  context = FpaPredictionContext(
+    benchmark_id='smoke-benchmark', case_id='smoke-case', sample_id='smoke-sample',
+    frame_id='smoke-frame', time_s=0.0, provider_id='synthetic',
+    model_lineage_id='installed-smoke', model_state_sha256='b' * 64,
+    expected_image_sha256=image.content_sha256, digitization_bit_depth=8,
+  )
+  comparison = compare_fpa_count_observation(observation, context, image, counts)
+  assert comparison.claim_status == 'diagnostic-only'
+  assert comparison.comparable_pixel_count == 1
+  assert comparison.residual_counts == ((1.0,),)
   assert ShockCellAnalyticalProvider().descriptor.provider_id == 'shock-cell-analytical'
   assert solve_shock_angle(theta_rad=0.0, mach=3.0, gamma=1.4, branch=ShockBranch.WEAK).beta_rad is not None
 
@@ -202,6 +303,107 @@ def main() -> None:
   assert validity_cli is not None, 'The installed validity console script was not found.'
   with tempfile.TemporaryDirectory() as working_directory:
     working_path = Path(working_directory)
+    fpa_input = FpaVisualizationInput(
+      image=image,
+      source=FpaSourceReference(
+        capability_id='plume.optical.spectral-ray-transfer@1',
+        schema_version='1.0.0', provider_id='synthetic-smoke',
+        session_id='smoke-session', snapshot_id='smoke-snapshot',
+        content_sha256='c' * 64, frame_id='sensor', source_status='OK',
+      ),
+    )
+    interactive = write_interactive_fpa_gallery(fpa_input, working_path / 'fpa.html')
+    assert 'plume.visualization.fpa-interactive@2' in interactive.read_text(encoding='utf-8')
+    fpa_spec = FpaVisualizationSpec.for_input(fpa_input)
+    from exhaust_plume.products.workflow_gallery import GalleryArtifact
+    from hashlib import sha256
+    fpa_manifest = FpaVisualizationGalleryManifest(
+      schema='plume.visualization.fpa-gallery@2', product='focal-plane-array-downstream',
+      view_spec=fpa_spec, view_specs=(fpa_spec,), source={}, fpa_metadata={},
+      artifacts=(GalleryArtifact('smoke', interactive.name, 'text/html'),),
+      artifact_sha256={interactive.name: sha256(interactive.read_bytes()).hexdigest()},
+      guardrails=(), manifest_path=working_path / 'fpa-manifest.json',
+    )
+    saved = write_fpa_gallery_manifest(fpa_manifest)
+    assert verify_fpa_gallery_artifacts(load_fpa_gallery_manifest(saved)) == ()
+    schema_paths = export_public_schemas(working_path / 'schemas')
+    assert len(schema_paths) == len(PUBLIC_CONTRACT_MODELS)
+    for path, (schema_id, model) in zip(schema_paths, PUBLIC_CONTRACT_MODELS):
+      assert path.name == f'{schema_id}.schema.json'
+      assert json.loads(path.read_text(encoding='utf-8')) == model.model_json_schema()
+    ####
+    visual_asset = working_path / 'visual-asset.json'
+    visual_asset.write_text(json.dumps({
+      'asset_schema': 'plume.visual.straight-definition@1',
+      'definition': {
+        'frame_id': 'source-local', 'length_m': 4.0,
+        'initial_radius_major_m': 0.5, 'initial_radius_minor_m': 0.25,
+        'divergence_angle_rad': 0.05, 'base_section_count': 3,
+      },
+    }), encoding='utf-8')
+    signature_asset = working_path / 'signature-asset.json'
+    signature_asset.write_text(json.dumps({
+      'asset_schema': 'plume.signature.table-asset@1',
+      'definition': {
+        'frame_id': 'source-local', 'wavelengths_m': [1e-6, 2e-6],
+        'direction_cosine_nodes': [-0.5, 0.5],
+        'spectral_radiant_intensity_w_sr_m': [[1.0, 2.0], [2.0, 3.0]],
+        'axis_direction': [1.0, 0.0, 0.0], 'asset_id': 'installed-smoke',
+      },
+    }), encoding='utf-8')
+    signature_request = working_path / 'signature-request.json'
+    signature_request.write_text(json.dumps({
+      'request_schema': 'plume.signature.request@1',
+      'request': {
+        'direction_frame_id': 'source-local',
+        'source_to_observer_directions': [[0.0, 1.0, 0.0]],
+        'wavelengths_m': [1e-6, 2e-6],
+      },
+    }), encoding='utf-8')
+    for command in (
+      [visual_cli, '--config', str(visual_asset), '--output-dir', str(working_path / 'visual'), '--no-preview'],
+      [signature_cli, '--asset', str(signature_asset), '--request', str(signature_request),
+       '--output-dir', str(working_path / 'signature'), '--no-plots'],
+      [validity_cli, '--output-dir', str(working_path / 'validity')],
+    ):
+      subprocess.run(command, cwd=working_directory, check=True, capture_output=True, text=True)
+    ####
+    assert (working_path / 'visual' / 'visual_mesh.obj').is_file()
+    assert (working_path / 'signature' / 'signature_result.csv').is_file()
+    assert (working_path / 'validity' / 'validity_report.json').is_file()
+    # Exercise the actual examples shipped in the source distribution as well
+    # as the independently constructed inputs above.
+    example_root = Path(os.environ['EXHAUST_SMOKE_EXAMPLE_ROOT'])
+    for command, expected in (
+      ([visual_cli, '--config', str(example_root / 'visual_asset_v1.json'),
+        '--channel', 'core_radius_fraction',
+        '--output-dir', str(working_path / 'example-visual'), '--no-preview'],
+       working_path / 'example-visual' / 'visual_mesh.obj'),
+      ([signature_cli, '--asset', str(example_root / 'signature_asset_v1.json'),
+        '--request', str(example_root / 'signature_request_v1.json'),
+        '--output-dir', str(working_path / 'example-signature'), '--no-plots'],
+       working_path / 'example-signature' / 'signature_result.csv'),
+      ([signature_cli, '--asset', str(example_root / 'signature_time_asset_v1.json'),
+        '--request', str(example_root / 'signature_time_request_v1.json'),
+        '--time-s', '0.5', '--time-model', 'prescribed_transient',
+        '--output-dir', str(working_path / 'example-signature-time'), '--no-plots'],
+       working_path / 'example-signature-time' / 'signature_result.csv'),
+    ):
+      subprocess.run(command, cwd=working_directory, check=True, capture_output=True, text=True)
+      assert expected.is_file(), f'Installed example did not produce {expected}'
+      if expected.suffix == '.obj':
+        lines = expected.read_text(encoding='utf-8').splitlines()
+        assert any(line.startswith('v ') for line in lines)
+        assert any(line.startswith('f ') for line in lines)
+      else:
+        with expected.open(encoding='utf-8', newline='') as stream:
+          reader = csv.DictReader(stream)
+          assert reader.fieldnames is not None
+          assert {'wavelength_m', 'spectral_radiant_intensity_w_sr_m', 'valid'} <= set(reader.fieldnames)
+          assert next(reader, None) is not None
+        ####
+      ####
+    ####
     write_visual_result_json(visual_result, working_path / 'visual_result.json')
     write_visual_mesh_json(visual_mesh, working_path / 'visual_mesh.json')
     write_visual_obj(visual_mesh, working_path / 'visual_mesh.obj')

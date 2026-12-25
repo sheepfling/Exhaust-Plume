@@ -203,6 +203,7 @@ def _line_polygon_intervals(
           )
           if t_min - tolerance <= projected <= t_max + tolerance:
             parameters.append(min(t_max, max(t_min, projected)))
+          ####
         ####
       ####
       continue
@@ -383,7 +384,6 @@ class _PlanarMocGrayRayTransferEvaluator:
       )
       for spectrum in self._definition.absorption_coefficient_per_m_by_cell
     )
-    ####
     tolerance = self._configuration.intersection_tolerance_m
     source_matrix: list[tuple[float, ...]] = []
     transmittance_matrix: list[tuple[float, ...]] = []

@@ -27,6 +27,7 @@ from exhaust_plume.contracts.common_v1 import (
   CapabilityIdentity,
   ErrorCode,
   Pose,
+  canonical_digest,
 )
 from exhaust_plume.contracts.errors import (
   ContractViolationError,
@@ -127,6 +128,7 @@ class LegacySnapshotCanonicalAdapter:
   snapshot: LegacyPlumeSnapshot
   supported_capabilities: tuple[CapabilityIdentity, ...]
   result_adapters: Mapping[str, Callable[[object], ApiModel]]
+  expected_snapshot_state: tuple[float, Pose, str, str] | None = None
 
   def __post_init__(self) -> None:
     identities = tuple(capability.wire_id for capability in self.supported_capabilities)
@@ -152,6 +154,11 @@ class LegacySnapshotCanonicalAdapter:
         f'unsupported capability: {capability.capability.wire_id}'
       )
     ####
+    if not isinstance(request, capability.request_type):
+      raise ContractViolationError(
+        f'{capability.capability.wire_id} requires {capability.request_type.__name__}'
+      )
+    ####
     try:
       adapter = self.result_adapters[capability.capability.wire_id]
     except KeyError as error:
@@ -167,7 +174,24 @@ class LegacySnapshotCanonicalAdapter:
         f'expected {capability.result_type.__name__}'
       )
     ####
-    del request
+    metadata = getattr(result, 'metadata', None)
+    if metadata is None or metadata.request_digest_sha256 != canonical_digest(request):
+      raise ContractViolationError(
+        f'legacy result does not match the request for {capability.capability.wire_id}'
+      )
+    ####
+    if self.expected_snapshot_state is not None:
+      time_s, source_pose, dynamic_digest, ambient_digest = self.expected_snapshot_state
+      snapshot = metadata.snapshot
+      if (
+        snapshot.time_s != time_s
+        or snapshot.source_pose != source_pose
+        or snapshot.dynamic_state_digest_sha256 != dynamic_digest
+        or snapshot.ambient_state_digest_sha256 != ambient_digest
+      ):
+        raise ContractViolationError('legacy result does not match the requested snapshot state')
+      ####
+    ####
     return result
   ####
 ####
@@ -211,12 +235,14 @@ class LegacySessionCanonicalAdapter:
       dynamic_state: Mapping[str, Any],
       ambient_state: Mapping[str, Any],
   ) -> LegacySnapshotCanonicalAdapter:
-    del source_pose, dynamic_state, ambient_state
     snapshot = self.session.snapshot(LegacySnapshotRequest(time_s=time_s))
     return LegacySnapshotCanonicalAdapter(
       snapshot=snapshot,
       supported_capabilities=self.supported_capabilities,
       result_adapters=self.result_adapters,
+      expected_snapshot_state=(
+        time_s, source_pose, canonical_digest(dynamic_state), canonical_digest(ambient_state),
+      ),
     )
   ####
 ####

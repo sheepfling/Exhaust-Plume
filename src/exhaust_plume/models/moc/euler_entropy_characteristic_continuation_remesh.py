@@ -19,7 +19,9 @@ from math import exp, hypot, isfinite, log
 from typing import Any, Sequence
 
 from scipy.optimize import least_squares
+from scipy.spatial import Delaunay, QhullError
 
+from exhaust_plume.geometry.polygons import validate_polygon
 from exhaust_plume.models.moc.chain import (
   MocChainBoundaryKind,
   MocChainTerminationDecision,
@@ -74,6 +76,440 @@ class MocEulerAmbientFirstWedgeEntropyCharacteristicContinuationRemeshStatus(
   EULER_RESIDUAL_FAILURE = (
     'entropy_characteristic_continuation_remesh_euler_residual_failure'
   )
+####
+
+
+class _PatchTriangulationFailure(ValueError):
+  """A characteristic patch could not be triangulated without a fold."""
+####
+
+
+_RemeshNode = tuple[
+  tuple[float, float],
+  CharacteristicState,
+  float,
+]
+
+
+def _point_in_polygon(
+  point: tuple[float, float],
+  polygon: Sequence[tuple[float, float]],
+  *,
+  tolerance_m: float,
+) -> bool:
+  """Return whether a point lies inside or on a simple polygon."""
+
+  x, y = point
+  inside = False
+  for start, end in zip(polygon, (*polygon[1:], polygon[0]), strict=True):
+    dx = end[0] - start[0]
+    dy = end[1] - start[1]
+    length = hypot(dx, dy)
+    if length > 0.0:
+      cross = dx * (y - start[1]) - dy * (x - start[0])
+      if (
+        abs(cross) <= tolerance_m * length
+        and min(start[0], end[0]) - tolerance_m
+        <= x
+        <= max(start[0], end[0]) + tolerance_m
+        and min(start[1], end[1]) - tolerance_m
+        <= y
+        <= max(start[1], end[1]) + tolerance_m
+      ):
+        return True
+      ####
+    ####
+    if (start[1] > y) != (end[1] > y):
+      crossing_x = start[0] + dx * (y - start[1]) / dy
+      if crossing_x > x:
+        inside = not inside
+      ####
+    ####
+  ####
+  return inside
+####
+
+
+def _triangulate_characteristic_patch(
+  boundary_nodes: Sequence[_RemeshNode],
+  interior_nodes: Sequence[_RemeshNode],
+  characteristic_segments: Sequence[tuple[_RemeshNode, _RemeshNode]],
+  *,
+  position_tolerance_m: float,
+  characteristic_residual_tolerance: float,
+  pressure_lineage_tolerance: float,
+) -> tuple[tuple[_RemeshNode, _RemeshNode, _RemeshNode], ...]:
+  """Build a conforming patch while preserving its characteristic network."""
+
+  nodes: list[_RemeshNode] = []
+  boundary_node_indices: list[int] = []
+  for is_boundary, candidates in (
+    (True, boundary_nodes),
+    (False, interior_nodes),
+  ):
+    for candidate in candidates:
+      point, state, pressure = candidate
+      matched_index: int | None = None
+      for index, existing in enumerate(nodes):
+        if hypot(
+          point[0] - existing[0][0],
+          point[1] - existing[0][1],
+        ) <= 1.0e-12:
+          matched_index = index
+          if (
+            abs(state.theta_rad - existing[1].theta_rad)
+            > characteristic_residual_tolerance
+            or abs(state.nu_rad - existing[1].nu_rad)
+            > characteristic_residual_tolerance
+            or abs(state.mach - existing[1].mach)
+            > characteristic_residual_tolerance
+            or abs(state.gamma - existing[1].gamma)
+            > characteristic_residual_tolerance
+            or abs(log(pressure / existing[2])) > pressure_lineage_tolerance
+          ):
+            raise _PatchTriangulationFailure(
+              'coincident remesh nodes carry inconsistent states or pressure'
+            )
+          ####
+          break
+        ####
+      ####
+      if matched_index is None:
+        matched_index = len(nodes)
+        nodes.append(candidate)
+      ####
+      if is_boundary:
+        boundary_node_indices.append(matched_index)
+      ####
+    ####
+  ####
+  if len(set(boundary_node_indices)) != len(boundary_node_indices):
+    raise _PatchTriangulationFailure(
+      'characteristic patch boundary contains repeated nodes'
+    )
+  ####
+  polygon = tuple(nodes[index][0] for index in boundary_node_indices)
+  polygon_validation = validate_polygon(
+    polygon,
+    tolerance=1.0e-12,
+  )
+  if not polygon_validation.is_valid:
+    raise _PatchTriangulationFailure(
+      'characteristic patch boundary is not a simple polygon: '
+      f'{polygon_validation.status.value}'
+    )
+  ####
+  boundary_index_set = set(boundary_node_indices)
+  polygon_tolerance_m = min(position_tolerance_m, 1.0e-12)
+  if any(
+    not _point_in_polygon(
+      nodes[index][0],
+      polygon,
+      tolerance_m=polygon_tolerance_m,
+    )
+    for index in range(len(nodes))
+    if index not in boundary_index_set
+  ):
+    raise _PatchTriangulationFailure(
+      'a characteristic intersection lies outside its source patch'
+    )
+  ####
+  try:
+    triangulation = Delaunay([node[0] for node in nodes])
+  except QhullError as error:
+    raise _PatchTriangulationFailure(
+      f'characteristic patch triangulation failed: {error}'
+    ) from error
+  ####
+  triangulation_edges = {
+    tuple(sorted((int(first), int(second))))
+    for simplex in triangulation.simplices
+    for first, second in (
+      (simplex[0], simplex[1]),
+      (simplex[1], simplex[2]),
+      (simplex[2], simplex[0]),
+    )
+  }
+  boundary_edges = tuple(
+    tuple(sorted((first, second)))
+    for first, second in zip(
+      boundary_node_indices,
+      (*boundary_node_indices[1:], boundary_node_indices[0]),
+      strict=True,
+    )
+  )
+  if any(edge not in triangulation_edges for edge in boundary_edges):
+    raise _PatchTriangulationFailure(
+      'triangulation does not preserve every characteristic patch boundary edge'
+    )
+  ####
+  triangle_indices: list[tuple[int, int, int]] = []
+  for simplex in triangulation.simplices:
+    indices = tuple(int(index) for index in simplex)
+    triangle_nodes = tuple(nodes[index] for index in indices)
+    centroid = (
+      sum(node[0][0] for node in triangle_nodes) / 3.0,
+      sum(node[0][1] for node in triangle_nodes) / 3.0,
+    )
+    if not _point_in_polygon(
+      centroid,
+      polygon,
+      tolerance_m=polygon_tolerance_m,
+    ):
+      continue
+    ####
+    first, second, third = indices
+    first_point, second_point, third_point = (
+      nodes[index][0] for index in indices
+    )
+    signed_area = (
+      (second_point[0] - first_point[0])
+      * (third_point[1] - first_point[1])
+      - (second_point[1] - first_point[1])
+      * (third_point[0] - first_point[0])
+    )
+    if abs(signed_area) <= 2.0e-24:
+      raise _PatchTriangulationFailure(
+        'characteristic patch produced a degenerate triangle'
+      )
+    ####
+    triangle_indices.append(
+      (first, second, third)
+      if signed_area > 0.0
+      else (first, third, second)
+    )
+  ####
+  def edge_owners() -> dict[tuple[int, int], list[int]]:
+    owners: dict[tuple[int, int], list[int]] = {}
+    for triangle_index, triangle in enumerate(triangle_indices):
+      for first, second in (
+        (triangle[0], triangle[1]),
+        (triangle[1], triangle[2]),
+        (triangle[2], triangle[0]),
+      ):
+        owners.setdefault(tuple(sorted((first, second))), []).append(
+          triangle_index
+        )
+      ####
+    ####
+    return owners
+  ####
+  def crosses_segment(
+    first: tuple[float, float],
+    second: tuple[float, float],
+    third: tuple[float, float],
+    fourth: tuple[float, float],
+  ) -> bool:
+    def orient(
+      start: tuple[float, float],
+      end: tuple[float, float],
+      point: tuple[float, float],
+    ) -> float:
+      return (end[0] - start[0]) * (point[1] - start[1]) - (
+        end[1] - start[1]
+      ) * (point[0] - start[0])
+    ####
+
+    first_length = hypot(second[0] - first[0], second[1] - first[1])
+    second_length = hypot(fourth[0] - third[0], fourth[1] - third[1])
+    area_tolerance = position_tolerance_m * max(
+      first_length,
+      second_length,
+      1.0e-12,
+    )
+    first_side = (
+      orient(first, second, third),
+      orient(first, second, fourth),
+    )
+    second_side = (
+      orient(third, fourth, first),
+      orient(third, fourth, second),
+    )
+    return bool(
+      (first_side[0] > area_tolerance and first_side[1] < -area_tolerance
+       or first_side[0] < -area_tolerance and first_side[1] > area_tolerance)
+      and (second_side[0] > area_tolerance and second_side[1] < -area_tolerance
+           or second_side[0] < -area_tolerance and second_side[1] > area_tolerance)
+    )
+  ####
+  locked_edges = set(boundary_edges)
+  for first_record, second_record in characteristic_segments:
+    first_index = next(
+      (
+        index
+        for index, node in enumerate(nodes)
+        if hypot(
+          first_record[0][0] - node[0][0],
+          first_record[0][1] - node[0][1],
+        ) <= 1.0e-12
+      ),
+      None,
+    )
+    second_index = next(
+      (
+        index
+        for index, node in enumerate(nodes)
+        if hypot(
+          second_record[0][0] - node[0][0],
+          second_record[0][1] - node[0][1],
+        ) <= 1.0e-12
+      ),
+      None,
+    )
+    if first_index is None or second_index is None or first_index == second_index:
+      raise _PatchTriangulationFailure(
+        'a characteristic segment endpoint is absent from its patch'
+      )
+    ####
+    target_edge = tuple(sorted((first_index, second_index)))
+    target_start, target_end = (
+      nodes[first_index][0],
+      nodes[second_index][0],
+    )
+    for _ in range(max(64, 3 * len(triangle_indices))):
+      owners = edge_owners()
+      if target_edge in owners:
+        locked_edges.add(target_edge)
+        break
+      ####
+      crossing_edges = tuple(
+        (edge, edge_triangle_indices)
+        for edge, edge_triangle_indices in owners.items()
+        if first_index not in edge
+        and second_index not in edge
+        and crosses_segment(
+          target_start,
+          target_end,
+          nodes[edge[0]][0],
+          nodes[edge[1]][0],
+        )
+      )
+      if not crossing_edges:
+        raise _PatchTriangulationFailure(
+          'a characteristic segment passes through an unregistered mesh node'
+        )
+      ####
+      flipped = False
+      for crossing_edge, adjacent in crossing_edges:
+        if crossing_edge in locked_edges or len(adjacent) != 2:
+          continue
+        ####
+        first, second = crossing_edge
+        first_triangle, second_triangle = (
+          triangle_indices[index] for index in adjacent
+        )
+        opposite_first = next(
+          index for index in first_triangle if index not in crossing_edge
+        )
+        opposite_second = next(
+          index for index in second_triangle if index not in crossing_edge
+        )
+        first_point, second_point, opposite_a, opposite_b = (
+          nodes[index][0]
+          for index in (
+            first,
+            second,
+            opposite_first,
+            opposite_second,
+          )
+        )
+        if not crosses_segment(
+          first_point,
+          second_point,
+          nodes[opposite_first][0],
+          nodes[opposite_second][0],
+        ):
+          continue
+        ####
+        if crosses_segment(
+          target_start,
+          target_end,
+          opposite_a,
+          opposite_b,
+        ):
+          continue
+        ####
+        triangle_indices[adjacent[0]] = (
+          opposite_first,
+          opposite_second,
+          first,
+        )
+        triangle_indices[adjacent[1]] = (
+          opposite_second,
+          opposite_first,
+          second,
+        )
+        for triangle_index in adjacent:
+          triangle = triangle_indices[triangle_index]
+          (x0, y0), (x1, y1), (x2, y2) = tuple(
+            nodes[index][0] for index in triangle
+          )
+          if (x1 - x0) * (y2 - y0) - (y1 - y0) * (x2 - x0) < 0.0:
+            triangle_indices[triangle_index] = (
+              triangle[0],
+              triangle[2],
+              triangle[1],
+            )
+          ####
+        ####
+        flipped = True
+        break
+      ####
+      if not flipped:
+        raise _PatchTriangulationFailure(
+          'a characteristic segment crosses a locked or non-flippable edge'
+        )
+      ####
+    else:
+      raise _PatchTriangulationFailure(
+        'characteristic segment insertion exceeded its bounded edge-flip count'
+      )
+    ####
+  ####
+  final_edge_owners = edge_owners()
+  if any(
+    tuple(sorted((first, second))) not in final_edge_owners
+    for first, second in boundary_edges
+  ):
+    raise _PatchTriangulationFailure(
+      'constrained triangulation changed a characteristic patch boundary edge'
+    )
+  ####
+  if any(
+    tuple(sorted((first, second))) not in final_edge_owners
+    for first, second in locked_edges
+  ):
+    raise _PatchTriangulationFailure(
+      'constrained triangulation did not retain every solved characteristic segment'
+    )
+  ####
+  triangles = [
+    tuple(nodes[index] for index in triangle)
+    for triangle in triangle_indices
+  ]
+  expected_triangle_count = 2 * len(nodes) - len(boundary_node_indices) - 2
+  if len(triangles) != expected_triangle_count:
+    triangulated_area = sum(
+      abs(
+        0.5
+        * (
+          (triangle[1][0][0] - triangle[0][0][0])
+          * (triangle[2][0][1] - triangle[0][0][1])
+          - (triangle[1][0][1] - triangle[0][0][1])
+          * (triangle[2][0][0] - triangle[0][0][0])
+        )
+      )
+      for triangle in triangles
+    )
+    raise _PatchTriangulationFailure(
+      'characteristic patch triangulation does not cover its polygon '
+      f'({len(triangles)} triangles; expected {expected_triangle_count}; '
+      f'{len(nodes)} nodes; {len(boundary_node_indices)} boundary nodes; '
+      f'area {triangulated_area} m^2; '
+      f'polygon area {abs(polygon_validation.signed_area)} m^2)'
+    )
+  ####
+  return tuple(triangles)
 ####
 
 
@@ -1679,11 +2115,11 @@ def remesh_euler_ambient_first_wedge_entropy_characteristic_continuation(
     isinstance(subdivision_side_count, bool)
     or not isinstance(subdivision_side_count, int)
     or subdivision_side_count < 1
-    or subdivision_side_count > 32
+    or subdivision_side_count > 64
     or (subdivision_side_count & (subdivision_side_count - 1)) != 0
   ):
     raise ValueError(
-      'subdivision_side_count must be a power of two from one through 32 '
+      'subdivision_side_count must be a power of two from one through 64 '
       'for the bounded characteristic remesh'
     )
   ####
@@ -1834,56 +2270,9 @@ def remesh_euler_ambient_first_wedge_entropy_characteristic_continuation(
         )
         for index in range(subdivision_side_count + 1)
       ]
-      if subdivision_side_count == 1:
-        rows = [
-          base_row,
-          [
-            (
-              (apex.x_m, apex.y_m),
-              apex,
-              apex_pressure,
-            )
-          ],
-        ]
-      elif subdivision_side_count == 2:
-        rows = [
-          base_row,
-          [
-            (
-              left_edge.points[1],
-              left_edge.states[1],
-              left_edge.pressures[1],
-            ),
-            (
-              right_edge.points[1],
-              right_edge.states[1],
-              right_edge.pressures[1],
-            ),
-          ],
-          [
-            (
-              (apex.x_m, apex.y_m),
-              apex,
-              apex_pressure,
-            )
-          ],
-        ]
-      else:
-        def row_item(
-          state: CharacteristicState,
-          pressure: float,
-        ) -> tuple[tuple[float, float], CharacteristicState, float]:
-          return ((state.x_m, state.y_m), state, pressure)
-        ####
-
-        rows = [base_row]
+      intersection_start_index = len(intersections)
+      if subdivision_side_count > 2:
         for row_index in range(1, subdivision_side_count):
-          row = [
-            row_item(
-              left_edge.states[row_index],
-              left_edge.pressures[row_index],
-            )
-          ]
           for plus_index in range(1, subdivision_side_count - row_index):
             minus_index = plus_index + row_index
             intersection = _solve_interior_intersection(
@@ -1904,68 +2293,161 @@ def remesh_euler_ambient_first_wedge_entropy_characteristic_continuation(
               maximum_iterations=maximum_iterations,
             )
             intersections.append(intersection)
-            row.append(row_item(intersection.state, intersection.total_pressure_Pa))
           ####
-          row.append(
-            row_item(
-              right_edge.states[row_index],
-              right_edge.pressures[row_index],
-            )
-          )
-          rows.append(row)
         ####
-        rows.append([row_item(apex, apex_pressure)])
       ####
-      for row_index in range(len(rows) - 1):
-        row = rows[row_index]
-        next_row = rows[row_index + 1]
-        next_count = len(next_row)
-        for index in range(next_count):
-          triangle = (row[index], row[index + 1], next_row[index])
-          cell_vertices = tuple(item[0] for item in triangle)
-          cell_states = tuple(item[1] for item in triangle)
-          cell_pressures = tuple(item[2] for item in triangle)
-          cells.append(
-            MocCharacteristicCell(
-              cell_index=len(cells),
-              cell_kind='entropy-continuation-characteristic-remesh',
-              vertices_xr_m=cell_vertices,
-              centerline_indices=(),
-              boundary_indices=(),
-            )
+      parent_intersections = tuple(
+        intersections[intersection_start_index:]
+      )
+      left_records = tuple(
+        (point, state, pressure)
+        for point, state, pressure in zip(
+          left_edge.points,
+          left_edge.states,
+          left_edge.pressures,
+          strict=True,
+        )
+      )
+      right_records = tuple(
+        (point, state, pressure)
+        for point, state, pressure in zip(
+          right_edge.points,
+          right_edge.states,
+          right_edge.pressures,
+          strict=True,
+        )
+      )
+      boundary_records = (
+        tuple(base_row)
+        + right_records[1:]
+        + tuple(reversed(left_records[1:-1]))
+      )
+      characteristic_segments: list[tuple[_RemeshNode, _RemeshNode]] = []
+      plus_chains: dict[
+        int,
+        list[
+          MocEulerAmbientFirstWedgeEntropyCharacteristicRemeshIntersection
+        ],
+      ] = {}
+      minus_chains: dict[
+        int,
+        list[
+          MocEulerAmbientFirstWedgeEntropyCharacteristicRemeshIntersection
+        ],
+      ] = {}
+      for intersection in parent_intersections:
+        plus_chains.setdefault(
+          intersection.plus_source_row_index,
+          [],
+        ).append(intersection)
+        minus_chains.setdefault(
+          intersection.minus_source_row_index,
+          [],
+        ).append(intersection)
+      ####
+      for source_index, chain in plus_chains.items():
+        ordered = sorted(
+          chain,
+          key=lambda intersection: intersection.plus_forward_margin_m,
+        )
+        records = [
+          (
+            (intersection.state.x_m, intersection.state.y_m),
+            intersection.state,
+            intersection.total_pressure_Pa,
           )
-          samples.append(
-            MocEulerAmbientFirstWedgeCellSample(
-              vertices_xr_m=cell_vertices,
-              states=cell_states,
-              total_pressure_Pa=cell_pressures,
-            )
+          for intersection in ordered
+        ]
+        characteristic_segments.extend(
+          zip(
+            (base_row[source_index], *records[:-1]),
+            records,
+            strict=True,
           )
-          if index < next_count - 1:
-            triangle = (row[index + 1], next_row[index + 1], next_row[index])
-            cell_vertices = tuple(item[0] for item in triangle)
-            cell_states = tuple(item[1] for item in triangle)
-            cell_pressures = tuple(item[2] for item in triangle)
-            cells.append(
-              MocCharacteristicCell(
-                cell_index=len(cells),
-                cell_kind='entropy-continuation-characteristic-remesh',
-                vertices_xr_m=cell_vertices,
-                centerline_indices=(),
-                boundary_indices=(),
-              )
+        )
+      ####
+      for source_index, chain in minus_chains.items():
+        ordered = sorted(
+          chain,
+          key=lambda intersection: intersection.minus_forward_margin_m,
+        )
+        records = [
+          (
+            (intersection.state.x_m, intersection.state.y_m),
+            intersection.state,
+            intersection.total_pressure_Pa,
+          )
+          for intersection in ordered
+        ]
+        characteristic_segments.extend(
+          zip(
+            (base_row[source_index], *records[:-1]),
+            records,
+            strict=True,
+          )
+        )
+      ####
+      try:
+        patch_triangles = _triangulate_characteristic_patch(
+          boundary_records,
+          tuple(
+            (
+              (intersection.state.x_m, intersection.state.y_m),
+              intersection.state,
+              intersection.total_pressure_Pa,
             )
-            samples.append(
-              MocEulerAmbientFirstWedgeCellSample(
-                vertices_xr_m=cell_vertices,
-                states=cell_states,
-                total_pressure_Pa=cell_pressures,
-              )
-            )
-          ####
-        ####
+            for intersection in parent_intersections
+          ),
+          characteristic_segments,
+          position_tolerance_m=position_tolerance,
+          characteristic_residual_tolerance=characteristic_tolerance,
+          pressure_lineage_tolerance=pressure_tolerance,
+        )
+      except _PatchTriangulationFailure as error:
+        raise _PatchTriangulationFailure(
+          f'parent cell {parent_index}: {error}'
+        ) from error
+      ####
+      for triangle in patch_triangles:
+        cell_vertices = tuple(node[0] for node in triangle)
+        cell_states = tuple(node[1] for node in triangle)
+        cell_pressures = tuple(node[2] for node in triangle)
+        cells.append(
+          MocCharacteristicCell(
+            cell_index=len(cells),
+            cell_kind='entropy-continuation-characteristic-remesh',
+            vertices_xr_m=cell_vertices,
+            centerline_indices=(),
+            boundary_indices=(),
+          )
+        )
+        samples.append(
+          MocEulerAmbientFirstWedgeCellSample(
+            vertices_xr_m=cell_vertices,
+            states=cell_states,
+            total_pressure_Pa=cell_pressures,
+          )
+        )
       ####
     ####
+  except _PatchTriangulationFailure as error:
+    return _failure(
+      status_type.TOPOLOGY_FAILURE,
+      source_continuation,
+      cells=cells,
+      samples=samples,
+      characteristic_edges=edge_values,
+      interior_characteristic_intersections=intersections,
+      source_pressure_gradient=gradient,
+      characteristic_geometry_verified=False,
+      variable_entropy_compatibility_verified=False,
+      pressure_lineage_carried=False,
+      continuation_boundary_verified=source_continuation.continuation_boundary_verified,
+      interior_characteristic_rows_required=subdivision_side_count > 2,
+      interior_characteristic_intersections_verified=False,
+      message=f'characteristic patch topology failed: {error}',
+      **common,
+    )
   except (ArithmeticError, FloatingPointError, TypeError, ValueError) as error:
     return _failure(
       status_type.EDGE_SOLVE_FAILURE,

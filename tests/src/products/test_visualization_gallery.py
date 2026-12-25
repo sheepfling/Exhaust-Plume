@@ -1,11 +1,15 @@
 from __future__ import annotations
 
+from dataclasses import replace
+import hashlib
 import json
 import os
+import csv
 from pathlib import Path
 from uuid import uuid4
 
 import pytest
+import numpy as np
 
 from exhaust_plume.api import (
   ENGINEERING_FLUX_SECTION_V1,
@@ -13,6 +17,7 @@ from exhaust_plume.api import (
   SIGNATURE_SPECTRAL_RADIANT_INTENSITY_V1,
   VISUAL_SECTIONED_TUBE_V1,
   Applicability,
+  AxisScale,
   FidelityClaim,
   FrameRef,
   InvalidSamplePolicy,
@@ -43,6 +48,12 @@ from exhaust_plume.products import (
   write_product_comparison_report,
   write_interactive_product_gallery,
   resolve_interactive_spec_export,
+)
+from exhaust_plume.products.workflow_gallery import (
+  GalleryArtifact,
+  _wavelength_cell_edges,
+  _wavelength_matrix_image,
+  verify_gallery_artifacts,
 )
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -160,6 +171,87 @@ def _flux_result() -> PlumeFluxSectionResult:
 ####
 
 
+def test_spectral_heatmap_edges_follow_physical_linear_and_log_grids() -> None:
+  assert _wavelength_cell_edges((1.0, 2.0, 8.0)) == pytest.approx(
+    (0.5, 1.5, 5.0, 11.0)
+  )
+  assert _wavelength_cell_edges((1.0, 100.0)) == pytest.approx(
+    (0.0, 50.5, 149.5)
+  )
+  assert _wavelength_cell_edges(
+    (1.0, 2.0, 8.0),
+    AxisScale.LOG10,
+  ) == pytest.approx(
+    (2.0**-0.5, 2.0**0.5, 4.0, 16.0)
+  )
+  assert _wavelength_cell_edges((5.0e-6,)) is None
+####
+
+
+class _RecordingHeatmapAxis:
+  def pcolormesh(self, x_coordinates, y_coordinates, values, **kwargs):
+    self.mesh_call = (
+      tuple(x_coordinates),
+      tuple(y_coordinates),
+      values,
+      kwargs,
+    )
+    return self
+  ####
+
+  def scatter(self, x_coordinates, y_coordinates, **kwargs):
+    self.scatter_call = (
+      tuple(x_coordinates),
+      tuple(y_coordinates),
+      kwargs['c'],
+      kwargs,
+    )
+    return self
+  ####
+
+  def set_xlim(self, *limits):
+    self.x_limits = limits
+  ####
+
+  def set_ylim(self, *limits):
+    self.y_limits = limits
+  ####
+####
+
+
+def test_spectral_heatmap_uses_nonuniform_wavelength_coordinates() -> None:
+  wavelengths = (3.0e-6, 5.0e-6, 11.0e-6)
+  axis = _RecordingHeatmapAxis()
+  _wavelength_matrix_image(
+    axis,
+    wavelengths,
+    ((1.0, 2.0, 3.0), (4.0, 5.0, 6.0)),
+    color_map='viridis',
+    scale=AxisScale.LINEAR,
+  )
+  assert axis.mesh_call[0] == pytest.approx(
+    (2.0e-6, 4.0e-6, 8.0e-6, 14.0e-6)
+  )
+####
+
+
+def test_single_wavelength_heatmap_renders_samples_without_a_bin_interval() -> None:
+  wavelength = 5.0e-6
+  axis = _RecordingHeatmapAxis()
+  _wavelength_matrix_image(
+    axis,
+    (wavelength,),
+    ((1.0,), (None,)),
+    color_map='viridis',
+    scale=AxisScale.LINEAR,
+  )
+  assert axis.scatter_call[0] == (wavelength, wavelength)
+  assert axis.scatter_call[1] == (0.0, 1.0)
+  assert np.ma.is_masked(axis.scatter_call[2][1])
+  assert axis.x_limits[0] < wavelength < axis.x_limits[1]
+####
+
+
 def test_product_projections_resolve_linked_selections() -> None:
   visual = _visual_result()
   visual_spec = VisualizationSpec.for_result(
@@ -211,6 +303,54 @@ def test_product_projections_resolve_linked_selections() -> None:
 
 
 @pytest.mark.parametrize(
+  ('result_factory', 'view_kind', 'selection', 'projector'),
+  (
+    (
+      _visual_result,
+      'visual.station-inspector',
+      ViewSelection(direction_index=0),
+      project_sectioned_tube_view,
+    ),
+    (
+      _signature_result,
+      'signature.direction-spectrum',
+      ViewSelection(station_index=0),
+      project_spectral_radiant_intensity_view,
+    ),
+    (
+      _ray_result,
+      'ray-transfer.ray-inspector',
+      ViewSelection(direction_index=0),
+      project_spectral_ray_transfer_view,
+    ),
+    (
+      _flux_result,
+      'flux.section-inspector',
+      ViewSelection(ray_id='ray-1'),
+      project_plume_flux_view,
+    ),
+  ),
+)
+def test_product_projections_reject_selection_fields_from_other_families(
+  result_factory,
+  view_kind: str,
+  selection: ViewSelection,
+  projector,
+) -> None:
+  result = result_factory()
+  spec = VisualizationSpec.for_result(
+    result,
+    view_kind=view_kind,
+    selection=selection,
+  )
+
+  with pytest.raises(ValueError, match='does not support selection field'):
+    projector(result, spec)
+  ####
+####
+
+
+@pytest.mark.parametrize(
   'result_factory',
   (_visual_result, _signature_result, _ray_result, _flux_result),
 )
@@ -230,9 +370,169 @@ def test_static_gallery_dispatches_all_standard_results(result_factory, tmp_path
   assert payload['source']['fidelity']['validation_level'] == 'VERIFIED'
   assert payload['artifacts']
   assert all((output / artifact['path']).exists() for artifact in payload['artifacts'])
+  assert set(payload['artifact_sha256']) == {artifact['path'] for artifact in payload['artifacts']}
+  assert verify_gallery_artifacts(manifest) == ()
   spec_payload = json.loads((output / 'visualization_spec.json').read_text(encoding='utf-8'))
   assert spec_payload['view_spec_digest_sha256'] == manifest.view_spec.digest_sha256()
   assert spec_payload['source']['content_sha256'] == result.envelope.content_sha256
+  changed = manifest.artifacts[0].path
+  (output / changed).write_text('modified', encoding='utf-8')
+  assert verify_gallery_artifacts(manifest) == (changed,)
+  (output / changed).unlink()
+  assert verify_gallery_artifacts(manifest) == (changed,)
+####
+
+
+def test_gallery_verification_rejects_paths_outside_manifest_directory(tmp_path: Path) -> None:
+  result = _signature_result()
+  manifest = render_product_gallery(result, tmp_path / 'gallery')
+  outside = tmp_path / 'outside'
+  outside.write_text('outside', encoding='utf-8')
+  unsafe = replace(
+    manifest,
+    artifacts=(GalleryArtifact('unsafe', '../outside', 'text/plain'),),
+    artifact_sha256={'../outside': '0' * 64},
+  )
+  assert verify_gallery_artifacts(unsafe) == ('../outside',)
+  assert verify_gallery_artifacts(replace(manifest, artifact_sha256={}))
+####
+
+
+def test_gallery_verification_reports_noncanonical_and_unresolvable_paths(tmp_path: Path) -> None:
+  manifest = render_product_gallery(_signature_result(), tmp_path / 'gallery')
+  root = manifest.manifest_path.parent
+  (root / 'loop').symlink_to('loop')
+  (root / 'valid').write_bytes(b'valid')
+  digest = hashlib.sha256(b'valid').hexdigest()
+  paths = ('./valid', 'folder/../valid', 'loop', 'C:valid', 'folder\\valid', 'bad\nname')
+  invalid = replace(
+    manifest,
+    artifacts=tuple(GalleryArtifact('test', path, 'text/plain') for path in paths),
+    artifact_sha256=dict.fromkeys(paths, digest),
+  )
+  assert verify_gallery_artifacts(invalid) == paths
+####
+
+
+def test_flux_gallery_renders_only_declared_numeric_standard_uncertainty(
+  tmp_path: Path,
+) -> None:
+  os.environ['MPLCONFIGDIR'] = str(tmp_path / 'mplconfig-flux-uncertainty')
+  import matplotlib
+  matplotlib.use('Agg')
+
+  base = _flux_result()
+  payload = base.payload.model_copy(update={
+    'uncertainty': {
+      'schema': 'plume.engineering.flux-section.uncertainty@1',
+      'absolute_standard_uncertainty': {
+        'mass_flow_kgps': 0.05,
+        'pressure_Pa': 120.0,
+        'species_mass_flows_kgps': {'exhaust': 0.025},
+      },
+    },
+  })
+  result = PlumeFluxSectionResult(envelope=base.envelope, payload=payload)
+  output = tmp_path / 'flux-uncertainty'
+  manifest = render_product_gallery(result, output)
+
+  assert manifest.product_metadata['numeric_uncertainty_declared'] is True
+  assert manifest.product_metadata['numeric_uncertainty_schema'] == (
+    'plume.engineering.flux-section.uncertainty@1'
+  )
+  assert (output / 'flux_scalars.png').is_file()
+  assert (output / 'flux_cross_section.png').is_file()
+  with (output / 'flux_values.csv').open(
+    encoding='utf-8', newline=''
+  ) as stream:
+    rows = {
+      (row['quantity'], row['component']): row
+      for row in csv.DictReader(stream)
+    }
+  ####
+  assert rows[('mass_flow', '')]['absolute_standard_uncertainty'] == '0.05'
+  assert rows[('pressure', '')]['absolute_standard_uncertainty'] == '120.0'
+  assert rows[('species_mass_flow', 'exhaust')][
+    'absolute_standard_uncertainty'
+  ] == '0.025'
+  assert rows[('species_mass_flow', 'air')][
+    'absolute_standard_uncertainty'
+  ] == ''
+####
+
+
+def test_flux_gallery_keeps_unversioned_uncertainty_as_metadata(tmp_path: Path) -> None:
+  os.environ['MPLCONFIGDIR'] = str(tmp_path / 'mplconfig-flux-metadata')
+  import matplotlib
+  matplotlib.use('Agg')
+
+  base = _flux_result()
+  metadata = {
+    'source': 'provider note',
+    'standard_deviation': {'mass_flow_kgps': 0.05},
+  }
+  payload = base.payload.model_copy(update={'uncertainty': metadata})
+  result = PlumeFluxSectionResult(envelope=base.envelope, payload=payload)
+  manifest = render_product_gallery(result, tmp_path / 'flux-freeform-metadata')
+
+  assert manifest.product_metadata['uncertainty_metadata'] == metadata
+  assert manifest.product_metadata['numeric_uncertainty_declared'] is False
+  assert manifest.product_metadata['numeric_uncertainty_schema'] is None
+####
+
+
+@pytest.mark.parametrize(
+  'uncertainty',
+  (
+    {
+      'schema': 'plume.engineering.flux-section.uncertainty@1',
+      'absolute_standard_uncertainty': {'mass_flow_kgps': -0.1},
+    },
+    {
+      'schema': 'plume.engineering.flux-section.uncertainty@1',
+      'absolute_standard_uncertainty': {
+        'species_mass_flows_kgps': {'unlisted-species': 0.1},
+      },
+    },
+  ),
+)
+def test_flux_gallery_rejects_invalid_declared_uncertainty(
+  uncertainty: dict[str, object],
+  tmp_path: Path,
+) -> None:
+  base = _flux_result()
+  payload = base.payload.model_copy(update={'uncertainty': uncertainty})
+  result = PlumeFluxSectionResult(envelope=base.envelope, payload=payload)
+  with pytest.raises(ValueError, match='flux .*uncertainty'):
+    render_product_gallery(result, tmp_path / 'invalid-flux-uncertainty')
+  ####
+####
+
+
+def test_signature_gallery_renders_single_wavelength_without_invented_bandwidth(
+  tmp_path: Path,
+) -> None:
+  os.environ['MPLCONFIGDIR'] = str(tmp_path / 'mplconfig')
+  import matplotlib
+  matplotlib.use('Agg')
+
+  base = _signature_result()
+  result = SpectralRadiantIntensityResult(
+    envelope=base.envelope,
+    payload=SpectralRadiantIntensityPayload(
+      directions=base.payload.directions,
+      wavelengths_m=(5.0e-6,),
+      radiant_intensity_W_sr_m=tuple((row[0],) for row in base.payload.radiant_intensity_W_sr_m),
+      validity_mask=tuple((row[0],) for row in base.payload.validity_mask),
+    ),
+  )
+  manifest = render_product_gallery(result, tmp_path / 'singleton-signature')
+  heatmap = next(
+    artifact
+    for artifact in manifest.artifacts
+    if artifact.view_id == 'signature.heatmap'
+  )
+  assert (tmp_path / 'singleton-signature' / heatmap.path).is_file()
 ####
 
 
@@ -297,6 +597,30 @@ def test_signature_gallery_rejects_misaligned_numeric_uncertainty(tmp_path: Path
 ####
 
 
+@pytest.mark.parametrize('invalid_uncertainty', (True, '0.1'))
+def test_signature_gallery_rejects_coerced_non_numeric_uncertainty(
+  tmp_path: Path,
+  invalid_uncertainty: object,
+) -> None:
+  result = _signature_result()
+  result = result.model_copy(update={
+    'payload': result.payload.model_copy(update={
+      'uncertainty': {
+        'absolute_standard_uncertainty_W_sr_m': (
+          (invalid_uncertainty, None),
+          (0.05, 0.02),
+          (0.01, 0.03),
+        ),
+      },
+    }),
+  })
+
+  with pytest.raises(ValueError, match='finite nonnegative values'):
+    render_product_gallery(result, tmp_path)
+  ####
+####
+
+
 def test_ray_gallery_manifest_records_non_inference_guardrails(tmp_path: Path) -> None:
   result = _ray_result()
   manifest = render_product_gallery(result, tmp_path)
@@ -318,6 +642,18 @@ def test_interactive_gallery_embeds_linked_state_without_network_dependencies(re
   assert 'Export current view state' in html
   assert result.envelope.content_sha256 in html
   assert 'fetch(' not in html
+####
+
+
+def test_interactive_gallery_escapes_embedded_script_and_title() -> None:
+  from exhaust_plume.products.workflow_interactive import _page_shell
+
+  label = '</ScRiPt><script>alert("x")</script><!-- & >'
+  html = _page_shell({'product': '<b>visual</b>', 'label': label})
+  embedded = html.split('<script>const DATA=', 1)[1].split(';\nconst SVG_NS=', 1)[0]
+  assert '<' not in embedded and '>' not in embedded and '&' not in embedded
+  assert json.loads(embedded)['label'] == label
+  assert '<title>Exhaust-plume linked gallery — &lt;b&gt;visual&lt;/b&gt;</title>' in html
 ####
 
 
@@ -364,6 +700,139 @@ def test_interactive_ray_selection_is_exported_separately_from_hashed_spec(tmp_p
   tampered = {**export_payload, 'view_spec_digest_sha256': '0' * 64}
   with pytest.raises(ValueError, match='digest'):
     resolve_interactive_spec_export(tampered, result)
+  ####
+####
+
+
+@pytest.mark.parametrize('result_factory', (_signature_result, _ray_result))
+@pytest.mark.parametrize('unit', ['m', 'um', 'nm'])
+def test_interactive_gallery_preserves_wavelength_display_unit(result_factory, unit, tmp_path: Path) -> None:
+  from exhaust_plume.api import WavelengthDisplayUnit
+
+  result = result_factory()
+  prefix = 'signature' if result_factory is _signature_result else 'ray-transfer'
+  spec = VisualizationSpec.for_result(
+    result, view_kind=f'{prefix}.interactive', wavelength_display_unit=WavelengthDisplayUnit(unit),
+  )
+  html = write_interactive_product_gallery(result, tmp_path / 'view.html', spec=spec).read_text()
+  embedded = html.split('<script>const DATA=', 1)[1].split(';\nconst SVG_NS=', 1)[0]
+  payload = json.loads(embedded)
+  assert payload['view_spec']['wavelength_display_unit'] == unit
+  assert 'DATA.view_spec.wavelength_display_unit' in html
+  assert 'DATA.wavelengths_m.map(displayWavelength)' in html
+  assert "'wavelength ['+wavelengthLabel+']'" in html
+####
+
+
+@pytest.mark.parametrize('axis', ['x_scale', 'y_scale'])
+def test_interactive_gallery_supports_spectral_log_axes(axis, tmp_path: Path) -> None:
+  from exhaust_plume.api import AxisScale
+
+  result = _signature_result()
+  spec = VisualizationSpec.for_result(result, view_kind='signature.interactive', **{axis: AxisScale.LOG10})
+  output = tmp_path / 'view.html'
+  write_interactive_product_gallery(result, output, spec=spec)
+  html = output.read_text(encoding='utf-8')
+  assert 'function axisFraction' in html
+  assert 'Math.log10' in html
+  assert f'"{axis}":"LOG10"' in html
+####
+
+
+def test_interactive_gallery_rejects_unsupported_geometry_log_axes(tmp_path: Path) -> None:
+  spec = VisualizationSpec.for_result(_visual_result(), view_kind='visual.interactive', x_scale=AxisScale.LOG10)
+  with pytest.raises(ValueError, match='only for spectral'):
+    write_interactive_product_gallery(_visual_result(), tmp_path / 'view.html', spec=spec)
+  ####
+####
+
+
+def test_interactive_log_axis_masks_zero_samples(tmp_path: Path) -> None:
+  from exhaust_plume.products.workflow_interactive import _display_series, _require_log_samples
+
+  spec = VisualizationSpec.for_result(_signature_result(), view_kind='signature.interactive', y_scale=AxisScale.LOG10)
+  assert _display_series((0., 1., None, 10.), spec) == [None, 1., None, 10.]
+  with pytest.raises(ValueError, match='positive sample'):
+    _require_log_samples([[None, 0.]], spec)
+  ####
+  _require_log_samples([[None, 1.]], spec)
+####
+
+
+def test_interactive_axis_math_in_javascript() -> None:
+  import shutil
+  import subprocess
+
+  from exhaust_plume.products.workflow_interactive import _page_shell
+
+  node = shutil.which('node')
+  if node is None:
+    pytest.skip('Node.js is required to execute the embedded JavaScript')
+  ####
+  html = _page_shell({'product': 'signature'})
+  helpers = html[html.index('function axisRange('):html.index('function scatterChart(')]
+  path_helper = html[html.index('function pathFor('):html.index('function axisRange(')]
+  program = '''
+const assert = require('node:assert/strict');
+const finite = value => value !== null && Number.isFinite(value);
+const DATA = {view_spec: {x_scale: 'LOG10', y_scale: 'LOG10'}};
+const colors = ['blue'];
+function frame() {}
+function text() {}
+''' + path_helper + helpers + '''
+assert.deepEqual(axisRange([null, 0, 1, 100], true), [1, 100]);
+assert.deepEqual(axisRange([5], true), [0.5, 50]);
+const tiny = axisRange([5e-6], false);
+assert.ok(tiny[0] > 0 && tiny[0] < 5e-6 && tiny[1] > 5e-6 && tiny[1] < 6e-6);
+assert.deepEqual(axisRange([0], false), [-1, 1]);
+assert.ok(axisRange([Number.MIN_VALUE], true)[0] > 0);
+assert.ok(Number.isFinite(axisRange([Number.MAX_VALUE], true)[1]));
+assert.equal(axisFraction(10, [1, 100], true), 0.5);
+assert.equal(axisTick([1, 100], 0.5, true), 10);
+assert.equal(axisFraction(5, [0, 10], false), 0.5);
+assert.equal(pathFor([[1,1],[10,null],[100,100]], x=>x, y=>y), 'M1,1 M100,100 ');
+const parts = [];
+lineChart(parts, 0, 0, 400, 300, 'test', [1, 10, 100], [{label:'series',values:[1,null,100]}], 'x', 'y');
+assert.ok(parts.length > 0);
+assert.ok(!parts.join('').includes('NaN'));
+'''
+  subprocess.run([node, '-e', program], check=True, capture_output=True, text=True)
+####
+
+
+def test_interactive_export_rejects_wrong_product_view_kind() -> None:
+  from exhaust_plume.products.workflow_interactive import INTERACTIVE_SPEC_EXPORT_SCHEMA
+  from exhaust_plume.products.workflow_gallery import _source_metadata
+
+  result = _signature_result()
+  spec = VisualizationSpec.for_result(result, view_kind='visual.interactive')
+  payload = {
+    'schema': INTERACTIVE_SPEC_EXPORT_SCHEMA,
+    'view_spec': spec.model_dump(mode='json'),
+    'view_spec_digest_sha256': spec.digest_sha256(),
+    'current_selection': {},
+    'source': _source_metadata(result),
+  }
+  with pytest.raises(ValueError, match='not valid for the signature product'):
+    resolve_interactive_spec_export(payload, result)
+  ####
+####
+
+
+@pytest.mark.parametrize('result_factory', (_signature_result, _ray_result))
+def test_interactive_gallery_rejects_missing_samples_when_requested(result_factory, tmp_path: Path) -> None:
+  from exhaust_plume.api import InvalidSamplePolicy
+
+  result = result_factory()
+  prefix = 'signature' if result_factory is _signature_result else 'ray-transfer'
+  spec = VisualizationSpec.for_result(
+    result, view_kind=f'{prefix}.interactive', invalid_sample_policy=InvalidSamplePolicy.REJECT,
+  )
+  output = tmp_path / 'view.html'
+  with pytest.raises(ValueError, match='invalid sample'):
+    write_interactive_product_gallery(result, output, spec=spec)
+  ####
+  assert not output.exists()
 ####
 
 
@@ -403,6 +872,7 @@ def test_interactive_view_state_export_roundtrips_all_standard_products(result_f
     }
   else:
     selection = {'component_index': len(gallery['species']) - 1}
+  ####
 
   resolved = resolve_interactive_spec_export({
     'schema': gallery['interactive_spec_export_schema'],

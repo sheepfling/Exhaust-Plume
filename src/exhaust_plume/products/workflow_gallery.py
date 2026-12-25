@@ -9,11 +9,14 @@ image/table to its source result and exact :class:`VisualizationSpec`.
 from __future__ import annotations
 
 import csv
-from dataclasses import dataclass
+from dataclasses import dataclass, field as dataclass_field
+import hashlib
 import json
-from math import atan2, cos, isfinite, pi, sin, sqrt
+from math import atan2, cos, isfinite, log10, pi, sin, sqrt
 from pathlib import Path
 from typing import Any, Mapping, Sequence
+
+import numpy as np
 
 from exhaust_plume.api import (
   PlumeFluxSectionResult,
@@ -48,6 +51,7 @@ __all__ = (
   'render_spectral_radiant_intensity_gallery',
   'render_spectral_ray_transfer_gallery',
   'write_gallery_manifest',
+  'verify_gallery_artifacts',
 )
 
 GALLERY_MANIFEST_SCHEMA = 'plume.visualization.gallery@1'
@@ -83,6 +87,7 @@ class VisualizationGalleryManifest:
   artifacts: tuple[GalleryArtifact, ...]
   guardrails: tuple[str, ...]
   manifest_path: Path
+  artifact_sha256: Mapping[str, str] = dataclass_field(default_factory=dict)
 
   def model_dump(self) -> dict[str, Any]:
     return {
@@ -93,6 +98,7 @@ class VisualizationGalleryManifest:
       'source': dict(self.source),
       'product_metadata': dict(self.product_metadata),
       'artifacts': [artifact.model_dump() for artifact in self.artifacts],
+      'artifact_sha256': dict(self.artifact_sha256),
       'guardrails': list(self.guardrails),
     }
   ####
@@ -190,10 +196,48 @@ def write_gallery_manifest(manifest: VisualizationGalleryManifest, path: str | P
     source=manifest.source,
     product_metadata=manifest.product_metadata,
     artifacts=manifest.artifacts,
+    artifact_sha256=manifest.artifact_sha256,
     guardrails=manifest.guardrails,
     manifest_path=output,
   )
   return _write_gallery_manifest(rewritten)
+####
+
+
+def verify_gallery_artifacts(manifest: VisualizationGalleryManifest) -> tuple[str, ...]:
+  """Return paths whose files are missing, unsafe, or differ from the recorded digest."""
+  root = manifest.manifest_path.parent.resolve()
+  errors: list[str] = []
+  paths = [artifact.path for artifact in manifest.artifacts]
+  if len(set(paths)) != len(paths) or set(paths) != set(manifest.artifact_sha256):
+    errors.append('artifact inventory does not match digest inventory')
+  ####
+  for name in paths:
+    relative = Path(name)
+    if (
+      not name or '\\' in name or ':' in name or any(ord(char) < 32 for char in name)
+      or relative.is_absolute() or '..' in relative.parts
+      or relative.as_posix() != name or relative == Path('.')
+    ):
+      errors.append(name)
+      continue
+    ####
+    try:
+      path = (root / relative).resolve()
+      if not path.is_relative_to(root) or not path.is_file():
+        errors.append(name)
+        continue
+      ####
+      digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    except (OSError, RuntimeError, ValueError):
+      errors.append(name)
+      continue
+    ####
+    if digest != manifest.artifact_sha256.get(name):
+      errors.append(name)
+    ####
+  ####
+  return tuple(errors)
 ####
 
 
@@ -227,6 +271,10 @@ def _manifest(
     source=_source_metadata(result),
     product_metadata=product_metadata,
     artifacts=all_artifacts,
+    artifact_sha256={
+      artifact.path: hashlib.sha256((output / artifact.path).read_bytes()).hexdigest()
+      for artifact in all_artifacts
+    },
     guardrails=tuple(guardrails),
     manifest_path=output / 'gallery_manifest.json',
   )
@@ -312,6 +360,117 @@ def _wavelength_axis(grid: SpectralRadiantIntensityGrid | Any, spec: Visualizati
 ####
 
 
+def _wavelength_cell_edges(
+  wavelengths: Sequence[float],
+  scale: AxisScale = AxisScale.LINEAR,
+) -> tuple[float, ...] | None:
+  """Return display-cell edges for a sampled wavelength axis.
+
+  Interior edges lie halfway between the actual samples. Endpoint edges are
+  extrapolated by half the nearest sample spacing. A singleton axis has no
+  data-supported interval, so it is rendered with point markers instead.
+  """
+
+  coordinates = tuple(float(value) for value in wavelengths)
+  if not coordinates or any(not isfinite(value) or value <= 0.0 for value in coordinates):
+    raise ValueError('wavelength coordinates must be finite and positive')
+  ####
+  if any(right <= left for left, right in zip(coordinates, coordinates[1:])):
+    raise ValueError('wavelength coordinates must be strictly increasing')
+  ####
+  if len(coordinates) == 1:
+    return None
+  ####
+  if scale is AxisScale.LOG10:
+    working = tuple(log10(value) for value in coordinates)
+  else:
+    working = coordinates
+  ####
+  edges = [working[0] - 0.5 * (working[1] - working[0])]
+  edges.extend(
+    0.5 * (left + right)
+    for left, right in zip(working, working[1:])
+  )
+  edges.append(working[-1] + 0.5 * (working[-1] - working[-2]))
+  if scale is AxisScale.LOG10:
+    return tuple(10.0**edge for edge in edges)
+  ####
+  edges[0] = max(edges[0], 0.0)
+  return tuple(edges)
+####
+
+
+def _wavelength_matrix_image(
+  axis: Any,
+  wavelengths: Sequence[float],
+  matrix: Sequence[Sequence[float]],
+  *,
+  color_map: Any,
+  scale: AxisScale,
+  vmin: float | None = None,
+  vmax: float | None = None,
+) -> Any:
+  """Draw row-by-wavelength samples in their declared spectral coordinates.
+
+  Midpoint cell edges preserve nonuniform wavelength spacing. For one spectral
+  sample, render a square point so the display does not imply an interval the
+  result never supplied.
+  """
+
+  values = np.asarray(matrix, dtype=float)
+  if values.ndim != 2 or values.shape[1] != len(wavelengths) or values.shape[0] < 1:
+    raise ValueError('heatmap values must be a non-empty row-by-wavelength matrix')
+  ####
+  masked_values = np.ma.masked_invalid(values)
+  color_limits = {}
+  if vmin is not None:
+    color_limits['vmin'] = vmin
+  ####
+  if vmax is not None:
+    color_limits['vmax'] = vmax
+  ####
+  edges = _wavelength_cell_edges(wavelengths, scale)
+  row_count = values.shape[0]
+  if edges is None:
+    row_centers = np.arange(row_count, dtype=float)
+    image = axis.scatter(
+      np.full(row_count, float(wavelengths[0])),
+      row_centers,
+      c=masked_values[:, 0],
+      marker='s',
+      s=180,
+      linewidths=0.0,
+      cmap=color_map,
+      **color_limits,
+    )
+    wavelength = float(wavelengths[0])
+    if scale is AxisScale.LOG10:
+      axis.set_xlim(wavelength / 1.25, wavelength * 1.25)
+    else:
+      span = max(abs(wavelength) * 0.05, 1.0e-15)
+      axis.set_xlim(max(wavelength - span, 0.0), wavelength + span)
+    ####
+    axis.set_ylim(-0.5, row_count - 0.5)
+    return image
+  ####
+  row_edges = np.arange(row_count + 1, dtype=float) - 0.5
+  return axis.pcolormesh(
+    edges,
+    row_edges,
+    masked_values,
+    shading='flat',
+    cmap=color_map,
+    **color_limits,
+  )
+####
+
+
+def _set_wavelength_ticks(axis: Any, wavelengths: Sequence[float]) -> None:
+  axis.set_xticks(wavelengths)
+  axis.set_xticklabels([f'{value:g}' for value in wavelengths], rotation=35, ha='right')
+####
+
+
 def _numeric_signature_uncertainty(
   grid: SpectralRadiantIntensityGrid,
 ) -> tuple[tuple[float | None, ...], ...] | None:
@@ -357,14 +516,13 @@ def _numeric_signature_uncertainty(
         values.append(None)
         continue
       ####
-      try:
-        numeric = float(value)
-      except (TypeError, ValueError) as error:
+      if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ValueError(
           'numeric Signature uncertainty must contain finite nonnegative '
           'values'
-        ) from error
+        )
       ####
+      numeric = float(value)
       if not isfinite(numeric) or numeric < 0.0:
         raise ValueError(
           'numeric Signature uncertainty must contain finite nonnegative '
@@ -717,11 +875,17 @@ def render_spectral_radiant_intensity_gallery(
   matrix = _masked_matrix(grid.radiant_intensity_W_sr_m, resolved, label='spectral radiant intensity')
   cmap = plt.get_cmap(resolved.color_map).copy()
   cmap.set_bad(alpha=0.0)
-  image = axis.imshow(matrix, aspect='auto', interpolation='nearest', origin='lower', cmap=cmap)
+  image = _wavelength_matrix_image(
+    axis,
+    wavelengths,
+    matrix,
+    color_map=cmap,
+    scale=resolved.x_scale,
+  )
   axis.set_xlabel(wavelength_label)
   axis.set_ylabel('Direction index [1] — not an inferred angle')
-  axis.set_xticks(range(len(wavelengths)))
-  axis.set_xticklabels([f'{value:g}' for value in wavelengths], rotation=35, ha='right')
+  _apply_x_scale(axis, resolved, wavelengths)
+  _set_wavelength_ticks(axis, wavelengths)
   axis.set_yticks(range(len(grid.directions)))
   axis.axhline(projection.direction_index, color='white', linewidth=1.3)
   figure.colorbar(image, ax=axis, label='Jλ [W sr⁻¹ m⁻¹]')
@@ -736,17 +900,17 @@ def render_spectral_radiant_intensity_gallery(
     uncertainty_matrix = _uncertainty_matrix_for_display(uncertainty, resolved)
     cmap = plt.get_cmap(resolved.color_map).copy()
     cmap.set_bad(alpha=0.0)
-    uncertainty_image = axis.imshow(
+    uncertainty_image = _wavelength_matrix_image(
+      axis,
+      wavelengths,
       uncertainty_matrix,
-      aspect='auto',
-      interpolation='nearest',
-      origin='lower',
-      cmap=cmap,
+      color_map=cmap,
+      scale=resolved.x_scale,
     )
     axis.set_xlabel(wavelength_label)
     axis.set_ylabel('Direction index [1] — exact direction rows')
-    axis.set_xticks(range(len(wavelengths)))
-    axis.set_xticklabels([f'{value:g}' for value in wavelengths], rotation=35, ha='right')
+    _apply_x_scale(axis, resolved, wavelengths)
+    _set_wavelength_ticks(axis, wavelengths)
     axis.set_yticks(range(len(grid.directions)))
     figure.colorbar(
       uncertainty_image,
@@ -930,17 +1094,35 @@ def render_spectral_ray_transfer_gallery(
   figure, axes = plt.subplots(2, 1, figsize=(9.0, 8.0), sharex=True)
   source_matrix = _masked_matrix([line.source_radiance_W_m2_sr_m for line in data.lines], resolved, label='source radiance')
   transmittance_matrix = _masked_matrix([line.background_transmittance for line in data.lines], resolved, label='background transmittance')
-  source_image = axes[0].imshow(source_matrix, aspect='auto', interpolation='nearest', origin='lower', cmap=resolved.color_map)
-  transmittance_image = axes[1].imshow(transmittance_matrix, aspect='auto', interpolation='nearest', origin='lower', cmap=resolved.color_map, vmin=0., vmax=1.)
+  source_cmap = plt.get_cmap(resolved.color_map).copy()
+  transmittance_cmap = plt.get_cmap(resolved.color_map).copy()
+  source_cmap.set_bad(alpha=0.0)
+  transmittance_cmap.set_bad(alpha=0.0)
+  source_image = _wavelength_matrix_image(
+    axes[0],
+    wavelengths,
+    source_matrix,
+    color_map=source_cmap,
+    scale=resolved.x_scale,
+  )
+  transmittance_image = _wavelength_matrix_image(
+    axes[1],
+    wavelengths,
+    transmittance_matrix,
+    color_map=transmittance_cmap,
+    scale=resolved.x_scale,
+    vmin=0.0,
+    vmax=1.0,
+  )
   axes[0].set_ylabel('Ray index [1]')
   axes[1].set_ylabel('Ray index [1]')
   axes[1].set_xlabel(wavelength_label)
   for axis in axes:
-    axis.set_xticks(range(len(wavelengths)))
-    axis.set_xticklabels([f'{value:g}' for value in wavelengths], rotation=35, ha='right')
     axis.set_yticks(range(len(data.lines)))
     axis.set_yticklabels([line.ray_id for line in data.lines])
   ####
+  _apply_x_scale(axes[1], resolved, wavelengths)
+  _set_wavelength_ticks(axes[1], wavelengths)
   axes[0].set_title('Source radiance heatmap')
   axes[1].set_title('Background transmittance heatmap')
   figure.colorbar(source_image, ax=axes[0], label='source radiance')
@@ -982,25 +1164,149 @@ def render_spectral_ray_transfer_gallery(
 ####
 
 
-def _flux_values_table(glyph: PlumeFluxSectionGlyph, output: Path) -> Path:
+def _flux_values_table(
+  glyph: PlumeFluxSectionGlyph,
+  output: Path,
+  *,
+  scalar_uncertainty: Mapping[str, float],
+  species_uncertainty: Mapping[str, float],
+) -> Path:
   path = output / 'flux_values.csv'
   with path.open('w', encoding='utf-8', newline='') as stream:
     writer = csv.writer(stream)
-    writer.writerow(('quantity', 'component', 'value', 'unit'))
-    writer.writerow(('area', '', glyph.area_m2, 'm^2'))
-    writer.writerow(('mass_flow', '', glyph.mass_flow_kgps, 'kg/s'))
-    writer.writerow(('total_energy_flow', '', glyph.total_energy_flow_W, 'W'))
-    writer.writerow(('pressure', '', glyph.pressure_Pa, 'Pa'))
-    writer.writerow(('ambient_pressure', '', glyph.ambient_pressure_Pa, 'Pa'))
-    writer.writerow(('pressure_match_relative_residual', '', glyph.pressure_match_relative_residual, '1'))
+    writer.writerow((
+      'quantity',
+      'component',
+      'value',
+      'unit',
+      'absolute_standard_uncertainty',
+    ))
+    writer.writerow((
+      'area', '', glyph.area_m2, 'm^2', scalar_uncertainty.get('area_m2', '')
+    ))
+    writer.writerow((
+      'mass_flow', '', glyph.mass_flow_kgps, 'kg/s',
+      scalar_uncertainty.get('mass_flow_kgps', ''),
+    ))
+    writer.writerow((
+      'total_energy_flow', '', glyph.total_energy_flow_W, 'W',
+      scalar_uncertainty.get('total_energy_flow_W', ''),
+    ))
+    writer.writerow((
+      'pressure', '', glyph.pressure_Pa, 'Pa',
+      scalar_uncertainty.get('pressure_Pa', ''),
+    ))
+    writer.writerow((
+      'ambient_pressure', '', glyph.ambient_pressure_Pa, 'Pa',
+      scalar_uncertainty.get('ambient_pressure_Pa', ''),
+    ))
+    writer.writerow((
+      'pressure_match_relative_residual',
+      '',
+      glyph.pressure_match_relative_residual,
+      '1',
+      scalar_uncertainty.get('pressure_match_relative_residual', ''),
+    ))
     for component, value in enumerate(glyph.momentum_flux_N):
-      writer.writerow(('momentum_flux', component, value, 'N'))
+      writer.writerow(('momentum_flux', component, value, 'N', ''))
     ####
     for species_id, value in glyph.species_mass_flows_kgps:
-      writer.writerow(('species_mass_flow', species_id, value, 'kg/s'))
+      writer.writerow((
+        'species_mass_flow',
+        species_id,
+        value,
+        'kg/s',
+        species_uncertainty.get(species_id, ''),
+      ))
     ####
   ####
   return path
+####
+
+
+_FLUX_UNCERTAINTY_SCHEMA = 'plume.engineering.flux-section.uncertainty@1'
+_FLUX_SCALAR_UNCERTAINTY_FIELDS = frozenset({
+  'area_m2',
+  'mass_flow_kgps',
+  'total_energy_flow_W',
+  'pressure_Pa',
+  'ambient_pressure_Pa',
+  'pressure_match_relative_residual',
+})
+
+
+def _numeric_flux_uncertainty(
+  payload: Any,
+) -> tuple[dict[str, float], dict[str, float]]:
+  """Read declared scalar and species flux standard uncertainties only."""
+
+  metadata = payload.uncertainty
+  if not isinstance(metadata, Mapping) or metadata.get('schema') != _FLUX_UNCERTAINTY_SCHEMA:
+    return {}, {}
+  ####
+  declared = metadata.get('absolute_standard_uncertainty')
+  if not isinstance(declared, Mapping):
+    raise ValueError(
+      'versioned flux uncertainty requires an absolute_standard_uncertainty mapping'
+    )
+  ####
+  allowed_fields = _FLUX_SCALAR_UNCERTAINTY_FIELDS | {'species_mass_flows_kgps'}
+  unknown_fields = set(declared) - allowed_fields
+  if unknown_fields:
+    raise ValueError(
+      'versioned flux uncertainty contains unsupported field(s): '
+      + ', '.join(sorted(str(field) for field in unknown_fields))
+    )
+  ####
+  scalar_values: dict[str, float] = {}
+  for field in _FLUX_SCALAR_UNCERTAINTY_FIELDS & set(declared):
+    value = declared[field]
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+      raise ValueError(f'flux uncertainty {field!r} must be a scalar number')
+    ####
+    sigma = float(value)
+    if not isfinite(sigma) or sigma < 0.0:
+      raise ValueError(
+        f'flux uncertainty {field!r} must be finite and nonnegative'
+      )
+    ####
+    scalar_values[field] = sigma
+  ####
+  species_metadata = declared.get('species_mass_flows_kgps', {})
+  if not isinstance(species_metadata, Mapping):
+    raise ValueError(
+      'flux species uncertainty must map species IDs to standard uncertainties'
+    )
+  ####
+  species_ids = {
+    species.species_id for species in payload.species_mass_flows_kgps
+  }
+  unknown_species = set(species_metadata) - species_ids
+  if unknown_species:
+    raise ValueError(
+      'flux species uncertainty contains unknown species ID(s): '
+      + ', '.join(sorted(str(species_id) for species_id in unknown_species))
+    )
+  ####
+  species_values: dict[str, float] = {}
+  for species_id, value in species_metadata.items():
+    if not isinstance(species_id, str) or not species_id:
+      raise ValueError('flux species uncertainty IDs must be non-empty strings')
+    ####
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+      raise ValueError(
+        f'flux species uncertainty {species_id!r} must be a scalar number'
+      )
+    ####
+    sigma = float(value)
+    if not isfinite(sigma) or sigma < 0.0:
+      raise ValueError(
+        f'flux species uncertainty {species_id!r} must be finite and nonnegative'
+      )
+    ####
+    species_values[species_id] = sigma
+  ####
+  return scalar_values, species_values
 ####
 
 
@@ -1040,6 +1346,9 @@ def render_plume_flux_gallery(
   )
   projection = project_plume_flux_view(result, resolved)
   glyph = projection.glyph
+  scalar_uncertainty, species_uncertainty = _numeric_flux_uncertainty(
+    result.payload
+  )
   output = Path(output_dir)
   output.mkdir(parents=True, exist_ok=True)
   plt, _, _ = _matplotlib()
@@ -1068,17 +1377,42 @@ def render_plume_flux_gallery(
   scalar_path = output / 'flux_scalars.png'
   figure, axes = plt.subplots(2, 3, figsize=(12.0, 7.0))
   scalar_specs = (
-    (axes[0, 0], 'area', glyph.area_m2, 'm²'),
-    (axes[0, 1], 'mass flow', glyph.mass_flow_kgps, 'kg/s'),
-    (axes[0, 2], 'total energy flow', glyph.total_energy_flow_W, 'W'),
-    (axes[1, 0], 'pressure', glyph.pressure_Pa, 'Pa'),
-    (axes[1, 1], 'ambient pressure', glyph.ambient_pressure_Pa, 'Pa'),
-    (axes[1, 2], 'pressure residual', glyph.pressure_match_relative_residual, '1'),
+    (axes[0, 0], 'area', glyph.area_m2, 'm²', 'area_m2'),
+    (axes[0, 1], 'mass flow', glyph.mass_flow_kgps, 'kg/s', 'mass_flow_kgps'),
+    (
+      axes[0, 2], 'total energy flow', glyph.total_energy_flow_W, 'W',
+      'total_energy_flow_W',
+    ),
+    (axes[1, 0], 'pressure', glyph.pressure_Pa, 'Pa', 'pressure_Pa'),
+    (
+      axes[1, 1], 'ambient pressure', glyph.ambient_pressure_Pa, 'Pa',
+      'ambient_pressure_Pa',
+    ),
+    (
+      axes[1, 2], 'pressure residual', glyph.pressure_match_relative_residual,
+      '1', 'pressure_match_relative_residual',
+    ),
   )
-  for axis, title, value, unit in scalar_specs:
+  for axis, title, value, unit, uncertainty_key in scalar_specs:
     axis.bar((title,), (value,), color='#4c78a8')
+    standard_uncertainty = scalar_uncertainty.get(uncertainty_key)
+    if standard_uncertainty is not None:
+      axis.errorbar(
+        (title,),
+        (value,),
+        yerr=(standard_uncertainty,),
+        fmt='none',
+        ecolor='#d62728',
+        capsize=4,
+      )
+    ####
     axis.set_ylabel(unit)
-    axis.set_title(f'{title}: {value:.6g} {unit}')
+    uncertainty_label = (
+      ''
+      if standard_uncertainty is None
+      else f' ± {standard_uncertainty:.3g} {unit}'
+    )
+    axis.set_title(f'{title}: {value:.6g}{uncertainty_label}')
     axis.grid(True, axis='y', alpha=0.22)
   ####
   _save(figure, scalar_path, title='Engineering flux scalar summary', result=result, spec=resolved)
@@ -1098,6 +1432,24 @@ def render_plume_flux_gallery(
   species_values = [value for _, value in glyph.species_mass_flows_kgps]
   colors = ['#d62728' if index == projection.species_index else '#4c78a8' for index in range(len(species_ids))]
   axes[1].bar(species_ids, species_values, color=colors)
+  declared_species_errors = tuple(
+    (species_id, species_uncertainty[species_id])
+    for species_id in species_ids
+    if species_id in species_uncertainty
+  )
+  if declared_species_errors:
+    axes[1].errorbar(
+      tuple(species_id for species_id, _sigma in declared_species_errors),
+      tuple(
+        dict(glyph.species_mass_flows_kgps)[species_id]
+        for species_id, _sigma in declared_species_errors
+      ),
+      yerr=tuple(sigma for _species_id, sigma in declared_species_errors),
+      fmt='none',
+      ecolor='#222222',
+      capsize=4,
+    )
+  ####
   axes[1].set_ylabel('Mass flow [kg/s]')
   axes[1].set_title('species mass flows')
   axes[1].tick_params(axis='x', rotation=35)
@@ -1105,7 +1457,12 @@ def render_plume_flux_gallery(
   _save(figure, cross_path, title='Engineering flux cross-section and species', result=result, spec=resolved)
   plt.close(figure)
 
-  table_path = _flux_values_table(glyph, output)
+  table_path = _flux_values_table(
+    glyph,
+    output,
+    scalar_uncertainty=scalar_uncertainty,
+    species_uncertainty=species_uncertainty,
+  )
   artifacts = (
     GalleryArtifact('flux.vectors', vectors_path.name, 'image/png'),
     GalleryArtifact('flux.scalars', scalar_path.name, 'image/png'),
@@ -1125,11 +1482,20 @@ def render_plume_flux_gallery(
       'selected_species_index': projection.species_index,
       'selected_species': projection.selected_species,
       'uncertainty_metadata': result.payload.uncertainty,
+      'numeric_uncertainty_declared': bool(
+        scalar_uncertainty or species_uncertainty
+      ),
+      'numeric_uncertainty_schema': (
+        _FLUX_UNCERTAINTY_SCHEMA
+        if scalar_uncertainty or species_uncertainty
+        else None
+      ),
     },
     artifacts,
     (
       'normal_glyph_is_a_display_vector_and_not_a_new_geometry_result',
       'second_moment_ellipse_is_derived_only_from_the_declared_second_moment',
+      'numeric_error_bars_require_the_versioned_absolute_standard_uncertainty_schema',
       'ordered_section_or_time_trends_require_an_explicit_collection_contract',
       'visual_geometry_radiance_and_focal_plane_values_are_not_derived_from_flux',
     ),

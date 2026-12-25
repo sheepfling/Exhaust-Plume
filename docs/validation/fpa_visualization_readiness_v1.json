@@ -5,10 +5,29 @@
     "no accepted external FPA measurement claim is emitted by this report"
   ],
   "implemented_downstream_boundary": {
-    "claim_ceiling": "Deterministic expected-electron and expected-ADC-count views only; no externally validated FPA image, measured detector-count, noise-realization, or detection claim.",
+    "claim_ceiling": "Expected-electron and expected-ADC expectations plus seeded synthetic noise samples; no calibrated or externally validated FPA image, detector-count or noise-model claim, and no detection claim.",
     "digitization_operator_id": "op.sensor.fpa-digitization",
+    "noise_realization_operator_id": "op.sensor.fpa-noise-realization",
+    "noise_sample_digitization_operator_id": "op.sensor.fpa-noise-digitization",
     "pixel_detector_operator_id": "op.sensor.fpa-pixel-detector",
-    "status": "boundary-validated-downstream"
+    "status": "boundary-validated-downstream",
+    "visualization_contract": {
+      "detector_full_well_and_adc_rail_masks_are_separate": true,
+      "interactive_gallery_schema": "plume.visualization.fpa-interactive@2",
+      "projection_schema": "plume.visualization.fpa-view@5",
+      "sample_display_layers": [
+        "sampled_photo_dark_electrons",
+        "stored_electrons",
+        "sampled_measured_electrons",
+        "detector_saturated_mask",
+        "sampled_digitized_counts",
+        "sampled_adc_saturated_mask"
+      ],
+      "spec_schema": "plume.visualization.fpa-spec@4",
+      "static_gallery_schema": "plume.visualization.fpa-gallery@2",
+      "status": "local-synthetic-sample-views-available",
+      "view_specs_bind_image_noise_and_digitization_digests": true
+    }
   },
   "intake": {
     "alignment": {

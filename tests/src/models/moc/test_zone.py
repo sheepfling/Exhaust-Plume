@@ -12,7 +12,6 @@ from exhaust_plume.models.moc import (
   assemble_source_characteristic_strip,
   sample_reflected_zone_along_shock_path,
   solve_reflected_free_boundary,
-  solve_reflected_boundary_trace_extension,
   solve_underexpanded_expansion_fan,
   validate_fan_reflected_interface,
   validate_moc_mesh,
@@ -150,17 +149,14 @@ def test_reflected_zone_shock_coupling_reports_first_missing_strip_sample() -> N
     total_pressure_Pa=exit_state.total_pressure_Pa,
   )
   start = reflected_boundary.boundary_points_m[-1]
-  pressure = zone.static_pressure_at(start)
-  assert pressure is not None
-  trace_extension = solve_reflected_boundary_trace_extension(
-    reflected_boundary,
-    pressure,
-    sample_count=9,
-  )
+  domain_extent = zone.domain_x_extent_m
+  assert domain_extent is not None
+  # This is a domain-coupling probe, not a fitted or physical shock path.
+  outside_point = (max(domain_extent[1], start[0]) + 0.01, start[1])
 
   coupling = sample_reflected_zone_along_shock_path(
     zone,
-    trace_extension.shock_points_m,
+    (start, outside_point),
   )
 
   assert coupling.status is MocReflectedZoneShockCouplingStatus.OUTSIDE_DOMAIN

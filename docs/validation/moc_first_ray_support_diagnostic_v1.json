@@ -1,0 +1,146 @@
+{
+  "candidate_head": "af5e90be12182e7721779d898b75be928e867c16",
+  "case_definition": {
+    "allow_negative_turn": true,
+    "outer_downstream_flow_angle_rad": 0.05,
+    "sample_counts": [
+      9,
+      17,
+      33
+    ],
+    "start_point_m": [
+      0.5,
+      0.5
+    ],
+    "upstream_pressure_Pa": 100000.0,
+    "upstream_state": {
+      "gamma": 1.4,
+      "mach": 2.0,
+      "theta_rad": 0.2,
+      "x_m": 0.5,
+      "y_m": 0.5
+    }
+  },
+  "cases": [
+    {
+      "cell_count": 0,
+      "endpoint_m": [
+        1.4455273976286207,
+        0.0
+      ],
+      "failed_characteristic_intersection": {
+        "boundary_index": 0,
+        "geometry_residual": 5.551115123125783e-17,
+        "intersection_status": "behind_first_ray",
+        "layer_index": 0,
+        "message": "characteristic intersection is not forward: behind_first_ray",
+        "ray_a_family": "C+",
+        "ray_angle_a_rad": 0.6821937435401877,
+        "ray_angle_b_rad": -0.5822318591692519,
+        "ray_b_family": "C-",
+        "ray_parameter_a_m": -0.01739860937892033,
+        "ray_parameter_a_over_segment": -0.12441525340732834,
+        "ray_parameter_b_m": 0.13360826986920898,
+        "shock_secant_angle_rad": -0.46333010521761187,
+        "shock_segment_length_m": 0.13984305704026734
+      },
+      "failed_point_m": null,
+      "failed_sample_index": null,
+      "field_status": "geometry_failure",
+      "maximum_shock_angle_residual_rad": 7.708472442469194e-06,
+      "message": "generated shock boundary did not close its characteristic field: post-shock characteristic layer 0 intersection 0 failed: characteristic intersection is not forward: behind_first_ray",
+      "minimum_forward_margin_m": null,
+      "node_count": 0,
+      "nonmanifold_edge_count": 0,
+      "pressure_loss_verified": true,
+      "sample_count": 9,
+      "shock_boundary_sample_count": 9,
+      "shock_fit_status": "converged_fitted",
+      "status": "field_failure",
+      "topology_forms_closed_zone": false
+    },
+    {
+      "cell_count": 0,
+      "endpoint_m": [
+        1.4455148717602162,
+        0.0
+      ],
+      "failed_characteristic_intersection": {
+        "boundary_index": 0,
+        "geometry_residual": 0.0,
+        "intersection_status": "behind_first_ray",
+        "layer_index": 0,
+        "message": "characteristic intersection is not forward: behind_first_ray",
+        "ray_a_family": "C+",
+        "ray_angle_a_rad": 0.6822111594268991,
+        "ray_angle_b_rad": -0.5822409704974851,
+        "ray_b_family": "C-",
+        "ray_parameter_a_m": -0.008846475003920077,
+        "ray_parameter_a_over_segment": -0.12610982781505037,
+        "ray_parameter_b_m": 0.0669721694554009,
+        "shock_secant_angle_rad": -0.4617108872579399,
+        "shock_segment_length_m": 0.07014897377303618
+      },
+      "failed_point_m": null,
+      "failed_sample_index": null,
+      "field_status": "geometry_failure",
+      "maximum_shock_angle_residual_rad": 1.9076979344556655e-06,
+      "message": "generated shock boundary did not close its characteristic field: post-shock characteristic layer 0 intersection 0 failed: characteristic intersection is not forward: behind_first_ray",
+      "minimum_forward_margin_m": null,
+      "node_count": 0,
+      "nonmanifold_edge_count": 0,
+      "pressure_loss_verified": true,
+      "sample_count": 17,
+      "shock_boundary_sample_count": 17,
+      "shock_fit_status": "converged_fitted",
+      "status": "field_failure",
+      "topology_forms_closed_zone": false
+    },
+    {
+      "cell_count": 0,
+      "endpoint_m": [
+        1.4455117402876114,
+        0.0
+      ],
+      "failed_characteristic_intersection": {
+        "boundary_index": 0,
+        "geometry_residual": 0.0,
+        "intersection_status": "behind_first_ray",
+        "layer_index": 0,
+        "message": "characteristic intersection is not forward: behind_first_ray",
+        "ray_a_family": "C+",
+        "ray_angle_a_rad": 0.6822278373307691,
+        "ray_angle_b_rad": -0.5822453985818141,
+        "ray_b_family": "C-",
+        "ray_parameter_a_m": -0.004460206325213245,
+        "ray_parameter_a_over_segment": -0.12695681797578248,
+        "ray_parameter_b_m": 0.03352835259727643,
+        "shock_secant_angle_rad": -0.4609010031625796,
+        "shock_segment_length_m": 0.035131680175412454
+      },
+      "failed_point_m": null,
+      "failed_sample_index": null,
+      "field_status": "geometry_failure",
+      "maximum_shock_angle_residual_rad": 4.757898255935977e-07,
+      "message": "generated shock boundary did not close its characteristic field: post-shock characteristic layer 0 intersection 0 failed: characteristic intersection is not forward: behind_first_ray",
+      "minimum_forward_margin_m": null,
+      "node_count": 0,
+      "nonmanifold_edge_count": 0,
+      "pressure_loss_verified": true,
+      "sample_count": 33,
+      "shock_boundary_sample_count": 33,
+      "shock_fit_status": "converged_fitted",
+      "status": "field_failure",
+      "topology_forms_closed_zone": false
+    }
+  ],
+  "claim_status": "not_accepted",
+  "evidence_id": "moc-first-ray-support-diagnostic-v1",
+  "evidence_role": "solver-diagnostic-only",
+  "generated_date": "2026-12-10",
+  "generator": "scripts.validate_moc_primitives._solver_generated_shock_refinement_probe",
+  "interpretation": "The shock fit converges under refinement, but the first C+ ray parameter remains negative at all resolutions. This diagnoses unsupported forward characteristic intersection in the prescribed boundary-conditioned fixture; it does not establish a physical shock field or global closure.",
+  "method": "Record the first downstream C+/C- ray intersection parameters and shock-segment geometry for the solver-generated uniform-upstream linear-turn reference at three mesh resolutions.",
+  "schema_version": 1,
+  "working_tree_dirty": true
+}

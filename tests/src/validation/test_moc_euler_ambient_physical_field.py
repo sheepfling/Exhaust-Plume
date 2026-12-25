@@ -8,7 +8,10 @@ import pytest
 from exhaust_plume.models.moc import (
   CharacteristicFamily,
   CharacteristicState,
+  MocEulerAmbientAttachmentPatchStatus as ModelAttachmentPatchStatus,
+  MocEulerAmbientAttachmentReflectionStatus,
   MocEulerAmbientBoundaryMarchStatus,
+  MocEulerAmbientAttachmentWedgeStatus,
   MocChainBoundarySample,
   MocChainTerminationReason,
   MocEulerShockBoundaryStatus,
@@ -18,8 +21,12 @@ from exhaust_plume.models.moc import (
   MocEulerAmbientFirstWedgeEntropyCarryStatus,
   MocEulerAmbientFirstWedgeEntropyCarryRefinementStatus,
   MocEulerAmbientPhysicalFieldStatus,
+  MocEulerTwoSidedInterfaceLawRequest,
   MocPhysicalFieldEulerBoundaryPressureTarget,
+  MocReflectedDomainGlobalTwoSidedMovingInterfaceRequest,
   assemble_euler_ambient_physical_field,
+  assemble_euler_ambient_attachment_patch,
+  continue_euler_ambient_attachment_reflection,
   fit_euler_consistent_shock_boundary,
   fit_euler_consistent_shock_boundary_from_geometry,
   march_euler_ambient_boundary,
@@ -33,10 +40,16 @@ from exhaust_plume.models.moc import (
   remesh_euler_ambient_first_wedge_characteristic_field,
   solve_euler_ambient_first_wedge_characteristic_remesh,
   solve_euler_ambient_first_wedge_entropy_carry,
+  solve_euler_ambient_attachment_wedge,
+  solve_reflected_domain_global_physical_closure,
+  solve_reflected_domain_global_two_sided_moving_interface,
+  build_solver_owned_euler_two_sided_interface_response,
   solve_attached_compression_to_turn,
   validate_moc_mesh,
 )
 from exhaust_plume.validation import (
+  MocEulerAmbientAttachmentLatticeAuditStatus,
+  MocEulerAmbientAttachmentPatchStatus,
   MocEulerAmbientFirstWedgeRemeshRefinementCase,
   MocEulerAmbientFirstWedgeRemeshRefinementMeasurementStatus,
   MocEulerAmbientPhysicalFieldAuditStatus,
@@ -55,6 +68,9 @@ from exhaust_plume.validation import (
   measure_moc_euler_ambient_first_wedge_entropy_carry_refinement,
   measure_moc_euler_ambient_first_wedge_entropy_carry_refinement_ladder,
   measure_moc_euler_ambient_first_wedge_remesh_refinement,
+  measure_moc_euler_ambient_attachment_lattice,
+  build_moc_euler_ambient_attachment_patch,
+  measure_moc_physical_field_euler_audit,
   measure_moc_euler_ambient_physical_field,
   measure_moc_euler_ambient_physical_field_refinement,
 )
@@ -113,6 +129,41 @@ def _shaped_exact_shock():
       state.theta_rad - turn
       for state, turn in zip(upstream_states, turns, strict=True)
     ),
+  )
+####
+
+
+def _uniform_exact_shock(sample_count: int):
+  turn_rad = 0.2
+  compression = solve_attached_compression_to_turn(
+    upstream_mach=2.0,
+    gamma=1.4,
+    upstream_pressure_Pa=100000.0,
+    target_turn_rad=turn_rad,
+  )
+  assert compression.beta_rad is not None
+  shock_angle = turn_rad - compression.beta_rad
+  points = tuple(
+    (
+      0.5 + index * (-0.1 / (sample_count - 1) / tan(shock_angle)),
+      0.5 - index * (0.1 / (sample_count - 1)),
+    )
+    for index in range(sample_count)
+  )
+  return fit_euler_consistent_shock_boundary(
+    tuple(
+      CharacteristicState(
+        x_m=point[0],
+        y_m=point[1],
+        theta_rad=turn_rad,
+        mach=2.0,
+        gamma=1.4,
+      )
+      for point in points
+    ),
+    (100000.0,) * sample_count,
+    points,
+    (0.0,) * sample_count,
   )
 ####
 
@@ -261,6 +312,184 @@ def test_geometry_conditioned_euler_shock_reconciliation_rejects_characteristic_
 ####
 
 
+def test_attachment_wedge_rejects_first_crossing_with_entropy_mismatch() -> None:
+  shock = _shaped_exact_shock()
+  ambient_pressure = shock.downstream_static_pressure_Pa[0]
+  march = march_euler_ambient_boundary(shock, ambient_pressure)
+  assert march.converged
+
+  wedge = solve_euler_ambient_attachment_wedge(shock, march)
+
+  assert wedge.status is (
+    MocEulerAmbientAttachmentWedgeStatus.ENTROPY_LINEAGE_FAILURE
+  )
+  assert len(wedge.trials) == 2
+  first_forward = wedge.trials[-1]
+  assert (first_forward.plus_source_index, first_forward.minus_source_index) == (
+    1,
+    0,
+  )
+  assert first_forward.forward_intersection
+  assert first_forward.relative_total_pressure_residual > 1.0e-3
+  assert not first_forward.entropy_compatible
+  assert not first_forward.accepted
+  assert wedge.physical_closure_verified is False
+  assert wedge.production_claim_allowed is False
+####
+
+
+def test_attachment_lattice_keeps_first_entropy_mismatch_fail_closed() -> None:
+  shock = _shaped_exact_shock()
+  march = march_euler_ambient_boundary(
+    shock,
+    shock.downstream_static_pressure_Pa[0],
+  )
+
+  audit = measure_moc_euler_ambient_attachment_lattice(shock, march)
+
+  assert audit.status is (
+    MocEulerAmbientAttachmentLatticeAuditStatus.ENTROPY_LINEAGE_FAILURE
+  )
+  assert audit.first_failed_pair == (1, 0)
+  assert not audit.pair_audits
+  assert audit.attachment_wedge is not None
+  wedge_failure = audit.attachment_wedge.trials[-1]
+  assert wedge_failure.forward_intersection
+  assert not wedge_failure.entropy_compatible
+  assert wedge_failure.relative_total_pressure_residual == pytest.approx(
+    8.206e-3,
+    rel=2.0e-4,
+  )
+  assert audit.physical_closure_verified is False
+  assert audit.chain_promotion_blocked
+  assert audit.production_claim_allowed is False
+####
+
+
+def test_attachment_patch_preserves_first_entropy_mismatch() -> None:
+  shock = _shaped_exact_shock()
+  march = march_euler_ambient_boundary(
+    shock,
+    shock.downstream_static_pressure_Pa[0],
+  )
+  audit = measure_moc_euler_ambient_attachment_lattice(shock, march)
+
+  patch = build_moc_euler_ambient_attachment_patch(audit)
+
+  assert patch.status is (
+    MocEulerAmbientAttachmentPatchStatus.ENTROPY_LINEAGE_FAILURE
+  )
+  assert not patch.converged
+  assert not patch.nodes
+  assert not patch.cells
+  assert patch.lattice_audit is audit
+  assert patch.physical_closure_verified is False
+  assert patch.chain_promotion_blocked
+  assert patch.production_claim_allowed is False
+####
+
+
+@pytest.mark.parametrize('sample_count', (6, 9, 13, 17))
+def test_exact_euler_attachment_continues_with_source_gaps_and_pressure_lineage(
+  sample_count: int,
+) -> None:
+  shock = _uniform_exact_shock(sample_count)
+  ambient_pressure = shock.downstream_static_pressure_Pa[0]
+  march = march_euler_ambient_boundary(shock, ambient_pressure)
+  patch = assemble_euler_ambient_attachment_patch(shock, march)
+  assert patch.status is ModelAttachmentPatchStatus.CONVERGED_OPEN_PATCH
+  assert patch.converged
+
+  continuation = continue_euler_ambient_attachment_reflection(patch)
+
+  assert continuation.status is (
+    MocEulerAmbientAttachmentReflectionStatus.CONVERGED_OPEN_RESEARCH
+  )
+  assert continuation.converged
+  assert continuation.terminal_trace_validation is not None
+  assert continuation.terminal_trace_validation.converged
+  terminal_plus_index = sample_count - 1
+  terminal_nodes = tuple(
+    sorted(
+      (
+        node
+        for node in patch.nodes
+        if node.centerline_index == terminal_plus_index
+      ),
+      key=lambda node: node.boundary_index,
+    )
+  )
+  assert continuation.supported_terminal_minus_source_indices == tuple(
+    node.boundary_index for node in terminal_nodes
+  )
+  assert continuation.missing_terminal_minus_source_indices == tuple(
+    sorted(
+      minus_index
+      for plus_index, minus_index in patch.unsupported_source_pairs
+      if plus_index == terminal_plus_index
+    )
+  )
+  assert continuation.terminal_trace_source_pairs == (
+    None,
+    *((terminal_plus_index, node.boundary_index) for node in terminal_nodes),
+  )
+  assert continuation.terminal_trace_samples[0].state == shock.downstream_states[-1]
+  assert continuation.terminal_trace_samples[0].total_pressure_Pa == (
+    shock.downstream_total_pressure_Pa[-1]
+  )
+  assert tuple(
+    sample.total_pressure_Pa
+    for sample in continuation.terminal_trace_samples[1:]
+  ) == tuple(float(node.total_pressure_Pa) for node in terminal_nodes)
+  assert continuation.reflection_patch is not None
+  assert continuation.reflection_patch.converged
+  assert continuation.alternating_source_band is not None
+  assert continuation.alternating_source_band.converged
+  assert continuation.alternating_source_band.centerline_total_pressure_Pa == tuple(
+    sample.total_pressure_Pa
+    for sample in continuation.reflection_patch.outgoing_trace_samples
+  )
+  assert continuation.physical_closure_verified is False
+  assert continuation.chain_promotion_blocked
+  assert continuation.production_claim_allowed is False
+  report = continuation.as_report()
+  assert report['research_only'] is True
+  assert report['terminal_trace_samples'][0]['total_pressure_Pa'] == (
+    shock.downstream_total_pressure_Pa[-1]
+  )
+  assert report['missing_terminal_minus_source_indices'] == list(
+    continuation.missing_terminal_minus_source_indices
+  )
+  assert report['physical_closure_verified'] is False
+  assert report['chain_promotion_blocked'] is True
+  assert report['production_claim_allowed'] is False
+####
+
+
+def test_attachment_reflection_handoff_preserves_first_entropy_rejection() -> None:
+  shock = _shaped_exact_shock()
+  march = march_euler_ambient_boundary(
+    shock,
+    shock.downstream_static_pressure_Pa[0],
+  )
+  patch = assemble_euler_ambient_attachment_patch(shock, march)
+
+  continuation = continue_euler_ambient_attachment_reflection(patch)
+
+  assert patch.status is ModelAttachmentPatchStatus.ENTROPY_LINEAGE_FAILURE
+  assert continuation.status is (
+    MocEulerAmbientAttachmentReflectionStatus.ENTROPY_LINEAGE_FAILURE
+  )
+  assert not continuation.converged
+  assert continuation.trace_source_strip is None
+  assert continuation.reflection_patch is None
+  assert continuation.alternating_source_band is None
+  assert continuation.physical_closure_verified is False
+  assert continuation.chain_promotion_blocked
+  assert continuation.production_claim_allowed is False
+####
+
+
 def test_exact_ambient_physical_field_closes_local_mesh_but_stops_chain() -> None:
   shock = _shaped_exact_shock()
   assert shock.converged
@@ -399,6 +628,8 @@ def test_exact_ambient_physical_field_audit_exposes_cell_gate() -> None:
   assert not audit.converged
   assert audit.shock_jump_verified
   assert not audit.cell_euler_residuals_verified
+  assert audit.characteristic_net_verified
+  assert audit.as_report()['checks']['characteristic_net_verified'] is True
   assert audit.physical_field_verified
   assert audit.physical_closure_verified
   assert audit.chain_promotion_blocked
@@ -407,6 +638,45 @@ def test_exact_ambient_physical_field_audit_exposes_cell_gate() -> None:
   assert audit.maximum_shock_jump_mass_residual < 1.0e-10
   assert audit.maximum_cell_euler_residual is not None
   assert audit.maximum_cell_euler_residual > 1.0e-2
+
+  assert result.field is not None
+  detailed_audit = measure_moc_physical_field_euler_audit(result.field)
+  assert len(detailed_audit.cell_euler_equation_residuals) == detailed_audit.cell_count
+  assert all(
+    max(equation_residuals) == cell_residual
+    for equation_residuals, cell_residual in zip(
+      detailed_audit.cell_euler_equation_residuals,
+      detailed_audit.cell_euler_residuals,
+      strict=True,
+    )
+  )
+  detailed_report = detailed_audit.as_report()
+  assert detailed_report['cell_euler_equation_order'] == [
+    'mass',
+    'momentum_x',
+    'momentum_y',
+    'energy',
+  ]
+  assert len(detailed_report['cell_euler_equation_residuals']) == detailed_audit.cell_count
+
+  misplaced_node = replace(
+    result.field.nodes[0],
+    boundary_index=len(result.field.ambient_boundary.points_m),
+  )
+  tampered_field = replace(
+    result.field,
+    nodes=(misplaced_node, *result.field.nodes[1:]),
+  )
+  tampered_result = replace(result, field=tampered_field)
+  tampered_audit = measure_moc_euler_ambient_physical_field(tampered_result)
+
+  assert tampered_audit.status is (
+    MocEulerAmbientPhysicalFieldAuditStatus.CHARACTERISTIC_FAILURE
+  )
+  assert tampered_audit.shock_jump_verified
+  assert not tampered_audit.characteristic_net_verified
+  assert tampered_audit.chain_promotion_blocked
+  assert tampered_audit.production_claim_allowed is False
 ####
 
 
@@ -539,6 +809,224 @@ def test_first_wedge_remesh_refinement_reduces_residual_without_promotion() -> N
       measurement.maximum_cell_euler_residuals[1:],
     )
   )
+####
+
+
+@pytest.mark.parametrize('sample_count', (9, 17, 33))
+def test_signed_source_profile_closes_global_field_but_blocks_promotion(
+  sample_count: int,
+) -> None:
+  shock = _uniform_exact_shock(sample_count)
+  ambient_pressure = shock.downstream_static_pressure_Pa[0]
+  patch = assemble_euler_ambient_attachment_patch(
+    shock,
+    march_euler_ambient_boundary(shock, ambient_pressure),
+  )
+  continuation = continue_euler_ambient_attachment_reflection(patch)
+  assert continuation.alternating_source_band is not None
+
+  result = solve_reflected_domain_global_physical_closure(
+    continuation.alternating_source_band,
+    outer_source_indices=(0,),
+    target_centerline_indices=(1,),
+    compression_amplitude_lower_rad=0.0002,
+    compression_amplitude_upper_rad=0.001,
+    compression_envelope_skews=(0.0,),
+    compression_turn_sign=-1,
+    sample_count=sample_count,
+    shock_angle_tolerance_rad=0.02,
+  )
+
+  assert result.status.value == 'converged_global_reflected_physical_closure'
+  assert result.converged
+  assert result.physical_closure_verified
+  assert result.source_frontier_verified
+  assert result.incoming_handoff_verified
+  assert result.variable_entropy_transport_verified
+  assert result.maximum_entropy_lineage_residual == pytest.approx(0.0, abs=1.0e-12)
+  assert result.cell_euler_residuals_verified
+  assert result.streamline_total_pressure_transport_verified
+  assert result.global_euler is not None
+  assert result.global_euler.status.value == 'converged_global_euler_shock_field'
+  assert result.global_audit is not None and result.global_audit.converged
+  assert result.field_audit is not None and result.field_audit.converged
+  assert result.field_audit.local_consistency_verified
+  assert result.field_audit.maximum_cell_euler_residual is not None
+  assert result.field_audit.maximum_cell_euler_residual < 1.0e-7
+  assert result.global_euler.physical_field is not None
+  assert result.global_euler.physical_field.field is not None
+  assert result.global_euler.physical_field.field.cells
+  assert result.canonical_free_boundary_verified is False
+  assert result.canonical_euler_verified is False
+  assert result.refinement_verified is False
+  assert result.external_validation_verified is False
+  assert result.downstream_boundary_closure_verified is False
+  assert result.chain_promotion_blocked
+  assert result.production_claim_allowed is False
+
+  assert result.global_remesh is not None
+  assert result.global_remesh.compression_turn_sign == -1
+  assert result.global_remesh.as_report()['compression_turn_sign'] == -1
+  assert result.global_remesh.status.value == 'global_reflected_shock_no_endpoint_closure'
+  assert not result.global_remesh.converged
+  attempt = result.global_remesh.attempts[0].first_cell_result
+  assert attempt.compression_turn_sign == -1
+  assert attempt.as_report()['compression_turn_sign'] == -1
+  assert attempt.status.value == 'solver_owned_first_cell_boundary_bracket_failure'
+  assert attempt.closure_residual_m is not None
+  assert abs(attempt.closure_residual_m) > 1.0e-6
+  assert len(attempt.trials) == 2
+  assert all(
+    trial.residual_m is not None and trial.residual_m < 0.0
+    for trial in attempt.trials
+  )
+  for trial in attempt.trials:
+    physical_field = trial.physical_field
+    assert physical_field is not None
+    assert physical_field.compression_turn_sign == -1
+    assert physical_field.as_report()['compression_turn_sign'] == -1
+    assert physical_field.status.value == (
+      'converged_alternating_source_ambient_closed_physical_field'
+    )
+    assert physical_field.field_result is not None
+    assert physical_field.field_result.converged
+    assert physical_field.production_claim_allowed is False
+  ####
+  assert attempt.chain_promotion_blocked
+  assert result.production_claim_allowed is False
+####
+
+
+@pytest.mark.parametrize('sample_count', (9, 17, 33))
+def test_trace_referenced_front_stops_at_retained_centerline_support(
+  sample_count: int,
+) -> None:
+  shock = _uniform_exact_shock(sample_count)
+  ambient_pressure = shock.downstream_static_pressure_Pa[0]
+  patch = assemble_euler_ambient_attachment_patch(
+    shock,
+    march_euler_ambient_boundary(shock, ambient_pressure),
+  )
+  continuation = continue_euler_ambient_attachment_reflection(patch)
+  assert continuation.alternating_source_band is not None
+
+  result = solve_reflected_domain_global_physical_closure(
+    continuation.alternating_source_band,
+    outer_source_indices=(0,),
+    target_centerline_indices=(0,),
+    compression_amplitude_lower_rad=0.0002,
+    compression_amplitude_upper_rad=0.001,
+    compression_envelope_skews=(0.0,),
+    compression_turn_sign=-1,
+    use_trace_referenced_profile=True,
+    sample_count=sample_count,
+    shock_angle_tolerance_rad=0.02,
+  )
+
+  assert result.status.value == 'global_physical_closure_euler_failure'
+  assert result.global_euler is not None
+  assert result.global_euler.status.value == 'global_euler_source_frontier_failure'
+  assert 'outside the retained centerline source edge' in result.global_euler.message
+  assert result.global_euler.physical_field is None
+  assert result.field_audit is None
+  assert result.physical_closure_verified is False
+  assert result.refinement_verified is False
+  assert result.external_validation_verified is False
+  assert result.chain_promotion_blocked
+  assert result.production_claim_allowed is False
+####
+
+
+def test_global_two_sided_path_preserves_trace_tolerance_and_typed_failure() -> None:
+  shock = _uniform_exact_shock(9)
+  ambient_pressure = shock.downstream_static_pressure_Pa[0]
+  patch = assemble_euler_ambient_attachment_patch(
+    shock,
+    march_euler_ambient_boundary(shock, ambient_pressure),
+  )
+  continuation = continue_euler_ambient_attachment_reflection(patch)
+  assert continuation.alternating_source_band is not None
+
+  closure = solve_reflected_domain_global_physical_closure(
+    continuation.alternating_source_band,
+    outer_source_indices=(0,),
+    target_centerline_indices=(1,),
+    compression_amplitude_lower_rad=0.0002,
+    compression_amplitude_upper_rad=0.001,
+    compression_envelope_skews=(0.0,),
+    compression_turn_sign=-1,
+    sample_count=9,
+    shock_angle_tolerance_rad=0.02,
+  )
+  assert closure.global_euler is not None
+  assert closure.global_euler.physical_field is not None
+  physical_field = closure.global_euler.physical_field.field
+  assert physical_field is not None
+
+  strip = physical_field.as_open_shock_ambient_strip(
+    trace_position_tolerance_m=1.0e-3,
+    trace_forward_tolerance_m=1.0e-8,
+  )
+
+  assert strip.terminal_trace_forward_tolerance_m == pytest.approx(1.0e-8)
+  assert strip.terminal_trace_validation.converged
+  report = strip.as_report()
+  assert report['terminal_trace_forward_tolerance_m'] == pytest.approx(1.0e-8)
+  assert report['terminal_trace_validation']['converged'] is True
+  assert closure.chain_promotion_blocked
+  assert closure.production_claim_allowed is False
+
+  response = solve_reflected_domain_global_two_sided_moving_interface(
+    MocReflectedDomainGlobalTwoSidedMovingInterfaceRequest(
+      closure=closure,
+      reference_total_temperature_K=1500.0,
+      maximum_field_iterations=3,
+      maximum_interface_iterations=1,
+      consume_global_physical_field_for_downstream_probes=True,
+      source_trace_forward_tolerance_m=1.0e-8,
+    )
+  )
+  assert response.status.value == 'global-two-sided-moving-interface-failure'
+  assert 'shock density jump is too small at sample 0' not in response.message
+  assert 'fixed shock trace cannot close the moving-interface gate' in response.message
+  assert 'interface-law probe channels must have equal lengths' not in response.message
+  assert response.moving_result is not None
+  assert response.moving_result.initial_field_iteration is not None
+  assert response.moving_result.initial_field_iteration.field_iteration_verified
+  assert len(response.moving_result.records) == 1
+  record = response.moving_result.records[0]
+  assert record.response is not None
+  assert record.response.normal_displacements_m[0] == pytest.approx(0.0)
+  assert record.response.normal_displacements_m[-1] == pytest.approx(0.0)
+  assert closure.source_band is not None
+  assert closure.global_euler is not None
+  assert closure.global_euler.physical_field is not None
+  law = build_solver_owned_euler_two_sided_interface_response(
+    record.field_iteration,
+    MocEulerTwoSidedInterfaceLawRequest(
+      source_band=closure.source_band,
+      reference_total_temperature_K=1500.0,
+      downstream_physical_field=closure.global_euler.physical_field,
+      downstream_physical_field_source='global-closure-physical-field-v1',
+    ),
+  )
+  assert law.response is not None
+  assert law.response.prior_shock_boundary is not None
+  front_points = law.response.prior_shock_boundary.shock_points_m
+  assert law.probe_points_m[0] == front_points[0]
+  assert law.probe_points_m[1] == front_points[1]
+  assert law.probe_points_m[2] != front_points[2]
+  assert law.probe_points_m[-2] == front_points[-2]
+  assert law.probe_points_m[-1] == front_points[-1]
+  law_report = law.as_report()
+  assert law_report['request']['downstream_probe_mode'] == (
+    'interior-cell-diagnostic'
+  )
+  assert law_report['request']['anchored_endpoint_probe_mode'] == (
+    'post-shock-boundary-trace'
+  )
+  assert response.chain_promotion_blocked
+  assert response.production_claim_allowed is False
 ####
 
 

@@ -1,0 +1,886 @@
+{
+  "schema": "exhaust-plume.moc-caustic-branch-refinement.v1",
+  "claim_status": "research-diagnostic-only",
+  "physical_source_admitted": false,
+  "production_shock_fit_admitted": false,
+  "release_ready": false,
+  "model_scope": {
+    "source": "uniform planar MOC reflected-boundary fixture",
+    "gas": "calorically-perfect dry air",
+    "mach_values": [
+      1.9,
+      2.0
+    ],
+    "source_sample_counts": [
+      8,
+      16,
+      32,
+      64,
+      128,
+      256
+    ],
+    "total_pressure_Pa": 2000000.0,
+    "total_temperature_K": 900.0,
+    "ambient_pressure_Pa": 101325.0,
+    "ambient_temperature_K": 300.0
+  },
+  "method": "Reconstruct both source-owned crossing-edge states without extrapolation. Order them by static pressure and select the unique normal that makes their tangential velocities equal. Evaluate steady mass, normal-momentum, and total-enthalpy residuals for that direct pair. This compatibility screen is not a shock solver or a physical-source validation.",
+  "interpretation": "Both sampled branches are C- and their state separation and direct-jump residuals decrease under refinement. Do not treat the finite-resolution pair as a finite-strength shock. A downstream solution still requires a refinement-aware caustic limit and a separately coupled entropy/shock continuation with independent closure.",
+  "cases": [
+    {
+      "mach": 1.9,
+      "source_sample_count": 8,
+      "status": "audited-research-case",
+      "fan_converged": true,
+      "boundary_converged": true,
+      "caustic_point_m": [
+        0.7092049708133894,
+        0.07518858609850698
+      ],
+      "edge_families": [
+        "C-",
+        "C-"
+      ],
+      "edge_states": [
+        {
+          "mach": 3.1493843504795223,
+          "theta_rad": 0.03406911582001165,
+          "static_pressure_Pa": 43588.76325409889,
+          "static_temperature_K": 301.63644230914167,
+          "density_kg_m3": 0.5034143449557091,
+          "velocity_x_m_s": 1095.8776517848405,
+          "velocity_y_m_s": 37.35003454784352,
+          "total_enthalpy_J_kg": 904223.3217393139
+        },
+        {
+          "mach": 3.23892015518868,
+          "theta_rad": 0.08320289162440125,
+          "static_pressure_Pa": 38210.77109333993,
+          "static_temperature_K": 290.4986833518236,
+          "density_kg_m3": 0.4582225766697894,
+          "velocity_x_m_s": 1102.8436116165226,
+          "velocity_y_m_s": 91.97210792868535,
+          "total_enthalpy_J_kg": 904223.321739314
+        }
+      ],
+      "edge_state_difference": {
+        "flow_angle_abs_difference_rad": 0.0491337758043896,
+        "static_pressure_abs_difference_Pa": 5377.992160758964,
+        "mach_abs_difference": 0.08953580470915767
+      },
+      "direct_stationary_jump_residuals": {
+        "normal_defined": true,
+        "shock_normal_rad": 1.44395091317327,
+        "mass_flux_relative_residual": 0.16354455072216895,
+        "normal_momentum_relative_residual": 0.05561837410674957,
+        "total_enthalpy_relative_residual": 1.2874620575258414e-16,
+        "tangential_velocity_residual_m_s": 0.0
+      },
+      "seed_status": "converged_one_sided_caustic_seed"
+    },
+    {
+      "mach": 1.9,
+      "source_sample_count": 16,
+      "status": "audited-research-case",
+      "fan_converged": true,
+      "boundary_converged": true,
+      "caustic_point_m": [
+        0.6886013488284219,
+        0.07607044830000353
+      ],
+      "edge_families": [
+        "C-",
+        "C-"
+      ],
+      "edge_states": [
+        {
+          "mach": 3.22625072797382,
+          "theta_rad": 0.048550795305115316,
+          "static_pressure_Pa": 38926.43462243176,
+          "static_temperature_K": 292.0429252578346,
+          "density_kg_m3": 0.4643364610101002,
+          "velocity_x_m_s": 1103.9667602271015,
+          "velocity_y_m_s": 53.64061768291451,
+          "total_enthalpy_J_kg": 904223.321739314
+        },
+        {
+          "mach": 3.272159565902257,
+          "theta_rad": 0.07306325942093486,
+          "static_pressure_Pa": 36399.54260335401,
+          "static_temperature_K": 286.4959517240953,
+          "density_kg_m3": 0.4426008935013616,
+          "velocity_x_m_s": 1107.33772230336,
+          "velocity_y_m_s": 81.04997602793576,
+          "total_enthalpy_J_kg": 904223.3217393139
+        }
+      ],
+      "edge_state_difference": {
+        "flow_angle_abs_difference_rad": 0.024512464115819546,
+        "static_pressure_abs_difference_Pa": 2526.89201907775,
+        "mach_abs_difference": 0.045908837928436697
+      },
+      "direct_stationary_jump_residuals": {
+        "normal_defined": true,
+        "shock_normal_rad": 1.448425026072283,
+        "mass_flux_relative_residual": 0.08526232139371732,
+        "normal_momentum_relative_residual": 0.028751807415633327,
+        "total_enthalpy_relative_residual": 1.2874620575258414e-16,
+        "tangential_velocity_residual_m_s": 2.2737367544323206e-13
+      },
+      "seed_status": "converged_one_sided_caustic_seed"
+    },
+    {
+      "mach": 1.9,
+      "source_sample_count": 32,
+      "status": "audited-research-case",
+      "fan_converged": true,
+      "boundary_converged": true,
+      "caustic_point_m": [
+        0.6785760993121133,
+        0.07649691630137757
+      ],
+      "edge_families": [
+        "C-",
+        "C-"
+      ],
+      "edge_states": [
+        {
+          "mach": 3.26532958516691,
+          "theta_rad": 0.05586053669056422,
+          "static_pressure_Pa": 36764.03110022317,
+          "static_temperature_K": 287.31270571978524,
+          "density_kg_m3": 0.44576210170194036,
+          "velocity_x_m_s": 1107.8299280392139,
+          "velocity_y_m_s": 61.94842236018476,
+          "total_enthalpy_J_kg": 904223.3217393141
+        },
+        {
+          "mach": 3.288583839770581,
+          "theta_rad": 0.06810078625804059,
+          "static_pressure_Pa": 35538.87011236808,
+          "static_temperature_K": 284.5438858702065,
+          "density_kg_m3": 0.435100124563712,
+          "velocity_x_m_s": 1109.4871932959118,
+          "velocity_y_m_s": 75.6739712153272,
+          "total_enthalpy_J_kg": 904223.321739314
+        }
+      ],
+      "edge_state_difference": {
+        "flow_angle_abs_difference_rad": 0.012240249567476366,
+        "static_pressure_abs_difference_Pa": 1225.160987855088,
+        "mach_abs_difference": 0.023254254603671143
+      },
+      "direct_stationary_jump_residuals": {
+        "normal_defined": true,
+        "shock_normal_rad": 1.4506349184358753,
+        "mass_flux_relative_residual": 0.04355061963826547,
+        "normal_momentum_relative_residual": 0.014582079132126386,
+        "total_enthalpy_relative_residual": 1.2874620575258414e-16,
+        "tangential_velocity_residual_m_s": 2.2737367544323206e-13
+      },
+      "seed_status": "converged_one_sided_caustic_seed"
+    },
+    {
+      "mach": 1.9,
+      "source_sample_count": 64,
+      "status": "audited-research-case",
+      "fan_converged": true,
+      "boundary_converged": true,
+      "caustic_point_m": [
+        0.6736318022898024,
+        0.07670669500133728
+      ],
+      "edge_families": [
+        "C-",
+        "C-"
+      ],
+      "edge_states": [
+        {
+          "mach": 3.2850385126803303,
+          "theta_rad": 0.0595315217974309,
+          "static_pressure_Pa": 35722.782497494365,
+          "static_temperature_K": 284.9638261542127,
+          "density_kg_m3": 0.4367072436497305,
+          "velocity_x_m_s": 1109.7161331331379,
+          "velocity_y_m_s": 66.14124353721523,
+          "total_enthalpy_J_kg": 904223.3217393141
+        },
+        {
+          "mach": 3.296742447950237,
+          "theta_rad": 0.06564736216890887,
+          "static_pressure_Pa": 35119.507159406916,
+          "static_temperature_K": 283.58048626979036,
+          "density_kg_m3": 0.43142660103105857,
+          "velocity_x_m_s": 1110.53768109613,
+          "velocity_y_m_s": 73.00877846147235,
+          "total_enthalpy_J_kg": 904223.3217393139
+        }
+      ],
+      "edge_state_difference": {
+        "flow_angle_abs_difference_rad": 0.006115840371477971,
+        "static_pressure_abs_difference_Pa": 603.2753380874492,
+        "mach_abs_difference": 0.011703935269906651
+      },
+      "direct_stationary_jump_residuals": {
+        "normal_defined": true,
+        "shock_normal_rad": 1.4517343521863186,
+        "mass_flux_relative_residual": 0.022011857434159763,
+        "normal_momentum_relative_residual": 0.007338383926742324,
+        "total_enthalpy_relative_residual": 2.574924115051683e-16,
+        "tangential_velocity_residual_m_s": 0.0
+      },
+      "seed_status": "converged_one_sided_caustic_seed"
+    },
+    {
+      "mach": 1.9,
+      "source_sample_count": 128,
+      "status": "audited-research-case",
+      "fan_converged": true,
+      "boundary_converged": true,
+      "caustic_point_m": [
+        0.6711766414376863,
+        0.07681073981603002
+      ],
+      "edge_families": [
+        "C-",
+        "C-"
+      ],
+      "edge_states": [
+        {
+          "mach": 3.2949363774132507,
+          "theta_rad": 0.061370910491699335,
+          "static_pressure_Pa": 35211.88004686809,
+          "static_temperature_K": 283.79339666277497,
+          "density_kg_m3": 0.4322368378184272,
+          "velocity_x_m_s": 1110.6478861201304,
+          "velocity_y_m_s": 68.2471753242727,
+          "total_enthalpy_J_kg": 904223.3217393138
+        },
+        {
+          "mach": 3.3008077798658633,
+          "theta_rad": 0.06442772393418911,
+          "static_pressure_Pa": 34912.53622582257,
+          "static_temperature_K": 283.1019824000359,
+          "density_kg_m3": 0.4296089678748781,
+          "velocity_x_m_s": 1111.0568848607807,
+          "velocity_y_m_s": 71.682076175809,
+          "total_enthalpy_J_kg": 904223.3217393141
+        }
+      ],
+      "edge_state_difference": {
+        "flow_angle_abs_difference_rad": 0.0030568134424897725,
+        "static_pressure_abs_difference_Pa": 299.3438210455206,
+        "mach_abs_difference": 0.005871402452612529
+      },
+      "direct_stationary_jump_residuals": {
+        "normal_defined": true,
+        "shock_normal_rad": 1.452282836571812,
+        "mass_flux_relative_residual": 0.011065956783568594,
+        "normal_momentum_relative_residual": 0.003680469818263339,
+        "total_enthalpy_relative_residual": 3.862386172577524e-16,
+        "tangential_velocity_residual_m_s": 0.0
+      },
+      "seed_status": "converged_one_sided_caustic_seed"
+    },
+    {
+      "mach": 1.9,
+      "source_sample_count": 256,
+      "status": "audited-research-case",
+      "fan_converged": true,
+      "boundary_converged": true,
+      "caustic_point_m": [
+        0.669953296648697,
+        0.07686255345009613
+      ],
+      "edge_families": [
+        "C-",
+        "C-"
+      ],
+      "edge_states": [
+        {
+          "mach": 3.2998962894453143,
+          "theta_rad": 0.06229156267934283,
+          "static_pressure_Pa": 34958.82675788712,
+          "static_temperature_K": 283.20917877335347,
+          "density_kg_m3": 0.430015761232992,
+          "velocity_x_m_s": 1111.1109245811763,
+          "velocity_y_m_s": 69.30249574215479,
+          "total_enthalpy_J_kg": 904223.3217393139
+        },
+        {
+          "mach": 3.302836878592643,
+          "theta_rad": 0.06381968828675683,
+          "static_pressure_Pa": 34809.724303920266,
+          "static_temperature_K": 282.86353409807003,
+          "density_kg_m3": 0.42870492239795316,
+          "velocity_x_m_s": 1111.314979618481,
+          "velocity_y_m_s": 71.02022244579784,
+          "total_enthalpy_J_kg": 904223.3217393138
+        }
+      ],
+      "edge_state_difference": {
+        "flow_angle_abs_difference_rad": 0.0015281256074139993,
+        "static_pressure_abs_difference_Pa": 149.1024539668506,
+        "mach_abs_difference": 0.0029405891473288648
+      },
+      "direct_stationary_jump_residuals": {
+        "normal_defined": true,
+        "shock_normal_rad": 1.4525567879461512,
+        "mass_flux_relative_residual": 0.005548100459437792,
+        "normal_momentum_relative_residual": 0.0018429824814521574,
+        "total_enthalpy_relative_residual": 1.2874620575258416e-16,
+        "tangential_velocity_residual_m_s": 0.0
+      },
+      "seed_status": "converged_one_sided_caustic_seed"
+    },
+    {
+      "mach": 2.0,
+      "source_sample_count": 8,
+      "status": "audited-research-case",
+      "fan_converged": true,
+      "boundary_converged": true,
+      "caustic_point_m": [
+        0.6584201957653014,
+        0.056970655192732075
+      ],
+      "edge_families": [
+        "C-",
+        "C-"
+      ],
+      "edge_states": [
+        {
+          "mach": 2.9524960898197605,
+          "theta_rad": 0.06251802535060723,
+          "static_pressure_Pa": 58477.95657993019,
+          "static_temperature_K": 328.05449520174653,
+          "density_kg_m3": 0.6209849072742418,
+          "velocity_x_m_s": 1069.9405480668,
+          "velocity_y_m_s": 66.97785411242725,
+          "total_enthalpy_J_kg": 904223.3217393139
+        },
+        {
+          "mach": 3.0302230997840525,
+          "theta_rad": 0.10117033294681665,
+          "static_pressure_Pa": 52037.54678124949,
+          "static_temperature_K": 317.2979854725728,
+          "density_kg_m3": 0.5713264745274866,
+          "velocity_x_m_s": 1076.5357492311314,
+          "velocity_y_m_s": 109.28660020022049,
+          "total_enthalpy_J_kg": 904223.3217393139
+        }
+      ],
+      "edge_state_difference": {
+        "flow_angle_abs_difference_rad": 0.038652307596209426,
+        "static_pressure_abs_difference_Pa": 6440.409798680703,
+        "mach_abs_difference": 0.07772700996429194
+      },
+      "direct_stationary_jump_residuals": {
+        "normal_defined": true,
+        "shock_normal_rad": 1.4161581608167273,
+        "mass_flux_relative_residual": 0.08306988352845274,
+        "normal_momentum_relative_residual": 0.03435385341932454,
+        "total_enthalpy_relative_residual": 0.0,
+        "tangential_velocity_residual_m_s": 0.0
+      },
+      "seed_status": "converged_one_sided_caustic_seed"
+    },
+    {
+      "mach": 2.0,
+      "source_sample_count": 16,
+      "status": "audited-research-case",
+      "fan_converged": true,
+      "boundary_converged": true,
+      "caustic_point_m": [
+        0.6435314982042679,
+        0.05848928015394965
+      ],
+      "edge_families": [
+        "C-",
+        "C-"
+      ],
+      "edge_states": [
+        {
+          "mach": 3.014521597579005,
+          "theta_rad": 0.07395526860933009,
+          "static_pressure_Pa": 53275.00182326223,
+          "static_temperature_K": 319.4357382113553,
+          "density_kg_m3": 0.5809982440600149,
+          "velocity_x_m_s": 1077.1296948437703,
+          "velocity_y_m_s": 79.80496359188605,
+          "total_enthalpy_J_kg": 904223.3217393141
+        },
+        {
+          "mach": 3.053961018751579,
+          "theta_rad": 0.09330646982350593,
+          "static_pressure_Pa": 50224.517247631506,
+          "static_temperature_K": 314.0993348309021,
+          "density_kg_m3": 0.5570364366145081,
+          "velocity_x_m_s": 1080.3148257159273,
+          "velocity_y_m_s": 101.09391091389514,
+          "total_enthalpy_J_kg": 904223.3217393141
+        }
+      ],
+      "edge_state_difference": {
+        "flow_angle_abs_difference_rad": 0.019351201214175842,
+        "static_pressure_abs_difference_Pa": 3050.484575630726,
+        "mach_abs_difference": 0.03943942117257393
+      },
+      "direct_stationary_jump_residuals": {
+        "normal_defined": true,
+        "shock_normal_rad": 1.4222836168631157,
+        "mass_flux_relative_residual": 0.04339244229424514,
+        "normal_momentum_relative_residual": 0.01778133748157313,
+        "total_enthalpy_relative_residual": 0.0,
+        "tangential_velocity_residual_m_s": 2.2737367544323206e-13
+      },
+      "seed_status": "converged_one_sided_caustic_seed"
+    },
+    {
+      "mach": 2.0,
+      "source_sample_count": 32,
+      "status": "audited-research-case",
+      "fan_converged": true,
+      "boundary_converged": true,
+      "caustic_point_m": [
+        0.6362141793434826,
+        0.059234445370885166
+      ],
+      "edge_families": [
+        "C-",
+        "C-"
+      ],
+      "edge_states": [
+        {
+          "mach": 3.045892043697677,
+          "theta_rad": 0.07974321135961245,
+          "static_pressure_Pa": 50833.130374739805,
+          "static_temperature_K": 315.1821488287043,
+          "density_kg_m3": 0.5618496213313499,
+          "velocity_x_m_s": 1080.5866671998676,
+          "velocity_y_m_s": 86.35256671220532,
+          "total_enthalpy_J_kg": 904223.3217393138
+        },
+        {
+          "mach": 3.0657624009363644,
+          "theta_rad": 0.08942372901360979,
+          "static_pressure_Pa": 49348.33468665817,
+          "static_temperature_K": 312.5238929074832,
+          "density_kg_m3": 0.5500778096973695,
+          "velocity_x_m_s": 1082.1511861515967,
+          "velocity_y_m_s": 97.02876592351534,
+          "total_enthalpy_J_kg": 904223.3217393141
+        }
+      ],
+      "edge_state_difference": {
+        "flow_angle_abs_difference_rad": 0.009680517653997342,
+        "static_pressure_abs_difference_Pa": 1484.7956880816346,
+        "mach_abs_difference": 0.019870357238687575
+      },
+      "direct_stationary_jump_residuals": {
+        "normal_defined": true,
+        "shock_normal_rad": 1.4252893143040402,
+        "mass_flux_relative_residual": 0.022177227019785844,
+        "normal_momentum_relative_residual": 0.009030113034086124,
+        "total_enthalpy_relative_residual": 3.862386172577524e-16,
+        "tangential_velocity_residual_m_s": 0.0
+      },
+      "seed_status": "converged_one_sided_caustic_seed"
+    },
+    {
+      "mach": 2.0,
+      "source_sample_count": 64,
+      "status": "audited-research-case",
+      "fan_converged": true,
+      "boundary_converged": true,
+      "caustic_point_m": [
+        0.6325870454277062,
+        0.05960355241058155
+      ],
+      "edge_families": [
+        "C-",
+        "C-"
+      ],
+      "edge_states": [
+        {
+          "mach": 3.0616707900517213,
+          "theta_rad": 0.08265377303426487,
+          "static_pressure_Pa": 49650.25176797472,
+          "static_temperature_K": 313.06900233221484,
+          "density_kg_m3": 0.5524795858109379,
+          "velocity_x_m_s": 1082.2807979800832,
+          "velocity_y_m_s": 89.65885701494288,
+          "total_enthalpy_J_kg": 904223.3217393138
+        },
+        {
+          "mach": 3.071644464340352,
+          "theta_rad": 0.08749509908238043,
+          "static_pressure_Pa": 48917.728470510854,
+          "static_temperature_K": 311.74229918594153,
+          "density_kg_m3": 0.5466450219743406,
+          "velocity_x_m_s": 1083.0560511108931,
+          "velocity_y_m_s": 95.0046529533609,
+          "total_enthalpy_J_kg": 904223.321739314
+        }
+      ],
+      "edge_state_difference": {
+        "flow_angle_abs_difference_rad": 0.00484132604811556,
+        "static_pressure_abs_difference_Pa": 732.5232974638639,
+        "mach_abs_difference": 0.009973674288630718
+      },
+      "direct_stationary_jump_residuals": {
+        "normal_defined": true,
+        "shock_normal_rad": 1.4267792536658552,
+        "mass_flux_relative_residual": 0.011211262978562205,
+        "normal_momentum_relative_residual": 0.004548319814051786,
+        "total_enthalpy_relative_residual": 2.574924115051683e-16,
+        "tangential_velocity_residual_m_s": 0.0
+      },
+      "seed_status": "converged_one_sided_caustic_seed"
+    },
+    {
+      "mach": 2.0,
+      "source_sample_count": 128,
+      "status": "audited-research-case",
+      "fan_converged": true,
+      "boundary_converged": true,
+      "caustic_point_m": [
+        0.6307813297247601,
+        0.059787244736348895
+      ],
+      "edge_families": [
+        "C-",
+        "C-"
+      ],
+      "edge_states": [
+        {
+          "mach": 3.069584058921464,
+          "theta_rad": 0.08411311295673018,
+          "static_pressure_Pa": 49068.10587378304,
+          "static_temperature_K": 312.0158057518862,
+          "density_kg_m3": 0.5478448061986823,
+          "velocity_x_m_s": 1083.1192785721225,
+          "velocity_y_m_s": 91.31999935119111,
+          "total_enthalpy_J_kg": 904223.321739314
+        },
+        {
+          "mach": 3.074580624306691,
+          "theta_rad": 0.08653402289209677,
+          "static_pressure_Pa": 48704.2838687076,
+          "static_temperature_K": 311.3530528593736,
+          "density_kg_m3": 0.5449402457149201,
+          "velocity_x_m_s": 1083.5051539990666,
+          "velocity_y_m_s": 93.99479230326173,
+          "total_enthalpy_J_kg": 904223.3217393139
+        }
+      ],
+      "edge_state_difference": {
+        "flow_angle_abs_difference_rad": 0.0024209099353665886,
+        "static_pressure_abs_difference_Pa": 363.82200507543894,
+        "mach_abs_difference": 0.004996565385226859
+      },
+      "direct_stationary_jump_residuals": {
+        "normal_defined": true,
+        "shock_normal_rad": 1.42752115545715,
+        "mass_flux_relative_residual": 0.005636615135622382,
+        "normal_momentum_relative_residual": 0.0022822667765525872,
+        "total_enthalpy_relative_residual": 1.2874620575258414e-16,
+        "tangential_velocity_residual_m_s": 2.2737367544323206e-13
+      },
+      "seed_status": "converged_one_sided_caustic_seed"
+    },
+    {
+      "mach": 2.0,
+      "source_sample_count": 256,
+      "status": "audited-research-case",
+      "fan_converged": true,
+      "boundary_converged": true,
+      "caustic_point_m": [
+        0.6298804308038359,
+        0.059878876570210626
+      ],
+      "edge_families": [
+        "C-",
+        "C-"
+      ],
+      "edge_states": [
+        {
+          "mach": 3.07354673190639,
+          "theta_rad": 0.08484378683214015,
+          "static_pressure_Pa": 48779.32924036498,
+          "static_temperature_K": 311.490047313916,
+          "density_kg_m3": 0.5455398739218068,
+          "velocity_x_m_s": 1083.5363730995266,
+          "velocity_y_m_s": 92.15255432769,
+          "total_enthalpy_J_kg": 904223.321739314
+        },
+        {
+          "mach": 3.0760474597191205,
+          "theta_rad": 0.08605430106393261,
+          "static_pressure_Pa": 48598.02456300701,
+          "static_temperature_K": 311.1588196067004,
+          "density_kg_m3": 0.5440907599147138,
+          "velocity_x_m_s": 1083.728873073117,
+          "velocity_y_m_s": 93.49042093035156,
+          "total_enthalpy_J_kg": 904223.321739314
+        }
+      ],
+      "edge_state_difference": {
+        "flow_angle_abs_difference_rad": 0.001210514231792456,
+        "static_pressure_abs_difference_Pa": 181.30467735796992,
+        "mach_abs_difference": 0.0025007278127304744
+      },
+      "direct_stationary_jump_residuals": {
+        "normal_defined": true,
+        "shock_normal_rad": 1.4278913577263597,
+        "mass_flux_relative_residual": 0.0028260950069000875,
+        "normal_momentum_relative_residual": 0.0011431333883911827,
+        "total_enthalpy_relative_residual": 0.0,
+        "tangential_velocity_residual_m_s": 2.2737367544323206e-13
+      },
+      "seed_status": "converged_one_sided_caustic_seed"
+    }
+  ],
+  "refinement_halving_checks": {
+    "passed": true,
+    "ratios_by_mach": {
+      "1.9": {
+        "edge_state_difference.flow_angle_abs_difference_rad": [
+          0.498892334540054,
+          0.49934798515735135,
+          0.49964997345547624,
+          0.4998190366029868,
+          0.49990803696850467
+        ],
+        "edge_state_difference.static_pressure_abs_difference_Pa": [
+          0.46985788441929316,
+          0.4848489680624501,
+          0.49240495254718686,
+          0.4961976764946564,
+          0.49809765054137156
+        ],
+        "direct_stationary_jump_residuals.mass_flux_relative_residual": [
+          0.5213400325307187,
+          0.5107838835065375,
+          0.5054315556699723,
+          0.502727078651507,
+          0.5013665395545326
+        ],
+        "direct_stationary_jump_residuals.normal_momentum_relative_residual": [
+          0.5169480028389422,
+          0.5071708682980959,
+          0.5032467496747308,
+          0.5015368308615032,
+          0.500746527605485
+        ]
+      },
+      "2.0": {
+        "edge_state_difference.flow_angle_abs_difference_rad": [
+          0.5006480186469795,
+          0.5002540951776068,
+          0.5001102442198893,
+          0.5000510007601956,
+          0.5000244800966347
+        ],
+        "edge_state_difference.static_pressure_abs_difference_Pa": [
+          0.47364758935923734,
+          0.48674092632467564,
+          0.4933495586926768,
+          0.49666953438212885,
+          0.498333456549381
+        ],
+        "direct_stationary_jump_residuals.mass_flux_relative_residual": [
+          0.5223606974166822,
+          0.5110850149756855,
+          0.5055304240047621,
+          0.5027636178368596,
+          0.5013815807717085
+        ],
+        "direct_stationary_jump_residuals.normal_momentum_relative_residual": [
+          0.5175936819818551,
+          0.507842171233973,
+          0.5036835969697351,
+          0.5017823877515492,
+          0.5008763217935066
+        ]
+      }
+    }
+  },
+  "caustic_limit_estimates": {
+    "method": "linear least-squares fit against inverse source sample count",
+    "interpretation_limit": "Exploratory extrapolation for locating a zero-strength event only; not an error bound, converged physical state, or shock solution.",
+    "by_mach": {
+      "1.9": {
+        "caustic_x_m": {
+          "all_counts": {
+            "limit_intercept": 0.6685646799257062,
+            "slope_per_inverse_sample_count": 0.3240881971844966,
+            "fit_residual_rms": 0.00012883639934124826
+          },
+          "last_three_counts": {
+            "limit_intercept": 0.668725716222639,
+            "slope_per_inverse_sample_count": 0.3139507824738306,
+            "fit_residual_rms": 1.3071459778292761e-06
+          }
+        },
+        "caustic_y_m": {
+          "all_counts": {
+            "limit_intercept": 0.07692284486828573,
+            "slope_per_inverse_sample_count": -0.01382046574674427,
+            "fit_residual_rms": 6.669205587519686e-06
+          },
+          "last_three_counts": {
+            "limit_intercept": 0.07691457585744249,
+            "slope_per_inverse_sample_count": -0.01330246600645703,
+            "fit_residual_rms": 6.442883305791809e-08
+          }
+        },
+        "mean_edge_theta_rad": {
+          "all_counts": {
+            "limit_intercept": 0.06315900194452849,
+            "slope_per_inverse_sample_count": -0.03651427323316049,
+            "fit_residual_rms": 4.116370835272821e-05
+          },
+          "last_three_counts": {
+            "limit_intercept": 0.06321056309793699,
+            "slope_per_inverse_sample_count": -0.0397642830499491,
+            "fit_residual_rms": 4.229933836888481e-07
+          }
+        },
+        "mean_edge_mach": {
+          "all_counts": {
+            "limit_intercept": 3.3047232297359637,
+            "slope_per_inverse_sample_count": -0.8854191672932634,
+            "fit_residual_rms": 0.00010625330500496563
+          },
+          "last_three_counts": {
+            "limit_intercept": 3.3048573831811154,
+            "slope_per_inverse_sample_count": -0.8939156688284128,
+            "fit_residual_rms": 1.1437634855477397e-06
+          }
+        },
+        "mean_edge_static_pressure_Pa": {
+          "all_counts": {
+            "limit_intercept": 34643.798695324804,
+            "slope_per_inverse_sample_count": 49651.98310261344,
+            "fit_residual_rms": 49.23432526362518
+          },
+          "last_three_counts": {
+            "limit_intercept": 34704.80718485104,
+            "slope_per_inverse_sample_count": 45831.568133359906,
+            "fit_residual_rms": 0.473939841902977
+          }
+        },
+        "edge_angle_difference_rad": {
+          "all_counts": {
+            "limit_intercept": -2.6614961421481814e-05,
+            "slope_per_inverse_sample_count": 0.39313049875340655,
+            "fit_residual_rms": 1.9201592063267256e-05
+          },
+          "last_three_counts": {
+            "limit_intercept": -1.3878570800998635e-06,
+            "slope_per_inverse_sample_count": 0.3914950580158918,
+            "fit_residual_rms": 2.547947701498868e-07
+          }
+        },
+        "edge_pressure_difference_Pa": {
+          "all_counts": {
+            "limit_intercept": -72.88438632279713,
+            "slope_per_inverse_sample_count": 43150.51925832495,
+            "fit_residual_rms": 56.74950059097896
+          },
+          "last_three_counts": {
+            "limit_intercept": -2.8633045541137108,
+            "slope_per_inverse_sample_count": 38777.10726444476,
+            "fit_residual_rms": 0.5321587523839447
+          }
+        }
+      },
+      "2.0": {
+        "caustic_x_m": {
+          "all_counts": {
+            "limit_intercept": 0.6289034294781001,
+            "slope_per_inverse_sample_count": 0.23565857483481079,
+            "fit_residual_rms": 5.92574722858003e-05
+          },
+          "last_three_counts": {
+            "limit_intercept": 0.6289775729523629,
+            "slope_per_inverse_sample_count": 0.23098832819980783,
+            "fit_residual_rms": 6.04539092106115e-07
+          }
+        },
+        "caustic_y_m": {
+          "all_counts": {
+            "limit_intercept": 0.05997893421098113,
+            "slope_per_inverse_sample_count": -0.02401341290129808,
+            "fit_residual_rms": 6.578883376836506e-06
+          },
+          "last_three_counts": {
+            "limit_intercept": 0.0599707227330943,
+            "slope_per_inverse_sample_count": -0.023496941061186556,
+            "fit_residual_rms": 6.614337216102848e-08
+          }
+        },
+        "mean_edge_theta_rad": {
+          "all_counts": {
+            "limit_intercept": 0.08553907385139226,
+            "slope_per_inverse_sample_count": -0.029780832003413027,
+            "fit_residual_rms": 2.761911998600522e-05
+          },
+          "last_three_counts": {
+            "limit_intercept": 0.08557360988108179,
+            "slope_per_inverse_sample_count": -0.031955445484721325,
+            "fit_residual_rms": 2.8086004975120727e-07
+          }
+        },
+        "mean_edge_mach": {
+          "all_counts": {
+            "limit_intercept": 3.077422901751045,
+            "slope_per_inverse_sample_count": -0.6890553725934995,
+            "fit_residual_rms": 6.851446387474297e-05
+          },
+          "last_three_counts": {
+            "limit_intercept": 3.0775094530217757,
+            "slope_per_inverse_sample_count": -0.6945387681813112,
+            "fit_residual_rms": 7.397270679995277e-07
+          }
+        },
+        "mean_edge_static_pressure_Pa": {
+          "all_counts": {
+            "limit_intercept": 48435.376046720616,
+            "slope_per_inverse_sample_count": 54226.68945711183,
+            "fit_residual_rms": 43.839733142257174
+          },
+          "last_three_counts": {
+            "limit_intercept": 48489.77927768727,
+            "slope_per_inverse_sample_count": 50816.87987610737,
+            "fit_residual_rms": 0.42577060358317187
+          }
+        },
+        "edge_angle_difference_rad": {
+          "all_counts": {
+            "limit_intercept": 1.0576905872007603e-05,
+            "slope_per_inverse_sample_count": 0.3092045825805213,
+            "fit_residual_rms": 8.734052208925967e-06
+          },
+          "last_three_counts": {
+            "limit_intercept": 3.0617541797034464e-07,
+            "slope_per_inverse_sample_count": 0.30982698748418536,
+            "fit_residual_rms": 5.790918303300002e-08
+          }
+        },
+        "edge_pressure_difference_Pa": {
+          "all_counts": {
+            "limit_intercept": -76.55581940697812,
+            "slope_per_inverse_sample_count": 51657.85380056261,
+            "fit_residual_rms": 59.430876278061625
+          },
+          "last_three_counts": {
+            "limit_intercept": -3.045968836242537,
+            "slope_per_inverse_sample_count": 47059.67127427658,
+            "fit_residual_rms": 0.5657743650178255
+          }
+        }
+      }
+    }
+  }
+}

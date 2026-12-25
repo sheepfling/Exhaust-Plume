@@ -12,6 +12,7 @@ from exhaust_plume.models.moc import (
   MocChainStatus,
   MocChainTerminationReason,
   MocEulerCompanionFieldChainMock,
+  MocAmbientPhysicalFieldStatus,
   MocEulerAmbientBoundaryMarchStatus,
   MocEulerAmbientCompanionBoundaryStatus,
   MocEulerAmbientShockFieldStatus,
@@ -31,6 +32,7 @@ from exhaust_plume.models.moc import (
   plan_euler_ambient_shock_field_chain_mock,
   plan_euler_ambient_shock_field_reference,
   solve_euler_ambient_companion_boundary_reference,
+  solve_euler_ambient_attachment_wedge,
   solve_attached_compression_to_turn,
   solve_marched_attached_shock_field,
   solve_marched_attached_shock_with_ambient_centerline_physical_field,
@@ -38,6 +40,7 @@ from exhaust_plume.models.moc import (
   solve_uniform_attached_shock_field,
 )
 from exhaust_plume.validation import (
+  MocEulerAmbientAttachmentLatticeAuditStatus,
   MocEulerAmbientCompanionBoundaryAuditStatus,
   MocEulerAmbientShockFieldAuditStatus,
   MocEulerAmbientShockFieldChainAuditStatus,
@@ -46,22 +49,31 @@ from exhaust_plume.validation import (
   MocEulerCompanionFieldChainRefinementCase,
   MocEulerCompanionFieldChainRefinementMeasurementStatus,
   MocPhysicalFieldEulerAuditStatus,
+  MocEulerAmbientAttachmentPatchStatus,
+  build_moc_euler_ambient_attachment_patch,
   measure_moc_ambient_companion_boundary,
   measure_moc_euler_ambient_shock_field,
   measure_moc_euler_ambient_shock_field_chain,
-  measure_moc_chain_planner,
+  measure_moc_euler_ambient_attachment_lattice,
   measure_moc_euler_companion_field,
   measure_moc_euler_companion_field_chain,
   measure_moc_euler_companion_field_chain_refinement,
   measure_moc_physical_field_euler_audit,
 )
+from exhaust_plume.models.moc.euler_entropy_carry import (
+  _cell_euler_residual as _entropy_carry_cell_residual,
+)
+from exhaust_plume.models.moc.euler_terminal_wedge import (
+  _cell_euler_residual as _terminal_wedge_cell_residual,
+)
+from exhaust_plume.validation.moc_euler import _cell_flux_residual
 
 
-def _canonical_field():
+def _uniform_reference_physical_field_candidate():
   upstream = CharacteristicState(
     x_m=0.5,
     y_m=0.5,
-    theta_rad=-0.2,
+    theta_rad=0.2,
     mach=2.0,
     gamma=1.4,
   )
@@ -71,13 +83,14 @@ def _canonical_field():
     (0.5, 0.5),
     downstream_flow_angle_at=lambda _index, point: 0.05 * point[1] / 0.5,
     sample_count=9,
+    allow_negative_turn=True,
   )
   assert shock.shock_fit is not None
   first = shock.shock_fit.boundary_states[0]
   ambient_pressure = first.downstream_total_pressure_Pa / (
     1.0 + 0.5 * (first.state.gamma - 1.0) * first.state.mach**2
   ) ** (first.state.gamma / (first.state.gamma - 1.0))
-  result = solve_marched_attached_shock_with_ambient_centerline_physical_field(
+  return solve_marched_attached_shock_with_ambient_centerline_physical_field(
     lambda point: replace(upstream, x_m=point[0], y_m=point[1]),
     lambda _point: 100000.0,
     (0.5, 0.5),
@@ -85,10 +98,51 @@ def _canonical_field():
     0.02,
     0.12,
     sample_count=9,
+    allow_negative_turn=True,
   )
-  assert result.field is not None
-  assert result.field.physical_closure_verified
-  return result.field
+####
+
+
+def test_cell_euler_residual_is_invariant_to_common_pressure_scale() -> None:
+  vertices = ((0.0, 0.0), (1.0, 0.0), (0.2, 0.8))
+  states = tuple(
+    CharacteristicState(
+      x_m=point[0],
+      y_m=point[1],
+      theta_rad=angle,
+      mach=mach,
+      gamma=1.4,
+    )
+    for point, angle, mach in zip(
+      vertices,
+      (0.04, 0.16, 0.11),
+      (2.0, 2.2, 1.9),
+      strict=True,
+    )
+  )
+  pressures = (100000.0, 85000.0, 120000.0)
+  evaluators = (
+    _entropy_carry_cell_residual,
+    _terminal_wedge_cell_residual,
+    _cell_flux_residual,
+  )
+
+  values = tuple(
+    evaluator(vertices, states, pressures) for evaluator in evaluators
+  )
+  assert all(value > 0.0 for value in values)
+  assert values[0] == pytest.approx(values[1], rel=1.0e-12)
+  assert values[0] == pytest.approx(values[2], rel=1.0e-12)
+
+  for evaluator, baseline in zip(evaluators, values, strict=True):
+    for pressure_scale in (1.0e-12, 1.0e12):
+      scaled = tuple(pressure * pressure_scale for pressure in pressures)
+      assert evaluator(vertices, states, scaled) == pytest.approx(
+        baseline,
+        rel=1.0e-12,
+      )
+    ####
+  ####
 ####
 
 
@@ -138,15 +192,20 @@ def _euler_companion_field_for_resolution(sample_count: int):
 ####
 
 
-def _euler_exact_ambient_fixture(sample_count: int = 6):
+def _euler_exact_ambient_fixture(
+  sample_count: int = 6,
+  *,
+  upstream_mach: float = 2.0,
+  turn_rad: float = 0.2,
+):
   compression = solve_attached_compression_to_turn(
-    upstream_mach=2.0,
+    upstream_mach=upstream_mach,
     gamma=1.4,
     upstream_pressure_Pa=100000.0,
-    target_turn_rad=0.2,
+    target_turn_rad=turn_rad,
   )
   assert compression.beta_rad is not None
-  shock_angle = 0.2 - compression.beta_rad
+  shock_angle = turn_rad - compression.beta_rad
   points = tuple(
     (
       0.5 + index * (-0.1 / (sample_count - 1) / tan(shock_angle)),
@@ -159,8 +218,8 @@ def _euler_exact_ambient_fixture(sample_count: int = 6):
       CharacteristicState(
         x_m=point[0],
         y_m=point[1],
-        theta_rad=0.2,
-        mach=2.0,
+        theta_rad=turn_rad,
+        mach=upstream_mach,
         gamma=1.4,
       )
       for point in points
@@ -174,22 +233,16 @@ def _euler_exact_ambient_fixture(sample_count: int = 6):
 ####
 
 
-def test_euler_audit_reports_nonconservative_reference_and_retains_cells() -> None:
-  field = _canonical_field()
 
-  audit = measure_moc_physical_field_euler_audit(field)
 
-  assert audit.status is MocPhysicalFieldEulerAuditStatus.SHOCK_JUMP_FAILURE
-  assert not audit.converged
-  assert not audit.shock_jump_verified
-  assert audit.cell_euler_residuals_finite
-  assert len(audit.cell_euler_residuals) == field.cell_count
-  assert not audit.local_euler_consistency_verified
-  assert audit.maximum_shock_jump_mass_residual is not None
-  assert audit.maximum_shock_jump_mass_residual > 0.1
-  assert audit.physical_closure_verified is False
-  assert audit.canonical_euler_verified is False
-  assert audit.chain_promotion_blocked
+def test_uniform_reference_retains_behind_first_ray_physical_field_failure() -> None:
+  result = _uniform_reference_physical_field_candidate()
+
+  assert result.status is MocAmbientPhysicalFieldStatus.AMBIENT_ATTACHMENT_FAILURE
+  assert result.field is None
+  assert result.physical_closure_verified is False
+  assert result.chain_promotion_blocked
+  assert 'behind_first_ray' in result.message
 ####
 
 
@@ -350,7 +403,310 @@ def test_exact_euler_ambient_march_closes_pressure_and_tangent_boundary() -> Non
 ####
 
 
-def test_exact_euler_ambient_field_blocks_generic_attachment_stencil() -> None:
+def test_attachment_wedge_defaults_to_full_source_pair_search() -> None:
+  shock_boundary, ambient_pressure = _euler_exact_ambient_fixture()
+  march = march_euler_ambient_boundary(shock_boundary, ambient_pressure)
+  assert march.converged
+
+  bounded = solve_euler_ambient_attachment_wedge(
+    shock_boundary,
+    march,
+    candidate_span=2,
+  )
+  full = solve_euler_ambient_attachment_wedge(shock_boundary, march)
+
+  assert bounded.status is (
+    MocEulerAmbientAttachmentWedgeStatus.NO_FORWARD_INTERSECTION
+  )
+  assert len(bounded.trials) == 5
+  assert full.status is (
+    MocEulerAmbientAttachmentWedgeStatus.CONVERGED_FIRST_WEDGE
+  )
+  assert full.accepted_plus_source_index == 2
+  assert full.accepted_minus_source_index == 1
+  assert len(full.trials) == 8
+####
+
+
+def test_attachment_lattice_is_supported_at_six_source_samples() -> None:
+  shock_boundary, ambient_pressure = _euler_exact_ambient_fixture(6)
+  march = march_euler_ambient_boundary(shock_boundary, ambient_pressure)
+
+  audit = measure_moc_euler_ambient_attachment_lattice(shock_boundary, march)
+
+  assert audit.status is MocEulerAmbientAttachmentLatticeAuditStatus.VERIFIED
+  assert audit.full_lattice_verified
+  assert audit.source_sample_count == 6
+  assert audit.candidate_pair_count == 15
+  assert len(audit.pair_audits) == 15
+  assert audit.supported_pair_count == 15
+  assert audit.entropy_compatible_pair_count == 15
+  assert audit.first_failed_pair is None
+  assert audit.supported_minus_source_frontier == tuple(
+    (index, 1) for index in range(1, 6)
+  )
+  assert audit.unsupported_pair_count == 0
+  assert audit.minimum_forward_margin_m is not None
+  assert audit.minimum_forward_margin_m > 0.0
+  assert audit.physical_closure_verified is False
+  assert audit.chain_promotion_blocked
+  assert audit.production_claim_allowed is False
+####
+
+
+@pytest.mark.parametrize('sample_count', (9, 13))
+def test_attachment_lattice_finds_refined_first_ray_support_loss(
+  sample_count: int,
+) -> None:
+  shock_boundary, ambient_pressure = _euler_exact_ambient_fixture(sample_count)
+  march = march_euler_ambient_boundary(shock_boundary, ambient_pressure)
+
+  audit = measure_moc_euler_ambient_attachment_lattice(shock_boundary, march)
+
+  assert audit.status is (
+    MocEulerAmbientAttachmentLatticeAuditStatus.CHARACTERISTIC_SUPPORT_FAILURE
+  )
+  assert not audit.full_lattice_verified
+  assert audit.source_sample_count == sample_count
+  assert audit.candidate_pair_count == sample_count * (sample_count - 1) // 2
+  assert len(audit.pair_audits) == audit.candidate_pair_count
+  assert audit.first_failed_pair == (6, 1)
+  expected_unsupported = (
+    {(6, 1), (7, 1), (8, 1)}
+    if sample_count == 9
+    else {
+      *((index, 1) for index in range(6, 13)),
+      (12, 2),
+    }
+  )
+  unsupported_pairs = {
+    (pair.plus_source_index, pair.minus_source_index)
+    for pair in audit.pair_audits
+    if not pair.geometry_supported
+  }
+  assert unsupported_pairs == expected_unsupported
+  assert audit.supported_pair_count == (
+    audit.candidate_pair_count - len(expected_unsupported)
+  )
+  assert audit.entropy_compatible_pair_count == audit.candidate_pair_count
+  expected_frontier = (
+    tuple((index, 1) for index in range(1, 6))
+    + tuple((index, 2) for index in range(6, 9))
+    if sample_count == 9
+    else tuple((index, 1) for index in range(1, 6))
+    + tuple((index, 2) for index in range(6, 12))
+    + ((12, 3),)
+  )
+  assert audit.supported_minus_source_frontier == expected_frontier
+  assert audit.unsupported_pair_count == len(expected_unsupported)
+  first_unsupported = next(
+    pair
+    for pair in audit.pair_audits
+    if (pair.plus_source_index, pair.minus_source_index) == (6, 1)
+  )
+  assert (
+    first_unsupported.plus_source_index,
+    first_unsupported.minus_source_index,
+  ) == (6, 1)
+  assert not first_unsupported.geometry_supported
+  assert first_unsupported.entropy_compatible
+  assert 'behind_first_ray' in first_unsupported.point_message
+  assert audit.as_report()['operator_id'] == (
+    'op.moc.euler-ambient-attachment-lattice-audit'
+  )
+  assert audit.as_report()['first_failed_pair'] == [6, 1]
+  assert audit.as_report()['unsupported_pair_count'] == len(expected_unsupported)
+  assert audit.physical_closure_verified is False
+  assert audit.chain_promotion_blocked
+  assert audit.production_claim_allowed is False
+####
+
+
+@pytest.mark.parametrize(
+  ('sample_count', 'frontier_ranges', 'supported_pair_count'),
+  (
+    (
+      17,
+      ((1, 5, 1), (6, 11, 2), (12, 16, 3)),
+      120,
+    ),
+    (
+      25,
+      ((1, 5, 1), (6, 11, 2), (12, 16, 3), (17, 22, 4), (23, 24, 5)),
+      258,
+    ),
+    (
+      33,
+      (
+        (1, 5, 1), (6, 11, 2), (12, 16, 3),
+        (17, 22, 4), (23, 27, 5), (28, 32, 6),
+      ),
+      449,
+    ),
+    (
+      49,
+      (
+        (1, 5, 1), (6, 11, 2), (12, 16, 3), (17, 22, 4),
+        (23, 27, 5), (28, 33, 6), (34, 39, 7), (40, 44, 8),
+        (45, 48, 9),
+      ),
+      989,
+    ),
+  ),
+)
+def test_attachment_lattice_frontier_moves_as_resolution_increases(
+  sample_count: int,
+  frontier_ranges: tuple[tuple[int, int, int], ...],
+  supported_pair_count: int,
+) -> None:
+  shock_boundary, ambient_pressure = _euler_exact_ambient_fixture(sample_count)
+  march = march_euler_ambient_boundary(shock_boundary, ambient_pressure)
+
+  audit = measure_moc_euler_ambient_attachment_lattice(shock_boundary, march)
+
+  expected_frontier = tuple(
+    (plus_index, minus_index)
+    for first_plus, last_plus, minus_index in frontier_ranges
+    for plus_index in range(first_plus, last_plus + 1)
+  )
+  expected_supported_pairs = {
+    (plus_index, minus_index)
+    for plus_index, minimum_minus_index in expected_frontier
+    for minus_index in range(minimum_minus_index, plus_index + 1)
+  }
+  supported_pairs = {
+    (pair.plus_source_index, pair.minus_source_index)
+    for pair in audit.pair_audits
+    if pair.geometry_supported and pair.entropy_compatible
+  }
+  unsupported_pairs = tuple(
+    pair
+    for pair in audit.pair_audits
+    if not (pair.geometry_supported and pair.entropy_compatible)
+  )
+
+  assert audit.status is (
+    MocEulerAmbientAttachmentLatticeAuditStatus.CHARACTERISTIC_SUPPORT_FAILURE
+  )
+  assert audit.supported_pair_count == supported_pair_count
+  assert supported_pairs == expected_supported_pairs
+  assert audit.supported_minus_source_frontier == expected_frontier
+  assert audit.entropy_compatible_pair_count == audit.candidate_pair_count
+  assert all(not pair.geometry_supported for pair in unsupported_pairs)
+  assert all('behind_first_ray' in pair.point_message for pair in unsupported_pairs)
+  assert audit.physical_closure_verified is False
+  assert audit.chain_promotion_blocked
+  assert audit.production_claim_allowed is False
+####
+
+
+@pytest.mark.parametrize(
+  (
+    'upstream_mach',
+    'turn_rad',
+    'frontier_ranges',
+    'supported_pair_count',
+    'cell_count',
+  ),
+  (
+    (1.8, 0.12, ((1, 8, 1), (9, 16, 2)), 128, 97),
+    (2.2, 0.12, ((1, 9, 1), (10, 16, 2)), 129, 98),
+    (2.5, 0.25, ((1, 4, 1), (5, 9, 2), (10, 14, 3), (15, 16, 4)), 115, 84),
+  ),
+)
+def test_attachment_lattice_frontier_depends_on_operating_case(
+  upstream_mach: float,
+  turn_rad: float,
+  frontier_ranges: tuple[tuple[int, int, int], ...],
+  supported_pair_count: int,
+  cell_count: int,
+) -> None:
+  shock_boundary, ambient_pressure = _euler_exact_ambient_fixture(
+    17,
+    upstream_mach=upstream_mach,
+    turn_rad=turn_rad,
+  )
+  march = march_euler_ambient_boundary(shock_boundary, ambient_pressure)
+
+  audit = measure_moc_euler_ambient_attachment_lattice(shock_boundary, march)
+
+  expected_frontier = tuple(
+    (plus_index, minus_index)
+    for first_plus, last_plus, minus_index in frontier_ranges
+    for plus_index in range(first_plus, last_plus + 1)
+  )
+  assert audit.supported_pair_count == supported_pair_count
+  assert audit.supported_minus_source_frontier == expected_frontier
+  assert audit.entropy_compatible_pair_count == audit.candidate_pair_count
+  assert all(
+    not pair.geometry_supported and 'behind_first_ray' in pair.point_message
+    for pair in audit.pair_audits
+    if not pair.geometry_supported or not pair.entropy_compatible
+  )
+  patch = build_moc_euler_ambient_attachment_patch(audit)
+  assert patch.status is MocEulerAmbientAttachmentPatchStatus.CONVERGED_OPEN_PATCH
+  assert patch.converged
+  assert len(patch.cells) == cell_count
+  assert patch.topology.status.value == 'open'
+  assert patch.topology.connected
+  assert patch.topology.nonmanifold_edge_count == 0
+  assert patch.topology.boundary_component_count == 1
+  assert patch.topology.boundary_is_closed_cycle
+  assert patch.topology.forms_closed_zone
+  assert len(patch.cell_euler_residuals) == cell_count
+  assert patch.maximum_cell_euler_residual is not None
+  assert patch.maximum_cell_euler_residual <= 2.0e-12
+  report = patch.as_report()
+  assert report['operator_id'] == 'op.moc.euler-ambient-attachment-patch'
+  assert report['cell_count'] == cell_count
+  assert report['physical_closure_verified'] is False
+  assert report['chain_promotion_blocked'] is True
+  assert report['production_claim_allowed'] is False
+  assert audit.physical_closure_verified is False
+  assert audit.chain_promotion_blocked
+  assert audit.production_claim_allowed is False
+  assert patch.physical_closure_verified is False
+  assert patch.chain_promotion_blocked
+  assert patch.production_claim_allowed is False
+####
+
+
+@pytest.mark.parametrize(
+  ('sample_count', 'cell_count'),
+  ((6, 6), (9, 18), (13, 47), (17, 89), (25, 211), (33, 386), (49, 894)),
+)
+def test_supported_attachment_quads_form_one_open_patch_under_refinement(
+  sample_count: int,
+  cell_count: int,
+) -> None:
+  shock_boundary, ambient_pressure = _euler_exact_ambient_fixture(sample_count)
+  march = march_euler_ambient_boundary(shock_boundary, ambient_pressure)
+  audit = measure_moc_euler_ambient_attachment_lattice(shock_boundary, march)
+
+  patch = build_moc_euler_ambient_attachment_patch(audit)
+
+  assert patch.status is MocEulerAmbientAttachmentPatchStatus.CONVERGED_OPEN_PATCH
+  assert patch.converged
+  assert len(patch.cells) == cell_count
+  assert patch.topology.status.value == 'open'
+  assert patch.topology.connected
+  assert patch.topology.nonmanifold_edge_count == 0
+  assert patch.topology.boundary_component_count == 1
+  assert patch.topology.boundary_is_closed_cycle
+  assert patch.topology.forms_closed_zone
+  assert len(patch.cell_euler_residuals) == cell_count
+  assert patch.maximum_cell_euler_residual is not None
+  assert patch.maximum_cell_euler_residual <= 2.0e-12
+  assert audit.physical_closure_verified is False
+  assert audit.chain_promotion_blocked
+  assert audit.production_claim_allowed is False
+  assert patch.physical_closure_verified is False
+  assert patch.chain_promotion_blocked
+  assert patch.production_claim_allowed is False
+####
+
+
+def test_exact_euler_ambient_field_assembles_supported_attachment_patch() -> None:
   shock_boundary, ambient_pressure = _euler_exact_ambient_fixture()
 
   field = assemble_euler_ambient_shock_field(
@@ -359,31 +715,51 @@ def test_exact_euler_ambient_field_blocks_generic_attachment_stencil() -> None:
   )
   audit = measure_moc_euler_ambient_shock_field(field)
 
-  assert field.status is MocEulerAmbientShockFieldStatus.ATTACHMENT_GEOMETRY_FAILURE
-  assert not field.converged
+  assert field.status is MocEulerAmbientShockFieldStatus.CONVERGED_OPEN
+  assert field.converged
+  assert not field.state_sampling_available
   assert field.ambient_march is not None
   assert field.ambient_march.converged
   assert field.attachment_wedge is not None
   assert field.attachment_wedge.status is (
-    MocEulerAmbientAttachmentWedgeStatus.NO_FORWARD_INTERSECTION
+    MocEulerAmbientAttachmentWedgeStatus.CONVERGED_FIRST_WEDGE
   )
-  assert len(field.attachment_wedge.trials) == 5
-  assert not any(trial.accepted for trial in field.attachment_wedge.trials)
+  assert field.attachment_wedge.accepted_plus_source_index == 2
+  assert field.attachment_wedge.accepted_minus_source_index == 1
+  assert field.attachment_wedge.accepted_forward_margin_m is not None
+  assert field.attachment_wedge.accepted_forward_margin_m > 0.0
+  assert len(field.attachment_wedge.trials) == 8
+  assert sum(trial.accepted for trial in field.attachment_wedge.trials) == 1
+  assert field.ambient_march.boundary_samples[1].total_pressure_Pa == pytest.approx(
+    shock_boundary.downstream_total_pressure_Pa[2],
+    rel=1.0e-12,
+  )
+  assert field.attachment_patch is not None
+  assert field.attachment_patch.converged
+  assert field.attachment_patch.candidate_pair_count == 15
+  assert field.attachment_patch.supported_pair_count == 15
+  assert field.attachment_patch.unexamined_source_pair_count == 0
+  assert len(field.attachment_patch.cells) == 6
+  assert field.attachment_patch.topology.connected
+  assert field.attachment_patch.topology.nonmanifold_edge_count == 0
+  assert field.attachment_patch.physical_closure_verified is False
+  assert field.attachment_patch.chain_promotion_blocked
+  assert field.attachment_patch.production_claim_allowed is False
   assert field.field is None
   assert field.physical_closure_verified is False
   assert field.chain_promotion_blocked
   assert field.as_chain_termination_decision().reason is (
-    MocChainTerminationReason.FIDELITY_NOT_ALLOWED
+    MocChainTerminationReason.OPEN_PHYSICAL_CLOSURE
   )
-  assert audit.status is MocEulerAmbientShockFieldAuditStatus.FIELD_FAILURE
-  assert not audit.converged
+  assert audit.status is MocEulerAmbientShockFieldAuditStatus.CONVERGED_LOCAL_AUDIT
+  assert audit.converged
   assert audit.shock_geometry_verified
   assert audit.shock_jump_verified
   assert audit.ambient_sample_alignment_verified
   assert audit.ambient_direction_verified
   assert audit.ambient_boundary_verified
   assert audit.entropy_lineage_verified
-  assert not audit.companion_field_verified
+  assert audit.companion_field_verified
   assert audit.promotion_flags_verified
   assert audit.maximum_shock_jump_mass_residual is not None
   assert audit.maximum_shock_jump_mass_residual < 1.0e-8
@@ -412,20 +788,26 @@ def test_exact_euler_ambient_field_planner_retains_attachment_stop() -> None:
   )
   audit = measure_moc_euler_ambient_shock_field_chain(chain)
 
-  assert reference.resolved is False
-  assert reference.termination.reason is MocChainTerminationReason.FIDELITY_NOT_ALLOWED
+  assert reference.resolved is True
+  assert reference.termination.reason is (
+    MocChainTerminationReason.OPEN_PHYSICAL_CLOSURE
+  )
+  assert reference.physical_closure_verified is False
+  assert reference.diagnostics['chain_promotion_blocked'] is True
+  assert reference.diagnostics['canonical_free_boundary_verified'] is False
   assert reference.diagnostics['continued_cell_callback_invoked'] is False
   assert chain.field_count == 1
   assert chain.continued_field_count == 0
   assert chain.steps == ()
-  assert chain.termination.reason is MocChainTerminationReason.FIDELITY_NOT_ALLOWED
+  assert chain.termination.reason is MocChainTerminationReason.STATE_NOT_CARRIED
   assert chain.chain_promotion_blocked
   assert chain.physical_closure_verified is False
   assert chain.production_claim_allowed is False
-  assert audit.status is MocEulerAmbientShockFieldChainAuditStatus.FIELD_FAILURE
+  assert audit.status is MocEulerAmbientShockFieldChainAuditStatus.HANDOFF_FAILURE
   assert not audit.converged
   assert audit.field_count == 1
-  assert audit.field_audits_verified is False
+  assert audit.field_audits_verified is True
+  assert audit.handoff_links_verified is False
   assert audit.chain_promotion_blocked
   assert audit.as_report()['operator_id'] == (
     'op.moc.euler-ambient-shock-field-chain-audit'
@@ -747,7 +1129,7 @@ def test_euler_companion_strip_uses_explicit_second_characteristic_boundary() ->
 ####
 
 
-def test_euler_companion_field_has_a_typed_planner_boundary_without_chain_promotion() -> None:
+def test_euler_companion_field_rejects_a_nonconverged_uniform_chain_seed() -> None:
   compression = solve_attached_compression_to_turn(
     upstream_mach=2.0,
     gamma=1.4,
@@ -800,7 +1182,7 @@ def test_euler_companion_field_has_a_typed_planner_boundary_without_chain_promot
     CharacteristicState(
       x_m=0.5,
       y_m=0.5,
-      theta_rad=-0.2,
+      theta_rad=0.2,
       mach=2.0,
       gamma=1.4,
     ),
@@ -808,8 +1190,11 @@ def test_euler_companion_field_has_a_typed_planner_boundary_without_chain_promot
     (0.5, 0.5),
     outer_downstream_flow_angle_rad=0.05,
     sample_count=9,
+    allow_negative_turn=True,
   )
   assert generated.field is not None
+  assert not generated.field.converged
+  assert 'behind_first_ray' in generated.field.message
   chain_planner = plan_euler_companion_field_chain_probe(
     generated.field,
     field,
@@ -817,25 +1202,19 @@ def test_euler_companion_field_has_a_typed_planner_boundary_without_chain_promot
     end_x_m=1.0,
   )
   assert chain_planner.planner_kind is MocChainPlannerKind.UPSTREAM_COUPLED_RESEARCH
-  assert chain_planner.chain.status is MocChainStatus.SOLVER_TERMINATED
-  assert chain_planner.chain.termination_reason is MocChainTerminationReason.OPEN_PHYSICAL_CLOSURE
+  assert chain_planner.chain.status is MocChainStatus.INVALID_INPUT
+  assert chain_planner.chain.termination_reason is MocChainTerminationReason.INVALID_INPUT
   assert chain_planner.chain.physical_termination is False
-  assert chain_planner.chain.cell_count == 1
-  assert chain_planner.chain.resolved
-  assert chain_planner.steps[0].result_kind == 'termination-returned'
-  assert chain_planner.steps[0].result_termination_reason is MocChainTerminationReason.OPEN_PHYSICAL_CLOSURE
+  assert chain_planner.chain.cell_count == 0
+  assert 'chain seed field is not converged' in chain_planner.chain.message
+  assert 'behind_first_ray' in chain_planner.chain.message
+  assert chain_planner.steps == ()
   assert chain_planner.diagnostics['euler_field_consumed_as_chain_seed'] is False
   assert chain_planner.diagnostics['upstream_field_replacement_policy'] == (
     'never-replace-on-boundary-probe'
   )
-
-  planner_audit = measure_moc_chain_planner(chain_planner)
-  assert planner_audit.converged
-  assert planner_audit.termination_verified
-  assert planner_audit.fidelity_isolation_verified
-  assert planner_audit.physical_termination is False
-  assert planner_audit.production_claim_allowed is False
 ####
+
 
 
 def test_euler_companion_field_chain_mock_repeats_open_frontiers_without_promotion() -> None:

@@ -10,11 +10,13 @@ new product contract or inferring missing physical features.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import hashlib
 import json
 from math import cos, pi, sin
 from pathlib import Path
 import re
 from collections.abc import Mapping, Sequence
+from textwrap import fill as wrap_text
 from typing import Any
 
 from exhaust_plume.api import AxisScale
@@ -176,12 +178,23 @@ class ModelGalleryArtifact:
   view_id: str
   path: str
   mime_type: str
+  sha256: str
+
+  def __post_init__(self) -> None:
+    if not self.view_id or not self.path or not self.mime_type:
+      raise ValueError('gallery artifact view_id, path, and mime_type must not be empty')
+    ####
+    if not isinstance(self.sha256, str) or not _HASH.fullmatch(self.sha256):
+      raise ValueError('gallery artifact sha256 must be a lowercase SHA-256 digest')
+    ####
+  ####
 
   def model_dump(self) -> dict[str, str]:
     return {
       'view_id': self.view_id,
       'path': self.path,
       'mime_type': self.mime_type,
+      'sha256': self.sha256,
     }
   ####
 ####
@@ -296,6 +309,16 @@ def _source(bundle: StandardizedModelVisualization) -> dict[str, Any]:
 ####
 
 
+def _artifact(path: Path, root: Path, view_id: str, mime_type: str) -> ModelGalleryArtifact:
+  return ModelGalleryArtifact(
+    view_id=view_id,
+    path=path.relative_to(root).as_posix(),
+    mime_type=mime_type,
+    sha256=hashlib.sha256(path.read_bytes()).hexdigest(),
+  )
+####
+
+
 def _selected_station(bundle: StandardizedModelVisualization, spec: ModelVisualizationGallerySpec) -> int:
   count = len(bundle.sectioned_tube.sections)
   selected = count // 2 if spec.station_index is None else spec.station_index
@@ -326,6 +349,72 @@ def _selected_field(bundle: StandardizedModelVisualization, spec: ModelVisualiza
     raise KeyError(f'unknown field channel {spec.field_channel_id!r} for {selected.field_id!r}')
   ####
   return selected
+####
+
+
+def _field_samples_payload(
+  bundle: StandardizedModelVisualization,
+  spec: ModelVisualizationGallerySpec,
+  selected_field: ModelVisualField | None,
+) -> dict[str, Any]:
+  """Export selected polygons with labels and explicit scalar validity."""
+
+  selected_channel = None
+  samples: list[dict[str, Any]] = []
+  if selected_field is not None:
+    channel_id = spec.field_channel_id
+    if channel_id is not None:
+      selected_channel = {
+        'channel_id': channel_id,
+        'semantic': selected_field.channel_semantics[channel_id],
+        'unit': selected_field.channel_units[channel_id],
+      }
+    ####
+    values = () if channel_id is None else selected_field.channels[channel_id]
+    for index, polygon in enumerate(selected_field.polygons_xr_m):
+      value = None if channel_id is None else values[index]
+      samples.append({
+        'region_index': index,
+        'region_type': selected_field.region_types[index] if selected_field.region_types else None,
+        'region_label': selected_field.region_labels[index] if selected_field.region_labels else None,
+        'polygon_xr_m': [list(point) for point in polygon],
+        'value': value,
+        'valid': None if channel_id is None else value is not None,
+        'masked': False if channel_id is None else value is None,
+      })
+    ####
+  ####
+  return {
+    'schema': 'plume.visualization.model-field-samples@1',
+    'bundle_digest_sha256': bundle.digest_sha256(),
+    'field_id': None if selected_field is None else selected_field.field_id,
+    'field_semantic': None if selected_field is None else selected_field.semantic,
+    'selected_channel': selected_channel,
+    'samples': samples,
+  }
+####
+
+
+def _default_gallery_spec(
+  bundle: StandardizedModelVisualization,
+) -> ModelVisualizationGallerySpec:
+  """Choose and record the first available field/channel for a useful default."""
+
+  if not bundle.fields:
+    return ModelVisualizationGallerySpec.for_bundle(bundle)
+  ####
+  selected_field = bundle.fields[0]
+  channel_id = next(iter(selected_field.channels), None)
+  return ModelVisualizationGallerySpec.for_bundle(
+    bundle,
+    field_id=selected_field.field_id,
+    field_channel_id=channel_id,
+  )
+####
+
+
+def _normalized_region_name(value: str) -> str:
+  return ''.join(character.casefold() for character in value if character.isalnum())
 ####
 
 
@@ -448,8 +537,11 @@ def _render_plots(
   selected_paths: tuple[ModelVisualPath, ...],
 ) -> tuple[ModelGalleryArtifact, ...]:
   try:
+    import matplotlib
+    matplotlib.use('Agg', force=True)
     from matplotlib import pyplot as plt
     from matplotlib.colors import Normalize
+    from matplotlib.patches import Patch
     from mpl_toolkits.mplot3d.art3d import Poly3DCollection
   except ImportError as error:
     raise RuntimeError('model visualization galleries require the optional plot dependency: pip install .[plot]') from error
@@ -559,7 +651,13 @@ def _render_plots(
   plt.close(figure)
 
   fields_path = output / 'model_fields.png'
-  figure, axis = plt.subplots(figsize=(9.0, 6.0))
+  figure, (axis, region_axis) = plt.subplots(
+    1,
+    2,
+    figsize=(12.0, 6.0),
+    gridspec_kw={'width_ratios': (3.2, 1.8)},
+  )
+  region_axis.set_axis_off()
   if selected_field is None:
     axis.text(0.5, 0.5, 'No polygonal fields declared by this model lane', ha='center', va='center')
     axis.set_axis_off()
@@ -576,30 +674,97 @@ def _render_plots(
       value = values[index] if index < len(values) else None
       color = '#bdbdbd' if value is None or field_normalizer is None or field_cmap is None else field_cmap(field_normalizer(value))
       axis.fill([point[0] for point in polygon], [point[1] for point in polygon], facecolor=color, edgecolor='#555555', linewidth=0.6, alpha=0.78)
+      if len(selected_field.polygons_xr_m) <= 16:
+        center_x = sum(point[0] for point in polygon) / len(polygon)
+        center_r = sum(point[1] for point in polygon) / len(polygon)
+        axis.text(
+          center_x,
+          center_r,
+          str(index + 1),
+          ha='center',
+          va='center',
+          fontsize=7,
+          fontweight='bold',
+          bbox={'facecolor': 'white', 'edgecolor': 'none', 'alpha': 0.65, 'pad': 1.2},
+        )
+      ####
     ####
     for path in selected_paths:
       axis.plot([point[0] for point in path.points_m], [point[1] for point in path.points_m], linewidth=1.1, label=path.path_id)
     ####
     axis.set_xlabel('x [m]')
     axis.set_ylabel('r / y [m]')
-    axis.set_title(f'{selected_field.field_id}: {selected_field.semantic}' + (f' — {spec.field_channel_id}' if spec.field_channel_id else ''))
+    field_title = f'{selected_field.field_id}: {selected_field.semantic}'
+    if spec.field_channel_id:
+      field_title += f' — {spec.field_channel_id}'
+    ####
+    axis.set_title(wrap_text(field_title, width=52))
     _set_equal(axis)
+    if selected_field.region_labels or selected_field.region_types:
+      descriptions = []
+      for index in range(len(selected_field.polygons_xr_m)):
+        region_type = selected_field.region_types[index] if selected_field.region_types else None
+        region_label = selected_field.region_labels[index] if selected_field.region_labels else None
+        if (
+          region_type
+          and region_label
+          and _normalized_region_name(region_type) != _normalized_region_name(region_label)
+        ):
+          description = f'{region_type}: {region_label}'
+        else:
+          description = region_label or region_type or 'unlabeled region'
+        ####
+        descriptions.append(wrap_text(f'{index + 1}. {description}', width=34, subsequent_indent='   '))
+      ####
+      if len(descriptions) <= 16:
+        region_text = '\n\n'.join(descriptions)
+      else:
+        region_text = '\n'.join(descriptions[:16]) + f'\n\n… {len(descriptions) - 16} more; see model_field_samples.json'
+      ####
+      region_axis.text(0.0, 1.0, 'Regions\n\n' + region_text, transform=region_axis.transAxes, ha='left', va='top', fontsize=8)
+    else:
+      region_axis.text(
+        0.0,
+        1.0,
+        'Region labels not supplied.\nUse the numbered polygons and\nmodel_field_samples.json.',
+        transform=region_axis.transAxes,
+        ha='left',
+        va='top',
+        fontsize=8,
+      )
+    ####
     field_channel_id = spec.field_channel_id
     if field_normalizer is not None and field_cmap is not None and field_channel_id is not None:
       figure.colorbar(plt.cm.ScalarMappable(norm=field_normalizer, cmap=spec.color_map), ax=axis, label=f'{field_channel_id} [{selected_field.channel_units[field_channel_id]}]')
     ####
-    if selected_paths:
-      axis.legend(loc='best', fontsize=8)
+    if field_channel_id is None:
+      axis.text(
+        0.01,
+        0.99,
+        'No scalar channel selected',
+        transform=axis.transAxes,
+        ha='left',
+        va='top',
+        fontsize=8,
+      )
+    ####
+    handles, labels = axis.get_legend_handles_labels()
+    if field_channel_id is not None and any(value is None for value in values):
+      handles.append(Patch(facecolor='#bdbdbd', edgecolor='#555555', label='masked / unavailable'))
+      labels.append('masked / unavailable')
+    ####
+    if handles:
+      axis.legend(handles, labels, loc='best', fontsize=8)
     ####
   ####
   _save(figure, fields_path, title='Standardized model-lane fields and paths', bundle=bundle, spec=spec)
   plt.close(figure)
 
   return (
-    ModelGalleryArtifact('model.overview', overview_path.name, 'image/png'),
-    ModelGalleryArtifact('model.projections', projections_path.name, 'image/png'),
-    ModelGalleryArtifact('model.channels', channels_path.name, 'image/png'),
-    ModelGalleryArtifact('model.fields', fields_path.name, 'image/png'),
+    _artifact(overview_path, output, 'model.overview', 'image/png'),
+    _artifact(projections_path, output, 'model.projections', 'image/png'),
+    _artifact(channels_path, output, 'model.channels', 'image/png'),
+    _artifact(fields_path, output, 'model.fields', 'image/png'),
   )
 ####
 
@@ -802,7 +967,7 @@ def render_model_visualization_gallery(
   if not isinstance(render_plots, bool):
     raise TypeError('render_plots must be bool')
   ####
-  resolved = spec or ModelVisualizationGallerySpec.for_bundle(bundle)
+  resolved = _default_gallery_spec(bundle) if spec is None else spec
   resolved.validate_for_bundle(bundle)
   output = Path(output_dir)
   output.mkdir(parents=True, exist_ok=True)
@@ -819,10 +984,19 @@ def render_model_visualization_gallery(
     'spec_digest_sha256': resolved.digest_sha256(),
     'source': _source(bundle),
   }, indent=2, sort_keys=True, ensure_ascii=True, allow_nan=False) + '\n', encoding='utf-8')
+  field_samples_path = output / 'model_field_samples.json'
+  field_samples_path.write_text(json.dumps(
+    _field_samples_payload(bundle, resolved, selected_field),
+    indent=2,
+    sort_keys=True,
+    ensure_ascii=True,
+    allow_nan=False,
+  ) + '\n', encoding='utf-8')
 
   artifacts: list[ModelGalleryArtifact] = [
-    ModelGalleryArtifact('metadata.model-bundle', bundle_path.name, 'application/json'),
-    ModelGalleryArtifact('metadata.model-gallery-spec', spec_path.name, 'application/json'),
+    _artifact(bundle_path, output, 'metadata.model-bundle', 'application/json'),
+    _artifact(spec_path, output, 'metadata.model-gallery-spec', 'application/json'),
+    _artifact(field_samples_path, output, 'model.field-samples', 'application/json'),
   ]
   if render_plots:
     artifacts.extend(_render_plots(bundle, resolved, output, station_index, selected_field, selected_paths))

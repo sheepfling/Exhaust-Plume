@@ -712,6 +712,7 @@ def solve_caustic_shock_remesh(
   maximum_downstream_angle_rad: float = 0.9,
   maximum_invariant_scan_samples: int = 64,
   maximum_invariant_iterations: int = 80,
+  allow_negative_turn: bool = False,
 ) -> MocCausticShockRemeshResult:
   """Execute the coupled shock-curve/new-family caustic remesh.
 
@@ -742,6 +743,9 @@ def solve_caustic_shock_remesh(
       request=request,
       message='downstream_invariant_at must be callable when supplied',
     )
+  ####
+  if not isinstance(allow_negative_turn, bool):
+    raise ValueError('allow_negative_turn must be a bool')
   ####
   try:
     handoff = tuple(incoming_handoff)
@@ -872,6 +876,7 @@ def solve_caustic_shock_remesh(
       maximum_downstream_angle_rad=maximum_downstream_angle_rad,
       maximum_invariant_scan_samples=maximum_invariant_scan_samples,
       maximum_invariant_iterations=maximum_invariant_iterations,
+      allow_negative_turn=allow_negative_turn,
     )
   except (ArithmeticError, FloatingPointError, TypeError, ValueError) as error:
     return _remesh_result(
@@ -1040,6 +1045,7 @@ def solve_caustic_shock_remesh_from_upstream_bridge(
   maximum_downstream_angle_rad: float = 0.9,
   maximum_invariant_scan_samples: int = 64,
   maximum_invariant_iterations: int = 80,
+  allow_negative_turn: bool = False,
 ) -> MocCausticShockRemeshResult:
   """Run the caustic remesh against an explicit old/restarted-family bridge.
 
@@ -1062,6 +1068,9 @@ def solve_caustic_shock_remesh_from_upstream_bridge(
       request=request,
       message='bridge must be a MocCausticUpstreamBridge',
     )
+  ####
+  if not isinstance(allow_negative_turn, bool):
+    raise ValueError('allow_negative_turn must be a bool')
   ####
 
   event_audit = sample_caustic_upstream_bridge(
@@ -1125,6 +1134,7 @@ def solve_caustic_shock_remesh_from_upstream_bridge(
     maximum_downstream_angle_rad=maximum_downstream_angle_rad,
     maximum_invariant_scan_samples=maximum_invariant_scan_samples,
     maximum_invariant_iterations=maximum_invariant_iterations,
+    allow_negative_turn=allow_negative_turn,
   )
   if result.shock is None:
     return replace(result, upstream_bridge_audit=event_audit)

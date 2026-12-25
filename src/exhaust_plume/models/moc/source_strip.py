@@ -358,7 +358,12 @@ class MocSourceStripRemeshStatus(str, Enum):
 
 @dataclass(frozen=True, slots=True)
 class MocSourceStripRemeshResult:
-  """A bounded local remesh candidate, never an implicit full-strip repair."""
+  """A bounded remesh candidate with any supplied source-pressure lineage.
+
+  The plus pressure belongs to the one newly added C+ source. The minus row
+  covers the complete source prefix and the new C- source. A remesh result is
+  never an implicit full-strip repair.
+  """
 
   status: MocSourceStripRemeshStatus
   source_index: int
@@ -370,6 +375,53 @@ class MocSourceStripRemeshResult:
   message: str = ''
   caustic_event: MocSourceStripCausticEventResult | None = None
   failed_boundary_indices: tuple[int, ...] = ()
+  plus_source_total_pressure_Pa: float | None = None
+  minus_source_total_pressure_Pa: tuple[float, ...] = ()
+
+  def __post_init__(self) -> None:
+    if (
+      isinstance(self.source_index, bool)
+      or not isinstance(self.source_index, int)
+      or self.source_index < 0
+    ):
+      raise ValueError('source_index must be a nonnegative integer')
+    ####
+    raw_minus_pressures = tuple(self.minus_source_total_pressure_Pa)
+    if any(isinstance(value, bool) for value in raw_minus_pressures):
+      raise ValueError('minus source pressures must be finite and positive')
+    ####
+    minus_pressures = tuple(float(value) for value in raw_minus_pressures)
+    if self.plus_source_total_pressure_Pa is None:
+      if minus_pressures:
+        raise ValueError('remesh source pressure rows must be supplied together')
+      ####
+    else:
+      if isinstance(self.plus_source_total_pressure_Pa, bool):
+        raise ValueError('plus source total pressure must be finite and positive')
+      ####
+      plus_pressure = float(self.plus_source_total_pressure_Pa)
+      if not isfinite(plus_pressure) or plus_pressure <= 0.0:
+        raise ValueError('plus source total pressure must be finite and positive')
+      ####
+      if len(minus_pressures) != self.source_index + 1:
+        raise ValueError('minus source pressure row must match the remesh source index')
+      ####
+      if any(not isfinite(value) or value <= 0.0 for value in minus_pressures):
+        raise ValueError('minus source pressures must be finite and positive')
+      ####
+      for node in self.nodes:
+        if (
+          node.boundary_index >= len(minus_pressures)
+          or node.total_pressure_Pa is None
+          or node.total_pressure_Pa != minus_pressures[node.boundary_index]
+        ):
+          raise ValueError('remesh node pressure must match its C- source lineage')
+        ####
+      ####
+      object.__setattr__(self, 'plus_source_total_pressure_Pa', plus_pressure)
+    ####
+    object.__setattr__(self, 'minus_source_total_pressure_Pa', minus_pressures)
+  ####
 
   @property
   def converged(self) -> bool:
@@ -457,6 +509,8 @@ class MocSourceStripRemeshResult:
         None if self.caustic_event is None else self.caustic_event.as_report()
       ),
       'failed_boundary_indices': list(self.failed_boundary_indices),
+      'plus_source_total_pressure_Pa': self.plus_source_total_pressure_Pa,
+      'minus_source_total_pressure_Pa': list(self.minus_source_total_pressure_Pa),
       'chain_termination_available': self.chain_termination_available,
       'chain_termination_decision': (
         None
@@ -992,7 +1046,11 @@ def _normalize_source_pressure_values(
   """Normalize optional source pressure data without dropping its lineage."""
 
   try:
-    normalized = tuple(float(value) for value in values)
+    raw_values = tuple(values)
+    if any(isinstance(value, bool) for value in raw_values):
+      raise ValueError(f'{name} must contain finite positive values')
+    ####
+    normalized = tuple(float(value) for value in raw_values)
   except (TypeError, ValueError) as error:
     raise ValueError(f'{name} must contain finite positive values') from error
   ####
@@ -1679,6 +1737,8 @@ def remesh_source_strip_frontier(
   minus_source_states: Sequence[CharacteristicState],
   frontier: MocSourceStripFrontierResult,
   *,
+  plus_source_total_pressure_Pa: float | None = None,
+  minus_source_total_pressure_Pa: Sequence[float] | None = None,
   position_tolerance_m: float = 1.0e-10,
   invariant_tolerance: float = 1.0e-10,
 ) -> MocSourceStripRemeshResult:
@@ -1688,6 +1748,10 @@ def remesh_source_strip_frontier(
   characteristic intersections and polygons validate are added to the local
   candidate.  A disjoint frontier or a self-intersecting candidate returns a
   structured non-promotable result rather than forcing a connected mesh.
+  Uniform source pressure is inherited for compatibility. A nonuniform base
+  strip requires the new C+ total pressure and the complete C- pressure row;
+  the existing C- prefix must match exactly and each new node carries the
+  pressure from its own C- source.
   """
 
   if not isinstance(frontier, MocSourceStripFrontierResult):
@@ -1769,9 +1833,113 @@ def remesh_source_strip_frontier(
   if not isfinite(float(invariant_tolerance)) or invariant_tolerance <= 0.0:
     raise ValueError('invariant_tolerance must be finite and positive')
   ####
+
+  base_plus_pressures = base_strip.plus_source_total_pressure_Pa
+  base_minus_pressures = base_strip.minus_source_total_pressure_Pa
+  if plus_source_total_pressure_Pa is None:
+    if not _source_pressures_are_uniform(base_plus_pressures, base_minus_pressures):
+      return MocSourceStripRemeshResult(
+        status=MocSourceStripRemeshStatus.INVALID_INPUT,
+        source_index=source_index,
+        nodes=(),
+        cells=(),
+        topology=None,
+        frontier=frontier,
+        failed_boundary_index=None,
+        message='a nonuniform source strip requires an explicit new C+ total pressure',
+      )
+    ####
+    plus_pressure = base_plus_pressures[-1]
+  elif isinstance(plus_source_total_pressure_Pa, bool):
+    return MocSourceStripRemeshResult(
+      status=MocSourceStripRemeshStatus.INVALID_INPUT,
+      source_index=source_index,
+      nodes=(),
+      cells=(),
+      topology=None,
+      frontier=frontier,
+      failed_boundary_index=None,
+      message='plus source total pressure must be finite and positive',
+    )
+  else:
+    try:
+      plus_pressure = float(plus_source_total_pressure_Pa)
+    except (TypeError, ValueError, OverflowError):
+      plus_pressure = float('nan')
+    ####
+    if not isfinite(plus_pressure) or plus_pressure <= 0.0:
+      return MocSourceStripRemeshResult(
+        status=MocSourceStripRemeshStatus.INVALID_INPUT,
+        source_index=source_index,
+        nodes=(),
+        cells=(),
+        topology=None,
+        frontier=frontier,
+        failed_boundary_index=None,
+        message='plus source total pressure must be finite and positive',
+      )
+    ####
+  ####
+
+  if minus_source_total_pressure_Pa is None:
+    if not _source_pressures_are_uniform(base_plus_pressures, base_minus_pressures):
+      return MocSourceStripRemeshResult(
+        status=MocSourceStripRemeshStatus.INVALID_INPUT,
+        source_index=source_index,
+        nodes=(),
+        cells=(),
+        topology=None,
+        frontier=frontier,
+        failed_boundary_index=None,
+        message='a nonuniform source strip requires a complete C- total-pressure row',
+      )
+    ####
+    minus_pressures = (*base_minus_pressures, base_minus_pressures[-1])
+  else:
+    try:
+      minus_pressures = _normalize_source_pressure_values(
+        minus_source_total_pressure_Pa,
+        len(minus),
+        base_strip.total_pressure_Pa,
+        'minus_source_total_pressure_Pa',
+      )
+    except (TypeError, ValueError) as error:
+      return MocSourceStripRemeshResult(
+        status=MocSourceStripRemeshStatus.INVALID_INPUT,
+        source_index=source_index,
+        nodes=(),
+        cells=(),
+        topology=None,
+        frontier=frontier,
+        failed_boundary_index=None,
+        message=str(error),
+      )
+    ####
+    if minus_pressures[:source_index] != base_minus_pressures:
+      return MocSourceStripRemeshResult(
+        status=MocSourceStripRemeshStatus.INVALID_INPUT,
+        source_index=source_index,
+        nodes=(),
+        cells=(),
+        topology=None,
+        frontier=frontier,
+        failed_boundary_index=None,
+        message='C- total-pressure row must preserve the base-strip source prefix',
+      )
+    ####
+  ####
+
+  def _remesh_result(**kwargs: object) -> MocSourceStripRemeshResult:
+    return MocSourceStripRemeshResult(
+      **kwargs,  # type: ignore[arg-type]
+      plus_source_total_pressure_Pa=plus_pressure,
+      minus_source_total_pressure_Pa=minus_pressures,
+    )
+  ####
+
   valid_indices = set(frontier.valid_boundary_indices)
   if any(index < 0 or index >= len(minus) for index in valid_indices):
-    return MocSourceStripRemeshResult(
+    return _remesh_result(
       status=MocSourceStripRemeshStatus.INVALID_INPUT,
       source_index=source_index,
       nodes=(),
@@ -1800,7 +1968,7 @@ def remesh_source_strip_frontier(
       or point_result.state is None
       or point_result.point_m[1] < -position_tolerance_m
     ):
-      return MocSourceStripRemeshResult(
+      return _remesh_result(
         status=MocSourceStripRemeshStatus.CAUSTIC_REQUIRES_NEW_FAMILY,
         source_index=source_index,
         nodes=tuple(new_nodes.values()),
@@ -1821,7 +1989,7 @@ def remesh_source_strip_frontier(
       point_m=point_result.point_m,
       state=point_result.state,
       point_result=point_result,
-      total_pressure_Pa=base_strip.total_pressure_Pa,
+      total_pressure_Pa=minus_pressures[boundary_index],
     )
   ####
   old_index = source_index - 1
@@ -1837,7 +2005,7 @@ def remesh_source_strip_frontier(
   ) -> MocSourceStripRemeshResult:
     combined = (*base_strip.cells, *patch_cells)
     topology = validate_moc_mesh(combined) if combined else None
-    return MocSourceStripRemeshResult(
+    return _remesh_result(
       status=status,
       source_index=source_index,
       nodes=tuple(new_nodes.values()),
@@ -1973,7 +2141,7 @@ def remesh_source_strip_frontier(
       if failed_boundary_indices
       else frontier.first_invalid_index
     )
-    return MocSourceStripRemeshResult(
+    return _remesh_result(
       status=MocSourceStripRemeshStatus.CAUSTIC_REQUIRES_NEW_FAMILY,
       source_index=source_index,
       nodes=tuple(new_nodes.values()),
@@ -1990,7 +2158,7 @@ def remesh_source_strip_frontier(
     )
   ####
   if not combined_topology.connected or combined_topology.nonmanifold_edge_count:
-    return MocSourceStripRemeshResult(
+    return _remesh_result(
       status=MocSourceStripRemeshStatus.TOPOLOGY_FAILURE,
       source_index=source_index,
       nodes=tuple(new_nodes.values()),
@@ -2003,7 +2171,7 @@ def remesh_source_strip_frontier(
       message=f'remeshed source patch topology failed: {combined_topology.message}',
     )
   ####
-  return MocSourceStripRemeshResult(
+  return _remesh_result(
     status=MocSourceStripRemeshStatus.CONVERGED_OPEN_PATCH,
     source_index=source_index,
     nodes=tuple(new_nodes.values()),

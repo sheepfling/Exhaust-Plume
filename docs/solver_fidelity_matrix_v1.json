@@ -1,9 +1,88 @@
 {
   "matrix_id": "solver-fidelity-matrix-v1",
+  "product_capabilities": {
+    "visualization": "plume.visual.sectioned-tube@1",
+    "signature": "plume.signature.spectral-radiant-intensity@1",
+    "focal_plane_array": "plume.image.spectral-radiance@1"
+  },
   "products": [
     "plume.visual.sectioned-tube@1",
     "plume.signature.spectral-radiant-intensity@1",
     "plume.optical.spectral-ray-transfer@1"
+  ],
+  "provider_capability_scope": "products lists direct provider contracts, including the optical intermediate. product_capabilities identifies the three product acceptance targets. Downstream compositions do not change provider capabilities.",
+  "downstream_signature_compositions": [
+    {
+      "source_model_lanes": [
+        "shock-cell-basic-v1",
+        "shock-cell-reduced-order-v1",
+        "straight-integral-v1"
+      ],
+      "adapter_ids": [
+        "plume.signature.model-gray-bridge@1",
+        "plume.signature.model-lte-line-bridge@1",
+        "plume.signature.model-lte-line-sectioned-bridge@1"
+      ],
+      "required_input": "request-bound sectioned-tube support plus an explicit caller-owned gray or LTE line profile",
+      "output_capability": "plume.signature.spectral-radiant-intensity@1",
+      "claim_ceiling": "gray-approximate or caller-bound spectral engineering; no production physical Signature claim",
+      "production_claim_allowed": false,
+      "fpa_source_eligible": false
+    },
+    {
+      "source_model_lanes": [
+        "washed-integral-v1"
+      ],
+      "adapter_ids": [
+        "plume.signature.model-gray-bridge@1",
+        "plume.signature.model-lte-line-bridge@1",
+        "plume.signature.model-lte-line-sectioned-bridge@1"
+      ],
+      "required_input": "request-bound curved support plus an explicit caller-owned optical profile and the path-aware curved ray-transfer provider",
+      "output_capability": "plume.signature.spectral-radiant-intensity@1",
+      "claim_ceiling": "curved gray or caller-bound spectral engineering; no production physical Signature claim",
+      "production_claim_allowed": false,
+      "fpa_source_eligible": false
+    },
+    {
+      "source_model_lanes": [
+        "planar-moc-primitives-v1"
+      ],
+      "adapter_ids": [
+        "plume.signature.model-planar-moc-gray-bridge@1"
+      ],
+      "required_input": "retained planar field plus an explicit per-cell gray profile and extrusion depth",
+      "output_capability": "plume.signature.spectral-radiant-intensity@1",
+      "claim_ceiling": "research-only planar slice Signature; no resolved 3-D or production claim",
+      "production_claim_allowed": false,
+      "fpa_source_eligible": false
+    }
+  ],
+  "research_solver_lanes": [
+    {
+      "lane_id": "axisymmetric-moc-research-v1",
+      "status": "experimental-research-primitive",
+      "geometry": "axisymmetric-meridional",
+      "solver_scope": [
+        "perfect-gas rotational characteristic interior-point update",
+        "uniform-total-temperature supersonic nozzle-profile startline mapping",
+        "first/second-family compatibility and geometry residuals",
+        "bounded adjacent-radial startline march into a connected open meridional mesh",
+        "dimensional perfect-gas temperature, pressure, density, and velocity reconstructed from total temperature and source-bound entropy reference"
+      ],
+      "unsupported_inputs": [
+        "subsonic radial stations",
+        "radially varying gas model or composition",
+        "radially varying total temperature",
+        "reacting chemistry",
+        "closed plume field or reflected shock-cell chain"
+      ],
+      "product_capabilities": [],
+      "claim_ceiling": "Local axisymmetric MOC state, dimensional perfect-gas primitives, source-bound research startline, and connected open field evidence only; no centerline/ambient closure, physical shock fit, provider, Signature, ray-transfer, FPA, or production claim",
+      "production_claim_allowed": false,
+      "physical_source_admission_allowed": false,
+      "validation_status": "local-equation-and-contract-tests-only; connected open-mesh and dimensional-state reconstruction have focused coverage; physical closure and provider-bound external validation pending"
+    }
   ],
   "lanes": [
     {
@@ -25,7 +104,7 @@
         "mixing": "none",
         "thermochemistry": "not_solved",
         "radiation": "none",
-        "validation": "15 scalar cases, compatibility, an 8-cell open fan, attached/mild-overexpanded compression, reflected free-boundary march, boundary-side shock candidate, bounded post-shock field sampling, field-coupled typed chain termination, free-boundary residuals, ambient-axis closure residual and bounded attachment-coordinate shooting, and topology checks; physical first-cell closure and external comparison pending"
+        "validation": "15 scalar cases, compatibility, an 8-cell open fan, attached/mild-overexpanded compression, reflected free-boundary march, boundary-side shock candidate, bounded post-shock field sampling, field-coupled typed chain termination, free-boundary residuals, ambient-axis closure residual and bounded attachment-coordinate shooting, topology checks, and synthetic planar nozzle-profile/startline contract checks; physical first-cell closure, admitted planar profile, and external comparison pending"
       },
       "claim_ceiling": "Research-only illustrative planar field visualization; no production visual, signature, optical, or FPA claim",
       "complexity_policy": "isolated high-fidelity foundation; cannot replace the basic solver before topology, convergence, and measurement gates pass"
@@ -85,6 +164,7 @@
         "radiation": "none",
         "validation": "regression-and-declared-study-envelope"
       },
+      "claim_ceiling": "Quick-look only: unverified engineering-approximate provider geometry; not a mainline or production decision source. A separate explicit-profile Signature adapter may produce non-production engineering studies, but the provider supplies no radiation or resolved rays and the lane is not FPA-eligible",
       "complexity_policy": "frozen-ceiling; higher fidelity requires a new lane"
     },
     {

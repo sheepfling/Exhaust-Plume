@@ -24,13 +24,13 @@ class PrettyTable:
     self._show_row_index = show_row_index
   ####
 
-  def get_string(self, *, show_header: bool = True, show_row_index: bool = False) -> str:
+  def get_string(self, *, show_header: bool = True, show_row_index: bool | None = None) -> str:
     if not self._rows:
       return self._title
     ####
 
     keys = list(self._rows[0])
-    include_index = show_row_index or self._show_row_index
+    include_index = self._show_row_index if show_row_index is None else show_row_index
     headers = (['#'] if include_index else []) + [str(key) for key in keys]
     values = []
     for index, row in enumerate(self._rows):

@@ -6,7 +6,7 @@ from math import atan2
 from exhaust_plume.models.moc import (
   CharacteristicState,
   MocChainTerminationReason,
-  MocPhysicalPostShockFieldResult,
+  MocFreeBoundaryShockStatus,
   MocChainTerminationDecision,
   MocEulerAmbientFirstWedgeEntropyCharacteristicFieldStatus,
   MocEulerAmbientFirstWedgeEntropyCharacteristicFieldChainMock,
@@ -46,13 +46,25 @@ from exhaust_plume.models.moc import (
   solve_euler_ambient_first_wedge_entropy_characteristic_shock_coupling,
   solve_euler_ambient_first_wedge_entropy_characteristic_free_boundary,
   solve_euler_ambient_first_wedge_entropy_characteristic_remesh_free_boundary,
-  solve_ambient_closed_post_shock_chain_cell_from_terminal_reflection_patch_ambient_closure_or_termination,
   solve_euler_ambient_first_wedge_entropy_characteristic_continuation,
   solve_euler_ambient_first_wedge_entropy_characteristic_continuation_closure,
   extract_euler_ambient_first_wedge_entropy_characteristic_remesh_frontier,
   audit_euler_ambient_first_wedge_entropy_characteristic_remesh_frontier_path,
   solve_attached_compression_to_turn,
   fit_euler_consistent_shock_boundary,
+)
+from exhaust_plume.models.moc.euler_entropy_characteristic_field_refinement import (
+  MocEulerAmbientFirstWedgeEntropyCharacteristicFieldRefinementStatus,
+  refine_euler_ambient_first_wedge_entropy_characteristic_field,
+)
+from exhaust_plume.models.moc.euler_entropy_characteristic_remesh_free_boundary import (
+  _FrontierBridgeDiagnosticSampler,
+)
+from exhaust_plume.models.moc.euler_first_wedge_remesh import (
+  MocEulerAmbientFirstWedgeCellSample,
+)
+from exhaust_plume.validation.moc_euler_entropy_characteristic_continuation_remesh import (
+  _triangle_overlap_penetration,
 )
 from exhaust_plume.validation import (
   MocEulerAmbientFirstWedgeEntropyCharacteristicFieldAuditStatus,
@@ -61,13 +73,11 @@ from exhaust_plume.validation import (
   MocEulerAmbientFirstWedgeEntropyCharacteristicFreeBoundaryAuditStatus,
   MocEulerAmbientFirstWedgeEntropyCharacteristicContinuationAuditStatus,
   MocEulerAmbientFirstWedgeEntropyCharacteristicContinuationChainAuditStatus,
-  MocEulerAmbientFirstWedgeEntropyCharacteristicContinuationClosureChainAuditStatus,
   MocEulerAmbientFirstWedgeEntropyCharacteristicContinuationRefinementAuditStatus,
   MocEulerAmbientFirstWedgeEntropyCharacteristicContinuationRefinementCase,
   MocEulerAmbientFirstWedgeEntropyCharacteristicContinuationRefinementMeasurementStatus,
   MocEulerAmbientFirstWedgeEntropyCharacteristicContinuationRemeshAuditStatus,
   MocEulerAmbientFirstWedgeEntropyCharacteristicRemeshFreeBoundaryAuditStatus,
-  MocEulerAmbientFirstWedgeEntropyCharacteristicFrontierReconciliationAuditStatus,
   MocEulerAmbientFirstWedgeEntropyCharacteristicFrontierReconciliationRefinementCase,
   MocEulerAmbientFirstWedgeEntropyCharacteristicFrontierReconciliationRefinementStatus,
   measure_moc_euler_ambient_first_wedge_entropy_characteristic_field,
@@ -83,6 +93,10 @@ from exhaust_plume.validation import (
   measure_moc_euler_ambient_first_wedge_entropy_characteristic_remesh_free_boundary,
   measure_moc_euler_ambient_first_wedge_entropy_characteristic_frontier_reconciliation,
   measure_moc_euler_ambient_first_wedge_entropy_characteristic_frontier_reconciliation_refinement_ladder,
+)
+from exhaust_plume.validation.moc_euler_entropy_characteristic_field_refinement import (
+  MocEulerAmbientFirstWedgeEntropyCharacteristicFieldRefinementAuditStatus,
+  measure_moc_euler_ambient_first_wedge_entropy_characteristic_field_refinement,
 )
 
 
@@ -159,6 +173,184 @@ def _internal_field():
 ####
 
 
+def test_characteristic_field_refinement_level_two_passes_independent_local_audit() -> None:
+  _, source = _internal_field()
+  refined = refine_euler_ambient_first_wedge_entropy_characteristic_field(
+    source,
+    refinement_level=2,
+  )
+  audit = (
+    measure_moc_euler_ambient_first_wedge_entropy_characteristic_field_refinement(
+      refined,
+    )
+  )
+
+  assert refined.status is (
+    MocEulerAmbientFirstWedgeEntropyCharacteristicFieldRefinementStatus
+    .CONVERGED_LOCAL_REFINEMENT
+  )
+  assert refined.local_consistency_verified
+  assert refined.node_count == 45
+  assert refined.cell_count == 64
+  assert refined.maximum_cell_euler_residual is not None
+  assert refined.maximum_cell_euler_residual < 0.01
+  assert refined.maximum_entropy_compatibility_residual is not None
+  assert refined.maximum_entropy_compatibility_residual < 1.0e-8
+  assert refined.maximum_pressure_lineage_residual is not None
+  assert refined.maximum_pressure_lineage_residual < 1.0e-8
+
+  assert audit.status is (
+    MocEulerAmbientFirstWedgeEntropyCharacteristicFieldRefinementAuditStatus
+    .CONVERGED_LOCAL_AUDIT
+  )
+  assert audit.local_consistency_verified
+  assert audit.maximum_cell_euler_residual == refined.maximum_cell_euler_residual
+  assert audit.maximum_characteristic_compatibility_residual is not None
+  assert audit.maximum_characteristic_compatibility_residual < 1.0e-8
+  assert audit.cell_overlap_pair_count == 0
+  assert audit.physical_closure_verified is False
+  assert audit.chain_promotion_blocked is True
+  assert audit.production_claim_allowed is False
+####
+
+
+def test_characteristic_field_refinement_level_one_fails_euler_gate_closed() -> None:
+  _, source = _internal_field()
+  refined = refine_euler_ambient_first_wedge_entropy_characteristic_field(
+    source,
+    refinement_level=1,
+  )
+  audit = (
+    measure_moc_euler_ambient_first_wedge_entropy_characteristic_field_refinement(
+      refined,
+    )
+  )
+
+  assert refined.status is (
+    MocEulerAmbientFirstWedgeEntropyCharacteristicFieldRefinementStatus
+    .EULER_RESIDUAL_FAILURE
+  )
+  assert refined.maximum_cell_euler_residual == 0.013187624753178114
+  assert audit.status is (
+    MocEulerAmbientFirstWedgeEntropyCharacteristicFieldRefinementAuditStatus
+    .EULER_RESIDUAL_FAILURE
+  )
+  assert audit.cell_euler_residuals_verified is False
+  assert audit.solver_status_consistent
+  assert audit.production_claim_allowed is False
+####
+
+
+def test_characteristic_field_refinement_rejects_boolean_level() -> None:
+  _, source = _internal_field()
+  refined = refine_euler_ambient_first_wedge_entropy_characteristic_field(
+    source,
+    refinement_level=True,
+  )
+
+  assert refined.status is (
+    MocEulerAmbientFirstWedgeEntropyCharacteristicFieldRefinementStatus
+    .INVALID_INPUT
+  )
+  assert refined.production_claim_allowed is False
+####
+
+
+def test_frontier_sampler_rejects_conflicting_overlapping_source_cells() -> None:
+  large_triangle = ((0.0, 0.0), (2.0, 0.0), (0.0, 2.0))
+  nested_triangle = ((0.0, 0.0), (1.0, 0.0), (0.0, 1.0))
+  point = (0.25, 0.25)
+
+  def cell_sample(
+    vertices: tuple[tuple[float, float], ...],
+    *,
+    theta_rad: float,
+    mach: float,
+    total_pressure_Pa: float,
+  ) -> MocEulerAmbientFirstWedgeCellSample:
+    states = tuple(
+      CharacteristicState(
+        x_m=x,
+        y_m=y,
+        theta_rad=theta_rad,
+        mach=mach,
+        gamma=1.4,
+      )
+      for x, y in vertices
+    )
+    return MocEulerAmbientFirstWedgeCellSample(
+      vertices_xr_m=vertices,
+      states=states,
+      total_pressure_Pa=(total_pressure_Pa,) * 3,
+    )
+  ####
+
+  conflicting = _FrontierBridgeDiagnosticSampler(
+    (
+      cell_sample(
+        large_triangle,
+        theta_rad=0.02,
+        mach=2.0,
+        total_pressure_Pa=100000.0,
+      ),
+      cell_sample(
+        nested_triangle,
+        theta_rad=0.03,
+        mach=2.1,
+        total_pressure_Pa=110000.0,
+      ),
+    ),
+  )
+  assert conflicting.state_at(point, position_tolerance_m=1.0e-10) is None
+  assert conflicting.static_pressure_at(point, position_tolerance_m=1.0e-10) is None
+  assert conflicting.total_pressure_at(point, position_tolerance_m=1.0e-10) is None
+
+  consistent = _FrontierBridgeDiagnosticSampler(
+    (
+      cell_sample(
+        large_triangle,
+        theta_rad=0.02,
+        mach=2.0,
+        total_pressure_Pa=100000.0,
+      ),
+      cell_sample(
+        nested_triangle,
+        theta_rad=0.02,
+        mach=2.0,
+        total_pressure_Pa=100000.0,
+      ),
+    ),
+  )
+  state = consistent.state_at(point, position_tolerance_m=1.0e-10)
+  assert state is not None
+  assert state.theta_rad == 0.02
+  total_pressure = consistent.total_pressure_at(
+    point,
+    position_tolerance_m=1.0e-10,
+  )
+  assert total_pressure is not None
+  assert abs(total_pressure - 100000.0) < 1.0e-8
+####
+
+
+def test_remesh_overlap_audit_counts_interior_intersection_but_ignores_shared_edge() -> None:
+  nested = _triangle_overlap_penetration(
+    ((0.0, 0.0), (2.0, 0.0), (0.0, 2.0)),
+    ((0.0, 0.0), (1.0, 0.0), (0.0, 1.0)),
+    1.0e-10,
+  )
+  assert nested is not None
+  assert nested > 0.0
+
+  shared_edge = _triangle_overlap_penetration(
+    ((0.0, 0.0), (1.0, 0.0), (0.0, 1.0)),
+    ((1.0, 0.0), (1.0, 1.0), (0.0, 1.0)),
+    1.0e-10,
+  )
+  assert shared_edge is None
+####
+
+
 def test_internal_entropy_characteristic_field_closes_local_subcells() -> None:
   entropy_trial, result = _internal_field()
 
@@ -227,7 +419,8 @@ def test_internal_entropy_characteristic_shock_coupling_stops_at_bounded_field()
     field,
     handoff,
     handoff[0].point_m,
-    downstream_flow_angle_rad=0.2,
+    downstream_flow_angle_rad=0.19,
+    allow_negative_turn=True,
     sample_count=9,
     position_tolerance_m=1.0e-8,
   )
@@ -237,6 +430,8 @@ def test_internal_entropy_characteristic_shock_coupling_stops_at_bounded_field()
     .UPSTREAM_FIELD_BOUNDARY
   )
   assert coupling.shock is not None
+  assert coupling.allow_negative_turn is True
+  assert coupling.as_report()['allow_negative_turn'] is True
   assert coupling.converged is False
   assert coupling.path_coverage_verified is False
   assert coupling.first_missing_sample_index is not None
@@ -257,7 +452,8 @@ def test_internal_entropy_characteristic_chain_probe_records_bounded_shock_attem
   planner = (
     plan_euler_ambient_first_wedge_entropy_characteristic_shock_coupling_probe(
       field,
-      downstream_flow_angle_rad=0.2,
+      downstream_flow_angle_rad=0.19,
+      allow_negative_turn=True,
       sample_count=9,
       position_tolerance_m=1.0e-8,
     )
@@ -273,6 +469,7 @@ def test_internal_entropy_characteristic_chain_probe_records_bounded_shock_attem
     MocEulerAmbientFirstWedgeEntropyCharacteristicShockCouplingStatus
     .UPSTREAM_FIELD_BOUNDARY.value
   )
+  assert attempt['allow_negative_turn'] is True
   assert planner.diagnostics['synthetic_downstream_field_created'] is False
 ####
 
@@ -283,7 +480,8 @@ def test_internal_entropy_characteristic_shock_coupling_has_independent_audit() 
     field,
     field.continuation_boundary,
     field.continuation_boundary[0].point_m,
-    downstream_flow_angle_rad=0.2,
+    downstream_flow_angle_rad=0.19,
+    allow_negative_turn=True,
     sample_count=9,
     position_tolerance_m=1.0e-8,
   )
@@ -298,6 +496,8 @@ def test_internal_entropy_characteristic_shock_coupling_has_independent_audit() 
     .CONVERGED_LOCAL_BOUNDARY_AUDIT
   )
   assert audit.converged
+  assert audit.allow_negative_turn is True
+  assert audit.as_report()['allow_negative_turn'] is True
   assert audit.local_consistency_verified
   assert audit.incoming_handoff_verified
   assert audit.path_coverage_verified is False
@@ -308,6 +508,31 @@ def test_internal_entropy_characteristic_shock_coupling_has_independent_audit() 
   assert audit.termination_reason == (
     MocChainTerminationReason.UPSTREAM_FIELD_BOUNDARY.value
   )
+####
+
+
+def test_internal_entropy_characteristic_shock_coupling_rejects_negative_turn_by_default() -> None:
+  _, field = _internal_field()
+
+  coupling = solve_euler_ambient_first_wedge_entropy_characteristic_shock_coupling(
+    field,
+    field.continuation_boundary,
+    field.continuation_boundary[0].point_m,
+    downstream_flow_angle_rad=0.19,
+    sample_count=9,
+    position_tolerance_m=1.0e-8,
+  )
+
+  assert coupling.allow_negative_turn is False
+  assert coupling.status is (
+    MocEulerAmbientFirstWedgeEntropyCharacteristicShockCouplingStatus
+    .SHOCK_SOLVER_FAILURE
+  )
+  assert coupling.shock is not None
+  assert coupling.shock.status is MocFreeBoundaryShockStatus.COMPRESSION_FAILURE
+  assert coupling.physical_closure_verified is False
+  assert coupling.chain_promotion_blocked
+  assert coupling.production_claim_allowed is False
 ####
 
 
@@ -498,6 +723,8 @@ def test_internal_entropy_characteristic_continuation_audit_keeps_euler_gate_sep
   assert audit.cell_samples_verified
   assert audit.cell_euler_residuals_finite
   assert audit.cell_euler_residuals_verified is False
+  assert audit.maximum_cell_euler_residual is not None
+  assert audit.maximum_cell_euler_residual > 1.0e-2
   assert audit.status_consistent
   assert audit.fidelity_flags_verified
   assert audit.physical_closure_verified is False
@@ -865,7 +1092,7 @@ def test_internal_entropy_characteristic_continuation_remesh_solves_shared_edges
 ####
 
 
-def test_internal_entropy_characteristic_continuation_remesh_solves_interior_rows_without_physical_promotion() -> None:
+def test_internal_entropy_characteristic_continuation_remesh_conforms_folded_patches() -> None:
   _, field = _internal_field()
   ambient_pressure = field.static_pressure_at(
     field.continuation_boundary[0].point_m,
@@ -927,6 +1154,9 @@ def test_internal_entropy_characteristic_continuation_remesh_solves_interior_row
   assert audit.converged
   assert audit.local_consistency_verified
   assert audit.structural_consistency_verified
+  assert audit.cell_overlap_pair_count == 0
+  assert audit.cell_overlaps_verified
+  assert audit.characteristic_network_verified
   assert audit.interior_characteristic_intersection_count == 21
   assert audit.interior_characteristic_rows_required
   assert audit.interior_characteristic_intersections_verified
@@ -939,6 +1169,97 @@ def test_internal_entropy_characteristic_continuation_remesh_solves_interior_row
   assert audit.cell_euler_residuals_verified is False
   assert audit.external_validation_required
   assert audit.fidelity_flags_verified
+  assert audit.physical_closure_verified is False
+  assert audit.chain_promotion_blocked
+  assert audit.production_claim_allowed is False
+####
+
+
+def test_entropy_continuation_remesh_accepts_side64_diagnostic_resolution() -> None:
+  _, field = _internal_field()
+  ambient_pressure = field.static_pressure_at(
+    field.continuation_boundary[0].point_m,
+  )
+  assert ambient_pressure is not None
+  continuation = solve_euler_ambient_first_wedge_entropy_characteristic_continuation(
+    field,
+    field.continuation_boundary,
+    ambient_pressure,
+    cycle_count=4,
+  )
+  rejected_source = replace(
+    continuation,
+    status=(
+      MocEulerAmbientFirstWedgeEntropyCharacteristicContinuationStatus
+      .EULER_RESIDUAL_FAILURE
+    ),
+  )
+
+  remesh = remesh_euler_ambient_first_wedge_entropy_characteristic_continuation(
+    rejected_source,
+    subdivision_side_count=64,
+  )
+
+  assert remesh.status is (
+    MocEulerAmbientFirstWedgeEntropyCharacteristicContinuationRemeshStatus
+    .SOURCE_REQUIRED
+  )
+  assert 'requires a converged locally consistent continuation' in remesh.message
+####
+
+
+def test_32_side_characteristic_remesh_has_unique_topology_but_fails_euler_gate() -> None:
+  _, field = _internal_field()
+  ambient_pressure = field.static_pressure_at(
+    field.continuation_boundary[0].point_m,
+  )
+  assert ambient_pressure is not None
+  continuation = solve_euler_ambient_first_wedge_entropy_characteristic_continuation(
+    field,
+    field.continuation_boundary,
+    ambient_pressure,
+    cycle_count=4,
+  )
+
+  coarse_remesh = remesh_euler_ambient_first_wedge_entropy_characteristic_continuation(
+    continuation,
+    subdivision_side_count=16,
+  )
+  remesh = remesh_euler_ambient_first_wedge_entropy_characteristic_continuation(
+    continuation,
+    subdivision_side_count=32,
+  )
+
+  assert coarse_remesh.converged
+  assert coarse_remesh.maximum_cell_euler_residual is not None
+  assert coarse_remesh.maximum_cell_euler_residual > 1.0e-2
+  assert remesh.converged
+  assert remesh.local_characteristic_remesh_verified
+  assert remesh.subdivision_side_count == 32
+  assert remesh.maximum_cell_euler_residual is not None
+  assert remesh.maximum_cell_euler_residual > 1.0e-2
+  assert remesh.cell_euler_residuals_finite
+  assert remesh.cell_euler_residuals_verified is False
+  assert remesh.interior_characteristic_rows_required
+  assert remesh.interior_characteristic_intersections_verified
+  assert remesh.interior_characteristic_closure_verified is False
+  assert remesh.physical_closure_verified is False
+  assert remesh.chain_promotion_blocked
+  assert remesh.production_claim_allowed is False
+
+  audit = measure_moc_euler_ambient_first_wedge_entropy_characteristic_continuation_remesh(
+    remesh,
+  )
+  assert audit.status is (
+    MocEulerAmbientFirstWedgeEntropyCharacteristicContinuationRemeshAuditStatus
+    .CONVERGED_LOCAL_AUDIT
+  )
+  assert audit.local_consistency_verified
+  assert audit.cell_overlap_pair_count == 0
+  assert audit.cell_overlaps_verified
+  assert audit.characteristic_network_verified
+  assert audit.cell_euler_residuals_verified is False
+  assert audit.interior_characteristic_intersections_verified
   assert audit.physical_closure_verified is False
   assert audit.chain_promotion_blocked
   assert audit.production_claim_allowed is False
@@ -979,12 +1300,12 @@ def test_internal_entropy_characteristic_continuation_remesh_planner_records_lad
   assert planner.diagnostics['remesh_ladder'][-1][
     'interior_characteristic_intersections_verified'
   ]
-  assert planner.diagnostics['remesh_ladder'][-1][
+  assert not planner.diagnostics['remesh_ladder'][-1][
     'cell_euler_residuals_verified'
   ]
   assert planner.diagnostics['remesh_ladder'][-1][
     'maximum_cell_euler_residual'
-  ] < 1.0e-2
+  ] > 1.0e-2
   assert planner.diagnostics['remesh_consumed_as_chain_cell'] is False
   assert planner.diagnostics['external_validation_required'] is True
 ####
@@ -1095,7 +1416,7 @@ def test_internal_entropy_characteristic_remesh_free_boundary_probe_stops_at_rem
 ####
 
 
-def test_internal_entropy_characteristic_remesh_free_boundary_frontier_bridge_closes_locally() -> None:
+def test_internal_entropy_characteristic_frontier_bridge_keeps_missing_support_blocked() -> None:
   _, field = _internal_field()
   start = field.continuation_boundary[0]
   ambient_pressure = field.static_pressure_at(start.point_m)
@@ -1132,31 +1453,39 @@ def test_internal_entropy_characteristic_remesh_free_boundary_frontier_bridge_cl
 
   assert attempt.status is (
     MocEulerAmbientFirstWedgeEntropyCharacteristicRemeshFreeBoundaryStatus
-    .CONVERGED_CLOSURE_PROBE
+    .REFLECTED_FIELD_FAILURE
   )
   assert attempt.outgoing_frontier_bridge_enabled
   assert attempt.outgoing_frontier_bridge_verified
   assert attempt.outgoing_frontier_bridge is not None
   assert attempt.outgoing_frontier_bridge.converged
   assert attempt.outgoing_frontier_bridge.family.value == 'C+'
+  assert attempt.outgoing_frontier_layer_verified
+  assert len(attempt.outgoing_frontier_layer_segments) == 32
+  assert len(attempt.outgoing_frontier_layer_cells) == 63
+  assert max(attempt.outgoing_frontier_layer_cell_euler_residuals) < 1.0e-2
   assert attempt.shock is not None
-  assert attempt.shock.converged
-  assert attempt.shock_sample_count == 9
-  assert attempt.covered_sample_count == 9
-  assert attempt.first_missing_sample_index is None
-  assert attempt.path_coverage_verified
+  assert not attempt.shock.converged
+  assert attempt.shock.status is MocFreeBoundaryShockStatus.GEOMETRY_FAILURE
+  assert attempt.shock.failed_sample_index == 1
+  assert attempt.shock_sample_count == 1
+  assert attempt.covered_sample_count == 1
+  assert attempt.first_missing_sample_index == 1
+  assert not attempt.path_coverage_verified
   assert attempt.frontier_coverage is not None
   assert attempt.frontier_coverage.status is (
     MocEulerAmbientFirstWedgeEntropyCharacteristicRemeshFrontierCoverageStatus
     .FRONTIER_EXTERIOR
   )
-  assert attempt.frontier_coverage.first_exterior_sample_index == 5
-  assert attempt.reflected_free_boundary_verified
-  assert attempt.physical_closure_verified
+  assert attempt.frontier_coverage.requested_sample_count == 2
+  assert attempt.frontier_coverage.covered_sample_count == 1
+  assert attempt.frontier_coverage.first_exterior_sample_index == 1
+  assert not attempt.reflected_free_boundary_verified
+  assert not attempt.physical_closure_verified
   assert attempt.chain_promotion_blocked
   assert attempt.production_claim_allowed is False
   assert attempt.as_chain_termination_decision().reason is (
-    MocChainTerminationReason.FIDELITY_NOT_ALLOWED
+    MocChainTerminationReason.OPEN_PHYSICAL_CLOSURE
   )
 
   audit = measure_moc_euler_ambient_first_wedge_entropy_characteristic_remesh_free_boundary(
@@ -1165,20 +1494,24 @@ def test_internal_entropy_characteristic_remesh_free_boundary_frontier_bridge_cl
   )
   assert audit.status is (
     MocEulerAmbientFirstWedgeEntropyCharacteristicRemeshFreeBoundaryAuditStatus
-    .CONVERGED_LOCAL_CLOSED_AUDIT
+    .REFLECTED_FIELD_FAILURE
   )
-  assert audit.converged
-  assert audit.local_consistency_verified
-  assert audit.path_coverage_verified
+  assert not audit.converged
+  assert not audit.local_consistency_verified
+  assert not audit.path_coverage_verified
+  assert audit.remesh_audit is not None
+  assert audit.remesh_audit.local_consistency_verified
+  assert audit.remesh_audit.cell_overlap_pair_count == 0
+  assert audit.remesh_audit.cell_overlaps_verified
+  assert audit.remesh_audit.characteristic_network_verified
+  assert audit.remesh_audit.cell_euler_residuals_verified is False
   assert audit.outgoing_frontier_bridge_enabled
   assert audit.outgoing_frontier_bridge_verified
   assert audit.outgoing_frontier_bridge_status == (
     'converged_variable_entropy_characteristic_segment'
   )
   assert audit.frontier_coverage_verified
-  assert audit.status_consistent
-  assert audit.reflected_free_boundary_verified
-  assert audit.coupled_handoff_consumption_verified
+  assert not audit.reflected_free_boundary_verified
   assert audit.physical_closure_verified is False
   assert audit.chain_promotion_blocked
   assert audit.external_validation_required
@@ -1222,7 +1555,7 @@ def test_internal_entropy_characteristic_remesh_free_boundary_planner_frontier_b
 
   assert planner.field_count == 1
   assert planner.continued_field_count == 0
-  assert planner.termination.reason is MocChainTerminationReason.FIDELITY_NOT_ALLOWED
+  assert planner.termination.reason is MocChainTerminationReason.OPEN_PHYSICAL_CLOSURE
   assert planner.termination.physical_termination is False
   assert planner.physical_chain_cell_count == 0
   assert planner.physical_closure_verified is False
@@ -1236,7 +1569,31 @@ def test_internal_entropy_characteristic_remesh_free_boundary_planner_frontier_b
   assert attempt['outgoing_frontier_bridge']['status'] == (
     'converged_variable_entropy_characteristic_segment'
   )
-  assert attempt['physical_closure_verified'] is True
+  assert attempt['status'] == (
+    'entropy_characteristic_remesh_free_boundary_reflected_field_failure'
+  )
+  assert attempt['path_coverage_verified'] is False
+  assert attempt['frontier_coverage']['requested_sample_count'] == 2
+  assert attempt['frontier_coverage']['covered_sample_count'] == 1
+  assert attempt['frontier_coverage']['first_missing_sample_index'] == 1
+  assert attempt['physical_field']['status'] == 'ambient_attachment_failure'
+  assert attempt['attachment_status'] == 'ambient_attachment_shock_failure'
+  assert attempt['shock']['failed_sample_index'] == 1
+  assert 'does not travel toward the centerline' in (
+    attempt['shock']['message']
+  )
+  geometry_failure = attempt['shock']['geometry_failure']
+  assert geometry_failure['sample_index'] == 1
+  assert geometry_failure['upstream_mach'] > 2.0
+  assert abs(geometry_failure['upstream_theta_rad'] - 0.16316605884368066) < 1.0e-8
+  assert abs(geometry_failure['downstream_flow_angle_rad'] - 0.17089862691160207) < 1.0e-8
+  assert abs(geometry_failure['signed_turn_rad'] - 0.007732568067921414) < 1.0e-8
+  assert geometry_failure['beta_rad'] > 0.0
+  assert geometry_failure['shock_tangent_y_component'] > 0.0
+  assert geometry_failure['geometry_gate'] == (
+    'tangent-must-travel-toward-centerline'
+  )
+  assert attempt['physical_closure_verified'] is False
   assert attempt['chain_promotion_blocked'] is True
   assert attempt['external_validation_required'] is True
   assert planner.diagnostics['synthetic_downstream_field_created'] is False
@@ -1244,7 +1601,85 @@ def test_internal_entropy_characteristic_remesh_free_boundary_planner_frontier_b
 ####
 
 
-def test_internal_entropy_characteristic_bridge_records_global_centerline_seam_gap() -> None:
+def test_internal_remesh_free_boundary_negative_turn_stops_without_pressure_root() -> None:
+  _, field = _internal_field()
+  start = field.continuation_boundary[0]
+  ambient_pressure = field.static_pressure_at(start.point_m)
+  assert ambient_pressure is not None
+
+  planner = plan_euler_ambient_first_wedge_entropy_characteristic_remesh_free_boundary_probe(
+    field,
+    ambient_pressure_Pa=ambient_pressure,
+    outer_downstream_flow_angle_lower_rad=start.state.theta_rad - 1.0e-2,
+    outer_downstream_flow_angle_upper_rad=start.state.theta_rad - 1.0e-3,
+    sample_count=9,
+    position_tolerance_m=1.0e-8,
+    allow_zero_strength_attachment=True,
+    allow_zero_strength_endpoints=True,
+    allow_negative_turn=True,
+    use_outgoing_frontier_bridge=True,
+  )
+
+  assert planner.diagnostics['allow_negative_turn'] is True
+  assert planner.physical_closure_verified is False
+  assert planner.chain_promotion_blocked
+  assert planner.production_claim_allowed is False
+  attempt = planner.diagnostics['remesh_free_boundary_attempts'][0]
+  assert attempt['allow_negative_turn'] is True
+  assert attempt['status'] == (
+    'entropy_characteristic_remesh_free_boundary_reflected_field_failure'
+  )
+  assert attempt['physical_field_status'] == 'ambient_attachment_failure'
+  assert attempt['attachment_status'] == 'ambient_attachment_bracket_failure'
+  assert 'does not straddle the ambient attachment pressure residual' in (
+    attempt['message']
+  )
+  assert attempt['shock_sample_count'] == 0
+  assert attempt['physical_closure_verified'] is False
+  assert attempt['chain_promotion_blocked'] is True
+  assert attempt['production_claim_allowed'] is False
+####
+
+
+def test_internal_remesh_free_boundary_negative_turn_opt_in_keeps_geometry_gate() -> None:
+  _, field = _internal_field()
+  start = field.continuation_boundary[0]
+  ambient_pressure = field.static_pressure_at(start.point_m)
+  assert ambient_pressure is not None
+
+  planner = plan_euler_ambient_first_wedge_entropy_characteristic_remesh_free_boundary_probe(
+    field,
+    ambient_pressure_Pa=ambient_pressure,
+    outer_downstream_flow_angle_lower_rad=start.state.theta_rad - 2.0e-2,
+    outer_downstream_flow_angle_upper_rad=start.state.theta_rad,
+    sample_count=9,
+    position_tolerance_m=1.0e-8,
+    allow_zero_strength_attachment=True,
+    allow_zero_strength_endpoints=True,
+    allow_negative_turn=True,
+    use_outgoing_frontier_bridge=True,
+  )
+
+  attempt = planner.diagnostics['remesh_free_boundary_attempts'][0]
+  assert planner.diagnostics['allow_negative_turn'] is True
+  assert attempt['allow_negative_turn'] is True
+  assert attempt['shock']['failed_sample_index'] == 1
+  geometry_failure = attempt['shock']['geometry_failure']
+  assert abs(geometry_failure['signed_turn_rad'] - 0.007732568067921414) < 1.0e-8
+  assert geometry_failure['shock_tangent_y_component'] > 0.0
+  assert geometry_failure['geometry_gate'] == (
+    'tangent-must-travel-toward-centerline'
+  )
+  assert planner.physical_closure_verified is False
+  assert planner.chain_promotion_blocked
+  assert planner.production_claim_allowed is False
+  assert attempt['physical_closure_verified'] is False
+  assert attempt['chain_promotion_blocked'] is True
+  assert attempt['production_claim_allowed'] is False
+####
+
+
+def test_internal_entropy_characteristic_layer_keeps_shock_closure_blocked() -> None:
   _, field = _internal_field()
   start = field.continuation_boundary[0]
   ambient_pressure = field.static_pressure_at(start.point_m)
@@ -1259,6 +1694,15 @@ def test_internal_entropy_characteristic_bridge_records_global_centerline_seam_g
     continuation,
     subdivision_side_count=32,
   )
+  source_sampler = _FrontierBridgeDiagnosticSampler(remesh.cell_samples)
+  sampled_state = source_sampler.state_at(
+    (3.740023843, 0.023953863),
+    position_tolerance_m=1.0e-8,
+  )
+  assert sampled_state is not None
+  assert abs(sampled_state.x_m - 3.740023843) < 1.0e-8
+  assert abs(sampled_state.y_m - 0.023953863) < 1.0e-8
+  assert sampled_state.mach > 1.0
   handoff = remesh.continuation_boundary
   remesh_ambient_pressure = remesh.diagnostic_static_pressure_at(
     handoff[0].point_m,
@@ -1278,38 +1722,14 @@ def test_internal_entropy_characteristic_bridge_records_global_centerline_seam_g
     use_outgoing_frontier_bridge=True,
   )
   assert attempt.physical_field is not None
-  physical_field = attempt.physical_field.field
-  assert isinstance(physical_field, MocPhysicalPostShockFieldResult)
-  current = physical_field.as_coupled_chain_cell(
-    start_x_m=0.5,
-    end_x_m=physical_field.ambient_boundary_points_m[-1][0],
-    cell_index=1,
-  )
-
-  decision = (
-    solve_ambient_closed_post_shock_chain_cell_from_terminal_reflection_patch_ambient_closure_or_termination(
-      current,
-      2,
-      current.continuation_boundary,
-      physical_field,
-      end_x_m=8.0,
-      outer_downstream_flow_angle_lower_rad=handoff[0].state.theta_rad - 1.0e-6,
-      outer_downstream_flow_angle_upper_rad=handoff[0].state.theta_rad + 1.0e-6,
-      sample_count=9,
-    )
-  )
-
-  assert decision.reason is MocChainTerminationReason.STATE_NOT_CARRIED
-  assert decision.physical_termination is False
-  comparison = decision.diagnostics['centerline_seam_comparison']
-  assert comparison['verified'] is False
-  assert comparison['mismatch_kind'] == 'position'
-  assert comparison['first_mismatch_index'] == 2
-  assert comparison['expected_sample_count'] == comparison['actual_sample_count']
-  assert comparison['maximum_coordinate_residual_m'] > 1.0e-2
-  assert comparison['maximum_absolute_state_residual'] < 1.0e-10
-  assert comparison['maximum_relative_total_pressure_residual'] < 1.0e-10
-  assert decision.diagnostics['centerline_seam_verified'] is False
+  assert attempt.physical_field.field is None
+  assert attempt.shock is not None
+  assert attempt.shock.failed_sample_index == 1
+  assert attempt.shock.status is MocFreeBoundaryShockStatus.GEOMETRY_FAILURE
+  assert attempt.outgoing_frontier_layer_verified
+  assert attempt.physical_closure_verified is False
+  assert attempt.chain_promotion_blocked
+  assert attempt.production_claim_allowed is False
 ####
 
 
@@ -1568,7 +1988,7 @@ def test_internal_entropy_characteristic_chain_audit_rejects_tampered_link() -> 
 ####
 
 
-def test_internal_entropy_characteristic_continuation_closure_chain_closes_local_bands_without_promotion() -> None:
+def test_internal_entropy_characteristic_continuation_closure_chain_blocks_euler_residual_failure() -> None:
   _, field = _internal_field()
   ambient_pressure = field.static_pressure_at(
     field.continuation_boundary[0].point_m,
@@ -1583,51 +2003,30 @@ def test_internal_entropy_characteristic_continuation_closure_chain_closes_local
     subdivision_side_count=32,
   )
 
-  assert planner.closure_count == 1
-  assert planner.local_physical_closure_count == 1
-  assert planner.termination.reason is MocChainTerminationReason.SOLVER_RETURNED_NO_NEXT_CELL
-  assert planner.resolved
+  assert planner.closure_count == 0
+  assert planner.local_physical_closure_count == 0
+  assert planner.termination.reason is MocChainTerminationReason.FIDELITY_NOT_ALLOWED
+  assert not planner.resolved
   assert planner.local_sequence_verified
-  assert planner.steps[-1].result_kind == 'termination-returned'
-  candidate = planner.closures[0]
-  assert candidate.status is (
-    MocEulerAmbientFirstWedgeEntropyCharacteristicContinuationClosureStatus
-    .CONVERGED_LOCAL_CLOSURE
+  assert planner.steps[-1].result_kind == 'closure-rejected'
+  assert planner.steps[-1].result_status == (
+    'entropy_characteristic_continuation_closure_euler_residual_failure'
   )
-  assert candidate.converged
-  assert candidate.source_link_verified
-  assert candidate.remesh_source_link_verified
-  assert candidate.closure_remesh_link_verified
-  assert candidate.source_euler_gate_verified
-  assert candidate.local_reflected_free_boundary_verified
-  assert candidate.physical_chain_cell_count == 0
-  assert candidate.physical_closure_verified is False
-  assert candidate.chain_promotion_blocked
-  assert candidate.production_claim_allowed is False
-  assert candidate.closure is not None
-  assert candidate.closure.physical_field is not None
-  assert candidate.closure.physical_field.field is not None
-  assert candidate.closure.physical_field.field.cell_count == 53
+  assert planner.steps[-1].result_source_cell_euler_residuals_verified is False
+  assert planner.closures == ()
+  assert planner.physical_chain_cell_count == 0
+  assert planner.physical_closure_verified is False
+  assert planner.chain_promotion_blocked
+  assert planner.production_claim_allowed is False
 
   audit = measure_moc_euler_ambient_first_wedge_entropy_characteristic_continuation_closure_chain(
     planner,
   )
-  assert audit.status is (
-    MocEulerAmbientFirstWedgeEntropyCharacteristicContinuationClosureChainAuditStatus
-    .CONVERGED_LOCAL_AUDIT
-  )
-  assert audit.converged
-  assert audit.local_consistency_verified
-  assert audit.accepted_closure_count == 1
+  assert not audit.converged
+  assert not audit.local_consistency_verified
+  assert audit.accepted_closure_count == 0
   assert audit.local_closure_gates_verified
-  assert audit.incoming_handoff_links_verified
-  assert audit.source_links_verified
-  assert audit.gradient_links_verified
-  assert audit.remesh_links_verified
-  assert audit.closure_links_verified
-  assert audit.fresh_domains_verified
-  assert audit.step_records_verified
-  assert audit.termination_verified
+  assert not audit.termination_verified
   assert audit.fidelity_flags_verified
   assert audit.physical_chain_cell_count == 0
   assert audit.physical_closure_verified is False
@@ -1656,21 +2055,15 @@ def test_internal_entropy_characteristic_frontiers_reconcile_and_audit_without_p
 
   assert reconciliation.status is (
     MocEulerAmbientFirstWedgeEntropyCharacteristicFrontierReconciliationStatus
-    .CONVERGED_GLOBAL_RECONCILIATION
+    .CHAIN_REQUIRED
   )
-  assert reconciliation.converged
-  assert reconciliation.global_reconciled
-  assert reconciliation.frontier_count == 2
-  assert reconciliation.seam_count == 1
-  assert reconciliation.frontier_sample_counts == (33, 33)
-  assert reconciliation.frontier_anchor_links_verified
-  assert reconciliation.frontier_order_verified
-  assert reconciliation.source_band_bridges_verified
-  assert reconciliation.seams_verified
-  assert reconciliation.frontier_sequence_verified
-  assert reconciliation.minimum_frontier_spacing_m is not None
-  assert reconciliation.minimum_frontier_spacing_m > 0.0
-  assert reconciliation.maximum_endpoint_position_residual_m == 0.0
+  assert not reconciliation.converged
+  assert not reconciliation.global_reconciled
+  assert reconciliation.frontier_count == 0
+  assert reconciliation.anchors == ()
+  assert reconciliation.seams == ()
+  assert reconciliation.seam_count == 0
+  assert reconciliation.frontier_sample_counts == ()
   assert reconciliation.physical_chain_cell_count == 0
   assert reconciliation.physical_closure_verified is False
   assert reconciliation.chain_promotion_blocked
@@ -1679,49 +2072,20 @@ def test_internal_entropy_characteristic_frontiers_reconcile_and_audit_without_p
   audit = measure_moc_euler_ambient_first_wedge_entropy_characteristic_frontier_reconciliation(
     reconciliation,
   )
-  assert audit.status is (
-    MocEulerAmbientFirstWedgeEntropyCharacteristicFrontierReconciliationAuditStatus
-    .CONVERGED_GLOBAL_AUDIT
-  )
-  assert audit.converged
-  assert audit.local_consistency_verified
-  assert audit.reextracted_frontier_count == 2
-  assert audit.result_frontier_fingerprints_verified
-  assert audit.frontier_records_verified
-  assert audit.anchor_links_verified
-  assert audit.frontier_order_verified
-  assert audit.source_band_bridges_verified
-  assert audit.seams_verified
-  assert audit.termination_verified
-  assert audit.fidelity_flags_verified
+  assert not audit.converged
+  assert not audit.local_consistency_verified
+  assert audit.reextracted_frontier_count == 0
+  assert not audit.termination_verified
+  assert not audit.fidelity_flags_verified
   assert audit.physical_chain_cell_count == 0
   assert audit.physical_closure_verified is False
   assert audit.chain_promotion_blocked
   assert audit.production_claim_allowed is False
-
-  tampered_anchor = replace(
-    reconciliation.anchors[0],
-    frontier_record_link_verified=False,
-  )
-  tampered = replace(
-    reconciliation,
-    anchors=(tampered_anchor, *reconciliation.anchors[1:]),
-  )
-  tampered_audit = (
-    measure_moc_euler_ambient_first_wedge_entropy_characteristic_frontier_reconciliation(
-      tampered,
-    )
-  )
-  assert tampered_audit.status is (
-    MocEulerAmbientFirstWedgeEntropyCharacteristicFrontierReconciliationAuditStatus
-    .ANCHOR_FAILURE
-  )
-  assert not tampered_audit.converged
-  assert not tampered_audit.local_consistency_verified
 ####
 
 
-def test_internal_entropy_characteristic_frontier_reconciliation_refines_across_angle_cases() -> None:
+
+def test_internal_entropy_characteristic_frontier_reconciliation_records_orientation_stop() -> None:
   _, field = _internal_field()
   ambient_pressure = field.static_pressure_at(
     field.continuation_boundary[0].point_m,
@@ -1746,10 +2110,14 @@ def test_internal_entropy_characteristic_frontier_reconciliation_refines_across_
         outer_flow_angle_half_width_rad=angle,
         cycle_count=4,
         subdivision_side_count=32,
-        closure_count=2,
+        closure_count=reconciliation.frontier_count,
         result=reconciliation,
       )
     )
+    assert planner.termination.reason is MocChainTerminationReason.FIDELITY_NOT_ALLOWED
+    assert 'Euler residual gate' in planner.termination.message
+    assert planner.closures == ()
+    assert reconciliation.frontier_count == 0
   ####
 
   measurement = (
@@ -1761,26 +2129,16 @@ def test_internal_entropy_characteristic_frontier_reconciliation_refines_across_
 
   assert measurement.status is (
     MocEulerAmbientFirstWedgeEntropyCharacteristicFrontierReconciliationRefinementStatus
-    .CONVERGED_LOCAL_REFINEMENT
+    .CASE_FAILURE
   )
-  assert measurement.converged
-  assert measurement.local_consistency_verified
+  assert not measurement.converged
+  assert not measurement.local_consistency_verified
   assert measurement.case_ids_verified
   assert measurement.parameter_refinement_verified
-  assert measurement.shape_verified
-  assert measurement.audits_verified
-  assert measurement.frontier_records_verified
-  assert measurement.anchor_links_verified
-  assert measurement.frontier_order_verified
-  assert measurement.source_band_bridges_verified
-  assert measurement.seams_verified
-  assert measurement.termination_verified
-  assert measurement.residuals_finite
-  assert measurement.residuals_bounded
-  assert measurement.refinement_stable_verified
-  assert measurement.frontier_counts == (2, 2, 2)
-  assert measurement.seam_counts == (1, 1, 1)
-  assert measurement.frontier_sample_counts == ((33, 33),) * 3
+  assert measurement.closure_counts == (0, 0, 0)
+  assert measurement.frontier_counts == (0, 0, 0)
+  assert measurement.seam_counts == (0, 0, 0)
+  assert not measurement.audits_verified
   assert measurement.physical_chain_cell_count == 0
   assert measurement.physical_closure_verified is False
   assert measurement.chain_promotion_blocked
@@ -1804,7 +2162,12 @@ def test_internal_entropy_characteristic_continuation_closure_chain_mock_replays
     cycle_count=4,
     subdivision_side_count=32,
   )
-  assert candidate.converged
+  assert not candidate.converged
+  assert candidate.source_euler_gate_verified is False
+  assert candidate.status is (
+    MocEulerAmbientFirstWedgeEntropyCharacteristicContinuationClosureStatus
+    .EULER_RESIDUAL_FAILURE
+  )
 
   planner = plan_euler_ambient_first_wedge_entropy_characteristic_continuation_closure_chain_mock(
     field,
@@ -1813,20 +2176,22 @@ def test_internal_entropy_characteristic_continuation_closure_chain_mock_replays
     ),
   )
 
-  assert planner.closures == (candidate,)
-  assert planner.resolved
+  assert planner.closures == ()
+  assert not planner.resolved
   assert planner.local_sequence_verified
-  assert planner.termination.reason is MocChainTerminationReason.SOLVER_RETURNED_NO_NEXT_CELL
+  assert planner.termination.reason is MocChainTerminationReason.FIDELITY_NOT_ALLOWED
+  assert planner.steps[-1].result_kind == 'closure-rejected'
+  assert planner.steps[-1].result_status == candidate.status.value
   assert planner.physical_chain_cell_count == 0
   assert planner.chain_promotion_blocked
   assert planner.production_claim_allowed is False
   audit = measure_moc_euler_ambient_first_wedge_entropy_characteristic_continuation_closure_chain(
     planner,
   )
-  assert audit.converged
-  assert audit.local_consistency_verified
+  assert not audit.converged
+  assert not audit.local_consistency_verified
   assert audit.step_records_verified
-  assert audit.termination_verified
+  assert not audit.termination_verified
 ####
 
 

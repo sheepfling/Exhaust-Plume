@@ -5,11 +5,15 @@ from __future__ import annotations
 import argparse
 from dataclasses import asdict
 import json
+import os
 from math import cos, exp, isclose, isfinite, pi, sin
 from pathlib import Path
 import sys
+from tempfile import NamedTemporaryFile
 from types import SimpleNamespace
-from typing import Any, Callable
+from typing import Any, Callable, cast
+
+import numpy as np
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -76,6 +80,7 @@ from exhaust_plume.products import (  # noqa: E402
   GrayRadiationProfile,
   MissionFpaEvaluator,
   MissionSignatureEvaluator,
+  MissionSignatureInputs,
   MissionState,
   MissionTimeline,
   MissionVisualizationEvaluator,
@@ -100,19 +105,25 @@ from exhaust_plume.validation.measurement_operators import (  # noqa: E402
 )
 from exhaust_plume.validation.fpa_operators import (  # noqa: E402
   FPA_DIGITIZATION_OPERATOR_ID,
+  FPA_NOISE_REALIZATION_OPERATOR_ID,
+  FPA_SAMPLE_DIGITIZATION_OPERATOR_ID,
   DetectorResponse,
   FPA_PIXEL_DETECTOR_OPERATOR_ID,
   FpaCameraOptics,
   FpaDigitizationPolicy,
   FpaPixelGeometry,
   digitize_expected_electrons,
+  digitize_fpa_noise_realization,
   integrate_ray_transfer_to_fpa,
+  realize_fpa_detector_noise,
 )
 from exhaust_plume.validation.fpa_visualization import (  # noqa: E402
   FpaDisplayLayer,
   FpaSourceReference,
+  FpaViewSelection,
   FpaVisualizationInput,
   FpaVisualizationSpec,
+  FPA_VIEW_PROJECTION_SCHEMA,
   project_fpa_view,
 )
 from exhaust_plume.validation.sensor_operators import (  # noqa: E402
@@ -217,7 +228,7 @@ def _visual_request(frame_id: str) -> VisualSectionedTubeRequest:
 ####
 
 
-def _model_visualization_contract_inputs() -> dict[ModelVisualizationLane, object]:
+def _model_visualization_contract_inputs() -> dict[ModelVisualizationLane | str, object]:
   """Build small repository-local inputs for all five visual model lanes.
 
   These are contract fixtures, not observations.  Keeping them here makes the
@@ -307,11 +318,11 @@ def _model_visualization_contract_inputs() -> dict[ModelVisualizationLane, objec
     stations=tuple(
       CurvedPlumeStation(
         arc_length_m=float(index),
-        position_m=(float(index), 0.1 * index * index, 0.0),
+        position_m=np.array((float(index), 0.1 * index * index, 0.0)),
         mass_flow_kgps=10.0,
-        momentum_flux_N=(1_000.0, 0.0, 0.0),
-        momentum_derivative_Npm=(0.0, 0.0, 0.0),
-        velocity_mps=(100.0, 5.0, 0.0),
+        momentum_flux_N=np.array((1_000.0, 0.0, 0.0)),
+        momentum_derivative_Npm=np.array((0.0, 0.0, 0.0)),
+        velocity_mps=np.array((100.0, 5.0, 0.0)),
         total_energy_flow_W=1.0e6,
         exhaust_mass_flow_kgps=1.0,
         exhaust_mass_fraction=0.5,
@@ -322,10 +333,10 @@ def _model_visualization_contract_inputs() -> dict[ModelVisualizationLane, objec
         gas_constant_JpkgK=287.0,
         area_m2=1.0,
         radius_m=0.5 + 0.1 * index,
-        ambient_velocity_mps=(0.0, 0.0, 0.0),
+        ambient_velocity_mps=np.array((0.0, 0.0, 0.0)),
         ambient_temperature_K=300.0,
         ambient_density_kgpm3=1.0,
-        relative_velocity_mps=(100.0, 5.0, 0.0),
+        relative_velocity_mps=np.array((100.0, 5.0, 0.0)),
         entrainment_kgpspm=0.1,
         curvature_per_m=0.01,
         slenderness_ratio=0.1,
@@ -423,8 +434,7 @@ def _run_model_visualization_lanes() -> dict[str, Any]:
     and all(bundle.sectioned_tube.frame_id == 'source-local' for bundle in bundles)
   )
   claim_separation_passed = bool(
-    bundles[0].claims.production_claim_allowed
-    and all(not bundle.claims.production_claim_allowed for bundle in bundles[1:])
+    all(not bundle.claims.production_claim_allowed for bundle in bundles)
   )
   serialization_passed = all(
     isinstance(bundle.model_dump(), dict)
@@ -452,8 +462,9 @@ def _run_model_visualization_lanes() -> dict[str, Any]:
       ),
     },
     'claim_ceiling': (
-      'Common renderer-neutral visualization contract only; reduced-order '
-      'and planar-MOC bundles retain their declared non-production ceilings.'
+      'Quick-look and renderer-neutral visualization only; all five bundles '
+      'are non-production. The basic shock-cell lane is unverified '
+      'engineering-approximate geometry, not a mainline decision source.'
     ),
   }
 ####
@@ -465,7 +476,7 @@ def _run_visual_lane() -> dict[str, Any]:
     translation_m=(0.0, 0.0, 0.0),
     rotation_xyzw=(0.0, 0.0, 0.0, 1.0),
   )
-  provider_specs = (
+  provider_specs: tuple[tuple[Any, Any, Callable[[float], Any], str], ...] = (
     (
       StraightAnalyticalProvider(),
       StraightAnalyticalDefinition(nozzle_radius_m=1.0),
@@ -482,11 +493,13 @@ def _run_visual_lane() -> dict[str, Any]:
   provider_reports: list[dict[str, Any]] = []
   case_summaries: list[dict[str, Any]] = []
   for provider, definition, state_factory, frame_id in provider_specs:
+    provider_for_case = cast(Any, provider)
+    definition_for_case = cast(Any, definition)
     request = _visual_request(frame_id)
     provider_case_invariants: list[dict[str, Any]] = []
     for ratio in (1.0, 1.2, 0.85):
       state = state_factory(ratio)
-      session = provider.create_session(definition=definition)
+      session = provider_for_case.create_session(definition=definition_for_case)
       snapshot = session.create_snapshot(
         time_s=0.0,
         source_pose=pose,
@@ -512,9 +525,10 @@ def _run_visual_lane() -> dict[str, Any]:
     ####
 
     feature_outputs: list[str] = []
+    diagnostic_feature_outputs: list[str] = []
     diagnostic_feature_series: dict[str, Any] | None = None
-    if isinstance(provider, ShockCellVisualProvider):
-      feature_session = provider.create_session(
+    if isinstance(provider_for_case, ShockCellVisualProvider):
+      feature_session = provider_for_case.create_session(
         definition=ShockCellVisualDefinition(nozzle_radius_m=1.0),
       )
       feature_series = feature_session.build_mach_disk_feature_series(
@@ -525,16 +539,13 @@ def _run_visual_lane() -> dict[str, Any]:
         scenario_id='repository-local-visual-feature-probe-v1',
         branch_ids=('underexpanded', 'underexpanded', 'underexpanded'),
       )
-      feature_outputs = [
-        'mach_disk_position_m',
-        'operating_pressure_or_branch_id',
-      ]
+      diagnostic_feature_outputs = ['centerline_compression_endpoint_proxy_m']
       diagnostic_feature_series = feature_series.model_dump()
     ####
 
     conformance = run_visual_provider_conformance(
-      provider.descriptor,
-      lambda provider=provider, definition=definition, state_factory=state_factory, pose=pose: provider.create_session(
+      provider_for_case.descriptor,
+      lambda provider=provider_for_case, definition=definition_for_case, state_factory=state_factory, pose=pose: provider.create_session(
         definition=definition,
       ).create_snapshot(
         time_s=0.0,
@@ -550,6 +561,7 @@ def _run_visual_lane() -> dict[str, Any]:
       'deterministic_serialization': conformance.deterministic_serialization,
       'output_channels': case_summaries[-1]['output_channels'],
       'feature_outputs': feature_outputs,
+      'diagnostic_feature_outputs': diagnostic_feature_outputs,
       'diagnostic_feature_series': diagnostic_feature_series,
       'local_geometry_invariants': {
         'status': 'passed' if all(
@@ -584,7 +596,11 @@ def _run_visual_lane() -> dict[str, Any]:
       'status': 'pending',
       'reason': 'The current visual contract exposes geometry/display channels, while the recovered CJ gate requires explicit pressure/velocity/Mach feature operators.'
     },
-    'claim_ceiling': 'Engineering-approximate straight visual geometry and named display features only.',
+    'claim_ceiling': (
+      'Quick-look only: unverified, engineering-approximate straight visual '
+      'geometry and named display features; not a mainline or production '
+      'decision source.'
+    ),
   }
 ####
 
@@ -659,8 +675,11 @@ def _run_mission_time_product_lane() -> dict[str, Any]:
 
   signature_evaluator = MissionSignatureEvaluator(
     timeline=timeline,
-    visualization_at=lambda _state: visualization,
-    optical_profile_at=optical_profile_for_state,
+    inputs_at=lambda state: MissionSignatureInputs.for_state(
+      state,
+      visualization=visualization,
+      optical_profile=optical_profile_for_state(state),
+    ),
     sampling=ModelSignatureSampling(
       source_to_observer_directions=(
         (1.0, 0.0, 0.0),
@@ -696,7 +715,7 @@ def _run_mission_time_product_lane() -> dict[str, Any]:
 
   def ray_transfer_for_state(
     state: MissionState,
-  ) -> tuple[tuple[float, ...], Any]:
+  ) -> tuple[SpectralRayTransferRequest, Any]:
     definition = _gray_definition()
     session = GrayRayTransferProvider().create_session(definition=definition)
     try:
@@ -706,29 +725,34 @@ def _run_mission_time_product_lane() -> dict[str, Any]:
         dynamic_state=state.snapshot_dynamic_state(),
         ambient_state=state.snapshot_ambient_state(),
       )
+      request = SpectralRayTransferRequest(
+        ray_frame_id='sensor',
+        ray_origins_m=((-2.0, 0.0, 0.0), (-2.0, 2.0, 0.0)),
+        ray_directions=((1.0, 0.0, 0.0), (1.0, 0.0, 0.0)),
+        ray_t_min_m=(0.0, 0.0),
+        ray_t_max_m=(10.0, 10.0),
+        wavelengths_m=definition.wavelengths_m,
+      )
       result = snapshot.evaluate(
         SPECTRAL_RAY_TRANSFER_V1,
-        SpectralRayTransferRequest(
-          ray_frame_id='sensor',
-          ray_origins_m=((-2.0, 0.0, 0.0), (-2.0, 2.0, 0.0)),
-          ray_directions=((1.0, 0.0, 0.0), (1.0, 0.0, 0.0)),
-          ray_t_min_m=(0.0, 0.0),
-          ray_t_max_m=(10.0, 10.0),
-          wavelengths_m=definition.wavelengths_m,
-        ),
+        request,
       )
     finally:
       session.close()
     ####
-    return definition.wavelengths_m, result
+    return request, result
   ####
 
-  def fpa_geometry(_state: MissionState) -> FpaPixelGeometry:
+  def fpa_geometry(
+    _state: MissionState,
+    request: SpectralRayTransferRequest,
+  ) -> FpaPixelGeometry:
     return FpaPixelGeometry(
       width_px=2,
       height_px=1,
       ray_pixel_indices_row_col=((0, 0), (0, 1)),
       ray_collection_weights_m2_sr=(1.0e-6, 2.0e-6),
+      ray_request_digest_sha256=canonical_digest(request),
       camera_optics=FpaCameraOptics(
         camera_id='mission-camera-v1',
         focal_length_m=0.05,
@@ -811,7 +835,11 @@ def _run_mission_time_product_lane() -> dict[str, Any]:
       'status': 'passed' if fpa_passed else 'failed',
       'timeline_times_s': list(fpa_timeline.times_s),
       'operator_ids': list(fpa_midpoint.inputs.operator_ids),
-      'camera_id': fpa_midpoint.geometry.camera_optics.camera_id,
+      'camera_id': (
+        None
+        if fpa_midpoint.geometry.camera_optics is None
+        else fpa_midpoint.geometry.camera_optics.camera_id
+      ),
       'midpoint_exposure_s': fpa_midpoint.exposure_s,
       'selected_pixel_valid': fpa_projection.selected_pixel.valid,
       'source_snapshot_ids': [
@@ -1239,6 +1267,8 @@ def _run_optical_lane() -> dict[str, Any]:
   )
   first = first_snapshot.evaluate(SPECTRAL_RAY_TRANSFER_V1, request)
   second = second_snapshot.evaluate(SPECTRAL_RAY_TRANSFER_V1, request)
+  assert definition.absorption_coefficient_per_m is not None
+  assert definition.source_function_w_sr_m is not None
   expected_transmittance = tuple(exp(-2.0 * coefficient) for coefficient in definition.absorption_coefficient_per_m)
   expected_source = tuple(
     source * (1.0 - transmission)
@@ -1256,6 +1286,8 @@ def _run_optical_lane() -> dict[str, Any]:
     ),
     profile_id='product-lane-sectioned-gray-probe',
   )
+  assert sectioned_profile.source_function_w_sr_m_by_section is not None
+  assert sectioned_profile.absorption_coefficient_per_m_by_section is not None
   sectioned_definition = GrayRayTransferDefinition(
     frame_id='sensor',
     support=SectionedTubeSupport(
@@ -1622,6 +1654,12 @@ def _run_fpa_boundary() -> dict[str, Any]:
   )
   digitized = digitize_expected_electrons(image, policy=digitization_policy)
   digitized_repeat = digitize_expected_electrons(image, policy=digitization_policy)
+  noise_realization = realize_fpa_detector_noise(image, seed=20261117)
+  noise_realization_repeat = realize_fpa_detector_noise(image, seed=20261117)
+  sampled_digitized = digitize_fpa_noise_realization(
+    noise_realization,
+    policy=digitization_policy,
+  )
   source_reference = FpaSourceReference.from_ray_result(ray_result)
   visualization_input = FpaVisualizationInput(
     image=image,
@@ -1636,7 +1674,7 @@ def _run_fpa_boundary() -> dict[str, Any]:
     FpaVisualizationSpec.for_source(
       source_reference,
       view_kind='fpa.expected-electrons',
-      selection={'row_index': 0, 'column_index': 1},
+      selection=FpaViewSelection(row_index=0, column_index=1),
       display_layer=FpaDisplayLayer.EXPECTED_ELECTRONS,
     ),
   )
@@ -1666,8 +1704,20 @@ def _run_fpa_boundary() -> dict[str, Any]:
     and digitized.camera_optics_id == camera.camera_id
     and digitized.camera_mapping_model_id == camera.mapping_model_id
   )
+  noise_sampling_passed = (
+    noise_realization == noise_realization_repeat
+    and noise_realization.source_image_sha256 == image.content_sha256
+    and noise_realization.operator_id == FPA_NOISE_REALIZATION_OPERATOR_ID
+    and noise_realization.numpy_version == np.__version__
+    and sampled_digitized.source_realization_sha256 == noise_realization.content_sha256
+    and sampled_digitized.operator_id == FPA_SAMPLE_DIGITIZATION_OPERATOR_ID
+    and sampled_digitized.validity_mask == image.validity_mask
+    and sampled_digitized.detector_saturated_mask
+    == noise_realization.saturated_mask
+  )
   visualization_passed = (
-    expected_view.schema == 'plume.visualization.fpa-view@1'
+    expected_view.schema == FPA_VIEW_PROJECTION_SCHEMA
+    and expected_view.pixel_signal_spectral_semantics == 'band-integrated'
     and expected_view.display_layer is FpaDisplayLayer.EXPECTED_ELECTRONS
     and expected_view.layer_values == image.expected_electrons
     and expected_view.selected_pixel.column_index == 1
@@ -1682,7 +1732,13 @@ def _run_fpa_boundary() -> dict[str, Any]:
       FPA_DIGITIZATION_OPERATOR_ID,
     )
   )
-  boundary_passed = passed and pixel_detector_passed and digitization_passed and visualization_passed
+  boundary_passed = (
+    passed
+    and pixel_detector_passed
+    and digitization_passed
+    and noise_sampling_passed
+    and visualization_passed
+  )
   return {
     'lane_id': 'focal-plane-array-v1',
     'status': 'boundary-validated-downstream' if boundary_passed else 'failed',
@@ -1697,6 +1753,21 @@ def _run_fpa_boundary() -> dict[str, Any]:
     'digitization_operator_id': FPA_DIGITIZATION_OPERATOR_ID,
     'digitization_policy_id': digitization_policy.policy_id,
     'digitization_contract_passed': digitization_passed,
+    'noise_realization_operator_id': noise_realization.operator_id,
+    'noise_realization_seed': noise_realization.seed,
+    'noise_realization_rng_id': noise_realization.rng_id,
+    'noise_realization_numpy_version': noise_realization.numpy_version,
+    'noise_realization_content_sha256': noise_realization.content_sha256,
+    'noise_realization_full_well_capacity_e': noise_realization.full_well_capacity_e,
+    'noise_realization_detector_saturated_mask': noise_realization.saturated_mask,
+    'noise_sample_digitization_operator_id': sampled_digitized.operator_id,
+    'noise_sample_digitized_counts': sampled_digitized.counts,
+    'noise_sample_digitized_saturated_mask': sampled_digitized.saturated_mask,
+    'noise_sample_digitized_detector_saturated_mask': (
+      sampled_digitized.detector_saturated_mask
+    ),
+    'noise_sample_digitized_content_sha256': sampled_digitized.content_sha256,
+    'noise_sampling_contract_passed': noise_sampling_passed,
     'visualization_projection_contract_passed': visualization_passed,
     'visualization_source_content_sha256': source_reference.content_sha256,
     'visualization_operator_ids': digitized_view.operator_ids,
@@ -1711,7 +1782,7 @@ def _run_fpa_boundary() -> dict[str, Any]:
     'pixel_grid_shape': [1, 2],
     'pixel_validity_mask': image.validity_mask,
     'source_semantics': image.source_semantics,
-    'claim_ceiling': 'Deterministic expected-electron and expected-ADC-count adapters only; no externally validated FPA image, measured detector-count, noise-realization, or detection claim.',
+    'claim_ceiling': 'Expected-electron and expected-ADC expectations plus reproducibly seeded synthetic noise samples; no calibrated or externally validated FPA image, detector-count, or noise model claim, and no detection claim.',
   }
 ####
 
@@ -1728,8 +1799,8 @@ def _run_cross_product_consistency() -> dict[str, Any]:
   )
   request = SpectralRayTransferRequest(
     ray_frame_id='sensor',
-    ray_origins_m=((-2.0, 0.0, 0.0), (-2.0, 0.0, 0.0), (-2.0, 2.0, 0.0)),
-    ray_directions=((1.0, 0.0, 0.0),) * 3,
+    ray_origins_m=((-2.0, 0.0, 0.0), (-2.0, 0.0, 0.0), (4.0, 2.0, 0.0)),
+    ray_directions=((1.0, 0.0, 0.0), (1.0, 0.0, 0.0), (-1.0, 0.0, 0.0)),
     ray_t_min_m=(0.0, 0.0, 0.0),
     ray_t_max_m=(10.0, 10.0, 10.0),
     wavelengths_m=(1.5e-6, 2.5e-6),
@@ -1743,7 +1814,7 @@ def _run_cross_product_consistency() -> dict[str, Any]:
   ray_result = snapshot.evaluate(SPECTRAL_RAY_TRANSFER_V1, request)
   integration = FarFieldRayIntegration(
     direction_frame_id='sensor',
-    source_to_observer_directions=((1.0, 0.0, 0.0), (0.0, 1.0, 0.0)),
+    source_to_observer_directions=((-1.0, 0.0, 0.0), (1.0, 0.0, 0.0)),
     ray_direction_indices=(0, 0, 1),
     ray_projected_area_weights_m2=(0.25, 0.75, 1.0),
   )
@@ -1788,19 +1859,26 @@ def _run_cross_product_consistency() -> dict[str, Any]:
 ####
 
 
-def _external_summary(path: Path | None) -> dict[str, Any]:
+def _external_summary(
+    path: Path | None,
+    *,
+    alignment_path: Path | None = None,
+) -> dict[str, Any]:
   if path is None:
     return {'status': 'not-provided'}
   ####
-  report = preflight_corpus(path)
+  report = preflight_corpus(path, alignment_path=alignment_path)
   operator_reconciliation = report.get('operator_reconciliation', {})
   archive = {
     key: value for key, value in report['archive'].items()
     if key != 'path'
   }
+  alignment_archive = report.get('alignment_archive', {})
   return {
     'status': report['status'],
     'archive': archive,
+    'alignment_archive': alignment_archive,
+    'alignment_archive_verified': alignment_archive.get('status') == 'verified',
     'content_counts': report.get('content_counts', {}),
     'gate_statuses': report.get('alignment', {}).get('validation_gate_statuses', {}),
     'operator_crosswalk_status': operator_reconciliation.get('crosswalk_status'),
@@ -1825,11 +1903,67 @@ def _run_check(name: str, function: Callable[[], dict[str, Any]]) -> dict[str, A
 ####
 
 
+def _local_product_checks_passed(
+  required: tuple[dict[str, Any], ...],
+  curved_optical: dict[str, Any],
+) -> bool:
+  """Require the curved diagnostic's software checks without promoting its fidelity."""
+  expected = {
+    'shock-cell-basic-v1': 'passed',
+    'signature-table-mvp-v1': 'passed',
+    'optical-transfer-v1': 'passed',
+    'ray-to-signature-consistency-v1': 'passed',
+    'focal-plane-array-v1': 'boundary-validated-downstream',
+    'mission-time-product-composition-v1': 'passed',
+  }
+  if any(not isinstance(result.get('lane_id'), str) for result in required):
+    return False
+  ####
+  actual = {result.get('lane_id'): result.get('status') for result in required}
+  visual = next((result for result in required if result.get('lane_id') == 'shock-cell-basic-v1'), {})
+  standardized = visual.get('standardized_model_lanes')
+  return (
+    len(required) == len(expected)
+    and actual == expected
+    and isinstance(standardized, dict)
+    and standardized.get('lane_id') == 'standardized-visualization-all-five-v1'
+    and standardized.get('status') == 'passed'
+    and standardized.get('lanes') == [lane.value for lane in MODEL_VISUALIZATION_LANES]
+    and standardized.get('bundle_count') == len(MODEL_VISUALIZATION_LANES)
+    and standardized.get('common_bundle_shape_passed') is True
+    and standardized.get('claim_separation_passed') is True
+    and standardized.get('deterministic_bundle_serialization_passed') is True
+    and curved_optical.get('lane_id') == 'curved-optical-transfer-v1'
+    and curved_optical.get('status') == 'diagnostic-only'
+    and curved_optical.get('provider_identity_passed') is True
+    and curved_optical.get('transfer_contract_passed') is True
+    and curved_optical.get('deterministic_serialization') is True
+  )
+####
+
+
 def main(argv: list[str] | None = None) -> int:
   parser = argparse.ArgumentParser(description=__doc__)
   parser.add_argument('--corpus', type=Path)
-  parser.add_argument('--output', type=Path)
+  parser.add_argument(
+    '--alignment',
+    type=Path,
+    help='optional path to plume_mvp_validation_alignment_v1.zip',
+  )
+  destination = parser.add_mutually_exclusive_group()
+  destination.add_argument('--output', type=Path, help='write the local diagnostic report')
+  destination.add_argument('--check', type=Path, help='compare against a recorded report without writing it')
   args = parser.parse_args(argv)
+  if args.output is not None:
+    output = args.output.resolve()
+    for source in (args.corpus, args.alignment):
+      if source is not None and (output == source.resolve() or (
+        output.exists() and source.exists() and output.samefile(source)
+      )):
+        parser.error('--output would overwrite an evidence input')
+      ####
+    ####
+  ####
   visual = _run_check('shock-cell-basic-v1', _run_visual_lane)
   signature = _run_check('signature-table-mvp-v1', _run_signature_lane)
   optical = _run_check('optical-transfer-v1', _run_optical_lane)
@@ -1840,9 +1974,9 @@ def main(argv: list[str] | None = None) -> int:
     'mission-time-product-composition-v1',
     _run_mission_time_product_lane,
   )
-  local_passed = all(
-    result['status'] in {'passed', 'boundary-validated-downstream'}
-    for result in (visual, signature, optical, cross_product, fpa, mission_time)
+  local_passed = _local_product_checks_passed(
+    (visual, signature, optical, cross_product, fpa, mission_time),
+    curved_optical,
   )
   report = {
     'report_id': 'exhaust-plume-product-lane-validation-v1',
@@ -1857,12 +1991,39 @@ def main(argv: list[str] | None = None) -> int:
       'focal_plane_array': fpa,
       'mission_time': mission_time,
     },
-    'external_corpus': _external_summary(args.corpus),
+    'external_corpus': _external_summary(
+      args.corpus,
+      alignment_path=args.alignment,
+    ),
     'release_ready': False,
   }
   serialized = json.dumps(report, indent=2, sort_keys=True) + '\n'
+  if args.check is not None:
+    try:
+      recorded = args.check.read_bytes()
+    except OSError as error:
+      print(f'cannot read product report: {error}', file=sys.stderr)
+      return 1
+    ####
+    if recorded != serialized.encode('utf-8'):
+      print(f'product report differs from {args.check}', file=sys.stderr)
+      return 1
+    ####
+    return 0 if local_passed else 1
+  ####
   if args.output is not None:
-    args.output.write_text(serialized, encoding='utf-8')
+    temporary = None
+    try:
+      with NamedTemporaryFile(mode='w', encoding='utf-8', dir=output.parent, delete=False) as stream:
+        temporary = Path(stream.name)
+        stream.write(serialized)
+      ####
+      os.replace(temporary, output)
+    finally:
+      if temporary is not None:
+        temporary.unlink(missing_ok=True)
+      ####
+    ####
   ####
   print(serialized, end='')
   return 0 if local_passed else 1

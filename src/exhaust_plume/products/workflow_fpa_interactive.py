@@ -1,4 +1,4 @@
-"""Standalone no-network interactive view for deterministic FPA outputs."""
+"""Standalone no-network interactive view for deterministic and seeded FPA outputs."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from exhaust_plume.validation.fpa_visualization import (
 )
 
 
-FPA_INTERACTIVE_GALLERY_SCHEMA = 'plume.visualization.fpa-interactive@1'
+FPA_INTERACTIVE_GALLERY_SCHEMA = 'plume.visualization.fpa-interactive@2'
 
 
 def _json_script(payload: Any) -> str:
@@ -54,8 +54,19 @@ def write_interactive_fpa_gallery(
   ####
   output = Path(path)
   output.parent.mkdir(parents=True, exist_ok=True)
-  base_spec = spec or FpaVisualizationSpec.for_source(inputs.source, view_kind='fpa.interactive')
-  base_spec.validate_for_source(inputs.source)
+  base_spec = spec or FpaVisualizationSpec.for_input(inputs, view_kind='fpa.interactive')
+  base_spec.validate_for_input(inputs)
+  base_spec = base_spec.model_copy(update={
+    'image_content_sha256': inputs.image.content_sha256,
+    'noise_realization_sha256': (
+      None if inputs.noise_realization is None
+      else inputs.noise_realization.content_sha256
+    ),
+    'sampled_digitized_sha256': (
+      None if inputs.sampled_digitized is None
+      else inputs.sampled_digitized.content_sha256
+    ),
+  })
   layers = [
     FpaDisplayLayer.EXPECTED_ELECTRONS,
     FpaDisplayLayer.DARK_ELECTRONS,
@@ -65,12 +76,29 @@ def write_interactive_fpa_gallery(
   if inputs.digitized is not None:
     layers.extend((FpaDisplayLayer.DIGITIZED_COUNTS, FpaDisplayLayer.SATURATED_MASK))
   ####
+  if inputs.noise_realization is not None:
+    layers.extend((
+      FpaDisplayLayer.SAMPLED_PHOTO_DARK_CHARGE,
+      FpaDisplayLayer.STORED_ELECTRONS,
+      FpaDisplayLayer.SAMPLED_MEASURED_ELECTRONS,
+      FpaDisplayLayer.DETECTOR_SATURATED_MASK,
+    ))
+  ####
+  if inputs.sampled_digitized is not None:
+    layers.extend((
+      FpaDisplayLayer.SAMPLED_DIGITIZED_COUNTS,
+      FpaDisplayLayer.SAMPLED_ADC_SATURATED_MASK,
+    ))
+  ####
+  noise = inputs.noise_realization
+  sampled_digitized = inputs.sampled_digitized
   payload: dict[str, Any] = {
     'schema': FPA_INTERACTIVE_GALLERY_SCHEMA,
     'product': 'focal-plane-array-downstream',
     'view_spec': base_spec.model_dump(mode='json'),
     'view_spec_digest_sha256': base_spec.digest_sha256(),
     'source': inputs.source.model_dump(mode='json'),
+    'image_content_sha256': inputs.image.content_sha256,
     'claim_ceiling': inputs.claim_ceiling,
     'validation_status': inputs.validation_status,
     'operator_ids': list(inputs.operator_ids),
@@ -80,10 +108,36 @@ def write_interactive_fpa_gallery(
     'exposure_s': inputs.image.exposure_s,
     'source_semantics': inputs.image.source_semantics,
     'detector_response_id': inputs.image.detector_response_id,
+    'full_well_capacity_e': inputs.image.full_well_capacity_e,
     'atmospheric_path_operator_id': inputs.image.atmospheric_path_operator_id,
     'atmospheric_path_layer_digest': inputs.image.atmospheric_path_layer_digest,
     'atmospheric_path_layer_ids': list(inputs.image.atmospheric_path_layer_ids),
     'layers': {layer.value: _layer_payload(inputs, base_spec, layer) for layer in layers},
+    'noise_realization': None if noise is None else {
+      'operator_id': noise.operator_id,
+      'content_sha256': noise.content_sha256,
+      'source_image_sha256': noise.source_image_sha256,
+      'seed': noise.seed,
+      'rng_id': noise.rng_id,
+      'numpy_version': noise.numpy_version,
+      'full_well_capacity_e': noise.full_well_capacity_e,
+      'photo_and_dark_electrons': [list(row) for row in noise.photo_and_dark_electrons],
+      'stored_electrons': [list(row) for row in (noise.stored_electrons or ())],
+      'measured_electrons': [list(row) for row in noise.measured_electrons],
+      'detector_saturated_mask': [list(row) for row in (noise.saturated_mask or ())],
+    },
+    'sampled_digitization': None if sampled_digitized is None else {
+      'operator_id': sampled_digitized.operator_id,
+      'content_sha256': sampled_digitized.content_sha256,
+      'source_realization_sha256': sampled_digitized.source_realization_sha256,
+      'digitization_policy_id': sampled_digitized.digitization_policy_id,
+      'digitization_policy_sha256': sampled_digitized.digitization_policy_sha256,
+      'counts': [list(row) for row in sampled_digitized.counts],
+      'adc_saturated_mask': [list(row) for row in sampled_digitized.saturated_mask],
+      'detector_saturated_mask': [
+        list(row) for row in (sampled_digitized.detector_saturated_mask or ())
+      ],
+    },
     'digitized_counts': None if inputs.digitized is None else [list(row) for row in inputs.digitized.counts],
     'saturated_mask': None if inputs.digitized is None else [list(row) for row in inputs.digitized.saturated_mask],
     'detector_response': None if inputs.detector_response is None else {
@@ -114,7 +168,7 @@ pre {{ white-space:pre-wrap; color:var(--muted); line-height:1.4; }}
 .small {{ color:var(--muted); font-size:12px; }}
 </style></head><body><main>
 <h1>Focal-plane-array downstream view</h1>
-<div class="banner">Deterministic expected detector output only — not a measured image, noise realization, detection result, or external validation claim.</div>
+<div class="banner">{'Expected detector outputs plus an explicitly seeded synthetic sample; not a calibrated measured image or detection result.' if noise is not None else 'Deterministic expected detector output only; not a measured image, noise realization, detection result, or external validation claim.'}</div>
 <p class="small">The source signal is integrated over the declared wavelength grid. Pixel layers show whole-band detector outputs; this input contains no wavelength-resolved pixel cube.</p>
 <div class="controls">
 <label>Layer<select id="layer">{layer_options}</select></label>
@@ -150,8 +204,10 @@ function draw() {{
   svg.innerHTML=parts.join('');
   const digitized=DATA.digitized_counts===null?null:DATA.digitized_counts[state.row][state.column];
   const saturated=DATA.saturated_mask===null?null:DATA.saturated_mask[state.row][state.column];
-  document.getElementById('pixel').textContent=JSON.stringify({{row_index:state.row,column_index:state.column,valid:mask[state.row][state.column],value:matrix[state.row][state.column],digitized_count:digitized,saturated:saturated}},null,2);
-  document.getElementById('source').textContent=JSON.stringify({{content_sha256:DATA.source.content_sha256,provider_id:DATA.source.provider_id,snapshot_id:DATA.source.snapshot_id,frame_id:DATA.source.frame_id,operator_ids:DATA.operator_ids,source_semantics:DATA.source_semantics,claim_ceiling:DATA.claim_ceiling}},null,2);
+  const sample=DATA.noise_realization===null?null:DATA.noise_realization;
+  const sampledAdc=DATA.sampled_digitization===null?null:DATA.sampled_digitization;
+  document.getElementById('pixel').textContent=JSON.stringify({{row_index:state.row,column_index:state.column,valid:mask[state.row][state.column],value:matrix[state.row][state.column],expected_digitized_count:digitized,expected_adc_saturated:saturated,sampled_photo_dark_charge_e:sample===null?null:sample.photo_and_dark_electrons[state.row][state.column],stored_electrons:sample===null?null:sample.stored_electrons[state.row][state.column],sampled_measured_electrons:sample===null?null:sample.measured_electrons[state.row][state.column],detector_saturated:sample===null?null:sample.detector_saturated_mask[state.row][state.column],sampled_digitized_count:sampledAdc===null?null:sampledAdc.counts[state.row][state.column],sampled_adc_saturated:sampledAdc===null?null:sampledAdc.adc_saturated_mask[state.row][state.column]}},null,2);
+  document.getElementById('source').textContent=JSON.stringify({{content_sha256:DATA.source.content_sha256,image_content_sha256:DATA.image_content_sha256,noise_realization:DATA.noise_realization===null?null:{{content_sha256:DATA.noise_realization.content_sha256,seed:DATA.noise_realization.seed,rng_id:DATA.noise_realization.rng_id,numpy_version:DATA.noise_realization.numpy_version}},sampled_digitization:DATA.sampled_digitization===null?null:{{content_sha256:DATA.sampled_digitization.content_sha256,source_realization_sha256:DATA.sampled_digitization.source_realization_sha256,digitization_policy_sha256:DATA.sampled_digitization.digitization_policy_sha256}},provider_id:DATA.source.provider_id,snapshot_id:DATA.source.snapshot_id,frame_id:DATA.source.frame_id,operator_ids:DATA.operator_ids,source_semantics:DATA.source_semantics,claim_ceiling:DATA.claim_ceiling}},null,2);
   const lowerUm=Number(DATA.wavelengths_m[0])*1e6, upperUm=Number(DATA.wavelengths_m[DATA.wavelengths_m.length-1])*1e6;
   document.getElementById('caption').textContent='Source integration band '+lowerUm.toPrecision(4)+'–'+upperUm.toPrecision(4)+' μm | pixel signal is spectrally integrated | exposure '+DATA.exposure_s+' s | detector '+DATA.detector_response_id+' | validation status '+DATA.validation_status;
 }}

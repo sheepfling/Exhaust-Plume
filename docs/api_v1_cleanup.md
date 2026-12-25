@@ -1,6 +1,9 @@
 # v1 lifecycle cleanup
 
-The three primary products share one provider lifecycle:
+This document records the historical API migration. Current product acceptance
+and release requirements are tracked in the [execution roadmap](product_suite_execution_roadmap_v1.md).
+
+The canonical source and ray-transfer capabilities share one provider lifecycle:
 
 ```text
 ProductProvider
@@ -10,13 +13,16 @@ ProductProvider
                 → typed v1 result
 ```
 
-The product payloads remain independent:
+The capability payloads remain independent:
 
 - `plume.visual.sectioned-tube@1` returns geometry and feature channels;
 - `plume.signature.spectral-radiant-intensity@1` returns unresolved source
   spectral radiant intensity; and
 - `plume.optical.spectral-ray-transfer@1` returns resolved source radiance and
   background transmittance.
+
+Focal-Plane Array is a downstream composition product with its own acceptance
+boundary. The ray-transfer capability supports that composition.
 
 ## Completed migration slice
 
@@ -44,7 +50,7 @@ boundary for the old provider lifecycle and static fixture. Removal requires a
 new major-version migration review; no GPU, FPA, or ray-intersection work is
 part of this cleanup.
 
-## Validation
+## Historical validation
 
 The cleanup slice passes 280 tests, Ruff, Pyright, deterministic public-schema
 and fixture validation, a wheel/sdist build, and the installed-wheel smoke

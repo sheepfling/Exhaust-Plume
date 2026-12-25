@@ -1318,6 +1318,8 @@ def _two_sided_shock_boundary_check(
       shock_angle_tolerance_rad=boundary.shock_angle_tolerance_rad,
       residual_tolerance=boundary.residual_tolerance,
       allow_zero_strength_endpoints=boundary.zero_strength_endpoints_allowed,
+      allow_zero_strength_start=boundary.zero_strength_start_allowed,
+      allow_zero_strength_end=boundary.zero_strength_end_allowed,
     )
   except (ArithmeticError, FloatingPointError, TypeError, ValueError) as error:
     return (

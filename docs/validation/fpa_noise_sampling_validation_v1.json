@@ -1,0 +1,81 @@
+{
+  "report_id": "exhaust-plume-fpa-noise-sampling-validation-v1",
+  "superseded_by_report": "fpa_full_well_validation_v1.json",
+  "schema": "plume.validation.fpa-noise-sampling@1",
+  "status": "synthetic-software-validation-passed",
+  "candidate": {
+    "branch": "feature/global-state-feedback",
+    "head_before_packet": "af5e90be12182e7721779d898b75be928e867c16",
+    "worktree_dirty": true,
+    "source_files": [
+      "src/exhaust_plume/validation/fpa_operators.py",
+      "src/exhaust_plume/validation/__init__.py",
+      "scripts/validate_product_lanes.py",
+      "tests/src/validation/test_fpa_operators.py",
+      "tests/src/validation/test_product_lane_validation.py"
+    ]
+  },
+  "operators": {
+    "noise_realization": "op.sensor.fpa-noise-realization",
+    "sample_digitization": "op.sensor.fpa-noise-digitization",
+    "noise_model": "Poisson photo-plus-dark charge plus independent Gaussian residual variance",
+    "invalid_pixel_policy": "invalid samples remain zero and masked",
+    "digitization_policy": "declared scale and offset, nearest-even rounding, explicit ADC rail clipping"
+  },
+  "reproducibility": {
+    "seed_required": true,
+    "bit_generator": "numpy.random.PCG64",
+    "numpy_version": "2.4.2",
+    "sample_values_retained": "FpaNoiseRealization stores exact charge, additive-noise, and measured-electron matrices; this report records their digest.",
+    "sample_content_digest": "108fe58a9ecad124c45b947ea7be9f1d75638213175e093d23220ea61cfc34e9",
+    "replay_note": "NumPy replay guarantees depend on the same build, environment, machine, and method-call sequence; retain the sampled values and digest for durable evidence."
+  },
+  "statistical_probe": {
+    "valid_pixel_count": 10000,
+    "expected_electrons_per_pixel": 20.0,
+    "additive_gaussian_variance_e2": 16.0,
+    "expected_sample_mean_e": 20.0,
+    "observed_sample_mean_e": 19.990586975564387,
+    "expected_sample_variance_e2": 36.0,
+    "observed_sample_variance_e2": 36.49588644376315,
+    "seed": 20261117,
+    "source_image_sha256": "aa282e0088a77144e65e22d0721292cb88980874a04242a402e9300c80b01d24"
+  },
+  "product_lane_probe": {
+    "seed": 20261117,
+    "noise_sample_sha256": "aeaaaf1d90cfbdeef952b31abdcd385984167f2b6ecf98498c6b9c671b237b1f",
+    "digitized_sample_sha256": "96955c0c8c90bce62fb62ca3990115e9b77de7a3ab6954a62a2c641e63312f00",
+    "digitized_counts": [
+      [
+        98,
+        1
+      ]
+    ],
+    "saturated_mask": [
+      [
+        false,
+        false
+      ]
+    ]
+  },
+  "focused_validation": {
+    "command": "PYTHONPATH=.:src pytest -q tests/src/validation/test_fpa_operators.py tests/src/validation/test_fpa_observation.py tests/src/validation/test_fpa_visualization.py tests/src/validation/test_product_lane_validation.py",
+    "result": "60 passed",
+    "ruff": "passed",
+    "pyright": "0 errors, 0 warnings, 0 informations",
+    "json_reports": "parsed successfully"
+  },
+  "not_established": [
+    "camera or detector calibration",
+    "full-well clipping, blooming, or detector nonlinearity",
+    "measured detector noise distribution",
+    "held-out FPA observation agreement",
+    "detection probability or threshold"
+  ],
+  "accepted_external_claim": false,
+  "release_ready": false,
+  "references": [
+    "https://numpy.org/doc/stable/reference/random/bit_generators/pcg64.html",
+    "https://numpy.org/doc/stable/reference/random/compatibility.html"
+  ]
+}

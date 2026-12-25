@@ -1,0 +1,128 @@
+{
+  "schema_id": "nasa-wasp-flight-mission-candidate@1",
+  "source_id": "nasa_wasp_sound_rocket_flight_1966",
+  "source_title": "Description and Flight Performance Results of the WASP Sounding Rocket",
+  "publication": "NASA-TM-X-1518 (1968)",
+  "authors": ["J. F. De Pauw", "L. E. Steffens", "J. A. Yuska"],
+  "publication_date": "1968-02-01",
+  "source_record_url": "https://ntrs.nasa.gov/citations/19680007625",
+  "source_pdf_url": "https://ntrs.nasa.gov/api/citations/19680007625/downloads/19680007625.pdf",
+  "source_pdf_sha256": "fe2f4515588d13b1c4420fc8446e9d4be18310026e0df9d68684fabb3b1012fa",
+  "source_pdf_status": "Downloaded from the official NTRS URL to temporary storage and inspected on 2026-12-15; 35 pages, 10179467 bytes. The PDF is not included in the repository.",
+  "source_terms": "Official NASA NTRS record identifies the document as Work of the US Government; Public Use Permitted. Review source and figure credits before distributing extracted or derived data.",
+  "report_metadata": {
+    "ntrs_document_id": "19680007625",
+    "report_number": "NASA-TM-X-1518",
+    "record_distribution": "Public",
+    "record_copyright_statement": "Work of the US Gov. Public Use Permitted.",
+    "pdf_pages": 35,
+    "pdf_size_bytes": 10179467,
+    "visually_inspected_figures": [
+      {"figure": 15, "pdf_page": 23, "printed_page": 21, "content": "Actual and nominal altitude versus range"},
+      {"figure": 17, "pdf_page": 24, "printed_page": 22, "content": "Actual FPQ-6 radar and nominal velocity versus flight time"}
+    ]
+  },
+  "candidate_status": "candidate-only; Figures 15 and 17 are plot-digitized; no provider comparison created",
+  "flight": {
+    "launch_date": "1966-06-07",
+    "launch_site": "Wallops Island",
+    "vehicle": "Two-stage WASP solid-propellant sounding rocket",
+    "launch_elevation_deg": 77.7,
+    "launch_azimuth_deg": 85.0,
+    "reported_wind_speed_m_s": 6.65,
+    "reported_wind_from_deg": 224.8
+  },
+  "measurement_sources": {
+    "trajectory_tracking": ["FPQ-6 radar", "FPS-16 radar"],
+    "telemetry_accuracy_reported": "Within 3%",
+    "raw_indexed_histories_available_in_report": false,
+    "published_trajectory_and_performance_curves": true,
+    "notes": "Altitude/range/velocity and motor-performance histories are published as report figures; usable raw time-series arrays have not been acquired or digitized. The report says transmitted telemetry data are considered accurate within 3 percent; this is not stated as the uncertainty of every radar-derived curve."
+  },
+  "reported_events_s": {
+    "first_stage_ignition": 0.0,
+    "Recruit_ignition": 0.16,
+    "Recruit_burnout_reported": 2.4,
+    "first_stage_burnout_approximate": 35.0,
+    "first_to_second_stage_separation": 35.0,
+    "second_stage_ignition": 38.5,
+    "second_stage_burnout": 76.0,
+    "payload_separation": 95.0,
+    "spacecraft_housing_ejection": 97.0,
+    "apogee": 286.0
+  },
+  "event_time_qualifications": {
+    "Recruit_ignition": "0.16 s is stated in report prose; Table IV marks the actual value as not instrumented.",
+    "Recruit_burnout": "2.4 s is stated in the propulsion description; Table IV marks the actual value as not instrumented.",
+    "first_stage_burnout": "Approximately 35 s; stage separation occurred before thrust decayed to zero, so no exact actual burnout time is given.",
+    "second_stage_burnout": "76 s; report says thrust was zero according to the pressure transducer.",
+    "apogee": "286 s actual; the report says the altitude was 134 nautical miles (248 km)."
+  },
+  "reported_stage_mass_kg": {
+    "first_stage_propellant": 3530,
+    "first_stage_inert_including_Recruits": 1180,
+    "first_stage_gross_ignition": 6850,
+    "first_stage_burnout": 3360,
+    "second_stage_propellant": 1177,
+    "second_stage_inert": 312,
+    "second_stage_gross_ignition": 2180,
+    "second_stage_burnout": 1005,
+    "gross_payload": 694
+  },
+  "mass_qualification": "Table I gross payload (694 kg) includes the spacecraft, housing, and spin isolator; the NASA NTRS abstract's 391 kg spacecraft mass is a narrower component, not a conflicting gross-payload value.",
+  "measurement_space": "Radar-derived altitude, range, and velocity histories; telemetry and motor-performance histories; published primarily as plots and event summaries.",
+  "plot_digitization": {
+    "status": "plot-digitized candidate; no provider-bound comparison accepted",
+    "supplement_readme": "supplements/nasa_wasp_mission_evolution_v1/README.md",
+    "metadata_sha256": "7d9c3ad56bebc761f074ba227982a7909cfd853cc816dfa149a9c6aa6e2ba104",
+    "figure_15_altitude_range": {
+      "csv": "supplements/nasa_wasp_mission_evolution_v1/altitude_range_candidate.csv",
+      "sha256": "d2e8aa9090f3a03b62f58f47e4a4e5425b8cb2032050e10a6c9f8362fd8e9361",
+      "sample_count": 147,
+      "range_nmi": [2, 294],
+      "sample_step_nmi": 2,
+      "digitization_bound_each_axis_nmi": 0.8382164889,
+      "digitized_peak_altitude_nmi": 133.311
+    },
+    "figure_17_velocity_time": {
+      "csv": "supplements/nasa_wasp_mission_evolution_v1/velocity_time_candidate.csv",
+      "sha256": "a1e3da0923b442d8a4e5d63139e87147597c7375eb9679f143a017e52a437d84",
+      "sample_count": 95,
+      "time_s": [1, 95],
+      "sample_step_s": 1,
+      "digitization_bound_s": 0.209124919,
+      "digitization_bound_ft_s": 20.8593381
+    },
+    "radar_measurement_uncertainty": "Not reported for the digitized radar curves; the 2.5-pixel digitization bounds are not instrument uncertainty."
+  },
+  "reported_flight_outcome": {
+    "actual_apogee_altitude_nmi": 134,
+    "actual_apogee_altitude_km": 248,
+    "actual_range_nmi": 295,
+    "actual_range_km": 546,
+    "reported_zero_gravity_duration_min": 6.5
+  },
+  "candidate_uses": {
+    "mission_time": "Potential event-time and trajectory-history validation after digitization, uncertainty assignment, and a compatible multi-stage trajectory model are available.",
+    "engine_and_mass": "Potential stage-event, thrust-history, and mass-history validation after source curves are digitized and their measurement/model lineage is documented.",
+    "signature": "Does not provide plume spectral radiance, angular radiance, or a Signature comparison.",
+    "focal_plane_array": "Does not provide calibrated plume images, detector pixels, or FPA counts.",
+    "visualization": "Trajectory curves may support trajectory-view evaluation after data extraction; they do not validate plume geometry or shock features."
+  },
+  "compatibility_limits": [
+    "The current candidate propagator is vertical and single-stage; the WASP flight launched at 77.7 degrees and used two stages plus Recruit motors.",
+    "The report includes wind and radar-tracked range as well as altitude, so direct comparison requires a declared coordinate and wind treatment.",
+    "Published histories are plots rather than acquired raw indexed arrays; digitization and pointwise uncertainty are outstanding.",
+    "A single historical flight cannot by itself establish general mission-propagator validity or plume/Signature/FPA acceptance."
+  ],
+  "required_follow_up": [
+    "Complete: stage the official report temporarily, record its digest/metadata, and visually inspect trajectory figures 15 and 17. Before extracting data, review source and figure/member credits for the selected material.",
+    "The NTRS record exposes the report PDF but no raw trajectory attachment. Determine whether indexed radar, telemetry, motor, and mass histories can be obtained; otherwise digitize selected report plots with a reproducible calibration and uncertainty record.",
+    "Define whether the comparison requires extending the propagator to multi-stage, inclined flight with wind, or is limited to explicitly compatible event observables.",
+    "Predeclare provider, coordinate/time operators, metrics, uncertainty, and disjoint calibration and holdout intervals before fitting or comparison.",
+    "Keep the source candidate-only until a compatible provider-bound comparison passes; do not use it to validate plume radiation, Signature, or FPA."
+  ],
+  "provider_comparison_created": false,
+  "physical_validation_verified": false,
+  "production_claim_allowed": false
+}

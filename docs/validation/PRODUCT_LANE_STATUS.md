@@ -8,7 +8,8 @@ solver fidelity attached to a provider profile.
 
 | Lane | Provider/product | Local evidence | External evidence | Claim ceiling |
 | --- | --- | --- | --- | --- |
-| `planar-moc-primitives-v1` | `plume.visual.planar-moc` -> `plume.visual.sectioned-tube@1` | Research-only lifecycle, retained planar field envelope, and claim-ceiling checks pass alongside the existing MOC diagnostic evidence | CJ-UEJ MOC diagnostic quantifies 10/19 centerline points (RMSE 0.06577) but remains not accepted; coupled reflected-field closure, production shock fitting, disjoint closure evidence, and provider-specific external validation remain pending | Research-only illustrative planar visualization; no production VIS/SIG/RAY/FPA claim |
+| `planar-moc-primitives-v1` | `plume.visual.planar-moc` -> `plume.visual.sectioned-tube@1` | Research-only lifecycle, retained planar field envelope, and claim-ceiling checks pass alongside the existing MOC diagnostic evidence | CJ-UEJ MOC diagnostic quantifies 10/19 centerline points (RMSE 0.06577) but remains not accepted; the 9-sample reflected-field closure fails independent total-pressure transport along shock-origin paths and the tangent ambient boundary (`1.18946e-6` log residual versus `1e-8`); production shock fitting, disjoint closure evidence, and provider-specific external validation remain pending | Research-only illustrative planar visualization; no production VIS/SIG/RAY/FPA claim |
+| `axisymmetric-rotational-moc-research-v1` | `plume.axisymmetric-nozzle-startline` -> open meridional research field | Source-bound radial startline contract, axisymmetric characteristic update, and bounded connected-open-mesh marcher remain explicitly non-promotable; THX5 and Eggers datasets are staged with source hashes and separate measurement channels | The THX5 parser reports 236,924 PIV rows and nine Raman stations per channel; its nearest plane to x/D=1 is x/D=1.0061437. The new Eggers reader verifies both tables and preserves all 30 exact profile stations and source row order. The x/R=0 profile still lacks r=0 and radial velocity, includes a subsonic outer layer, and has no pointwise uncertainty. Neither source has a matched model/operator comparison. See the [THX5 intake](nasa_thx5_measurement_intake_v1.json), [Eggers candidate record](nasa_eggers_mach222_validation_candidate_v1.json), and [Eggers measurement intake](nasa_eggers_measurement_intake_v1.json) | Research-only axisymmetric open flow; no physical-source admission, responsive shock, production Visualization, Signature, ray-transfer, or FPA claim |
 | `planar-moc-gray-transfer-v1` | `plume.planar-moc-gray-ray-transfer` -> `plume.optical.spectral-ray-transfer@1` | Cell-wise polygon intersections, wavelength interpolation, ordered gray segment composition, planar miss/out-of-plane masks, explicit slice-depth area weights, and Signature lineage pass local checks | Provider-bound planar ray/path comparison and external spectral evidence remain pending | Research-only gray transfer through a retained 2-D planar-MOC slice with caller-supplied per-cell optics and extrusion depth; no resolved 3-D, chemistry, detector, FPA, or external-validation claim |
 | `shock-cell-basic-v1` | `plume.straight-analytical` and `plume.shock-cell-analytical` -> `plume.visual.sectioned-tube@1` | Both bounded visual providers pass contract, deterministic-serialization, conformance, finite/positive geometry, straight-axis, arc/extent, channel-shape, and claim-ceiling checks | Corpus structure is verified; provider-specific benchmark/operator comparison remains pending | Engineering-approximate straight visual geometry and named features only; no spectral, ray, detector, mixing, or curved-flow claim |
 | `shock-cell-reduced-order-v1` | `plume.shock-train-reduced-order` -> `plume.visual.sectioned-tube@1` | Explicit calibration, physical-versus-safety termination, reduced-order geometry labels, visual-only capability, and canonical conformance checks pass | CJ-UEJ archive is verified; the same-phase pressure-extrema spacing operator is diagnostic-only, and the closure calibration/validation split remains blocked | Experimental visual envelope only; downstream cells are scaled reduced-order geometry; no resolved MOC, spectral, ray, detector, or FPA claim |
@@ -16,7 +17,7 @@ solver fidelity attached to a provider profile.
 | `washed-integral-v1` | `plume.visual.curved-integral` -> `plume.visual.sectioned-tube@1` | Canonical lifecycle, snapshot, curved sectioned-tube output, claim ceiling, and conformance tests pass | Provider-specific benchmark/operator comparison and curved-flow validation remain pending | Engineering-approximate curved visual geometry only; no spectral, ray, detector, or FPA claim |
 | `optical-transfer-v1` | `plume.gray-ray-transfer` -> `plume.optical.spectral-ray-transfer@1` | Exact finite-cylinder intervals, homogeneous and piecewise-axial slab/chord transfer, layer separation, miss semantics, and analytic/refinement checks | External sensor/path comparisons remain pending; gray analytic evidence is not corpus validation | Homogeneous or piecewise-axial gray transfer through a straight support only; no chemistry, atmosphere, detector, or FPA claim |
 | `curved-optical-transfer-v1` | `plume.curved-gray-ray-transfer` -> `plume.optical.spectral-ray-transfer@1` | Curved sectioned-support path intersections and homogeneous gray segment composition pass local provider checks | Curved path/operator comparison and external validation remain pending | Gray engineering transfer through conservative piecewise capsule supports only; no resolved curved-flow radiation or detector claim |
-| `focal-plane-array-v1` | No provider; validated downstream adapters and evaluation gallery | Explicit camera/optics identity, ray-to-pixel expected-electron integration, deterministic ADC expectation, source-bound projections, static gallery, and no-network interactive view pass local checks | Recovered corpus is hash-verified but has no FPA observation members; the separate alignment archive and camera/detector measurement contract remain pending | Deterministic expected-electron and expected-ADC-count views only; no externally validated FPA image, measured detector count, noise realization, or detection claim |
+| `focal-plane-array-v1` | No provider; locally tested downstream adapters and evaluation gallery | Ideal-pinhole and bounded Brown-Conrady mappings, ray-to-pixel expected-electron integration, deterministic ADC expectation, and seeded Poisson-plus-Gaussian samples pass local checks; exact-image/sample-bound static and offline interactive views expose raw/stored/measured samples and separate full-well/ADC masks; gallery artifacts carry SHA-256 digests | Recovered corpus and alignment archive are hash-verified, but the corpus has no FPA observation members; camera calibration, calibrated full-well/nonlinearity characterization, and calibrated detector observations are not admitted | Synthetic detector samples are engineering fixtures only; no calibrated or externally validated FPA image, detector-count/noise model, or detection claim |
 
 The local optical evidence is recorded in
 [`optical_transfer_validation_v1.json`](optical_transfer_validation_v1.json).
@@ -55,37 +56,63 @@ not consumed as the coupled-Euler boundary condition and does not change the
 open canonical reflected-field, refinement, physical-length, or external
 validation gates.
 
+The independent streamline-pressure audit now checks both shock-origin paths
+through the bounded MOC field and total-pressure conservation along its
+tangent ambient boundary. On the 9-sample fixture, both transport checks fail
+at `1.18946e-6` log pressure against `1e-8`, while the local boundary/source
+lineage audit passes. The closure remains available for research and its
+separate production-promotion gate remains false; this evidence does not
+qualify the planar-MOC lane for Signature, ray, or FPA promotion.
+
 The cross-product operator evidence is recorded in
 [`ray_signature_consistency_v1.json`](ray_signature_consistency_v1.json). It
 validates synthetic projected-area summation, ray misses, wavelength-grid
 identity, and parent snapshot lineage. It is an adapted, gray-approximate
 signature result and remains below the external-validation claim ceiling. The
-FPA boundary evidence is recorded in
+historical expected-value FPA boundary evidence is recorded in
 [`fpa_boundary_validation_v1.json`](fpa_boundary_validation_v1.json); the
-downstream lane has no provider ID. Its deterministic
+downstream lane has no provider ID. The current seeded-noise extension is
+recorded separately in
+[`fpa_noise_sampling_validation_v1.json`](fpa_noise_sampling_validation_v1.json).
+The deterministic
 `op.sensor.fpa-pixel-detector` and `op.sensor.fpa-digitization` are validated on
-a synthetic ray fixture. They preserve camera/optics identity and invalid
-masks, and produce expected ADC counts without sampling noise. They make no
-externally validated image, measured detector-count, noise-realization, or
-detection claim.
+a synthetic ray fixture. Seeded
+`op.sensor.fpa-noise-realization` samples Poisson photo-plus-dark charge and
+additive Gaussian residual noise from the expected image; its digitized sample
+retains the source-image and sample digests. An optional integer full-well
+capacity now clips stored charge and retains a detector-saturation mask
+distinct from the ADC rail mask; the sampled result retains the full-well
+setting and both masks. Tests check repeatability, the full-well boundary,
+mask lineage, and the declared mean/variance behavior. This is software
+sampling evidence only: the NumPy version and generator are recorded, but
+full-well calibration, blooming, nonlinearity, calibrated noise, real camera
+measurements, and detection remain outside the claim. See
+[`fpa_full_well_validation_v1.json`](fpa_full_well_validation_v1.json). The
+lane makes no externally validated image or measured detector-count claim.
 
 The FPA visualization/readiness record is preserved in
 [`fpa_visualization_readiness_v1.json`](fpa_visualization_readiness_v1.json).
 It makes the future detector-pixel-count measurement operator and required
 camera/detector metadata explicit, while keeping the recovered corpus's lack
 of FPA observation data as a blocker. A static or interactive FPA gallery is
-therefore an evaluation surface over deterministic operator output, not an
-external validation result.
+an evaluation surface over deterministic outputs and optional seeded synthetic
+samples, not an external validation result. The sample-view schemas, exact
+image/sample digest bindings, rendered mask review, and artifact hashes are
+recorded in
+[`fpa_sample_visualization_validation_v1.json`](fpa_sample_visualization_validation_v1.json).
 
 The branch-level quality and release freeze is recorded in
 [`release_freeze_v1.json`](release_freeze_v1.json). It is a local completion
 candidate, not an external-validation release: `release_ready` remains false.
 
-The basic and signature lanes are deliberately independent. The ray-to-signature
+The basic flow providers advertise Visualization only. A separate
+`evaluate_model_signature` composition may consume their standardized support
+with an explicit caller-owned gray or LTE line profile and return a
+non-production Signature study; it does not change the provider capability or
+make that far-field result an FPA input. The independent ray-to-signature
 adapter consumes a resolved ray result without changing either upstream
-provider. A comparison to a higher-fidelity solver may produce a residual
-report, but it must not modify the basic provider's configuration, training
-data, or claim ceiling.
+provider. Cross-fidelity comparisons produce residual reports and do not
+modify the basic provider's configuration, training data, or claim ceiling.
 
 ## Release gates
 
@@ -105,12 +132,33 @@ following are true:
    lineage. The shock-cell provider cannot satisfy these gates by supplying
    geometry alone.
 
-The recovered archive now satisfies the integrity gate. Repository fixtures
-and regression tests remain engineering evidence, not experimental validation;
-the exact external operator namespace remains distinct, while provider-specific
-comparisons and the separate alignment archive still block external claims.
+The recovered Version 8 and separate alignment archives now satisfy the
+integrity gate. Repository fixtures and regression tests remain engineering
+evidence, not experimental validation; the exact external operator namespace
+remains distinct, while provider-specific comparisons, source/member rights,
+and missing FPA observations still block external claims.
 
-The standalone planar-MOC foundation is recorded in
+**Current report note — 2026-12-12:** the checked-in
+[`moc_primitive_validation_v1.json`](moc_primitive_validation_v1.json) below
+is a historical candidate report. The latest dirty-tree diagnostic is
+[`moc_primitive_validation_candidate_2026-12-12.json`](moc_primitive_validation_candidate_2026-12-12.json)
+with its compressed full trace at
+[`moc_primitive_validation_candidate_2026-12-12.json.gz`](moc_primitive_validation_candidate_2026-12-12.json.gz).
+It records 72 cases, 46 failure/diagnostic records, and
+`moc-foundation-gate-failed`; source admission and low-fidelity promotion
+remain false. See the [execution roadmap](../product_suite_execution_roadmap_v1.md)
+for the next physical-source packet.
+
+The [caustic branch refinement screen](moc_caustic_branch_refinement_candidate_v1.json)
+adds 12 planar research cases across M=1.9/2.0 and 8–256 source samples. Both
+event edges are C−, and the finite-resolution edge pair's direct jump residuals
+shrink under refinement. Linear inverse-count fits estimate the caustic locus,
+with all-count and finest-three locations agreeing within 0.00017 m axially
+and 0.000009 m radially. The edge-separation extrapolation is consistent with
+a zero-strength onset, but is not an error bound or shock solution. This does
+not close the caustic support gap or admit a source.
+
+The standalone planar-MOC foundation baseline is recorded in
 [`moc_primitive_validation_v1.json`](moc_primitive_validation_v1.json). Its
 reflected characteristic zone now has explicit connected one-perimeter mesh
 evidence, the shock candidate records total-pressure loss, and a separate
@@ -230,8 +278,11 @@ It confirms that the two visual providers expose only
 `core_radius_fraction` and `opacity_weight`, so the HOTWAKE Mach-disk operator
 cannot be applied. The visual feature operator now has a branch-aware,
 no-extrapolation comparator, but the 606-point corpus relation supplies no
-explicit branch ID and the providers supply no Mach-disk feature or operating
-branch channel, so its execution is recorded as blocked. It also keeps BSUV2, EMAP, and ALSI in their declared
+explicit branch ID. The basic solver's centerline-compression endpoint proxy
+is now labeled `centerline_compression_endpoint_proxy_m` and tracked separately
+from provider outputs; it cannot satisfy the physical Mach-disk-position
+requirement. The comparison remains blocked until a physical feature output
+and branch crosswalk are available. It also keeps BSUV2, EMAP, and ALSI in their declared
 sensor-space or band-integrated measurement spaces instead of comparing them
 to the synthetic intrinsic signature table. The typed spectral comparison
 boundary now blocks cross-space pairs before residual calculation, and the
@@ -324,10 +375,12 @@ The fidelity-specific local report is generated with:
 ```bash
 python3 scripts/validate_product_lanes.py \
   --corpus /path/to/plume_validation_data_v8.zip \
+  --alignment /path/to/plume_mvp_validation_alignment_v1.zip \
   --output product-lane-report.json
 
 python3 scripts/validate_provider_comparisons.py \
   --corpus /path/to/plume_validation_data_v8.zip \
+  --alignment /path/to/plume_mvp_validation_alignment_v1.zip \
   --output provider-comparison-preflight.json
 ```
 

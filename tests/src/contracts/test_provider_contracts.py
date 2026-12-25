@@ -393,3 +393,153 @@ def test_session_close_raises_typed_failure() -> None:
     session.snapshot(_FixtureOperatingState())
   ####
 ####
+
+
+def test_provenance_rejects_malformed_identity_and_metadata() -> None:
+  import pytest
+
+  for options in (
+    {'provider_id': ' '}, {'provider_version': ''},
+    {'source_references': ('',)}, {'calibration_id': ' '},
+    {'metadata': {'': 'value'}}, {'metadata': {'version': 1}},
+  ):
+    with pytest.raises(ValueError):
+      PlumeProvenance(**{'provider_id': 'provider', 'provider_version': '1', **options})
+    ####
+  ####
+  with pytest.raises(TypeError):
+    PlumeProvenance(provider_id='provider', provider_version='1', source_references='abc')
+  ####
+####
+
+
+def test_execution_profile_rejects_inconsistent_batch_limits() -> None:
+  from dataclasses import replace
+
+  import pytest
+
+  profile = _descriptor().execution
+  for size in (0, -1, True, 1.5):
+    with pytest.raises(ValueError, match='positive integer'):
+      replace(profile, maximum_direction_batch_size=size)
+    ####
+  ####
+  with pytest.raises(ValueError, match='requires direction batching'):
+    replace(profile, supports_direction_batching=False)
+  ####
+  assert replace(profile, supports_direction_batching=False, maximum_direction_batch_size=None)
+####
+
+
+def test_descriptor_rejects_ambiguous_identity_and_versions() -> None:
+  from dataclasses import replace
+
+  descriptor = _descriptor(CapabilityId.SPATIAL_SUPPORT)
+  for name in ('provider_id', 'provider_version', 'definition_schema_id',
+               'configuration_schema_id', 'operating_state_schema_id'):
+    with pytest.raises(ValueError):
+      replace(descriptor, **{name: ' '})
+    ####
+  ####
+  for version in (True, 1.5, 0, -1):
+    with pytest.raises(ValueError):
+      replace(descriptor, core_contract_major_version=version)
+    ####
+    with pytest.raises(ValueError):
+      replace(descriptor, capability_versions={CapabilityId.SPATIAL_SUPPORT: version})
+    ####
+  ####
+####
+
+
+def test_snapshot_rejects_mismatched_provider_provenance() -> None:
+  from dataclasses import replace
+  from exhaust_plume.contracts import ContractViolationError
+
+  snapshot = _SignatureOnlyProvider().create_session(
+    _FixtureDefinition(), _FixtureConfiguration(),
+  ).snapshot(_FixtureOperatingState())
+  for provenance in (
+    replace(snapshot.provenance, provider_id='another-provider'),
+    replace(snapshot.provenance, provider_version='2.0.0'),
+  ):
+    with pytest.raises(ContractViolationError, match='provenance'):
+      replace(snapshot, provenance=provenance)
+    ####
+  ####
+  with pytest.raises(ValueError, match='snapshot_id'):
+    replace(snapshot, snapshot_id=' ')
+  ####
+####
+
+
+def test_termination_report_rejects_untyped_or_nonfinite_evidence() -> None:
+  from dataclasses import replace
+  from exhaust_plume.contracts.termination import TerminationReason, TerminationReport
+
+  report = TerminationReport(
+    reason=TerminationReason.SPATIAL_DOMAIN_LIMIT, is_physical=False,
+    message='bounded domain', diagnostics={'residual': 0.1},
+  )
+  for change in (
+    {'reason': 'spatial-domain-limit'}, {'is_physical': 1}, {'message': ' '},
+    {'diagnostics': {'': 1}}, {'diagnostics': {'residual': float('nan')}},
+    {'diagnostics': {'residual': True}},
+  ):
+    with pytest.raises(ValueError):
+      replace(report, **change)
+    ####
+  ####
+####
+
+
+def test_legacy_radiometry_results_reject_false_capability_identity() -> None:
+  from dataclasses import replace
+  from exhaust_plume.contracts import ContractViolationError
+
+  signature = _SignatureOnlyCapability().evaluate(_signature_query())
+  ray = _RayCapability().transfer(_ray_query())
+  for result in (signature, ray):
+    for change in (
+      {'capability_id': CapabilityId.SPATIAL_SUPPORT}, {'major_version': True},
+      {'major_version': 2}, {'provenance_id': ' '},
+    ):
+      with pytest.raises(ContractViolationError):
+        replace(result, **change)
+      ####
+    ####
+  ####
+  with pytest.raises(ContractViolationError):
+    replace(signature, quality_flags='warning')
+  ####
+  with pytest.raises(ContractViolationError):
+    replace(ray, source_spectral_radiance_w_sr_m=np.empty((0, 2)),
+            background_transmittance=np.empty((0, 2)))
+  ####
+####
+
+
+def test_descriptor_applicability_and_fidelity_are_unambiguous() -> None:
+  from dataclasses import replace
+
+  descriptor = _descriptor()
+  with pytest.raises(ValueError):
+    replace(descriptor.fidelity, validation_level=' ')
+  ####
+  for bounds in ({' ': (0, 1)}, {'x': (True, 2)}, {'x': (0, float('inf'))},
+                 {'x': (2, 1)}, {'x': (0,)}):
+    with pytest.raises(ValueError):
+      replace(descriptor.applicability, bounds=bounds)
+    ####
+  ####
+  with pytest.raises(TypeError):
+    replace(descriptor.applicability, supported_species='gas')
+  ####
+  with pytest.raises(ValueError):
+    replace(descriptor.applicability, supported_species=(' ',))
+  ####
+  bounds = {'x': (0.0, None)}
+  result = replace(descriptor.applicability, bounds=bounds)
+  bounds.clear()
+  assert result.bounds['x'] == (0.0, None)
+####

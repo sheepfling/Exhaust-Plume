@@ -13,6 +13,18 @@ from exhaust_plume.contracts.errors import AngularDomainError, ContractViolation
 FloatArray = NDArray[np.float64]
 
 
+def _validate_result_identity(
+  capability_id: CapabilityId, expected: CapabilityId, major_version: int, provenance_id: str,
+) -> None:
+  if capability_id is not expected or type(major_version) is not int or major_version != 1:
+    raise ContractViolationError('result capability identity must match its versioned contract')
+  ####
+  if not isinstance(provenance_id, str) or not provenance_id.strip():
+    raise ContractViolationError('provenance_id must not be empty')
+  ####
+####
+
+
 def _readonly_float_array(value: NDArray[np.floating] | NDArray[np.integer] | list[float] | tuple[float, ...]) -> FloatArray:
   array = np.array(value, dtype=np.float64, copy=True)
   array.flags.writeable = False
@@ -78,6 +90,10 @@ class DirectionalSpectralIntensityResult:
   major_version: int = 1
 
   def __post_init__(self) -> None:
+    _validate_result_identity(
+      self.capability_id, CapabilityId.DIRECTIONAL_SPECTRAL_INTENSITY,
+      self.major_version, self.provenance_id,
+    )
     wavelengths = _readonly_float_array(self.wavelength_m)
     directions = _readonly_float_array(self.source_to_observer_direction_plume)
     intensity = _readonly_float_array(self.spectral_radiant_intensity_w_sr_m)
@@ -89,8 +105,10 @@ class DirectionalSpectralIntensityResult:
     if not np.isfinite(intensity).all() or (intensity < 0).any():
       raise ContractViolationError('spectral intensity must be finite and nonnegative')
     ####
-    if not self.provenance_id:
-      raise ContractViolationError('provenance_id must not be empty')
+    if isinstance(self.quality_flags, str) or any(
+      not isinstance(flag, str) or not flag.strip() for flag in self.quality_flags
+    ):
+      raise ContractViolationError('quality flags must be nonempty strings')
     ####
     object.__setattr__(self, 'wavelength_m', wavelengths)
     object.__setattr__(self, 'source_to_observer_direction_plume', directions)
@@ -144,9 +162,12 @@ class SpectralRayTransferResult:
   major_version: int = 1
 
   def __post_init__(self) -> None:
+    _validate_result_identity(
+      self.capability_id, CapabilityId.SPECTRAL_RAY_TRANSFER, self.major_version, self.provenance_id,
+    )
     source = _readonly_float_array(self.source_spectral_radiance_w_sr_m)
     transmittance = _readonly_float_array(self.background_transmittance)
-    if source.ndim != 2 or transmittance.shape != source.shape:
+    if source.ndim != 2 or 0 in source.shape or transmittance.shape != source.shape:
       raise ContractViolationError('ray-transfer arrays must have matching shape (n_ray, n_lambda)')
     ####
     if not np.isfinite(source).all() or (source < 0).any():
@@ -154,9 +175,6 @@ class SpectralRayTransferResult:
     ####
     if not np.isfinite(transmittance).all() or (transmittance < 0).any() or (transmittance > 1).any():
       raise ContractViolationError('background transmittance must be finite and in [0, 1]')
-    ####
-    if not self.provenance_id:
-      raise ContractViolationError('provenance_id must not be empty')
     ####
     object.__setattr__(self, 'source_spectral_radiance_w_sr_m', source)
     object.__setattr__(self, 'background_transmittance', transmittance)

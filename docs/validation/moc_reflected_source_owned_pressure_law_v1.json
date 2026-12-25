@@ -1,0 +1,96 @@
+{
+  "schema_id": "moc_reflected_source_owned_pressure_law_diagnostic_v1",
+  "generated_date_utc": "2026-12-12",
+  "evidence_status": "diagnostic_candidate_rejected_for_global_closure",
+  "source_case": {
+    "gas": "calorically perfect dry air",
+    "model_lane": "CharacteristicState simple-wave nozzle-lip research lane; separate from axisymmetric rotational MOC",
+    "exit_mach": 2.0,
+    "total_pressure_Pa": 2000000.0,
+    "total_temperature_K": 900.0,
+    "exit_radius_m": 0.05,
+    "ambient_pressure_Pa": 101325.0,
+    "fan_sample_count": 17,
+    "open_zone_node_count": 153,
+    "open_zone_cell_count": 152
+  },
+  "source_owned_start_trace": {
+    "selection": "zone nodes with boundary_index=0, ordered by centerline_index",
+    "sample_count": 17,
+    "zero_strength_start_geometry_valid": true,
+    "starts_at_audited_ambient_boundary": true,
+    "x_strictly_increases": true,
+    "y_strictly_decreases": true,
+    "first_point_m": [
+      0.267621192,
+      0.121093224
+    ],
+    "last_point_m": [
+      0.468348281,
+      0.076305926
+    ],
+    "total_pressure_Pa": 2000000.0,
+    "static_pressure_start_Pa": 101325.000000105,
+    "static_pressure_end_Pa": 32340.432989752,
+    "post_shock_states_provided": false
+  },
+  "scope_limitations": [
+    "The source construction does not implement axisymmetric rotational source terms.",
+    "The open reflected zone and this pressure-law probe do not establish a closed plume source or validate a product."
+  ],
+  "tested_downstream_angle_law": {
+    "description": "At each exact source state, invert the weak attached-shock polar to ambient static pressure and turn toward the centerline.",
+    "pressure_residual_tolerance": 1e-10,
+    "turn_convention": "negative signed flow turn; shock tangent theta_upstream - beta",
+    "representative_source_samples": [
+      {
+        "index": 7,
+        "y_m": 0.107531847,
+        "upstream_flow_angle_rad": 0.146054124,
+        "upstream_pressure_Pa": 63422.244824,
+        "compression_turn_magnitude_rad": 0.1137513,
+        "downstream_flow_angle_rad": 0.0323028
+      },
+      {
+        "index": 8,
+        "y_m": 0.104960118,
+        "upstream_flow_angle_rad": 0.129825888,
+        "upstream_pressure_Pa": 59095.825488,
+        "compression_turn_magnitude_rad": 0.1300883,
+        "downstream_flow_angle_rad": -0.0002624
+      },
+      {
+        "index": 16,
+        "y_m": 0.076305926,
+        "upstream_flow_angle_rad": 0.0,
+        "upstream_pressure_Pa": 32340.432990,
+        "compression_turn_magnitude_rad": 0.264035,
+        "downstream_flow_angle_rad": -0.264035
+      }
+    ],
+    "centerline_compatibility": false,
+    "interpretation": "The angle crosses zero at y=0.10496 m, above the centerline. Pointwise ambient-pressure matching is not a valid global downstream closure for this source."
+  },
+  "marched_candidate": {
+    "status": "upstream_field_failure",
+    "supported_shock_sample_count": 8,
+    "failed_sample_index": 8,
+    "failed_point_m": [
+      0.4438950183,
+      0.0605466121
+    ],
+    "failure": "No source-zone upstream state exists at the candidate shock point.",
+    "post_shock_field_assembled": false,
+    "physical_closure_verified": false,
+    "source_admitted": false,
+    "production_claim_allowed": false,
+    "low_fidelity_promotion_allowed": false
+  },
+  "verification": {
+    "command": "PYTHONPATH=.:src pytest -q tests/src/models/moc/test_nozzle_lip_expansion.py",
+    "result": "12 passed in 1.45s",
+    "ruff": "passed for tests/src/models/moc/test_nozzle_lip_expansion.py",
+    "pyright": "0 errors, 0 warnings, 0 informations for tests/src/models/moc/test_nozzle_lip_expansion.py"
+  },
+  "next_gate": "Derive and solve the shock and connected post-shock characteristic field together, preserving source support, centerline symmetry, ambient boundaries, and responsive shock conditions."
+}

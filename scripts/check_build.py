@@ -1,15 +1,572 @@
-"""Build and exercise a wheel in isolated temporary environments."""
+"""Build a source distribution and exercise its wheel in a temporary environment."""
 
 from __future__ import annotations
 
 import argparse
+import base64
+import configparser
+import csv
+from email.parser import BytesParser
+import gzip
+from hashlib import sha256
+import io
+import json
 import os
+import posixpath
+import re
+import shutil
+from stat import S_ISLNK
 import subprocess
 import sys
+import tarfile
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from zipfile import BadZipFile, ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
+REQUIRED_CONSOLE_SCRIPTS = {
+  'exhaust-plume': 'exhaust_plume.models.plume.run_plume_solve:main',
+  'exhaust-plume-visualize': 'exhaust_plume.products.visual_cli:main',
+  'exhaust-plume-signature': 'exhaust_plume.products.signature_cli:main',
+  'exhaust-plume-validate': 'exhaust_plume.validation.cli:main',
+}
+PRODUCT_GUIDE_LINKED_DOCS = (
+  'docs/validation/candidate_path_inventory_v1.csv',
+  'docs/validation/README.md',
+  'docs/validation/source_rights_audit_v1.md',
+  'docs/README.md',
+  'docs/radiant_plume.md',
+  'docs/mvp_product_alignment.md',
+  'docs/interface_contracts_v1.md',
+  'docs/validity_envelope.md',
+  'docs/api_008a_public_symbol_inventory.md',
+  'docs/product_suite_master_plan_v1.md',
+  'docs/product_suite_execution_roadmap_v1.md',
+  'docs/product_suite_completion_plan_v1.md',
+  'docs/product_suite_candidate_reconciliation_v1.md',
+  'docs/visualization_evaluation_plan_v1.md',
+)
+PUBLIC_ASSET_VERIFICATION_FILES = (
+  'tests/src/contracts/test_public_asset_inventory.py',
+  'scripts/check_public_contract_assets.py',
+  'scripts/generate_public_contract_assets.py',
+  'scripts/generate_public_contract_fixtures.py',
+)
+TOOLING_VERIFICATION_FILES = (
+  '.github/workflows/ci.yml',
+  'tests/src/util/test_numeric.py',
+  'scripts/validate_product_lanes.py',
+  'scripts/validate_lane_releases.py',
+  'tests/src/validation/test_product_lane_validation.py',
+  'tests/src/validation/test_lane_release_manifest.py',
+  'docs/validation/product_lane_validation_v1.json',
+  'docs/validation/lane_release_manifest_v1.json',
+  'tests/src/validation/test_build_source_snapshot.py',
+  'tests/src/validation/test_ci_runner.py',
+  'tests/src/validation/test_pytest_junit_summary.py',
+  'scripts/summarize_pytest_junit.py',
+)
+ROADMAP_VERIFICATION_FILES = (
+  'scripts/check_candidate_inventory.py',
+  'tests/src/validation/test_candidate_inventory.py',
+)
+PRODUCT_EXAMPLE_ASSETS = (
+  'visual_asset_v1.json',
+  'signature_asset_v1.json',
+  'signature_request_v1.json',
+  'signature_time_asset_v1.json',
+  'signature_time_request_v1.json',
+)
+
+
+def _local_markdown_targets(name: str, content: str) -> set[str]:
+  """Resolve inline local links relative to their Markdown document."""
+  return {
+    posixpath.normpath(posixpath.join(posixpath.dirname(name), destination.split('#', 1)[0]))
+    for destination in re.findall(r'\[[^\]]*\]\(([^ )]+)(?:\s+[^)]*)?\)', content)
+    if '://' not in destination and not destination.startswith(('#', 'mailto:'))
+  }
+####
+REQUIRED_WHEEL_MODULES = (
+  'exhaust_plume/products/_export_staging.py',
+  'exhaust_plume/products/visual_cli.py',
+  'exhaust_plume/products/signature_cli.py',
+  'exhaust_plume/validation/cli.py',
+)
+
+
+def verify_wheel_contents(path: Path) -> bytes:
+  """Verify this project's wheel inventory and return its package metadata."""
+  with ZipFile(path) as archive:
+    entries = archive.infolist()
+    if any(
+      '\\' in entry.filename or S_ISLNK(entry.external_attr >> 16)
+      or entry.filename.startswith('/')
+      or ':' in entry.filename.split('/')[0]
+      or any(part in ('', '.', '..') for part in entry.filename.rstrip('/').split('/'))
+      for entry in entries
+    ):
+      raise ValueError('unsafe wheel entry')
+    ####
+    names = [entry.filename for entry in entries if not entry.is_dir()]
+    if len(names) != len(set(names)) or any(
+      any(part in ('', '.', '..') for part in name.split('/')) for name in names
+    ):
+      raise ValueError('duplicate or unsafe wheel paths')
+    ####
+    if archive.testzip() is not None:
+      raise ValueError('wheel CRC mismatch')
+    ####
+    metadata = [name for name in names if name.endswith('.dist-info/METADATA')]
+    if len(metadata) != 1 or 'exhaust_plume/__init__.py' not in names:
+      raise ValueError('wheel lacks unique metadata or the package')
+    ####
+    missing = sorted(set(REQUIRED_WHEEL_MODULES) - set(names))
+    if missing:
+      raise ValueError(f'wheel lacks required product modules: {missing}')
+    ####
+    prefix = metadata[0].removesuffix('METADATA')
+    record = prefix + 'RECORD'
+    if prefix + 'WHEEL' not in names or record not in names:
+      raise ValueError('wheel lacks WHEEL or RECORD')
+    ####
+    entry_points = prefix + 'entry_points.txt'
+    if entry_points not in names:
+      raise ValueError('wheel lacks console entry points')
+    ####
+    parser = configparser.ConfigParser(interpolation=None)
+    parser.optionxform = str
+    try:
+      parser.read_string(archive.read(entry_points).decode('utf-8'))
+    except (UnicodeError, configparser.Error) as error:
+      raise ValueError('invalid wheel entry points') from error
+    ####
+    scripts = dict(parser['console_scripts']) if parser.has_section('console_scripts') else {}
+    if scripts != REQUIRED_CONSOLE_SCRIPTS:
+      raise ValueError('wheel console entry points differ from the product contract')
+    ####
+    rows = csv.reader(io.StringIO(archive.read(record).decode('utf-8'), newline=''))
+    seen: set[str] = set()
+    for row in rows:
+      if len(row) != 3:
+        raise ValueError('invalid wheel RECORD row')
+      ####
+      name, digest, size = row
+      if name in seen or name not in names:
+        raise ValueError('duplicate or missing wheel RECORD entry')
+      ####
+      seen.add(name)
+      if name == record:
+        if digest or size:
+          raise ValueError('wheel RECORD must not hash itself')
+        ####
+        continue
+      ####
+      data = archive.read(name)
+      expected = 'sha256=' + base64.urlsafe_b64encode(sha256(data).digest()).rstrip(b'=').decode('ascii')
+      if digest != expected or size != str(len(data)):
+        raise ValueError(f'wheel RECORD mismatch: {name}')
+      ####
+    ####
+    if seen != set(names):
+      raise ValueError('wheel RECORD inventory differs from archive')
+    ####
+    return archive.read(metadata[0])
+  ####
+####
+
+
+def verify_source_contract_assets(archive_path: Path) -> None:
+  """Verify the source distribution carries the published contract files."""
+  with tarfile.open(archive_path, 'r:gz') as archive:
+    files: dict[str, tarfile.TarInfo] = {}
+    roots: set[str] = set()
+    for member in archive.getmembers():
+      parts = member.name.split('/')
+      if (
+        not parts or '\\' in member.name or ':' in parts[0]
+        or any(part in ('', '.', '..') for part in parts)
+      ):
+        raise ValueError(f'unsafe source distribution path: {member.name}')
+      ####
+      roots.add(parts[0])
+      if len(roots) != 1:
+        raise ValueError('source distribution must have one package root')
+      ####
+      if member.isdir():
+        continue
+      ####
+      if not member.isfile() or len(parts) < 2:
+        raise ValueError(f'unsupported source distribution entry: {member.name}')
+      ####
+      name = '/'.join(parts[1:])
+      if name in files:
+        raise ValueError(f'duplicate source distribution entry: {name}')
+      ####
+      files[name] = member
+    ####
+    manifest_member = files.get('schemas/public_contract_manifest_v1.json')
+    if manifest_member is None:
+      raise ValueError('source distribution lacks the public contract manifest')
+    ####
+    stream = archive.extractfile(manifest_member)
+    if stream is None:
+      raise ValueError('source distribution contract manifest is unreadable')
+    ####
+    with stream:
+      manifest = json.load(stream)
+    ####
+    if not isinstance(manifest, dict):
+      raise ValueError('source contract manifest must be an object')
+    ####
+    guide = files.get('docs/product_mvp.md')
+    if guide is None:
+      raise ValueError('source distribution lacks the product MVP guide')
+    ####
+    guide_stream = archive.extractfile(guide)
+    if guide_stream is None:
+      raise ValueError('source product MVP guide is unreadable')
+    ####
+    with guide_stream:
+      guide_content = guide_stream.read().decode('utf-8')
+      if not guide_content.strip():
+        raise ValueError('source product MVP guide is empty')
+      ####
+    ####
+    missing = sorted(_local_markdown_targets('docs/product_mvp.md', guide_content) - files.keys())
+    if missing:
+      raise ValueError(f'source product MVP guide references missing file: {missing[0]}')
+    ####
+    for name in PRODUCT_GUIDE_LINKED_DOCS:
+      member = files.get(name)
+      if member is None:
+        raise ValueError(f'source distribution lacks linked product document: {name}')
+      ####
+      stream = archive.extractfile(member)
+      if stream is None:
+        raise ValueError(f'unreadable linked product document: {name}')
+      ####
+      with stream:
+        content = stream.read().decode('utf-8')
+        if not content.strip():
+          raise ValueError(f'empty linked product document: {name}')
+        ####
+      ####
+      if name == 'docs/product_suite_master_plan_v1.md':
+        missing = sorted(_local_markdown_targets(name, content) - files.keys())
+        if missing:
+          raise ValueError(f'linked product document {name} references missing file: {missing[0]}')
+        ####
+      ####
+    ####
+    # The documentation index is an entry point in the source distribution.
+    index_member = files.get('docs/README.md')
+    if index_member is not None:
+      index_stream = archive.extractfile(index_member)
+      if index_stream is None:
+        raise ValueError('source documentation index is unreadable')
+      ####
+      with index_stream:
+        index = index_stream.read().decode('utf-8')
+      ####
+      for destination in re.findall(r'\[[^\]]*\]\(([^ )]+)(?:\s+[^)]*)?\)', index):
+        if '://' in destination or destination.startswith(('#', 'mailto:')):
+          continue
+        ####
+        target = posixpath.normpath(posixpath.join('docs', destination.split('#', 1)[0]))
+        if target not in files:
+          raise ValueError(f'source documentation index links to missing file: {target}')
+        ####
+      ####
+    ####
+    for name in ROADMAP_VERIFICATION_FILES + PUBLIC_ASSET_VERIFICATION_FILES + TOOLING_VERIFICATION_FILES:
+      if name not in files:
+        raise ValueError(f'source distribution lacks roadmap verification file: {name}')
+      ####
+    ####
+    smoke = files.get('tests/installed_smoke.py')
+    if smoke is None:
+      raise ValueError('source distribution lacks installed smoke script')
+    ####
+    smoke_stream = archive.extractfile(smoke)
+    if smoke_stream is None:
+      raise ValueError('source installed smoke script is unreadable')
+    ####
+    with smoke_stream:
+      if not smoke_stream.read().strip():
+        raise ValueError('source installed smoke script is empty')
+      ####
+    ####
+    for name in PRODUCT_EXAMPLE_ASSETS:
+      member = files.get(f'fixtures/products/{name}')
+      if member is None:
+        raise ValueError(f'source distribution lacks product example: {name}')
+      ####
+      example = archive.extractfile(member)
+      if example is None:
+        raise ValueError(f'unreadable product example: {name}')
+      ####
+      with example:
+        json.load(example)
+      ####
+    ####
+    for directory, key in (('schemas', 'schemas'), ('fixtures/contracts', 'fixtures')):
+      if not isinstance(manifest.get(key), list) or not manifest[key]:
+        raise ValueError(f'source contract manifest has no {key}')
+      ####
+      seen: set[str] = set()
+      for record in manifest[key]:
+        if not isinstance(record, dict):
+          raise ValueError('invalid public contract asset record')
+        ####
+        name = record.get('file')
+        digest = record.get('sha256')
+        if (not isinstance(name, str) or not name or Path(name).name != name
+            or '\\' in name or ':' in name or name in ('.', '..') or name in seen):
+          raise ValueError('invalid public contract asset name')
+        ####
+        if not isinstance(digest, str) or not re.fullmatch(r'[0-9a-f]{64}', digest):
+          raise ValueError(f'invalid public contract asset digest: {name}')
+        ####
+        seen.add(name)
+        member = files.get(f'{directory}/{name}')
+        if member is None:
+          raise ValueError(f'source distribution lacks {directory}/{name}')
+        ####
+        asset = archive.extractfile(member)
+        if asset is None:
+          raise ValueError(f'unreadable source distribution asset: {name}')
+        ####
+        with asset:
+          if sha256(asset.read()).hexdigest() != digest:
+            raise ValueError(f'source distribution asset digest mismatch: {name}')
+          ####
+        ####
+      ####
+      archived = {
+        name.removeprefix(directory + '/')
+        for name in files
+        if name.startswith(directory + '/')
+      }
+      if key == 'schemas':
+        archived.discard('public_contract_manifest_v1.json')
+        archived.discard('public_contract_freeze_v1.json')
+      ####
+      if archived != seen:
+        raise ValueError(f'source distribution {key} inventory differs from the manifest')
+      ####
+    ####
+  ####
+####
+
+
+def verify_package_parity(wheel_path: Path, source_path: Path) -> None:
+  """Require identical project package files in the wheel and source archive."""
+  with ZipFile(wheel_path) as wheel, tarfile.open(source_path, 'r:gz') as source:
+    wheel_files = {
+      entry.filename for entry in wheel.infolist()
+      if not entry.is_dir() and entry.filename.startswith('exhaust_plume/')
+    }
+    source_files: dict[str, tarfile.TarInfo] = {}
+    for member in source.getmembers():
+      parts = member.name.split('/')
+      if member.isfile() and len(parts) >= 4 and parts[1:3] == ['src', 'exhaust_plume']:
+        name = '/'.join(parts[2:])
+        if name in source_files:
+          raise ValueError(f'duplicate source package file: {name}')
+        ####
+        source_files[name] = member
+      ####
+    ####
+    if not wheel_files or wheel_files != source_files.keys():
+      raise ValueError('wheel and source package inventories differ')
+    ####
+    for name, member in source_files.items():
+      stream = source.extractfile(member)
+      if stream is None:
+        raise ValueError(f'unreadable source package file: {name}')
+      ####
+      with stream:
+        if sha256(stream.read()).digest() != sha256(wheel.read(name)).digest():
+          raise ValueError(f'wheel and source package bytes differ: {name}')
+        ####
+      ####
+    ####
+  ####
+####
+
+
+def verify_distribution_metadata(wheel_metadata: bytes, source_path: Path) -> str:
+  """Require matching project identity and dependency metadata in both distributions."""
+  with tarfile.open(source_path, 'r:gz') as archive:
+    entries = [
+      member for member in archive.getmembers()
+      if member.isfile() and len(member.name.split('/')) == 2
+      and member.name.endswith('/PKG-INFO')
+    ]
+    if len(entries) != 1:
+      raise ValueError('source distribution requires one root package metadata file')
+    ####
+    stream = archive.extractfile(entries[0])
+    if stream is None:
+      raise ValueError('source package metadata is unreadable')
+    ####
+    with stream:
+      source_metadata = stream.read()
+    ####
+  ####
+  identities = []
+  dependency_metadata = []
+  for metadata in (wheel_metadata, source_metadata):
+    message = BytesParser().parsebytes(metadata)
+    names, versions = message.get_all('Name', []), message.get_all('Version', [])
+    if (
+      len(names) != 1 or re.sub(r'[-_.]+', '-', names[0]).lower() != 'exhaust-plume'
+      or len(versions) != 1 or not versions[0].strip()
+    ):
+      raise ValueError('invalid distribution package name or version')
+    ####
+    identities.append(versions[0])
+    python_requirements = message.get_all('Requires-Python', [])
+    if len(python_requirements) > 1:
+      raise ValueError('duplicate Requires-Python metadata')
+    ####
+    dependency_metadata.append((
+      python_requirements, sorted(message.get_all('Requires-Dist', [])),
+      sorted(message.get_all('Provides-Extra', [])),
+    ))
+  ####
+  if identities[0] != identities[1]:
+    raise ValueError('wheel and source distribution versions differ')
+  ####
+  if dependency_metadata[0] != dependency_metadata[1]:
+    raise ValueError('wheel and source distribution dependency metadata differ')
+  ####
+  return identities[0]
+####
+
+
+def _file_sha256(path: Path) -> str:
+  digest = sha256()
+  with path.open('rb') as stream:
+    for chunk in iter(lambda: stream.read(1024 * 1024), b''):
+      digest.update(chunk)
+    ####
+  ####
+  return digest.hexdigest()
+####
+
+
+def _source_state() -> tuple[str | None, bool]:
+  """Read the checkout identity and cleanliness for the build record."""
+  try:
+    head = subprocess.run(
+      ['git', '-C', str(ROOT), 'rev-parse', '--verify', 'HEAD'],
+      capture_output=True, text=True, check=True,
+    ).stdout.strip()
+    status = subprocess.run(
+      ['git', '-C', str(ROOT), 'status', '--porcelain=v1', '--untracked-files=all'],
+      capture_output=True, text=True, check=True,
+    ).stdout
+  except (OSError, subprocess.CalledProcessError):
+    return None, False
+  ####
+  return head or None, not status
+####
+
+
+def _export_commit(commit: str, destination: Path) -> str:
+  """Export a resolved commit without reading files from the working tree."""
+  resolved = subprocess.run(
+    ['git', '-C', str(ROOT), 'rev-parse', '--verify', '--end-of-options', f'{commit}^{{commit}}'],
+    capture_output=True, text=True, check=True,
+  ).stdout.strip()
+  archive_path = destination.parent / 'source.tar'
+  with archive_path.open('wb') as output:
+    subprocess.run(
+      ['git', '-C', str(ROOT), 'archive', '--format=tar', resolved],
+      stdout=output, check=True,
+    )
+  ####
+  destination.mkdir()
+  with tarfile.open(archive_path) as archive:
+    for member in archive:
+      target = destination / member.name
+      if not target.resolve().is_relative_to(destination.resolve()):
+        raise ValueError('unsafe path in committed archive')
+      ####
+      if member.isdir():
+        target.mkdir(parents=True, exist_ok=True)
+      elif member.isfile():
+        target.parent.mkdir(parents=True, exist_ok=True)
+        stream = archive.extractfile(member)
+        if stream is None:
+          raise ValueError('unreadable file in committed archive')
+        ####
+        with stream, target.open('wb') as output:
+          shutil.copyfileobj(stream, output)
+        ####
+        target.chmod(member.mode & 0o777)
+      else:
+        raise ValueError('unsupported entry in committed archive')
+      ####
+    ####
+  ####
+  return resolved
+####
+
+
+def _commit_timestamp(commit: str) -> str:
+  """Return the resolved commit's Unix timestamp for reproducible builds."""
+  timestamp = subprocess.run(
+    ['git', '-C', str(ROOT), 'show', '-s', '--format=%ct', '--end-of-options', commit],
+    capture_output=True, text=True, check=True,
+  ).stdout.strip()
+  if not timestamp.isdecimal():
+    raise ValueError('commit timestamp is not a nonnegative integer')
+  ####
+  return timestamp
+####
+
+
+def _normalize_source_archive(path: Path, epoch: int) -> None:
+  """Write deterministic source archive metadata without changing file contents."""
+  if not 0 <= epoch <= 0xffffffff:
+    raise ValueError('source date epoch is outside the gzip timestamp range')
+  ####
+  temporary = path.with_name(path.name + '.normalized')
+  try:
+    with tarfile.open(path, 'r:gz') as source, temporary.open('wb') as output:
+      with gzip.GzipFile(filename='', mode='wb', fileobj=output, mtime=epoch) as compressed:
+        with tarfile.open(fileobj=compressed, mode='w', format=tarfile.PAX_FORMAT) as target:
+          for member in sorted(source.getmembers(), key=lambda entry: entry.name):
+            if not (member.isfile() or member.isdir()):
+              raise ValueError(f'unsupported source archive entry: {member.name}')
+            ####
+            member.mtime = epoch
+            member.uid = member.gid = 0
+            member.uname = member.gname = ''
+            member.pax_headers = {}
+            if member.isfile():
+              stream = source.extractfile(member)
+              if stream is None:
+                raise ValueError(f'unreadable source archive entry: {member.name}')
+              ####
+              with stream:
+                target.addfile(member, stream)
+              ####
+            else:
+              target.addfile(member)
+            ####
+          ####
+        ####
+      ####
+    ####
+    temporary.replace(path)
+  finally:
+    temporary.unlink(missing_ok=True)
+  ####
+####
 
 
 def _venv_python(environment: Path) -> Path:
@@ -21,8 +578,80 @@ def _venv_python(environment: Path) -> Path:
 ####
 
 
+def _stage_product_examples(source_archive: Path, destination: Path) -> None:
+  """Copy the packaged examples for the isolated installation smoke test."""
+  destination.mkdir(parents=True, exist_ok=True)
+  with tarfile.open(source_archive, 'r:gz') as archive:
+    members = archive.getmembers()
+    for name in PRODUCT_EXAMPLE_ASSETS:
+      matches = [member for member in members
+                 if member.name.split('/')[1:] == ['fixtures', 'products', name] and member.isfile()]
+      if len(matches) != 1:
+        raise ValueError(f'source archive lacks unique product example: {name}')
+      ####
+      stream = archive.extractfile(matches[0])
+      if stream is None:
+        raise ValueError(f'unreadable product example: {name}')
+      ####
+      with stream, (destination / name).open('wb') as output:
+        shutil.copyfileobj(stream, output)
+      ####
+    ####
+  ####
+####
+
+
+def _stage_installed_smoke(source_archive: Path, destination: Path) -> None:
+  """Run the smoke script shipped with the source distribution."""
+  with tarfile.open(source_archive, 'r:gz') as archive:
+    matches = [member for member in archive.getmembers()
+               if member.name.split('/')[1:] == ['tests', 'installed_smoke.py'] and member.isfile()]
+    if len(matches) != 1:
+      raise ValueError('source archive lacks unique installed smoke script')
+    ####
+    stream = archive.extractfile(matches[0])
+    if stream is None:
+      raise ValueError('unreadable installed smoke script')
+    ####
+    with stream, destination.open('wb') as output:
+      shutil.copyfileobj(stream, output)
+    ####
+  ####
+####
+
+
+
+def _retain_build_artifacts(
+  destination: Path, wheel: Path, source: Path, *, offline: bool,
+  source_commit: str | None, source_mode: str, source_date_epoch: str | None,
+  clean_source_checkout: bool,
+) -> None:
+  """Retain checked artifacts and remove our partial output if publication fails."""
+  destination.mkdir(parents=True, exist_ok=False)
+  try:
+    for artifact in (wheel, source):
+      shutil.copy2(artifact, destination / artifact.name)
+    ####
+    record = {
+      'wheel': {'filename': wheel.name, 'sha256': _file_sha256(destination / wheel.name)},
+      'sdist': {'filename': source.name, 'sha256': _file_sha256(destination / source.name)},
+      'installed_smoke': 'passed',
+      'offline': offline,
+      'source_commit': source_commit,
+      'source_mode': source_mode,
+      'source_date_epoch': source_date_epoch,
+      'clean_source_checkout': clean_source_checkout,
+    }
+    (destination / 'build-evidence.json').write_text(json.dumps(record, indent=2) + '\n', encoding='utf-8')
+  except BaseException:
+    shutil.rmtree(destination)
+    raise
+  ####
+####
+
+
 def main(argv: list[str] | None = None) -> int:
-  """Build one wheel, install it fresh, and run the installed smoke test.
+  """Build a source distribution, install its wheel, and run the smoke test.
 
   The default path retains isolated build and online dependency-upgrade
   semantics.  ``--offline`` is an explicit reproducibility path for runners
@@ -36,18 +665,42 @@ def main(argv: list[str] | None = None) -> int:
     action='store_true',
     help='use locally installed build/runtime packages without contacting an index',
   )
+  parser.add_argument(
+    '--artifacts',
+    type=Path,
+    help='new directory in which to retain the smoke-checked distributions and digest record',
+  )
+  parser.add_argument(
+    '--source-commit',
+    help='build from a Git archive of this commit, excluding working-tree changes',
+  )
   arguments = parser.parse_args(argv)
+  if arguments.artifacts is not None and arguments.artifacts.exists():
+    parser.error('--artifacts must name a directory that does not already exist')
+  ####
   environment = os.environ.copy()
   environment.pop("PYTHONPATH", None)
+  source_before = _source_state()
   with TemporaryDirectory(prefix="exhaust-plume-wheel-") as temporary:
     root = Path(temporary)
+    source_root = ROOT
+    source_commit = source_before[0]
+    if arguments.source_commit:
+      source_root = root / 'source'
+      try:
+        source_commit = _export_commit(arguments.source_commit, source_root)
+        environment['SOURCE_DATE_EPOCH'] = _commit_timestamp(source_commit)
+      except (OSError, ValueError, subprocess.CalledProcessError, tarfile.TarError) as exc:
+        print(f'cannot export source commit: {exc}', file=sys.stderr)
+        return 1
+      ####
+    ####
     wheel_directory = root / "wheel"
     wheel_directory.mkdir()
     build_command = [
       sys.executable,
       "-m",
       "build",
-      "--wheel",
       "--outdir",
       str(wheel_directory),
     ]
@@ -56,16 +709,45 @@ def main(argv: list[str] | None = None) -> int:
     ####
     built = subprocess.run(
         build_command,
-        cwd=ROOT,
+        cwd=source_root,
         env=environment,
         check=False,
     )
     if built.returncode:
       return built.returncode
     ####
+    # The default build frontend constructs the wheel from the source archive.
+    # This catches files available in the checkout but missing from the sdist.
+    source_archives = tuple(wheel_directory.glob("*.tar.gz"))
+    if len(source_archives) != 1:
+      print(f"expected one built source distribution, found {len(source_archives)}", file=sys.stderr)
+      return 1
+    ####
+    if 'SOURCE_DATE_EPOCH' in environment:
+      try:
+        _normalize_source_archive(source_archives[0], int(environment['SOURCE_DATE_EPOCH']))
+      except (OSError, ValueError, tarfile.TarError) as error:
+        print(f'cannot normalize source distribution: {error}', file=sys.stderr)
+        return 1
+      ####
+    ####
+    try:
+      verify_source_contract_assets(source_archives[0])
+    except (OSError, ValueError, KeyError, TypeError, tarfile.TarError) as error:
+      print(f'cannot verify source contract assets: {error}', file=sys.stderr)
+      return 1
+    ####
     wheels = tuple(wheel_directory.glob("*.whl"))
     if len(wheels) != 1:
       print(f"expected one built wheel, found {len(wheels)}", file=sys.stderr)
+      return 1
+    ####
+    try:
+      metadata = verify_wheel_contents(wheels[0])
+      verify_distribution_metadata(metadata, source_archives[0])
+      verify_package_parity(wheels[0], source_archives[0])
+    except (OSError, ValueError, UnicodeError, csv.Error, BadZipFile, tarfile.TarError) as error:
+      print(f'cannot verify wheel contents: {error}', file=sys.stderr)
       return 1
     ####
 
@@ -102,12 +784,47 @@ def main(argv: list[str] | None = None) -> int:
       ####
     ####
 
-    return subprocess.run(
-        [python, str(ROOT / "tests" / "installed_smoke.py")],
+    example_root = root / 'packaged-examples'
+    try:
+      _stage_product_examples(source_archives[0], example_root)
+      smoke_script = root / 'installed_smoke.py'
+      _stage_installed_smoke(source_archives[0], smoke_script)
+    except (OSError, ValueError, tarfile.TarError) as error:
+      print(f'cannot stage source examples: {error}', file=sys.stderr)
+      return 1
+    ####
+    smoke = subprocess.run(
+        [python, '-I', str(smoke_script)],
         cwd=root,
-        env=environment,
+        env={
+          **environment,
+          'EXHAUST_SMOKE_EXAMPLE_ROOT': str(example_root),
+          'EXHAUST_SMOKE_CHECKOUT_ROOT': str(ROOT),
+        },
         check=False,
-    ).returncode
+    )
+    if smoke.returncode:
+      return smoke.returncode
+    ####
+    if arguments.artifacts is not None:
+      artifacts = arguments.artifacts.resolve()
+      try:
+        _retain_build_artifacts(
+          artifacts, wheels[0], source_archives[0], offline=arguments.offline,
+          source_commit=source_commit,
+          source_mode='git-archive' if arguments.source_commit else 'working-tree',
+          source_date_epoch=environment.get('SOURCE_DATE_EPOCH'),
+          clean_source_checkout=(
+            bool(arguments.source_commit)
+            or (source_before[0] is not None and source_before[1] and _source_state() == source_before)
+          ),
+        )
+      except OSError as error:
+        print(f'cannot retain build artifacts: {error}', file=sys.stderr)
+        return 1
+      ####
+    ####
+    return 0
   ####
 ####
 

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
-from math import cos, sin
+from math import asin, cos, sin
 
 import pytest
 
@@ -12,11 +12,13 @@ from exhaust_plume.models.moc import (
   MocCharacteristicNode,
   MocCellClosureStatus,
   MocChainBoundaryKind,
+  MocChainBoundarySample,
   MocChainGeometryFidelity,
   MocChainPlannerKind,
   MocChainTerminationDecision,
   MocChainStatus,
   MocChainTerminationReason,
+  MocFreeBoundaryShockStatus,
   MocPostShockBoundaryState,
   MocAmbientBoundaryStatus,
   MocPostShockChainCellSolve,
@@ -114,7 +116,7 @@ def _fitted_attached_boundary() -> tuple[tuple[float, float], ...]:
     target_turn_rad=0.2,
   )
   assert compression.beta_rad is not None
-  shock_angle = -0.2 - compression.beta_rad
+  shock_angle = 0.2 - compression.beta_rad
   start = (0.5, 0.5)
   step = 0.5 / (3.0 * abs(sin(shock_angle)))
   return tuple(
@@ -127,13 +129,15 @@ def _fitted_attached_boundary() -> tuple[tuple[float, float], ...]:
 ####
 
 
-def _closed_post_shock_candidate():
+def _closed_post_shock_candidate(
+  upstream_total_pressure_Pa: tuple[float, ...] = (100000.0,) * 4,
+):
   points = _fitted_attached_boundary()
   upstream_states = tuple(
     CharacteristicState(
       x_m=point[0],
       y_m=point[1],
-      theta_rad=-0.2,
+      theta_rad=0.2,
       mach=2.0,
       gamma=1.4,
     )
@@ -141,9 +145,10 @@ def _closed_post_shock_candidate():
   )
   shock_fit = fit_attached_shock_boundary(
     upstream_states,
-    (100000.0,) * 4,
+    upstream_total_pressure_Pa,
     points,
     (0.0,) * 4,
+    allow_negative_turn=True,
   )
   continuation = continue_post_shock_characteristics_to_centerline(
     shock_fit.boundary_states,
@@ -183,6 +188,16 @@ def _closed_post_shock_candidate():
       for segment in continuation.segments
     }
   )
+  pressure_by_point = {
+    sample.point_m: sample.downstream_total_pressure_Pa
+    for sample in shock_fit.boundary_states
+  }
+  pressure_by_point.update(
+    {
+      segment.centerline_point_m: shock_fit.boundary_states[index].downstream_total_pressure_Pa
+      for index, segment in enumerate(continuation.segments)
+    }
+  )
   nodes = tuple(
     MocCharacteristicNode(
       centerline_index=index,
@@ -198,7 +213,7 @@ def _closed_post_shock_candidate():
           geometry_residual=0.0,
           iterations=0,
         ),
-        total_pressure_Pa=1.8e6,
+        total_pressure_Pa=pressure_by_point[point],
       )
     for index, (point, state) in enumerate(states_by_point.items())
   )
@@ -304,7 +319,7 @@ def test_open_post_shock_zone_path_probe_is_bounded_and_pressure_aware() -> None
 ####
 
 
-def test_post_shock_zone_next_shock_carries_a_typed_terminal_to_the_chain() -> None:
+def test_post_shock_zone_next_shock_blocks_on_invalid_tangent_geometry() -> None:
   zone = _open_post_shock_zone_fixture()
   seed_fit = MocShockBoundaryFitResult(
     status=MocShockBoundaryFitStatus.CONVERGED_FITTED,
@@ -329,9 +344,10 @@ def test_post_shock_zone_next_shock_carries_a_typed_terminal_to_the_chain() -> N
     sample_count=5,
   )
   assert isinstance(solved, MocPostShockZoneShockSolveResult)
-  assert solved.shock.subsonic_terminal_required
-  assert solved.coupling.status is MocPostShockZoneSamplingStatus.CONVERGED_POST_SHOCK_ZONE_FIELD
-  assert solved.upstream_coupling_verified
+  assert solved.shock.status is MocFreeBoundaryShockStatus.GEOMETRY_FAILURE
+  assert solved.shock.failed_sample_index == 0
+  assert solved.coupling.status is MocPostShockZoneSamplingStatus.INVALID_INPUT
+  assert not solved.upstream_coupling_verified
   assert not solved.physical_closure_verified
 
   decision = solve_marched_attached_shock_chain_cell_from_post_shock_zone_or_termination(
@@ -345,14 +361,18 @@ def test_post_shock_zone_next_shock_carries_a_typed_terminal_to_the_chain() -> N
     sample_count=5,
   )
   assert isinstance(decision, MocChainTerminationDecision)
-  assert decision.physical_termination
-  assert decision.reason is MocChainTerminationReason.PHYSICAL_TERMINATION
-  assert decision.diagnostics['termination_model'] == 'normal-shock-terminal'
-  assert decision.diagnostics['upstream_field_model'] == 'bounded-open-post-shock-zone'
+  assert not decision.physical_termination
+  assert decision.reason is MocChainTerminationReason.OPEN_PHYSICAL_CLOSURE
+  assert decision.diagnostics['termination_model'] == 'bounded-open-post-shock-zone-solver-failure'
+  assert decision.diagnostics['shock_status'] == 'geometry_failure'
+  assert decision.diagnostics['failed_sample_index'] == 0
+  assert decision.diagnostics['physical_closure_verified'] is False
+  assert decision.diagnostics['chain_promotion_blocked'] is True
+  assert decision.diagnostics['production_claim_allowed'] is False
 ####
 
 
-def test_post_shock_zone_partial_shock_march_preserves_the_upstream_gap() -> None:
+def test_post_shock_zone_partial_shock_march_stops_before_unsupported_geometry() -> None:
   zone = _open_post_shock_zone_fixture()
   seed_fit = MocShockBoundaryFitResult(
     status=MocShockBoundaryFitStatus.CONVERGED_FITTED,
@@ -371,12 +391,12 @@ def test_post_shock_zone_partial_shock_march_preserves_the_upstream_gap() -> Non
     position_tolerance_m=1.0e-8,
   )
 
-  assert solved.shock.status.value == 'upstream_field_failure'
-  assert solved.shock.failed_sample_index == 4
-  assert len(solved.shock.shock_points_m) == 4
-  assert solved.coupling.status is MocPostShockZoneSamplingStatus.OUTSIDE_DOMAIN
-  assert solved.coupling.sampled_count == 4
-  assert solved.coupling.first_missing_sample_index == 4
+  assert solved.shock.status is MocFreeBoundaryShockStatus.GEOMETRY_FAILURE
+  assert solved.shock.failed_sample_index == 0
+  assert solved.shock.shock_points_m == ()
+  assert solved.coupling.status is MocPostShockZoneSamplingStatus.INVALID_INPUT
+  assert solved.coupling.sampled_count == 0
+  assert solved.coupling.first_missing_sample_index is None
 
   decision = solve_marched_attached_shock_chain_cell_from_post_shock_zone_or_termination(
     current,
@@ -391,14 +411,15 @@ def test_post_shock_zone_partial_shock_march_preserves_the_upstream_gap() -> Non
   )
   assert isinstance(decision, MocChainTerminationDecision)
   assert not decision.physical_termination
-  assert decision.reason is MocChainTerminationReason.UPSTREAM_FIELD_BOUNDARY
-  assert decision.diagnostics['coupling_status'] == 'outside_post_shock_zone_domain'
-  assert decision.diagnostics['sampled_count'] == 4
-  assert decision.diagnostics['first_missing_sample_index'] == 4
+  assert decision.reason is MocChainTerminationReason.OPEN_PHYSICAL_CLOSURE
+  assert decision.diagnostics['coupling_status'] == 'invalid_input'
+  assert decision.diagnostics['shock_status'] == 'geometry_failure'
+  assert decision.diagnostics['failed_sample_index'] == 0
+  assert decision.diagnostics['physical_closure_verified'] is False
 ####
 
 
-def test_post_shock_zone_planner_records_a_typed_terminal_stop() -> None:
+def test_post_shock_zone_planner_records_open_closure_stop() -> None:
   zone = _open_post_shock_zone_fixture()
   seed_fit = MocShockBoundaryFitResult(
     status=MocShockBoundaryFitStatus.CONVERGED_FITTED,
@@ -422,13 +443,16 @@ def test_post_shock_zone_planner_records_a_typed_terminal_stop() -> None:
 
   assert planner.planner_kind is MocChainPlannerKind.UPSTREAM_COUPLED_RESEARCH
   assert planner.production_claim_allowed is False
-  assert planner.chain.physical_termination
+  assert not planner.chain.physical_termination
+  assert planner.chain.termination_reason is MocChainTerminationReason.OPEN_PHYSICAL_CLOSURE
   assert planner.chain.cell_count == 1
   assert len(planner.steps) == 1
   assert planner.steps[0].result_kind == 'termination-returned'
-  assert planner.steps[0].result_termination_reason is MocChainTerminationReason.PHYSICAL_TERMINATION
-  assert planner.steps[0].result_physical_termination is True
-  assert 'one-step-domain' in planner.claim_status
+  assert planner.steps[0].result_termination_reason is MocChainTerminationReason.OPEN_PHYSICAL_CLOSURE
+  assert planner.steps[0].result_physical_termination is False
+  assert planner.steps[0].result_status == 'open-physical-closure'
+  assert 'geometry_failure' in planner.chain.message
+  assert planner.production_claim_allowed is False
 ####
 
 
@@ -438,7 +462,7 @@ def test_sampled_attached_shock_fit_produces_pressure_losing_boundary_states() -
     CharacteristicState(
       x_m=point[0],
       y_m=point[1],
-      theta_rad=-0.2,
+      theta_rad=0.2,
       mach=2.0,
       gamma=1.4,
     )
@@ -450,6 +474,7 @@ def test_sampled_attached_shock_fit_produces_pressure_losing_boundary_states() -
     (100000.0,) * 4,
     points,
     (0.0,) * 4,
+    allow_negative_turn=True,
   )
 
   assert result.status is MocShockBoundaryFitStatus.CONVERGED_FITTED
@@ -465,6 +490,42 @@ def test_sampled_attached_shock_fit_produces_pressure_losing_boundary_states() -
 ####
 
 
+def test_zero_strength_start_normalizes_signed_roundoff_for_mach_wave_side() -> None:
+  mach_angle = asin(0.5)
+  points = (
+    (0.5, 0.5),
+    (1.5, 0.5 + sin(-mach_angle) / cos(-mach_angle)),
+  )
+  upstream_states = tuple(
+    CharacteristicState(
+      x_m=point[0],
+      y_m=point[1],
+      theta_rad=0.0,
+      mach=2.0,
+      gamma=1.4,
+    )
+    for point in points
+  )
+
+  result = fit_attached_shock_boundary(
+    upstream_states,
+    (100000.0,) * 2,
+    points,
+    (5.0e-11, 0.0),
+    allow_zero_strength_start=True,
+    allow_zero_strength_endpoints=True,
+  )
+
+  assert result.status is MocShockBoundaryFitStatus.CONVERGED_FITTED
+  assert result.converged
+  assert result.maximum_shock_angle_residual_rad == pytest.approx(0.0, abs=1.0e-10)
+  assert all(
+    sample.downstream_total_pressure_Pa == sample.upstream_total_pressure_Pa
+    for sample in result.boundary_states
+  )
+####
+
+
 def test_attached_shock_fit_rejects_a_tangent_mismatch() -> None:
   points = list(_fitted_attached_boundary())
   points[1] = (points[1][0], points[1][1] + 0.01)
@@ -472,7 +533,7 @@ def test_attached_shock_fit_rejects_a_tangent_mismatch() -> None:
     CharacteristicState(
       x_m=point[0],
       y_m=point[1],
-      theta_rad=-0.2,
+      theta_rad=0.2,
       mach=2.0,
       gamma=1.4,
     )
@@ -484,6 +545,7 @@ def test_attached_shock_fit_rejects_a_tangent_mismatch() -> None:
     (100000.0,) * 4,
     tuple(points),
     (0.0,) * 4,
+    allow_negative_turn=True,
   )
 
   assert result.status is MocShockBoundaryFitStatus.GEOMETRY_FAILURE
@@ -519,6 +581,71 @@ def test_closed_post_shock_field_requires_explicit_boundary_edges() -> None:
   report = result.as_report()
   assert report['state_sampling_available'] is True
   assert report['topology_forms_closed_zone'] is True
+####
+
+
+def test_closed_post_shock_field_rejects_pressure_outside_fitted_shock_loss():
+  shock_fit, continuation, nodes, cells = _closed_post_shock_candidate()
+  tampered_nodes = (
+    replace(
+      nodes[0],
+      total_pressure_Pa=nodes[0].total_pressure_Pa * 1.01,
+    ),
+    *nodes[1:],
+  )
+
+  result = validate_closed_post_shock_field(
+    continuation,
+    shock_fit,
+    tampered_nodes,
+    cells,
+  )
+
+  assert result.status is MocPostShockClosureStatus.PRESSURE_FAILURE
+  assert result.physical_closure_verified is False
+  assert result.state_sampling_available is False
+  assert 'outside the fitted downstream boundary pressure range' in result.message
+####
+
+
+def test_closed_post_shock_field_binds_nonuniform_boundary_pressure_lineage():
+  shock_fit, continuation, nodes, cells = _closed_post_shock_candidate(
+    (100000.0, 110000.0, 120000.0, 130000.0),
+  )
+  result = validate_closed_post_shock_field(
+    continuation,
+    shock_fit,
+    nodes,
+    cells,
+  )
+
+  expected_pressure = tuple(
+    sample.downstream_total_pressure_Pa
+    for sample in shock_fit.boundary_states
+  )
+  assert result.status is MocPostShockClosureStatus.CONVERGED_CLOSED
+  assert result.shock_boundary_total_pressure_Pa == pytest.approx(
+    expected_pressure
+  )
+  assert result.axis_boundary_total_pressure_Pa == pytest.approx(
+    expected_pressure
+  )
+
+  wrong_pressure = 0.5 * (expected_pressure[0] + expected_pressure[1])
+  tampered_nodes = tuple(
+    replace(node, total_pressure_Pa=wrong_pressure)
+    if node.point_m == shock_fit.boundary_states[0].point_m
+    else node
+    for node in nodes
+  )
+  rejected = validate_closed_post_shock_field(
+    continuation,
+    shock_fit,
+    tampered_nodes,
+    cells,
+  )
+  assert rejected.status is MocPostShockClosureStatus.PRESSURE_FAILURE
+  assert 'shock boundary sample 0 total pressure' in rejected.message
 ####
 
 
@@ -595,13 +722,13 @@ def test_shock_seeded_field_does_not_promote_internal_characteristic_as_ambient_
 ####
 
 
-def test_shock_seeded_field_rejects_a_zero_area_uniform_turn_closure() -> None:
+def test_shock_seeded_field_rejects_nonforward_signed_shock_characteristics() -> None:
   points = _fitted_attached_boundary()
   upstream_states = tuple(
     CharacteristicState(
       x_m=point[0],
       y_m=point[1],
-      theta_rad=-0.2,
+      theta_rad=0.2,
       mach=2.0,
       gamma=1.4,
     )
@@ -612,13 +739,25 @@ def test_shock_seeded_field_rejects_a_zero_area_uniform_turn_closure() -> None:
     (100000.0,) * 4,
     points,
     (0.0,) * 4,
+    allow_negative_turn=True,
   )
 
   result = assemble_post_shock_characteristic_field(shock_fit)
 
   assert result.status is MocPostShockFieldStatus.GEOMETRY_FAILURE
   assert not result.converged
-  assert 'zero_area' in result.message
+  assert 'behind_first_ray' in result.message
+  assert result.failed_layer_index == 0
+  assert result.failed_boundary_index == 0
+  diagnostic = result.failed_point_result
+  assert diagnostic is not None
+  assert diagnostic.intersection_status == 'behind_first_ray'
+  assert diagnostic.ray_parameter_a_m is not None
+  assert diagnostic.ray_parameter_a_m < 0.0
+  assert diagnostic.ray_parameter_b_m is not None
+  assert diagnostic.ray_parameter_b_m > 0.0
+  assert diagnostic.ray_angle_a_rad is not None
+  assert diagnostic.ray_angle_b_rad is not None
 ####
 
 
@@ -802,9 +941,12 @@ def test_prescribed_post_shock_chain_mock_is_reusable_and_nonproduction() -> Non
 
   assert planner.resolved
   assert planner.chain.status is MocChainStatus.SOLVER_TERMINATED
-  assert planner.chain.termination_reason is MocChainTerminationReason.SOLVER_RETURNED_NO_NEXT_CELL
-  assert planner.chain.cell_count == mock.total_cell_count
-  assert [step.next_cell_index for step in planner.steps] == [2, 3, 4]
+  assert planner.chain.termination_reason is MocChainTerminationReason.OPEN_PHYSICAL_CLOSURE
+  assert planner.chain.cell_count == 1
+  assert [step.next_cell_index for step in planner.steps] == [2]
+  assert planner.steps[0].result_kind == 'termination-returned'
+  assert planner.steps[0].result_status == 'open-physical-closure'
+  assert planner.steps[0].result_physical_termination is False
   assert planner.planner_kind is MocChainPlannerKind.PRESCRIBED_BOUNDARY_MOCK
   assert planner.production_claim_allowed is False
   assert planner.diagnostics['prescribed_chain_mock']['planning_only'] is True
@@ -814,38 +956,11 @@ def test_prescribed_post_shock_chain_mock_is_reusable_and_nonproduction() -> Non
   )
   assert planner.diagnostics['prescribed_chain_mock']['free_boundary_verified'] is False
   assert planner.diagnostics['prescribed_chain_mock']['physical_chain_promotion_allowed'] is False
-  chain_report = planner.chain.as_report()
-  assert len(chain_report['cell_geometry']) == planner.chain.cell_count
-  assert all(
-    cell['mesh_y_extent_m'] is not None
-    and cell['boundary_geometry']['shock_boundary_points_m']
-    for cell in chain_report['cell_geometry']
-  )
-  assert planner.handoff_links_verified is True
-  assert [step.result_kind for step in planner.steps] == [
-    'field-solve-returned',
-    'field-solve-returned',
-    'termination-returned',
-  ]
-  assert [step.result_status for step in planner.steps] == [
-    'converged_closed',
-    'converged_closed',
-    'solver-returned-no-next-cell',
-  ]
-  assert planner.steps[-1].result_termination_reason is MocChainTerminationReason.SOLVER_RETURNED_NO_NEXT_CELL
-  assert planner.steps[-1].result_physical_termination is False
-  assert all(
-    step.result_boundary_kind is MocChainBoundaryKind.POST_SHOCK_FIELD_PERIMETER
-    and step.result_handoff_sample_count is not None
-    and step.result_handoff_sample_count >= 3
-    and step.result_total_pressure_range_Pa is not None
-    and step.result_handoff_fingerprint
-    for step in planner.steps[:2]
-  )
-  assert all(
-    step.incoming_handoff_link_verified is True
-    for step in planner.steps[1:]
-  )
+  assert planner.handoff_links_verified is None
+  assert planner.chain.diagnostics['post_shock_field_status'] == 'geometry_failure'
+  assert 'behind_first_ray' in planner.chain.diagnostics['post_shock_field_message']
+  assert planner.chain.diagnostics['chain_promotion_blocked'] is True
+  assert planner.chain.diagnostics['production_claim_allowed'] is False
 ####
 
 
@@ -867,16 +982,11 @@ def test_prescribed_post_shock_chain_mock_scales_without_changing_its_claim_ceil
   )
 
   assert planner.resolved
-  assert planner.chain.cell_count == 5
-  assert [step.next_cell_index for step in planner.steps] == [2, 3, 4, 5, 6]
-  assert [step.result_kind for step in planner.steps] == [
-    'field-solve-returned',
-    'field-solve-returned',
-    'field-solve-returned',
-    'field-solve-returned',
-    'termination-returned',
-  ]
-  assert planner.handoff_links_verified is True
+  assert planner.chain.cell_count == 1
+  assert planner.chain.termination_reason is MocChainTerminationReason.OPEN_PHYSICAL_CLOSURE
+  assert [step.next_cell_index for step in planner.steps] == [2]
+  assert planner.steps[0].result_kind == 'termination-returned'
+  assert planner.handoff_links_verified is None
   fixture_report = planner.diagnostics['prescribed_chain_mock']
   assert fixture_report['total_cell_count_including_seed'] == 5
   assert fixture_report['claim_fidelity_ceiling'] == (
@@ -888,7 +998,7 @@ def test_prescribed_post_shock_chain_mock_scales_without_changing_its_claim_ceil
 ####
 
 
-def test_prescribed_post_shock_chain_mock_can_vary_shock_height_per_cell() -> None:
+def test_prescribed_post_shock_chain_mock_reports_height_schedule_before_closure_block() -> None:
   seed_fit = MocShockBoundaryFitResult(
     status=MocShockBoundaryFitStatus.CONVERGED_FITTED,
     boundary_states=_prescribed_boundary(),
@@ -908,22 +1018,9 @@ def test_prescribed_post_shock_chain_mock_can_vary_shock_height_per_cell() -> No
     mock=mock,
   )
 
-  def mesh_maximum_y(cell) -> float:
-    return max(
-      point[1]
-      for polygon in cell.mesh
-      for point in polygon.vertices_xr_m
-    )
-  ####
-
-  expected_heights = tuple(
-    mock.shock_ordinates_m[0] * (1.0 + 0.10 * index)
-    for index in range(3)
-  )
   assert planner.resolved
-  assert tuple(mesh_maximum_y(cell) for cell in planner.chain.cells[1:]) == pytest.approx(
-    expected_heights
-  )
+  assert planner.chain.cell_count == 1
+  assert planner.chain.termination_reason is MocChainTerminationReason.OPEN_PHYSICAL_CLOSURE
   fixture_report = planner.diagnostics['prescribed_chain_mock']
   assert fixture_report['shock_geometry_scale_per_cell'] == pytest.approx(0.10)
   assert fixture_report['shock_geometry_scale_schedule'] == [
@@ -939,19 +1036,13 @@ def test_prescribed_post_shock_chain_mock_can_vary_shock_height_per_cell() -> No
   )
   assert fixture_report['free_boundary_verified'] is False
   assert fixture_report['physical_chain_promotion_allowed'] is False
-  assert planner.handoff_links_verified is True
+  assert planner.handoff_links_verified is None
   assert planner.production_claim_allowed is False
-  pressure_ranges = tuple(
-    cell.continuation_total_pressure_range_Pa
-    for cell in planner.chain.cells
-  )
-  assert pressure_ranges[0] == pytest.approx((1.8e6, 1.8e6))
-  assert pressure_ranges[1] is not None
-  assert pressure_ranges[1][1] < pressure_ranges[0][1]
-  assert pressure_ranges[2] is not None
-  assert pressure_ranges[2][1] < pressure_ranges[1][1]
-  assert pressure_ranges[3] is not None
-  assert pressure_ranges[3][1] < pressure_ranges[2][1]
+  assert mock.shock_geometry_scale_for_cell(2) == pytest.approx(1.0)
+  assert mock.shock_geometry_scale_for_cell(3) == pytest.approx(1.1)
+  assert mock.shock_geometry_scale_for_cell(4) == pytest.approx(1.2)
+  assert planner.chain.diagnostics['pressure_loss_verified'] is True
+  assert planner.chain.diagnostics['chain_promotion_blocked'] is True
 ####
 
 
@@ -979,26 +1070,10 @@ def test_prescribed_post_shock_chain_mock_accepts_an_explicit_geometry_schedule(
     mock=mock,
   )
 
-  def mesh_maximum_y(cell) -> float:
-    return max(
-      point[1]
-      for polygon in cell.mesh
-      for point in polygon.vertices_xr_m
-    )
-  ####
-
   assert planner.resolved
-  assert tuple(cell.end_x_m for cell in planner.chain.cells) == pytest.approx(
-    (1.0, 1.45, 2.0, 2.65)
-  )
-  assert tuple(
-    mesh_maximum_y(cell) for cell in planner.chain.cells[1:]
-  ) == pytest.approx(
-    tuple(
-      mock.shock_ordinates_m[0] * scale
-      for scale in mock.shock_geometry_scales_per_cell
-    )
-  )
+  assert planner.chain.cell_count == 1
+  assert planner.chain.termination_reason is MocChainTerminationReason.OPEN_PHYSICAL_CLOSURE
+  assert tuple(cell.end_x_m for cell in planner.chain.cells) == pytest.approx((1.0,))
   assert mock.cell_axial_length_for_cell(3) == pytest.approx(0.55)
   assert mock.shock_start_offset_for_cell(4) == pytest.approx(0.20)
   assert mock.shock_geometry_scale_for_cell(2) == pytest.approx(1.0)
@@ -1103,12 +1178,12 @@ def test_prescribed_post_shock_chain_mock_rejects_an_incomplete_geometry_schedul
 ####
 
 
-def test_solver_generated_post_shock_reference_re_solves_multiple_cells() -> None:
+def test_solver_generated_post_shock_reference_blocks_unclosed_seed() -> None:
   generated = solve_uniform_attached_shock_field(
     CharacteristicState(
       x_m=0.5,
       y_m=0.5,
-      theta_rad=-0.2,
+      theta_rad=0.2,
       mach=2.0,
       gamma=1.4,
     ),
@@ -1116,10 +1191,14 @@ def test_solver_generated_post_shock_reference_re_solves_multiple_cells() -> Non
     (0.5, 0.5),
     outer_downstream_flow_angle_rad=0.05,
     sample_count=9,
+    allow_negative_turn=True,
   )
   seed_field = generated.field
   assert seed_field is not None
-  assert seed_field.upstream_shock_coupling_verified
+  assert seed_field.status is MocPostShockFieldStatus.GEOMETRY_FAILURE
+  assert not seed_field.upstream_shock_coupling_verified
+  assert 'behind_first_ray' in seed_field.message
+  assert seed_field.physical_closure_status == 'not_closed'
 
   reference = MocSolverGeneratedPostShockChainReference(total_cell_count=5)
   planner = plan_solver_generated_post_shock_chain_reference(
@@ -1129,22 +1208,15 @@ def test_solver_generated_post_shock_reference_re_solves_multiple_cells() -> Non
     reference=reference,
   )
 
-  assert planner.resolved
-  assert planner.chain.status is MocChainStatus.SOLVER_TERMINATED
-  assert planner.chain.termination_reason is MocChainTerminationReason.SOLVER_RETURNED_NO_NEXT_CELL
-  assert planner.chain.cell_count == reference.total_cell_count
-  assert all(cell.resolved for cell in planner.chain.cells)
+  assert not planner.resolved
+  assert planner.chain.status is MocChainStatus.INVALID_INPUT
+  assert planner.chain.termination_reason is MocChainTerminationReason.INVALID_INPUT
+  assert planner.chain.cell_count == 0
+  assert 'seed field is not converged' in planner.chain.message
   assert planner.planner_kind is MocChainPlannerKind.SOLVER_GENERATED_REFERENCE
   assert planner.production_claim_allowed is False
-  assert planner.handoff_links_verified is True
-  assert [step.next_cell_index for step in planner.steps] == [2, 3, 4, 5, 6]
-  assert [step.result_kind for step in planner.steps] == [
-    'field-solve-returned',
-    'field-solve-returned',
-    'field-solve-returned',
-    'field-solve-returned',
-    'termination-returned',
-  ]
+  assert planner.handoff_links_verified is None
+  assert planner.steps == ()
   assert planner.diagnostics['solver_generated_chain_reference']['planning_only'] is True
   assert planner.diagnostics['solver_generated_chain_reference']['production_claim_allowed'] is False
   assert planner.diagnostics['solver_generated_chain_reference']['claim_fidelity_ceiling'] == (
@@ -1155,16 +1227,16 @@ def test_solver_generated_post_shock_reference_re_solves_multiple_cells() -> Non
   assert planner.diagnostics['solver_generated_chain_reference']['upstream_pressure_model'] == (
     'normalized-shock-height-resampling-of-exact-incoming-handoff'
   )
-  assert planner.chain.as_report()['cell_geometry'][-1]['boundary_geometry']['shock_boundary_points_m']
+  assert planner.chain.as_report()['cell_geometry'] == []
 ####
 
 
-def test_solver_generated_reference_preserves_pressure_variation_from_handoff() -> None:
+def test_solver_generated_reference_resamples_pressure_without_promoting_open_seed() -> None:
   generated = solve_uniform_attached_shock_field(
     CharacteristicState(
       x_m=0.5,
       y_m=0.5,
-      theta_rad=-0.2,
+      theta_rad=0.2,
       mach=2.0,
       gamma=1.4,
     ),
@@ -1172,30 +1244,35 @@ def test_solver_generated_reference_preserves_pressure_variation_from_handoff() 
     (0.5, 0.5),
     outer_downstream_flow_angle_rad=0.05,
     sample_count=9,
+    allow_negative_turn=True,
   )
   assert generated.field is not None
-  seed_cell = generated.field.as_chain_cell(
-    start_x_m=0.5,
-    end_x_m=1.0,
-    cell_index=1,
-  )
-  incoming_handoff = tuple(
-    replace(
-      sample,
-      total_pressure_Pa=sample.total_pressure_Pa * (1.0 + 0.08 * index / 8.0),
-    )
-    for index, sample in enumerate(seed_cell.continuation_boundary)
-  )
-  current = replace(seed_cell, continuation_boundary=incoming_handoff)
+  assert generated.field.status is MocPostShockFieldStatus.GEOMETRY_FAILURE
+  with pytest.raises(ValueError, match='only a converged closed post-shock'):
+    generated.field.as_chain_cell(start_x_m=0.5, end_x_m=1.0, cell_index=1)
+  ####
+
   reference = MocSolverGeneratedPostShockChainReference(total_cell_count=2)
-
-  solved = reference.solve_next(current, 2, incoming_handoff)
-
-  assert isinstance(solved, MocPostShockChainCellSolve)
-  assert solved.field.upstream_total_pressure_range_Pa is not None
-  assert (
-    solved.field.upstream_total_pressure_range_Pa[1]
-    > solved.field.upstream_total_pressure_range_Pa[0]
+  incoming_handoff = tuple(
+    MocChainBoundarySample(
+      state=CharacteristicState(
+        x_m=0.5 + 0.1 * index,
+        y_m=0.5 - 0.1 * index,
+        theta_rad=0.0,
+        mach=2.0,
+        gamma=1.4,
+      ),
+      total_pressure_Pa=1.0e6 + 0.25e6 * index,
+    )
+    for index in range(4)
+  )
+  pressure_trace = reference._resample_incoming_total_pressure(incoming_handoff)
+  assert len(pressure_trace) == reference.sample_count
+  assert pressure_trace[0] == pytest.approx(1.0e6)
+  assert pressure_trace[4] == pytest.approx(1.375e6)
+  assert pressure_trace[-1] == pytest.approx(1.75e6)
+  assert reference._upstream_pressure_at((2.0, 0.25), pressure_trace) == pytest.approx(
+    1.375e6
   )
   assert reference.as_report()['target_centerline_y_m'] == pytest.approx(0.0)
 ####
@@ -1206,7 +1283,7 @@ def test_field_coupled_post_shock_reference_uses_the_bounded_prior_field() -> No
     CharacteristicState(
       x_m=0.5,
       y_m=0.5,
-      theta_rad=-0.2,
+      theta_rad=0.2,
       mach=2.0,
       gamma=1.4,
     ),
@@ -1214,8 +1291,10 @@ def test_field_coupled_post_shock_reference_uses_the_bounded_prior_field() -> No
     (0.5, 0.5),
     outer_downstream_flow_angle_rad=0.05,
     sample_count=17,
+    allow_negative_turn=True,
   )
   assert generated.field is not None
+  assert generated.field.status is MocPostShockFieldStatus.GEOMETRY_FAILURE
   reference = MocFieldCoupledPostShockChainReference()
 
   planner = plan_field_coupled_post_shock_chain_reference(
@@ -1227,10 +1306,10 @@ def test_field_coupled_post_shock_reference_uses_the_bounded_prior_field() -> No
 
   assert planner.planner_kind is MocChainPlannerKind.UPSTREAM_COUPLED_RESEARCH
   assert planner.production_claim_allowed is False
-  assert planner.chain.cell_count == 1
-  assert planner.chain.physical_termination is True
-  assert planner.chain.termination_reason is MocChainTerminationReason.PHYSICAL_TERMINATION
-  assert planner.steps[0].result_termination_reason is MocChainTerminationReason.PHYSICAL_TERMINATION
+  assert planner.chain.cell_count == 0
+  assert planner.chain.physical_termination is False
+  assert planner.chain.termination_reason is MocChainTerminationReason.INVALID_INPUT
+  assert planner.steps == ()
   assert planner.diagnostics['field_coupled_chain_reference']['upstream_state_model'] == (
     'bounded-previous-post-shock-field'
   )
@@ -1240,7 +1319,7 @@ def test_field_coupled_post_shock_reference_uses_the_bounded_prior_field() -> No
 ####
 
 
-def test_prescribed_chain_mock_uses_a_solver_backed_attached_shock_fit() -> None:
+def test_prescribed_chain_mock_keeps_fitted_shock_but_blocks_open_field() -> None:
   seed_fit = MocShockBoundaryFitResult(
     status=MocShockBoundaryFitStatus.CONVERGED_FITTED,
     boundary_states=_prescribed_boundary(),
@@ -1253,19 +1332,20 @@ def test_prescribed_chain_mock_uses_a_solver_backed_attached_shock_fit() -> None
 
   solved = mock.solve_next(seed_cell, 2, seed_cell.continuation_boundary)
 
-  assert isinstance(solved, MocPostShockChainCellSolve)
-  assert solved.field.shock_closure_status == 'fitted-attached-shock'
-  assert solved.field.upstream_shock_coupling_verified is True
-  assert solved.field.maximum_shock_angle_residual_rad is not None
-  assert solved.field.maximum_shock_angle_residual_rad < 1.0e-8
-  assert solved.field.pressure_loss_verified is True
-  assert solved.field.upstream_total_pressure_range_Pa is not None
-  assert solved.field.downstream_total_pressure_range_Pa is not None
-  assert solved.field.downstream_total_pressure_range_Pa[1] < solved.field.upstream_total_pressure_range_Pa[0]
-  assert len({round(state.mach, 8) for state in solved.field.shock_boundary_states}) > 1
-  assert solved.field.incoming_handoff_total_pressure_Pa == tuple(
+  assert isinstance(solved, MocChainTerminationDecision)
+  assert solved.reason is MocChainTerminationReason.OPEN_PHYSICAL_CLOSURE
+  assert solved.physical_termination is False
+  assert solved.diagnostics['shock_fit_status'] == 'converged_fitted'
+  assert solved.diagnostics['shock_fit_converged'] is True
+  assert solved.diagnostics['maximum_shock_angle_residual_rad'] < 1.0e-8
+  assert solved.diagnostics['post_shock_field_status'] == 'geometry_failure'
+  assert 'behind_first_ray' in solved.diagnostics['post_shock_field_message']
+  assert solved.diagnostics['pressure_loss_verified'] is True
+  assert solved.diagnostics['incoming_handoff_total_pressure_Pa'] == [
     sample.total_pressure_Pa for sample in seed_cell.continuation_boundary
-  )
+  ]
+  assert solved.diagnostics['chain_promotion_blocked'] is True
+  assert solved.diagnostics['production_claim_allowed'] is False
 ####
 
 
@@ -1421,7 +1501,7 @@ def test_post_shock_chain_rejects_a_total_pressure_reset() -> None:
 ####
 
 
-def test_open_post_shock_zone_cannot_be_promoted_without_a_shock_edge() -> None:
+def test_open_post_shock_zone_is_rejected_when_its_first_layer_is_unclosed() -> None:
   shock_fit, continuation, _nodes, _cells = _closed_post_shock_candidate()
   first_layer = assemble_post_shock_first_layer(continuation)
   open_zone = assemble_post_shock_characteristic_zone(
@@ -1437,9 +1517,13 @@ def test_open_post_shock_zone_cannot_be_promoted_without_a_shock_edge() -> None:
     open_zone.cells,
   )
 
-  assert result.status is MocPostShockClosureStatus.GEOMETRY_FAILURE
+  assert first_layer.status is MocPostShockFirstLayerStatus.GEOMETRY_FAILURE
+  assert open_zone.status is MocPostShockZoneStatus.INVALID_INPUT
+  assert open_zone.nodes == ()
+  assert open_zone.cells == ()
+  assert result.status is MocPostShockClosureStatus.INVALID_INPUT
   assert not result.converged
-  assert 'shock boundary edge' in result.message
+  assert 'requires characteristic nodes' in result.message
 ####
 
 
@@ -1456,6 +1540,69 @@ def test_post_shock_first_downstream_cross_layer_is_explicitly_partial() -> None
   assert result.maximum_absolute_invariant_residual is not None
   assert result.maximum_absolute_invariant_residual < 1.0e-10
   assert 'physical closure remain pending' in result.message
+####
+
+
+def test_signed_uniform_first_layer_rejects_upstream_side_pairing() -> None:
+  source = solve_uniform_attached_shock_field(
+    CharacteristicState(0.5, 0.5, 0.2, 2.0, 1.4),
+    100000.0,
+    (0.5, 0.5),
+    outer_downstream_flow_angle_rad=0.05,
+    sample_count=9,
+    allow_negative_turn=True,
+  )
+  assert source.shock_fit is not None
+  assert source.field is not None
+  continuation = continue_post_shock_characteristics_to_centerline(
+    source.shock_fit.boundary_states
+  )
+  assert continuation.converged
+  assert continuation.segments[-1].point_result.intersection_status == (
+    'prescribed_centerline_endpoint'
+  )
+
+  first_layer = assemble_post_shock_first_layer(continuation)
+
+  assert first_layer.status is MocPostShockFirstLayerStatus.GEOMETRY_FAILURE
+  assert len(first_layer.crossings) == 1
+  assert first_layer.crossings[0].point_result.point_m is not None
+  assert first_layer.crossings[0].point_result.status is MocPrimitiveStatus.GEOMETRY_FAILURE
+  assert first_layer.crossings[0].axis_source_state == (
+    continuation.segments[0].centerline_state
+  )
+  assert first_layer.crossings[0].shock_source_state == (
+    continuation.segments[1].shock_state
+  )
+  assert 'upstream side of the fitted shock' in first_layer.message
+  assert not source.field.physical_closure_verified
+####
+
+
+def test_declared_zero_strength_centerline_endpoint_clears_pressure_gate_only() -> None:
+  shock_fit, _continuation, _nodes, _cells = _closed_post_shock_candidate()
+  terminal = shock_fit.boundary_states[-1]
+  zero_strength_terminal = replace(
+    terminal,
+    downstream_total_pressure_Pa=terminal.upstream_total_pressure_Pa,
+  )
+  endpoint_fit = replace(
+    shock_fit,
+    boundary_states=(*shock_fit.boundary_states[:-1], zero_strength_terminal),
+  )
+
+  undeclared = assemble_post_shock_characteristic_field(endpoint_fit)
+  declared = assemble_post_shock_characteristic_field(
+    endpoint_fit,
+    allow_zero_strength_endpoints=True,
+  )
+
+  assert undeclared.status is MocPostShockFieldStatus.PRESSURE_FAILURE
+  assert declared.status is MocPostShockFieldStatus.GEOMETRY_FAILURE
+  assert not declared.converged
+  assert declared.maximum_post_shock_total_pressure_ratio == pytest.approx(1.0)
+  assert 'intersection' in declared.message
+  assert declared.physical_closure_status != 'closed'
 ####
 
 

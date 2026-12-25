@@ -174,7 +174,11 @@ def _sample_indices(total_count: int, maximum_count: int) -> tuple[int, ...]:
   if total_count < 2:
     raise ValueError('a visualization sequence requires at least two samples')
   ####
-  if isinstance(maximum_count, bool) or maximum_count < 2:
+  if (
+    isinstance(maximum_count, bool)
+    or not isinstance(maximum_count, int)
+    or maximum_count < 2
+  ):
     raise ValueError('section_count must be an integer at least two')
   ####
   if total_count <= maximum_count:
@@ -738,10 +742,11 @@ def _basic_visualization(
       model_fidelity='EXPLORATORY_ANALYTICAL',
       validation_level='UNVERIFIED',
       geometry_claim=GeometryClaim.ENGINEERING_APPROXIMATE,
-      production_claim_allowed=True,
+      production_claim_allowed=False,
       claim_notes=(
         'fast straight low-order shock-cell construction',
-        'visualization geometry only; no radiation, signature, or detector claim',
+        'quick-look visualization only; not a mainline or production decision source',
+        'no radiation, signature, ray-transfer, or detector claim',
       ),
     ),
     applicability_status=ApplicabilityStatus.INSIDE,
@@ -2816,6 +2821,7 @@ def _moc_visualization(
       ('moc-ambient-boundary', 'ambient-pressure boundary', getattr(field, 'ambient_boundary_points_m', ())),
       ('moc-centerline-boundary', 'centerline reflection boundary', getattr(field, 'centerline_boundary_points_m', ())),
     )
+  ####
   paths: list[ModelVisualPath] = []
   boundary_points: dict[str, tuple[Vector2, ...]] = {}
   for path_id, semantic, raw_points in boundary_specs:
@@ -2837,6 +2843,7 @@ def _moc_visualization(
       raw_index = getattr(iteration, 'iteration_index', fallback_index)
       if isinstance(raw_index, bool):
         raw_index = fallback_index
+      ####
       try:
         iteration_index = int(raw_index)
       except (TypeError, ValueError):
@@ -2863,6 +2870,7 @@ def _moc_visualization(
               f'joint feedback {prefix} shock frontier for iteration '
               f'{iteration_index} has invalid or unavailable geometry'
             )
+          ####
           continue
         ####
         path = _path3(
@@ -3750,7 +3758,7 @@ def _moc_visualization(
       field_channel_units[channel_id] = '1'
       field_channel_semantics[channel_id] = semantic
     ####
-    ####
+  ####
   if upstream_state_equation:
     field_channel_semantics.update({
       'mach': 'upstream state-equation cell-center Mach number',
@@ -3853,6 +3861,7 @@ def _moc_visualization(
     audit = getattr(diagnostic_source, 'audit', None)
     if audit is None:
       audit = getattr(diagnostic_source, 'state_equation_audit', None)
+    ####
     if audit is not None:
       diagnostics['upstream_state_equation_audit_verified'] = bool(
         getattr(audit, 'converged', False)
@@ -3860,7 +3869,9 @@ def _moc_visualization(
       operator_id = getattr(audit, 'operator_id', None)
       if isinstance(operator_id, str) and operator_id:
         diagnostics['upstream_state_equation_audit_operator'] = operator_id
+      ####
     ####
+  ####
   if target_pressure_reconciliation:
     target = getattr(target_pressure_detail, 'target', None)
     if target is None:
@@ -4952,6 +4963,7 @@ def _moc_visualization(
       diagnostics[
         'global_joint_state_frontier_feedback_aggregate_residual_dominant_iteration'
       ] = dominant_iteration
+    ####
     if incomplete_packet:
       joint_feedback_path_warnings.append(
         'joint feedback aggregate residual packet is incomplete; unavailable '

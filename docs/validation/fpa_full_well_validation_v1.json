@@ -1,0 +1,52 @@
+{
+  "report_id": "exhaust-plume-fpa-full-well-validation-v1",
+  "schema_version": "plume.validation-report@1",
+  "source_commit": "af5e90be12182e7721779d898b75be928e867c16",
+  "status": "synthetic-software-validation-passed",
+  "candidate": {
+    "branch": "feature/global-state-feedback",
+    "worktree_dirty": true,
+    "release_candidate": false
+  },
+  "operator": {
+    "operator_id": "op.sensor.fpa-noise-realization",
+    "detector_parameter": "optional positive integer full_well_capacity_e",
+    "input": "pre-clipping expected photo-plus-dark electron count",
+    "sample_order": [
+      "sample raw photo-plus-dark charge from Poisson distribution",
+      "clip stored charge at declared full-well capacity",
+      "apply declared additive Gaussian residual noise"
+    ],
+    "retained_outputs": [
+      "raw photo_and_dark_electrons",
+      "stored_electrons after full-well clipping",
+      "detector saturated_mask before ADC digitization",
+      "measured_electrons after additive noise",
+      "separate detector_saturated_mask on the digitized sample",
+      "ADC saturated_mask kept separate from detector saturation",
+      "source image digest and detector response identity"
+    ],
+    "not_modeled": [
+      "blooming",
+      "detector nonlinearity",
+      "calibrated full-well or noise parameters"
+    ]
+  },
+  "focused_validation": {
+    "command": "PYTHONPATH=.:src pytest -q tests/src/validation/test_fpa_operators.py tests/src/validation/test_fpa_visualization.py tests/src/products/test_fpa_gallery.py",
+    "result": "43 passed",
+    "ruff": "passed",
+    "pyright": "0 errors, 0 warnings, 0 informations",
+    "git_diff_check": "passed"
+  },
+  "product_lane_regression": {
+    "command": "PYTHONPATH=.:src pytest -q tests/src/validation/test_product_lane_validation.py",
+    "result": "10 passed"
+  },
+  "acceptance": {
+    "synthetic_operator_behavior": "passed",
+    "held_out_detector_observations": "not_available",
+    "accepted_external_claim": false,
+    "release_ready": false
+  }
+}

@@ -930,11 +930,18 @@ class MocEulerAmbientFirstWedgeEntropyCharacteristicFrontierReconciliationRefine
       raise ValueError('outer_flow_angle_half_width_rad must be finite and positive')
     ####
     object.__setattr__(self, 'outer_flow_angle_half_width_rad', angle)
-    for name in ('cycle_count', 'subdivision_side_count', 'closure_count'):
+    for name in ('cycle_count', 'subdivision_side_count'):
       value = getattr(self, name)
       if isinstance(value, bool) or not isinstance(value, int) or value < 1:
         raise ValueError(f'{name} must be a positive integer')
       ####
+    ####
+    if (
+      isinstance(self.closure_count, bool)
+      or not isinstance(self.closure_count, int)
+      or self.closure_count < 0
+    ):
+      raise ValueError('closure_count must be a nonnegative integer')
     ####
     if not isinstance(
       self.result,

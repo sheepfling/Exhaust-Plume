@@ -223,7 +223,7 @@ def _diagnostic_mach_disk_position_m(solution: ShockCellSolveResult) -> float:
     for zone in candidates
   )
   if not isfinite(endpoint) or endpoint < 0.0:
-    raise ValueError('diagnostic Mach-disk endpoint must be finite and nonnegative')
+    raise ValueError('centerline-compression endpoint proxy must be finite and nonnegative')
   ####
   return endpoint
 ####
@@ -419,8 +419,8 @@ class ShockCellVisualSession:
 
     The caller supplies every branch identifier.  This method never infers a
     hysteresis branch from row order, pressure ordering, or the solver regime.
-    The returned ``mach_disk_position_m`` is the basic solver's centerline-
-    compression endpoint proxy, not a resolved physical Mach-disk observable.
+    The returned feature is a centerline-compression endpoint proxy, not a
+    resolved physical Mach-disk observable.
     """
 
     states = tuple(operating_states)
@@ -463,7 +463,7 @@ class ShockCellVisualSession:
       'mach-disk-diagnostic-proxy'
     )
     return VisualFeatureSeries(
-      feature_id='mach_disk_position_m',
+      feature_id='centerline_compression_endpoint_proxy_m',
       coordinate_id='nozzle_exit_total_pressure_Pa',
       coordinate_unit='Pa',
       feature_unit='m',

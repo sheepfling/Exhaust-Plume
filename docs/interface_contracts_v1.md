@@ -6,15 +6,21 @@ transport-neutral and use SI quantities with explicit coordinate-frame IDs.
 
 ## Product identities
 
+The suite exposes Visualization, Signature and downstream Focal-Plane Array
+composition. The canonical v1 registry groups visual, signature and ray-transfer
+capabilities as primary provider products. The image capability is registered
+as supporting and used at the downstream FPA boundary.
+
 | Capability | Product | Primary output |
 | --- | --- | --- |
 | `plume.visual.sectioned-tube@1` | visual sectioned-tube geometry | oriented sections, radii, optional feature channels, and visual bounds |
 | `plume.signature.spectral-radiant-intensity@1` | unresolved spectral intensity | `J_lambda` in `W sr^-1 m^-1` over directions and wavelengths |
 | `plume.optical.spectral-ray-transfer@1` | resolved spectral ray transfer | source radiance and background transmittance over rays and wavelengths |
+| `plume.image.spectral-radiance@1` | downstream image capability | spectral image quantities with explicit camera and detector composition metadata |
 
-These are independent products. A result never combines them into one nullable
-omnibus response, and support for one product does not imply support for either
-of the others.
+Each capability has its own result contract. Support for one capability
+does not imply support for the others. FPA acceptance requires an eligible
+resolved source and independently qualified downstream inputs.
 
 ## Lifecycle
 
@@ -52,8 +58,8 @@ claims, applicability, provenance, and warnings.
   explicit non-OK status and all-false validity row.
 - Visual geometry claims never imply radiometric correctness or conservative
   engineering support.
-- Spectral v1 is wavelength-resolved; detector bands, atmosphere, optics,
-  exposure, noise, and digitization remain downstream concerns.
+- Source spectral v1 is wavelength-resolved. Atmosphere, optics, exposure,
+  noise and digitization have separate downstream contracts and acceptance gates.
 - Provider-private zones, meshes, grids, buffers, and solver structures do not
   cross the public boundary.
 

@@ -38,15 +38,42 @@ The current flow-to-signature boundary is documented in
 [`model_signature_bridge_v1.md`](model_signature_bridge_v1.md). The basic,
 reduced-order, and straight-integral lanes can enter the canonical signature
 contract only through an explicit caller-owned gray optical profile and the
-bounded orthographic ray-to-far-field adapter. That output is a gray spectral
-engineering result with `production_claim_allowed=false`; it does not infer
-chemistry or molecular radiation. Curved integral and planar-MOC lanes remain
-blocked until path-aware and planar field/ray transport providers are
-available.
+bounded orthographic ray-to-far-field adapter. Explicit LTE line profiles are
+also allowed with caller-owned line/population inputs. Gray outputs are
+engineering approximations; line outputs are caller-bound spectral
+engineering. Both retain `production_claim_allowed=false` and do not infer
+chemistry or molecular populations. Curved integral and planar-MOC lanes are
+limited to their separate path-aware and planar field/ray transport
+compositions, with the planar result remaining research-only.
+
+This is a downstream composition boundary, not a change to the flow-provider
+capabilities listed above. The five supported visual lanes have separate
+profile and transport requirements in the fidelity matrix; every resulting
+Signature remains non-production and ineligible as an FPA source. FPA still
+requires an eligible resolved ray-transfer product plus its own optics,
+detector, and held-out observation evidence.
 
 The machine-readable copy is
 [`solver_fidelity_matrix_v1.json`](solver_fidelity_matrix_v1.json). The matrix
 is a governance artifact; it does not create a second product contract.
+
+The planar MOC lane now has a full-height Cartesian `PlanarNozzleExitProfile`
+and a source-bound adapter to entropy-aware planar startline states. This
+contract is distinct from the circular radial `NozzleExitProfile` used by the
+axisymmetric lane. Both adapters require a supersonic, single-gas,
+uniform-total-temperature input for their current characteristic equations;
+both remain research input with physical validation and source admission
+false. No evidence transfers between the planar and axisymmetric geometries.
+
+The matrix keeps local solver research primitives in a separate
+`research_solver_lanes` registry. The new `axisymmetric-moc-research-v1` lane
+uses the cylindrical compatibility terms from NASA's [NACA Report 841](https://ntrs.nasa.gov/api/citations/19930090941/downloads/19930090941.pdf),
+and maps only fully supersonic, uniform-total-temperature, single-gas nozzle
+profiles. Its centerline data are held separately from the `1/r` characteristic
+field. The current implementation has local equation and input-contract tests
+only; it provides no public product capability and cannot admit a physical
+source. It is separate from `planar-moc-primitives-v1` and cannot inherit that
+lane's field or validation evidence.
 
 The ambient-axis shooting seam has an additional promotion gate: a scalar
 attachment-coordinate pressure root is not a physical field. The retained
@@ -149,9 +176,35 @@ promotion path.
 
 ## Planar MOC foundation
 
+### Pressure-regime boundary: underexpanded versus strong curved shock
+
+The source-bound nozzle-lip simple-wave fan and its reflected-boundary
+continuation apply to underexpanded inputs (`p_exit > p_ambient`); the fan
+solver returns `NOT_UNDEREXPANDED` when that condition is not met. The existing
+mild-overexpanded compression fixture is a separate local branch and does not
+qualify the strong curved-shock regime.
+
+NASA [CR-142675](https://ntrs.nasa.gov/citations/19750013495) describes a
+distinct two-dimensional overexpanded regime (`p_ambient > p_exit`) with a
+curved shock, rotational post-shock flow that is predominantly subsonic, and
+an asymptotic global constraint. It is a method-form reference, not an
+admitted validation corpus. A solver for that regime must use its own global
+mixed-regime formulation, input contract, and evidence; it cannot inherit the
+underexpanded fan's source states or acceptance. The report's strong-shock
+analysis also warns against guessing a shock shape and marching downstream
+without satisfying the global constraint.
+
 The first high-fidelity tranche is isolated in
 [`moc_first_cell_contract_v1.md`](moc_first_cell_contract_v1.md) and
 [`validation/moc_primitive_validation_v1.json`](validation/moc_primitive_validation_v1.json).
+That checked-in report is a historical baseline. The current dirty-candidate
+run is recorded in
+[`validation/moc_primitive_validation_candidate_2026-12-12.json`](validation/moc_primitive_validation_candidate_2026-12-12.json)
+and its compressed full trace. It fails the physical foundation gate with 46
+failure/diagnostic records; the first downstream characteristic pair remains
+`behind_first_ray`. No source or production shock-cell chain is admitted from
+this run. See the [product-suite roadmap](product_suite_execution_roadmap_v1.md)
+for the active closure and release gates.
 Its 15 Mach/gamma round trips, interior and centerline compatibility fixtures,
 8-cell open underexpanded fan, pressure- and turn-prescribed attached
 compression, sampled attached-shock fit, reflected centerline-to-free-boundary

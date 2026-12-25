@@ -10,7 +10,13 @@ from collections.abc import Sequence
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-MARKDOWN_FILES = ("README.md",)
+MARKDOWN_FILES = (
+  "README.md",
+  "docs/product_mvp.md",
+  "docs/product_suite_master_plan_v1.md",
+  "docs/product_suite_execution_roadmap_v1.md",
+  "docs/visualization_evaluation_plan_v1.md",
+)
 
 
 def _rumdl_command() -> str:

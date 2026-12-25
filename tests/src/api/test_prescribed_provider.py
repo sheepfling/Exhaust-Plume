@@ -189,3 +189,41 @@ def test_legacy_prescribed_shell_delegates_to_canonical_snapshot() -> None:
   assert canonical_result.metadata.capability == v1.VISUAL_SECTIONED_TUBE_CAPABILITY
   assert canonical_result.metadata.snapshot.time_s == 3.0
 ####
+
+
+def test_legacy_section_orientation_is_preserved_in_canonical_geometry() -> None:
+  from scipy.spatial.transform import Rotation
+
+  provider = _provider()
+  sections = tuple(section.model_copy(update={'semi_axis_1_m': 0.3, 'semi_axis_2_m': 0.1})
+                   for section in provider.payload.sections)
+  provider = PrescribedSectionedTubeProvider(
+    payload=provider.payload.model_copy(update={'sections': sections}), frame=provider.frame,
+    provenance=provider.provenance, applicability=provider.applicability,
+  )
+  definition = provider._canonical_definition()
+  for original, canonical in zip(sections, definition.sections, strict=True):
+    rotation = Rotation.from_quat(canonical.section_to_output_xyzw)
+    assert tuple(rotation.apply((1., 0., 0.))) == pytest.approx(original.normal_1)
+    assert tuple(rotation.apply((0., 1., 0.))) == pytest.approx(original.normal_2)
+    assert tuple(rotation.apply((0., 0., 1.))) == pytest.approx(original.tangent)
+  ####
+####
+
+
+def test_legacy_snapshot_preserves_parent_frame_for_source_pose() -> None:
+  provider = _provider()
+  frame = FrameRef(
+    frame_id='aircraft-body', parent_frame_id='world',
+    pose_parent_from_frame=Pose3(translation_m=(2., 3., 4.), rotation_xyzw=(0., 0., 1., 0.)),
+  )
+  provider = PrescribedSectionedTubeProvider(
+    payload=provider.payload, frame=frame, provenance=provider.provenance,
+    applicability=provider.applicability,
+  )
+  snapshot = provider.create_session().snapshot(SnapshotRequest(time_s=1.))
+  pose = snapshot.canonical_snapshot.metadata.source_pose
+  assert pose.frame_id == 'world'
+  assert pose.translation_m == frame.pose_parent_from_frame.translation_m
+  assert pose.rotation_xyzw == frame.pose_parent_from_frame.rotation_xyzw
+####

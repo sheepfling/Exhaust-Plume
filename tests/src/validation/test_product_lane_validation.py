@@ -1,9 +1,12 @@
 from __future__ import annotations
 
 from pathlib import Path
+import json
+import pytest
 
 from scripts import validate_product_lanes
 from scripts.validate_product_lanes import (
+  _local_product_checks_passed,
   _external_summary,
   _run_cross_product_consistency,
   _run_curved_optical_lane,
@@ -16,13 +19,124 @@ from scripts.validate_product_lanes import (
 )
 
 
+@pytest.mark.parametrize('module_name', ['product', 'alignment'])
+@pytest.mark.parametrize('alias', ['direct', 'symlink', 'hardlink'])
+def test_validation_output_preserves_archive_inputs(tmp_path, module_name, alias) -> None:
+  import os
+  from scripts import validate_external_corpus_alignment
+
+  source = tmp_path / 'archive.zip'
+  source.write_bytes(b'original')
+  output = source if alias == 'direct' else tmp_path / 'report.json'
+  if alias == 'symlink':
+    output.symlink_to(source)
+  elif alias == 'hardlink':
+    os.link(source, output)
+  ####
+  module = validate_product_lanes if module_name == 'product' else validate_external_corpus_alignment
+  with pytest.raises(SystemExit) as error:
+    module.main(['--corpus', str(source), '--output', str(output)])
+  ####
+  assert error.value.code == 2
+  assert source.read_bytes() == b'original'
+####
+
+
+def test_product_report_output_matches_stdout_and_preserves_acceptance_boundary(tmp_path, capsys, monkeypatch) -> None:
+  monkeypatch.setattr(validate_product_lanes, '_run_check', lambda name, function: {'lane_id': name})
+  monkeypatch.setattr(validate_product_lanes, '_local_product_checks_passed', lambda lanes, curved: True)
+  monkeypatch.setattr(validate_product_lanes, '_external_summary', lambda *args, **kwargs: {'status': 'unavailable'})
+  output = tmp_path / 'report.json'
+  assert validate_product_lanes.main(['--output', str(output)]) == 0
+  serialized = output.read_text(encoding='utf-8')
+  assert capsys.readouterr().out == serialized
+  report = json.loads(serialized)
+  assert report['local_status'] == 'passed'
+  assert report['external_status'] == 'comparison-pending'
+  assert report['release_ready'] is False
+####
+
+
+def test_product_report_check_does_not_overwrite_record(tmp_path, capsys, monkeypatch) -> None:
+  monkeypatch.setattr(validate_product_lanes, '_run_check', lambda name, function: {'lane_id': name})
+  monkeypatch.setattr(validate_product_lanes, '_local_product_checks_passed', lambda lanes, curved: True)
+  monkeypatch.setattr(validate_product_lanes, '_external_summary', lambda *args, **kwargs: {})
+  record = tmp_path / 'record.json'
+  assert validate_product_lanes.main(['--output', str(record)]) == 0
+  capsys.readouterr()
+  original = record.read_bytes()
+  assert validate_product_lanes.main(['--check', str(record)]) == 0
+  record.write_bytes(b'changed')
+  assert validate_product_lanes.main(['--check', str(record)]) == 1
+  assert record.read_bytes() == b'changed'
+  record.write_bytes(original)
+  assert validate_product_lanes.main(['--check', str(tmp_path / 'missing')]) == 1
+  assert record.read_bytes() == original
+####
+
+
+def test_local_product_gate_requires_curved_diagnostic_contract_checks() -> None:
+  required = tuple({'lane_id': lane, 'status': status} for lane, status in (
+    ('shock-cell-basic-v1', 'passed'),
+    ('signature-table-mvp-v1', 'passed'),
+    ('optical-transfer-v1', 'passed'),
+    ('ray-to-signature-consistency-v1', 'passed'),
+    ('focal-plane-array-v1', 'boundary-validated-downstream'),
+    ('mission-time-product-composition-v1', 'passed'),
+  ))
+  required[0]['standardized_model_lanes'] = _run_model_visualization_lanes()
+  curved = {
+    'lane_id': 'curved-optical-transfer-v1',
+    'status': 'diagnostic-only',
+    'provider_identity_passed': True,
+    'transfer_contract_passed': True,
+    'deterministic_serialization': True,
+    'spatial_refinement': {'passed': False},
+  }
+  assert _local_product_checks_passed(required, curved)
+  assert not _local_product_checks_passed((), curved)
+  assert not _local_product_checks_passed(required[:-1], curved)
+  assert not _local_product_checks_passed((*required[:-1], required[0]), curved)
+  assert not _local_product_checks_passed(
+    (*required[:-1], required[-1] | {'status': 'boundary-validated-downstream'}), curved,
+  )
+  assert not _local_product_checks_passed(required, curved | {'lane_id': 'other'})
+  for field in ('provider_identity_passed', 'transfer_contract_passed', 'deterministic_serialization'):
+    assert not _local_product_checks_passed(required, {**curved, field: False})
+  ####
+  assert not _local_product_checks_passed(required, {**curved, 'status': 'failed'})
+  visual = required[0]
+  for field, value in (
+    ('status', 'failed'), ('lanes', []), ('bundle_count', 0),
+    ('common_bundle_shape_passed', False), ('claim_separation_passed', False),
+    ('deterministic_bundle_serialization_passed', False),
+  ):
+    broken = {**visual, 'standardized_model_lanes': {**visual['standardized_model_lanes'], field: value}}
+    assert not _local_product_checks_passed((broken, *required[1:]), curved)
+  ####
+  assert not _local_product_checks_passed(({'lane_id': visual['lane_id'], 'status': 'passed'}, *required[1:]), curved)
+####
+
+
 def test_external_summary_redacts_machine_local_archive_path(monkeypatch) -> None:
+  alignment_summary = {
+    'archive_id': 'mvp-validation-alignment-v1',
+    'filename': 'plume_mvp_validation_alignment_v1.zip',
+    'expected_sha256': 'a' * 64,
+    'actual_sha256': 'a' * 64,
+    'status': 'verified',
+    'member_count': 16,
+    'unsafe_members': [],
+    'duplicate_members': [],
+    'errors': [],
+  }
   monkeypatch.setattr(
     validate_product_lanes,
     'preflight_corpus',
-    lambda _: {
+    lambda _, *, alignment_path: {
       'status': 'preflight-valid-pending-release-gates',
       'archive': {'path': '/machine-specific/archive.zip', 'status': 'verified'},
+      'alignment_archive': alignment_summary,
       'content_counts': {},
       'alignment': {'validation_gate_statuses': {}},
       'operator_reconciliation': {'crosswalk_status': 'pending'},
@@ -30,9 +144,45 @@ def test_external_summary_redacts_machine_local_archive_path(monkeypatch) -> Non
     },
   )
 
-  summary = _external_summary(Path('/machine-specific/archive.zip'))
+  summary = _external_summary(
+    Path('/machine-specific/archive.zip'),
+    alignment_path=Path('/machine-specific/alignment.zip'),
+  )
 
   assert summary['archive'] == {'status': 'verified'}
+  assert summary['alignment_archive'] == alignment_summary
+  assert summary['alignment_archive_verified'] is True
+####
+
+
+def test_external_summary_retains_alignment_blocker_when_archive_does_not_verify(
+    monkeypatch,
+) -> None:
+  blockers = [
+    'provider-specific comparisons remain unaccepted',
+    'separately named MVP alignment archive is not yet verified',
+  ]
+  monkeypatch.setattr(
+    validate_product_lanes,
+    'preflight_corpus',
+    lambda _, *, alignment_path: {
+      'status': 'preflight-valid-pending-release-gates',
+      'archive': {'path': '/machine-specific/archive.zip', 'status': 'verified'},
+      'alignment_archive': {'status': 'hash-mismatch'},
+      'content_counts': {},
+      'alignment': {'validation_gate_statuses': {}},
+      'operator_reconciliation': {},
+      'release_blockers': blockers,
+    },
+  )
+
+  summary = _external_summary(
+    Path('/machine-specific/archive.zip'),
+    alignment_path=Path('/machine-specific/wrong-alignment.zip'),
+  )
+
+  assert summary['alignment_archive_verified'] is False
+  assert summary['release_blockers'] == blockers
 ####
 
 
@@ -55,12 +205,12 @@ def test_visual_lane_local_acceptance_is_separate_from_external_comparison() -> 
     for entry in report['provider_reports']
     if entry['provider_id'] == 'plume.shock-cell-analytical'
   )
-  assert shock_provider['feature_outputs'] == [
-    'mach_disk_position_m',
-    'operating_pressure_or_branch_id',
+  assert shock_provider['feature_outputs'] == []
+  assert shock_provider['diagnostic_feature_outputs'] == [
+    'centerline_compression_endpoint_proxy_m',
   ]
   assert shock_provider['diagnostic_feature_series']['feature_id'] == (
-    'mach_disk_position_m'
+    'centerline_compression_endpoint_proxy_m'
   )
   assert shock_provider['diagnostic_feature_series']['branch_ids'] == [
     'underexpanded',
@@ -87,7 +237,7 @@ def test_all_five_model_visualization_lanes_are_checked_as_one_bundle_contract()
   assert report['claim_separation_passed'] is True
   assert report['deterministic_bundle_serialization_passed'] is True
   assert report['production_claim_allowed'] == {
-    'shock-cell-basic-v1': True,
+    'shock-cell-basic-v1': False,
     'shock-cell-reduced-order-v1': False,
     'straight-integral-v1': False,
     'washed-integral-v1': False,
@@ -165,6 +315,13 @@ def test_fpa_boundary_does_not_advertise_an_unimplemented_provider() -> None:
   assert report['pixel_detector_contract_passed'] is True
   assert report['camera_optics_contract_passed'] is True
   assert report['digitization_contract_passed'] is True
+  assert report['noise_sampling_contract_passed'] is True
+  assert report['noise_realization_operator_id'] == 'op.sensor.fpa-noise-realization'
+  assert report['noise_realization_full_well_capacity_e'] is None
+  assert report['noise_realization_detector_saturated_mask'] == ((False, False),)
+  assert report['noise_sample_digitization_operator_id'] == 'op.sensor.fpa-noise-digitization'
+  assert report['noise_sample_digitized_detector_saturated_mask'] == ((False, False),)
+  assert len(report['noise_sample_digitized_content_sha256']) == 64
   assert report['visualization_projection_contract_passed'] is True
   assert report['visualization_operator_ids'] == (
     'op.sensor.fpa-pixel-detector',

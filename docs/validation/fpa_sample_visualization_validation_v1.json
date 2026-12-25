@@ -1,0 +1,92 @@
+{
+  "report_id": "exhaust-plume-fpa-sampled-visualization-v1",
+  "schema": "plume.validation-report@1",
+  "status": "synthetic-local-visualization-passed",
+  "candidate": {
+    "branch": "feature/global-state-feedback",
+    "head": "af5e90be12182e7721779d898b75be928e867c16",
+    "worktree_dirty": true,
+    "release_candidate": false
+  },
+  "visualization_contract": {
+    "spec_schema": "plume.visualization.fpa-spec@4",
+    "projection_schema": "plume.visualization.fpa-view@5",
+    "static_gallery_schema": "plume.visualization.fpa-gallery@2",
+    "interactive_gallery_schema": "plume.visualization.fpa-interactive@2",
+    "spec_binds": [
+      "upstream ray-transfer result",
+      "exact FPA image digest",
+      "exact seeded detector-realization digest when present",
+      "exact sampled-digitization digest when present"
+    ],
+    "separate_sample_layers": [
+      "sampled_photo_dark_electrons",
+      "stored_electrons",
+      "sampled_measured_electrons",
+      "detector_saturated_mask",
+      "sampled_digitized_counts",
+      "sampled_adc_saturated_mask"
+    ],
+    "mask_figure_separates": [
+      "validity",
+      "deterministic expected ADC rail clipping",
+      "sampled detector full-well saturation",
+      "sampled ADC rail clipping"
+    ],
+    "gallery_artifacts_have_sha256": true
+  },
+  "synthetic_fixture": {
+    "image_sha256": "bf2a1542685a5957613d8d9bf3c45f94a27ba737b6ffc767f5bf95870fd84cce",
+    "noise_realization": {
+      "operator_id": "op.sensor.fpa-noise-realization",
+      "content_sha256": "92cc3e5f04b28defaa5518fdaaa5952136278f14b6c2a297cbcfaba409304a42",
+      "source_image_sha256": "bf2a1542685a5957613d8d9bf3c45f94a27ba737b6ffc767f5bf95870fd84cce",
+      "seed": 29,
+      "rng_id": "numpy.random.PCG64",
+      "numpy_version": "2.4.2",
+      "full_well_capacity_e": 25000,
+      "detector_saturated_pixel_count": 1
+    },
+    "sampled_digitization": {
+      "operator_id": "op.sensor.fpa-noise-digitization",
+      "content_sha256": "e98ddd577ca49b600fabd44952297084718233993a2da37e26e47579b4d4d65c",
+      "source_realization_sha256": "92cc3e5f04b28defaa5518fdaaa5952136278f14b6c2a297cbcfaba409304a42",
+      "digitization_policy_id": "adc-gallery-test",
+      "digitization_policy_sha256": "c90ce43a2bc7cc5bc9a449d0bb5296a0c0976c5c79eb47744ab8039cda4835d1",
+      "adc_saturated_pixel_count": 0
+    }
+  },
+  "focused_validation": {
+    "command": "PYTHONPATH=.:src pytest -q tests/src/validation/test_fpa_operators.py tests/src/validation/test_fpa_visualization.py tests/src/products/test_fpa_gallery.py tests/src/validation/test_product_lane_validation.py tests/src/products/test_mission_timeline.py tests/src/validation/test_fpa_validation_readiness.py --basetemp=/tmp/exhaust-plume-fpa-sample-gallery-final",
+    "result": "92 passed",
+    "ruff": "passed",
+    "pyright": "0 errors, 0 warnings, 0 informations",
+    "git_diff_check": "passed",
+    "rendered_gallery_visual_review": "passed; detector full-well and sampled ADC masks visibly distinct"
+  },
+  "gallery_artifact_sha256": {
+    "fpa_dark_electrons.png": "977c95cb0cd29ecfa29638855ec09a591cb4f73f6a7f799302c26fb4348377f4",
+    "fpa_detector_response.png": "f21fbb9d38b4e81718e57463388b901bc1bf5026875bbab5b8dc19fd99d7dcc5",
+    "fpa_detector_saturated_mask.png": "15958e12f91f998dc7c59c08270ea8b5551429aa15dbd89c64d89e92894a0417",
+    "fpa_digitized_counts.png": "903ec41e57177aa5c3a468ee4f46f33b09dc68228bf953dffc8007609bf83194",
+    "fpa_expected_electrons.png": "91f639c4ca1c86b03c5bccb5e0687382009f2f51fef45ae87a2975e863da4ee1",
+    "fpa_noise_variance.png": "6d5791861526bb0cfe53a8d592e4814d40e5857def706d887561e7dd107aaf5f",
+    "fpa_pixel_values.csv": "561e9b98f643abbf66917f24c56ba7be49d843fdd9337883abc17702e08501c4",
+    "fpa_sampled_adc_saturated_mask.png": "35e2f0f4e29d5676bf79b1683cbea46e8985bdac4a12d9bb830f036da8c40503",
+    "fpa_sampled_digitized_counts.png": "31bad74191d6413f99665d20f77bf92f07a011bc9a43ffef9e7c1d2c52d4c09e",
+    "fpa_sampled_measured_electrons.png": "52105d2fa06145795d1073c3627c56fe6121fe97299866fd9824b90d649cf894",
+    "fpa_sampled_photo_dark_charge.png": "951f891ff7fbdc0db60d9b9ed45ac326d91187ad79eaffbecec5b4ca30d5e5fa",
+    "fpa_stored_electrons.png": "57b352199a0b85810a126b4a3da44de454eaa31d89cc8617e06ed5ac3eb35e85",
+    "fpa_validity_and_saturation.png": "078943bd37337babc47a33e636933966935bdeb8b11856478c8718980aaa12f7",
+    "visualization_spec.json": "8f8b11ec14bfd8d1a40cfb7d6bb937d00bb1e78dfb51488bddfb09fd1ee568b8"
+  },
+  "readiness_gate": {
+    "command_exit_code": 1,
+    "intake_status": "both recovered archives verified against their SHA-256 digests",
+    "fpa_observation_status": "not-present-in-corpus",
+    "comparison_status": "blocked-pending-fpa-measurement",
+    "accepted_external_claim": false,
+    "release_ready": false
+  },
+  "claim_ceiling": "Synthetic software-model visualization only; no calibration, measured detector-count, detection, or external-validation claim."
+}

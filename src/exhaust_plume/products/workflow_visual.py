@@ -71,10 +71,11 @@ class VisualMesh:
   section_channels: Mapping[str, tuple[float, ...]] = field(default_factory=dict)
 
   def __post_init__(self) -> None:
-    if not self.frame_id:
-      raise ValueError('mesh frame_id must not be empty')
+    if (not isinstance(self.frame_id, str) or not self.frame_id.strip()
+        or any(character in self.frame_id for character in '\r\n\x00')):
+      raise ValueError('mesh frame_id must be nonempty single-line text')
     ####
-    if self.section_count < 2:
+    if type(self.section_count) is not int or self.section_count < 2:
       raise ValueError('mesh section_count must be at least two')
     ####
     if not self.vertices:
@@ -92,7 +93,9 @@ class VisualMesh:
     ####
     normalized_faces: list[tuple[int, int, int]] = []
     for face in self.faces:
-      if len(face) != 3 or any(index < 0 or index >= len(normalized_vertices) for index in face):
+      if (len(face) != 3 or any(type(index) is not int or index < 0
+                              or index >= len(normalized_vertices) for index in face)
+          or len(set(face)) != 3):
         raise ValueError('mesh faces must contain valid vertex indices')
       ####
       normalized_faces.append((int(face[0]), int(face[1]), int(face[2])))
@@ -107,7 +110,8 @@ class VisualMesh:
       ####
       normalized_channels[channel_name] = tuple(float(value) for value in values)
     ####
-    if any(index < 0 or index >= self.section_count for index in self.face_section_indices):
+    if any(type(index) is not int or index < 0 or index >= self.section_count
+           for index in self.face_section_indices):
       raise ValueError('mesh face section indices must reference sections')
     ####
     object.__setattr__(self, 'vertices', tuple(normalized_vertices))
@@ -204,7 +208,7 @@ def build_sectioned_tube_mesh(
       b = first_ring + next_index
       c = second_ring + radial_index
       d = second_ring + next_index
-      faces.extend(((a, c, b), (b, c, d)))
+      faces.extend(((a, b, c), (b, d, c)))
       face_section_indices.extend((section_index, section_index))
     ####
   ####
@@ -376,9 +380,12 @@ def render_visual_preview(
   if channel is not None:
     figure.colorbar(plt.cm.ScalarMappable(norm=normalizer, cmap='viridis'), ax=axes, label=channel)
   ####
-  figure.tight_layout()
-  figure.savefig(output, dpi=140)
-  plt.close(figure)
+  try:
+    figure.tight_layout()
+    figure.savefig(output, dpi=140)
+  finally:
+    plt.close(figure)
+  ####
   return output
 ####
 
@@ -420,7 +427,9 @@ def evaluate_visual_definition(
       VISUAL_SECTIONED_TUBE_V1,
       VisualSectionedTubeRequest(
         output_frame_id=source_frame,
-        sampling=VisualSampling(maximum_section_count=maximum_section_count or default_count),
+        sampling=VisualSampling(
+          maximum_section_count=default_count if maximum_section_count is None else maximum_section_count,
+        ),
         requested_channels=requested_channels,
       ),
     )

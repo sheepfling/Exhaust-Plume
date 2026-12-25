@@ -1434,6 +1434,7 @@ class MocPhysicalPostShockFieldResult:
       ),
       terminal_trace_position_tolerance_m=float(trace_position_tolerance_m),
       terminal_trace_invariant_tolerance=float(trace_invariant_tolerance),
+      terminal_trace_forward_tolerance_m=float(trace_forward_tolerance),
     )
   ####
 
@@ -2976,6 +2977,18 @@ def assemble_ambient_boundary_post_shock_field(
           shock_points[index + 1],
           node_point(index + 1, 0),
         )
+        if (
+          (zero_strength_start or zero_strength_endpoints)
+          and hypot(
+            shock_vertices[1][0] - shock_vertices[2][0],
+            shock_vertices[1][1] - shock_vertices[2][1],
+          ) <= topology_position_tolerance
+        ):
+          # At a zero-strength Mach-wave attachment, the first shock-side
+          # characteristic node can lie exactly on the next shock sample.
+          # That strip has no area and must not be represented as a cell.
+          continue
+        ####
       else:
         shock_vertices = (
           shock_points[index],
@@ -2983,6 +2996,17 @@ def assemble_ambient_boundary_post_shock_field(
           node_point(index + 1, 0),
           node_point(index, 0),
         )
+        if (
+          (zero_strength_start or zero_strength_endpoints)
+          and hypot(
+            shock_vertices[0][0] - shock_vertices[-1][0],
+            shock_vertices[0][1] - shock_vertices[-1][1],
+          ) <= topology_position_tolerance
+        ):
+          # The Mach-wave node can coincide with the upstream shock vertex;
+          # retain the remaining nonzero-area portion as a triangle.
+          shock_vertices = shock_vertices[:-1]
+        ####
       ####
       cells_list.append(
         MocCharacteristicCell(

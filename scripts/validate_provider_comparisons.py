@@ -3,11 +3,15 @@
 from __future__ import annotations
 
 import argparse
+import csv
 from dataclasses import asdict
 import hashlib
+import io
 import json
+import os
 from pathlib import Path
 import sys
+from tempfile import NamedTemporaryFile
 from typing import Any, Mapping
 from zipfile import ZipFile
 
@@ -20,6 +24,7 @@ if str(REPO_ROOT / 'src') not in sys.path:
 
 try:
   from scripts.validate_external_corpus_alignment import (
+    _alignment_archive_summary,
     _read_csv,
     _read_json,
     preflight_corpus,
@@ -43,13 +48,19 @@ try:
     ComparisonEvidenceStatus,
     ProviderBoundComparisonEvidence,
   )
+  from exhaust_plume.validation.fpa_observation import FPA_COUNT_COMPARISON_OPERATOR_ID, FpaCountObservation
   from exhaust_plume.validation.visual_comparisons import (
     MACH_DISK_FEATURE_OPERATOR_ID,
     VISUAL_FEATURE_COMPARISON_OPERATOR_ID,
     VISUAL_FEATURE_SERIES_SCHEMA,
   )
 except ModuleNotFoundError:  # pragma: no cover - direct script execution
-  from validate_external_corpus_alignment import _read_csv, _read_json, preflight_corpus
+  from validate_external_corpus_alignment import (
+    _alignment_archive_summary,
+    _read_csv,
+    _read_json,
+    preflight_corpus,
+  )
   from verify_validation_corpus import load_manifest, verify_archive
   from validate_product_lanes import _run_fpa_boundary, _run_optical_lane, _run_signature_lane, _run_visual_lane
   from exhaust_plume.validation.spectral_comparisons import (
@@ -64,6 +75,7 @@ except ModuleNotFoundError:  # pragma: no cover - direct script execution
     ComparisonEvidenceStatus,
     ProviderBoundComparisonEvidence,
   )
+  from exhaust_plume.validation.fpa_observation import FPA_COUNT_COMPARISON_OPERATOR_ID, FpaCountObservation
   from exhaust_plume.validation.visual_comparisons import (
     MACH_DISK_FEATURE_OPERATOR_ID,
     VISUAL_FEATURE_COMPARISON_OPERATOR_ID,
@@ -75,13 +87,46 @@ except ModuleNotFoundError:  # pragma: no cover - direct script execution
 VISUAL_PRODUCT = 'plume.visual.sectioned-tube@1'
 SIGNATURE_PRODUCT = 'plume.signature.spectral-radiant-intensity@1'
 RAY_PRODUCT = 'plume.optical.spectral-ray-transfer@1'
+FPA_PRODUCT = 'plume.image.spectral-radiance@1'
+
+
+def load_fpa_count_observation(path: Path) -> dict[str, Any]:
+  """Read a count frame into a portable comparison summary without accepting it."""
+
+  payload = path.read_bytes()
+  observation = FpaCountObservation.model_validate_json(payload)
+  comparable = sum(
+    valid and not saturated
+    for valid_row, saturated_row in zip(observation.validity_mask, observation.saturated_mask, strict=True)
+    for valid, saturated in zip(valid_row, saturated_row, strict=True)
+  )
+  return {
+    'benchmark_id': observation.benchmark_id,
+    'observation_id': observation.observation_id,
+    'case_id': observation.case_id,
+    'sample_id': observation.sample_id,
+    'source_id': observation.source_id,
+    'source_data_sha256': observation.source_data_sha256,
+    'observation_sha256': hashlib.sha256(payload).hexdigest(),
+    'observation_content_sha256': observation.content_sha256,
+    'frame_id': observation.frame_id,
+    'time_s': observation.time_s,
+    'width_px': observation.width_px,
+    'height_px': observation.height_px,
+    'comparable_pixel_count': comparable,
+    'detector_response_id': observation.detector_response_id,
+    'camera_optics_id': observation.camera_optics_id,
+    'camera_mapping_model_id': observation.camera_mapping_model_id,
+    'digitization_policy_id': observation.digitization_policy_id,
+    'operator_chain': list(observation.operator_chain),
+  }
+####
 PROVIDER_BOUND_EVIDENCE_SCHEMA = (
   'exhaust-plume.provider-bound-comparison-evidence@1'
 )
 PROVIDER_BOUND_ASSET_MANIFEST_SCHEMA = (
   'exhaust-plume.provider-bound-asset-manifest@1'
 )
-ALIGNMENT_ARCHIVE_ID = 'mvp-validation-alignment-v1'
 _PROVIDER_ASSET_KINDS = frozenset(
   {'source', 'provider_output', 'operator_manifest'}
 )
@@ -98,40 +143,6 @@ def _provider_bound_evidence_source_label(path: Path | None) -> str | None:
   """
 
   return None if path is None else Path(path).name
-####
-
-
-def _alignment_archive_summary(path: Path | None) -> dict[str, Any]:
-  """Verify the separately named alignment archive when one is supplied."""
-
-  manifest = load_manifest()
-  spec = next(
-    item for item in manifest['archives']
-    if item['archive_id'] == ALIGNMENT_ARCHIVE_ID
-  )
-  if path is None:
-    return {
-      'archive_id': spec['archive_id'],
-      'filename': spec['filename'],
-      'expected_sha256': spec['sha256'],
-      'actual_sha256': None,
-      'status': 'not-provided',
-      'member_count': 0,
-      'unsafe_members': [],
-      'duplicate_members': [],
-      'errors': ['alignment archive path was not supplied'],
-    }
-  ####
-  check = verify_archive(spec, path)
-  summary = {
-    key: value
-    for key, value in asdict(check).items()
-    if key != 'path'
-  }
-  for key in ('unsafe_members', 'duplicate_members', 'errors'):
-    summary[key] = list(summary[key])
-  ####
-  return summary
 ####
 
 
@@ -210,6 +221,165 @@ def _sha256_file(path: Path) -> str:
     raise ValueError(f'could not read provider-bound asset {path}: {error}') from error
   ####
   return digest.hexdigest()
+####
+
+
+def _validation_supplement_summary(path: Path | None) -> dict[str, Any]:
+  """Verify registered supporting datasets without promoting product claims."""
+
+  manifest = load_manifest()
+  supplements = manifest.get('validation_supplements', [])
+  if not isinstance(supplements, list):
+    raise ValueError('validation_supplements must be a list')
+  ####
+  matches = [
+    item for item in supplements
+    if isinstance(item, dict)
+    and item.get('supplement_id') == 'rw-ige-001-primary-v1'
+  ]
+  if len(matches) != 1:
+    raise ValueError(
+      'intake manifest must register exactly one rw-ige-001-primary-v1 supplement'
+    )
+  ####
+  spec = matches[0]
+  if spec.get('product_acceptance_eligible') is not False:
+    raise ValueError(
+      'RW-IGE-001 supplement is supporting data and cannot be product-acceptance eligible'
+    )
+  ####
+  report: dict[str, Any] = {
+    'supplement_id': spec['supplement_id'],
+    'filename': spec['filename'],
+    'expected_sha256': spec['sha256'],
+    'actual_sha256': None,
+    'status': 'not-provided',
+    'benchmark_id': spec['benchmark_id'],
+    'case_id': spec['case_id'],
+    'record_count': 0,
+    'member_count': 0,
+    'data_member_sha256': None,
+    'metadata_member_sha256': None,
+    'figure_member_sha256': None,
+    'evidence_scope': spec['evidence_scope'],
+    'product_acceptance_eligible': False,
+    'claim_status': 'not_accepted',
+    'limitations': list(spec['limitations']),
+    'errors': [],
+  }
+  if path is None:
+    report['errors'] = ['validation supplement path was not supplied']
+    return report
+  ####
+  check = verify_archive(
+    {
+      'archive_id': spec['supplement_id'],
+      'filename': spec['filename'],
+      'sha256': spec['sha256'],
+    },
+    path,
+  )
+  report.update({
+    'actual_sha256': check.actual_sha256,
+    'member_count': check.member_count,
+    'errors': list(check.errors),
+  })
+  if check.status != 'verified':
+    report['status'] = check.status
+    return report
+  ####
+  try:
+    with ZipFile(path) as archive:
+      members = {
+        'data_member': spec['data_member'],
+        'metadata_member': spec['metadata_member'],
+        'figure_member': spec['figure_member'],
+      }
+      contents: dict[str, bytes] = {}
+      for key, member in members.items():
+        if member not in archive.namelist():
+          raise ValueError(f'registered supplement member is missing: {member}')
+        ####
+        contents[key] = archive.read(member)
+      ####
+    ####
+    actual_member_digests = {
+      key: hashlib.sha256(content).hexdigest()
+      for key, content in contents.items()
+    }
+    digest_fields = {
+      'data_member': 'data_member_sha256',
+      'metadata_member': 'metadata_member_sha256',
+      'figure_member': 'figure_member_sha256',
+    }
+    for member_key, digest_field in digest_fields.items():
+      actual_digest = actual_member_digests[member_key]
+      report[digest_field] = actual_digest
+      if actual_digest != spec[digest_field]:
+        raise ValueError(f'{member_key} SHA-256 does not match intake manifest')
+      ####
+    ####
+    metadata = json.loads(contents['metadata_member'].decode('utf-8'))
+    if (
+      metadata.get('benchmark_id') != spec['benchmark_id']
+      or metadata.get('case_id') != spec['case_id']
+      or metadata.get('record_count') != spec['record_count']
+    ):
+      raise ValueError('supplement metadata identity or record count mismatch')
+    ####
+    primary_source = metadata.get('primary_source')
+    if not isinstance(primary_source, dict) or (
+      primary_source.get('source_pdf_sha256') != spec['source_pdf_sha256']
+      or primary_source.get('source_figure_raster_sha256')
+      != spec['figure_member_sha256']
+    ):
+      raise ValueError('supplement primary source digest mismatch')
+    ####
+    ground_pressure = metadata.get('ground_pressure_status')
+    if not isinstance(ground_pressure, dict) or ground_pressure.get('status') != (
+      'pending_primary_or_high_resolution_figure_acquisition'
+    ):
+      raise ValueError('supplement must retain the pending ground-pressure limitation')
+    ####
+    csv_text = contents['data_member'].decode('utf-8-sig')
+    rows = list(csv.DictReader(io.StringIO(csv_text, newline='')))
+    if len(rows) != spec['record_count']:
+      raise ValueError(
+        f"supplement expected {spec['record_count']} rows, found {len(rows)}"
+      )
+    ####
+    if any(
+      row.get('benchmark_id') != spec['benchmark_id']
+      or row.get('case_id') != spec['case_id']
+      for row in rows
+    ):
+      raise ValueError('supplement rows contain a mismatched benchmark or case')
+    ####
+    quality_counts: dict[str, int] = {}
+    for row in rows:
+      quality_flag = row.get('quality_flag')
+      if not quality_flag:
+        raise ValueError('supplement row is missing quality_flag')
+      ####
+      quality_counts[quality_flag] = quality_counts.get(quality_flag, 0) + 1
+    ####
+    if quality_counts != metadata.get('quality_flag_counts'):
+      raise ValueError('supplement quality-flag counts do not match metadata')
+    ####
+    report.update({
+      'status': 'verified-supporting-data-only',
+      'record_count': len(rows),
+      'quality_flag_counts': quality_counts,
+      'product_acceptance_eligible': bool(
+        spec['product_acceptance_eligible']
+      ),
+      'errors': [],
+    })
+  except (UnicodeDecodeError, json.JSONDecodeError, KeyError, TypeError, ValueError) as error:
+    report['status'] = 'invalid-content'
+    report['errors'] = [str(error)]
+  ####
+  return report
 ####
 
 
@@ -320,7 +490,15 @@ def verify_provider_bound_evidence_assets(
   ####
   records = _load_provider_asset_manifest(asset_manifest_path)
   expected: dict[tuple[str, str, str], str] = {}
-  for evidence in evidence_by_claim.values():
+  evidence_ids: set[str] = set()
+  for claim_id, evidence in evidence_by_claim.items():
+    if claim_id != evidence.claim_id:
+      raise ValueError('provider-bound evidence mapping key must match claim_id')
+    ####
+    if evidence.evidence_id in evidence_ids:
+      raise ValueError(f'duplicate provider-bound evidence_id {evidence.evidence_id!r}')
+    ####
+    evidence_ids.add(evidence.evidence_id)
     source_pairs = zip(
       evidence.source_asset_ids,
       evidence.source_asset_sha256,
@@ -527,6 +705,11 @@ def _local_provider_inventory() -> dict[str, Any]:
     for provider in visual['provider_reports']
     for output in provider.get('feature_outputs', ())
   })
+  visual_diagnostic_feature_outputs = sorted({
+    output
+    for provider in visual['provider_reports']
+    for output in provider.get('diagnostic_feature_outputs', ())
+  })
   diagnostic_feature_series = [
     provider['diagnostic_feature_series']
     for provider in visual['provider_reports']
@@ -538,6 +721,7 @@ def _local_provider_inventory() -> dict[str, Any]:
       'provider_ids': visual['provider_ids'],
       'output_channels': visual_channels,
       'feature_outputs': visual_feature_outputs,
+      'diagnostic_feature_outputs': visual_diagnostic_feature_outputs,
       'diagnostic_feature_series': diagnostic_feature_series,
       'status': visual['status'],
       'local_geometry_invariants': visual['local_geometry_invariants'],
@@ -646,7 +830,10 @@ def execute_visual_feature_probe(
   diagnostic_feature_series = list(
     providers['visual'].get('diagnostic_feature_series', ())
   )
-  required_outputs = ['mach_disk_position_m', 'operating_pressure_or_branch_id']
+  diagnostic_feature_outputs = sorted(set(
+    providers['visual'].get('diagnostic_feature_outputs', ())
+  ))
+  required_outputs = ['mach_disk_position_m']
   missing_outputs = [output for output in required_outputs if output not in available_outputs]
   observed_columns = list(observed.get('columns', []))
   return {
@@ -657,6 +844,7 @@ def execute_visual_feature_probe(
     'claim_status': 'not_accepted',
     'comparison_method': 'branch-aware-no-extrapolation',
     'available_provider_outputs': available_outputs,
+    'diagnostic_provider_outputs': diagnostic_feature_outputs,
     'required_provider_outputs': required_outputs,
     'missing_provider_outputs': missing_outputs,
     'observed_point_count': observed.get('row_count', 0),
@@ -682,7 +870,10 @@ def execute_visual_feature_probe(
       'as zero'
     ),
     'reason': (
-      'current visual providers do not emit a Mach-disk feature and operating-branch channel'
+      'the available centerline-compression endpoint is diagnostic-only and '
+      'does not supply a physical Mach-disk position'
+      if missing_outputs and diagnostic_feature_outputs else
+      'current visual providers do not emit a physical Mach-disk position'
       if missing_outputs else
       'diagnostic model feature series is available, but it is not bound to the '
       'provider-specific observed scenario, branch crosswalk, and external '
@@ -844,6 +1035,23 @@ def build_comparison_plan(
   signature_outputs = ['spectral_radiant_intensity']
   ray_ids = list(providers['optical']['provider_ids'])
   ray_outputs = list(providers['optical']['output_fields'])
+  fpa_ids = list(providers.get('focal_plane_array', {}).get('provider_ids', []))
+  fpa_observation = observations.get('FPA-COUNT-OBS-001', {})
+  if not isinstance(fpa_observation, dict):
+    raise ValueError('FPA count observation summary must be an object')
+  ####
+  fpa_benchmark = fpa_observation.get('benchmark_id')
+  fpa_blockers = [
+    'calibrated resolved radiance, camera, detector, and digitization lineage are required',
+    'held-out measured ADC counts and an accepted count-space comparison are required',
+  ]
+  if not fpa_ids:
+    fpa_blockers.append('no eligible FPA provider is registered')
+  ####
+  if not isinstance(fpa_benchmark, str) or not fpa_benchmark:
+    fpa_benchmark = 'unassigned-fpa-count-benchmark'
+    fpa_blockers.append('no calibrated FPA count benchmark is admitted')
+  ####
   visual_blockers = [
     'current visual providers emit display channels only; no mach_disk_position observable is produced',
     'the bounded construction endpoint is not a physical Mach-disk endpoint',
@@ -864,7 +1072,7 @@ def build_comparison_plan(
       metric_ids=['metric.geometry.mach_disk_position_rmse'],
       observed_data=observations['RP-HOTWAKE-001']['mach_disk_relation'],
       available_provider_outputs=visual_outputs,
-      required_provider_outputs=['mach_disk_position_m', 'operating_pressure_or_branch_id'],
+      required_provider_outputs=['mach_disk_position_m'],
       blockers=visual_blockers,
     ),
     _comparison(
@@ -1034,6 +1242,20 @@ def build_comparison_plan(
       ],
     ),
   ]
+  comparisons.append(_comparison(
+    comparison_id='FPA-COUNT-OBS-001',
+    product_id=FPA_PRODUCT,
+    provider_ids=fpa_ids,
+    benchmark_id=fpa_benchmark,
+    alignment_id='FPA-COUNT-OBS-001',
+    measurement_operator_id=FPA_COUNT_COMPARISON_OPERATOR_ID,
+    measurement_space='adc-count-image',
+    metric_ids=['metric.fpa.count_rmse'],
+    observed_data=fpa_observation,
+    available_provider_outputs=[],
+    required_provider_outputs=['calibrated_expected_adc_counts'],
+    blockers=fpa_blockers,
+  ))
   if operator_executions is not None:
     for comparison in comparisons:
       execution = operator_executions.get(comparison['comparison_id'])
@@ -1100,6 +1322,22 @@ def build_comparison_plan(
           f"{comparison['required_measurement_space']!r}"
         )
       ####
+      if comparison['product_id'] == FPA_PRODUCT:
+        observed = comparison['observed_data']
+        digest = observed.get('source_data_sha256')
+        observation_digest = observed.get('observation_sha256')
+        if (
+          observed.get('benchmark_id') != evidence.benchmark_id
+          or not isinstance(digest, str)
+          or digest not in evidence.source_asset_sha256
+          or not isinstance(observation_digest, str)
+          or observation_digest not in evidence.source_asset_sha256
+          or type(observed.get('comparable_pixel_count')) is not int
+          or observed['comparable_pixel_count'] <= 0
+        ):
+          raise ValueError('accepted FPA evidence must bind the measured count benchmark and source digest and observation')
+        ####
+      ####
       comparison['comparison_status'] = 'accepted'
       comparison['claim_status'] = 'accepted'
     elif evidence.status is ComparisonEvidenceStatus.DIAGNOSTIC:
@@ -1156,9 +1394,11 @@ def build_provider_comparison_preflight(
   path: Path,
   *,
   alignment_path: Path | None = None,
+  validation_supplement_path: Path | None = None,
   provider_bound_evidence_path: Path | None = None,
   provider_asset_root: Path | None = None,
   provider_asset_manifest_path: Path | None = None,
+  fpa_observation_path: Path | None = None,
 ) -> dict[str, Any]:
   """Validate the archive, probe current providers, and record blocked gates."""
 
@@ -1168,10 +1408,14 @@ def build_provider_comparison_preflight(
     if key != 'path'
   }
   alignment_summary = _alignment_archive_summary(alignment_path)
+  supplement_summary = _validation_supplement_summary(
+    validation_supplement_path
+  )
   report: dict[str, Any] = {
     'report_id': 'exhaust-plume-provider-comparison-preflight-v1',
     'archive': archive_summary,
     'alignment_archive': alignment_summary,
+    'validation_supplements': [supplement_summary],
     'corpus_status': corpus_report['status'],
     'operator_reconciliation': corpus_report.get('operator_reconciliation', {}),
     'provider_bound_evidence_schema': PROVIDER_BOUND_EVIDENCE_SCHEMA,
@@ -1295,6 +1539,19 @@ def build_provider_comparison_preflight(
   with ZipFile(path) as archive:
     observations = summarize_corpus_observations(archive)
   ####
+  if fpa_observation_path is not None:
+    try:
+      observations['FPA-COUNT-OBS-001'] = load_fpa_count_observation(fpa_observation_path)
+    except (OSError, ValueError) as error:
+      report.update({
+        'status': 'blocked-invalid-fpa-observation',
+        'errors': [str(error)],
+        'comparisons': [],
+        'release_blockers': ['FPA observation failed strict schema validation or could not be read'],
+      })
+      return report
+    ####
+  ####
   providers = _local_provider_inventory()
   operator_status = corpus_report['operator_reconciliation'].get(
     'semantic_crosswalk_status',
@@ -1334,6 +1591,13 @@ def build_provider_comparison_preflight(
   report['release_blockers'] = [
     item for item in report['release_blockers'] if item is not None
   ]
+  if report['provider_bound_asset_verification']['status'] != 'verified':
+    report['release_blockers'].append('provider-bound assets have not been verified')
+  ####
+  report['release_ready'] = not report['release_blockers'] and bool(comparisons)
+  if report['release_ready']:
+    report['status'] = 'comparisons-accepted'
+  ####
   return report
 ####
 
@@ -1345,6 +1609,14 @@ def main(argv: list[str] | None = None) -> int:
     '--alignment',
     type=Path,
     help='optional path to plume_mvp_validation_alignment_v1.zip',
+  )
+  parser.add_argument(
+    '--validation-supplement',
+    type=Path,
+    help=(
+      'optional path to a registered supporting validation supplement ZIP; '
+      'verification does not accept any plume product claim'
+    ),
   )
   parser.add_argument(
     '--provider-bound-evidence',
@@ -1371,20 +1643,58 @@ def main(argv: list[str] | None = None) -> int:
     ),
   )
   parser.add_argument('--output', type=Path)
+  parser.add_argument('--fpa-observation', type=Path, help='typed calibrated FPA count observation JSON')
+  parser.add_argument(
+    '--require-ready', action='store_true',
+    help='fail unless external comparison release readiness has been established',
+  )
   args = parser.parse_args(argv)
+  if args.output is not None:
+    destination = args.output.resolve()
+    inputs = (args.corpus, args.alignment, args.validation_supplement, args.provider_bound_evidence,
+              args.provider_asset_manifest, args.fpa_observation)
+    if args.provider_asset_root is not None and destination.is_relative_to(args.provider_asset_root.resolve()):
+      parser.error('--output must be outside the provider asset directory')
+    ####
+    for source in inputs:
+      if source is not None and (destination == source.resolve() or (
+        destination.exists() and source.exists() and destination.samefile(source)
+      )):
+        parser.error('--output would overwrite an evidence input')
+      ####
+    ####
+  ####
   report = build_provider_comparison_preflight(
     args.corpus,
     alignment_path=args.alignment,
+    validation_supplement_path=args.validation_supplement,
     provider_bound_evidence_path=args.provider_bound_evidence,
     provider_asset_root=args.provider_asset_root,
     provider_asset_manifest_path=args.provider_asset_manifest,
+    fpa_observation_path=args.fpa_observation,
   )
   serialized = json.dumps(report, indent=2, sort_keys=True) + '\n'
   if args.output is not None:
-    args.output.write_text(serialized, encoding='utf-8')
+    temporary = None
+    try:
+      with NamedTemporaryFile(mode='w', encoding='utf-8', dir=destination.parent, delete=False) as stream:
+        temporary = Path(stream.name)
+        stream.write(serialized)
+      ####
+      os.replace(temporary, destination)
+    finally:
+      if temporary is not None:
+        temporary.unlink(missing_ok=True)
+      ####
+    ####
   ####
   print(serialized, end='')
-  return 0 if report['status'] == 'comparisons-recorded-pending-provider-bindings' else 1
+  if args.require_ready and report.get('release_ready') is not True:
+    return 1
+  ####
+  return 0 if report['status'] in {
+    'comparisons-recorded-pending-provider-bindings', 'comparisons-accepted',
+  } else 1
 ####
 
 

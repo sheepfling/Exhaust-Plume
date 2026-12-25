@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 from dataclasses import fields, is_dataclass
+from datetime import datetime, timezone
 from enum import Enum
 from math import isfinite, sqrt
 from typing import Any, Mapping, TypeAlias
@@ -19,6 +20,60 @@ Vector3: TypeAlias = tuple[float, float, float]
 QuaternionXyzw: TypeAlias = tuple[float, float, float, float]
 MatrixFloat: TypeAlias = tuple[tuple[float, ...], ...]
 MatrixBool: TypeAlias = tuple[tuple[bool, ...], ...]
+
+
+class _FrozenDict(dict):
+  """Read-only dict that remains compatible with Pydantic serialization."""
+
+  def _immutable(self, *args: Any, **kwargs: Any) -> Any:
+    raise TypeError('contract mapping is immutable')
+  ####
+
+  __setitem__ = __delitem__ = __ior__ = clear = pop = popitem = _immutable
+  setdefault = _immutable  # type: ignore[assignment]
+  update = _immutable  # type: ignore[assignment]
+
+  def __copy__(self) -> '_FrozenDict':
+    return self
+  ####
+
+  def __deepcopy__(self, memo: Any) -> '_FrozenDict':
+    return self
+  ####
+
+  def __reduce__(self) -> tuple[Any, tuple[dict]]:
+    return type(self), (dict(self),)
+  ####
+####
+
+
+def _freeze_json_containers(value: Any, active: set[int] | None = None) -> Any:
+  if isinstance(value, (Mapping, tuple, list)):
+    active = set() if active is None else active
+    if id(value) in active:
+      raise ValueError('contract details must not contain cycles')
+    ####
+    active.add(id(value))
+    try:
+      if isinstance(value, Mapping):
+        if any(not isinstance(key, str) for key in value):
+          raise ValueError('contract detail keys must be strings')
+        ####
+        return _FrozenDict({key: _freeze_json_containers(item, active) for key, item in value.items()})
+      ####
+      return tuple(_freeze_json_containers(item, active) for item in value)
+    finally:
+      active.remove(id(value))
+    ####
+  ####
+  if value is None or isinstance(value, (str, bool, int)):
+    return value
+  ####
+  if isinstance(value, float) and isfinite(value):
+    return value
+  ####
+  raise ValueError('contract details must contain finite JSON values')
+####
 
 
 class ApiModel(BaseModel):
@@ -49,12 +104,10 @@ class CapabilityIdentity(ApiModel):
     if not separator or not name or not major_text:
       raise ValueError('capability ID must contain a name and @<major>')
     ####
-    try:
-      major = int(major_text)
-    except ValueError as error:
-      raise ValueError('capability major version must be an integer') from error
+    if not major_text.isascii() or not major_text.isdecimal() or major_text.startswith('0'):
+      raise ValueError('capability major version must be a canonical positive integer')
     ####
-    return cls(name=name, major=major)
+    return cls(name=name, major=int(major_text))
   ####
 ####
 
@@ -196,12 +249,12 @@ class ResultProvenance(ApiModel):
   configuration_digest_sha256: str = Field(min_length=1)
   asset_digests_sha256: tuple[str, ...] = ()
   parent_result_ids: tuple[str, ...] = ()
-  metadata: Mapping[str, str] = Field(default_factory=dict)
+  metadata: Mapping[str, str] = Field(default_factory=_FrozenDict)
 
   @field_validator('metadata')
   @classmethod
   def copy_metadata(cls, value: Mapping[str, str]) -> Mapping[str, str]:
-    return dict(value)
+    return _FrozenDict(value)
   ####
 ####
 
@@ -249,6 +302,23 @@ class SnapshotMetadata(ApiModel):
   provider_state_digest_sha256: str = Field(min_length=1)
   expires_at_utc: str | None = None
 
+  @field_validator('expires_at_utc')
+  @classmethod
+  def validate_expiration(cls, value: str | None) -> str | None:
+    if value is None:
+      return None
+    ####
+    try:
+      parsed = datetime.fromisoformat(value.replace('Z', '+00:00'))
+    except ValueError as error:
+      raise ValueError('expires_at_utc must be an ISO 8601 UTC timestamp') from error
+    ####
+    if parsed.tzinfo is None or parsed.utcoffset() != timezone.utc.utcoffset(parsed):
+      raise ValueError('expires_at_utc must include a UTC offset')
+    ####
+    return value
+  ####
+
   @field_validator('time_s')
   @classmethod
   def validate_time(cls, value: float) -> float:
@@ -279,7 +349,7 @@ class ApiError(ApiModel):
   code: ErrorCode
   message: str = Field(min_length=1)
   field_path: str | None = None
-  details: Mapping[str, Any] = Field(default_factory=dict)
+  details: Mapping[str, Any] = Field(default_factory=_FrozenDict)
   retryable: bool = False
   provider_id: str | None = None
   snapshot_id: str | None = None
@@ -287,7 +357,7 @@ class ApiError(ApiModel):
   @field_validator('details')
   @classmethod
   def copy_details(cls, value: Mapping[str, Any]) -> Mapping[str, Any]:
-    return dict(value)
+    return _freeze_json_containers(value)
   ####
 ####
 
@@ -309,10 +379,16 @@ def _jsonable(value: Any) -> Any:
     return value.value
   ####
   if is_dataclass(value):
-    return {field.name: _jsonable(getattr(value, field.name)) for field in fields(value)}
+    return {
+      field.name: _jsonable(getattr(value, field.name))
+      for field in fields(value) if field.metadata.get('canonical', True)
+    }
   ####
   if isinstance(value, Mapping):
-    return {str(key): _jsonable(item) for key, item in value.items()}
+    if any(not isinstance(key, str) for key in value):
+      raise ValueError('canonical mappings require string keys')
+    ####
+    return {key: _jsonable(item) for key, item in value.items()}
   ####
   if isinstance(value, (tuple, list)):
     return [_jsonable(item) for item in value]

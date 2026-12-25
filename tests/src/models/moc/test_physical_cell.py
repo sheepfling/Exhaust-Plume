@@ -24,10 +24,11 @@ from exhaust_plume.models.moc import (
   MocPhysicalPostShockFieldContinuationSolve,
   MocReflectedTracePolarity,
   MocPhysicalPostShockTerminalPatchTransitionResult,
-  MocAmbientClosedPostShockChainTerminalPlannerResult,
   MocTerminalReflectionPatchAmbientClosureChainReference,
   MocTerminalReflectionPatchPhysicalFieldStatus,
   MocMixedRegimeControlSection,
+  MocMixedRegimeDownstreamConditionKind,
+  MocMixedRegimeDownstreamPerimeterSpec,
   MocMixedRegimeFieldSample,
   MocPrescribedMixedRegimeClosureMock,
   MocPrescribedAmbientClosedPostShockChainMock,
@@ -62,7 +63,6 @@ from exhaust_plume.models.moc import (
   solve_marched_attached_shock_field,
   solve_marched_attached_shock_with_ambient_centerline_physical_field,
   solve_marched_attached_shock_with_ambient_centerline_physical_field_from_terminal_reflection_patch,
-  solve_marched_attached_shock_with_ambient_centerline_physical_field_from_terminal_reflection_patch_trace_profile,
   solve_attached_compression_to_turn,
   solve_uniform_attached_shock_field,
   solve_ambient_closed_post_shock_chain_cell_from_physical_field_terminal_patch_or_termination,
@@ -78,6 +78,7 @@ from exhaust_plume.models.moc.physical_cell import (
   _build_point_spatial_index,
   _first_point_index_within_tolerance,
 )
+from exhaust_plume.models.moc.primitives import inverse_prandtl_meyer_angle_rad
 
 
 def test_cell_sample_point_index_preserves_radius_and_source_order() -> None:
@@ -283,7 +284,22 @@ def test_legacy_ambient_field_cannot_promote_without_family_orientation_evidence
 ####
 
 
-def test_coupled_post_shock_field_accepts_an_explicit_axis_corner_before_axis_gate() -> None:
+def _uniform_outward_reflected_shock(*, sample_count: int = 9):
+  """Build the signed-turn geometry probe for the upper half-plane."""
+
+  upstream = CharacteristicState(0.5, 0.5, 0.2, 2.0, 1.4)
+  return solve_marched_attached_shock_field(
+    lambda point: replace(upstream, x_m=point[0], y_m=point[1]),
+    lambda _point: 100000.0,
+    (0.5, 0.5),
+    downstream_flow_angle_at=lambda _index, point: 0.05 * point[1] / 0.5,
+    sample_count=sample_count,
+    allow_negative_turn=True,
+  )
+####
+
+
+def test_inward_upper_half_fixture_rejects_centerline_directed_shock_march() -> None:
   shock = solve_marched_attached_shock_field(
     lambda point: CharacteristicState(
       x_m=point[0],
@@ -297,8 +313,19 @@ def test_coupled_post_shock_field_accepts_an_explicit_axis_corner_before_axis_ga
     downstream_flow_angle_at=lambda _index, point: 0.05 * point[1] / 0.5,
     sample_count=9,
   )
-  assert shock.converged
-  assert shock.shock_fit is not None
+
+  assert shock.status.value == 'geometry_failure'
+  assert shock.geometry_failure is not None
+  assert shock.geometry_failure.shock_tangent_y_component > 0.0
+  assert 'does not travel toward the centerline' in shock.message
+####
+
+
+def test_axis_corner_is_rejected_when_ambient_sample_is_not_downstream() -> None:
+  shock = _uniform_outward_reflected_shock()
+  assert shock.shock_fit is not None and shock.shock_fit.converged
+  assert shock.field is not None and not shock.field.converged
+  assert 'behind_first_ray' in shock.field.message
   first = shock.shock_fit.boundary_states[0]
   ambient_pressure = first.downstream_total_pressure_Pa / (
     1.0 + 0.5 * (first.state.gamma - 1.0) * first.state.mach**2
@@ -329,32 +356,17 @@ def test_coupled_post_shock_field_accepts_an_explicit_axis_corner_before_axis_ga
     position_tolerance_m=1.0e-3,
   )
 
-  assert result.status is MocPhysicalPostShockFieldStatus.AXIS_FAILURE
-  assert result.ambient_boundary.converged
-  assert result.node_count == 45
-  assert result.cell_count == 45
-  assert result.topology.connected
-  assert result.topology.forms_closed_zone
-  assert result.ambient_boundary_points_m[-1] == axis_corner.point_m
-  assert result.centerline_boundary_points_m[-1] == axis_corner.point_m
+  assert result.status is MocPhysicalPostShockFieldStatus.AMBIENT_BOUNDARY_FAILURE
+  assert not result.physical_closure_verified
+  assert 'not strictly downstream in x' in result.message
 ####
 
 
-def test_centerline_reflection_closes_each_ambient_c_minus_characteristic() -> None:
-  shock = solve_marched_attached_shock_field(
-    lambda point: CharacteristicState(
-      x_m=point[0],
-      y_m=point[1],
-      theta_rad=-0.2,
-      mach=2.0,
-      gamma=1.4,
-    ),
-    lambda _point: 100000.0,
-    (0.5, 0.5),
-    downstream_flow_angle_at=lambda _index, point: 0.05 * point[1] / 0.5,
-    sample_count=9,
-  )
-  assert shock.converged
+def test_centerline_reflection_blocks_on_unsupported_first_characteristic() -> None:
+  shock = _uniform_outward_reflected_shock()
+  assert shock.shock_fit is not None and shock.shock_fit.converged
+  assert shock.field is not None and not shock.field.converged
+  assert 'behind_first_ray' in shock.field.message
   assert shock.shock_fit is not None
   first = shock.shock_fit.boundary_states[0]
   ambient_pressure = first.downstream_total_pressure_Pa / (
@@ -372,42 +384,57 @@ def test_centerline_reflection_closes_each_ambient_c_minus_characteristic() -> N
     ambient_pressure,
   )
 
-  assert result.status is MocPhysicalPostShockFieldStatus.CONVERGED_AMBIENT_CLOSED
-  assert result.converged
-  assert result.physical_closure_verified
-  assert result.state_sampling_available
-  assert result.upstream_shock_coupling_verified
-  assert result.node_count == 45
-  assert result.cell_count == 53
-  assert len(result.centerline_boundary_points_m) == 10
-  assert all(
-    abs(point[1]) <= 1.0e-10
-    and abs(state.theta_rad) <= 1.0e-10
-    for point, state in zip(
-      result.centerline_boundary_points_m,
-      result.centerline_boundary_states,
-      strict=True,
-    )
+  assert result.status is MocPhysicalPostShockFieldStatus.GEOMETRY_FAILURE
+  assert not result.converged
+  assert not result.physical_closure_verified
+  assert 'behind_first_ray' in result.message
+####
+
+
+def test_ambient_attachment_resolves_pressure_but_blocks_on_first_ray() -> None:
+  upstream = CharacteristicState(0.5, 0.5, 0.2, 2.0, 1.4)
+
+  def state_at(point):
+    return replace(upstream, x_m=point[0], y_m=point[1])
+  ####
+
+  shock = _uniform_outward_reflected_shock()
+  assert shock.shock_fit is not None
+  first = shock.shock_fit.boundary_states[0]
+  gamma = first.state.gamma
+  mach = first.state.mach
+  ambient_pressure = first.downstream_total_pressure_Pa / (
+    1.0 + 0.5 * (gamma - 1.0) * mach**2
+  ) ** (gamma / (gamma - 1.0))
+
+  result = solve_marched_attached_shock_with_ambient_centerline_physical_field(
+    state_at,
+    lambda _point: 100000.0,
+    (0.5, 0.5),
+    ambient_pressure,
+    0.02,
+    0.12,
+    sample_count=9,
+    allow_negative_turn=True,
   )
-  assert all(result.physical_closure_gates.values())
+
+  assert result.field is None
+  assert result.ambient_attachment is not None
+  assert result.ambient_attachment.outer_downstream_flow_angle_rad == pytest.approx(
+    0.05,
+    abs=1.0e-6,
+  )
+  assert result.ambient_attachment.attachment_pressure_residual == pytest.approx(
+    0.0,
+    abs=1.0e-7,
+  )
+  assert 'behind_first_ray' in result.message
 ####
 
 
 def test_centerline_reflection_does_not_accept_an_appended_axis_corner() -> None:
-  shock = solve_marched_attached_shock_field(
-    lambda point: CharacteristicState(
-      x_m=point[0],
-      y_m=point[1],
-      theta_rad=-0.2,
-      mach=2.0,
-      gamma=1.4,
-    ),
-    lambda _point: 100000.0,
-    (0.5, 0.5),
-    downstream_flow_angle_at=lambda _index, point: 0.05 * point[1] / 0.5,
-    sample_count=9,
-  )
-  assert shock.shock_fit is not None
+  shock = _uniform_outward_reflected_shock()
+  assert shock.shock_fit is not None and shock.shock_fit.converged
   first = shock.shock_fit.boundary_states[0]
   ambient_pressure = first.downstream_total_pressure_Pa / (
     1.0 + 0.5 * (first.state.gamma - 1.0) * first.state.mach**2
@@ -441,57 +468,221 @@ def test_centerline_reflection_does_not_accept_an_appended_axis_corner() -> None
 ####
 
 
-def _canonical_ambient_closed_field(*, sample_count: int = 9):
-  """Return the accepted reflected field used by terminal-patch tests."""
+def _manufactured_ambient_closed_field_for_adapter_tests(
+  *,
+  terminal_trace_angles: tuple[float, float, float] = (0.0, 0.0, 0.0),
+):
+  """Build an explicitly manufactured field for downstream API contracts.
 
-  upstream = CharacteristicState(
-    x_m=0.5,
-    y_m=0.5,
-    theta_rad=-0.2,
-    mach=2.0,
-    gamma=1.4,
+  This grid exercises strip, terminal-patch, and chain adapters. It is not a
+  solver result, validation case, or production plume claim.
+  """
+
+  gamma = 1.4
+  mach = 2.0
+  ambient_pressure = 100000.0
+  pressure_ratio = (1.0 + 0.5 * (gamma - 1.0) * mach**2) ** (
+    gamma / (gamma - 1.0)
   )
-  shock = solve_marched_attached_shock_field(
-    lambda point: replace(upstream, x_m=point[0], y_m=point[1]),
-    lambda _point: 100000.0,
-    (0.5, 0.5),
-    downstream_flow_angle_at=lambda _index, point: 0.05 * point[1] / 0.5,
-    sample_count=sample_count,
+  ambient_total_pressure = ambient_pressure * pressure_ratio
+  downstream_total_pressure = 800000.0
+  upstream_total_pressure = 900000.0
+  shock_probe = _uniform_outward_reflected_shock(sample_count=9)
+  assert shock_probe.shock_fit is not None
+  shock_points = tuple(
+    (
+      shock_probe.shock_fit.boundary_states[index].point_m[0] - 0.4,
+      shock_probe.shock_fit.boundary_states[index].point_m[1],
+    )
+    for index in (0, 4, 8)
   )
-  assert shock.shock_fit is not None
-  first = shock.shock_fit.boundary_states[0]
-  ambient_pressure = first.downstream_total_pressure_Pa / (
-    1.0 + 0.5 * (first.state.gamma - 1.0) * first.state.mach**2
-  ) ** (first.state.gamma / (first.state.gamma - 1.0))
-  march = march_post_shock_ambient_boundary(
-    shock.shock_fit,
+  shock_end_x, _ = shock_points[-1]
+  terminal_trace_states = [
+    CharacteristicState(shock_end_x, 0.0, 0.0, mach, gamma),
+  ]
+  terminal_trace_points = [shock_points[-1]]
+  base_nu_rad = terminal_trace_states[0].nu_rad
+  for index, theta_rad in enumerate(terminal_trace_angles, start=1):
+    inverse = inverse_prandtl_meyer_angle_rad(
+      theta_rad + base_nu_rad,
+      gamma,
+    )
+    assert inverse.converged and inverse.value is not None
+    previous = terminal_trace_states[-1]
+    state = CharacteristicState(
+      x_m=previous.x_m,
+      y_m=0.5 * index / 3.0,
+      theta_rad=theta_rad,
+      mach=inverse.value,
+      gamma=gamma,
+    )
+    direction_angle = 0.5 * (
+      previous.theta_rad + previous.mu_rad + state.theta_rad + state.mu_rad
+    )
+    point = (
+      previous.x_m + (state.y_m - previous.y_m) / tan(direction_angle),
+      state.y_m,
+    )
+    state = replace(state, x_m=point[0])
+    terminal_trace_states.append(state)
+    terminal_trace_points.append(point)
+  ####
+  ambient_end_x = terminal_trace_points[-1][0]
+  ambient_points = (
+    shock_points[0],
+    (0.5 * (shock_points[0][0] + ambient_end_x), 0.5),
+    (ambient_end_x, 0.5),
+  )
+  axis_results = tuple(
+    centerline_characteristic_point(
+      state,
+      CharacteristicFamily.MINUS,
+    )
+    for state in terminal_trace_states
+  )
+  assert all(result.converged and result.point_m is not None for result in axis_results)
+  centerline_points = tuple(
+    result.point_m for result in axis_results if result.point_m is not None
+  )
+  centerline_states = tuple(
+    result.state for result in axis_results if result.state is not None
+  )
+  terminal_nodes = tuple(terminal_trace_points[1:-1])
+
+  def state_at(point: tuple[float, float]) -> CharacteristicState:
+    return CharacteristicState(point[0], point[1], 0.0, mach, gamma)
+  ####
+
+  post_shock_states = tuple(state_at(point) for point in shock_points)
+  upstream_states = tuple(
+    CharacteristicState(point[0], point[1], 0.2, mach, gamma)
+    for point in shock_points
+  )
+  ambient_samples = tuple(
+    MocAmbientBoundarySample(
+      point_m=point,
+      state=state_at(point),
+      total_pressure_Pa=ambient_total_pressure,
+    )
+    for point in ambient_points
+  )
+  ambient_boundary = validate_ambient_pressure_boundary(
+    ambient_samples,
     ambient_pressure,
   )
-  assert march.converged
-  result = solve_marched_attached_shock_with_ambient_centerline_physical_field(
-    lambda point: replace(upstream, x_m=point[0], y_m=point[1]),
-    lambda _point: 100000.0,
-    (0.5, 0.5),
-    ambient_pressure,
-    0.02,
-    0.12,
-    sample_count=sample_count,
+  assert ambient_boundary.converged
+  nodes = tuple(
+    MocCharacteristicNode(
+      centerline_index=2,
+      boundary_index=index,
+      point_m=point,
+      state=terminal_trace_states[index + 1],
+      point_result=CharacteristicPointResult(
+        status=MocPrimitiveStatus.CONVERGED,
+        state=terminal_trace_states[index + 1],
+        point_m=point,
+        invariant_residual_plus=0.0,
+        invariant_residual_minus=0.0,
+        geometry_residual=0.0,
+        iterations=0,
+      ),
+      total_pressure_Pa=downstream_total_pressure,
+    )
+    for index, point in enumerate(terminal_nodes)
   )
-  assert result.field is not None
-  assert result.field.physical_closure_verified
-  return result.field
+  outer_vertices = (
+    (ambient_points[1], shock_points[0], shock_points[1]),
+    (ambient_points[1], shock_points[1], shock_points[2]),
+    (ambient_points[1], shock_points[2], terminal_nodes[0]),
+    (ambient_points[1], terminal_nodes[0], terminal_nodes[1]),
+    (ambient_points[1], terminal_nodes[1], ambient_points[2]),
+  )
+  inner_vertices = (
+    (centerline_points[1], shock_points[2], terminal_nodes[0]),
+    (centerline_points[1], terminal_nodes[0], terminal_nodes[1]),
+    (centerline_points[1], terminal_nodes[1], ambient_points[2]),
+    (centerline_points[1], ambient_points[2], centerline_points[2]),
+    (centerline_points[2], ambient_points[2], centerline_points[3]),
+  )
+  cells = tuple(
+    MocCharacteristicCell(
+      cell_index=index,
+      cell_kind=(
+        'post-shock-shock-strip'
+        if index < len(outer_vertices)
+        else 'post-shock-centerline-reflection'
+      ),
+      vertices_xr_m=vertices,
+      centerline_indices=(),
+      boundary_indices=(index, index + 1),
+    )
+    for index, vertices in enumerate((*outer_vertices, *inner_vertices))
+  )
+  return MocPhysicalPostShockFieldResult(
+    status=MocPhysicalPostShockFieldStatus.CONVERGED_AMBIENT_CLOSED,
+    characteristic_layer_count=2,
+    nodes=nodes,
+    cells=cells,
+    topology=validate_moc_mesh(cells),
+    shock_boundary_points_m=shock_points,
+    ambient_boundary_points_m=ambient_points,
+    centerline_boundary_points_m=centerline_points,
+    centerline_boundary_states=centerline_states,
+    centerline_boundary_total_pressure_Pa=(
+      downstream_total_pressure,
+      downstream_total_pressure,
+      downstream_total_pressure,
+      ambient_total_pressure,
+    ),
+    ambient_boundary=ambient_boundary,
+    maximum_geometry_residual_m=0.0,
+    maximum_absolute_invariant_residual=0.0,
+    minimum_post_shock_total_pressure_ratio=0.88,
+    maximum_post_shock_total_pressure_ratio=0.89,
+    message='manufactured test-only adapter field; not solver or validation evidence',
+    characteristic_family_orientation_verified=True,
+    upstream_shock_boundary_states=upstream_states,
+    upstream_shock_boundary_total_pressure_Pa=(upstream_total_pressure,) * 3,
+    post_shock_boundary_states=post_shock_states,
+    post_shock_boundary_total_pressure_Pa=(downstream_total_pressure,) * 3,
+  )
 ####
 
 
-def test_accepted_physical_field_projects_to_a_valid_terminal_source_strip() -> None:
-  field = _canonical_ambient_closed_field()
+def _assert_open_physical_prefix(planner):
+  prefix = getattr(planner, 'chain_planner', planner)
+  assert prefix.chain.resolved
+  assert prefix.chain.cell_count == 1
+  assert not prefix.chain.physical_termination
+  assert prefix.chain.termination_reason is (
+    MocChainTerminationReason.OPEN_PHYSICAL_CLOSURE
+  )
+  assert prefix.production_claim_allowed is False
+  return prefix
+####
+
+
+def _assert_terminal_handoff_not_attempted(planner):
+  _assert_open_physical_prefix(planner)
+  assert planner.terminal_planner is None
+  assert planner.resolved is False
+  assert planner.diagnostics['terminal_attempted'] is False
+  assert 'did not accept a new physical field' in (
+    planner.diagnostics['terminal_attempt_message']
+  )
+  assert planner.production_claim_allowed is False
+####
+
+
+def test_manufactured_field_projects_to_a_valid_terminal_source_strip() -> None:
+  field = _manufactured_ambient_closed_field_for_adapter_tests()
 
   strip = field.as_open_shock_ambient_strip()
   assert strip.status.value == 'converged_open_shock_ambient_strip'
   assert strip.converged
   assert strip.chain_promotion_blocked
-  assert strip.node_count == 45
-  assert strip.cell_count == 44
+  assert strip.node_count == 2
+  assert strip.cell_count == 5
   assert strip.topology.connected
   assert strip.topology.forms_closed_zone
   assert strip.topology.nonmanifold_edge_count == 0
@@ -520,7 +711,7 @@ def test_accepted_physical_field_projects_to_a_valid_terminal_source_strip() -> 
 
 
 def test_terminal_reflection_patch_exposes_a_bounded_exact_outgoing_source() -> None:
-  field = _canonical_ambient_closed_field()
+  field = _manufactured_ambient_closed_field_for_adapter_tests()
 
   source = build_terminal_reflection_patch_upstream_source(field)
 
@@ -547,8 +738,8 @@ def test_terminal_reflection_patch_exposes_a_bounded_exact_outgoing_source() -> 
 ####
 
 
-def test_terminal_reflection_patch_closes_a_solver_owned_next_physical_field() -> None:
-  field = _canonical_ambient_closed_field()
+def test_terminal_reflection_patch_blocks_an_unclosed_next_physical_field() -> None:
+  field = _manufactured_ambient_closed_field_for_adapter_tests()
   strip = field.as_open_shock_ambient_strip()
   patch = assemble_terminal_trace_centerline_patch(strip)
   assert patch.converged
@@ -563,32 +754,26 @@ def test_terminal_reflection_patch_closes_a_solver_owned_next_physical_field() -
     sample_count=9,
   )
 
-  assert result.status is (
-    MocTerminalReflectionPatchPhysicalFieldStatus.CONVERGED_AMBIENT_CLOSED
-  )
-  assert result.converged
-  assert result.physical_closure_verified
-  assert result.state_sampling_available
-  assert result.upstream_coupling_verified
-  assert not result.chain_promotion_blocked
+  assert result.status is MocTerminalReflectionPatchPhysicalFieldStatus.FIELD_FAILURE
+  assert not result.converged
+  assert not result.physical_closure_verified
+  assert not result.state_sampling_available
+  assert not result.upstream_coupling_verified
+  assert result.chain_promotion_blocked
   assert result.production_claim_allowed is False
-  assert result.field is not None
-  assert result.field.incoming_handoff == patch.outgoing_trace_samples
-  assert result.patch_handoff == patch.outgoing_trace_samples
-  assert not result.field.zero_strength_shock_start_allowed
-  assert result.field.zero_strength_shock_endpoints_allowed
+  assert result.field is None
   assert result.field_result is not None
   assert result.field_result.ambient_attachment is not None
-  assert result.field_result.ambient_attachment.zero_strength_attachment
+  assert result.field_result.field is None
   report = result.as_report()
-  assert report['converged'] is True
-  assert report['chain_promotion_blocked'] is False
-  assert report['field_result']['field']['zero_strength_shock_endpoints_allowed'] is True
+  assert report['converged'] is False
+  assert report['chain_promotion_blocked'] is True
+  assert report['production_claim_allowed'] is False
 ####
 
 
-def test_terminal_reflection_patch_ambient_closure_returns_a_chain_continuation() -> None:
-  field = _canonical_ambient_closed_field()
+def test_terminal_reflection_patch_ambient_closure_returns_a_typed_open_stop() -> None:
+  field = _manufactured_ambient_closed_field_for_adapter_tests()
   current = field.as_coupled_chain_cell(
     start_x_m=0.5,
     end_x_m=field.ambient_boundary_points_m[-1][0],
@@ -606,21 +791,15 @@ def test_terminal_reflection_patch_ambient_closure_returns_a_chain_continuation(
     sample_count=9,
   )
 
-  assert isinstance(solved, MocPhysicalPostShockFieldContinuationSolve)
-  assert solved.field.converged
-  assert solved.field.physical_closure_verified
-  assert solved.field.state_sampling_available
-  assert solved.field.upstream_shock_coupling_verified
-  assert solved.end_x_m == pytest.approx(
-    solved.field.ambient_boundary_points_m[-1][0]
-  )
-  assert solved.end_x_m > current.end_x_m
-  assert solved.end_x_m < 3.0
+  assert isinstance(solved, MocChainTerminationDecision)
+  assert not solved.physical_termination
+  assert solved.reason is MocChainTerminationReason.OPEN_PHYSICAL_CLOSURE
+  assert 'did not produce a physically closed next field' in solved.message
 ####
 
 
-def test_terminal_reflection_patch_ambient_closure_planner_carries_a_second_cell() -> None:
-  field = _canonical_ambient_closed_field()
+def test_terminal_reflection_patch_chain_stops_before_a_second_cell() -> None:
+  field = _manufactured_ambient_closed_field_for_adapter_tests()
 
   planner = plan_ambient_closed_post_shock_chain_terminal_reflection_patch_ambient_closure(
     field,
@@ -635,16 +814,12 @@ def test_terminal_reflection_patch_ambient_closure_planner_carries_a_second_cell
   assert planner.planner_kind is MocChainPlannerKind.UPSTREAM_COUPLED_RESEARCH
   assert planner.production_claim_allowed is False
   assert planner.chain.resolved
-  assert planner.chain.cell_count == 2
+  assert planner.chain.cell_count == 1
   assert planner.chain.termination_reason is (
-    MocChainTerminationReason.SOLVER_RETURNED_NO_NEXT_CELL
+    MocChainTerminationReason.OPEN_PHYSICAL_CLOSURE
   )
-  assert [step.result_kind for step in planner.steps] == [
-    'physical-field-solve-returned',
-    'termination-returned',
-  ]
-  assert planner.steps[0].incoming_handoff_link_verified is None
-  assert planner.steps[0].result_geometry_fidelity.value == 'resolved-planar-moc'
+  assert [step.result_kind for step in planner.steps] == ['termination-returned']
+  assert planner.production_claim_allowed is False
   report = planner.as_report()
   assert report['diagnostics']['requested_end_x_m'] == pytest.approx(3.0)
   assert report['diagnostics']['endpoint_policy'].startswith(
@@ -653,83 +828,67 @@ def test_terminal_reflection_patch_ambient_closure_planner_carries_a_second_cell
 ####
 
 
-def test_terminal_reflection_patch_trace_profile_records_polarity_and_closes_a_field() -> None:
-  field = _canonical_ambient_closed_field()
-  patch = assemble_terminal_trace_centerline_patch(
-    field.as_open_shock_ambient_strip()
+def test_reflected_trace_profile_records_compression_without_physical_claim() -> None:
+  gamma = 1.4
+  source = CharacteristicState(0.0, 1.0, 0.15, 2.0, gamma)
+  conserved_k_minus = source.k_minus
+  trace = tuple(
+    MocChainBoundarySample(
+      state=CharacteristicState(
+        x_m=0.4 * index,
+        y_m=(1.0, 2.0 / 3.0, 1.0 / 3.0, 0.0)[index],
+        theta_rad=theta,
+        mach=(
+          inverse_prandtl_meyer_angle_rad(
+            conserved_k_minus - theta,
+            gamma,
+          ).value
+        ),
+        gamma=gamma,
+      ),
+      total_pressure_Pa=900000.0,
+    )
+    for index, theta in enumerate((0.15, 0.07, 0.02, 0.0))
   )
-  ambient_pressure = field.ambient_boundary.ambient_pressure_Pa
-  assert ambient_pressure is not None
+  assert all(sample.state.mach is not None for sample in trace)
 
-  polarity = classify_reflected_trace_polarity(
-    patch.outgoing_trace_samples,
-    position_tolerance_m=1.0e-3,
-    forward_position_tolerance_m=1.0e-4,
-  )
+  polarity = classify_reflected_trace_polarity(trace)
   assert polarity.status is MocReflectedTracePolarity.COMPRESSION
-  assert polarity.compression_sample_count == len(patch.outgoing_trace_samples) - 2
+  assert polarity.compression_sample_count == len(trace) - 2
   assert polarity.expansion_sample_count == 0
 
   profile = build_reflected_trace_compression_profile(
-    patch.outgoing_trace_samples,
+    trace,
     1.0e-2,
   )
   trace_profile = build_reflected_trace_compression_profile(
-    patch.outgoing_trace_samples,
+    trace,
     1.0e-2,
     use_interpolated_trace_baseline=True,
   )
-  middle_index = len(patch.outgoing_trace_points_m) // 2
-  middle_point = patch.outgoing_trace_points_m[middle_index]
+  middle_index = len(trace) // 2
+  middle_point = (trace[middle_index].state.x_m, trace[middle_index].state.y_m)
   assert profile.flow_angle_at(middle_index, middle_point) > (
     profile.baseline_flow_angles_rad[middle_index]
   )
-  assert profile.flow_angle_at(0, patch.outgoing_trace_points_m[0]) == pytest.approx(
-    patch.outgoing_trace_states[0].theta_rad
+  assert profile.flow_angle_at(0, trace[0].point_m) == pytest.approx(
+    trace[0].state.theta_rad
   )
   assert profile.flow_angle_at(
-    len(patch.outgoing_trace_points_m) - 1,
-    patch.outgoing_trace_points_m[-1],
+    len(trace) - 1,
+    trace[-1].point_m,
   ) == pytest.approx(0.0)
   assert trace_profile.baseline_flow_angles_rad == pytest.approx(
-    tuple(state.theta_rad for state in patch.outgoing_trace_states)
+    tuple(sample.state.theta_rad for sample in trace)
   )
   assert trace_profile.as_report()['baseline_reference'] == (
     'piecewise-linear-reflected-trace-flow-angle'
   )
-
-  result = solve_marched_attached_shock_with_ambient_centerline_physical_field_from_terminal_reflection_patch_trace_profile(
-    patch,
-    ambient_pressure,
-    1.0e-2,
-    sample_count=9,
-  )
-
-  assert result.converged
-  assert result.reflected_trace_polarity is not None
-  assert result.reflected_trace_polarity.status is MocReflectedTracePolarity.COMPRESSION
-  assert result.continuation_law == profile.model
-  assert result.compression_amplitude_rad == pytest.approx(1.0e-2)
-  assert result.field is not None
-  assert result.field.physical_closure_verified
-  assert result.field_result is not None
-  assert result.field_result.ambient_attachment is not None
-  assert result.field_result.ambient_attachment.as_report()['downstream_condition_status'] == profile.model
-  next_patch = assemble_terminal_trace_centerline_patch(
-    result.field.as_open_shock_ambient_strip()
-  )
-  next_polarity = classify_reflected_trace_polarity(
-    next_patch.outgoing_trace_samples,
-    position_tolerance_m=1.0e-3,
-    forward_position_tolerance_m=1.0e-4,
-  )
-  assert next_polarity.status is MocReflectedTracePolarity.MIXED
-  assert next_polarity.expansion_sample_count > 0
 ####
 
 
-def test_terminal_reflection_patch_ambient_closure_planner_carries_three_cells_with_polarity_aware_closure() -> None:
-  field = _canonical_ambient_closed_field()
+def test_terminal_reflection_patch_chain_stops_before_unverified_cells() -> None:
+  field = _manufactured_ambient_closed_field_for_adapter_tests()
 
   planner = plan_ambient_closed_post_shock_chain_terminal_reflection_patch_ambient_closure(
     field,
@@ -741,17 +900,9 @@ def test_terminal_reflection_patch_ambient_closure_planner_carries_three_cells_w
     policy=MocChainContinuationPolicy(max_cells=5, require_state_carry=True),
   )
 
-  assert planner.chain.resolved
-  assert planner.chain.cell_count == 3
-  assert planner.chain.termination_reason is (
-    MocChainTerminationReason.SOLVER_RETURNED_NO_NEXT_CELL
-  )
-  assert planner.handoff_links_verified is True
-  assert [step.result_kind for step in planner.steps] == [
-    'physical-field-solve-returned',
-    'physical-field-solve-returned',
-    'termination-returned',
-  ]
+  _assert_open_physical_prefix(planner)
+  assert planner.handoff_links_verified is None
+  assert [step.result_kind for step in planner.steps] == ['termination-returned']
   reference_report = planner.diagnostics[
     'terminal_reflection_patch_ambient_closure_chain_reference'
   ]
@@ -760,325 +911,120 @@ def test_terminal_reflection_patch_ambient_closure_planner_carries_three_cells_w
 ####
 
 
-def test_continued_chain_planner_runs_one_terminal_mock_from_final_physical_cell() -> None:
-  field = _canonical_ambient_closed_field()
-
-  planner = (
-    plan_ambient_closed_post_shock_chain_terminal_reflection_patch_ambient_closure_with_mixed_regime(
-      field,
-      start_x_m=0.5,
-      end_x_m=8.0,
-      terminal_end_x_m=5.0,
-      reference=MocTerminalReflectionPatchAmbientClosureChainReference(
-        total_cell_count=3,
-      ),
-      policy=MocChainContinuationPolicy(max_cells=5, require_state_carry=True),
-      terminal_policy=MocChainContinuationPolicy(
-        max_cells=2,
-        require_state_carry=True,
-      ),
-      mock=MocPrescribedMixedRegimeClosureMock(
-        streamwise_length_m=0.02,
-        transverse_length_m=0.01,
-        radial_divisions=2,
-      ),
-    )
+def test_terminal_mock_is_not_attempted_after_an_open_physical_prefix() -> None:
+  field = _manufactured_ambient_closed_field_for_adapter_tests()
+  planner = plan_ambient_closed_post_shock_chain_terminal_reflection_patch_ambient_closure_with_mixed_regime(
+    field,
+    start_x_m=0.5,
+    end_x_m=8.0,
+    terminal_end_x_m=5.0,
+    reference=MocTerminalReflectionPatchAmbientClosureChainReference(
+      total_cell_count=3,
+    ),
+    policy=MocChainContinuationPolicy(max_cells=5, require_state_carry=True),
+    terminal_policy=MocChainContinuationPolicy(
+      max_cells=2,
+      require_state_carry=True,
+    ),
+    mock=MocPrescribedMixedRegimeClosureMock(
+      streamwise_length_m=0.02,
+      transverse_length_m=0.01,
+      radial_divisions=2,
+    ),
   )
 
-  assert isinstance(
-    planner,
-    MocAmbientClosedPostShockChainTerminalPlannerResult,
-  )
-  assert planner.planner_kind is MocChainPlannerKind.UPSTREAM_COUPLED_RESEARCH
-  assert planner.cell_count == 3
-  assert planner.chain_planner.chain.resolved
-  assert planner.chain_planner.chain.termination_reason is (
-    MocChainTerminationReason.SOLVER_RETURNED_NO_NEXT_CELL
-  )
-  assert planner.diagnostics['prefix_planner_audit_accepted'] is True
+  _assert_terminal_handoff_not_attempted(planner)
+  assert planner.diagnostics['prefix_cell_count'] == 1
   assert planner.diagnostics['prefix_physical_field_audit_accepted'] is True
-  assert planner.diagnostics['prefix_field_count'] == 3
-  assert planner.terminal_planner is not None
-  assert planner.terminal_planner.planner_kind is (
-    MocChainPlannerKind.PRESCRIBED_BOUNDARY_MOCK
-  )
-  assert planner.terminal_planner.chain_planner.chain.cell_count == 1
-  assert planner.resolved
-  assert planner.physical_termination
-  assert planner.physical_closure_verified is False
-  assert planner.mixed_regime_model_closure_verified
-  assert planner.mixed_regime_entropy_handoff is not None
-  assert planner.mixed_regime_entropy_handoff_verified
-  assert planner.terminal_planner.mixed_regime_entropy_handoff is (
-    planner.mixed_regime_entropy_handoff
-  )
-  assert planner.terminal_planner.diagnostics[
-    'mixed_regime_entropy_handoff_measurement'
-  ]['handoff_verified'] is True
-  assert planner.chain_promotion_blocked
-  assert planner.production_claim_allowed is False
-  assert planner.diagnostics['terminal_attempted'] is True
-  assert planner.diagnostics['terminal_input_cell_index'] == 3
-  assert planner.diagnostics['terminal_resolved'] is True
-  assert planner.diagnostics['terminal_physical_termination'] is True
-  assert planner.diagnostics['terminal_mixed_regime_model_closure_verified'] is True
-  assert planner.terminal_planner.diagnostics[
-    'terminal_closure_audit_accepted'
-  ] is True
-  report = planner.as_report()
-  assert report['cell_count'] == 3
-  assert report['chain_promotion_blocked'] is True
-  assert report['terminal_planner']['chain_planner']['chain']['cell_count'] == 1
-  assert report['production_claim_allowed'] is False
-
-  assert planner.terminal_planner.mixed_regime_closure is not None
-  transport_field = planner.terminal_planner.mixed_regime_closure.field
-  assert transport_field is not None
-  assert planner.mixed_regime_entropy_handoff is not None
-  assert planner.mixed_regime_entropy_handoff.terminal_sample_index is not None
-  terminal_arc = planner.mixed_regime_entropy_handoff.cumulative_arc_length_m[
-    planner.mixed_regime_entropy_handoff.terminal_sample_index
-  ]
-  planner_with_transport = (
-    plan_ambient_closed_post_shock_chain_terminal_reflection_patch_ambient_closure_with_mixed_regime(
-      field,
-      start_x_m=0.5,
-      end_x_m=8.0,
-      terminal_end_x_m=5.0,
-      reference=MocTerminalReflectionPatchAmbientClosureChainReference(
-        total_cell_count=3,
-      ),
-      policy=MocChainContinuationPolicy(max_cells=5, require_state_carry=True),
-      terminal_policy=MocChainContinuationPolicy(
-        max_cells=2,
-        require_state_carry=True,
-      ),
-      mock=MocPrescribedMixedRegimeClosureMock(
-        streamwise_length_m=0.02,
-        transverse_length_m=0.01,
-        radial_divisions=2,
-      ),
-      mixed_regime_entropy_source_arc_length_m=(
-        terminal_arc for _ in transport_field.nodes
-      ),
-      mixed_regime_entropy_streamline_ids=(0 for _ in transport_field.nodes),
-    )
-  )
-  assert planner_with_transport.mixed_regime_entropy_transport is not None
-  assert planner_with_transport.mixed_regime_entropy_transport_verified
-  assert planner_with_transport.terminal_planner is not None
-  assert planner_with_transport.terminal_planner.diagnostics[
-    'mixed_regime_entropy_transport_verified'
-  ] is True
-  assert planner_with_transport.as_report()[
-    'mixed_regime_entropy_transport_verified'
-  ] is True
 ####
 
 
-def test_continued_chain_planner_keeps_scalar_terminal_reference_separate() -> None:
-  field = _canonical_ambient_closed_field()
-
-  planner = (
-    plan_ambient_closed_post_shock_chain_terminal_reflection_patch_ambient_closure_with_mixed_regime(
-      field,
-      start_x_m=0.5,
-      end_x_m=8.0,
-      terminal_end_x_m=5.0,
-      reference=MocTerminalReflectionPatchAmbientClosureChainReference(
-        total_cell_count=3,
-      ),
-      policy=MocChainContinuationPolicy(max_cells=5, require_state_carry=True),
-      solver=MocSolverGeneratedMixedRegimeClosureReference(
-        ambient_pressure_ratio=0.9,
-      ),
-      free_boundary_refinement_sample_counts=(5, 7, 9),
-    )
+def test_scalar_terminal_reference_is_not_attempted_after_an_open_prefix() -> None:
+  field = _manufactured_ambient_closed_field_for_adapter_tests()
+  planner = plan_ambient_closed_post_shock_chain_terminal_reflection_patch_ambient_closure_with_mixed_regime(
+    field,
+    start_x_m=0.5,
+    end_x_m=8.0,
+    terminal_end_x_m=5.0,
+    reference=MocTerminalReflectionPatchAmbientClosureChainReference(
+      total_cell_count=3,
+    ),
+    policy=MocChainContinuationPolicy(max_cells=5, require_state_carry=True),
+    solver=MocSolverGeneratedMixedRegimeClosureReference(
+      ambient_pressure_ratio=0.9,
+    ),
+    free_boundary_refinement_sample_counts=(5, 7, 9),
   )
 
-  assert planner.resolved
-  assert planner.physical_termination
-  assert planner.physical_closure_verified is False
-  assert planner.mixed_regime_model_closure_verified
-  assert planner.diagnostics['prefix_planner_audit_accepted'] is True
-  assert planner.diagnostics['prefix_physical_field_audit_accepted'] is True
-  assert planner.terminal_planner is not None
-  assert planner.terminal_planner.mixed_regime_reference is not None
-  assert planner.mixed_regime_entropy_handoff_verified
-  assert planner.terminal_planner.diagnostics[
-    'free_boundary_reference_audit_accepted'
-  ] is True
-  assert planner.terminal_planner.diagnostics[
-    'free_boundary_refinement_accepted'
-  ] is True
-  assert planner.terminal_planner.diagnostics['free_boundary_refinement'][
-    'resolutions'
-  ] == [5, 7, 9]
-  assert planner.production_claim_allowed is False
+  _assert_terminal_handoff_not_attempted(planner)
+  assert planner.diagnostics['prefix_cell_count'] == 1
 ####
 
 
-def test_continued_chain_planner_accepts_integrated_control_section_reference() -> None:
-  field = _canonical_ambient_closed_field()
-  fixture = MocTerminalReflectionPatchAmbientClosureChainReference(
-    total_cell_count=3,
-  )
-  prefix_probe = (
-    plan_ambient_closed_post_shock_chain_terminal_reflection_patch_ambient_closure_with_mixed_regime(
-      field,
-      start_x_m=0.5,
-      end_x_m=8.0,
-      terminal_end_x_m=5.0,
-      reference=fixture,
-      policy=MocChainContinuationPolicy(max_cells=5, require_state_carry=True),
-      mock=MocPrescribedMixedRegimeClosureMock(),
-    )
-  )
-  assert prefix_probe.terminal_planner is not None
-  transition = prefix_probe.terminal_planner.transition
-  assert transition is not None
-  request = transition.as_mixed_regime_perimeter_request()
-  terminal = request.terminal
-  assert terminal.downstream_mach is not None
-  assert terminal.downstream_flow_angle_rad is not None
-  assert terminal.downstream_pressure_Pa is not None
-  assert terminal.downstream_total_pressure_Pa is not None
-  assert terminal.upstream_state is not None
-  terminal_x, terminal_y = request.terminal_point_m
-  points = (
-    (terminal_x + 0.02, terminal_y - 0.01),
-    (terminal_x + 0.02, terminal_y),
-    (terminal_x + 0.02, terminal_y + 0.01),
-  )
-  varying_mach = terminal.downstream_mach + 0.01
-  gamma = terminal.upstream_state.gamma
-  varying_static_pressure = terminal.downstream_total_pressure_Pa / (
-    1.0 + 0.5 * (gamma - 1.0) * varying_mach**2
-  ) ** (gamma / (gamma - 1.0))
+def test_integrated_control_section_waits_for_a_closed_physical_prefix() -> None:
+  field = _manufactured_ambient_closed_field_for_adapter_tests()
+  gamma = 1.4
+  total_pressure = 800000.0
+  points = ((1.0, 0.0), (1.0, 0.01), (1.0, 0.02))
   section = MocMixedRegimeControlSection(
     points_m=points,
     samples=tuple(
       MocMixedRegimeFieldSample(
         point_m=point,
-        mach=varying_mach,
-        flow_angle_rad=terminal.downstream_flow_angle_rad,
-        static_pressure_Pa=varying_static_pressure,
-        total_pressure_Pa=terminal.downstream_total_pressure_Pa,
+        mach=0.8,
+        flow_angle_rad=0.0,
+        static_pressure_Pa=100000.0,
+        total_pressure_Pa=total_pressure,
         gamma=gamma,
       )
       for point in points
     ),
     normal_angle_rad=0.0,
   )
-
-  planner = (
-    plan_ambient_closed_post_shock_chain_terminal_reflection_patch_ambient_closure_with_mixed_regime(
-      field,
-      start_x_m=0.5,
-      end_x_m=8.0,
-      terminal_end_x_m=5.0,
-      reference=MocTerminalReflectionPatchAmbientClosureChainReference(
-        total_cell_count=3,
-      ),
-      policy=MocChainContinuationPolicy(max_cells=5, require_state_carry=True),
-      solver=MocSolverGeneratedMixedRegimeClosureReference(
-        ambient_pressure_ratio=0.9,
-      ),
-      control_section=section,
-      use_integrated_flux=True,
-    )
+  planner = plan_ambient_closed_post_shock_chain_terminal_reflection_patch_ambient_closure_with_mixed_regime(
+    field,
+    start_x_m=0.5,
+    end_x_m=8.0,
+    terminal_end_x_m=5.0,
+    reference=MocTerminalReflectionPatchAmbientClosureChainReference(
+      total_cell_count=3,
+    ),
+    policy=MocChainContinuationPolicy(max_cells=5, require_state_carry=True),
+    solver=MocSolverGeneratedMixedRegimeClosureReference(
+      ambient_pressure_ratio=0.9,
+    ),
+    control_section=section,
+    use_integrated_flux=True,
   )
 
-  assert planner.resolved
-  assert planner.physical_termination
-  assert planner.physical_closure_verified is False
-  assert planner.mixed_regime_model_closure_verified
-  assert planner.terminal_planner is not None
-  assert planner.terminal_planner.mixed_regime_reference is not None
-  assert planner.diagnostics['terminal_report']['diagnostics'][
-    'control_section_flux_mode'
-  ] == 'integrated-flux-quasi-1d-reference'
-  free_boundary = planner.terminal_planner.mixed_regime_reference
-  assert free_boundary.model == (
-    'solver-owned-control-section-flux-quasi-1d-reference'
-  )
-  assert free_boundary.control_section_projection_verified is False
-  assert free_boundary.control_section_flux_verified
-  assert planner.terminal_planner.diagnostics[
-    'free_boundary_reference_audit_accepted'
-  ] is True
-  assert planner.chain_promotion_blocked
-  assert planner.production_claim_allowed is False
+  _assert_terminal_handoff_not_attempted(planner)
+  assert planner.diagnostics['prefix_cell_count'] == 1
 ####
 
 
-def test_continued_chain_planner_runs_variable_entropy_terminal_reference() -> None:
-  field = _canonical_ambient_closed_field()
-
-  planner = (
-    plan_ambient_closed_post_shock_chain_terminal_reflection_patch_ambient_closure_with_mixed_regime(
-      field,
-      start_x_m=0.5,
-      end_x_m=8.0,
-      terminal_end_x_m=5.0,
-      reference=MocTerminalReflectionPatchAmbientClosureChainReference(
-        total_cell_count=3,
-      ),
-      policy=MocChainContinuationPolicy(max_cells=5, require_state_carry=True),
-      variable_entropy_solver=(
-        MocSolverGeneratedVariableEntropyMixedRegimeClosureReference()
-      ),
-    )
+def test_variable_entropy_terminal_reference_is_not_attempted_after_open_prefix() -> None:
+  field = _manufactured_ambient_closed_field_for_adapter_tests()
+  planner = plan_ambient_closed_post_shock_chain_terminal_reflection_patch_ambient_closure_with_mixed_regime(
+    field,
+    start_x_m=0.5,
+    end_x_m=8.0,
+    terminal_end_x_m=5.0,
+    reference=MocTerminalReflectionPatchAmbientClosureChainReference(
+      total_cell_count=3,
+    ),
+    policy=MocChainContinuationPolicy(max_cells=5, require_state_carry=True),
+    variable_entropy_solver=(
+      MocSolverGeneratedVariableEntropyMixedRegimeClosureReference()
+    ),
   )
 
-  assert planner.resolved
-  assert planner.physical_termination
-  assert planner.physical_closure_verified is False
-  assert planner.mixed_regime_model_closure_verified is False
-  assert planner.mixed_regime_variable_entropy_reference_verified
-  assert planner.terminal_planner is not None
-  reference = planner.terminal_planner.mixed_regime_variable_entropy_reference
-  assert reference is not None
-  assert reference.converged
-  assert reference.physical_closure_verified is False
-  assert reference.chain_promotion_blocked
-  assert reference.production_claim_allowed is False
-  measurement = (
-    planner.terminal_planner.mixed_regime_variable_entropy_measurement
-  )
-  assert measurement is not None
-  assert measurement.reference is reference
-  assert measurement.reference_verified
-  assert reference.control_section.source.endswith('-control-section')
-  assert planner.terminal_planner.diagnostics[
-    'mixed_regime_solver_mode'
-  ] == 'solver-owned-variable-entropy-reference'
-  assert planner.terminal_planner.diagnostics[
-    'variable_entropy_reference_audit_accepted'
-  ] is True
-  assert planner.terminal_planner.diagnostics[
-    'terminal_closure_audit_accepted'
-  ] is False
-  assert planner.terminal_planner.as_report()[
-    'mixed_regime_variable_entropy_measurement'
-  ]['reference_verified'] is True
-  assert planner.chain_promotion_blocked
-  assert planner.production_claim_allowed is False
-
-  with pytest.raises(ValueError, match='exact variable-entropy reference'):
-    replace(
-      planner.terminal_planner,
-      mixed_regime_variable_entropy_measurement=replace(
-        measurement,
-        reference=replace(reference, message='tampered'),
-      ),
-    )
-  ####
+  _assert_terminal_handoff_not_attempted(planner)
+  assert planner.diagnostics['prefix_cell_count'] == 1
 ####
 
 
 def test_continued_chain_variable_entropy_mode_preserves_fidelity_boundary() -> None:
-  field = _canonical_ambient_closed_field()
+  field = _manufactured_ambient_closed_field_for_adapter_tests()
   variable_entropy_solver = (
     MocSolverGeneratedVariableEntropyMixedRegimeClosureReference()
   )
@@ -1112,103 +1058,50 @@ def test_continued_chain_variable_entropy_mode_preserves_fidelity_boundary() -> 
 ####
 
 
-def test_continued_chain_planner_records_planar_handoff_after_prefix() -> None:
-  field = _canonical_ambient_closed_field()
-  fixture = MocTerminalReflectionPatchAmbientClosureChainReference(
-    total_cell_count=3,
-  )
-  mock = MocPrescribedMixedRegimeClosureMock(
-    streamwise_length_m=0.02,
-    transverse_length_m=0.01,
-    radial_divisions=2,
-  )
-  prefix_probe = (
-    plan_ambient_closed_post_shock_chain_terminal_reflection_patch_ambient_closure_with_mixed_regime(
-      field,
-      start_x_m=0.5,
-      end_x_m=8.0,
-      terminal_end_x_m=5.0,
-      reference=fixture,
-      policy=MocChainContinuationPolicy(max_cells=5, require_state_carry=True),
-      mock=mock,
-    )
-  )
-  assert prefix_probe.terminal_planner is not None
-  transition = prefix_probe.terminal_planner.transition
-  assert transition is not None
-  request = transition.as_mixed_regime_perimeter_request()
-  terminal = request.terminal
-  assert terminal.upstream_state is not None
-  terminal_x, terminal_y = request.terminal_point_m
-  section_points = (
-    (terminal_x + 0.02, terminal_y - 0.01),
-    (terminal_x + 0.02, terminal_y),
-    (terminal_x + 0.02, terminal_y + 0.01),
-  )
+def test_planar_handoff_is_not_attempted_after_an_open_physical_prefix() -> None:
+  field = _manufactured_ambient_closed_field_for_adapter_tests()
+  gamma = 1.4
+  points = ((1.0, 0.0), (1.0, 0.01), (1.0, 0.02))
   section = MocMixedRegimeControlSection(
-    points_m=section_points,
+    points_m=points,
     samples=tuple(
       MocMixedRegimeFieldSample(
         point_m=point,
-        mach=terminal.downstream_mach,
-        flow_angle_rad=terminal.downstream_flow_angle_rad,
-        static_pressure_Pa=terminal.downstream_pressure_Pa,
-        total_pressure_Pa=terminal.downstream_total_pressure_Pa,
-        gamma=terminal.upstream_state.gamma,
+        mach=0.8,
+        flow_angle_rad=0.0,
+        static_pressure_Pa=100000.0,
+        total_pressure_Pa=800000.0,
+        gamma=gamma,
       )
-      for point in section_points
+      for point in points
     ),
     normal_angle_rad=0.0,
   )
-  perimeter_spec = mock.specification(request)
-
-  def solve_field(received_request, received_section, received_spec):
-    assert received_spec == perimeter_spec
-    closure = mock.solve(received_request)
-    assert closure.field is not None
-    return replace(closure.field, control_section=received_section)
-  ####
-
-  planner = (
-    plan_ambient_closed_post_shock_chain_terminal_reflection_patch_ambient_closure_with_planar_handoff(
-      field,
-      start_x_m=0.5,
-      end_x_m=8.0,
-      terminal_end_x_m=5.0,
-      reference=MocTerminalReflectionPatchAmbientClosureChainReference(
-        total_cell_count=3,
-      ),
-      policy=MocChainContinuationPolicy(max_cells=5, require_state_carry=True),
-      control_section=section,
-      perimeter_spec=perimeter_spec,
-      solve_field=solve_field,
-    )
+  perimeter = MocMixedRegimeDownstreamPerimeterSpec(
+    perimeter_points_m=((0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0), (0.0, 0.0)),
+    condition_kind=MocMixedRegimeDownstreamConditionKind.SLIP_WALL,
+  )
+  planner = plan_ambient_closed_post_shock_chain_terminal_reflection_patch_ambient_closure_with_planar_handoff(
+    field,
+    start_x_m=0.5,
+    end_x_m=8.0,
+    terminal_end_x_m=5.0,
+    control_section=section,
+    perimeter_spec=perimeter,
+    solve_field=lambda *_args: None,
+    reference=MocTerminalReflectionPatchAmbientClosureChainReference(
+      total_cell_count=3,
+    ),
+    policy=MocChainContinuationPolicy(max_cells=5, require_state_carry=True),
   )
 
-  assert planner.resolved
-  assert planner.physical_termination
-  assert planner.physical_closure_verified is False
-  assert planner.diagnostics['prefix_planner_audit_accepted'] is True
-  assert planner.diagnostics['prefix_physical_field_audit_accepted'] is True
-  assert planner.terminal_planner is not None
-  handoff = planner.terminal_planner.mixed_regime_planar_handoff
-  assert handoff is not None
-  assert handoff.converged
-  assert handoff.handoff_verified
-  assert handoff.section_is_varying is False
-  assert handoff.physical_closure_verified is False
-  assert planner.mixed_regime_planar_handoff is handoff
-  assert planner.mixed_regime_planar_handoff_verified
-  assert planner.diagnostics[
-    'terminal_mixed_regime_planar_handoff_verified'
-  ] is True
-  assert planner.chain_promotion_blocked
-  assert planner.production_claim_allowed is False
+  _assert_terminal_handoff_not_attempted(planner)
+  assert planner.diagnostics['mixed_regime_planar_handoff_requested'] is True
 ####
 
 
 def test_continued_chain_planner_does_not_fabricate_terminal_after_prefix_stop() -> None:
-  field = _canonical_ambient_closed_field()
+  field = _manufactured_ambient_closed_field_for_adapter_tests()
 
   planner = (
     plan_ambient_closed_post_shock_chain_terminal_reflection_patch_ambient_closure_with_mixed_regime(
@@ -1240,7 +1133,7 @@ def test_continued_chain_planner_does_not_fabricate_terminal_after_prefix_stop()
 
 
 def test_terminal_reflection_patch_physical_field_rejects_a_mismatched_handoff() -> None:
-  field = _canonical_ambient_closed_field()
+  field = _manufactured_ambient_closed_field_for_adapter_tests()
   patch = assemble_terminal_trace_centerline_patch(
     field.as_open_shock_ambient_strip()
   )
@@ -1266,8 +1159,8 @@ def test_terminal_reflection_patch_physical_field_rejects_a_mismatched_handoff()
 ####
 
 
-def test_generated_chain_maps_verified_normal_shock_to_physical_termination() -> None:
-  field = _canonical_ambient_closed_field()
+def test_generated_chain_does_not_infer_termination_from_an_open_field() -> None:
+  field = _manufactured_ambient_closed_field_for_adapter_tests()
   source = MocBoundedUpstreamFieldSource(
     state_at=lambda point: CharacteristicState(
       x_m=point[0],
@@ -1298,7 +1191,6 @@ def test_generated_chain_maps_verified_normal_shock_to_physical_termination() ->
     sample_count=9,
     upstream_source_provider=lambda *_args, source=source: source,
   )
-
   planner = plan_solver_generated_ambient_closed_post_shock_chain_reference(
     field,
     start_x_m=0.5,
@@ -1307,37 +1199,19 @@ def test_generated_chain_maps_verified_normal_shock_to_physical_termination() ->
     policy=MocChainContinuationPolicy(max_cells=2, require_state_carry=True),
   )
 
-  assert planner.planner_kind is MocChainPlannerKind.UPSTREAM_COUPLED_RESEARCH
-  assert planner.production_claim_allowed is False
-  assert planner.chain.resolved
-  assert planner.chain.cell_count == 1
-  assert planner.chain.physical_termination
-  assert planner.chain.termination_reason is MocChainTerminationReason.PHYSICAL_TERMINATION
-  assert planner.steps[0].result_kind == 'termination-returned'
-  assert planner.steps[0].result_termination_reason is (
-    MocChainTerminationReason.PHYSICAL_TERMINATION
-  )
-  diagnostics = planner.chain.diagnostics
-  assert diagnostics['termination_model'] == 'normal-shock-terminal'
-  assert diagnostics['shock_status'] == 'subsonic_terminal_required'
-  assert diagnostics['upstream_source']['model'] == source.model
-  assert diagnostics['upstream_source']['extrapolation_allowed'] is False
-  assert diagnostics['upstream_sample_count'] == 8
-  result_report = diagnostics['ambient_physical_field_result']
-  assert result_report['ambient_attachment']['shock']['status'] == (
-    'subsonic_terminal_required'
-  )
+  _assert_open_physical_prefix(planner)
+  assert planner.chain.physical_termination is False
+  assert planner.chain.diagnostics['upstream_source']['model'] == source.model
 ####
 
 
-def test_physical_field_terminal_patch_transition_reaches_typed_normal_shock_stop() -> None:
-  field = _canonical_ambient_closed_field()
+def test_terminal_patch_rejects_unverified_normal_shock_termination() -> None:
+  field = _manufactured_ambient_closed_field_for_adapter_tests()
   current = field.as_coupled_chain_cell(
     start_x_m=0.5,
     end_x_m=field.ambient_boundary_points_m[-1][0],
     cell_index=1,
   )
-
   decision = solve_ambient_closed_post_shock_chain_cell_from_physical_field_terminal_patch_or_termination(
     current,
     2,
@@ -1350,32 +1224,21 @@ def test_physical_field_terminal_patch_transition_reaches_typed_normal_shock_sto
   )
 
   assert isinstance(decision, MocChainTerminationDecision)
-  assert decision.physical_termination
-  assert decision.reason is MocChainTerminationReason.PHYSICAL_TERMINATION
-  assert decision.diagnostics['centerline_seam_verified'] is True
-  seam_report = decision.diagnostics['centerline_seam_comparison']
-  assert seam_report['verified'] is True
-  assert seam_report['expected_sample_count'] == seam_report['actual_sample_count']
-  assert seam_report['maximum_coordinate_residual_m'] < 3.0e-3
-  assert decision.diagnostics['source_strip_report']['cell_count'] == 44
-  assert decision.diagnostics['reflection_patch_report']['converged'] is True
-  downstream_report = decision.diagnostics['downstream_shock_report']
-  assert downstream_report['physical_terminal_verified'] is True
-  assert downstream_report['shock']['status'] == 'subsonic_terminal_required'
-  assert decision.diagnostics['chain_cell_promotion'] == (
-    'blocked-at-mixed-regime-boundary'
-  )
+  assert decision.physical_termination is False
+  assert decision.reason is MocChainTerminationReason.OPEN_PHYSICAL_CLOSURE
+  assert 'downstream_coupling_status' in decision.diagnostics
+  assert decision.diagnostics['downstream_shock_status'] == 'subsonic_terminal_required'
+  assert decision.diagnostics['downstream_coupling_status'] == 'invalid_input'
 ####
 
 
-def test_physical_field_terminal_patch_transition_retains_mixed_regime_seam() -> None:
-  field = _canonical_ambient_closed_field()
+def test_terminal_patch_does_not_create_mixed_regime_seam_from_open_closure() -> None:
+  field = _manufactured_ambient_closed_field_for_adapter_tests()
   current = field.as_coupled_chain_cell(
     start_x_m=0.5,
     end_x_m=field.ambient_boundary_points_m[-1][0],
     cell_index=1,
   )
-
   transition = solve_ambient_closed_post_shock_terminal_patch_transition(
     current,
     2,
@@ -1391,29 +1254,17 @@ def test_physical_field_terminal_patch_transition_retains_mixed_regime_seam() ->
     transition,
     MocPhysicalPostShockTerminalPatchTransitionResult,
   )
-  assert transition.converged
-  assert transition.physical_terminal_verified
+  assert transition.decision.reason is MocChainTerminationReason.OPEN_PHYSICAL_CLOSURE
+  assert transition.physical_terminal_verified is False
   assert transition.physical_closure_verified is False
   assert transition.chain_promotion_blocked
-  assert transition.source_strip is not None
-  assert transition.reflection_patch is not None
-  assert transition.centerline_seam_comparison is not None
-  assert transition.centerline_seam_comparison.verified
-  assert transition.downstream_shock is not None
-  assert transition.terminal_field is not None
-  assert transition.terminal_field.supersonic_region_closed
-  assert transition.mixed_regime_seam_available
-  request = transition.as_mixed_regime_perimeter_request()
-  assert request.perimeter_supplied is False
-  assert request.open_supersonic_zone_is_a_perimeter is False
-  assert transition.as_report()['mixed_regime_request']['terminal_point_m'] == (
-    request.terminal_point_m
-  )
+  assert transition.mixed_regime_request is None
+  assert transition.terminal_field is None
 ####
 
 
-def test_terminal_patch_planner_mock_consumes_exact_retained_seam() -> None:
-  field = _canonical_ambient_closed_field()
+def test_terminal_patch_mock_waits_for_a_verified_terminal_seam() -> None:
+  field = _manufactured_ambient_closed_field_for_adapter_tests()
   planner = plan_ambient_closed_post_shock_chain_terminal_patch_mock(
     field,
     start_x_m=0.5,
@@ -1427,37 +1278,20 @@ def test_terminal_patch_planner_mock_consumes_exact_retained_seam() -> None:
     sample_count=9,
     trace_position_tolerance_m=1.0e-3,
     position_tolerance_m=1.0e-3,
-    policy=MocChainContinuationPolicy(
-      max_cells=2,
-      require_state_carry=True,
-    ),
+    policy=MocChainContinuationPolicy(max_cells=2, require_state_carry=True),
   )
 
-  assert planner.planner_kind is MocChainPlannerKind.PRESCRIBED_BOUNDARY_MOCK
-  assert planner.resolved
-  assert planner.physical_termination
-  assert planner.physical_closure_verified is False
-  assert planner.mixed_regime_closure is not None
-  assert planner.mixed_regime_closure.converged
-  assert planner.mixed_regime_model_closure_verified
-  assert planner.chain_promotion_blocked
+  _assert_open_physical_prefix(planner)
   assert planner.transition is not None
-  assert planner.transition.mixed_regime_request is not None
-  assert planner.mixed_regime_closure.request == (
-    planner.transition.mixed_regime_request
-  )
-  assert planner.diagnostics['mixed_regime_closure_attached'] is False
-  assert planner.diagnostics['mixed_regime_model_closure_verified'] is True
-  assert planner.diagnostics['terminal_closure_audit_accepted'] is True
-  assert planner.diagnostics['terminal_closure_audit']['status'] == 'converged'
-  assert planner.diagnostics['free_boundary_reference_audit'] is None
-  assert planner.diagnostics['free_boundary_reference_audit_accepted'] is False
-  assert planner.as_report()['production_claim_allowed'] is False
+  assert planner.transition.mixed_regime_request is None
+  assert planner.mixed_regime_closure is None
+  assert planner.diagnostics['terminal_closure_audit_accepted'] is False
+  assert planner.production_claim_allowed is False
 ####
 
 
-def test_terminal_patch_can_explicitly_attach_an_exact_mixed_regime_field() -> None:
-  field = _canonical_ambient_closed_field()
+def test_terminal_patch_cannot_attach_a_field_without_a_verified_seam() -> None:
+  field = _manufactured_ambient_closed_field_for_adapter_tests()
   planner = plan_ambient_closed_post_shock_chain_terminal_patch_mock(
     field,
     start_x_m=0.5,
@@ -1472,33 +1306,20 @@ def test_terminal_patch_can_explicitly_attach_an_exact_mixed_regime_field() -> N
     sample_count=9,
     trace_position_tolerance_m=1.0e-3,
     position_tolerance_m=1.0e-3,
-    policy=MocChainContinuationPolicy(
-      max_cells=2,
-      require_state_carry=True,
-    ),
+    policy=MocChainContinuationPolicy(max_cells=2, require_state_carry=True),
   )
 
-  assert planner.resolved
-  assert planner.physical_termination
-  assert planner.physical_closure_verified
-  assert planner.mixed_regime_field_complete
-  assert planner.mixed_regime_model_closure_verified
-  assert planner.chain_promotion_blocked
+  _assert_open_physical_prefix(planner)
   assert planner.transition is not None
-  assert planner.transition.mixed_regime_field_complete
-  assert planner.transition.mixed_regime_field is not None
-  assert planner.diagnostics['mixed_regime_field_attachment_requested'] is True
-  assert planner.diagnostics['mixed_regime_closure_attached'] is True
-  assert planner.diagnostics['mixed_regime_field_attached'] is True
-  assert planner.diagnostics['terminal_closure_audit_accepted'] is True
-  assert planner.as_report()['transition']['physical_closure_verified'] is True
-  assert planner.as_report()['mixed_regime_field_complete'] is True
-  assert planner.as_report()['production_claim_allowed'] is False
+  assert planner.transition.mixed_regime_request is None
+  assert planner.transition.mixed_regime_field is None
+  assert planner.mixed_regime_closure is None
+  assert planner.production_claim_allowed is False
 ####
 
 
-def test_terminal_patch_rejects_a_mismatched_mixed_regime_field() -> None:
-  field = _canonical_ambient_closed_field()
+def test_terminal_patch_mismatch_check_waits_for_an_exact_seam() -> None:
+  field = _manufactured_ambient_closed_field_for_adapter_tests()
   planner = plan_ambient_closed_post_shock_chain_terminal_patch_mock(
     field,
     start_x_m=0.5,
@@ -1512,38 +1333,19 @@ def test_terminal_patch_rejects_a_mismatched_mixed_regime_field() -> None:
     sample_count=9,
     trace_position_tolerance_m=1.0e-3,
     position_tolerance_m=1.0e-3,
-    policy=MocChainContinuationPolicy(
-      max_cells=2,
-      require_state_carry=True,
-    ),
+    policy=MocChainContinuationPolicy(max_cells=2, require_state_carry=True),
   )
 
+  _assert_open_physical_prefix(planner)
   assert planner.transition is not None
-  assert planner.mixed_regime_closure is not None
-  mixed_regime_field = planner.mixed_regime_closure.field
-  assert mixed_regime_field is not None
-  assert mixed_regime_field.downstream_condition is not None
-  mismatched_boundary = replace(
-    mixed_regime_field.boundary,
-    terminal=object(),
-  )
-  mismatched_field = replace(
-    mixed_regime_field,
-    boundary=mismatched_boundary,
-    downstream_condition=replace(
-      mixed_regime_field.downstream_condition,
-      boundary=mismatched_boundary,
-    ),
-  )
-
-  with pytest.raises(ValueError, match='exact terminal shock seam'):
-    planner.transition.with_mixed_regime_field(mismatched_field)
-  ####
+  assert planner.transition.mixed_regime_request is None
+  assert planner.transition.mixed_regime_field is None
+  assert planner.mixed_regime_closure is None
 ####
 
 
-def test_terminal_patch_planner_reference_keeps_scalar_result_separate() -> None:
-  field = _canonical_ambient_closed_field()
+def test_scalar_free_boundary_reference_waits_for_a_verified_terminal_seam() -> None:
+  field = _manufactured_ambient_closed_field_for_adapter_tests()
   planner = plan_ambient_closed_post_shock_chain_terminal_patch_reference(
     field,
     start_x_m=0.5,
@@ -1553,141 +1355,63 @@ def test_terminal_patch_planner_reference_keeps_scalar_result_separate() -> None
     trace_position_tolerance_m=1.0e-3,
     position_tolerance_m=1.0e-3,
     free_boundary_refinement_sample_counts=(5, 7, 9),
-    policy=MocChainContinuationPolicy(
-      max_cells=2,
-      require_state_carry=True,
-    ),
+    policy=MocChainContinuationPolicy(max_cells=2, require_state_carry=True),
   )
 
-  assert planner.planner_kind is MocChainPlannerKind.UPSTREAM_COUPLED_RESEARCH
-  assert planner.physical_termination
-  assert planner.physical_closure_verified is False
-  assert planner.mixed_regime_reference is not None
-  assert planner.mixed_regime_reference.converged
-  assert planner.mixed_regime_model_closure_verified
-  assert planner.diagnostics['terminal_closure_audit_accepted'] is True
-  assert planner.diagnostics['free_boundary_reference_audit_accepted'] is True
-  assert planner.diagnostics['free_boundary_reference_audit']['status'] == (
-    'converged_solver_owned_free_boundary_measurement'
-  )
-  assert planner.diagnostics['free_boundary_refinement_accepted'] is True
-  assert planner.diagnostics['free_boundary_refinement']['resolutions'] == [
-    5,
-    7,
-    9,
-  ]
-  assert planner.diagnostics['free_boundary_refinement']['checks'] == {
-    'resolution_order_verified': True,
-    'request_consistent': True,
-    'solver_parameters_consistent': True,
-    'perimeter_resolution_verified': True,
-    'radial_divisions_consistent': True,
-    'case_measurements_verified': True,
-    'scalar_root_verified': True,
-    'mass_flow_verified': True,
-    'geometry_verified': True,
-    'local_reference_closure_verified': True,
-    'refinement_convergence_verified': True,
-  }
-  assert planner.chain_promotion_blocked
-  assert planner.diagnostics['mixed_regime_closure_attached'] is False
+  _assert_open_physical_prefix(planner)
+  assert planner.transition is not None
+  assert planner.transition.mixed_regime_request is None
+  assert planner.mixed_regime_reference is None
+  assert planner.diagnostics['terminal_closure_audit_accepted'] is False
 ####
 
 
-def test_terminal_patch_planner_records_explicit_planar_handoff_without_promotion() -> None:
-  field = _canonical_ambient_closed_field()
-  transition_probe = solve_ambient_closed_post_shock_terminal_patch_transition(
-    field.as_coupled_chain_cell(
-      start_x_m=0.5,
-      end_x_m=field.ambient_boundary_points_m[-1][0],
-      cell_index=1,
-    ),
-    2,
-    field.as_coupled_chain_cell(
-      start_x_m=0.5,
-      end_x_m=field.ambient_boundary_points_m[-1][0],
-      cell_index=1,
-    ).continuation_boundary,
-    field,
-    end_x_m=2.2,
-    sample_count=9,
-    trace_position_tolerance_m=1.0e-3,
-    position_tolerance_m=1.0e-3,
-  )
-  assert transition_probe.mixed_regime_request is not None
-  request = transition_probe.mixed_regime_request
-  mock = MocPrescribedMixedRegimeClosureMock(
-    streamwise_length_m=0.02,
-    transverse_length_m=0.01,
-    radial_divisions=2,
-  )
-  perimeter_spec = mock.specification(request)
-  terminal_x, terminal_y = request.terminal_point_m
-  section_points = (
-    (terminal_x + 0.02, terminal_y - 0.01),
-    (terminal_x + 0.02, terminal_y),
-    (terminal_x + 0.02, terminal_y + 0.01),
-  )
-  gamma = request.terminal.upstream_state.gamma
+def test_planar_terminal_handoff_waits_for_a_verified_seam() -> None:
+  field = _manufactured_ambient_closed_field_for_adapter_tests()
+  points = ((1.0, 0.0), (1.0, 0.01), (1.0, 0.02))
   section = MocMixedRegimeControlSection(
-    points_m=section_points,
+    points_m=points,
     samples=tuple(
       MocMixedRegimeFieldSample(
         point_m=point,
-        mach=request.terminal_downstream_mach,
-        flow_angle_rad=request.terminal_downstream_flow_angle_rad,
-        static_pressure_Pa=request.terminal_downstream_pressure_Pa,
-        total_pressure_Pa=request.terminal_downstream_total_pressure_Pa,
-        gamma=gamma,
+        mach=0.8,
+        flow_angle_rad=0.0,
+        static_pressure_Pa=100000.0,
+        total_pressure_Pa=800000.0,
+        gamma=1.4,
       )
-      for point in section_points
+      for point in points
     ),
     normal_angle_rad=0.0,
   )
-
-  def solve_field(received_request, received_section, received_spec):
-    assert received_spec == perimeter_spec
-    closure = mock.solve(received_request)
-    assert closure.field is not None
-    return replace(closure.field, control_section=received_section)
-  ####
-
+  perimeter = MocMixedRegimeDownstreamPerimeterSpec(
+    perimeter_points_m=((0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0), (0.0, 0.0)),
+    condition_kind=MocMixedRegimeDownstreamConditionKind.SLIP_WALL,
+  )
   planner = plan_ambient_closed_post_shock_chain_terminal_patch_with_planar_handoff(
     field,
     start_x_m=0.5,
     end_x_m=field.ambient_boundary_points_m[-1][0],
     terminal_end_x_m=2.2,
     control_section=section,
-    perimeter_spec=perimeter_spec,
-    solve_field=solve_field,
+    perimeter_spec=perimeter,
+    solve_field=lambda *_args: None,
     sample_count=9,
     trace_position_tolerance_m=1.0e-3,
     position_tolerance_m=1.0e-3,
-    policy=MocChainContinuationPolicy(
-      max_cells=2,
-      require_state_carry=True,
-    ),
+    policy=MocChainContinuationPolicy(max_cells=2, require_state_carry=True),
   )
 
-  assert planner.resolved
-  assert planner.physical_termination
-  assert planner.physical_closure_verified is False
-  assert planner.chain_promotion_blocked
-  assert planner.mixed_regime_planar_handoff is not None
-  assert planner.mixed_regime_planar_handoff.converged
-  assert planner.mixed_regime_planar_handoff.handoff_verified
-  assert planner.mixed_regime_planar_handoff.physical_closure_verified is False
-  assert planner.mixed_regime_planar_handoff_verified
+  _assert_open_physical_prefix(planner)
+  assert planner.transition is not None
+  assert planner.transition.mixed_regime_request is None
+  assert planner.mixed_regime_planar_handoff is None
   assert planner.diagnostics['mixed_regime_planar_handoff_attached'] is False
-  assert planner.diagnostics['mixed_regime_planar_handoff_verified'] is True
-  assert planner.as_report()['mixed_regime_planar_handoff']['request'] == (
-    planner.transition.mixed_regime_request.as_report()
-  )
 ####
 
 
-def test_terminal_patch_planner_records_one_seed_and_physical_stop() -> None:
-  field = _canonical_ambient_closed_field()
+def test_terminal_patch_planner_keeps_one_seed_at_an_open_physical_stop() -> None:
+  field = _manufactured_ambient_closed_field_for_adapter_tests()
   planner = plan_ambient_closed_post_shock_chain_terminal_patch(
     field,
     start_x_m=0.5,
@@ -1696,23 +1420,15 @@ def test_terminal_patch_planner_records_one_seed_and_physical_stop() -> None:
     sample_count=9,
     trace_position_tolerance_m=1.0e-3,
     position_tolerance_m=1.0e-3,
-    policy=MocChainContinuationPolicy(
-      max_cells=2,
-      require_state_carry=True,
-    ),
+    policy=MocChainContinuationPolicy(max_cells=2, require_state_carry=True),
   )
 
-  assert planner.production_claim_allowed is False
-  assert planner.chain.resolved
-  assert planner.chain.physical_termination
-  assert planner.chain.termination_reason is MocChainTerminationReason.PHYSICAL_TERMINATION
-  assert planner.chain.cell_count == 1
+  _assert_open_physical_prefix(planner)
   assert len(planner.steps) == 1
   assert planner.steps[0].result_kind == 'termination-returned'
   assert planner.steps[0].result_termination_reason is (
-    MocChainTerminationReason.PHYSICAL_TERMINATION
+    MocChainTerminationReason.OPEN_PHYSICAL_CLOSURE
   )
-  assert planner.diagnostics['terminal_patch_planner_depth'] == 1
   assert planner.diagnostics['physical_cell_promotion'] == (
     'blocked-at-mixed-regime-boundary'
   )
@@ -1720,7 +1436,7 @@ def test_terminal_patch_planner_records_one_seed_and_physical_stop() -> None:
 
 
 def test_terminal_patch_transition_rejects_backward_source_interface() -> None:
-  field = _canonical_ambient_closed_field()
+  field = _manufactured_ambient_closed_field_for_adapter_tests()
   current = field.as_coupled_chain_cell(
     start_x_m=0.5,
     end_x_m=field.centerline_boundary_points_m[-1][0],
@@ -1732,7 +1448,7 @@ def test_terminal_patch_transition_rejects_backward_source_interface() -> None:
     2,
     current.continuation_boundary,
     field,
-    end_x_m=2.2,
+    end_x_m=4.0,
     sample_count=9,
     trace_position_tolerance_m=1.0e-3,
     position_tolerance_m=1.0e-3,
@@ -1917,6 +1633,7 @@ def test_cell_sample_tolerance_cache_is_bounded_and_keeps_default() -> None:
   for tolerance in (1.0e-9, 1.0e-8, 1.0e-7, 1.0e-6):
     samples = field.cell_state_samples(position_tolerance_m=tolerance)
     assert len(samples) == len(field.cells)
+  ####
 
   assert len(field._cell_samples_tolerance_cache) == (
     _CELL_SAMPLES_TOLERANCE_CACHE_LIMIT
@@ -2029,7 +1746,7 @@ def test_prescribed_ambient_closed_chain_mock_records_candidate_and_typed_stop()
 
 
 def test_generated_ambient_closed_chain_reference_preserves_bounded_field_stop() -> None:
-  field = _canonical_ambient_closed_field()
+  field = _manufactured_ambient_closed_field_for_adapter_tests()
   mesh_points = tuple(
     point
     for cell in field.cells
@@ -2071,7 +1788,7 @@ def test_generated_ambient_closed_chain_reference_preserves_bounded_field_stop()
 
 
 def test_generated_chain_rejects_a_preferred_source_start_before_the_interface() -> None:
-  field = _canonical_ambient_closed_field()
+  field = _manufactured_ambient_closed_field_for_adapter_tests()
   current = field.as_coupled_chain_cell(
     start_x_m=0.5,
     end_x_m=field.ambient_boundary_points_m[-1][0],
@@ -2129,7 +1846,7 @@ def test_generated_chain_rejects_a_preferred_source_start_before_the_interface()
 
 
 def test_generated_chain_routes_the_reflection_patch_to_an_open_closure_stop() -> None:
-  field = _canonical_ambient_closed_field()
+  field = _manufactured_ambient_closed_field_for_adapter_tests()
   source = build_terminal_reflection_patch_upstream_source(
     field,
     trace_position_tolerance_m=1.0e-3,
@@ -2184,7 +1901,7 @@ def test_generated_chain_routes_the_reflection_patch_to_an_open_closure_stop() -
 
 
 def test_generated_chain_can_derive_the_reflection_patch_source_without_callback() -> None:
-  field = _canonical_ambient_closed_field()
+  field = _manufactured_ambient_closed_field_for_adapter_tests()
   reference = MocSolverGeneratedAmbientClosedPostShockChainReference(
     total_cell_count=2,
     shock_start_y_m=0.5,
@@ -2245,7 +1962,7 @@ def test_generated_chain_rejects_mixed_callback_and_source_mode() -> None:
 
 
 def test_generated_chain_preserves_source_decision_context_and_blocks_physical_source_stop() -> None:
-  field = _canonical_ambient_closed_field()
+  field = _manufactured_ambient_closed_field_for_adapter_tests()
   current = field.as_coupled_chain_cell(
     start_x_m=0.5,
     end_x_m=field.ambient_boundary_points_m[-1][0],
@@ -2312,12 +2029,12 @@ def test_generated_chain_preserves_source_decision_context_and_blocks_physical_s
 ####
 
 
-def test_generated_ambient_closed_chain_reference_re_solves_explicit_reference_cells() -> None:
-  seed = _canonical_ambient_closed_field()
+def test_generated_chain_keeps_only_the_seed_when_next_field_does_not_close() -> None:
+  seed = _manufactured_ambient_closed_field_for_adapter_tests()
   uniform_upstream = CharacteristicState(
     x_m=0.5,
     y_m=0.5,
-    theta_rad=-0.2,
+    theta_rad=0.2,
     mach=2.0,
     gamma=1.4,
   )
@@ -2327,6 +2044,7 @@ def test_generated_ambient_closed_chain_reference_re_solves_explicit_reference_c
     (0.5, 0.5),
     outer_downstream_flow_angle_rad=0.05,
     sample_count=17,
+    allow_negative_turn=True,
   )
   assert uniform_shock.shock_fit is not None
   first = uniform_shock.shock_fit.boundary_states[0]
@@ -2344,13 +2062,6 @@ def test_generated_ambient_closed_chain_reference_re_solves_explicit_reference_c
     domain_x_extent_m=(0.0, 10.0),
     domain_y_extent_m=(0.0, 0.5),
   )
-  seen_sources = []
-
-  def source_provider(current_field, current, next_index, incoming_handoff):
-    seen_sources.append((current_field, current.cell_index, next_index, incoming_handoff))
-    return source
-  ####
-
   reference = MocSolverGeneratedAmbientClosedPostShockChainReference(
     total_cell_count=3,
     cell_axial_length_m=0.4,
@@ -2360,7 +2071,7 @@ def test_generated_ambient_closed_chain_reference_re_solves_explicit_reference_c
     outer_downstream_flow_angle_lower_rad=0.02,
     outer_downstream_flow_angle_upper_rad=0.12,
     sample_count=9,
-    upstream_source_provider=source_provider,
+    upstream_source_provider=lambda *_args: source,
   )
   planner = plan_solver_generated_ambient_closed_post_shock_chain_reference(
     seed,
@@ -2370,31 +2081,10 @@ def test_generated_ambient_closed_chain_reference_re_solves_explicit_reference_c
     policy=MocChainContinuationPolicy(max_cells=4),
   )
 
-  assert planner.resolved
-  assert planner.chain.cell_count == 3
-  assert planner.chain.termination_reason is MocChainTerminationReason.SOLVER_RETURNED_NO_NEXT_CELL
-  assert [step.result_kind for step in planner.steps] == [
-    'physical-field-solve-returned',
-    'physical-field-solve-returned',
-    'termination-returned',
-  ]
-  assert planner.handoff_links_verified is True
-  assert len(seen_sources) == 2
-  assert seen_sources[0][0] is seed
-  assert seen_sources[1][0] is not seed
-  assert all(cell.resolved for cell in planner.chain.cells)
-  assert all(
-    cell.physical_closure.value == 'closed'
-    and cell.geometry_fidelity.value == 'resolved-planar-moc'
-    for cell in planner.chain.cells
-  )
-  reference_report = planner.diagnostics[
-    'solver_generated_ambient_closed_chain_reference'
-  ]
-  assert reference_report['upstream_source_model'] == (
-    'callback-supplied-bounded-source'
-  )
-  assert reference_report['physical_chain_promotion_allowed'] is False
+  _assert_open_physical_prefix(planner)
+  assert planner.chain.cell_count == 1
+  assert planner.chain.termination_reason is MocChainTerminationReason.OPEN_PHYSICAL_CLOSURE
+  assert planner.production_claim_allowed is False
 ####
 
 

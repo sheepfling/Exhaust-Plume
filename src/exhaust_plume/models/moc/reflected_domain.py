@@ -1055,6 +1055,7 @@ class MocReflectedDomainAlternatingPhysicalFieldResult:
   attachment_source: str = 'alternating-outer-source-row'
   use_trace_referenced_profile: bool = False
   compression_envelope_skew: float = 0.0
+  compression_turn_sign: int = 1
   position_tolerance_m: float = 1.0e-9
   shock_angle_tolerance_rad: float = 1.0e-2
   message: str = ''
@@ -1159,6 +1160,13 @@ class MocReflectedDomainAlternatingPhysicalFieldResult:
     ####
     if not isinstance(self.use_trace_referenced_profile, bool):
       raise TypeError('use_trace_referenced_profile must be a bool')
+    ####
+    if (
+      isinstance(self.compression_turn_sign, bool)
+      or not isinstance(self.compression_turn_sign, int)
+      or self.compression_turn_sign not in (-1, 1)
+    ):
+      raise ValueError('compression_turn_sign must be either -1 or 1')
     ####
     envelope_skew = float(self.compression_envelope_skew)
     if not isfinite(envelope_skew) or abs(envelope_skew) > 1.0:
@@ -1313,6 +1321,7 @@ class MocReflectedDomainAlternatingPhysicalFieldResult:
       'attachment_source': self.attachment_source,
       'use_trace_referenced_profile': self.use_trace_referenced_profile,
       'compression_envelope_skew': self.compression_envelope_skew,
+      'compression_turn_sign': self.compression_turn_sign,
       'position_tolerance_m': self.position_tolerance_m,
       'shock_sample_count': (
         None if shock is None else len(shock.shock_points_m)
@@ -1435,6 +1444,7 @@ class MocReflectedDomainSolverOwnedFirstCellResult:
   bracket_scan_sample_count: int = 0
   compression_envelope_skew: float = 0.0
   use_trace_referenced_profile: bool = False
+  compression_turn_sign: int = 1
 
   def __post_init__(self) -> None:
     if not isinstance(
@@ -1548,6 +1558,13 @@ class MocReflectedDomainSolverOwnedFirstCellResult:
     object.__setattr__(self, 'compression_envelope_skew', envelope_skew)
     if not isinstance(self.use_trace_referenced_profile, bool):
       raise TypeError('use_trace_referenced_profile must be a bool')
+    ####
+    if (
+      isinstance(self.compression_turn_sign, bool)
+      or not isinstance(self.compression_turn_sign, int)
+      or self.compression_turn_sign not in (-1, 1)
+    ):
+      raise ValueError('compression_turn_sign must be either -1 or 1')
     ####
     trials = tuple(self.trials)
     if any(
@@ -1732,6 +1749,7 @@ class MocReflectedDomainSolverOwnedFirstCellResult:
       'bracket_scan_sample_count': self.bracket_scan_sample_count,
       'compression_envelope_skew': self.compression_envelope_skew,
       'use_trace_referenced_profile': self.use_trace_referenced_profile,
+      'compression_turn_sign': self.compression_turn_sign,
       'trial_count': len(self.trials),
       'trials': tuple(trial.as_report() for trial in self.trials),
       'message': self.message,
@@ -2213,6 +2231,7 @@ class MocReflectedDomainGlobalShockRemeshResult:
   compression_envelope_skews: tuple[float, ...]
   message: str = ''
   use_trace_referenced_profile: bool = False
+  compression_turn_sign: int = 1
 
   def __post_init__(self) -> None:
     if not isinstance(self.status, MocReflectedDomainGlobalShockRemeshStatus):
@@ -2260,6 +2279,13 @@ class MocReflectedDomainGlobalShockRemeshResult:
     object.__setattr__(self, 'compression_envelope_skews', skews)
     if not isinstance(self.use_trace_referenced_profile, bool):
       raise TypeError('use_trace_referenced_profile must be a bool')
+    ####
+    if (
+      isinstance(self.compression_turn_sign, bool)
+      or not isinstance(self.compression_turn_sign, int)
+      or self.compression_turn_sign not in (-1, 1)
+    ):
+      raise ValueError('compression_turn_sign must be either -1 or 1')
     ####
     if self.selected_attempt_index is not None and (
       isinstance(self.selected_attempt_index, bool)
@@ -2405,6 +2431,7 @@ class MocReflectedDomainGlobalShockRemeshResult:
       'target_centerline_indices': self.target_centerline_indices,
       'compression_envelope_skews': self.compression_envelope_skews,
       'use_trace_referenced_profile': self.use_trace_referenced_profile,
+      'compression_turn_sign': self.compression_turn_sign,
       'attempt_count': len(self.attempts),
       'attempts': tuple(attempt.as_report() for attempt in self.attempts),
       'chain_termination_decision': self.as_chain_termination_decision().as_report(),
@@ -2456,6 +2483,7 @@ class MocReflectedDomainGlobalEulerShockBoundaryResult:
   first_endpoint_tangent_residual_rad: float | None = None
   last_endpoint_tangent_residual_rad: float | None = None
   message: str = ''
+  candidate_shock_points_m: tuple[tuple[float, float], ...] = ()
 
   def __post_init__(self) -> None:
     if not isinstance(self.status, MocReflectedDomainGlobalEulerShockBoundaryStatus):
@@ -2534,16 +2562,21 @@ class MocReflectedDomainGlobalEulerShockBoundaryResult:
     initial_points = tuple(
       (float(point[0]), float(point[1])) for point in self.initial_shock_points_m
     )
+    candidate_points = tuple(
+      (float(point[0]), float(point[1]))
+      for point in self.candidate_shock_points_m
+    )
     remeshed_points = tuple(
       (float(point[0]), float(point[1])) for point in self.remeshed_shock_points_m
     )
     if any(
       not all(isfinite(value) for value in point)
-      for point in (*initial_points, *remeshed_points)
+      for point in (*initial_points, *candidate_points, *remeshed_points)
     ):
       raise ValueError('shock point sequences must contain finite coordinates')
     ####
     object.__setattr__(self, 'initial_shock_points_m', initial_points)
+    object.__setattr__(self, 'candidate_shock_points_m', candidate_points)
     object.__setattr__(self, 'remeshed_shock_points_m', remeshed_points)
     object.__setattr__(self, 'message', str(self.message))
   ####
@@ -2591,6 +2624,13 @@ class MocReflectedDomainGlobalEulerShockBoundaryResult:
   @property
   def physical_closure_verified(self) -> bool:
     return bool(self.converged)
+  ####
+
+  @property
+  def candidate_geometry_consumed(self) -> bool:
+    """Whether an explicit constrained interior shock shape was supplied."""
+
+    return bool(self.candidate_shock_points_m)
   ####
 
   @property
@@ -2677,6 +2717,10 @@ class MocReflectedDomainGlobalEulerShockBoundaryResult:
       'outer_source_index': self.outer_source_index,
       'target_centerline_index': self.target_centerline_index,
       'initial_shock_points_m': [list(point) for point in self.initial_shock_points_m],
+      'candidate_shock_points_m': [
+        list(point) for point in self.candidate_shock_points_m
+      ],
+      'candidate_geometry_consumed': self.candidate_geometry_consumed,
       'remeshed_shock_points_m': [list(point) for point in self.remeshed_shock_points_m],
       'source_frontier_verified': self.source_frontier_verified,
       'source_frontier_state': (
@@ -2713,6 +2757,7 @@ def solve_reflected_domain_global_euler_shock_boundary(
   global_remesh: MocReflectedDomainGlobalShockRemeshResult,
   *,
   selected_attempt_index: int | None = None,
+  candidate_shock_points_m: Sequence[tuple[float, float]] | None = None,
   ambient_pressure_target: MocPhysicalFieldEulerBoundaryPressureTarget | None = None,
   branch: ShockBranch = ShockBranch.WEAK,
   position_tolerance_m: float = 1.0e-9,
@@ -2740,6 +2785,18 @@ def solve_reflected_domain_global_euler_shock_boundary(
   attempt, or infer a continued ``MocChainCell``.  A converged result is a
   locally closed exact-Euler field with a continuous source-frontier seam;
   independent cell/refinement and external validation remain required.
+
+  ``candidate_shock_points_m`` optionally supplies a constrained interior
+  shape on the selected attempt's sample grid. The outer attachment and
+  centerline endpoint remain fixed. Their adjacent samples may move; the
+  solver orthogonally projects each adjacent candidate point onto its exact
+  local Mach-wave tangent ray, so the endpoint tangent conditions stay
+  physical while the tangent-stencil lengths can respond to the candidate
+  shape. With no explicit candidate, the legacy vertical projection is
+  preserved. The solver resamples the retained upstream source at the
+  resulting geometry, fits the local Euler jump, and assembles a fresh
+  ambient/centerline field. This remains a local research solve; it does not
+  verify a downstream mixed-regime or global fixed point.
   """
 
   resolved_attempt_index = selected_attempt_index
@@ -2751,6 +2808,7 @@ def solve_reflected_domain_global_euler_shock_boundary(
     else None
   )
   initial_points: tuple[tuple[float, float], ...] = ()
+  requested_candidate_points: tuple[tuple[float, float], ...] = ()
   remeshed_points: tuple[tuple[float, float], ...] = ()
   curve: MocEulerShockBoundaryCurveResult | None = None
   physical_field: MocEulerAmbientPhysicalFieldResult | None = None
@@ -2775,6 +2833,7 @@ def solve_reflected_domain_global_euler_shock_boundary(
       outer_source_index=resolved_outer_index,
       target_centerline_index=resolved_target_index,
       initial_shock_points_m=initial_points,
+      candidate_shock_points_m=requested_candidate_points,
       remeshed_shock_points_m=remeshed_points,
       shock_boundary=curve,
       physical_field=physical_field,
@@ -2917,9 +2976,70 @@ def solve_reflected_domain_global_euler_shock_boundary(
       'selected global remesh shock field must advance downstream and downward',
     )
   ####
+  candidate_points = initial_points
+  if candidate_shock_points_m is not None:
+    try:
+      raw_candidate_points = tuple(
+        tuple(point) for point in candidate_shock_points_m
+      )
+      if any(len(point) != 2 for point in raw_candidate_points):
+        raise ValueError('each candidate point must have two coordinates')
+      ####
+      candidate_points = tuple(
+        (float(point[0]), float(point[1]))
+        for point in raw_candidate_points
+      )
+    except (TypeError, ValueError, IndexError):
+      return failure(
+        MocReflectedDomainGlobalEulerShockBoundaryStatus.GEOMETRY_FAILURE,
+        'candidate shock geometry must contain finite coordinate pairs',
+      )
+    ####
+    if len(candidate_points) != len(initial_points) or len(candidate_points) < 4:
+      return failure(
+        MocReflectedDomainGlobalEulerShockBoundaryStatus.GEOMETRY_FAILURE,
+        'candidate shock geometry must match the selected front sample count '
+        'and retain both endpoint tangent stencils',
+      )
+    ####
+    if any(
+      not all(isfinite(value) for value in point)
+      for point in candidate_points
+    ):
+      return failure(
+        MocReflectedDomainGlobalEulerShockBoundaryStatus.GEOMETRY_FAILURE,
+        'candidate shock geometry contains non-finite coordinates',
+      )
+    ####
+    fixed_endpoint_indices = (0, len(initial_points) - 1)
+    if any(
+      abs(candidate_points[index][axis] - initial_points[index][axis])
+      > position_tolerance_m
+      for index in fixed_endpoint_indices
+      for axis in (0, 1)
+    ):
+      return failure(
+        MocReflectedDomainGlobalEulerShockBoundaryStatus.GEOMETRY_FAILURE,
+        'candidate shock geometry must preserve the outer attachment and '
+        'centerline endpoint; adjacent samples are projected onto their '
+        'source Mach-wave tangent rays',
+      )
+    ####
+    if any(
+      second[0] <= first[0] + position_tolerance_m
+      or second[1] > first[1] + position_tolerance_m
+      for first, second in zip(candidate_points, candidate_points[1:])
+    ):
+      return failure(
+        MocReflectedDomainGlobalEulerShockBoundaryStatus.GEOMETRY_FAILURE,
+        'candidate shock geometry must advance downstream and downward',
+      )
+    ####
+    requested_candidate_points = candidate_points
+  ####
   target_y = source_band.target_centerline_y_m
   target_theta = source_band.target_centerline_flow_angle_rad
-  if abs(initial_points[-1][1] - target_y) > position_tolerance_m:
+  if abs(candidate_points[-1][1] - target_y) > position_tolerance_m:
     return failure(
       MocReflectedDomainGlobalEulerShockBoundaryStatus.SOURCE_FRONTIER_FAILURE,
       'selected shock endpoint does not lie on the source centerline frontier',
@@ -2937,7 +3057,7 @@ def solve_reflected_domain_global_euler_shock_boundary(
       'trace-referenced global remesh requires a retained outer seed state',
     )
   ####
-  first_point = initial_points[0]
+  first_point = candidate_points[0]
   if (
     abs(first_point[0] - outer_source.x_m) > position_tolerance_m
     or abs(first_point[1] - outer_source.y_m) > position_tolerance_m
@@ -2969,7 +3089,7 @@ def solve_reflected_domain_global_euler_shock_boundary(
     )
   ####
 
-  frontier_point = initial_points[-1]
+  frontier_point = candidate_points[-1]
   source_frontier_state = source_band.state_at(
     frontier_point,
     position_tolerance_m=position_tolerance_m,
@@ -3025,16 +3145,38 @@ def solve_reflected_domain_global_euler_shock_boundary(
       'source frontier Mach-wave endpoint tangents do not descend toward the centerline',
     )
   ####
-  remeshed = list(initial_points)
-  remeshed[1] = (
-    first_point[0] + (initial_points[1][1] - first_point[1]) / first_slope,
-    initial_points[1][1],
-  )
-  remeshed[-2] = (
-    frontier_point[0]
-    - (frontier_point[1] - initial_points[-2][1]) / last_slope,
-    initial_points[-2][1],
-  )
+  remeshed = list(candidate_points)
+  if candidate_shock_points_m is None:
+    remeshed[1] = (
+      first_point[0]
+      + (candidate_points[1][1] - first_point[1]) / first_slope,
+      candidate_points[1][1],
+    )
+    remeshed[-2] = (
+      frontier_point[0]
+      - (frontier_point[1] - candidate_points[-2][1]) / last_slope,
+      candidate_points[-2][1],
+    )
+  else:
+    first_dx = candidate_points[1][0] - first_point[0]
+    first_dy = candidate_points[1][1] - first_point[1]
+    first_parameter = (first_dx + first_slope * first_dy) / (
+      1.0 + first_slope * first_slope
+    )
+    remeshed[1] = (
+      first_point[0] + first_parameter,
+      first_point[1] + first_slope * first_parameter,
+    )
+    last_dx = candidate_points[-2][0] - frontier_point[0]
+    last_dy = candidate_points[-2][1] - frontier_point[1]
+    last_parameter = (last_dx + last_slope * last_dy) / (
+      1.0 + last_slope * last_slope
+    )
+    remeshed[-2] = (
+      frontier_point[0] + last_parameter,
+      frontier_point[1] + last_slope * last_parameter,
+    )
+  ####
   remeshed_points = tuple(remeshed)
   if any(
     second[0] <= first[0] + position_tolerance_m
@@ -3158,6 +3300,7 @@ def solve_reflected_domain_global_euler_shock_boundary(
     outer_source_index=resolved_outer_index,
     target_centerline_index=resolved_target_index,
     initial_shock_points_m=initial_points,
+    candidate_shock_points_m=requested_candidate_points,
     remeshed_shock_points_m=remeshed_points,
     shock_boundary=curve,
     physical_field=physical_field,
@@ -4008,6 +4151,7 @@ def solve_reflected_domain_alternating_physical_field(
   use_outer_seed_attachment: bool = False,
   use_trace_referenced_profile: bool = False,
   compression_envelope_skew: float = 0.0,
+  compression_turn_sign: int = 1,
   target_centerline_y_m: float = 0.0,
   target_centerline_flow_angle_rad: float = 0.0,
   attachment_angle_half_width_rad: float = 1.0e-6,
@@ -4051,6 +4195,13 @@ def solve_reflected_domain_alternating_physical_field(
   ``[-1, 1]`` preserves a non-negative envelope and zero-strength endpoints;
   it is a shape-control research parameter, not a derived Euler boundary
   condition.
+
+  ``compression_turn_sign`` selects the signed side of the compression turn:
+  ``+1`` retains the established convention and ``-1`` requests the explicit
+  reflected-shock convention.  The amplitude remains a positive magnitude;
+  negative turns are passed only through the explicit negative-turn shock
+  branch.  This controls a research profile and does not establish global
+  closure or production validity.
 
   The source callbacks remain bounded by ``source_band``.  If a candidate
   shock leaves that finite source domain, the underlying physical solver
@@ -4108,6 +4259,13 @@ def solve_reflected_domain_alternating_physical_field(
     else False
   )
   resolved_envelope_skew = envelope_skew
+  resolved_turn_sign = (
+    compression_turn_sign
+    if isinstance(compression_turn_sign, int)
+    and not isinstance(compression_turn_sign, bool)
+    and compression_turn_sign in (-1, 1)
+    else 1
+  )
   attachment_source = (
     'outer-seed-reflection-interface'
     if resolved_seed_attachment
@@ -4177,6 +4335,7 @@ def solve_reflected_domain_alternating_physical_field(
         if isfinite(resolved_envelope_skew)
         else 0.0
       ),
+      compression_turn_sign=resolved_turn_sign,
       position_tolerance_m=resolved_position_tolerance,
       shock_angle_tolerance_rad=(
         resolved_shock_angle_tolerance
@@ -4210,6 +4369,16 @@ def solve_reflected_domain_alternating_physical_field(
     return failure(
       MocReflectedDomainAlternatingPhysicalFieldStatus.INVALID_INPUT,
       'use_trace_referenced_profile must be a bool',
+    )
+  ####
+  if (
+    isinstance(compression_turn_sign, bool)
+    or not isinstance(compression_turn_sign, int)
+    or compression_turn_sign not in (-1, 1)
+  ):
+    return failure(
+      MocReflectedDomainAlternatingPhysicalFieldStatus.INVALID_INPUT,
+      'compression_turn_sign must be either -1 or 1',
     )
   ####
   if (
@@ -4341,6 +4510,7 @@ def solve_reflected_domain_alternating_physical_field(
         target_centerline_flow_angle_rad=target_theta,
         envelope_skew=resolved_envelope_skew,
         use_interpolated_trace_baseline=resolved_trace_profile,
+        compression_turn_sign=resolved_turn_sign,
       )
     except (ArithmeticError, FloatingPointError, TypeError, ValueError) as error:
       return failure(
@@ -4432,7 +4602,10 @@ def solve_reflected_domain_alternating_physical_field(
     ####
     envelope = 4.0 * fraction * (1.0 - fraction)
     envelope *= 1.0 + resolved_envelope_skew * (2.0 * fraction - 1.0)
-    return float(state.theta_rad + amplitude * envelope)
+    return float(
+      state.theta_rad
+      + resolved_turn_sign * amplitude * envelope
+    )
   ####
 
   try:
@@ -4461,6 +4634,7 @@ def solve_reflected_domain_alternating_physical_field(
       maximum_segment_iterations=maximum_segment_iterations,
       maximum_boundary_iterations=maximum_boundary_iterations,
       maximum_shooting_iterations=maximum_shooting_iterations,
+      allow_negative_turn=resolved_turn_sign < 0,
       incoming_handoff=(
         resolved_incoming_handoff if resolved_incoming_handoff else None
       ),
@@ -4506,6 +4680,7 @@ def solve_reflected_domain_alternating_physical_field(
       attachment_source=attachment_source,
       use_trace_referenced_profile=resolved_trace_profile,
       compression_envelope_skew=resolved_envelope_skew,
+      compression_turn_sign=resolved_turn_sign,
       position_tolerance_m=float(position_tolerance_m),
       shock_angle_tolerance_rad=float(shock_angle_tolerance_rad),
       message=(
@@ -4546,6 +4721,7 @@ def solve_reflected_domain_solver_owned_first_cell(
   maximum_bracket_scan_samples: int = 0,
   compression_envelope_skew: float = 0.0,
   use_trace_referenced_profile: bool = False,
+  compression_turn_sign: int = 1,
 ) -> MocReflectedDomainSolverOwnedFirstCellResult:
   """Iterate a solver-generated first-cell endpoint without shock geometry.
 
@@ -4577,6 +4753,10 @@ def solve_reflected_domain_solver_owned_first_cell(
   It starts at the retained reflected trace and targets the first generated
   centerline state (indices ``0, 0``); it is not the ordinary outer-row to
   next-centerline source pair and it cannot promote a canonical chain cell.
+
+  ``compression_turn_sign`` is forwarded to every local physical-field trial
+  and retained in the result. The default ``+1`` preserves the existing turn
+  side; ``-1`` explicitly enables the reflected-compression branch.
   """
 
   resolved_target_index: int | None = None
@@ -4584,6 +4764,13 @@ def solve_reflected_domain_solver_owned_first_cell(
     use_trace_referenced_profile
     if isinstance(use_trace_referenced_profile, bool)
     else False
+  )
+  resolved_turn_sign = (
+    compression_turn_sign
+    if isinstance(compression_turn_sign, int)
+    and not isinstance(compression_turn_sign, bool)
+    and compression_turn_sign in (-1, 1)
+    else 1
   )
 
   def failure(
@@ -4601,6 +4788,7 @@ def solve_reflected_domain_solver_owned_first_cell(
     bracket_scan_sample_count: int = 0,
     envelope_skew: float = 0.0,
     trace_profile: bool = resolved_trace_profile,
+    turn_sign: int = resolved_turn_sign,
   ) -> MocReflectedDomainSolverOwnedFirstCellResult:
     return MocReflectedDomainSolverOwnedFirstCellResult(
       status=status,
@@ -4634,6 +4822,7 @@ def solve_reflected_domain_solver_owned_first_cell(
       bracket_scan_sample_count=bracket_scan_sample_count,
       compression_envelope_skew=envelope_skew,
       use_trace_referenced_profile=trace_profile,
+      compression_turn_sign=turn_sign,
       message=message,
     )
   ####
@@ -4649,6 +4838,16 @@ def solve_reflected_domain_solver_owned_first_cell(
       MocReflectedDomainSolverOwnedFirstCellStatus.INVALID_INPUT,
       'use_trace_referenced_profile must be a bool',
       trace_profile=False,
+    )
+  ####
+  if (
+    isinstance(compression_turn_sign, bool)
+    or not isinstance(compression_turn_sign, int)
+    or compression_turn_sign not in (-1, 1)
+  ):
+    return failure(
+      MocReflectedDomainSolverOwnedFirstCellStatus.INVALID_INPUT,
+      'compression_turn_sign must be either -1 or 1',
     )
   ####
   if (
@@ -4883,6 +5082,7 @@ def solve_reflected_domain_solver_owned_first_cell(
         maximum_boundary_iterations=maximum_boundary_iterations,
         maximum_shooting_iterations=maximum_shooting_iterations,
         compression_envelope_skew=resolved_envelope_skew,
+        compression_turn_sign=resolved_turn_sign,
         incoming_handoff=resolved_handoff,
       )
     except (ArithmeticError, FloatingPointError, TypeError, ValueError) as error:
@@ -5132,6 +5332,7 @@ def solve_reflected_domain_global_shock_remesh(
   maximum_bracket_scan_samples: int = 0,
   maximum_attempts: int = 64,
   use_trace_referenced_profile: bool = False,
+  compression_turn_sign: int = 1,
 ) -> MocReflectedDomainGlobalShockRemeshResult:
   """Sweep a bounded global shock-profile remesh over source interfaces.
 
@@ -5147,12 +5348,21 @@ def solve_reflected_domain_global_shock_remesh(
   When enabled, the sweep is restricted to the retained reflected trace and
   the first generated centerline state (source indices ``0, 0``); it does not
   reinterpret that front-seed experiment as an ordinary source-row remesh.
+  ``compression_turn_sign`` applies to every source/profile attempt and is
+  retained in the remesh report.
   """
 
   resolved_trace_profile = (
     use_trace_referenced_profile
     if isinstance(use_trace_referenced_profile, bool)
     else False
+  )
+  resolved_turn_sign = (
+    compression_turn_sign
+    if isinstance(compression_turn_sign, int)
+    and not isinstance(compression_turn_sign, bool)
+    and compression_turn_sign in (-1, 1)
+    else 1
   )
 
   def failure(
@@ -5180,6 +5390,7 @@ def solve_reflected_domain_global_shock_remesh(
       target_centerline_indices=tuple(resolved_target),
       compression_envelope_skews=tuple(resolved_skews),
       use_trace_referenced_profile=resolved_trace_profile,
+      compression_turn_sign=resolved_turn_sign,
       message=message,
     )
   ####
@@ -5194,6 +5405,16 @@ def solve_reflected_domain_global_shock_remesh(
     return failure(
       MocReflectedDomainGlobalShockRemeshStatus.INVALID_INPUT,
       'use_trace_referenced_profile must be a bool',
+    )
+  ####
+  if (
+    isinstance(compression_turn_sign, bool)
+    or not isinstance(compression_turn_sign, int)
+    or compression_turn_sign not in (-1, 1)
+  ):
+    return failure(
+      MocReflectedDomainGlobalShockRemeshStatus.INVALID_INPUT,
+      'compression_turn_sign must be either -1 or 1',
     )
   ####
   if not source_band.source_field_verified:
@@ -5264,10 +5485,14 @@ def solve_reflected_domain_global_shock_remesh(
   explicit_targets = (
     (0,)
     if use_trace_referenced_profile and target_centerline_indices is None
-    else resolve_indices(
-      target_centerline_indices,
-      len(source_band.centerline_source_states),
-      'target_centerline_indices',
+    else (
+      None
+      if target_centerline_indices is None
+      else resolve_indices(
+        target_centerline_indices,
+        len(source_band.centerline_source_states),
+        'target_centerline_indices',
+      )
     )
   )
   if target_centerline_indices is not None and (
@@ -5374,6 +5599,7 @@ def solve_reflected_domain_global_shock_remesh(
         maximum_bracket_scan_samples=maximum_bracket_scan_samples,
         compression_envelope_skew=skew,
         use_trace_referenced_profile=use_trace_referenced_profile,
+        compression_turn_sign=resolved_turn_sign,
       )
       attempts.append(
         MocReflectedDomainGlobalShockRemeshAttempt(

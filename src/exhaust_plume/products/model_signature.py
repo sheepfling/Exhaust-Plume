@@ -730,6 +730,7 @@ def assess_model_signature_readiness(
             planar_reasons.append(
                 "planar-MOC optical cell count must match the retained field polygon count"
             )
+        ####
     ####
     if visualization.diagnostics.get('production_fit_physical_length_accepted') is False:
         planar_reasons.append(
@@ -1345,8 +1346,8 @@ def evaluate_model_signature(
             )
         ####
         ray_frame_id = support.frame_id
-    ####
         session = provider.create_session(definition=definition)
+    ####
     try:
         snapshot = session.create_snapshot(
             time_s=resolved_time_s,

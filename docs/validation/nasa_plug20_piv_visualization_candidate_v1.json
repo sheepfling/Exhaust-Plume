@@ -1,0 +1,50 @@
+{
+  "schema_id": "nasa-plug20-piv-visualization-candidate@1",
+  "source_id": "nasa_plug20_piv_2022",
+  "source_title": "Plug20 Test Report: Particle Image Velocimetry (PIV) Measurements",
+  "publication": "NASA/TM-20230006779 (2023)",
+  "source_record_url": "https://ntrs.nasa.gov/citations/20230006779",
+  "source_pdf_url": "https://ntrs.nasa.gov/api/citations/20230006779/downloads/TM-20230006779.pdf",
+  "source_pdf_sha256": null,
+  "source_pdf_digest_status": "not computed; source PDF is not staged locally",
+  "source_terms": "NASA NTRS record reports Public Use Permitted; inspect supplement member credits and any member-specific restrictions before redistribution.",
+  "measurement_space": "Planar particle-image-velocimetry velocity fields and hot/cold nozzle CAD for dual-stream plug-nozzle configurations.",
+  "available_payloads": {
+    "supplement_links": [
+      "https://ntrs.nasa.gov/api/citations/20230006779/downloads/TM-20230006779SUPPL1.zip",
+      "https://ntrs.nasa.gov/api/citations/20230006779/downloads/TM-20230006779SUPPL2.zip"
+    ],
+    "supplement_bytes_staged": false,
+    "supplement_member_inventory": null,
+    "supplement_1": "IGES nozzle CAD with cold- and hot-flow geometry; member names, units, and exact case mapping not yet inspected",
+    "supplement_2": "ASCII PIV velocity statistics; member names, units, and exact case mapping not yet inspected",
+    "report_field_description": {
+      "streamwise": "two velocity components",
+      "cross_stream": "three velocity components on separate xa/xb planes",
+      "file_format": "ASCII point rows with headers describing variables and grid dimensions; cross-stream files contain axial-plane blocks",
+      "quality": "report documents masks/quality metrics and coordinate adjustments; preserve them with each field",
+      "known_caveat": "cross-stream turbulent quantities have inconsistencies; mean velocities agree more closely on shared lines"
+    }
+  },
+  "candidate_uses": {
+    "visualization": "Candidate for vector-field and scalar-field maps, slices, masks, and geometry overlays in a separate dual-stream plug-nozzle provider, if the assets support exact coordinate and case binding.",
+    "basic_rocket_shock_cell_solver": "Not currently provider-matched: this is a dual-stream plug-nozzle test, not the simple rocket/nozzle quick-look domain.",
+    "moc_rocket_flow": "Not direct physical-source validation unless a compatible nozzle, boundary, gas, and measurement operator is established; no such match is currently accepted.",
+    "signature": "Not eligible; the PIV fields and CAD do not provide spectral radiance or radiometric calibration.",
+    "focal_plane_array": "Not eligible; no calibrated detector pixel/count observations are identified."
+  },
+  "required_follow_up": [
+    "Acquire both NASA NTRS supplements, record exact bytes and SHA-256 digests, and inspect ZIP members safely before extraction.",
+    "Review supplement and member credits, terms, attribution, and any third-party restrictions.",
+    "Parse ASCII headers and preserve measured coordinates, units, plane identifiers, masks, quality metrics, and grid dimensions without interpolation or extrapolation.",
+    "Bind each field to nozzle geometry, configuration, operating setpoint, coordinate frame, and measurement uncertainty from the report and data files.",
+    "Check whether a supported Visualization provider represents the dual-stream plug-nozzle geometry and conditions; otherwise retain this as an API/view candidate only.",
+    "If provider-compatible, predeclare mean-field/vector/slice operators and disjoint configuration holdouts; keep cross-stream turbulence quantities separately caveated."
+  ],
+  "provider_comparison_created": false,
+  "observations_admitted": false,
+  "visualization_validation_verified": false,
+  "signature_validation_verified": false,
+  "fpa_validation_verified": false,
+  "production_claim_allowed": false
+}

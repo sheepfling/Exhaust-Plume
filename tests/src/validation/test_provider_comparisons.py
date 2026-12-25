@@ -4,6 +4,7 @@ import hashlib
 import json
 from pathlib import Path
 from typing import Any
+from zipfile import ZipFile
 
 import pytest
 
@@ -15,14 +16,49 @@ from scripts.validate_provider_comparisons import (
   build_unimplemented_boundaries,
   execute_visual_feature_probe,
   load_provider_bound_evidence,
+  load_fpa_count_observation,
   _alignment_archive_summary,
   _provider_bound_evidence_source_label,
+  _validation_supplement_summary,
+  _local_provider_inventory,
   verify_provider_bound_evidence_assets,
 )
+from scripts import validate_provider_comparisons as provider_cli
 from exhaust_plume.validation.claims import (
   ComparisonEvidenceStatus,
   ProviderBoundComparisonEvidence,
 )
+
+
+@pytest.mark.parametrize('alias', ['direct', 'symlink', 'hardlink'])
+def test_preflight_output_preserves_inputs(tmp_path, alias) -> None:
+  import os
+
+  source = tmp_path / 'corpus.zip'
+  source.write_bytes(b'original')
+  output = source if alias == 'direct' else tmp_path / 'report.json'
+  if alias == 'symlink':
+    output.symlink_to(source)
+  elif alias == 'hardlink':
+    os.link(source, output)
+  ####
+  with pytest.raises(SystemExit) as error:
+    provider_cli.main(['--corpus', str(source), '--output', str(output)])
+  ####
+  assert error.value.code == 2
+  assert source.read_bytes() == b'original'
+####
+
+
+def test_preflight_output_stays_outside_asset_root(tmp_path) -> None:
+  root = tmp_path / 'assets'
+  root.mkdir()
+  with pytest.raises(SystemExit):
+    provider_cli.main(['--corpus', str(tmp_path / 'corpus.zip'), '--provider-asset-root', str(root),
+                       '--output', str(root / 'new.json')])
+  ####
+  assert not (root / 'new.json').exists()
+####
 
 
 def _observations() -> dict[str, Any]:
@@ -77,12 +113,13 @@ def test_provider_comparisons_remain_blocked_without_required_observables() -> N
     'RAY-MVP-A-067',
     'RAY-MVP-A-068',
     'RAY-MVP-A-074',
+    'FPA-COUNT-OBS-001',
   ]
   assert all(comparison['comparison_status'] == 'blocked' for comparison in comparisons)
   assert all(comparison['claim_status'] == 'not_accepted' for comparison in comparisons)
   assert all(comparison['evidence_status'] == 'blocked' for comparison in comparisons)
   assert all(comparison['provider_bound_evidence'] is None for comparison in comparisons)
-  assert len(comparisons) == 10
+  assert len(comparisons) == 11
   assert {comparison['alignment_id'] for comparison in comparisons} == {
     'MVP-A-043',
     'MVP-A-044',
@@ -94,12 +131,68 @@ def test_provider_comparisons_remain_blocked_without_required_observables() -> N
     'MVP-A-068',
     'MVP-A-073',
     'MVP-A-074',
+    'FPA-COUNT-OBS-001',
   }
   assert comparisons[0]['required_provider_outputs'] == [
     'mach_disk_position_m',
-    'operating_pressure_or_branch_id',
   ]
   assert any('operator namespace' in blocker for blocker in comparisons[0]['blockers'])
+  fpa = comparisons[-1]
+  assert fpa['required_measurement_space'] == 'adc-count-image'
+  assert fpa['provider_ids'] == []
+  assert fpa['claim_status'] == 'not_accepted'
+####
+
+
+def test_fpa_comparison_requires_measured_benchmark_binding() -> None:
+  observations = _observations()
+  observations['FPA-COUNT-OBS-001'] = {
+    'benchmark_id': 'measured-fpa', 'source_data_sha256': 'a' * 64,
+    'observation_sha256': 'e' * 64, 'comparable_pixel_count': 1,
+  }
+  providers = _providers()
+  providers['focal_plane_array']['provider_ids'] = ['fpa-provider']
+  evidence = _accepted_spectral_evidence().model_copy(update={
+    'claim_id': 'FPA-COUNT-OBS-001', 'product_id': 'plume.image.spectral-radiance@1',
+    'provider_id': 'fpa-provider', 'benchmark_id': 'measured-fpa',
+    'external_operator_id': 'op.validation.fpa-count-image-comparison',
+    'measurement_space': 'adc-count-image', 'metric_ids': ('metric.fpa.count_rmse',),
+    'metric_results': {'metric.fpa.count_rmse': 0.0}, 'metric_tolerances': {'metric.fpa.count_rmse': 1.0},
+    'source_asset_ids': ('source', 'observation'), 'source_asset_sha256': ('a' * 64, 'e' * 64),
+  })
+  comparisons = build_comparison_plan(
+    observations=observations, providers=providers, operator_crosswalk_status='complete-scoped',
+    provider_bound_evidence={'FPA-COUNT-OBS-001': evidence},
+  )
+  assert comparisons[-1]['claim_status'] == 'accepted'
+  observations['FPA-COUNT-OBS-001']['source_data_sha256'] = 'd' * 64
+  with pytest.raises(ValueError, match='measured count benchmark and source digest'):
+    build_comparison_plan(
+      observations=observations, providers=providers, operator_crosswalk_status='complete-scoped',
+      provider_bound_evidence={'FPA-COUNT-OBS-001': evidence},
+    )
+  ####
+####
+
+
+def test_fpa_observation_summary_binds_typed_frame(tmp_path: Path) -> None:
+  from exhaust_plume.validation.fpa_observation import FpaCountObservation
+
+  frame = FpaCountObservation(
+    observation_id='frame-1', benchmark_id='benchmark', case_id='case', sample_id='sample',
+    source_id='source', source_data_sha256='a' * 64, frame_id='camera', time_s=0.0,
+    width_px=2, height_px=1, counts=((10, 255),), validity_mask=((True, True),),
+    saturated_mask=((False, True),), exposure_s=1.0, detector_response_id='detector',
+    camera_optics_id='camera', camera_mapping_model_id='mapping', digitization_policy_id='adc',
+    digitization_bit_depth=8,
+  )
+  path = tmp_path / 'frame.json'
+  path.write_text(frame.model_dump_json(), encoding='utf-8')
+  summary = load_fpa_count_observation(path)
+  assert summary['observation_sha256'] == hashlib.sha256(path.read_bytes()).hexdigest()
+  assert summary['observation_content_sha256'] == frame.content_sha256
+  assert summary['comparable_pixel_count'] == 1
+  assert summary['source_data_sha256'] == frame.source_data_sha256
 ####
 
 
@@ -304,6 +397,28 @@ def test_provider_bound_evidence_source_label_is_portable() -> None:
 ####
 
 
+def test_asset_verifier_rejects_ambiguous_evidence_identity(tmp_path) -> None:
+  manifest = tmp_path / 'assets.json'
+  manifest.write_text(json.dumps({
+    'schema_id': PROVIDER_BOUND_ASSET_MANIFEST_SCHEMA,
+    'assets': [],
+  }), encoding='utf-8')
+  evidence = _accepted_spectral_evidence()
+  with pytest.raises(ValueError, match='mapping key must match claim_id'):
+    verify_provider_bound_evidence_assets(
+      {'wrong-claim': evidence}, asset_root=tmp_path, asset_manifest_path=manifest,
+    )
+  ####
+  other = evidence.model_copy(update={'claim_id': 'other-claim'})
+  with pytest.raises(ValueError, match='duplicate provider-bound evidence_id'):
+    verify_provider_bound_evidence_assets(
+      {evidence.claim_id: evidence, other.claim_id: other},
+      asset_root=tmp_path, asset_manifest_path=manifest,
+    )
+  ####
+####
+
+
 def test_provider_bound_asset_manifest_verifies_every_referenced_digest(tmp_path) -> None:
   asset_root = tmp_path / 'assets'
   asset_root.mkdir()
@@ -460,6 +575,40 @@ def test_preflight_fails_closed_for_accepted_evidence_without_asset_manifest(
 ####
 
 
+@pytest.mark.parametrize('missing', [True, False])
+def test_preflight_reports_invalid_fpa_observation(tmp_path, monkeypatch, missing) -> None:
+  monkeypatch.setattr(
+    'scripts.validate_provider_comparisons.preflight_corpus',
+    lambda _path: {'status': 'preflight-valid-pending-release-gates', 'archive': {}},
+  )
+  observation = tmp_path / 'observation.json'
+  if not missing:
+    observation.write_text('{"counts": []}', encoding='utf-8')
+  ####
+  corpus = tmp_path / 'corpus.zip'
+  with ZipFile(corpus, 'w'):
+    pass
+  ####
+  monkeypatch.setattr('scripts.validate_provider_comparisons.summarize_corpus_observations', lambda _: {})
+  report = build_provider_comparison_preflight(corpus, fpa_observation_path=observation)
+  assert report['status'] == 'blocked-invalid-fpa-observation'
+  assert report['release_ready'] is False
+  assert report['errors']
+  assert report['comparisons'] == []
+####
+
+
+def test_provider_cli_require_ready_fails_for_pending_comparisons(tmp_path, monkeypatch, capsys) -> None:
+  monkeypatch.setattr(provider_cli, 'build_provider_comparison_preflight', lambda *args, **kwargs: {
+    'status': 'comparisons-recorded-pending-provider-bindings', 'release_ready': False,
+  })
+  args = ['--corpus', str(tmp_path / 'corpus.zip')]
+  assert provider_cli.main(args) == 0
+  assert provider_cli.main([*args, '--require-ready']) == 1
+  capsys.readouterr()
+####
+
+
 def test_alignment_archive_intake_is_explicit_when_not_supplied() -> None:
   result = _alignment_archive_summary(None)
 
@@ -480,6 +629,50 @@ def test_alignment_archive_intake_reports_missing_path(tmp_path) -> None:
 ####
 
 
+def test_primary_rotor_outwash_supplement_is_digest_bound_and_nonpromoting(
+  tmp_path: Path,
+) -> None:
+  repository_root = Path(__file__).resolve().parents[3]
+  supplement_path = (
+    repository_root
+    / 'docs'
+    / 'validation'
+    / 'supplements'
+    / 'rw_ige_001_primary_v1.zip'
+  )
+  summary = _validation_supplement_summary(supplement_path)
+
+  assert summary['status'] == 'verified-supporting-data-only'
+  assert summary['actual_sha256'] == summary['expected_sha256']
+  assert summary['benchmark_id'] == 'RW-IGE-001'
+  assert summary['record_count'] == 355
+  assert summary['quality_flag_counts'] == {
+    'digitized_marker': 331,
+    'digitized_marker_overlap': 16,
+    'digitized_marker_edge_clipped': 7,
+    'author_reconstructed_occluded_marker': 1,
+  }
+  assert summary['product_acceptance_eligible'] is False
+  assert summary['claim_status'] == 'not_accepted'
+
+  altered_path = tmp_path / 'altered-supplement.zip'
+  altered_path.write_bytes(supplement_path.read_bytes() + b'altered')
+  altered = _validation_supplement_summary(altered_path)
+  assert altered['status'] == 'hash-mismatch'
+  assert altered['product_acceptance_eligible'] is False
+####
+
+
+def test_registered_validation_supplement_is_visible_when_not_supplied() -> None:
+  summary = _validation_supplement_summary(None)
+
+  assert summary['supplement_id'] == 'rw-ige-001-primary-v1'
+  assert summary['status'] == 'not-provided'
+  assert summary['actual_sha256'] is None
+  assert summary['product_acceptance_eligible'] is False
+####
+
+
 def test_visual_feature_probe_reports_missing_feature_and_branch_contract() -> None:
   result = execute_visual_feature_probe(
     _observations(),
@@ -493,7 +686,6 @@ def test_visual_feature_probe_reports_missing_feature_and_branch_contract() -> N
   assert result['observed_branch_id_field_present'] is False
   assert result['missing_provider_outputs'] == [
     'mach_disk_position_m',
-    'operating_pressure_or_branch_id',
   ]
   assert result['comparison_operator_id'] == 'op.visual.feature-series.no-extrapolation-v1'
   assert result['visual_feature_series_schema'] == 'exhaust-plume.visual-feature-series@1'
@@ -506,21 +698,50 @@ def test_visual_feature_probe_reports_missing_feature_and_branch_contract() -> N
 def test_visual_feature_probe_keeps_diagnostic_provider_series_unaccepted() -> None:
   providers = _providers()
   diagnostic_series = {
-    'feature_id': 'mach_disk_position_m',
+    'feature_id': 'centerline_compression_endpoint_proxy_m',
     'branch_ids': ['underexpanded'],
     'measurement_space': 'physical-geometry-diagnostic',
   }
-  providers['visual']['feature_outputs'] = [
-    'mach_disk_position_m',
-    'operating_pressure_or_branch_id',
+  providers['visual']['feature_outputs'] = []
+  providers['visual']['diagnostic_feature_outputs'] = [
+    'centerline_compression_endpoint_proxy_m',
   ]
   providers['visual']['diagnostic_feature_series'] = [diagnostic_series]
 
   result = execute_visual_feature_probe(_observations(), providers)
 
-  assert result['status'] == 'not-executed-provider-sample-not-bound'
+  assert result['status'] == 'blocked-missing-provider-feature'
   assert result['claim_status'] == 'not_accepted'
-  assert result['missing_provider_outputs'] == []
+  assert result['missing_provider_outputs'] == ['mach_disk_position_m']
+  assert result['diagnostic_provider_outputs'] == [
+    'centerline_compression_endpoint_proxy_m',
+  ]
   assert result['diagnostic_provider_feature_series'] == [diagnostic_series]
-  assert 'not bound' in result['reason']
+  assert 'diagnostic-only' in result['reason']
+####
+
+
+def test_visual_feature_probe_distinguishes_physical_output_from_unbound_sample() -> None:
+  providers = _providers()
+  providers['visual']['feature_outputs'] = ['mach_disk_position_m']
+
+  result = execute_visual_feature_probe(_observations(), providers)
+
+  assert result['status'] == 'not-executed-provider-sample-not-bound'
+  assert result['missing_provider_outputs'] == []
+  assert result['observed_branch_id_field_present'] is False
+  assert 'branch crosswalk' in result['reason']
+####
+
+
+def test_local_provider_inventory_separates_diagnostic_proxy_outputs() -> None:
+  visual = _local_provider_inventory()['visual']
+
+  assert visual['feature_outputs'] == []
+  assert visual['diagnostic_feature_outputs'] == [
+    'centerline_compression_endpoint_proxy_m',
+  ]
+  assert visual['diagnostic_feature_series'][0]['feature_id'] == (
+    'centerline_compression_endpoint_proxy_m'
+  )
 ####

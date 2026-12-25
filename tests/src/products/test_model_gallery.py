@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 from dataclasses import replace
@@ -74,9 +75,11 @@ def _bundle() -> StandardizedModelVisualization:
         ((0.0, 0.0), (1.0, 0.0), (0.5, 0.6)),
         ((1.0, 0.0), (2.0, 0.0), (1.5, 0.8)),
       ),
-      channels={'mach': (2.8, 2.2)},
+      channels={'mach': (2.8, None)},
       channel_units={'mach': '1'},
       channel_semantics={'mach': 'cell Mach number'},
+      region_types=('first-cell', 'expanded-plume'),
+      region_labels=('Cell 1', 'Expansion region'),
     ),),
     diagnostics={'cell_count': 2, 'production_claim_allowed': False},
     warnings=('fixture warning',),
@@ -101,6 +104,7 @@ def test_model_gallery_writes_bundle_bound_views_and_metadata(tmp_path: Path) ->
   )
   manifest = render_model_visualization_gallery(bundle, tmp_path / 'gallery', spec=spec)
   payload = json.loads(manifest.manifest_path.read_text(encoding='utf-8'))
+  field_samples = json.loads((tmp_path / 'gallery' / 'model_field_samples.json').read_text(encoding='utf-8'))
 
   assert manifest.schema == MODEL_GALLERY_MANIFEST_SCHEMA
   assert manifest.lane_id == 'shock-cell-basic-v1'
@@ -110,30 +114,53 @@ def test_model_gallery_writes_bundle_bound_views_and_metadata(tmp_path: Path) ->
   assert {artifact['view_id'] for artifact in payload['artifacts']} >= {
     'metadata.model-bundle',
     'metadata.model-gallery-spec',
+    'model.field-samples',
     'model.overview',
     'model.projections',
     'model.channels',
     'model.fields',
   }
   assert all((tmp_path / 'gallery' / artifact['path']).exists() for artifact in payload['artifacts'])
+  assert all(
+    hashlib.sha256((tmp_path / 'gallery' / artifact['path']).read_bytes()).hexdigest()
+    == artifact['sha256']
+    for artifact in payload['artifacts']
+  )
   assert json.loads((tmp_path / 'gallery' / 'model_bundle.json').read_text(encoding='utf-8'))['lane_id'] == 'shock-cell-basic-v1'
+  assert field_samples['field_id'] == 'cells'
+  assert field_samples['selected_channel'] == {
+    'channel_id': 'mach',
+    'semantic': 'cell Mach number',
+    'unit': '1',
+  }
+  assert field_samples['samples'][0]['region_type'] == 'first-cell'
+  assert field_samples['samples'][0]['region_label'] == 'Cell 1'
+  assert field_samples['samples'][0]['value'] == 2.8
+  assert field_samples['samples'][0]['valid'] is True
+  assert field_samples['samples'][1]['region_label'] == 'Expansion region'
+  assert field_samples['samples'][1]['value'] is None
+  assert field_samples['samples'][1]['valid'] is False
+  assert field_samples['samples'][1]['masked'] is True
 ####
 
 
 def test_model_gallery_can_export_json_without_plot_dependency(tmp_path: Path) -> None:
   bundle = _bundle()
   manifest = render_model_visualization_gallery(bundle, tmp_path / 'json-only', render_plots=False)
-  assert len(manifest.artifacts) == 2
+  assert len(manifest.artifacts) == 3
+  assert manifest.spec.field_id == 'cells'
+  assert manifest.spec.field_channel_id == 'mach'
+  field_samples = json.loads((tmp_path / 'json-only' / 'model_field_samples.json').read_text(encoding='utf-8'))
+  assert field_samples['selected_channel']['channel_id'] == 'mach'
   assert all((tmp_path / 'json-only' / artifact.path).exists() for artifact in manifest.artifacts)
 ####
 
 
-def test_model_gallery_set_renders_exactly_one_independent_bundle_per_lane(tmp_path: Path) -> None:
+def test_model_gallery_set_renders_one_contract_fixture_per_lane(tmp_path: Path) -> None:
   bundles = tuple(replace(_bundle(), lane=lane) for lane in ModelVisualizationLane)
   manifest = render_model_visualization_gallery_set(
     bundles,
     tmp_path / 'all-five',
-    render_plots=False,
   )
   payload = json.loads(manifest.manifest_path.read_text(encoding='utf-8'))
 
@@ -151,7 +178,26 @@ def test_model_gallery_set_renders_exactly_one_independent_bundle_per_lane(tmp_p
     for lane in payload['lanes']
   )
   assert all(
-    all((tmp_path / 'all-five' / artifact['path']).exists() for artifact in lane['artifacts'])
+    all(
+      (tmp_path / 'all-five' / artifact['path']).exists()
+      and hashlib.sha256(
+        (tmp_path / 'all-five' / artifact['path']).read_bytes()
+      ).hexdigest() == artifact['sha256']
+      for artifact in lane['artifacts']
+    )
+    for lane in payload['lanes']
+  )
+  assert all(len(lane['artifacts']) == 7 for lane in payload['lanes'])
+  assert all(
+    {artifact['view_id'] for artifact in lane['artifacts']} >= {
+      'metadata.model-bundle',
+      'metadata.model-gallery-spec',
+      'model.field-samples',
+      'model.overview',
+      'model.projections',
+      'model.channels',
+      'model.fields',
+    }
     for lane in payload['lanes']
   )
   assert any('independently rendered bundle' in guardrail for guardrail in payload['guardrails'])

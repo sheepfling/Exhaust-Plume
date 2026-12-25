@@ -1,0 +1,58 @@
+{
+  "schema_id": "nasa-ames-apu-ir-signature-candidate@1",
+  "source_id": "nasa_ames_apu_ir_survey_1996",
+  "source_title": "Temperature, Pressure, and Infrared Image Survey of an Axisymmetric Heated Exhaust Plume",
+  "authors": ["J. R. Nelson", "W. C. Mahan", "J. W. Birckelbaw", "J. M. Turk", "D. R. Wardwell", "J. R. Hange"],
+  "publication": "NASA-TM-110382 / A-961055 (1996)",
+  "source_record_url": "https://ntrs.nasa.gov/citations/19960015541",
+  "source_pdf_url": "https://ntrs.nasa.gov/api/citations/19960015541/downloads/19960015541.pdf",
+  "source_pdf_sha256": null,
+  "source_pdf_digest_status": "not computed; source PDF is not staged locally",
+  "source_terms": "NASA NTRS record states Work of the US Government; Public Use Permitted.",
+  "case": {
+    "vehicle_or_system": "axisymmetric auxiliary power unit exhaust",
+    "measurement_period": "1993-07-12 through 1993-07-16",
+    "reported_image_files": "more than 130",
+    "source_state": "heated exhaust plume; exact provider-bound operating-state record not acquired"
+  },
+  "measurement_space": "Band-integrated infrared images and measured temperature, pressure, and velocity fields reported for an axisymmetric heated exhaust plume.",
+  "instrument": {
+    "model": "Agema 880",
+    "type": "scanning infrared camera; not a focal-plane array",
+    "frame_dimensions_px": [140, 280],
+    "frame_rate_hz": 6.25,
+    "interlace": "four 140-by-70 fields per frame",
+    "field_time_s": 0.04,
+    "bands": [
+      {"name": "MWB", "range_um": [2.5, 5.5]},
+      {"name": "LWB", "range_um": null, "range_note": "band response is discussed and plotted in the report; numerical limits have not been transcribed here"}
+    ],
+    "reported_recalibration": "camera recalibrated before the survey",
+    "reported_scanner_accuracy_percent": 2.0
+  },
+  "available_observations": {
+    "published_report_figures": true,
+    "raw_electronic_ir_frames": false,
+    "raw_electronic_temperature_pressure_velocity_data": false,
+    "published_field_tables_or_profiles": true,
+    "image_pixel_arrays_and_calibration_package": false,
+    "uncertainty": "report discusses camera uncertainty; pointwise image and field uncertainty has not been extracted"
+  },
+  "candidate_uses": {
+    "signature": "Candidate for band-integrated radiance and image-space comparison after acquiring the electronic measurements, camera response, scan timing, view geometry, operating state, and uncertainty. It does not provide wavelength-resolved spectral radiance or intrinsic spectral radiant intensity.",
+    "ray_transfer": "Potential image-space transport comparison only after measurement geometry, path, response, and source fields are bound; published images alone do not provide per-ray radiance.",
+    "visualization": "Published measured-field and infrared-image figures may guide view design, but figure appearance alone is not quantitative geometry acceptance.",
+    "focal_plane_array": "Not eligible for FPA acceptance: the Agema 880 is a scanning camera and raw calibrated pixel arrays/counts are absent."
+  },
+  "required_follow_up": [
+    "Obtain the original electronic temperature, pressure, velocity, and infrared image files through the report's stated NASA Ames data route; no contact has been made.",
+    "Obtain current data access and reuse terms for the electronic payload and derived data.",
+    "Bind the four-field interlace map, per-field timing, band response, camera geometry, calibration, and source operating state.",
+    "Extract pointwise uncertainty and predeclare a held-out case or time split before provider comparison.",
+    "Keep any comparison in band-integrated image or radiance measurement space; do not infer wavelength-resolved radiance or FPA pixel behavior."
+  ],
+  "provider_comparison_created": false,
+  "physical_validation_verified": false,
+  "fpa_validation_verified": false,
+  "production_claim_allowed": false
+}

@@ -82,9 +82,7 @@
       "operator_execution": {
         "available_provider_outputs": [
           "core_radius_fraction",
-          "mach_disk_position_m",
-          "opacity_weight",
-          "operating_pressure_or_branch_id"
+          "opacity_weight"
         ],
         "claim_status": "not_accepted",
         "comparison_method": "branch-aware-no-extrapolation",
@@ -104,7 +102,7 @@
               26805042.062062804,
               29038795.567234702
             ],
-            "feature_id": "mach_disk_position_m",
+            "feature_id": "centerline_compression_endpoint_proxy_m",
             "feature_unit": "m",
             "measurement_space": "physical-geometry-diagnostic",
             "model_lane_id": "shock-cell-basic-v1",
@@ -125,7 +123,12 @@
             ]
           }
         ],
-        "missing_provider_outputs": [],
+        "diagnostic_provider_outputs": [
+          "centerline_compression_endpoint_proxy_m"
+        ],
+        "missing_provider_outputs": [
+          "mach_disk_position_m"
+        ],
         "observed_branch_id_field_present": false,
         "observed_columns": [
           "benchmark_id",
@@ -150,10 +153,9 @@
         ],
         "observed_point_count": 606,
         "operator_id": "op.visual.feature-extractor",
-        "reason": "diagnostic model feature series is available, but it is not bound to the provider-specific observed scenario, branch crosswalk, and external measurement semantics",
+        "reason": "the available centerline-compression endpoint is diagnostic-only and does not supply a physical Mach-disk position",
         "required_provider_outputs": [
-          "mach_disk_position_m",
-          "operating_pressure_or_branch_id"
+          "mach_disk_position_m"
         ],
         "required_series_metadata": [
           "feature_id",
@@ -168,7 +170,7 @@
           "branch_ids_for_hysteretic_features",
           "one_sigma_uncertainty_when_available"
         ],
-        "status": "not-executed-provider-sample-not-bound",
+        "status": "blocked-missing-provider-feature",
         "uncertainty_policy": "report uncertainty coverage and normalized residuals when both series supply nonzero one-sigma uncertainties; never treat missing uncertainty as zero",
         "visual_feature_series_schema": "exhaust-plume.visual-feature-series@1"
       },
@@ -180,8 +182,7 @@
       ],
       "required_measurement_space": "physical-geometry",
       "required_provider_outputs": [
-        "mach_disk_position_m",
-        "operating_pressure_or_branch_id"
+        "mach_disk_position_m"
       ]
     },
     {
@@ -1441,9 +1442,7 @@
     "VIS-MVP-A-061": {
       "available_provider_outputs": [
         "core_radius_fraction",
-        "mach_disk_position_m",
-        "opacity_weight",
-        "operating_pressure_or_branch_id"
+        "opacity_weight"
       ],
       "claim_status": "not_accepted",
       "comparison_method": "branch-aware-no-extrapolation",
@@ -1463,7 +1462,7 @@
             26805042.062062804,
             29038795.567234702
           ],
-          "feature_id": "mach_disk_position_m",
+          "feature_id": "centerline_compression_endpoint_proxy_m",
           "feature_unit": "m",
           "measurement_space": "physical-geometry-diagnostic",
           "model_lane_id": "shock-cell-basic-v1",
@@ -1484,7 +1483,12 @@
           ]
         }
       ],
-      "missing_provider_outputs": [],
+      "diagnostic_provider_outputs": [
+        "centerline_compression_endpoint_proxy_m"
+      ],
+      "missing_provider_outputs": [
+        "mach_disk_position_m"
+      ],
       "observed_branch_id_field_present": false,
       "observed_columns": [
         "benchmark_id",
@@ -1509,10 +1513,9 @@
       ],
       "observed_point_count": 606,
       "operator_id": "op.visual.feature-extractor",
-      "reason": "diagnostic model feature series is available, but it is not bound to the provider-specific observed scenario, branch crosswalk, and external measurement semantics",
+      "reason": "the available centerline-compression endpoint is diagnostic-only and does not supply a physical Mach-disk position",
       "required_provider_outputs": [
-        "mach_disk_position_m",
-        "operating_pressure_or_branch_id"
+        "mach_disk_position_m"
       ],
       "required_series_metadata": [
         "feature_id",
@@ -1527,13 +1530,13 @@
         "branch_ids_for_hysteretic_features",
         "one_sigma_uncertainty_when_available"
       ],
-      "status": "not-executed-provider-sample-not-bound",
+      "status": "blocked-missing-provider-feature",
       "uncertainty_policy": "report uncertainty coverage and normalized residuals when both series supply nonzero one-sigma uncertainties; never treat missing uncertainty as zero",
       "visual_feature_series_schema": "exhaust-plume.visual-feature-series@1"
     }
   },
   "operator_reconciliation": {
-    "committed_count": 21,
+    "committed_count": 23,
     "committed_only": [
       "op.atmosphere.path-transfer",
       "op.engineering.statistical-envelope",
@@ -1551,9 +1554,11 @@
       "op.sensor.fpa-pixel-detector",
       "op.sensor.los-fov-spectrum",
       "op.sensor.peak-normalize-spectrum",
+      "op.sensor.spectral-density-coordinate-transform",
       "op.sensor.spectral-sampling",
       "op.surface.sensor-array",
       "op.temporal.frequency-feature",
+      "op.validation.fpa-count-image-comparison",
       "op.visual.feature-extractor",
       "op.visual.support-envelope"
     ],
@@ -2527,7 +2532,10 @@
       ]
     },
     "visual": {
-      "claim_ceiling": "Engineering-approximate straight visual geometry and named display features only.",
+      "claim_ceiling": "Quick-look only: unverified, engineering-approximate straight visual geometry and named display features; not a mainline or production decision source.",
+      "diagnostic_feature_outputs": [
+        "centerline_compression_endpoint_proxy_m"
+      ],
       "diagnostic_feature_series": [
         {
           "branch_ids": [
@@ -2543,7 +2551,7 @@
             26805042.062062804,
             29038795.567234702
           ],
-          "feature_id": "mach_disk_position_m",
+          "feature_id": "centerline_compression_endpoint_proxy_m",
           "feature_unit": "m",
           "measurement_space": "physical-geometry-diagnostic",
           "model_lane_id": "shock-cell-basic-v1",
@@ -2564,10 +2572,7 @@
           ]
         }
       ],
-      "feature_outputs": [
-        "mach_disk_position_m",
-        "operating_pressure_or_branch_id"
-      ],
+      "feature_outputs": [],
       "lane_id": "shock-cell-basic-v1",
       "local_geometry_invariants": "passed",
       "output_channels": [
@@ -2627,12 +2632,43 @@
       "status": "blocked_upstream_ray_and_external_detector"
     }
   ],
+  "validation_supplements": [
+    {
+      "actual_sha256": "917d56c540da7476d2a2b807609cd1ccc7ae65c0c70ef6d05dcc4258c13c5a84",
+      "benchmark_id": "RW-IGE-001",
+      "case_id": "rw_ige_001_ct0p008_psi180",
+      "claim_status": "not_accepted",
+      "data_member_sha256": "490c3e4879491900ddfc246b40fee6835f28a28e3b73fc65a659d6c8f6b0c6ca",
+      "errors": [],
+      "evidence_scope": "digitized published rotor-outwash Figure 10 velocity markers; supporting flow evidence only",
+      "expected_sha256": "917d56c540da7476d2a2b807609cd1ccc7ae65c0c70ef6d05dcc4258c13c5a84",
+      "figure_member_sha256": "34ce1019683c4771a1b7d1f057789f93be348c327038f4529ccdcc8073ab3889",
+      "filename": "rw_ige_001_primary_v1.zip",
+      "limitations": [
+        "published-figure digitization, not raw experimental data",
+        "digitization uncertainty is separate from instrument uncertainty",
+        "one occluded marker is reconstructed and explicitly flagged",
+        "ground-pressure observations are absent",
+        "not a plume Visualization, Signature, ray-transfer, or FPA acceptance dataset"
+      ],
+      "member_count": 6,
+      "metadata_member_sha256": "7be72fd4b968a407e0d1c5fda89c5b5cf2a8f5b9f1ffa02ecc2658ef2a4bc551",
+      "product_acceptance_eligible": false,
+      "quality_flag_counts": {
+        "author_reconstructed_occluded_marker": 1,
+        "digitized_marker": 331,
+        "digitized_marker_edge_clipped": 7,
+        "digitized_marker_overlap": 16
+      },
+      "record_count": 355,
+      "status": "verified-supporting-data-only",
+      "supplement_id": "rw-ige-001-primary-v1"
+    }
+  ],
   "visual_feature_operator": {
     "available_provider_outputs": [
       "core_radius_fraction",
-      "mach_disk_position_m",
-      "opacity_weight",
-      "operating_pressure_or_branch_id"
+      "opacity_weight"
     ],
     "claim_status": "not_accepted",
     "comparison_method": "branch-aware-no-extrapolation",
@@ -2652,7 +2688,7 @@
           26805042.062062804,
           29038795.567234702
         ],
-        "feature_id": "mach_disk_position_m",
+        "feature_id": "centerline_compression_endpoint_proxy_m",
         "feature_unit": "m",
         "measurement_space": "physical-geometry-diagnostic",
         "model_lane_id": "shock-cell-basic-v1",
@@ -2673,7 +2709,12 @@
         ]
       }
     ],
-    "missing_provider_outputs": [],
+    "diagnostic_provider_outputs": [
+      "centerline_compression_endpoint_proxy_m"
+    ],
+    "missing_provider_outputs": [
+      "mach_disk_position_m"
+    ],
     "observed_branch_id_field_present": false,
     "observed_columns": [
       "benchmark_id",
@@ -2698,10 +2739,9 @@
     ],
     "observed_point_count": 606,
     "operator_id": "op.visual.feature-extractor",
-    "reason": "diagnostic model feature series is available, but it is not bound to the provider-specific observed scenario, branch crosswalk, and external measurement semantics",
+    "reason": "the available centerline-compression endpoint is diagnostic-only and does not supply a physical Mach-disk position",
     "required_provider_outputs": [
-      "mach_disk_position_m",
-      "operating_pressure_or_branch_id"
+      "mach_disk_position_m"
     ],
     "required_series_metadata": [
       "feature_id",
@@ -2716,7 +2756,7 @@
       "branch_ids_for_hysteretic_features",
       "one_sigma_uncertainty_when_available"
     ],
-    "status": "not-executed-provider-sample-not-bound",
+    "status": "blocked-missing-provider-feature",
     "uncertainty_policy": "report uncertainty coverage and normalized residuals when both series supply nonzero one-sigma uncertainties; never treat missing uncertainty as zero",
     "visual_feature_series_schema": "exhaust-plume.visual-feature-series@1"
   }

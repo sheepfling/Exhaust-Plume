@@ -27,8 +27,8 @@ from exhaust_plume.validation import (
     AtmosphericPathLayer,
 )
 
-from src.models.moc.test_reflected_domain import _patch
 from src.products.test_model_visualization import (
+    _MocResearchResult,
     _MocResult,
     _basic_result,
     _curved_result,
@@ -98,9 +98,11 @@ def test_all_five_visual_lanes_have_explicit_signature_readiness() -> None:
         lane=ModelVisualizationLane.CURVED_INTEGRAL,
     )
     planar = standardize_model_visualization(
-        _patch()[0],
+        _MocResearchResult(),
         lane=ModelVisualizationLane.PLANAR_MOC,
     )
+    assert planar.diagnostics['physical_closure_verified'] is False
+    assert planar.diagnostics['production_claim_allowed'] is False
     planar_cell_count = len(planar.fields[0].polygons_xr_m)
     planar_profile = PlanarMocGrayRadiationProfile(
         wavelengths_m=(1.0e-6, 2.0e-6),
@@ -145,7 +147,6 @@ def test_all_five_visual_lanes_have_explicit_signature_readiness() -> None:
         planar,
         optical_profile=_profile(),
     ).readiness is ModelSignatureReadiness.BLOCKED_PLANAR_TRANSPORT
-    ####
 ####
 
 
@@ -233,7 +234,7 @@ def test_curved_lane_reaches_gray_transport_and_planar_moc_remains_blocked() -> 
         lane=ModelVisualizationLane.CURVED_INTEGRAL,
     )
     moc = standardize_model_visualization(
-        _patch()[0],
+        _MocResearchResult(),
         lane=ModelVisualizationLane.PLANAR_MOC,
     )
 
@@ -281,9 +282,12 @@ def test_planar_moc_lane_reaches_research_signature_through_retained_cells() -> 
                 theta_rad=0.0,
                 gamma=1.4,
             )
+        ####
 
         def total_pressure_at(self, _point: tuple[float, float]) -> float:
             return 180_000.0
+        ####
+    ####
 
     class PlanarResult:
         status = 'converged-planar-moc-research-field'
@@ -291,6 +295,7 @@ def test_planar_moc_lane_reaches_research_signature_through_retained_cells() -> 
         physical_closure_verified = False
         state_sampling_available = True
         production_claim_allowed = False
+    ####
 
     visualization = standardize_model_visualization(
         PlanarResult(),
@@ -331,6 +336,7 @@ def test_planar_moc_lane_reaches_research_signature_through_retained_cells() -> 
     )
     assert signature.metadata.provenance.metadata['optical_profile_mode'] == 'planar-cell-wise-gray-slice'
     assert signature.metadata.provenance.metadata['production_claim_allowed'] == 'false'
+####
 
 
 def test_planar_moc_signature_rejects_out_of_plane_sampling() -> None:
@@ -353,6 +359,7 @@ def test_planar_moc_signature_rejects_out_of_plane_sampling() -> None:
             state_sampling_available=True,
         )
         status = 'research'
+    ####
 
     visualization = standardize_model_visualization(
         PlanarResult(),

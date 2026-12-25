@@ -2149,6 +2149,7 @@ def solve_marched_ambient_attachment_shock_cell_transition(
   maximum_segment_iterations: int = 24,
   maximum_boundary_iterations: int = 16,
   maximum_shooting_iterations: int = 40,
+  allow_negative_turn: bool = False,
 ) -> MocShockCellTransitionResult:
   """Build one staged shock-cell transition and retain its open boundary.
 
@@ -2214,6 +2215,7 @@ def solve_marched_ambient_attachment_shock_cell_transition(
       maximum_segment_iterations=maximum_segment_iterations,
       maximum_boundary_iterations=maximum_boundary_iterations,
       maximum_shooting_iterations=maximum_shooting_iterations,
+      allow_negative_turn=allow_negative_turn,
     )
   except (ArithmeticError, FloatingPointError, TypeError, ValueError) as error:
     attachment = _invalid_attachment(f'ambient attachment raised: {error}')
@@ -2272,6 +2274,7 @@ def solve_marched_ambient_attachment_shock_cell_transition(
       invariant_tolerance=invariant_tolerance,
       shock_angle_tolerance_rad=shock_angle_tolerance_rad,
       maximum_segment_iterations=maximum_segment_iterations,
+      allow_negative_turn=allow_negative_turn,
     )
   except (ArithmeticError, FloatingPointError, TypeError, ValueError) as error:
     return MocShockCellTransitionResult(

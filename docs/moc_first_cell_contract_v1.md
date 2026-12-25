@@ -1,5 +1,8 @@
 # Planar MOC first-cell contract v1
 
+This contract records the research lane boundary. Current acceptance status is
+tracked in the [suite execution roadmap](product_suite_execution_roadmap_v1.md).
+
 This document freezes the numerical boundary for the next solver fidelity
 lane. It is intentionally separate from the compatibility-backed
 `shock-cell-basic-v1` provider. The basic provider remains engineering-

@@ -1,6 +1,21 @@
 # Exhaust-Plume
 
-A standalone implementation of a compressible exhaust-plume model.
+A modular compressible exhaust-plume study suite with three product boundaries
+identified in the [product map](docs/README.md#product-map).
+
+- **Visualization** provides renderer-neutral geometry and field views for
+  supported model lanes. Views retain fidelity and source metadata.
+- **Signature** exposes spectral radiant intensity queries and separate
+  resolved ray-transfer compositions. Available providers have distinct
+  assumptions and validation limits.
+- **Focal-Plane Array** composes eligible resolved radiance with downstream
+  camera, detector, and digitization operators. Calibrated external acceptance
+  remains open.
+
+The [master plan](docs/product_suite_master_plan_v1.md) defines acceptance
+criteria. The [execution roadmap](docs/product_suite_execution_roadmap_v1.md)
+tracks the remaining work. Local contract checks and synthetic examples do not
+establish physical validation or release readiness.
 
 It contains the zone solver, expansion-fan and oblique-shock relations, nozzle/motor parameter helpers, projected-area calculations, plotting runner, and plume tests.
 
@@ -90,11 +105,11 @@ For new code, construct explicit `NozzleExitState` and `AmbientState` objects
 and call `solve_shock_cells(ShockCellSolveConfig(...))`. Matched flow returns
 zero cells with `NO_PRESSURE_MISMATCH`; `max_cells=0` returns zero cells with a
 construction-limit status. `ShockCellAnalyticalProvider` advertises only
-`spatial-support`, `axisymmetric-zone-field`, and `projected-area`. Radiation
-physics, chemistry, curved-flow, and accelerated execution are outside this
-foundation. The versioned ray-transfer DTO defines consumer-facing semantics
-only and remains interface-only. The spectral product currently uses a
-neutral lookup provider, not a physical spectroscopy or radiation model. The
+`spatial-support`, `axisymmetric-zone-field`, and `projected-area`. Other
+providers and compositions expose separate curved geometry, spectral, and
+gray ray-transfer capabilities with their own fidelity limits. The
+Signature lookup provider and caller-bound radiation studies do not establish
+validated spectroscopy or chemistry. The
 generic interface boundary is documented in
 [`docs/interface_contracts_v1.md`](docs/interface_contracts_v1.md).
 The product-level MVP workflow is documented in
@@ -116,7 +131,7 @@ temperature-dependent specific heats. The broader thermodynamic helpers remain
 available as reference material from the textbook work and are intentionally
 not treated as all belonging to the active plume path.
 
-### Future plume termination
+### Plume termination and limitations
 
 The current solver has no physical plume-end condition. It can continue
 building plausible-looking adiabatic and isentropic regions because those local
@@ -124,9 +139,10 @@ relations do not model entrainment, diffusion, viscous dissipation, or mixing
 with the ambient flow. The plume-count and line-count inputs control
 construction resolution; they do not predict plume lifetime.
 
-The new provider reports requested construction truncation explicitly; it does
-not claim a physical plume endpoint. Future work should choose and document one
-termination policy:
+Provider results distinguish construction truncation from physical termination.
+Available policies and their claim limits depend on the solver lane. Consult
+the [fidelity matrix](docs/solver_fidelity_matrix_v1.json) before interpreting a
+termination as physical. Physical termination policies may include
 
 - A weak-wave cutoff based on pressure, Mach, turning-angle, and total-pressure
   changes.
@@ -138,10 +154,8 @@ termination policy:
 - A higher-fidelity downstream coupling model for viscous, turbulent, or
   multispecies effects.
 
-The eventual result contract should report the termination reason, ambient
-residuals, last active wave type, and whether termination was physical or
-domain-imposed. This design is documented as future work only; it is not
-implemented yet.
+The basic construction remains an engineering study utility. Production
+physical-source admission and independent validation remain open.
 
 ### Product MVP workflows
 
@@ -227,15 +241,18 @@ python -m pip install -e '.[dev]'
 python -m scripts.ci
 ```
 
-The single CI entry point runs the tests, Ruff, scope-marker validation,
-Markdown linting with rumdl, Pyright, deterministic public-asset checks, and
-an isolated wheel-install smoke test. Use `python -m scripts.ci` before
-opening a pull request. Add `--fix` to `scripts.check_scope_markers` or
-`scripts.check_rumdl` when applying their safe formatting fixes.
+The CI entry point runs the tests, lane routing checks, Ruff, scope-marker
+validation, Markdown linting, packet integrity, Pyright, public-asset checks,
+product-lane validation, and an isolated wheel-install smoke test. Use
+`python -m scripts.ci` before opening a pull request. Add `--fix` to
+`scripts.check_scope_markers` or `scripts.check_rumdl` when applying their
+safe formatting fixes. The full suite remains a release gate.
 
-The scientific API only requires the dependencies listed under
-`[project].dependencies`. Install the `plot` extra for the command-line runner
-and graphical output.
+The core API and headless CLI exports use the dependencies listed under
+`[project].dependencies`. Install the `plot` extra for optional PNG output.
+Use `--no-preview` with `exhaust-plume-visualize` and `--no-plots` with
+`exhaust-plume-signature` for headless exports. The scope-marker check runs
+on Python 3.11 and newer and is skipped on Python 3.10.
 
 Ruff checks the complete source and test tree. Pyright checks the release-facing
 API, provider, product, radiation, and detector modules listed in

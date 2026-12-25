@@ -612,6 +612,15 @@ def _cell_euler_residual(
   states: tuple[CharacteristicState, ...],
   pressures: tuple[float, ...],
 ) -> float:
+  """Return the worst normalized Euler balance under the shared ``R*T0`` scale.
+
+  Characteristic states omit dimensional gas properties. This reconstruction
+  uses ``R*T0 = 1`` for a calorically perfect gas with common total temperature.
+  Each equation is normalized by its own sum of edge length times maximum
+  endpoint flux magnitude, which cancels that shared positive scale and the
+  common pressure scale. This diagnostic is not a dimensional flux.
+  """
+
   if len(vertices) != len(states) or len(vertices) != len(pressures):
     raise ValueError('terminal-wedge vertices, states, and pressures must align')
   ####
@@ -631,7 +640,7 @@ def _cell_euler_residual(
     for state, pressure in zip(states, pressures, strict=True)
   )
   residual = [0.0, 0.0, 0.0, 0.0]
-  scale = 0.0
+  scales = [0.0, 0.0, 0.0, 0.0]
   for index, (first, second) in enumerate(
     zip(vertices, (*vertices[1:], vertices[0]))
   ):
@@ -653,14 +662,27 @@ def _cell_euler_residual(
       residual[component] += 0.5 * length * (
         first_flux[component] + second_flux[component]
       )
+      scales[component] += length * max(
+        abs(first_flux[component]),
+        abs(second_flux[component]),
+      )
     ####
-    scale += length * max(
-      1.0,
-      max(abs(value) for value in first_flux),
-      max(abs(value) for value in second_flux),
-    )
   ####
-  return sqrt(sum(value * value for value in residual)) / max(1.0, scale)
+  equation_residuals: list[float] = []
+  for value, scale in zip(residual, scales, strict=True):
+    if not isfinite(value) or not isfinite(scale):
+      raise ValueError('terminal-wedge cell flux residual is non-finite')
+    ####
+    if scale <= 0.0:
+      if value != 0.0:
+        raise ValueError('terminal-wedge equation has residual but no flux scale')
+      ####
+      equation_residuals.append(0.0)
+    else:
+      equation_residuals.append(abs(value) / scale)
+    ####
+  ####
+  return max(equation_residuals, default=0.0)
 ####
 
 

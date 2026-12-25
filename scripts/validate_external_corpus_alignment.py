@@ -7,7 +7,9 @@ import csv
 from hashlib import sha256
 import io
 import json
+import os
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from typing import Any, Iterable, Mapping
 from zipfile import ZipFile
 
@@ -36,6 +38,66 @@ PRIMARY_PRODUCTS = {
 VISUAL_PRODUCT = 'plume.visual.sectioned-tube@1'
 SIGNATURE_PRODUCT = 'plume.signature.spectral-radiant-intensity@1'
 RAY_PRODUCT = 'plume.optical.spectral-ray-transfer@1'
+ALIGNMENT_ARCHIVE_ID = 'mvp-validation-alignment-v1'
+ALIGNMENT_ARCHIVE_NOT_VERIFIED_BLOCKER = (
+  'separately named MVP alignment archive is not yet verified'
+)
+
+
+def _reconcile_alignment_release_blockers(
+    blockers: Iterable[str],
+    alignment_summary: Mapping[str, Any],
+) -> list[str]:
+  """Clear only the archive blocker when the current archive verifies."""
+
+  result = [str(blocker) for blocker in blockers]
+  if alignment_summary.get('status') == 'verified':
+    return [
+      blocker for blocker in result
+      if blocker != ALIGNMENT_ARCHIVE_NOT_VERIFIED_BLOCKER
+    ]
+  ####
+  if ALIGNMENT_ARCHIVE_NOT_VERIFIED_BLOCKER not in result:
+    result.append(ALIGNMENT_ARCHIVE_NOT_VERIFIED_BLOCKER)
+  ####
+  return result
+####
+
+
+def _alignment_archive_summary(path: Path | None) -> dict[str, Any]:
+  """Verify the separately named alignment archive when one is supplied."""
+
+  manifest = load_manifest()
+  spec = next(
+    item for item in manifest['archives']
+    if item['archive_id'] == ALIGNMENT_ARCHIVE_ID
+  )
+  if path is None:
+    return {
+      'archive_id': spec['archive_id'],
+      'filename': spec['filename'],
+      'expected_sha256': spec['sha256'],
+      'actual_sha256': None,
+      'status': 'not-provided',
+      'member_count': 0,
+      'unsafe_members': [],
+      'duplicate_members': [],
+      'errors': ['alignment archive path was not supplied'],
+    }
+  ####
+  check = verify_archive(spec, path)
+  return {
+    'archive_id': check.archive_id,
+    'filename': check.filename,
+    'expected_sha256': check.expected_sha256,
+    'actual_sha256': check.actual_sha256,
+    'status': check.status,
+    'member_count': check.member_count,
+    'unsafe_members': list(check.unsafe_members),
+    'duplicate_members': list(check.duplicate_members),
+    'errors': list(check.errors),
+  }
+####
 
 
 def _load_semantic_crosswalk() -> tuple[dict[str, Any], ...]:
@@ -260,10 +322,26 @@ def _verify_internal_checksums(archive: ZipFile) -> dict[str, Any]:
   mismatches: list[str] = []
   checked = 0
   names = set(archive.namelist())
+  covered: set[str] = set()
   for line in lines:
-    expected, relative = line.split(maxsplit=1)
+    parts = line.split(maxsplit=1)
+    if len(parts) != 2:
+      return {'status': 'invalid', 'error': 'malformed checksum entry'}
+    ####
+    expected, relative = parts
     relative = relative.removeprefix('./')
-    member = _resolve_member(archive, relative)
+    if len(expected) != 64 or any(c not in '0123456789abcdef' for c in expected):
+      return {'status': 'invalid', 'error': 'invalid checksum digest'}
+    ####
+    try:
+      member = _resolve_member(archive, relative)
+    except ValueError as error:
+      return {'status': 'invalid', 'error': str(error)}
+    ####
+    if member == checksum_member or member in covered:
+      return {'status': 'invalid', 'error': 'duplicate or self-referencing checksum entry'}
+    ####
+    covered.add(member)
     actual = sha256(archive.read(member)).hexdigest()
     checked += 1
     if actual != expected:
@@ -274,17 +352,22 @@ def _verify_internal_checksums(archive: ZipFile) -> dict[str, Any]:
     'checksum_entry_count': len(lines),
     'checked_file_count': checked,
     'mismatches': mismatches,
-    'status': 'verified' if not mismatches and len(names) == len(lines) + 1 else 'invalid',
+    'status': 'verified' if not mismatches and covered == names - {checksum_member} else 'invalid',
   }
 ####
 
 
-def preflight_corpus(path: Path) -> dict[str, Any]:
+def preflight_corpus(
+    path: Path,
+    *,
+    alignment_path: Path | None = None,
+) -> dict[str, Any]:
   """Validate corpus structure and report release blockers explicitly."""
 
   manifest = load_manifest()
   spec = next(spec for spec in manifest['archives'] if spec['archive_id'] == 'validation-corpus-v8')
   archive_check = verify_archive(spec, path)
+  alignment_archive_summary = _alignment_archive_summary(alignment_path)
   report: dict[str, Any] = {
     'report_id': 'exhaust-plume-external-corpus-alignment-preflight-v1',
     'archive': {
@@ -294,6 +377,7 @@ def preflight_corpus(path: Path) -> dict[str, Any]:
       'status': archive_check.status,
       'member_count': archive_check.member_count,
     },
+    'alignment_archive': alignment_archive_summary,
   }
   if archive_check.status != 'verified':
     report.update({
@@ -367,11 +451,16 @@ def preflight_corpus(path: Path) -> dict[str, Any]:
     'release_blockers': [
       'external operator semantic crosswalk is incomplete' if operator_status != 'complete-scoped' else None,
       'provider-specific VIS/SIG/RAY comparisons are recorded but not accepted',
-      'separately named MVP alignment archive is not yet verified',
+      ALIGNMENT_ARCHIVE_NOT_VERIFIED_BLOCKER
+      if alignment_archive_summary['status'] != 'verified' else None,
     ],
     'errors': errors,
   })
   report['release_blockers'] = [item for item in report['release_blockers'] if item is not None]
+  report['release_blockers'] = _reconcile_alignment_release_blockers(
+    report['release_blockers'],
+    alignment_archive_summary,
+  )
   return report
 ####
 
@@ -379,12 +468,38 @@ def preflight_corpus(path: Path) -> dict[str, Any]:
 def main(argv: list[str] | None = None) -> int:
   parser = argparse.ArgumentParser(description=__doc__)
   parser.add_argument('--corpus', required=True, type=Path)
+  parser.add_argument(
+    '--alignment',
+    type=Path,
+    help='optional path to plume_mvp_validation_alignment_v1.zip',
+  )
   parser.add_argument('--output', type=Path)
   args = parser.parse_args(argv)
-  report = preflight_corpus(args.corpus)
+  if args.output is not None:
+    output = args.output.resolve()
+    for source in (args.corpus, args.alignment, Path(__file__).resolve(), COMMITTED_OPERATOR_REGISTRY):
+      if source is not None and (output == source.resolve() or (
+        output.exists() and source.exists() and output.samefile(source)
+      )):
+        parser.error('--output would overwrite an evidence input')
+      ####
+    ####
+  ####
+  report = preflight_corpus(args.corpus, alignment_path=args.alignment)
   serialized = json.dumps(report, indent=2, sort_keys=True) + '\n'
   if args.output is not None:
-    args.output.write_text(serialized, encoding='utf-8')
+    temporary = None
+    try:
+      with NamedTemporaryFile(mode='w', encoding='utf-8', dir=output.parent, delete=False) as stream:
+        temporary = Path(stream.name)
+        stream.write(serialized)
+      ####
+      os.replace(temporary, output)
+    finally:
+      if temporary is not None:
+        temporary.unlink(missing_ok=True)
+      ####
+    ####
   ####
   print(serialized, end='')
   return 0 if report['status'] == 'preflight-valid-pending-release-gates' else 1

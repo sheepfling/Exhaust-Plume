@@ -73,6 +73,7 @@ from exhaust_plume.models.moc.zone import (
 from exhaust_plume.util.aero.shock_validity import ShockBranch
 
 __all__ = (
+  'MocFreeBoundaryShockGeometryDiagnostic',
   'MocFreeBoundaryShockResult',
   'MocFreeBoundaryShockStatus',
   'MocReflectedZoneShockSolveResult',
@@ -120,6 +121,95 @@ class MocFreeBoundaryShockStatus(str, Enum):
 
 
 @dataclass(frozen=True, slots=True)
+class MocFreeBoundaryShockGeometryDiagnostic:
+  """Local state and angle data for a rejected centerline shock tangent."""
+
+  sample_index: int
+  point_m: tuple[float, float]
+  upstream_theta_rad: float
+  upstream_mach: float
+  upstream_gamma: float
+  upstream_pressure_Pa: float
+  downstream_flow_angle_rad: float
+  signed_turn_rad: float
+  beta_rad: float
+  shock_tangent_angle_rad: float
+  shock_tangent_y_component: float
+
+  def __post_init__(self) -> None:
+    if (
+      isinstance(self.sample_index, bool)
+      or not isinstance(self.sample_index, int)
+      or self.sample_index < 0
+    ):
+      raise ValueError('sample_index must be a nonnegative integer')
+    ####
+    point = tuple(float(value) for value in self.point_m)
+    if len(point) != 2 or not all(isfinite(value) for value in point):
+      raise ValueError('point_m must contain two finite coordinates')
+    ####
+    object.__setattr__(self, 'point_m', point)
+    for name in (
+      'upstream_theta_rad',
+      'upstream_mach',
+      'upstream_gamma',
+      'upstream_pressure_Pa',
+      'downstream_flow_angle_rad',
+      'signed_turn_rad',
+      'beta_rad',
+      'shock_tangent_angle_rad',
+      'shock_tangent_y_component',
+    ):
+      value = float(getattr(self, name))
+      if not isfinite(value):
+        raise ValueError(f'{name} must be finite')
+      ####
+      object.__setattr__(self, name, value)
+    ####
+    if self.upstream_mach <= 1.0 or self.upstream_gamma <= 1.0:
+      raise ValueError('upstream Mach and gamma must be supersonic and physical')
+    ####
+    if self.upstream_pressure_Pa <= 0.0 or self.beta_rad <= 0.0:
+      raise ValueError('upstream pressure and shock beta must be positive')
+    ####
+    if abs(
+      self.signed_turn_rad
+      - (self.downstream_flow_angle_rad - self.upstream_theta_rad)
+    ) > 1.0e-12:
+      raise ValueError('signed_turn_rad must match the upstream and downstream angles')
+    ####
+    shock_side = 1.0 if self.signed_turn_rad > 0.0 else -1.0
+    expected_shock_angle = self.upstream_theta_rad + shock_side * self.beta_rad
+    if abs(self.shock_tangent_angle_rad - expected_shock_angle) > 1.0e-12:
+      raise ValueError('shock_tangent_angle_rad must match the signed-turn branch')
+    ####
+    if abs(
+      self.shock_tangent_y_component - sin(self.shock_tangent_angle_rad)
+    ) > 1.0e-12:
+      raise ValueError('shock tangent y component must match its angle')
+    ####
+  ####
+
+  def as_report(self) -> dict[str, object]:
+    return {
+      'sample_index': self.sample_index,
+      'point_m': self.point_m,
+      'upstream_theta_rad': self.upstream_theta_rad,
+      'upstream_mach': self.upstream_mach,
+      'upstream_gamma': self.upstream_gamma,
+      'upstream_pressure_Pa': self.upstream_pressure_Pa,
+      'downstream_flow_angle_rad': self.downstream_flow_angle_rad,
+      'signed_turn_rad': self.signed_turn_rad,
+      'beta_rad': self.beta_rad,
+      'shock_tangent_angle_rad': self.shock_tangent_angle_rad,
+      'shock_tangent_y_component': self.shock_tangent_y_component,
+      'geometry_gate': 'tangent-must-travel-toward-centerline',
+    }
+  ####
+####
+
+
+@dataclass(frozen=True, slots=True)
 class _InvariantBoundaryAngleResult:
   angle_rad: float | None
   residual: float | None
@@ -146,6 +236,7 @@ class MocFreeBoundaryShockResult:
   subsonic_shock_boundary: MocSubsonicShockBoundaryResult | None = None
   failed_sample_index: int | None = None
   failed_point_m: tuple[float, float] | None = None
+  geometry_failure: MocFreeBoundaryShockGeometryDiagnostic | None = None
 
   def __post_init__(self) -> None:
     if self.failed_sample_index is not None and (
@@ -171,6 +262,20 @@ class MocFreeBoundaryShockResult:
       raise ValueError(
         'failed_sample_index and failed_point_m must be supplied together'
       )
+    ####
+    if self.geometry_failure is not None:
+      if not isinstance(
+        self.geometry_failure,
+        MocFreeBoundaryShockGeometryDiagnostic,
+      ):
+        raise TypeError('geometry_failure must be a typed geometry diagnostic')
+      ####
+      if (
+        self.failed_sample_index != self.geometry_failure.sample_index
+        or self.failed_point_m != self.geometry_failure.point_m
+      ):
+        raise ValueError('geometry_failure must match the failed sample and point')
+      ####
     ####
   ####
 
@@ -243,6 +348,11 @@ class MocFreeBoundaryShockResult:
       ),
       'failed_sample_index': self.failed_sample_index,
       'failed_point_m': self.failed_point_m,
+      'geometry_failure': (
+        None
+        if self.geometry_failure is None
+        else self.geometry_failure.as_report()
+      ),
       'message': self.message,
     }
   ####
@@ -521,6 +631,7 @@ def _failure(
   subsonic_shock_boundary: MocSubsonicShockBoundaryResult | None = None,
   failed_sample_index: int | None = None,
   failed_point_m: tuple[float, float] | None = None,
+  geometry_failure: MocFreeBoundaryShockGeometryDiagnostic | None = None,
   message: str,
 ) -> MocFreeBoundaryShockResult:
   residuals = tuple(float(value) for value in shock_angle_residuals)
@@ -540,6 +651,7 @@ def _failure(
     subsonic_shock_boundary=subsonic_shock_boundary,
     failed_sample_index=failed_sample_index,
     failed_point_m=failed_point_m,
+    geometry_failure=geometry_failure,
   )
 ####
 
@@ -635,15 +747,24 @@ def _solve_downstream_angle_for_invariant(
   *,
   branch: ShockBranch,
   maximum_downstream_angle_rad: float,
+  allow_negative_turn: bool,
   invariant_tolerance: float,
   maximum_scan_samples: int,
   maximum_iterations: int,
 ) -> _InvariantBoundaryAngleResult:
   """Solve one attached downstream turn for an explicit invariant target."""
 
-  lower = state.theta_rad + max(1.0e-8, float(invariant_tolerance))
-  upper = float(maximum_downstream_angle_rad)
-  if upper <= lower:
+  turn_tolerance = max(1.0e-8, float(invariant_tolerance))
+  if allow_negative_turn:
+    scan_start = state.theta_rad - turn_tolerance
+    scan_end = -float(maximum_downstream_angle_rad)
+  else:
+    scan_start = state.theta_rad + turn_tolerance
+    scan_end = float(maximum_downstream_angle_rad)
+  ####
+  if (allow_negative_turn and scan_end >= scan_start) or (
+    not allow_negative_turn and scan_end <= scan_start
+  ):
     return _InvariantBoundaryAngleResult(
       angle_rad=None,
       residual=None,
@@ -657,7 +778,7 @@ def _solve_downstream_angle_for_invariant(
         upstream_mach=state.mach,
         gamma=state.gamma,
         upstream_pressure_Pa=pressure_Pa,
-        target_turn_rad=angle_rad - state.theta_rad,
+        target_turn_rad=abs(angle_rad - state.theta_rad),
         branch=branch,
       )
     except (ArithmeticError, FloatingPointError, TypeError, ValueError):
@@ -696,7 +817,7 @@ def _solve_downstream_angle_for_invariant(
       message='',
     )
   ####
-  lower_evaluation = evaluate(lower)
+  lower_evaluation = evaluate(scan_start)
   if lower_evaluation is None:
     return _InvariantBoundaryAngleResult(
       angle_rad=None,
@@ -707,16 +828,16 @@ def _solve_downstream_angle_for_invariant(
   lower_residual = lower_evaluation[0]
   if abs(lower_residual) <= invariant_tolerance:
     return _InvariantBoundaryAngleResult(
-      angle_rad=lower,
+      angle_rad=scan_start,
       residual=lower_residual,
       message='',
     )
   ####
 
-  previous_angle = lower
+  previous_angle = scan_start
   previous_residual = lower_residual
   for scan_index in range(1, maximum_scan_samples + 1):
-    current_angle = lower + (upper - lower) * scan_index / maximum_scan_samples
+    current_angle = scan_start + (scan_end - scan_start) * scan_index / maximum_scan_samples
     current_evaluation = evaluate(current_angle)
     if current_evaluation is None:
       if scan_index == 1:
@@ -806,9 +927,10 @@ def solve_marched_attached_shock_field(
 
   At each sample the upstream callback supplies the local state and static
   pressure.  The downstream flow-angle callback supplies the local turn
-  boundary condition.  The shock tangent is then
-  ``theta_upstream - beta``; a trapezoidal march in ``x(y)`` generates the
-  next point.  The generated samples are rechecked by
+  boundary condition. The shock tangent is ``theta_upstream + beta`` for a
+  positive signed turn and ``theta_upstream - beta`` for an explicitly
+  allowed negative turn or zero-strength endpoint. A trapezoidal march in
+  ``x(y)`` generates the next point. The generated samples are rechecked by
   :func:`fit_attached_shock_boundary` before the complete post-shock field is
   assembled.
 
@@ -950,9 +1072,14 @@ def solve_marched_attached_shock_field(
   downstream_angles: list[float] = []
   normal_shock_terminal: MocNormalShockTerminalResult | None = None
   subsonic_shock_boundary: MocSubsonicShockBoundaryResult | None = None
+  geometry_failure_diagnostic: MocFreeBoundaryShockGeometryDiagnostic | None = None
 
-  def evaluate(point: tuple[float, float], index: int) -> tuple[_MarchSample | None, str | None, MocFreeBoundaryShockStatus]:
+  def evaluate(
+    point: tuple[float, float],
+    index: int,
+  ) -> tuple[_MarchSample | None, str | None, MocFreeBoundaryShockStatus]:
     nonlocal normal_shock_terminal, subsonic_shock_boundary
+    nonlocal geometry_failure_diagnostic
     trace_sample = (
       _zero_strength_trace_sample_at_y(
         start_trace,
@@ -1014,13 +1141,15 @@ def solve_marched_attached_shock_field(
     if not isfinite(target_angle):
       return None, f'downstream flow angle {index} must be finite', MocFreeBoundaryShockStatus.INVALID_INPUT
     ####
-    turn = target_angle - state.theta_rad
+    signed_turn = target_angle - state.theta_rad
+    turn = signed_turn
     # A Mach-wave endpoint is a zero-strength boundary condition.  Normalize
     # round-off-sized signed turns before the strict compression gate so that
     # the same physical endpoint is not classified differently by BLAS/math
     # implementations on different CI platforms.
-    if abs(turn) <= float(invariant_tolerance):
+    if abs(signed_turn) <= float(invariant_tolerance):
       turn = 0.0
+      signed_turn = 0.0
     ####
     zero_strength_start = (
       allow_zero_strength_start
@@ -1032,8 +1161,8 @@ def solve_marched_attached_shock_field(
       and index == sample_count - 1
       and abs(turn) <= invariant_tolerance
     )
-    if allow_negative_turn and turn < 0.0:
-      turn = -turn
+    if allow_negative_turn and signed_turn < 0.0:
+      turn = -signed_turn
     ####
     if (
       (turn < 0.0 or turn == 0.0)
@@ -1101,9 +1230,27 @@ def solve_marched_attached_shock_field(
       upstream_total_pressure = float(compression.upstream_total_pressure_Pa)
       downstream_total_pressure = float(compression.downstream_total_pressure_Pa)
     ####
-    shock_angle = state.theta_rad - beta
+    shock_side = 1.0 if signed_turn > 0.0 else -1.0
+    shock_angle = state.theta_rad + shock_side * beta
     if not isfinite(shock_angle) or sin(shock_angle) >= -position_tolerance_m:
-      return None, f'shock tangent at sample {index} does not travel toward the centerline', MocFreeBoundaryShockStatus.GEOMETRY_FAILURE
+      geometry_failure_diagnostic = MocFreeBoundaryShockGeometryDiagnostic(
+        sample_index=index,
+        point_m=point,
+        upstream_theta_rad=state.theta_rad,
+        upstream_mach=state.mach,
+        upstream_gamma=state.gamma,
+        upstream_pressure_Pa=float(pressure),
+        downstream_flow_angle_rad=target_angle,
+        signed_turn_rad=signed_turn,
+        beta_rad=beta,
+        shock_tangent_angle_rad=shock_angle,
+        shock_tangent_y_component=sin(shock_angle),
+      )
+      return (
+        None,
+        f'shock tangent at sample {index} does not travel toward the centerline',
+        MocFreeBoundaryShockStatus.GEOMETRY_FAILURE,
+      )
     ####
     try:
       boundary_state = MocPostShockBoundaryState(
@@ -1144,6 +1291,7 @@ def solve_marched_attached_shock_field(
       failed_point_m=start,
       normal_shock_terminal=normal_shock_terminal,
       subsonic_shock_boundary=subsonic_shock_boundary,
+      geometry_failure=geometry_failure_diagnostic,
       message=error or 'initial shock sample failed',
     )
   ####
@@ -1185,6 +1333,7 @@ def solve_marched_attached_shock_field(
           subsonic_shock_boundary=subsonic_shock_boundary,
           failed_sample_index=index,
           failed_point_m=candidate_point,
+          geometry_failure=geometry_failure_diagnostic,
           message=error or f'shock sample {index} failed',
         )
       ####
@@ -1209,6 +1358,7 @@ def solve_marched_attached_shock_field(
             subsonic_shock_boundary=subsonic_shock_boundary,
             failed_sample_index=index,
             failed_point_m=(float(next_x), float(next_y)),
+            geometry_failure=geometry_failure_diagnostic,
             message=final_error or f'shock sample {index} failed at its converged endpoint',
           )
         ####
@@ -1402,6 +1552,7 @@ def solve_marched_attached_shock_with_invariant_boundary(
   maximum_downstream_angle_rad: float = 0.9,
   maximum_invariant_scan_samples: int = 64,
   maximum_invariant_iterations: int = 80,
+  allow_negative_turn: bool = False,
 ) -> MocFreeBoundaryShockResult:
   """March a shock whose downstream turn is set by a characteristic invariant.
 
@@ -1466,6 +1617,7 @@ def solve_marched_attached_shock_with_invariant_boundary(
       target,
       branch=branch,
       maximum_downstream_angle_rad=maximum_downstream_angle_rad,
+      allow_negative_turn=allow_negative_turn,
       invariant_tolerance=invariant_tolerance,
       maximum_scan_samples=maximum_invariant_scan_samples,
       maximum_iterations=maximum_invariant_iterations,
@@ -1494,6 +1646,7 @@ def solve_marched_attached_shock_with_invariant_boundary(
     invariant_tolerance=invariant_tolerance,
     shock_angle_tolerance_rad=shock_angle_tolerance_rad,
     maximum_segment_iterations=maximum_segment_iterations,
+    allow_negative_turn=allow_negative_turn,
   )
   if invariant_errors:
     first_error = invariant_errors[min(invariant_errors)]
@@ -1530,12 +1683,19 @@ def solve_marched_attached_shock_from_source_strip(
   invariant_tolerance: float = 1.0e-10,
   shock_angle_tolerance_rad: float = 1.0e-2,
   maximum_segment_iterations: int = 24,
+  allow_zero_strength_start: bool = False,
+  zero_strength_start_trace: Sequence[MocChainBoundarySample] | None = None,
+  allow_zero_strength_endpoints: bool = False,
+  allow_negative_turn: bool = False,
 ) -> MocFreeBoundaryShockResult:
   """March a shock using a solved source-boundary MOC strip as upstream data.
 
   The strip owns the domain boundary.  If the generated shock leaves that
   domain, the result is an explicit ``UPSTREAM_FIELD_FAILURE`` rather than a
-  continuation of the last sampled state.
+  continuation of the last sampled state. Zero-strength starts/endpoints and
+  negative signed turns are explicit opt-ins; a supplied start trace is
+  validated by the underlying marcher and does not extend the source strip's
+  sampled domain.
   """
 
   if not isinstance(upstream_strip, MocSourceCharacteristicStripResult):
@@ -1564,6 +1724,10 @@ def solve_marched_attached_shock_from_source_strip(
     invariant_tolerance=invariant_tolerance,
     shock_angle_tolerance_rad=shock_angle_tolerance_rad,
     maximum_segment_iterations=maximum_segment_iterations,
+    allow_zero_strength_start=allow_zero_strength_start,
+    zero_strength_start_trace=zero_strength_start_trace,
+    allow_zero_strength_endpoints=allow_zero_strength_endpoints,
+    allow_negative_turn=allow_negative_turn,
   )
 ####
 
@@ -1654,6 +1818,10 @@ def solve_marched_attached_shock_chain_cell_from_source_strip_or_termination(
   invariant_tolerance: float = 1.0e-10,
   shock_angle_tolerance_rad: float = 1.0e-2,
   maximum_segment_iterations: int = 24,
+  allow_zero_strength_start: bool = False,
+  zero_strength_start_trace: Sequence[MocChainBoundarySample] | None = None,
+  allow_zero_strength_endpoints: bool = False,
+  allow_negative_turn: bool = False,
 ) -> MocPostShockChainCellSolve | MocChainTerminationDecision:
   """Solve one next shock from a bounded source-characteristic strip.
 
@@ -1662,6 +1830,8 @@ def solve_marched_attached_shock_chain_cell_from_source_strip_or_termination(
   the generated post-shock field closes, and that field retains the exact
   incoming state/total-pressure handoff.  A source-strip boundary is a
   numerical domain seam and is never treated as physical termination.
+  Explicit zero-strength start/end and negative-turn controls are forwarded to
+  the underlying shock march; their defaults remain strict.
   """
 
   handoff, start = _validate_source_strip_chain_inputs(
@@ -1704,6 +1874,10 @@ def solve_marched_attached_shock_chain_cell_from_source_strip_or_termination(
     invariant_tolerance=invariant_tolerance,
     shock_angle_tolerance_rad=shock_angle_tolerance_rad,
     maximum_segment_iterations=maximum_segment_iterations,
+    allow_zero_strength_start=allow_zero_strength_start,
+    zero_strength_start_trace=zero_strength_start_trace,
+    allow_zero_strength_endpoints=allow_zero_strength_endpoints,
+    allow_negative_turn=allow_negative_turn,
   )
   if solved.subsonic_terminal_required:
     terminal = solved.normal_shock_terminal
@@ -1830,6 +2004,10 @@ def solve_marched_attached_shock_chain_cell_from_source_strip(
   invariant_tolerance: float = 1.0e-10,
   shock_angle_tolerance_rad: float = 1.0e-2,
   maximum_segment_iterations: int = 24,
+  allow_zero_strength_start: bool = False,
+  zero_strength_start_trace: Sequence[MocChainBoundarySample] | None = None,
+  allow_zero_strength_endpoints: bool = False,
+  allow_negative_turn: bool = False,
 ) -> MocPostShockChainCellSolve:
   """Solve one source-strip-fed cell, raising when the bounded seam stops."""
 
@@ -1849,6 +2027,10 @@ def solve_marched_attached_shock_chain_cell_from_source_strip(
     invariant_tolerance=invariant_tolerance,
     shock_angle_tolerance_rad=shock_angle_tolerance_rad,
     maximum_segment_iterations=maximum_segment_iterations,
+    allow_zero_strength_start=allow_zero_strength_start,
+    zero_strength_start_trace=zero_strength_start_trace,
+    allow_zero_strength_endpoints=allow_zero_strength_endpoints,
+    allow_negative_turn=allow_negative_turn,
   )
   if isinstance(solved, MocChainTerminationDecision):
     raise ValueError(solved.message)
@@ -1938,6 +2120,7 @@ def solve_marched_attached_shock_from_caustic_upstream_bridge(
   invariant_tolerance: float = 1.0e-10,
   shock_angle_tolerance_rad: float = 1.0e-2,
   maximum_segment_iterations: int = 24,
+  allow_negative_turn: bool = False,
 ) -> MocCausticBridgeShockSolveResult:
   """March a shock using a strict old-family/restarted-family bridge.
 
@@ -1945,7 +2128,8 @@ def solve_marched_attached_shock_from_caustic_upstream_bridge(
   enters a gap, the retained prefix and its first missing index are reported;
   the bridge never switches sides implicitly or extrapolates a last state.
   ``downstream_flow_angle_at``/``downstream_flow_angle_rad`` remain explicit
-  research boundary conditions.
+  research boundary conditions. Reflected negative-turn geometry requires the
+  explicit ``allow_negative_turn`` opt-in.
   """
 
   if not isinstance(bridge, MocCausticUpstreamBridge):
@@ -1990,6 +2174,7 @@ def solve_marched_attached_shock_from_caustic_upstream_bridge(
     invariant_tolerance=invariant_tolerance,
     shock_angle_tolerance_rad=shock_angle_tolerance_rad,
     maximum_segment_iterations=maximum_segment_iterations,
+    allow_negative_turn=allow_negative_turn,
   )
   return _caustic_bridge_shock_result(
     bridge,
@@ -2016,12 +2201,14 @@ def solve_marched_attached_shock_from_caustic_upstream_bridge_with_invariant_bou
   maximum_downstream_angle_rad: float = 0.9,
   maximum_invariant_scan_samples: int = 64,
   maximum_invariant_iterations: int = 80,
+  allow_negative_turn: bool = False,
 ) -> MocCausticBridgeShockSolveResult:
   """Use an explicit downstream invariant law with a caustic bridge.
 
   The invariant is a caller-supplied research boundary condition.  This
   convenience entry point keeps it paired with the same independent bridge
-  coverage audit used by the ordinary downstream-angle marcher.
+  coverage audit used by the ordinary downstream-angle marcher. Reflected
+  negative-turn geometry requires the explicit ``allow_negative_turn`` opt-in.
   """
 
   if not isinstance(bridge, MocCausticUpstreamBridge):
@@ -2068,6 +2255,7 @@ def solve_marched_attached_shock_from_caustic_upstream_bridge_with_invariant_bou
     maximum_downstream_angle_rad=maximum_downstream_angle_rad,
     maximum_invariant_scan_samples=maximum_invariant_scan_samples,
     maximum_invariant_iterations=maximum_invariant_iterations,
+    allow_negative_turn=allow_negative_turn,
   )
   return _caustic_bridge_shock_result(
     bridge,
@@ -2091,6 +2279,10 @@ def solve_marched_attached_shock_from_post_shock_zone(
   invariant_tolerance: float = 1.0e-10,
   shock_angle_tolerance_rad: float = 1.0e-2,
   maximum_segment_iterations: int = 24,
+  allow_zero_strength_start: bool = False,
+  zero_strength_start_trace: Sequence[MocChainBoundarySample] | None = None,
+  allow_zero_strength_endpoints: bool = False,
+  allow_negative_turn: bool = False,
 ) -> MocPostShockZoneShockSolveResult:
   """March a candidate shock against a bounded open post-shock zone.
 
@@ -2142,6 +2334,10 @@ def solve_marched_attached_shock_from_post_shock_zone(
     invariant_tolerance=invariant_tolerance,
     shock_angle_tolerance_rad=shock_angle_tolerance_rad,
     maximum_segment_iterations=maximum_segment_iterations,
+    allow_zero_strength_start=allow_zero_strength_start,
+    zero_strength_start_trace=zero_strength_start_trace,
+    allow_zero_strength_endpoints=allow_zero_strength_endpoints,
+    allow_negative_turn=allow_negative_turn,
   )
   coupling = sample_post_shock_zone_along_shock_path(
     post_shock_zone,
@@ -2244,6 +2440,10 @@ def solve_marched_attached_shock_from_reflected_zone(
   invariant_tolerance: float = 1.0e-10,
   shock_angle_tolerance_rad: float = 1.0e-2,
   maximum_segment_iterations: int = 24,
+  allow_zero_strength_start: bool = False,
+  zero_strength_start_trace: Sequence[MocChainBoundarySample] | None = None,
+  allow_zero_strength_endpoints: bool = False,
+  allow_negative_turn: bool = False,
 ) -> MocReflectedZoneShockSolveResult:
   """March an attached shock against a solved reflected upstream zone.
 
@@ -2316,6 +2516,10 @@ def solve_marched_attached_shock_from_reflected_zone(
     invariant_tolerance=invariant_tolerance,
     shock_angle_tolerance_rad=shock_angle_tolerance_rad,
     maximum_segment_iterations=maximum_segment_iterations,
+    allow_zero_strength_start=allow_zero_strength_start,
+    zero_strength_start_trace=zero_strength_start_trace,
+    allow_zero_strength_endpoints=allow_zero_strength_endpoints,
+    allow_negative_turn=allow_negative_turn,
   )
   coupling = _coupling_result_for_shock_path(
     reflected_zone,
@@ -2361,6 +2565,10 @@ def solve_marched_attached_shock_with_ambient_pressure_closure_from_reflected_zo
   shock_angle_tolerance_rad: float = 1.0e-2,
   maximum_segment_iterations: int = 24,
   maximum_shooting_iterations: int = 40,
+  allow_zero_strength_start: bool = False,
+  zero_strength_start_trace: Sequence[MocChainBoundarySample] | None = None,
+  allow_zero_strength_endpoints: bool = False,
+  allow_negative_turn: bool = False,
 ) -> MocReflectedZoneAmbientClosureResult:
   """Solve ambient closure while retaining reflected-zone domain coverage.
 
@@ -2489,6 +2697,10 @@ def solve_marched_attached_shock_with_ambient_pressure_closure_from_reflected_zo
     shock_angle_tolerance_rad=shock_angle_tolerance_rad,
     maximum_segment_iterations=maximum_segment_iterations,
     maximum_shooting_iterations=maximum_shooting_iterations,
+    allow_zero_strength_start=allow_zero_strength_start,
+    zero_strength_start_trace=zero_strength_start_trace,
+    allow_zero_strength_endpoints=allow_zero_strength_endpoints,
+    allow_negative_turn=allow_negative_turn,
   )
   if closure.shock is None:
     coupling = sample_reflected_zone_along_shock_path(reflected_zone, ())
@@ -2637,6 +2849,10 @@ def solve_marched_attached_shock_chain_cell(
   position_tolerance_m: float = 1.0e-10,
   invariant_tolerance: float = 1.0e-10,
   shock_angle_tolerance_rad: float = 1.0e-2,
+  allow_zero_strength_start: bool = False,
+  zero_strength_start_trace: Sequence[MocChainBoundarySample] | None = None,
+  allow_zero_strength_endpoints: bool = False,
+  allow_negative_turn: bool = False,
 ) -> MocPostShockChainCellSolve:
   """Generate one continued chain cell from a prior terminal trace.
 
@@ -2689,6 +2905,10 @@ def solve_marched_attached_shock_chain_cell(
     position_tolerance_m=position_tolerance_m,
     invariant_tolerance=invariant_tolerance,
     shock_angle_tolerance_rad=shock_angle_tolerance_rad,
+    allow_zero_strength_start=allow_zero_strength_start,
+    zero_strength_start_trace=zero_strength_start_trace,
+    allow_zero_strength_endpoints=allow_zero_strength_endpoints,
+    allow_negative_turn=allow_negative_turn,
   )
   if not result.converged or result.field is None:
     raise ValueError(
@@ -2716,6 +2936,10 @@ def solve_marched_attached_shock_chain_cell_or_termination(
   position_tolerance_m: float = 1.0e-10,
   invariant_tolerance: float = 1.0e-10,
   shock_angle_tolerance_rad: float = 1.0e-2,
+  allow_zero_strength_start: bool = False,
+  zero_strength_start_trace: Sequence[MocChainBoundarySample] | None = None,
+  allow_zero_strength_endpoints: bool = False,
+  allow_negative_turn: bool = False,
 ) -> MocPostShockChainCellSolve | MocChainTerminationDecision:
   """Solve one continued cell or return a verified physical chain stop.
 
@@ -2769,6 +2993,10 @@ def solve_marched_attached_shock_chain_cell_or_termination(
     position_tolerance_m=position_tolerance_m,
     invariant_tolerance=invariant_tolerance,
     shock_angle_tolerance_rad=shock_angle_tolerance_rad,
+    allow_zero_strength_start=allow_zero_strength_start,
+    zero_strength_start_trace=zero_strength_start_trace,
+    allow_zero_strength_endpoints=allow_zero_strength_endpoints,
+    allow_negative_turn=allow_negative_turn,
   )
   if result.subsonic_terminal_required:
     terminal = result.normal_shock_terminal
@@ -3537,11 +3765,21 @@ def solve_marched_attached_shock_chain_cell_from_post_shock_zone_or_termination(
     )
   ####
   if not solved.converged or not solved.shock.field:
+    reason = (
+      MocChainTerminationReason.OPEN_PHYSICAL_CLOSURE
+      if solved.shock.status in (
+        MocFreeBoundaryShockStatus.GEOMETRY_FAILURE,
+        MocFreeBoundaryShockStatus.SHOCK_FIT_FAILURE,
+        MocFreeBoundaryShockStatus.FIELD_FAILURE,
+      )
+      else MocChainTerminationReason.SOLVER_ERROR
+    )
     return MocChainTerminationDecision(
       physical_termination=False,
-      reason=MocChainTerminationReason.SOLVER_ERROR,
+      reason=reason,
       message=(
-        'post-shock-zone shock solver did not produce a complete next cell; '
+        'post-shock-zone shock did not produce a closed next-cell field; '
+        f"status={solved.shock.status.value}: {solved.shock.message}; "
         'no physical endpoint was inferred'
       ),
       diagnostics={
@@ -3549,6 +3787,11 @@ def solve_marched_attached_shock_chain_cell_from_post_shock_zone_or_termination(
         'coupling_status': solved.coupling.status.value,
         'shock_status': solved.shock.status.value,
         'shock_message': solved.shock.message,
+        'failed_sample_index': solved.shock.failed_sample_index,
+        'failed_point_m': solved.shock.failed_point_m,
+        'physical_closure_verified': False,
+        'chain_promotion_blocked': True,
+        'production_claim_allowed': False,
         'next_cell_index': next_cell_index,
       },
     )
@@ -3640,6 +3883,10 @@ def solve_marched_attached_shock_chain_cell_from_reflected_zone(
   invariant_tolerance: float = 1.0e-10,
   shock_angle_tolerance_rad: float = 1.0e-2,
   maximum_segment_iterations: int = 24,
+  allow_zero_strength_start: bool = False,
+  zero_strength_start_trace: Sequence[MocChainBoundarySample] | None = None,
+  allow_zero_strength_endpoints: bool = False,
+  allow_negative_turn: bool = False,
 ) -> MocPostShockChainCellSolve:
   """Solve one continued chain cell from a reflected-zone upstream field.
 
@@ -3690,6 +3937,10 @@ def solve_marched_attached_shock_chain_cell_from_reflected_zone(
     invariant_tolerance=invariant_tolerance,
     shock_angle_tolerance_rad=shock_angle_tolerance_rad,
     maximum_segment_iterations=maximum_segment_iterations,
+    allow_zero_strength_start=allow_zero_strength_start,
+    zero_strength_start_trace=zero_strength_start_trace,
+    allow_zero_strength_endpoints=allow_zero_strength_endpoints,
+    allow_negative_turn=allow_negative_turn,
   )
   if not solved.converged or solved.shock.field is None:
     raise ValueError(
@@ -3729,6 +3980,10 @@ def solve_marched_attached_shock_chain_cell_from_reflected_zone_or_termination(
   invariant_tolerance: float = 1.0e-10,
   shock_angle_tolerance_rad: float = 1.0e-2,
   maximum_segment_iterations: int = 24,
+  allow_zero_strength_start: bool = False,
+  zero_strength_start_trace: Sequence[MocChainBoundarySample] | None = None,
+  allow_zero_strength_endpoints: bool = False,
+  allow_negative_turn: bool = False,
 ) -> MocPostShockChainCellSolve | MocChainTerminationDecision:
   """Solve a reflected-zone cell or return its typed upstream-boundary stop.
 
@@ -3780,6 +4035,10 @@ def solve_marched_attached_shock_chain_cell_from_reflected_zone_or_termination(
     invariant_tolerance=invariant_tolerance,
     shock_angle_tolerance_rad=shock_angle_tolerance_rad,
     maximum_segment_iterations=maximum_segment_iterations,
+    allow_zero_strength_start=allow_zero_strength_start,
+    zero_strength_start_trace=zero_strength_start_trace,
+    allow_zero_strength_endpoints=allow_zero_strength_endpoints,
+    allow_negative_turn=allow_negative_turn,
   )
   if not solved.converged or solved.shock.field is None:
     reason = (
@@ -3841,8 +4100,13 @@ def solve_uniform_attached_shock_field(
   invariant_tolerance: float = 1.0e-10,
   shock_angle_tolerance_rad: float = 1.0e-2,
   incoming_handoff: Sequence[MocChainBoundarySample] | None = None,
+  allow_negative_turn: bool = False,
 ) -> MocFreeBoundaryShockResult:
-  """Solve the uniform-upstream linear-turn attached-shock reference case."""
+  """Solve a uniform-upstream linear-turn attached-shock reference case.
+
+  Negative turns require the explicit ``allow_negative_turn`` opt-in, matching
+  :func:`solve_marched_attached_shock_field`.
+  """
 
   if not isinstance(upstream_state, CharacteristicState):
     return _failure(
@@ -3895,5 +4159,6 @@ def solve_uniform_attached_shock_field(
     position_tolerance_m=position_tolerance_m,
     invariant_tolerance=invariant_tolerance,
     shock_angle_tolerance_rad=shock_angle_tolerance_rad,
+    allow_negative_turn=allow_negative_turn,
   )
 ####

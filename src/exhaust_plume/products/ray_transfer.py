@@ -80,6 +80,9 @@ class SpectralRayTransferProduct(ContractModel):
         columns=columns,
         name='source_radiance',
     )
+    if any(value < 0. for row in source for value in row):
+      raise ValueError('Source spectral radiance must be nonnegative.')
+    ####
     transmittance = validateMatrix(
         self.background_transmittance,
         rows=rows,

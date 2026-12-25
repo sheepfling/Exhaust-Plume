@@ -1,0 +1,147 @@
+{
+  "schema_id": "nasa-fastrac-2000-measurement-intake@1",
+  "source_id": "x34_fastrac_plume_2000",
+  "source_title": "Laser Transmission Measurements of Soot Extinction Coefficients in the Exhaust Plume of the X-34 60k-lb Thrust Fastrac Rocket Engine",
+  "authors": [
+    "C. C. Dobson",
+    "R. H. Eskridge",
+    "M. H. Lee"
+  ],
+  "publication": "NASA/TP-2000-210075 (2000)",
+  "source_record_url": "https://ntrs.nasa.gov/citations/20000044344",
+  "source_pdf_url": "https://ntrs.nasa.gov/api/citations/20000044344/downloads/20000044344.pdf",
+  "source_pdf_sha256": null,
+  "source_pdf_digest_status": "not computed; the source PDF is not staged locally",
+  "source_terms": "NASA NTRS record states Work of the US Government; Public Use Permitted.",
+  "case_id": "FASTRAC-TEST-21",
+  "engine": {
+    "propellants": "liquid oxygen and kerosene",
+    "test_facility": "NASA Marshall Space Flight Center Test Facility 116",
+    "firing_year": 1998
+  },
+  "status": "sensor-space screening candidate; no provider-bound comparison accepted",
+  "measurement_space": "Instrument-filtered apparent plume spectral radiance estimate and detector-channel-to-radiometer emission time-lag summaries.",
+  "radiance_estimates": [
+    {
+      "test_number": 21,
+      "channel": 1,
+      "average_signal_V": 0.515,
+      "equivalent_plume_power_mW": 2.49,
+      "reported_spectral_radiance": 1.2,
+      "reported_unit": "W cm^-2 sr^-1 um^-1",
+      "field_of_view_fwhm_cm": 14.0,
+      "source_location": "NASA/TP-2000-210075, printed page 22"
+    },
+    {
+      "test_number": 21,
+      "channel": 2,
+      "average_signal_V": 0.683,
+      "equivalent_plume_power_mW": 3.18,
+      "reported_spectral_radiance": 0.84,
+      "reported_unit": "W cm^-2 sr^-1 um^-1",
+      "field_of_view_fwhm_cm": 19.0,
+      "source_location": "NASA/TP-2000-210075, printed page 22"
+    }
+  ],
+  "spectral_response": {
+    "nominal_center_wavelength_nm": 515.4,
+    "nominal_filter_fwhm_nm": 10.0,
+    "effective_filter_fwhm_nm": 20.0,
+    "effective_filter_note": "The report attributes the broader effective passband to the detector acceptance cone.",
+    "accepted_solid_angle_sr": 0.00067
+  },
+  "planck_consistency_screen": {
+    "status": "unit-consistency-screen-only",
+    "radiance_conversion": {
+      "from_unit": "W cm^-2 sr^-1 um^-1",
+      "to_unit": "W m^-2 sr^-1 m^-1",
+      "multiply_by": 10000000000.0
+    },
+    "method": "Convert each reported apparent spectral-radiance estimate to SI, then invert monochromatic Planck radiance at the nominal 515.4 nm center wavelength with unit emissivity.",
+    "bandpass_weighting_applied": false,
+    "effective_filter_fwhm_nm": 20.0,
+    "channel_brightness_temperature_K": [
+      {
+        "channel": 1,
+        "radiance_W_m2_sr_m": 12000000000.0,
+        "brightness_temperature_K": 2230.241254671225
+      },
+      {
+        "channel": 2,
+        "radiance_W_m2_sr_m": 8400000000.0,
+        "brightness_temperature_K": 2168.4504880814993
+      }
+    ],
+    "mean_channel_brightness_temperature_K": 2199.345871376362,
+    "report_approximate_blackbody_temperature_K": 2200.0,
+    "mean_minus_report_temperature_K": -0.654128623638,
+    "interpretation": "The monochromatic channel-equivalent values reproduce the report's approximate 2200 K radiance-equivalence summary. This is a unit and component consistency check only; it is not a measured gas or soot temperature, a filter-response calculation, a provider comparison, or physical validation. The two channel FOVs differ, so their mean is only a summary check, not a spatially aggregated measurement."
+  },
+  "acquisition": {
+    "sample_rate_hz_per_channel": 20000,
+    "adc_resolution_bits": 12,
+    "timestamp_tick_s": 0.055,
+    "source_location": "NASA/TP-2000-210075, printed page 6",
+    "raw_time_history_in_report_or_corpus": false,
+    "radiance_uncertainty_reported_for_these_two_estimates": false
+  },
+  "time_lag_reference": {
+    "sensor": "separate broadband radiometer",
+    "radiometer_field_of_view_location": "on engine axis, approximately 76 cm from nozzle exit",
+    "spatial_offset_note": "The radiometer view is approximately 67 cm upstream of the transmissometer optic plane; absolute lag values depend on this separation."
+  },
+  "emission_time_lags_test_21": [
+    {
+      "channel": 1,
+      "lag_us": 505.0,
+      "rms_deviation_us": 32.8,
+      "reported_deviation_percent": 6.48,
+      "source_location": "Table 7, NASA/TP-2000-210075, printed page 23"
+    },
+    {
+      "channel": 2,
+      "lag_us": 345.0,
+      "rms_deviation_us": 18.5,
+      "reported_deviation_percent": 5.37,
+      "source_location": "Table 7, NASA/TP-2000-210075, printed page 23"
+    },
+    {
+      "channel": 3,
+      "lag_us": 544.0,
+      "rms_deviation_us": 22.2,
+      "reported_deviation_percent": 4.08,
+      "source_location": "Table 7, NASA/TP-2000-210075, printed page 23"
+    },
+    {
+      "channel": 4,
+      "lag_us": null,
+      "rms_deviation_us": null,
+      "reported_deviation_percent": null,
+      "source_location": "Table 7, NASA/TP-2000-210075, printed page 23; no test-21 value reported"
+    }
+  ],
+  "operator_candidate": "op.sensor.bandpass-detector",
+  "comparison_eligibility": {
+    "signature": "Narrow sensor-space band-radiance comparison may be assessed after the instrument response, field of view, exact source state, and uncertainty are bound. These estimates are not intrinsic spectral radiant intensity and do not provide a resolved radiance field.",
+    "ray_transfer": "Not eligible: the measurements are field-of-view integrated and do not provide per-ray radiance or transmittance.",
+    "focal_plane_array": "Not eligible: the receiver uses four photodiode channels, not a focal-plane pixel array; raw detector counts and a calibrated pixel map are absent.",
+    "mission_time": "Not eligible for time-resolved mission validation: published lags are detector-channel-to-radiometer cross-correlations between spatially separated views, and raw synchronized signal histories are unavailable.",
+    "flow_source": "Not eligible to admit a plume-flow source: no provider-bound local flow, temperature, or soot field is supplied by this measurement summary."
+  },
+  "required_follow_up": [
+    "Acquire the original synchronized detector time histories and timebase for test 21.",
+    "Acquire pretest and posttest channel calibrations, detector response, and the measured filter transmission curve.",
+    "Bind exact beam and radiometer field-of-view geometry, test operating conditions, and the report's radiometric reduction assumptions.",
+    "Establish observation uncertainty and an independent test/case split before any provider comparison."
+  ],
+  "limitations": [
+    "The published radiance values are band- and field-of-view-integrated apparent-radiance estimates derived from detector signals, not direct spectral radiance samples on a wavelength grid.",
+    "The estimated values use the axial field of view as an effective surface area and are not source-integrated radiant intensity.",
+    "Only two channel estimates are tabulated for test 21; there is no resolved angular map, calibrated spectrum, or raw synchronized emission-radiance time history in the report or staged corpus member. The report's plotted transmission histories are a different observable.",
+    "The report's equivalent blackbody temperature is a radiance-equivalence summary, not a measured local gas or soot temperature.",
+    "No provider-bound comparison, held-out acceptance, physical validation, or production claim is created by this intake record."
+  ],
+  "provider_comparison_created": false,
+  "physical_validation_verified": false,
+  "production_claim_allowed": false
+}

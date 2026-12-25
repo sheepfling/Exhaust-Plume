@@ -21,6 +21,18 @@ def _matrix() -> dict[str, Any]:
 ####
 
 
+def test_matrix_distinguishes_product_targets_from_optical_intermediate() -> None:
+  from scripts.validate_lane_releases import REQUIRED_PRODUCT_ACCEPTANCE_IDS
+
+  matrix = _matrix()
+  assert matrix['product_capabilities'] == REQUIRED_PRODUCT_ACCEPTANCE_IDS
+  direct = set(matrix['products'])
+  targets = set(matrix['product_capabilities'].values())
+  assert targets - direct == {'plume.image.spectral-radiance@1'}
+  assert direct - targets == {'plume.optical.spectral-ray-transfer@1'}
+####
+
+
 def _active_descriptors() -> dict[str, Any]:
   providers = (
     GrayRayTransferProvider(),
@@ -49,6 +61,24 @@ def test_fidelity_matrix_has_separate_active_and_downstream_lanes() -> None:
   assert lanes['optical-transfer-v1']['status'] == 'active'
   assert lanes['focal-plane-array-v1']['status'] == 'validated-downstream'
   assert lanes['shock-cell-basic-v1']['focal_plane_array'] == 'not_supported'
+####
+
+
+def test_axisymmetric_moc_research_lane_is_separate_and_nonpromotable() -> None:
+  matrix = _matrix()
+  research_lanes = {
+    lane['lane_id']: lane
+    for lane in matrix['research_solver_lanes']
+  }
+  axisymmetric = research_lanes['axisymmetric-moc-research-v1']
+
+  assert axisymmetric['geometry'] == 'axisymmetric-meridional'
+  assert axisymmetric['product_capabilities'] == []
+  assert axisymmetric['production_claim_allowed'] is False
+  assert axisymmetric['physical_source_admission_allowed'] is False
+  assert 'subsonic radial stations' in axisymmetric['unsupported_inputs']
+  assert 'radially varying total temperature' in axisymmetric['unsupported_inputs']
+  assert axisymmetric['validation_status'].startswith('local-equation-and-contract-tests-only')
 ####
 
 
@@ -93,16 +123,53 @@ def test_active_provider_capabilities_match_their_fidelity_lane() -> None:
 ####
 
 
-def test_basic_lane_explicitly_blocks_signature_ray_and_detector_promotion() -> None:
+def test_model_signature_compositions_are_explicit_and_non_promotable() -> None:
+  matrix = _matrix()
+  lanes = {
+    lane['lane_id']: lane
+    for lane in matrix['lanes']
+  }
+  basic = lanes['shock-cell-basic-v1']
+  forbidden = set(basic['forbidden_capabilities'])
+  assert basic['advertised_capabilities'] == ['plume.visual.sectioned-tube@1']
+  assert 'plume.signature.spectral-radiant-intensity@1' in forbidden
+  assert 'plume.optical.spectral-ray-transfer@1' in forbidden
+  assert 'plume.image.spectral-radiance@1' in forbidden
+  assert 'quick-look only' in basic['claim_ceiling'].lower()
+  assert 'not a mainline or production decision source' in basic['claim_ceiling'].lower()
+  assert basic['complexity_policy'].startswith('frozen-ceiling')
+
+  compositions = matrix['downstream_signature_compositions']
+  source_lanes = {
+    lane_id
+    for composition in compositions
+    for lane_id in composition['source_model_lanes']
+  }
+  assert source_lanes == {
+    'shock-cell-basic-v1',
+    'shock-cell-reduced-order-v1',
+    'straight-integral-v1',
+    'washed-integral-v1',
+    'planar-moc-primitives-v1',
+  }
+  for composition in compositions:
+    assert composition['output_capability'] == (
+      'plume.signature.spectral-radiant-intensity@1'
+    )
+    assert composition['production_claim_allowed'] is False
+    assert composition['fpa_source_eligible'] is False
+  ####
+####
+
+
+def test_basic_lane_explicitly_blocks_resolved_ray_and_fpa_promotion() -> None:
   basic = next(
     lane for lane in _matrix()['lanes']
     if lane['lane_id'] == 'shock-cell-basic-v1'
   )
   forbidden = set(basic['forbidden_capabilities'])
-  assert 'plume.signature.spectral-radiant-intensity@1' in forbidden
   assert 'plume.optical.spectral-ray-transfer@1' in forbidden
   assert 'plume.image.spectral-radiance@1' in forbidden
-  assert basic['complexity_policy'].startswith('frozen-ceiling')
 ####
 
 

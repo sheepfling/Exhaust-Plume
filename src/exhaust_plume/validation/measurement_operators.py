@@ -1,11 +1,11 @@
 """Small, explicit measurement-space operators for validation comparisons.
 
 These helpers deliberately operate on plain spectral arrays rather than
-changing a product's meaning.  They model the numerical parts of a sensor
-operator that are unambiguous from the available data: interpolation onto a
+changing a product's meaning. They model numerical transformations whose
+inputs are declared: coordinate-density conversion, interpolation onto a
 requested wavelength grid, peak normalization, and trapezoidal band
-integration.  Detector response, line-of-sight geometry, atmosphere, and
-source/path separation remain outside this module.
+integration. Detector response, line-of-sight geometry, atmosphere, and
+source/path separation remain explicit upstream or downstream operators.
 """
 
 from __future__ import annotations
@@ -18,6 +18,9 @@ from math import isfinite
 SPECTRAL_SAMPLING_OPERATOR_ID = 'op.sensor.spectral-sampling'
 PEAK_NORMALIZATION_OPERATOR_ID = 'op.sensor.peak-normalize-spectrum'
 BAND_INTEGRATION_OPERATOR_ID = 'op.sensor.band-integral'
+SPECTRAL_DENSITY_COORDINATE_TRANSFORM_OPERATOR_ID = (
+  'op.sensor.spectral-density-coordinate-transform'
+)
 
 FloatMatrix = tuple[tuple[float, ...], ...]
 BoolMatrix = tuple[tuple[bool, ...], ...]
@@ -53,6 +56,36 @@ class BandIntegratedSpectrum:
   band_max_m: float
   values: tuple[float, ...]
   validity_mask: tuple[bool, ...]
+####
+
+
+@dataclass(frozen=True, slots=True)
+class WavenumberToWavelengthDensity:
+  """Spectral-density rows transformed from cm^-1 to wavelength in metres."""
+
+  source_wavenumbers_cm_inverse: tuple[float, ...]
+  wavelengths_m: tuple[float, ...]
+  spectral_density_per_m: FloatMatrix
+  jacobian_cm_inverse_per_m: tuple[float, ...]
+  validity_mask: BoolMatrix
+  input_units: str
+  output_units: str
+  operator_id: str = SPECTRAL_DENSITY_COORDINATE_TRANSFORM_OPERATOR_ID
+####
+
+
+@dataclass(frozen=True, slots=True)
+class WavelengthToWavenumberDensity:
+  """Spectral-density rows transformed from wavelength metres to cm^-1."""
+
+  source_wavelengths_m: tuple[float, ...]
+  wavenumbers_cm_inverse: tuple[float, ...]
+  spectral_density_per_cm_inverse: FloatMatrix
+  jacobian_m_per_cm_inverse: tuple[float, ...]
+  validity_mask: BoolMatrix
+  input_units: str
+  output_units: str
+  operator_id: str = SPECTRAL_DENSITY_COORDINATE_TRANSFORM_OPERATOR_ID
 ####
 
 
@@ -114,6 +147,150 @@ def _validated_inputs(
   matrix = _matrix(values, column_count=len(wavelengths), field_name='values')
   mask = _mask(validity_mask, row_count=len(matrix), column_count=len(wavelengths))
   return wavelengths, matrix, mask
+####
+
+
+def convert_wavenumber_density_rows_to_wavelength_density(
+    wavenumbers_cm_inverse: tuple[float, ...] | list[float],
+    spectral_density_per_cm_inverse: tuple[tuple[float, ...], ...]
+    | list[tuple[float, ...]]
+    | list[list[float]],
+    *,
+    input_units: str,
+    output_units: str,
+    validity_mask: tuple[tuple[bool, ...], ...]
+    | list[tuple[bool, ...]]
+    | list[list[bool]]
+    | None = None,
+) -> WavenumberToWavelengthDensity:
+  """Convert spectral densities in cm^-1 coordinates to densities per metre.
+
+  The absolute Jacobian is ``abs(d(wavenumber_cm_inverse)/d(wavelength_m))``
+  = ``0.01 / wavelength_m**2``. Values and masks are reordered together so
+  the returned wavelength axis is strictly increasing. This changes spectral
+  density values, not just their coordinate labels. Units are caller-declared
+  because this operator does not infer whether a row is absolute radiometry
+  or a relative curve.
+  """
+
+  wavenumbers = tuple(float(value) for value in wavenumbers_cm_inverse)
+  if not wavenumbers or any(not isfinite(value) or value <= 0.0 for value in wavenumbers):
+    raise ValueError('wavenumbers_cm_inverse must be finite, positive, and non-empty')
+  ####
+  if any(right <= left for left, right in zip(wavenumbers, wavenumbers[1:])):
+    raise ValueError('wavenumbers_cm_inverse must be strictly increasing')
+  ####
+  if not isinstance(input_units, str) or not input_units.strip():
+    raise ValueError('input_units must be a non-empty string')
+  ####
+  if not isinstance(output_units, str) or not output_units.strip():
+    raise ValueError('output_units must be a non-empty string')
+  ####
+  matrix = _matrix(
+    spectral_density_per_cm_inverse,
+    column_count=len(wavenumbers),
+    field_name='spectral_density_per_cm_inverse',
+  )
+  source_mask = _mask(validity_mask, row_count=len(matrix), column_count=len(wavenumbers))
+  source_indices = tuple(range(len(wavenumbers) - 1, -1, -1))
+  source_wavenumbers = tuple(wavenumbers[index] for index in source_indices)
+  wavelengths = tuple(0.01 / value for value in source_wavenumbers)
+  jacobian = tuple(0.01 / (wavelength * wavelength) for wavelength in wavelengths)
+  if any(not isfinite(value) or value <= 0.0 for value in wavelengths + jacobian):
+    raise ValueError('wavenumber axis produces a non-finite wavelength Jacobian')
+  ####
+  converted_rows: list[tuple[float, ...]] = []
+  converted_masks: list[tuple[bool, ...]] = []
+  for row, row_mask in zip(matrix, source_mask, strict=True):
+    converted_row: list[float] = []
+    converted_mask = tuple(row_mask[index] for index in source_indices)
+    for index, jacobian_value, is_valid in zip(source_indices, jacobian, converted_mask, strict=True):
+      value = row[index] * jacobian_value if is_valid else 0.0
+      if not isfinite(value):
+        raise ValueError('converted spectral density must remain finite')
+      ####
+      converted_row.append(value)
+    ####
+    converted_rows.append(tuple(converted_row))
+    converted_masks.append(converted_mask)
+  ####
+  return WavenumberToWavelengthDensity(
+    source_wavenumbers_cm_inverse=source_wavenumbers,
+    wavelengths_m=wavelengths,
+    spectral_density_per_m=tuple(converted_rows),
+    jacobian_cm_inverse_per_m=jacobian,
+    validity_mask=tuple(converted_masks),
+    input_units=input_units,
+    output_units=output_units,
+  )
+####
+
+
+def convert_wavelength_density_rows_to_wavenumber_density(
+    wavelengths_m: tuple[float, ...] | list[float],
+    spectral_density_per_m: tuple[tuple[float, ...], ...]
+    | list[tuple[float, ...]]
+    | list[list[float]],
+    *,
+    input_units: str,
+    output_units: str,
+    validity_mask: tuple[tuple[bool, ...], ...]
+    | list[tuple[bool, ...]]
+    | list[list[bool]]
+    | None = None,
+) -> WavelengthToWavenumberDensity:
+  """Convert spectral densities per metre into densities in cm^-1 coordinates.
+
+  The absolute Jacobian is ``abs(d(wavelength_m)/d(wavenumber_cm_inverse))``
+  = ``0.01 / wavenumber_cm_inverse**2``. Values and masks are reordered
+  together so the returned wavenumber axis is strictly increasing. Units are
+  caller-declared; relative curves remain relative after the transformation.
+  """
+
+  wavelengths = _axis(wavelengths_m, 'wavelengths_m')
+  if not isinstance(input_units, str) or not input_units.strip():
+    raise ValueError('input_units must be a non-empty string')
+  ####
+  if not isinstance(output_units, str) or not output_units.strip():
+    raise ValueError('output_units must be a non-empty string')
+  ####
+  matrix = _matrix(
+    spectral_density_per_m,
+    column_count=len(wavelengths),
+    field_name='spectral_density_per_m',
+  )
+  source_mask = _mask(validity_mask, row_count=len(matrix), column_count=len(wavelengths))
+  source_indices = tuple(range(len(wavelengths) - 1, -1, -1))
+  source_wavelengths = tuple(wavelengths[index] for index in source_indices)
+  wavenumbers = tuple(0.01 / value for value in source_wavelengths)
+  jacobian = tuple(0.01 / (wavenumber * wavenumber) for wavenumber in wavenumbers)
+  if any(not isfinite(value) or value <= 0.0 for value in wavenumbers + jacobian):
+    raise ValueError('wavelength axis produces a non-finite wavenumber Jacobian')
+  ####
+  converted_rows: list[tuple[float, ...]] = []
+  converted_masks: list[tuple[bool, ...]] = []
+  for row, row_mask in zip(matrix, source_mask, strict=True):
+    converted_row: list[float] = []
+    converted_mask = tuple(row_mask[index] for index in source_indices)
+    for index, jacobian_value, is_valid in zip(source_indices, jacobian, converted_mask, strict=True):
+      value = row[index] * jacobian_value if is_valid else 0.0
+      if not isfinite(value):
+        raise ValueError('converted spectral density must remain finite')
+      ####
+      converted_row.append(value)
+    ####
+    converted_rows.append(tuple(converted_row))
+    converted_masks.append(converted_mask)
+  ####
+  return WavelengthToWavenumberDensity(
+    source_wavelengths_m=source_wavelengths,
+    wavenumbers_cm_inverse=wavenumbers,
+    spectral_density_per_cm_inverse=tuple(converted_rows),
+    jacobian_m_per_cm_inverse=jacobian,
+    validity_mask=tuple(converted_masks),
+    input_units=input_units,
+    output_units=output_units,
+  )
 ####
 
 
@@ -280,7 +457,12 @@ __all__ = (
   'PEAK_NORMALIZATION_OPERATOR_ID',
   'PeakNormalizedSpectrum',
   'SPECTRAL_SAMPLING_OPERATOR_ID',
+  'SPECTRAL_DENSITY_COORDINATE_TRANSFORM_OPERATOR_ID',
   'SampledSpectrum',
+  'WavelengthToWavenumberDensity',
+  'WavenumberToWavelengthDensity',
+  'convert_wavelength_density_rows_to_wavenumber_density',
+  'convert_wavenumber_density_rows_to_wavelength_density',
   'integrate_spectral_band_rows',
   'peak_normalize_spectral_rows',
   'sample_spectral_rows',

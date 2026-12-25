@@ -1,7 +1,13 @@
 # Product MVP guide
 
-This tranche delivers two local, file-driven products on top of the versioned
-provider/session/snapshot contracts.
+This guide covers local workflows and the downstream Focal-Plane Array (FPA)
+boundary on the versioned contracts. The
+[master plan](product_suite_master_plan_v1.md) tracks acceptance for all three
+products. The latest full offline diagnostic passed the package smoke and
+static checks, but pytest recorded 336 failures and 10 errors. External
+acceptance remains open for each product. See the
+[completion ledger](product_suite_completion_plan_v1.md) for the run scope.
+The repository's `docs/validation/PRODUCT_LANE_STATUS.md` records lane boundaries.
 
 ## Visualization
 
@@ -11,10 +17,12 @@ provider/session/snapshot contracts.
 exhaust-plume-visualize \
   --config fixtures/products/visual_asset_v1.json \
   --channel core_radius_fraction \
+  --no-preview \
   --output-dir visual-output
 ```
 
-The command writes:
+The command writes the JSON and mesh files below. With the `plot` extra
+installed, omit `--no-preview` to also write the PNG.
 
 - `visual_result.json`: validated sectioned-tube result with claims,
   applicability, snapshot metadata, and provenance;
@@ -30,22 +38,53 @@ adapter constructs an engineering-approximate axisymmetric envelope from
 finite x/r zone geometry. It is a display product, not a conservative mesh or
 a physical plume-end model.
 
-The first analytical provider is available through the same lifecycle:
+The analytical provider is available through the same lifecycle. This example
+constructs a uniform exit and ambient state and requests a bounded visual.
 
 ```python
 from exhaust_plume import (
+    AmbientInput,
+    CaloricallyPerfectGas,
+    NozzleExitInput,
+    Pose,
     StraightAnalyticalDefinition,
     StraightAnalyticalOperatingState,
     StraightAnalyticalProvider,
+    VISUAL_SECTIONED_TUBE_V1,
+    VisualSampling,
+    VisualSectionedTubeRequest,
+    derive_ambient_state,
+    derive_uniform_nozzle_exit,
 )
 
+gas = CaloricallyPerfectGas.dry_air(gamma=1.4)
+exit_state = derive_uniform_nozzle_exit(
+    NozzleExitInput(mach=2.0, total_pressure_Pa=800000.0,
+                    total_temperature_K=1000.0, exit_radius_m=1.0),
+    gas,
+)
+ambient_state = derive_ambient_state(
+    AmbientInput(pressure_Pa=100000.0, temperature_K=288.0), gas,
+)
+request = VisualSectionedTubeRequest(
+    output_frame_id="source-local",
+    sampling=VisualSampling(maximum_section_count=16, maximum_axial_extent_m=8.0),
+)
 session = StraightAnalyticalProvider().create_session(
     definition=StraightAnalyticalDefinition(nozzle_radius_m=1.0),
 )
-snapshot = session.snapshot(
-    StraightAnalyticalOperatingState(nozzle_exit=exit_state, ambient=ambient_state),
-)
-result = snapshot.evaluate(VISUAL_SECTIONED_TUBE_V1, request)
+try:
+    snapshot = session.snapshot(
+        StraightAnalyticalOperatingState(nozzle_exit=exit_state, ambient=ambient_state),
+        source_pose=Pose(
+            frame_id="world",
+            translation_m=(0.0, 0.0, 0.0),
+            rotation_xyzw=(0.0, 0.0, 0.0, 1.0),
+        ),
+    )
+    result = snapshot.evaluate(VISUAL_SECTIONED_TUBE_V1, request)
+finally:
+    session.close()
 ```
 
 The analytical provider advertises only
@@ -66,10 +105,12 @@ request:
 exhaust-plume-signature \
   --asset fixtures/products/signature_asset_v1.json \
   --request fixtures/products/signature_request_v1.json \
+  --no-plots \
   --output-dir signature-output
 ```
 
-The command writes:
+The command writes the JSON and CSV files below. With the `plot` extra
+installed, omit `--no-plots` to also write the PNG files.
 
 - `signature_result.json`: wavelength-resolved directional intensity with
   status, validity, uncertainty, claims, applicability, and provenance;
@@ -91,7 +132,7 @@ axis coordinate and therefore requires strictly positive bracketing values.
 ```bash
 exhaust-plume-signature \
   --asset fixtures/products/signature_time_asset_v1.json \
-  --request fixtures/products/signature_request_v1.json \
+  --request fixtures/products/signature_time_request_v1.json \
   --time-s 0.5 \
   --time-model prescribed_transient \
   --no-plots
@@ -132,9 +173,25 @@ reclassified as new validation fixtures.
 ## Verification boundary
 
 Both commands are deterministic and package with the core library. PNG output
-uses the optional plotting dependency; JSON/CSV/OBJ output does not. The
-resolved ray-transfer/FPA surface remains contract-only, and CPU/GPU
-acceleration, curved or rotor-washed providers, thermochemistry, chemistry,
-and advanced shock topology remain excluded. Exact vacuum, rarefied/atomistic
-flow, physical spectroscopy, radiation transport, and detector modeling also
-remain excluded.
+uses the optional plotting dependency; JSON/CSV/OBJ output does not. These
+commands cover the straight visual and lookup-backed Signature workflows.
+The CLIs stage generated files before publishing them to the output directory.
+An export or plotting failure leaves existing files untouched. Publication uses
+atomic replacement per file and attempts to restore prior files if replacement
+fails. If rollback also fails, the error identifies the retained backup
+directory. Unrelated files are preserved.
+Separate APIs provide ray-transfer and downstream detector composition with
+explicit source and calibration requirements. Local synthetic checks do not
+establish measured FPA acceptance or globally coupled physical-flow closure.
+See the [execution roadmap](product_suite_execution_roadmap_v1.md) for the
+current product gates and supported fidelity boundaries.
+
+## Focal-Plane Array
+
+FPA is a downstream Python workflow. The package does not expose a separate
+FPA console command or advertise a validated FPA provider. The
+[visualization evaluation plan](visualization_evaluation_plan_v1.md) describes
+the available local gallery views and their evidence limits. Inputs must carry
+resolved radiance and explicit source and detector context. Synthetic gallery
+results demonstrate software composition only. Measured image acceptance
+remains open.

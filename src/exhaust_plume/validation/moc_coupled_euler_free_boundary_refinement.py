@@ -62,7 +62,13 @@ class MocReflectedDomainCoupledEulerFreeBoundaryRefinementStatus(str, Enum):
 
 @dataclass(frozen=True, slots=True)
 class MocReflectedDomainCoupledEulerFreeBoundaryRefinementCase:
-  """One fresh coupled-field solve and its independent audit."""
+  """One fresh coupled-field solve and its independent audit.
+
+  ``request`` is the exact effective request retained by the solver.  A
+  physical-field continuation solve may add source-derived boundary profiles
+  before consuming it; the run-level configuration retains the caller's base
+  request and declared mesh ladder.
+  """
 
   resolution: tuple[int, int]
   request: MocReflectedDomainCoupledEulerFreeBoundaryRequest
@@ -808,10 +814,13 @@ def run_reflected_domain_coupled_euler_free_boundary_refinement(
       result = _failed_result(case_request, f'fresh coupled Euler solve raised: {error}')
     ####
     audit = measure_reflected_domain_coupled_euler_free_boundary(result)
+    effective_request = (
+      case_request if result.request is None else result.request
+    )
     cases.append(
       MocReflectedDomainCoupledEulerFreeBoundaryRefinementCase(
         resolution=resolution,
-        request=case_request,
+        request=effective_request,
         result=result,
         audit=audit,
       )

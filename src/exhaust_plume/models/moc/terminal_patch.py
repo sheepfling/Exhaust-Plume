@@ -127,8 +127,9 @@ class MocReflectedTraceCompressionProfile:
   The default profile retains the established affine endpoint baseline.  An
   explicit opt-in can instead use the retained reflected trace as a
   piecewise-linear baseline in ordinate.  A non-negative ``4*s*(1-s)``
-  envelope supplies a strictly positive interior compression while retaining
-  zero-strength Mach-wave endpoints.  This is an explicit research closure
+  envelope supplies a signed interior compression while retaining zero-strength
+  Mach-wave endpoints. ``compression_turn_sign`` selects the signed shock side.
+  This is an explicit research closure
   for a continued-chain experiment; it is not the missing canonical
   expansion/remeshing solution.
   """
@@ -140,6 +141,7 @@ class MocReflectedTraceCompressionProfile:
   baseline_flow_angles_rad: tuple[float, ...]
   envelope_skew: float = 0.0
   use_interpolated_trace_baseline: bool = False
+  compression_turn_sign: int = 1
 
   def __post_init__(self) -> None:
     if len(self.source_trace) < 3:
@@ -164,6 +166,13 @@ class MocReflectedTraceCompressionProfile:
     ####
     if not isinstance(self.use_interpolated_trace_baseline, bool):
       raise TypeError('use_interpolated_trace_baseline must be a bool')
+    ####
+    if (
+      isinstance(self.compression_turn_sign, bool)
+      or not isinstance(self.compression_turn_sign, int)
+      or self.compression_turn_sign not in (-1, 1)
+    ):
+      raise ValueError('compression_turn_sign must be either -1 or 1')
     ####
     if any(
       not isinstance(sample, MocChainBoundarySample)
@@ -225,7 +234,10 @@ class MocReflectedTraceCompressionProfile:
     )
     envelope = 4.0 * fraction * (1.0 - fraction)
     envelope *= 1.0 + self.envelope_skew * (2.0 * fraction - 1.0)
-    return float(baseline + self.compression_amplitude_rad * envelope)
+    return float(
+      baseline
+      + self.compression_turn_sign * self.compression_amplitude_rad * envelope
+    )
   ####
 
   def _interpolated_trace_baseline_at(self, ordinate: float) -> float:
@@ -267,6 +279,7 @@ class MocReflectedTraceCompressionProfile:
       'target_centerline_y_m': self.target_centerline_y_m,
       'target_centerline_flow_angle_rad': self.target_centerline_flow_angle_rad,
       'compression_amplitude_rad': self.compression_amplitude_rad,
+      'compression_turn_sign': self.compression_turn_sign,
       'envelope_skew': self.envelope_skew,
       'baseline_flow_angles_rad': list(self.baseline_flow_angles_rad),
       'endpoint_turns_are_zero': True,
@@ -441,12 +454,15 @@ def build_reflected_trace_compression_profile(
   target_centerline_flow_angle_rad: float = 0.0,
   envelope_skew: float = 0.0,
   use_interpolated_trace_baseline: bool = False,
+  compression_turn_sign: int = 1,
 ) -> MocReflectedTraceCompressionProfile:
-  """Build the explicit positive-turn profile used by the research lane.
+  """Build the explicit signed-turn profile used by the research lane.
 
   The established affine endpoint baseline remains the default for
   compatibility.  The retained-trace baseline is reserved for callers that
-  explicitly opt into the trace-referenced global research lane.
+  explicitly opt into the trace-referenced global research lane. The positive
+  amplitude is a magnitude; ``compression_turn_sign`` selects the compression
+  side and defaults to the established positive-turn convention.
   """
 
   trace = tuple(samples)
@@ -502,6 +518,7 @@ def build_reflected_trace_compression_profile(
     baseline_flow_angles_rad=baseline,
     envelope_skew=skew,
     use_interpolated_trace_baseline=use_interpolated_trace_baseline,
+    compression_turn_sign=compression_turn_sign,
   )
 ####
 

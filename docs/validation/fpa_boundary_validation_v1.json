@@ -1,5 +1,6 @@
 {
   "report_id": "exhaust-plume-fpa-boundary-validation-v1",
+  "report_scope": "Historical deterministic FPA boundary packet; subsequent synthetic noise and full-well behavior is recorded in fpa_noise_sampling_validation_v1.json and fpa_full_well_validation_v1.json.",
   "schema_version": "plume.validation-report@1",
   "source_commit": "42937a22708f0a6687f31113b2cfba572e681693",
   "reproduction": {

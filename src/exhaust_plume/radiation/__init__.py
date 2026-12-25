@@ -1,5 +1,14 @@
 """Radiative-transfer kernels used by bounded optical providers."""
 
+from exhaust_plume.radiation.axisymmetric import (
+  AXISYMMETRIC_RADIAL_CHORD_OPERATOR_ID,
+  ZONE_EMISSIVITY_TO_ABSORPTION_OPERATOR_ID,
+  AxisymmetricChordRadianceResult,
+  AxisymmetricRadialRadianceProfile,
+  ZoneEmissivityAbsorptionResult,
+  absorption_coefficients_from_zone_emissivity,
+  integrate_axisymmetric_radial_radiance,
+)
 from exhaust_plume.radiation.gray import (
   GrayTransferResult,
   HomogeneousSegment,
@@ -27,6 +36,13 @@ from exhaust_plume.radiation.lines import (
 )
 
 __all__ = (
+  'AXISYMMETRIC_RADIAL_CHORD_OPERATOR_ID',
+  'ZONE_EMISSIVITY_TO_ABSORPTION_OPERATOR_ID',
+  'AxisymmetricChordRadianceResult',
+  'AxisymmetricRadialRadianceProfile',
+  'ZoneEmissivityAbsorptionResult',
+  'absorption_coefficients_from_zone_emissivity',
+  'integrate_axisymmetric_radial_radiance',
   'GrayTransferResult',
   'HomogeneousSegment',
   'compose_homogeneous_segments',

@@ -1,10 +1,11 @@
-"""Source-bound views for the deterministic downstream FPA operators.
+"""Source-bound views for the downstream FPA operators and seeded samples.
 
 The focal-plane array is deliberately not a fifth plume provider.  This
-module consumes an explicit :class:`FpaPixelImage`, optional deterministic ADC
-output, and an explicit upstream ray-result identity.  It exposes detector
-arrays and declared image-plane metadata without inventing rays, optical depth,
-noise realizations, detections, or validation evidence.
+module consumes an explicit :class:`FpaPixelImage`, optional deterministic and
+sampled digitization results, an optional seeded detector sample, and an
+explicit upstream ray-result identity. It exposes detector arrays and declared
+image-plane metadata without inventing rays, optical depth, detections, or
+validation evidence.
 """
 
 from __future__ import annotations
@@ -15,11 +16,14 @@ import hashlib
 import json
 from typing import Any, Literal, Mapping, TypeAlias
 
-from pydantic import Field, model_validator
+from pydantic import Field, field_validator, model_validator
 
 from exhaust_plume.api.contracts import SpectralRayTransferResult, StrictFrozenModel
-from exhaust_plume.contracts.ray_transfer_v1 import SpectralRayTransferResult as ProviderRayTransferResult
-from exhaust_plume.contracts.common_v1 import canonical_digest
+from exhaust_plume.contracts.ray_transfer_v1 import (
+  SpectralRayTransferRequest,
+  SpectralRayTransferResult as ProviderRayTransferResult,
+)
+from exhaust_plume.contracts.common_v1 import _FrozenDict, _freeze_json_containers, canonical_digest
 from exhaust_plume.api.visualization_spec import (
   AxisScale,
   InvalidSamplePolicy,
@@ -27,21 +31,26 @@ from exhaust_plume.api.visualization_spec import (
 )
 from exhaust_plume.validation.fpa_operators import (
   FPA_DIGITIZATION_OPERATOR_ID,
+  FPA_NOISE_REALIZATION_OPERATOR_ID,
   FPA_PIXEL_DETECTOR_OPERATOR_ID,
+  FPA_SAMPLE_DIGITIZATION_OPERATOR_ID,
   DetectorResponse,
   FpaCameraOptics,
   FpaDigitizationPolicy,
+  FpaDigitizedSample,
   FpaDigitizedExpectation,
+  FpaNoiseRealization,
   FpaPixelImage,
+  digitize_expected_electrons,
 )
 
 
-FPA_VISUALIZATION_SPEC_SCHEMA = 'plume.visualization.fpa-spec@1'
-FPA_VIEW_PROJECTION_SCHEMA = 'plume.visualization.fpa-view@1'
+FPA_VISUALIZATION_SPEC_SCHEMA = 'plume.visualization.fpa-spec@4'
+FPA_VIEW_PROJECTION_SCHEMA = 'plume.visualization.fpa-view@5'
 FPA_CLAIM_CEILING = (
-  'Deterministic expected-electron and expected-ADC-count views only; '
-  'no externally validated FPA image, measured detector-count, '
-  'noise-realization, or detection claim.'
+  'Expected-electron and expected-ADC views plus explicitly seeded synthetic '
+  'detector samples; no calibrated or externally validated FPA image, '
+  'measured detector-count, noise-law, or detection claim.'
 )
 
 FloatMatrix: TypeAlias = tuple[tuple[float, ...], ...]
@@ -54,9 +63,15 @@ class FpaDisplayLayer(str, Enum):
   EXPECTED_ELECTRONS = 'expected_electrons'
   DARK_ELECTRONS = 'dark_electrons'
   NOISE_VARIANCE = 'noise_variance_e2'
+  SAMPLED_PHOTO_DARK_CHARGE = 'sampled_photo_dark_electrons'
+  STORED_ELECTRONS = 'stored_electrons'
+  SAMPLED_MEASURED_ELECTRONS = 'sampled_measured_electrons'
   DIGITIZED_COUNTS = 'digitized_counts'
+  SAMPLED_DIGITIZED_COUNTS = 'sampled_digitized_counts'
   VALIDITY_MASK = 'validity_mask'
   SATURATED_MASK = 'saturated_mask'
+  DETECTOR_SATURATED_MASK = 'detector_saturated_mask'
+  SAMPLED_ADC_SATURATED_MASK = 'sampled_adc_saturated_mask'
   DETECTOR_RESPONSE = 'detector_response'
 ####
 
@@ -73,13 +88,23 @@ class FpaSourceReference(StrictFrozenModel):
   content_sha256: str = Field(pattern=r'^[0-9a-f]{64}$')
   frame_id: str = Field(min_length=1)
   source_status: str = Field(min_length=1)
-  source_fidelity: Mapping[str, Any] = Field(default_factory=dict)
-  source_applicability: Mapping[str, Any] = Field(default_factory=dict)
-  source_provenance: Mapping[str, Any] = Field(default_factory=dict)
+  source_fidelity: Mapping[str, Any] = Field(default_factory=_FrozenDict)
+  source_applicability: Mapping[str, Any] = Field(default_factory=_FrozenDict)
+  source_provenance: Mapping[str, Any] = Field(default_factory=_FrozenDict)
+  ray_request_digest_sha256: str | None = Field(
+    default=None,
+    pattern=r'^[0-9a-f]{64}$',
+  )
   operator_chain: tuple[str, ...] = Field(
     default=(FPA_PIXEL_DETECTOR_OPERATOR_ID,),
     min_length=1,
   )
+
+  @field_validator('source_fidelity', 'source_applicability', 'source_provenance')
+  @classmethod
+  def freeze_source_metadata(cls, value: Mapping[str, Any]) -> Mapping[str, Any]:
+    return _freeze_json_containers(value)
+  ####
 
   @model_validator(mode='after')
   def validate_operator_chain(self) -> FpaSourceReference:
@@ -96,13 +121,24 @@ class FpaSourceReference(StrictFrozenModel):
     cls,
     result: SpectralRayTransferResult | ProviderRayTransferResult,
     *,
+    request: SpectralRayTransferRequest | None = None,
     operator_chain: tuple[str, ...] = (FPA_PIXEL_DETECTOR_OPERATOR_ID,),
   ) -> FpaSourceReference:
-    """Capture a ray result's identity without copying its numerical payload."""
+    """Capture ray-result identity and, when supplied, exact request lineage."""
 
     if isinstance(result, ProviderRayTransferResult):
       metadata = result.metadata
       provenance = metadata.provenance
+      request_digest = None
+      if request is not None:
+        if not isinstance(request, SpectralRayTransferRequest):
+          raise TypeError('request must be SpectralRayTransferRequest')
+        ####
+        request_digest = canonical_digest(request)
+        if metadata.request_digest_sha256 != request_digest:
+          raise ValueError('ray-transfer result request digest does not match the exact request')
+        ####
+      ####
       return cls(
         capability_id=metadata.capability.wire_id,
         schema_version='1.0.0',
@@ -115,13 +151,17 @@ class FpaSourceReference(StrictFrozenModel):
         source_fidelity={'radiation': metadata.claims.radiation.value},
         source_applicability={'status': metadata.applicability.status.value},
         source_provenance={
+          **dict(provenance.metadata),
           'model_lineage_id': provenance.model_lineage_id,
           'provider_id': provenance.provider_id,
           'provider_version': provenance.provider_version,
-          **dict(provenance.metadata),
         },
+        ray_request_digest_sha256=request_digest,
         operator_chain=operator_chain,
       )
+    ####
+    if request is not None:
+      raise TypeError('exact request binding requires the canonical v1 ray-transfer result')
     ####
     if not isinstance(result, SpectralRayTransferResult):
       raise TypeError('result must be a supported SpectralRayTransferResult')
@@ -146,19 +186,21 @@ class FpaSourceReference(StrictFrozenModel):
 
 
 class FpaViewSelection(StrictFrozenModel):
-  """Linked pixel and spectral selections for an FPA view."""
+  """Selected pixel for an FPA image whose signals are band-integrated."""
 
   row_index: int | None = Field(default=None, ge=0)
   column_index: int | None = Field(default=None, ge=0)
-  wavelength_index: int | None = Field(default=None, ge=0)
 ####
 
 
 class FpaVisualizationSpec(StrictFrozenModel):
   """Reproducible view state bound to one downstream FPA input."""
 
-  spec_schema: Literal['plume.visualization.fpa-spec@1'] = FPA_VISUALIZATION_SPEC_SCHEMA
+  spec_schema: Literal['plume.visualization.fpa-spec@4'] = FPA_VISUALIZATION_SPEC_SCHEMA
   source: FpaSourceReference
+  image_content_sha256: str | None = Field(default=None, pattern=r'^[0-9a-f]{64}$')
+  noise_realization_sha256: str | None = Field(default=None, pattern=r'^[0-9a-f]{64}$')
+  sampled_digitized_sha256: str | None = Field(default=None, pattern=r'^[0-9a-f]{64}$')
   view_kind: str = Field(pattern=r'^fpa\.[a-z][a-z0-9_.-]*$')
   selection: FpaViewSelection = Field(default_factory=FpaViewSelection)
   display_layer: FpaDisplayLayer = FpaDisplayLayer.EXPECTED_ELECTRONS
@@ -187,11 +229,110 @@ class FpaVisualizationSpec(StrictFrozenModel):
     )
   ####
 
+  @classmethod
+  def for_input(
+    cls,
+    inputs: FpaVisualizationInput,
+    *,
+    view_kind: str = 'fpa.overview',
+    selection: FpaViewSelection | None = None,
+    **overrides: Any,
+  ) -> FpaVisualizationSpec:
+    """Create a view spec bound to the exact image and supplied samples."""
+
+    if not isinstance(inputs, FpaVisualizationInput):
+      raise TypeError('inputs must be FpaVisualizationInput')
+    ####
+    identities = {
+      'image_content_sha256': inputs.image.content_sha256,
+      'noise_realization_sha256': (
+        None if inputs.noise_realization is None
+        else inputs.noise_realization.content_sha256
+      ),
+      'sampled_digitized_sha256': (
+        None if inputs.sampled_digitized is None
+        else inputs.sampled_digitized.content_sha256
+      ),
+    }
+    for field_name, digest in identities.items():
+      if field_name in overrides and overrides[field_name] != digest:
+        raise ValueError(f'{field_name} must match the supplied FPA input')
+      ####
+    ####
+    overrides.update(identities)
+    return cls.for_source(
+      inputs.source,
+      view_kind=view_kind,
+      selection=selection,
+      **overrides,
+    )
+  ####
+
+  @model_validator(mode='after')
+  def _validate_downstream_identity_chain(self) -> FpaVisualizationSpec:
+    if self.noise_realization_sha256 is not None and self.image_content_sha256 is None:
+      raise ValueError('noise realization identity requires image_content_sha256')
+    ####
+    if self.sampled_digitized_sha256 is not None and (
+      self.image_content_sha256 is None
+      or self.noise_realization_sha256 is None
+    ):
+      raise ValueError(
+        'sampled digitization identity requires image and noise realization digests'
+      )
+    ####
+    return self
+  ####
+
   def validate_for_source(self, source: FpaSourceReference) -> None:
     """Reject reuse of a view spec against another upstream result."""
 
     if self.source != source:
       raise ValueError('FPA visualization spec is bound to a different source result')
+    ####
+  ####
+
+  def validate_for_input(self, inputs: FpaVisualizationInput) -> None:
+    """Check any declared downstream image/sample identities."""
+
+    self.validate_for_source(inputs.source)
+    expected = {
+      'image_content_sha256': inputs.image.content_sha256,
+      'noise_realization_sha256': (
+        None if inputs.noise_realization is None
+        else inputs.noise_realization.content_sha256
+      ),
+      'sampled_digitized_sha256': (
+        None if inputs.sampled_digitized is None
+        else inputs.sampled_digitized.content_sha256
+      ),
+    }
+    for field_name, actual_digest in expected.items():
+      declared_digest = getattr(self, field_name)
+      if declared_digest is not None and declared_digest != actual_digest:
+        raise ValueError(f'FPA visualization spec {field_name} does not match its input')
+      ####
+    ####
+    if self.display_layer in (
+      FpaDisplayLayer.SAMPLED_PHOTO_DARK_CHARGE,
+      FpaDisplayLayer.STORED_ELECTRONS,
+      FpaDisplayLayer.SAMPLED_MEASURED_ELECTRONS,
+      FpaDisplayLayer.DETECTOR_SATURATED_MASK,
+    ) and (
+      self.image_content_sha256 is None
+      or self.noise_realization_sha256 is None
+    ):
+      raise ValueError('sampled detector views must bind the exact image and noise realization')
+    ####
+    if self.display_layer in (
+      FpaDisplayLayer.SAMPLED_DIGITIZED_COUNTS,
+      FpaDisplayLayer.SAMPLED_ADC_SATURATED_MASK,
+    ) and (
+      self.image_content_sha256 is None
+      or self.noise_realization_sha256 is None
+      or self.sampled_digitized_sha256 is None
+    ):
+      raise ValueError('sampled ADC views must bind the exact image, noise realization, and digitization sample')
     ####
   ####
 
@@ -230,12 +371,14 @@ def _matrix_shape(
 
 @dataclass(frozen=True, slots=True)
 class FpaVisualizationInput:
-  """Explicit numerical and metadata inputs for the FPA visualization lane."""
+  """Explicit, source-bound operator outputs for the FPA visualization lane."""
 
   image: FpaPixelImage
   source: FpaSourceReference
   detector_response: DetectorResponse | None = None
   digitized: FpaDigitizedExpectation | None = None
+  noise_realization: FpaNoiseRealization | None = None
+  sampled_digitized: FpaDigitizedSample | None = None
   digitization_policy: FpaDigitizationPolicy | None = None
   camera_optics: FpaCameraOptics | None = None
   claim_ceiling: str = FPA_CLAIM_CEILING
@@ -259,6 +402,29 @@ class FpaVisualizationInput:
     ####
     if self.image.operator_id != FPA_PIXEL_DETECTOR_OPERATOR_ID:
       raise ValueError('image must be produced by the FPA pixel detector operator')
+    ####
+    if (
+      self.image.ray_request_digest_sha256
+      != self.source.ray_request_digest_sha256
+    ):
+      if (
+        self.image.ray_request_digest_sha256 is not None
+        or self.source.ray_request_digest_sha256 is not None
+      ):
+        raise ValueError('FPA image and source must bind to the same ray request')
+      ####
+    ####
+    if (
+      self.source.ray_request_digest_sha256 is not None
+      and self.image.ray_result_digest_sha256 is None
+    ):
+      raise ValueError('FPA image must bind to the exact ray-transfer result')
+    ####
+    if (
+      self.image.ray_result_digest_sha256 is not None
+      and self.image.ray_result_digest_sha256 != self.source.content_sha256
+    ):
+      raise ValueError('FPA image and source must bind to the same ray-transfer result')
     ####
     _matrix_shape(
       self.image.expected_electrons,
@@ -292,10 +458,31 @@ class FpaVisualizationInput:
     ):
       raise ValueError('detector_response identity must match image.detector_response_id')
     ####
+    if self.detector_response is not None and (
+      self.detector_response.full_well_capacity_e
+      != self.image.full_well_capacity_e
+    ):
+      raise ValueError('detector full-well capacity must match the pixel image')
+    ####
     if self.camera_optics is not None and (
         self.camera_optics.camera_id != self.image.camera_optics_id
     ):
       raise ValueError('camera_optics identity must match image.camera_optics_id')
+    ####
+    if (
+      self.camera_optics is not None
+      and self.image.camera_mapping_model_id is not None
+      and self.camera_optics.mapping_model_id
+      != self.image.camera_mapping_model_id
+    ):
+      raise ValueError('camera mapping model must match image.camera_mapping_model_id')
+    ####
+    if self.camera_optics is not None and (
+      self.image.camera_calibration_digest_sha256 is not None
+      and canonical_digest(self.camera_optics)
+      != self.image.camera_calibration_digest_sha256
+    ):
+      raise ValueError('camera optics must match the image calibration digest')
     ####
     if self.digitized is None and self.digitization_policy is not None:
       raise ValueError('digitization_policy requires matching digitized output')
@@ -310,8 +497,13 @@ class FpaVisualizationInput:
           or self.digitized.source_operator_id != self.image.operator_id
           or self.digitized.camera_optics_id != self.image.camera_optics_id
           or self.digitized.camera_mapping_model_id != self.image.camera_mapping_model_id
+          or self.digitized.camera_calibration_digest_sha256
+          != self.image.camera_calibration_digest_sha256
       ):
         raise ValueError('digitized output must preserve image shape and operator lineage')
+      ####
+      if self.digitized.source_image_sha256 != self.image.content_sha256:
+        raise ValueError('digitized output must bind to the exact source image')
       ####
       if self.digitized.validity_mask != self.image.validity_mask:
         raise ValueError('digitized output must preserve the image validity mask')
@@ -340,6 +532,113 @@ class FpaVisualizationInput:
       if self.digitized.digitization_policy_id != self.digitization_policy.policy_id:
         raise ValueError('digitization policy identity must match digitized output')
       ####
+      if self.digitized != digitize_expected_electrons(self.image, policy=self.digitization_policy):
+        raise ValueError('digitized output must match the exact image and digitization policy')
+      ####
+    ####
+    if self.noise_realization is not None:
+      if not isinstance(self.noise_realization, FpaNoiseRealization):
+        raise TypeError('noise_realization must be an FpaNoiseRealization or None')
+      ####
+      sample = self.noise_realization
+      if sample.operator_id != FPA_NOISE_REALIZATION_OPERATOR_ID:
+        raise ValueError('noise_realization must use the declared FPA noise operator')
+      ####
+      if sample.source_image_sha256 != self.image.content_sha256:
+        raise ValueError('noise realization must bind to the exact source image')
+      ####
+      if sample.detector_response_id != self.image.detector_response_id:
+        raise ValueError('noise realization detector identity must match the source image')
+      ####
+      if (
+        sample.width_px != self.image.width_px
+        or sample.height_px != self.image.height_px
+        or sample.validity_mask != self.image.validity_mask
+        or sample.full_well_capacity_e != self.image.full_well_capacity_e
+        or sample.camera_optics_id != self.image.camera_optics_id
+        or sample.camera_mapping_model_id != self.image.camera_mapping_model_id
+        or sample.camera_calibration_digest_sha256
+        != self.image.camera_calibration_digest_sha256
+      ):
+        raise ValueError('noise realization must preserve image geometry, mask, and detector lineage')
+      ####
+      _matrix_shape(
+        sample.photo_and_dark_electrons,
+        height=self.image.height_px,
+        width=self.image.width_px,
+        field_name='sampled photo-plus-dark charge',
+      )
+      if sample.stored_electrons is None or sample.saturated_mask is None:
+        raise ValueError('noise realization must include stored charge and detector saturation')
+      ####
+      _matrix_shape(
+        sample.stored_electrons,
+        height=self.image.height_px,
+        width=self.image.width_px,
+        field_name='stored electrons',
+      )
+      _matrix_shape(
+        sample.measured_electrons,
+        height=self.image.height_px,
+        width=self.image.width_px,
+        field_name='sampled measured electrons',
+      )
+      _matrix_shape(
+        sample.saturated_mask,
+        height=self.image.height_px,
+        width=self.image.width_px,
+        field_name='detector saturated mask',
+      )
+    elif self.sampled_digitized is not None:
+      raise ValueError('sampled_digitized output requires its noise_realization')
+    ####
+    if self.sampled_digitized is not None:
+      if not isinstance(self.sampled_digitized, FpaDigitizedSample):
+        raise TypeError('sampled_digitized must be an FpaDigitizedSample or None')
+      ####
+      if self.digitization_policy is None:
+        raise ValueError('sampled_digitized output requires its explicit digitization policy')
+      ####
+      sample = self.sampled_digitized
+      noise = self.noise_realization
+      assert noise is not None
+      if sample.operator_id != FPA_SAMPLE_DIGITIZATION_OPERATOR_ID:
+        raise ValueError('sampled_digitized output must use the declared sample digitization operator')
+      ####
+      if sample.source_realization_sha256 != noise.content_sha256:
+        raise ValueError('sampled_digitized output must bind to the exact noise realization')
+      ####
+      if (
+        sample.width_px != self.image.width_px
+        or sample.height_px != self.image.height_px
+        or sample.validity_mask != self.image.validity_mask
+        or sample.detector_saturated_mask != noise.saturated_mask
+        or sample.camera_optics_id != self.image.camera_optics_id
+        or sample.camera_mapping_model_id != self.image.camera_mapping_model_id
+        or sample.camera_calibration_digest_sha256
+        != self.image.camera_calibration_digest_sha256
+      ):
+        raise ValueError('sampled_digitized output must preserve sample and image lineage')
+      ####
+      if (
+        sample.digitization_policy_id != self.digitization_policy.policy_id
+        or sample.digitization_policy_sha256
+        != canonical_digest(self.digitization_policy)
+      ):
+        raise ValueError('sample digitization policy identity and digest must match')
+      ####
+      _matrix_shape(
+        sample.counts,
+        height=self.image.height_px,
+        width=self.image.width_px,
+        field_name='sampled digitized counts',
+      )
+      _matrix_shape(
+        sample.saturated_mask,
+        height=self.image.height_px,
+        width=self.image.width_px,
+        field_name='sampled ADC saturated mask',
+      )
     ####
   ####
 
@@ -353,15 +652,32 @@ class FpaVisualizationInput:
     ):
       atmospheric_path = (self.image.atmospheric_path_operator_id,)
     ####
-    digitization = (FPA_DIGITIZATION_OPERATOR_ID,) if self.digitized is not None else ()
-    return (*atmospheric_path, *self.source.operator_chain, *digitization)
+    noise = (
+      (FPA_NOISE_REALIZATION_OPERATOR_ID,)
+      if self.noise_realization is not None else ()
+    )
+    digitization = (
+      (FPA_DIGITIZATION_OPERATOR_ID,)
+      if self.digitized is not None else ()
+    )
+    sampled_digitization = (
+      (FPA_SAMPLE_DIGITIZATION_OPERATOR_ID,)
+      if self.sampled_digitized is not None else ()
+    )
+    return (
+      *atmospheric_path,
+      *self.source.operator_chain,
+      *noise,
+      *digitization,
+      *sampled_digitization,
+    )
   ####
 ####
 
 
 @dataclass(frozen=True, slots=True)
 class FpaPixelView:
-  """One selected pixel with all available deterministic quantities."""
+  """One selected pixel with expected, sampled, and digitized quantities."""
 
   row_index: int
   column_index: int
@@ -372,6 +688,12 @@ class FpaPixelView:
   digitized_count: int | None
   saturated: bool | None
   image_plane_xy_m: tuple[float, float] | None
+  sampled_photo_dark_charge_e: int | None = None
+  stored_electrons: float | None = None
+  sampled_measured_electrons: float | None = None
+  detector_saturated: bool | None = None
+  sampled_digitized_count: int | None = None
+  sampled_adc_saturated: bool | None = None
 ####
 
 
@@ -381,26 +703,37 @@ class FpaViewProjection:
 
   schema: str
   source: FpaSourceReference
+  image_content_sha256: str
   width_px: int
   height_px: int
   wavelengths_m: tuple[float, ...]
   exposure_s: float
   source_semantics: str
+  pixel_signal_spectral_semantics: Literal['band-integrated']
   detector_response_id: str
   camera_optics_id: str | None
   camera_mapping_model_id: str | None
+  camera_calibration_digest_sha256: str | None
   operator_ids: tuple[str, ...]
   display_layer: FpaDisplayLayer
   layer_values: FloatMatrix
   validity_mask: BoolMatrix
   digitized_counts: tuple[tuple[int, ...], ...] | None
   saturated_mask: BoolMatrix | None
+  noise_realization_sha256: str | None
+  sampled_digitized_sha256: str | None
+  full_well_capacity_e: int | None
+  sampled_charge_e: tuple[tuple[int, ...], ...] | None
+  stored_electrons: FloatMatrix | None
+  sampled_measured_electrons: FloatMatrix | None
+  detector_saturated_mask: BoolMatrix | None
+  sampled_digitized_counts: tuple[tuple[int, ...], ...] | None
+  sampled_adc_saturated_mask: BoolMatrix | None
   detector_wavelengths_m: tuple[float, ...] | None
   quantum_efficiency: tuple[float, ...] | None
   optical_throughput: tuple[float, ...] | None
   electron_response_per_joule: tuple[float, ...] | None
   selected_pixel: FpaPixelView
-  selected_wavelength_m: float | None
   claim_ceiling: str
   validation_status: str
   atmospheric_path_operator_id: str | None = None
@@ -413,20 +746,32 @@ class FpaViewProjection:
     return {
       'schema': self.schema,
       'source': self.source.model_dump(mode='json'),
+      'image_content_sha256': self.image_content_sha256,
       'width_px': self.width_px,
       'height_px': self.height_px,
       'wavelengths_m': list(self.wavelengths_m),
       'exposure_s': self.exposure_s,
       'source_semantics': self.source_semantics,
+      'pixel_signal_spectral_semantics': self.pixel_signal_spectral_semantics,
       'detector_response_id': self.detector_response_id,
       'camera_optics_id': self.camera_optics_id,
       'camera_mapping_model_id': self.camera_mapping_model_id,
+      'camera_calibration_digest_sha256': self.camera_calibration_digest_sha256,
       'operator_ids': list(self.operator_ids),
       'display_layer': self.display_layer.value,
       'layer_values': [list(row) for row in self.layer_values],
       'validity_mask': [list(row) for row in self.validity_mask],
       'digitized_counts': None if self.digitized_counts is None else [list(row) for row in self.digitized_counts],
       'saturated_mask': None if self.saturated_mask is None else [list(row) for row in self.saturated_mask],
+      'noise_realization_sha256': self.noise_realization_sha256,
+      'sampled_digitized_sha256': self.sampled_digitized_sha256,
+      'full_well_capacity_e': self.full_well_capacity_e,
+      'sampled_charge_e': None if self.sampled_charge_e is None else [list(row) for row in self.sampled_charge_e],
+      'stored_electrons': None if self.stored_electrons is None else [list(row) for row in self.stored_electrons],
+      'sampled_measured_electrons': None if self.sampled_measured_electrons is None else [list(row) for row in self.sampled_measured_electrons],
+      'detector_saturated_mask': None if self.detector_saturated_mask is None else [list(row) for row in self.detector_saturated_mask],
+      'sampled_digitized_counts': None if self.sampled_digitized_counts is None else [list(row) for row in self.sampled_digitized_counts],
+      'sampled_adc_saturated_mask': None if self.sampled_adc_saturated_mask is None else [list(row) for row in self.sampled_adc_saturated_mask],
       'detector_wavelengths_m': None if self.detector_wavelengths_m is None else list(self.detector_wavelengths_m),
       'quantum_efficiency': None if self.quantum_efficiency is None else list(self.quantum_efficiency),
       'optical_throughput': None if self.optical_throughput is None else list(self.optical_throughput),
@@ -441,8 +786,13 @@ class FpaViewProjection:
         'digitized_count': self.selected_pixel.digitized_count,
         'saturated': self.selected_pixel.saturated,
         'image_plane_xy_m': self.selected_pixel.image_plane_xy_m,
+        'sampled_photo_dark_charge_e': self.selected_pixel.sampled_photo_dark_charge_e,
+        'stored_electrons': self.selected_pixel.stored_electrons,
+        'sampled_measured_electrons': self.selected_pixel.sampled_measured_electrons,
+        'detector_saturated': self.selected_pixel.detector_saturated,
+        'sampled_digitized_count': self.selected_pixel.sampled_digitized_count,
+        'sampled_adc_saturated': self.selected_pixel.sampled_adc_saturated,
       },
-      'selected_wavelength_m': self.selected_wavelength_m,
       'claim_ceiling': self.claim_ceiling,
       'validation_status': self.validation_status,
       'atmospheric_path_operator_id': self.atmospheric_path_operator_id,
@@ -467,6 +817,31 @@ def _layer_values(
   if layer is FpaDisplayLayer.NOISE_VARIANCE:
     return image.noise_variance_e2
   ####
+  if layer is FpaDisplayLayer.SAMPLED_PHOTO_DARK_CHARGE:
+    if inputs.noise_realization is None:
+      raise ValueError('sampled_photo_dark_electrons view requires a noise realization')
+    ####
+    return tuple(
+      tuple(float(value) for value in row)
+      for row in inputs.noise_realization.photo_and_dark_electrons
+    )
+  ####
+  if layer is FpaDisplayLayer.STORED_ELECTRONS:
+    if inputs.noise_realization is None:
+      raise ValueError('stored_electrons view requires a noise realization')
+    ####
+    stored = inputs.noise_realization.stored_electrons
+    if stored is None:
+      raise ValueError('noise realization does not include stored electrons')
+    ####
+    return stored
+  ####
+  if layer is FpaDisplayLayer.SAMPLED_MEASURED_ELECTRONS:
+    if inputs.noise_realization is None:
+      raise ValueError('sampled_measured_electrons view requires a noise realization')
+    ####
+    return inputs.noise_realization.measured_electrons
+  ####
   if layer is FpaDisplayLayer.VALIDITY_MASK:
     return tuple(tuple(1.0 if value else 0.0 for value in row) for row in image.validity_mask)
   ####
@@ -476,11 +851,42 @@ def _layer_values(
     ####
     return tuple(tuple(float(value) for value in row) for row in inputs.digitized.counts)
   ####
+  if layer is FpaDisplayLayer.SAMPLED_DIGITIZED_COUNTS:
+    if inputs.sampled_digitized is None:
+      raise ValueError('sampled_digitized_counts view requires a sampled digitized result')
+    ####
+    return tuple(
+      tuple(float(value) for value in row)
+      for row in inputs.sampled_digitized.counts
+    )
+  ####
   if layer is FpaDisplayLayer.SATURATED_MASK:
     if inputs.digitized is None:
       raise ValueError('saturated_mask view requires explicit digitized output')
     ####
     return tuple(tuple(1.0 if value else 0.0 for value in row) for row in inputs.digitized.saturated_mask)
+  ####
+  if layer is FpaDisplayLayer.DETECTOR_SATURATED_MASK:
+    if inputs.noise_realization is None:
+      raise ValueError('detector_saturated_mask view requires a noise realization')
+    ####
+    saturation_mask = inputs.noise_realization.saturated_mask
+    if saturation_mask is None:
+      raise ValueError('noise realization does not include detector saturation')
+    ####
+    return tuple(
+      tuple(1.0 if value else 0.0 for value in row)
+      for row in saturation_mask
+    )
+  ####
+  if layer is FpaDisplayLayer.SAMPLED_ADC_SATURATED_MASK:
+    if inputs.sampled_digitized is None:
+      raise ValueError('sampled_adc_saturated_mask view requires sampled digitized output')
+    ####
+    return tuple(
+      tuple(1.0 if value else 0.0 for value in row)
+      for row in inputs.sampled_digitized.saturated_mask
+    )
   ####
   if layer is FpaDisplayLayer.DETECTOR_RESPONSE:
     raise ValueError('detector_response is a spectral curve, not a pixel-grid layer')
@@ -512,6 +918,31 @@ def _selected_pixel(
     digitized_count = inputs.digitized.counts[row][column]
     saturated = inputs.digitized.saturated_mask[row][column]
   ####
+  sampled_photo_dark_charge = None
+  stored_electrons = None
+  sampled_measured_electrons = None
+  detector_saturated = None
+  if inputs.noise_realization is not None:
+    stored_matrix = inputs.noise_realization.stored_electrons
+    detector_saturation = inputs.noise_realization.saturated_mask
+    if stored_matrix is None or detector_saturation is None:
+      raise ValueError('noise realization does not include full-well output arrays')
+    ####
+    sampled_photo_dark_charge = (
+      inputs.noise_realization.photo_and_dark_electrons[row][column]
+    )
+    stored_electrons = stored_matrix[row][column]
+    sampled_measured_electrons = (
+      inputs.noise_realization.measured_electrons[row][column]
+    )
+    detector_saturated = detector_saturation[row][column]
+  ####
+  sampled_digitized_count = None
+  sampled_adc_saturated = None
+  if inputs.sampled_digitized is not None:
+    sampled_digitized_count = inputs.sampled_digitized.counts[row][column]
+    sampled_adc_saturated = inputs.sampled_digitized.saturated_mask[row][column]
+  ####
   return FpaPixelView(
     row_index=row,
     column_index=column,
@@ -522,6 +953,12 @@ def _selected_pixel(
     digitized_count=digitized_count,
     saturated=saturated,
     image_plane_xy_m=plane_xy,
+    sampled_photo_dark_charge_e=sampled_photo_dark_charge,
+    stored_electrons=stored_electrons,
+    sampled_measured_electrons=sampled_measured_electrons,
+    detector_saturated=detector_saturated,
+    sampled_digitized_count=sampled_digitized_count,
+    sampled_adc_saturated=sampled_adc_saturated,
   )
 ####
 
@@ -538,7 +975,7 @@ def project_fpa_view(
   if not isinstance(spec, FpaVisualizationSpec):
     raise TypeError('spec must be FpaVisualizationSpec')
   ####
-  spec.validate_for_source(inputs.source)
+  spec.validate_for_input(inputs)
   if spec.display_layer is FpaDisplayLayer.DETECTOR_RESPONSE:
     if inputs.detector_response is None:
       raise ValueError('detector_response view requires explicit DetectorResponse')
@@ -557,14 +994,6 @@ def project_fpa_view(
     raise ValueError(f'FPA image contains {invalid_count} invalid pixels')
   ####
   selected = _selected_pixel(inputs, spec.selection)
-  wavelength_index = spec.selection.wavelength_index
-  if wavelength_index is None:
-    wavelength_index = 0
-  ####
-  if wavelength_index >= len(inputs.image.wavelengths_m):
-    raise IndexError('selected FPA wavelength lies outside the image spectral grid')
-  ####
-  selected_wavelength = inputs.image.wavelengths_m[wavelength_index]
   detector_wavelengths = None
   quantum_efficiency = None
   optical_throughput = None
@@ -578,26 +1007,63 @@ def project_fpa_view(
   return FpaViewProjection(
     schema=FPA_VIEW_PROJECTION_SCHEMA,
     source=inputs.source,
+    image_content_sha256=inputs.image.content_sha256,
     width_px=inputs.image.width_px,
     height_px=inputs.image.height_px,
     wavelengths_m=inputs.image.wavelengths_m,
     exposure_s=inputs.image.exposure_s,
     source_semantics=inputs.image.source_semantics,
+    pixel_signal_spectral_semantics='band-integrated',
     detector_response_id=inputs.image.detector_response_id,
     camera_optics_id=inputs.image.camera_optics_id,
     camera_mapping_model_id=inputs.image.camera_mapping_model_id,
+    camera_calibration_digest_sha256=(
+      inputs.image.camera_calibration_digest_sha256
+    ),
     operator_ids=inputs.operator_ids,
     display_layer=spec.display_layer,
     layer_values=layer_values,
     validity_mask=inputs.image.validity_mask,
     digitized_counts=None if inputs.digitized is None else inputs.digitized.counts,
     saturated_mask=None if inputs.digitized is None else inputs.digitized.saturated_mask,
+    noise_realization_sha256=(
+      None if inputs.noise_realization is None
+      else inputs.noise_realization.content_sha256
+    ),
+    sampled_digitized_sha256=(
+      None if inputs.sampled_digitized is None
+      else inputs.sampled_digitized.content_sha256
+    ),
+    full_well_capacity_e=inputs.image.full_well_capacity_e,
+    sampled_charge_e=(
+      None if inputs.noise_realization is None
+      else inputs.noise_realization.photo_and_dark_electrons
+    ),
+    stored_electrons=(
+      None if inputs.noise_realization is None
+      else inputs.noise_realization.stored_electrons
+    ),
+    sampled_measured_electrons=(
+      None if inputs.noise_realization is None
+      else inputs.noise_realization.measured_electrons
+    ),
+    detector_saturated_mask=(
+      None if inputs.noise_realization is None
+      else inputs.noise_realization.saturated_mask
+    ),
+    sampled_digitized_counts=(
+      None if inputs.sampled_digitized is None
+      else inputs.sampled_digitized.counts
+    ),
+    sampled_adc_saturated_mask=(
+      None if inputs.sampled_digitized is None
+      else inputs.sampled_digitized.saturated_mask
+    ),
     detector_wavelengths_m=detector_wavelengths,
     quantum_efficiency=quantum_efficiency,
     optical_throughput=optical_throughput,
     electron_response_per_joule=electron_response,
     selected_pixel=selected,
-    selected_wavelength_m=selected_wavelength,
     claim_ceiling=inputs.claim_ceiling,
     validation_status=inputs.validation_status,
     atmospheric_path_operator_id=inputs.image.atmospheric_path_operator_id,

@@ -392,6 +392,10 @@ def solve_marched_attached_shock_from_terminal_reflection_patch(
   invariant_tolerance: float = 1.0e-10,
   shock_angle_tolerance_rad: float = 1.0e-2,
   maximum_segment_iterations: int = 24,
+  allow_zero_strength_start: bool = False,
+  zero_strength_start_trace: Sequence[MocChainBoundarySample] | None = None,
+  allow_zero_strength_endpoints: bool = False,
+  allow_negative_turn: bool = False,
 ) -> MocTerminalReflectionPatchShockSolveResult:
   """Try a shock march using only the solved terminal-patch upstream domain.
 
@@ -400,6 +404,8 @@ def solve_marched_attached_shock_from_terminal_reflection_patch(
   callers may provide the same tuple explicitly as an identity check.  The
   downstream flow-angle law is intentionally still explicit and is reported as
   such, so even a locally converged shock field cannot be promoted here.
+  Explicit zero-strength start/end and negative-turn controls are forwarded to
+  the underlying march; their defaults remain strict.
   """
 
   if not isinstance(branch, ShockBranch):
@@ -494,6 +500,10 @@ def solve_marched_attached_shock_from_terminal_reflection_patch(
     invariant_tolerance=invariant_tolerance,
     shock_angle_tolerance_rad=shock_angle_tolerance_rad,
     maximum_segment_iterations=maximum_segment_iterations,
+    allow_zero_strength_start=allow_zero_strength_start,
+    zero_strength_start_trace=zero_strength_start_trace,
+    allow_zero_strength_endpoints=allow_zero_strength_endpoints,
+    allow_negative_turn=allow_negative_turn,
   )
   coupling = (
     sample_terminal_reflection_patch_along_shock_path(
@@ -637,6 +647,10 @@ def _solve_terminal_patch_chain_candidate(
   invariant_tolerance: float,
   shock_angle_tolerance_rad: float,
   maximum_segment_iterations: int,
+  allow_zero_strength_start: bool,
+  zero_strength_start_trace: Sequence[MocChainBoundarySample] | None,
+  allow_zero_strength_endpoints: bool,
+  allow_negative_turn: bool,
 ) -> tuple[
   MocTerminalReflectionPatchShockSolveResult,
   tuple[MocChainBoundarySample, ...],
@@ -666,6 +680,10 @@ def _solve_terminal_patch_chain_candidate(
     invariant_tolerance=invariant_tolerance,
     shock_angle_tolerance_rad=shock_angle_tolerance_rad,
     maximum_segment_iterations=maximum_segment_iterations,
+    allow_zero_strength_start=allow_zero_strength_start,
+    zero_strength_start_trace=zero_strength_start_trace,
+    allow_zero_strength_endpoints=allow_zero_strength_endpoints,
+    allow_negative_turn=allow_negative_turn,
   )
   return solved, handoff, float(end_x_m)
 ####
@@ -733,6 +751,10 @@ def solve_marched_attached_shock_chain_cell_from_terminal_reflection_patch(
   invariant_tolerance: float = 1.0e-10,
   shock_angle_tolerance_rad: float = 1.0e-2,
   maximum_segment_iterations: int = 24,
+  allow_zero_strength_start: bool = False,
+  zero_strength_start_trace: Sequence[MocChainBoundarySample] | None = None,
+  allow_zero_strength_endpoints: bool = False,
+  allow_negative_turn: bool = False,
 ) -> MocPostShockChainCellSolve:
   """Generate a continued cell from a solved terminal-reflection patch.
 
@@ -760,6 +782,10 @@ def solve_marched_attached_shock_chain_cell_from_terminal_reflection_patch(
     invariant_tolerance=invariant_tolerance,
     shock_angle_tolerance_rad=shock_angle_tolerance_rad,
     maximum_segment_iterations=maximum_segment_iterations,
+    allow_zero_strength_start=allow_zero_strength_start,
+    zero_strength_start_trace=zero_strength_start_trace,
+    allow_zero_strength_endpoints=allow_zero_strength_endpoints,
+    allow_negative_turn=allow_negative_turn,
   )
   return _as_terminal_patch_chain_cell_solve(solved, handoff, end_x_m=end_x)
 ####
@@ -782,6 +808,10 @@ def solve_marched_attached_shock_chain_cell_from_terminal_reflection_patch_or_te
   invariant_tolerance: float = 1.0e-10,
   shock_angle_tolerance_rad: float = 1.0e-2,
   maximum_segment_iterations: int = 24,
+  allow_zero_strength_start: bool = False,
+  zero_strength_start_trace: Sequence[MocChainBoundarySample] | None = None,
+  allow_zero_strength_endpoints: bool = False,
+  allow_negative_turn: bool = False,
 ) -> MocPostShockChainCellSolve | MocChainTerminationDecision:
   """Generate a terminal-patch cell or return a typed bounded stop.
 
@@ -807,6 +837,10 @@ def solve_marched_attached_shock_chain_cell_from_terminal_reflection_patch_or_te
     invariant_tolerance=invariant_tolerance,
     shock_angle_tolerance_rad=shock_angle_tolerance_rad,
     maximum_segment_iterations=maximum_segment_iterations,
+    allow_zero_strength_start=allow_zero_strength_start,
+    zero_strength_start_trace=zero_strength_start_trace,
+    allow_zero_strength_endpoints=allow_zero_strength_endpoints,
+    allow_negative_turn=allow_negative_turn,
   )
   if solved.physical_terminal_verified:
     return solved.as_physical_termination_decision()

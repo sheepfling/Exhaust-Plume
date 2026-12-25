@@ -1045,7 +1045,12 @@ def solve_marched_attached_shock_with_ambient_attachment_closure(
   ####
 
   def attachment_residual(angle_rad: float) -> tuple[float | None, str]:
-    turn = angle_rad - upstream_state.theta_rad
+    signed_turn = angle_rad - upstream_state.theta_rad
+    if signed_turn < 0.0 and allow_negative_turn:
+      turn = -signed_turn
+    else:
+      turn = signed_turn
+    ####
     if turn <= 0.0:
       return None, 'attachment angle does not provide a positive compression turn'
     ####
@@ -1212,7 +1217,7 @@ def solve_marched_attached_shock_with_ambient_attachment_closure(
       message=f'ambient attachment shock march raised: {error}',
     )
   ####
-  if not shock.converged or shock.shock_fit is None:
+  if shock.shock_fit is None or not shock.shock_fit.converged:
     return _ambient_attachment_failure(
       MocAmbientAttachmentStatus.SHOCK_FAILURE,
       ambient_pressure_Pa=ambient_pressure,
@@ -1221,7 +1226,10 @@ def solve_marched_attached_shock_with_ambient_attachment_closure(
       attachment_pressure_residual=selected_residual,
       shooting_iterations=shooting_iterations,
       shock=shock,
-      message=f'ambient attachment shock march did not converge: {shock.message}',
+      message=(
+        'ambient attachment did not produce a fitted shock boundary: '
+        f'{shock.message}'
+      ),
     )
   ####
   try:
@@ -1469,7 +1477,6 @@ def solve_marched_attached_shock_with_ambient_centerline_physical_field(
   shock_fit = None if shock is None else shock.shock_fit
   if (
     shock is None
-    or not shock.converged
     or shock_fit is None
     or not shock_fit.converged
     or ambient_march is None
@@ -2259,6 +2266,7 @@ def solve_marched_attached_shock_with_ambient_axis_closure(
   maximum_boundary_iterations: int = 16,
   maximum_attachment_shooting_iterations: int = 40,
   maximum_shooting_iterations: int = 40,
+  allow_negative_turn: bool = False,
 ) -> MocAmbientAxisClosureShootResult:
   """Shoot an explicit attachment coordinate against the axis pressure.
 
@@ -2420,6 +2428,7 @@ def solve_marched_attached_shock_with_ambient_axis_closure(
         pressure_tolerance=pressure_tolerance,
         tangent_tolerance=tangent_tolerance,
         shock_angle_tolerance_rad=shock_angle_tolerance_rad,
+        allow_negative_turn=allow_negative_turn,
         maximum_segment_iterations=maximum_segment_iterations,
         maximum_boundary_iterations=maximum_boundary_iterations,
         maximum_shooting_iterations=maximum_attachment_shooting_iterations,
@@ -2630,6 +2639,7 @@ def solve_marched_attached_shock_with_ambient_physical_field(
   maximum_boundary_iterations: int = 16,
   maximum_attachment_shooting_iterations: int = 40,
   maximum_shooting_iterations: int = 40,
+  allow_negative_turn: bool = False,
 ) -> MocAmbientPhysicalFieldResult:
   """Gate an ambient/axis shoot before assembling a physical MOC field.
 
@@ -2671,6 +2681,7 @@ def solve_marched_attached_shock_with_ambient_physical_field(
       maximum_boundary_iterations=maximum_boundary_iterations,
       maximum_attachment_shooting_iterations=maximum_attachment_shooting_iterations,
       maximum_shooting_iterations=maximum_shooting_iterations,
+      allow_negative_turn=allow_negative_turn,
     )
   except (ArithmeticError, FloatingPointError, TypeError, ValueError) as error:
     return MocAmbientPhysicalFieldResult(
@@ -2884,6 +2895,10 @@ def solve_marched_attached_shock_with_ambient_pressure_closure(
   shock_angle_tolerance_rad: float = 1.0e-2,
   maximum_segment_iterations: int = 24,
   maximum_shooting_iterations: int = 40,
+  allow_zero_strength_start: bool = False,
+  zero_strength_start_trace: Sequence[MocChainBoundarySample] | None = None,
+  allow_zero_strength_endpoints: bool = False,
+  allow_negative_turn: bool = False,
 ) -> MocAmbientClosureResult:
   """Shoot a linear downstream turn law against the actual outer perimeter.
 
@@ -2964,6 +2979,15 @@ def solve_marched_attached_shock_with_ambient_pressure_closure(
       message='branch must be a ShockBranch',
     )
   ####
+  if not isinstance(allow_zero_strength_start, bool):
+    raise ValueError('allow_zero_strength_start must be a bool')
+  ####
+  if not isinstance(allow_zero_strength_endpoints, bool):
+    raise ValueError('allow_zero_strength_endpoints must be a bool')
+  ####
+  if not isinstance(allow_negative_turn, bool):
+    raise ValueError('allow_negative_turn must be a bool')
+  ####
   if isinstance(sample_count, bool) or not isinstance(sample_count, int) or sample_count < 3:
     raise ValueError('sample_count must be an integer of at least three')
   ####
@@ -3017,6 +3041,10 @@ def solve_marched_attached_shock_with_ambient_pressure_closure(
         invariant_tolerance=invariant_tolerance,
         shock_angle_tolerance_rad=shock_angle_tolerance_rad,
         maximum_segment_iterations=maximum_segment_iterations,
+        allow_zero_strength_start=allow_zero_strength_start,
+        zero_strength_start_trace=zero_strength_start_trace,
+        allow_zero_strength_endpoints=allow_zero_strength_endpoints,
+        allow_negative_turn=allow_negative_turn,
       )
     except (ArithmeticError, FloatingPointError, TypeError, ValueError) as error:
       shock = MocFreeBoundaryShockResult(

@@ -9,8 +9,8 @@ states never cross this boundary.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from math import cos, isfinite, pi, sin
+from dataclasses import dataclass, field
+from math import cos, isfinite, pi, sin, sqrt
 from typing import Any, TypeAlias
 
 from exhaust_plume.api.capabilities import VISUAL_SECTIONED_TUBE_V1
@@ -30,6 +30,7 @@ from exhaust_plume.api.contracts import (
   SectionedTubeResult,
   SpectralRadiantIntensityResult,
   SpectralRayTransferResult,
+  SupportDefinition,
 )
 from exhaust_plume.api.visualization_spec import VisualizationSpec
 
@@ -43,6 +44,39 @@ def _as_vector3(values: tuple[float, ...]) -> Vector3:
     raise ValueError('contract vector must contain exactly three values')
   ####
   return (float(values[0]), float(values[1]), float(values[2]))
+####
+
+
+def _validated_vector3(
+  name: str,
+  values: tuple[float, ...],
+  *,
+  unit: bool = False,
+) -> Vector3:
+  if any(isinstance(value, bool) for value in values):
+    raise ValueError(f'{name} must contain numeric vector coordinates')
+  ####
+  vector = _as_vector3(values)
+  if not all(isfinite(value) for value in vector):
+    raise ValueError(f'{name} must contain finite values')
+  ####
+  if unit and abs(sqrt(sum(value * value for value in vector)) - 1.) > 1.e-6:
+    raise ValueError(f'{name} must be a unit vector')
+  ####
+  return vector
+####
+
+
+def _validate_wavelength_axis(wavelengths_m: tuple[float, ...], name: str) -> None:
+  if not wavelengths_m or any(
+    isinstance(value, bool) or not isfinite(value) or value <= 0.
+    for value in wavelengths_m
+  ):
+    raise ValueError(f'{name} must contain finite positive wavelengths')
+  ####
+  if any(right <= left for left, right in zip(wavelengths_m, wavelengths_m[1:])):
+    raise ValueError(f'{name} must be strictly increasing')
+  ####
 ####
 
 
@@ -196,6 +230,7 @@ class SectionedTubeGeometrySeries:
   semi_axis_1_m: tuple[float, ...]
   semi_axis_2_m: tuple[float, ...]
   source_context: VisualizationSourceContext | None = None
+  support_definition: SupportDefinition | None = None
 
   def __post_init__(self) -> None:
     if not self.frame_id:
@@ -260,6 +295,9 @@ class SectionedTubeGeometrySeries:
     object.__setattr__(self, 'semi_axis_2_m', tuple(float(value) for value in self.semi_axis_2_m))
     if self.source_context is not None and self.source_context.frame_id != self.frame_id:
       raise ValueError('geometry source context must use the geometry frame')
+    ####
+    if self.support_definition is not None and not isinstance(self.support_definition, SupportDefinition):
+      raise TypeError('support_definition must be SupportDefinition')
     ####
   ####
 ####
@@ -369,6 +407,7 @@ class SectionedTubeRenderMesh:
   face_section_indices: tuple[int, ...]
   feature_channels: tuple[FeatureChannel, ...] = ()
   source_context: VisualizationSourceContext | None = None
+  support_definition: SupportDefinition | None = None
 
   def __post_init__(self) -> None:
     if not self.frame_id:
@@ -410,6 +449,9 @@ class SectionedTubeRenderMesh:
     if self.source_context is not None and self.source_context.frame_id != self.frame_id:
       raise ValueError('mesh source context must use the mesh frame')
     ####
+    if self.support_definition is not None and not isinstance(self.support_definition, SupportDefinition):
+      raise TypeError('support_definition must be SupportDefinition')
+    ####
   ####
 
   @property
@@ -439,11 +481,184 @@ class SectionedTubeRenderMesh:
       'faces': [list(face) for face in self.faces],
       'face_section_indices': list(self.face_section_indices),
       'feature_channels': [channel.model_dump(mode='json') for channel in self.feature_channels],
+      'support_definition': (
+        None
+        if self.support_definition is None
+        else self.support_definition.model_dump(mode='json')
+      ),
       'source_context': None if self.source_context is None else self.source_context.model_dump(),
       'bounds': {
         'minimum_m': list(self.minimum_m),
         'maximum_m': list(self.maximum_m),
       },
+    }
+  ####
+####
+
+
+@dataclass(frozen=True, slots=True)
+class SectionedTubePlaneChannel:
+  """One section channel sampled along the polylines of a display-mesh cut."""
+
+  channel_id: str
+  semantic: str
+  unit: str
+  association: FeatureAssociation
+  component_index: int
+  values_by_polyline: tuple[tuple[ScalarValue, ...], ...]
+
+  def __post_init__(self) -> None:
+    if not self.channel_id or not self.semantic or not self.unit:
+      raise ValueError('plane-slice channel identity and unit must not be empty')
+    ####
+    if not isinstance(self.association, FeatureAssociation):
+      raise TypeError('plane-slice channel association must use FeatureAssociation')
+    ####
+    if isinstance(self.component_index, bool) or self.component_index < 0:
+      raise ValueError('plane-slice component_index must be nonnegative')
+    ####
+    polylines = tuple(tuple(values) for values in self.values_by_polyline)
+    if any(
+      value is not None and (isinstance(value, bool) or not isfinite(value))
+      for line in polylines
+      for value in line
+    ):
+      raise ValueError('plane-slice channel values must be finite or null')
+    ####
+    object.__setattr__(self, 'values_by_polyline', polylines)
+  ####
+####
+
+
+@dataclass(frozen=True, slots=True)
+class SectionedTubePlaneSlice:
+  """Intersection of one exact plane with the declared display mesh.
+
+  Channel values are piecewise-linear interpolations over the deterministic
+  display-mesh triangles. A null source value remains masked wherever it
+  contributes to an interpolated slice value. This is not a physical flow-field
+  slice.
+  """
+
+  frame_id: str
+  time_s: float
+  plane_origin_m: Vector3
+  plane_normal: Vector3
+  polylines_m: tuple[tuple[Vector3, ...], ...]
+  radial_segments: int
+  source_context: VisualizationSourceContext
+  channels: tuple[SectionedTubePlaneChannel, ...] = ()
+  geometry_interpretation: str = 'tessellated-sectioned-tube-display-mesh'
+  channel_interpretation: str = 'piecewise-linear-display-mesh'
+  support_definition: SupportDefinition | None = None
+
+  def __post_init__(self) -> None:
+    if not self.frame_id or not isfinite(self.time_s):
+      raise ValueError('plane slice requires a frame and finite time')
+    ####
+    if any(
+      isinstance(value, bool)
+      for value in (*self.plane_origin_m, *self.plane_normal)
+    ):
+      raise ValueError('plane coordinates must not contain boolean values')
+    ####
+    if len(self.plane_origin_m) != 3 or not all(
+      isfinite(value) for value in self.plane_origin_m
+    ):
+      raise ValueError('plane origin must be a finite 3-vector')
+    ####
+    if len(self.plane_normal) != 3 or not all(
+      isfinite(value) for value in self.plane_normal
+    ):
+      raise ValueError('plane normal must be a finite 3-vector')
+    ####
+    if abs(sqrt(sum(value * value for value in self.plane_normal)) - 1.0) > 1.0e-9:
+      raise ValueError('plane normal must be unit length')
+    ####
+    if (
+      isinstance(self.radial_segments, bool)
+      or not isinstance(self.radial_segments, int)
+      or self.radial_segments < 3
+    ):
+      raise ValueError('radial_segments must be an integer of at least three')
+    ####
+    polylines = tuple(
+      tuple(tuple(float(value) for value in point) for point in line)
+      for line in self.polylines_m
+    )
+    if any(
+      len(line) < 2
+      or any(
+        len(point) != 3 or not all(isfinite(value) for value in point)
+        for point in line
+      )
+      for line in polylines
+    ):
+      raise ValueError('plane slice polylines must contain finite 3D segments')
+    ####
+    channels = tuple(self.channels)
+    if any(not isinstance(channel, SectionedTubePlaneChannel) for channel in channels):
+      raise TypeError('channels must contain SectionedTubePlaneChannel values')
+    ####
+    if len({(channel.channel_id, channel.component_index) for channel in channels}) != len(channels):
+      raise ValueError('plane-slice channel components must be unique')
+    ####
+    for channel in channels:
+      if len(channel.values_by_polyline) != len(polylines) or any(
+        len(values) != len(line)
+        for values, line in zip(channel.values_by_polyline, polylines, strict=True)
+      ):
+        raise ValueError('plane-slice channel values must align with contour points')
+      ####
+    ####
+    if not isinstance(self.source_context, VisualizationSourceContext):
+      raise TypeError('source_context must be VisualizationSourceContext')
+    ####
+    if self.source_context.frame_id != self.frame_id:
+      raise ValueError('plane-slice source context must use the slice frame')
+    ####
+    if self.source_context.actual_time_s != self.time_s:
+      raise ValueError('plane-slice source context time must match the slice time')
+    ####
+    if self.support_definition is not None and not isinstance(self.support_definition, SupportDefinition):
+      raise TypeError('support_definition must be SupportDefinition')
+    ####
+    object.__setattr__(self, 'plane_origin_m', tuple(float(value) for value in self.plane_origin_m))
+    object.__setattr__(self, 'plane_normal', tuple(float(value) for value in self.plane_normal))
+    object.__setattr__(self, 'polylines_m', polylines)
+    object.__setattr__(self, 'channels', channels)
+  ####
+
+  def model_dump(self) -> dict[str, Any]:
+    """Return geometry, masks, and exact source/view identity as JSON data."""
+
+    return {
+      'schema': 'plume.visual.sectioned-tube-plane-slice@1',
+      'frame_id': self.frame_id,
+      'time_s': self.time_s,
+      'plane_origin_m': list(self.plane_origin_m),
+      'plane_normal': list(self.plane_normal),
+      'radial_segments': self.radial_segments,
+      'polylines_m': [[list(point) for point in line] for line in self.polylines_m],
+      'channels': [
+        {
+          'channel_id': channel.channel_id,
+          'semantic': channel.semantic,
+          'unit': channel.unit,
+          'association': channel.association.value,
+          'component_index': channel.component_index,
+          'values_by_polyline': [list(line) for line in channel.values_by_polyline],
+        }
+        for channel in self.channels
+      ],
+      'geometry_interpretation': self.geometry_interpretation,
+      'channel_interpretation': self.channel_interpretation,
+      'support_definition': (
+        None
+        if self.support_definition is None
+        else self.support_definition.model_dump(mode='json')
+      ),
+      'source_context': self.source_context.model_dump(),
     }
   ####
 ####
@@ -477,6 +692,7 @@ def extract_sectioned_tube_geometry(result: SectionedTubeResult) -> SectionedTub
     semi_axis_1_m=tuple(section.semi_axis_1_m for section in sections),
     semi_axis_2_m=tuple(section.semi_axis_2_m for section in sections),
     source_context=_source_context(checked.envelope),
+    support_definition=checked.payload.support_definition,
   )
 ####
 
@@ -627,6 +843,309 @@ def build_sectioned_tube_render_mesh(
     face_section_indices=tuple(face_section_indices),
     feature_channels=tuple(checked.payload.feature_channels),
     source_context=_source_context(checked.envelope),
+    support_definition=checked.payload.support_definition,
+  )
+####
+
+
+def slice_sectioned_tube_plane(
+  result: SectionedTubeResult,
+  *,
+  plane_origin_m: Vector3,
+  plane_normal: Vector3,
+  radial_segments: int = 32,
+) -> SectionedTubePlaneSlice:
+  """Intersect one exact plane with the contract-derived display mesh.
+
+  Geometry and feature channels are interpolated over the same deterministic
+  triangles. Null feature values remain masked wherever they contribute to an
+  interpolated point. The output is a display-mesh slice, not a physical
+  flow-field slice.
+  """
+
+  checked = _require_renderable_result(result)
+  origin_values = tuple(plane_origin_m)
+  normal_values = tuple(plane_normal)
+  if any(
+    isinstance(value, bool)
+    for value in (*origin_values, *normal_values)
+  ):
+    raise ValueError('plane coordinates must not contain boolean values')
+  ####
+  origin = tuple(float(value) for value in origin_values)
+  normal = tuple(float(value) for value in normal_values)
+  if len(origin) != 3 or not all(isfinite(value) for value in origin):
+    raise ValueError('plane_origin_m must be a finite 3-vector')
+  ####
+  if len(normal) != 3 or not all(isfinite(value) for value in normal):
+    raise ValueError('plane_normal must be a finite 3-vector')
+  ####
+  normal_length = sqrt(sum(value * value for value in normal))
+  if not isfinite(normal_length) or normal_length <= 1.0e-15:
+    raise ValueError('plane_normal must have a finite positive length')
+  ####
+  unit_normal: Vector3 = tuple(value / normal_length for value in normal)  # type: ignore[assignment]
+  mesh = build_sectioned_tube_render_mesh(
+    checked,
+    radial_segments=radial_segments,
+    cap_ends=True,
+  )
+  line_data = extract_sectioned_tube_line_data(checked)
+  section_count = len(line_data.geometry.arc_length_m)
+  ring_vertex_count = section_count * radial_segments
+  vertex_section_indices = [
+    vertex_index // radial_segments
+    for vertex_index in range(ring_vertex_count)
+  ]
+  if len(mesh.vertices) == ring_vertex_count + 2:
+    vertex_section_indices.extend((0, section_count - 1))
+  ####
+  if len(vertex_section_indices) != len(mesh.vertices):
+    raise ValueError('display mesh vertices do not align with section channel samples')
+  ####
+  channel_keys = tuple(
+    (channel.channel_id, channel.component_index)
+    for channel in line_data.channels
+  )
+  vertex_channel_values = {
+    key: tuple(channel.values[index] for index in vertex_section_indices)
+    for key, channel in zip(channel_keys, line_data.channels, strict=True)
+  }
+  extent = max(
+    max(vertex[axis] for vertex in mesh.vertices)
+    - min(vertex[axis] for vertex in mesh.vertices)
+    for axis in range(3)
+  )
+  tolerance = max(1.0e-12, extent * 1.0e-10)
+
+  def point_key(point: Vector3) -> tuple[int, int, int]:
+    return tuple(int(round(value / tolerance)) for value in point)  # type: ignore[return-value]
+  ####
+
+  node_points: dict[tuple[int, int, int], Vector3] = {}
+  node_channel_candidates: dict[
+    tuple[int, int, int],
+    dict[tuple[str, int], list[ScalarValue]],
+  ] = {}
+  segment_keys: set[
+    tuple[tuple[int, int, int], tuple[int, int, int]]
+  ] = set()
+  coplanar_edge_counts: dict[
+    tuple[tuple[int, int, int], tuple[int, int, int]],
+    int,
+  ] = {}
+
+  def retain_point(
+    point: Vector3,
+    channel_values: dict[tuple[str, int], ScalarValue] | None = None,
+  ) -> tuple[int, int, int]:
+    key = point_key(point)
+    node_points.setdefault(key, point)
+    if channel_values is not None:
+      candidates = node_channel_candidates.setdefault(key, {})
+      for name, value in channel_values.items():
+        candidates.setdefault(name, []).append(value)
+      ####
+    ####
+    return key
+  ####
+
+  def retain_segment(first: Vector3, second: Vector3) -> None:
+    first_key = point_key(first)
+    second_key = point_key(second)
+    node_points.setdefault(first_key, first)
+    node_points.setdefault(second_key, second)
+    if first_key == second_key:
+      return
+    ####
+    segment_keys.add(
+      (first_key, second_key)
+      if first_key < second_key
+      else (second_key, first_key)
+    )
+  ####
+
+  for face in mesh.faces:
+    triangle = tuple(mesh.vertices[index] for index in face)
+    triangle_channels = tuple(
+      {
+        key: values[vertex_index]
+        for key, values in vertex_channel_values.items()
+      }
+      for vertex_index in face
+    )
+    distances = tuple(
+      sum((point[axis] - origin[axis]) * unit_normal[axis] for axis in range(3))
+      for point in triangle
+    )
+    if all(abs(distance) <= tolerance for distance in distances):
+      for edge_index in range(3):
+        first_key = retain_point(triangle[edge_index], triangle_channels[edge_index])
+        following_index = (edge_index + 1) % 3
+        second_key = retain_point(
+          triangle[following_index],
+          triangle_channels[following_index],
+        )
+        edge_key = (
+          (first_key, second_key)
+          if first_key < second_key
+          else (second_key, first_key)
+        )
+        coplanar_edge_counts[edge_key] = coplanar_edge_counts.get(edge_key, 0) + 1
+      ####
+      continue
+    ####
+
+    intersections: dict[tuple[int, int, int], Vector3] = {}
+    for edge_index in range(3):
+      following_index = (edge_index + 1) % 3
+      first = triangle[edge_index]
+      second = triangle[following_index]
+      first_distance = distances[edge_index]
+      second_distance = distances[following_index]
+      first_on_plane = abs(first_distance) <= tolerance
+      second_on_plane = abs(second_distance) <= tolerance
+      if first_on_plane:
+        intersections[
+          retain_point(first, triangle_channels[edge_index])
+        ] = first
+      ####
+      if second_on_plane:
+        intersections[
+          retain_point(second, triangle_channels[following_index])
+        ] = second
+      ####
+      if (
+        (first_distance < -tolerance and second_distance > tolerance)
+        or (first_distance > tolerance and second_distance < -tolerance)
+      ):
+        fraction = first_distance / (first_distance - second_distance)
+        crossing: Vector3 = (
+          first[0] + fraction * (second[0] - first[0]),
+          first[1] + fraction * (second[1] - first[1]),
+          first[2] + fraction * (second[2] - first[2]),
+        )
+        crossing_channels: dict[tuple[str, int], ScalarValue] = {}
+        for key in channel_keys:
+          first_value = triangle_channels[edge_index][key]
+          second_value = triangle_channels[following_index][key]
+          crossing_channels[key] = (
+            None
+            if first_value is None or second_value is None
+            else first_value * (1.0 - fraction) + second_value * fraction
+          )
+        ####
+        intersections[retain_point(crossing, crossing_channels)] = crossing
+      ####
+    ####
+    if len(intersections) == 2:
+      first, second = intersections.values()
+      retain_segment(first, second)
+    ####
+  ####
+
+  for (first_key, second_key), face_count in coplanar_edge_counts.items():
+    if face_count == 1:
+      retain_segment(node_points[first_key], node_points[second_key])
+    ####
+  ####
+
+  adjacency: dict[
+    tuple[int, int, int],
+    list[tuple[tuple[int, int, int], tuple[int, int, int]]],
+  ] = {}
+  for edge in sorted(segment_keys):
+    adjacency.setdefault(edge[0], []).append(edge)
+    adjacency.setdefault(edge[1], []).append(edge)
+  ####
+  unused = set(segment_keys)
+
+  def walk(
+    start: tuple[int, int, int],
+    first_edge: tuple[tuple[int, int, int], tuple[int, int, int]],
+  ) -> tuple[tuple[int, int, int], ...]:
+    line = [start]
+    current = start
+    edge = first_edge
+    while edge in unused:
+      unused.remove(edge)
+      following = edge[1] if edge[0] == current else edge[0]
+      line.append(following)
+      if following == start:
+        break
+      ####
+      next_edges = [candidate for candidate in adjacency[following] if candidate in unused]
+      if len(next_edges) != 1:
+        break
+      ####
+      current = following
+      edge = next_edges[0]
+    ####
+    return tuple(line)
+  ####
+
+  polyline_keys: list[tuple[tuple[int, int, int], ...]] = []
+  for node in sorted(adjacency):
+    if len(adjacency[node]) == 2:
+      continue
+    ####
+    for edge in adjacency[node]:
+      if edge in unused:
+        polyline_keys.append(walk(node, edge))
+      ####
+    ####
+  ####
+  while unused:
+    edge = min(unused)
+    polyline_keys.append(walk(edge[0], edge))
+  ####
+
+  polylines = tuple(
+    tuple(node_points[key] for key in line)
+    for line in polyline_keys
+  )
+
+  def resolved_channel_value(
+    node: tuple[int, int, int],
+    channel_key: tuple[str, int],
+  ) -> ScalarValue:
+    values = node_channel_candidates.get(node, {}).get(channel_key, [])
+    if not values or any(value is None for value in values):
+      return None
+    ####
+    numeric_values = tuple(value for value in values if value is not None)
+    reference = numeric_values[0]
+    channel_tolerance = 1.0e-9 * max(1.0, *(abs(value) for value in numeric_values))
+    if any(abs(value - reference) > channel_tolerance for value in numeric_values[1:]):
+      raise ValueError('display-mesh channel interpolation is inconsistent at a shared slice vertex')
+    ####
+    return sum(numeric_values) / len(numeric_values)
+  ####
+
+  sliced_channels = tuple(
+    SectionedTubePlaneChannel(
+      channel_id=channel.channel_id,
+      semantic=channel.semantic,
+      unit=channel.unit,
+      association=channel.association,
+      component_index=channel.component_index,
+      values_by_polyline=tuple(
+        tuple(resolved_channel_value(node, key) for node in line)
+        for line in polyline_keys
+      ),
+    )
+    for key, channel in zip(channel_keys, line_data.channels, strict=True)
+  )
+  return SectionedTubePlaneSlice(
+    frame_id=mesh.frame_id,
+    time_s=checked.envelope.actual_time_s,
+    plane_origin_m=origin,  # type: ignore[arg-type]
+    plane_normal=unit_normal,
+    polylines_m=polylines,
+    radial_segments=radial_segments,
+    source_context=_source_context(checked.envelope),
+    channels=sliced_channels,
+    support_definition=mesh.support_definition,
   )
 ####
 
@@ -644,6 +1163,10 @@ class SpectralRadiantIntensityGrid:
   source_context: VisualizationSourceContext | None = None
 
   def __post_init__(self) -> None:
+    directions = tuple(
+      _validated_vector3(f'spectral-intensity direction {index}', direction, unit=True)
+      for index, direction in enumerate(self.directions)
+    )
     if not self.frame_id:
       raise ValueError('spectral-intensity grid frame_id must not be empty')
     ####
@@ -656,24 +1179,17 @@ class SpectralRadiantIntensityGrid:
     if len(self.validity_mask) != len(self.directions):
       raise ValueError('spectral-intensity validity axis does not match directions')
     ####
-    if any(not isfinite(value) or value <= 0. for value in self.wavelengths_m):
-      raise ValueError('spectral-intensity wavelengths must be finite and positive')
-    ####
-    if any(right <= left for left, right in zip(self.wavelengths_m, self.wavelengths_m[1:])):
-      raise ValueError('spectral-intensity wavelengths must be strictly increasing')
-    ####
+    _validate_wavelength_axis(self.wavelengths_m, 'spectral-intensity wavelengths')
     wavelength_count = len(self.wavelengths_m)
-    for direction_index, (direction, values, validity) in enumerate(zip(
-      self.directions,
+    for direction_index, (values, validity) in enumerate(zip(
       self.radiant_intensity_W_sr_m,
       self.validity_mask,
-      strict=True,
     )):
-      if len(direction) != 3 or not all(isfinite(value) for value in direction):
-        raise ValueError(f'spectral-intensity direction {direction_index} must be finite')
-      ####
       if len(values) != wavelength_count or len(validity) != wavelength_count:
         raise ValueError('spectral-intensity wavelength axes do not match')
+      ####
+      if any(not isinstance(valid, bool) for valid in validity):
+        raise ValueError('spectral-intensity validity values must be booleans')
       ####
       if any(
         valid != (value is not None)
@@ -681,11 +1197,15 @@ class SpectralRadiantIntensityGrid:
       ):
         raise ValueError('spectral-intensity values and validity mask disagree')
       ####
-      if any(value is not None and (not isfinite(value) or value < 0.) for value in values):
+      if any(
+        value is not None
+        and (isinstance(value, bool) or not isfinite(value) or value < 0.)
+        for value in values
+      ):
         raise ValueError('spectral-intensity values must be finite and nonnegative')
       ####
     ####
-    object.__setattr__(self, 'directions', tuple(_as_vector3(direction) for direction in self.directions))
+    object.__setattr__(self, 'directions', directions)
     object.__setattr__(self, 'wavelengths_m', tuple(float(value) for value in self.wavelengths_m))
     object.__setattr__(
       self,
@@ -706,7 +1226,13 @@ class SpectralRadiantIntensityGrid:
 
 @dataclass(frozen=True, slots=True)
 class SpectralRadiantIntensityLine:
-  """One direction's wavelength line from a spectral-intensity grid."""
+  """One exact direction's wavelength line and its source uncertainty metadata.
+
+  The uncertainty payload is preserved verbatim because the compatibility
+  contract permits provider-defined schemas. Consumers can use
+  ``direction_index`` to interpret any declared direction-by-wavelength data;
+  this adapter does not guess or rewrite that schema.
+  """
 
   frame_id: str
   direction_index: int
@@ -715,18 +1241,42 @@ class SpectralRadiantIntensityLine:
   values_W_sr_m: tuple[ScalarValue, ...]
   validity_mask: tuple[bool, ...]
   source_context: VisualizationSourceContext | None = None
+  uncertainty: dict[str, Any] = field(default_factory=dict)
 
   def __post_init__(self) -> None:
     if not self.frame_id:
       raise ValueError('spectral-intensity line frame_id must not be empty')
     ####
-    if self.direction_index < 0:
-      raise ValueError('spectral-intensity line direction_index must be nonnegative')
+    if (
+      isinstance(self.direction_index, bool)
+      or not isinstance(self.direction_index, int)
+      or self.direction_index < 0
+    ):
+      raise ValueError('spectral-intensity line direction_index must be a nonnegative integer')
     ####
+    direction = _validated_vector3('spectral-intensity line direction', self.direction, unit=True)
+    _validate_wavelength_axis(self.wavelengths_m, 'spectral-intensity line wavelengths')
     if len(self.wavelengths_m) != len(self.values_W_sr_m) or len(self.wavelengths_m) != len(self.validity_mask):
       raise ValueError('spectral-intensity line axes must have matching lengths')
     ####
-    object.__setattr__(self, 'direction', _as_vector3(self.direction))
+    if any(not isinstance(valid, bool) for valid in self.validity_mask):
+      raise ValueError('spectral-intensity line validity values must be booleans')
+    ####
+    if any(valid != (value is not None) for value, valid in zip(
+      self.values_W_sr_m,
+      self.validity_mask,
+      strict=True,
+    )):
+      raise ValueError('spectral-intensity line values and validity mask disagree')
+    ####
+    if any(
+      value is not None
+      and (isinstance(value, bool) or not isfinite(value) or value < 0.)
+      for value in self.values_W_sr_m
+    ):
+      raise ValueError('spectral-intensity line values must be finite and nonnegative')
+    ####
+    object.__setattr__(self, 'direction', direction)
     object.__setattr__(self, 'wavelengths_m', tuple(float(value) for value in self.wavelengths_m))
     object.__setattr__(
       self,
@@ -734,6 +1284,7 @@ class SpectralRadiantIntensityLine:
       tuple(None if value is None else float(value) for value in self.values_W_sr_m),
     )
     object.__setattr__(self, 'validity_mask', tuple(self.validity_mask))
+    object.__setattr__(self, 'uncertainty', dict(self.uncertainty))
     if self.source_context is not None and self.source_context.frame_id != self.frame_id:
       raise ValueError('spectral-intensity line source context must use the line frame')
     ####
@@ -777,9 +1328,11 @@ def extract_spectral_radiant_intensity_lines(
   if direction_index is None:
     selected_indices = tuple(range(len(grid.directions)))
   else:
-    if direction_index < 0 or direction_index >= len(grid.directions):
-      raise IndexError(f'direction_index out of range: {direction_index}')
-    ####
+    direction_index = _selected_index(
+      direction_index,
+      len(grid.directions),
+      'direction_index',
+    )
     selected_indices = (direction_index,)
   ####
   return tuple(
@@ -791,6 +1344,7 @@ def extract_spectral_radiant_intensity_lines(
       values_W_sr_m=grid.radiant_intensity_W_sr_m[index],
       validity_mask=grid.validity_mask[index],
       source_context=grid.source_context,
+      uncertainty=grid.uncertainty,
     )
     for index in selected_indices
   )
@@ -820,14 +1374,38 @@ class SpectralRayTransferLine:
     if not self.frame_id or not self.ray_id:
       raise ValueError('ray-transfer line frame_id and ray_id must not be empty')
     ####
-    if len(self.origin_m) != 3 or len(self.direction) != 3:
-      raise ValueError('ray-transfer line origin and direction must be 3-vectors')
-    ####
+    origin = _validated_vector3('ray-transfer line origin', self.origin_m)
+    direction = _validated_vector3('ray-transfer line direction', self.direction, unit=True)
+    _validate_wavelength_axis(self.wavelengths_m, 'ray-transfer line wavelengths')
     if not (
       len(self.wavelengths_m) == len(self.source_radiance_W_m2_sr_m)
       == len(self.background_transmittance) == len(self.validity_mask)
     ):
       raise ValueError('ray-transfer line wavelength axes must have matching lengths')
+    ####
+    if not isinstance(self.item_status, ItemStatus):
+      raise ValueError('ray-transfer line item_status must use ItemStatus')
+    ####
+    if any(not isinstance(valid, bool) for valid in self.validity_mask):
+      raise ValueError('ray-transfer line validity values must be booleans')
+    ####
+    if any(
+      source is not None
+      and (isinstance(source, bool) or not isfinite(source) or source < 0.)
+      for source in self.source_radiance_W_m2_sr_m
+    ):
+      raise ValueError('ray-transfer source radiance must be finite and nonnegative or null')
+    ####
+    if any(
+      transmittance is not None
+      and (
+        isinstance(transmittance, bool)
+        or not isfinite(transmittance)
+        or not 0. <= transmittance <= 1.
+      )
+      for transmittance in self.background_transmittance
+    ):
+      raise ValueError('ray-transfer background transmittance must be finite in [0, 1] or null')
     ####
     if any(
       valid != (source is not None and transmittance is not None)
@@ -840,8 +1418,8 @@ class SpectralRayTransferLine:
     ):
       raise ValueError('ray-transfer line values and validity mask disagree')
     ####
-    object.__setattr__(self, 'origin_m', _as_vector3(self.origin_m))
-    object.__setattr__(self, 'direction', _as_vector3(self.direction))
+    object.__setattr__(self, 'origin_m', origin)
+    object.__setattr__(self, 'direction', direction)
     object.__setattr__(self, 'wavelengths_m', tuple(float(value) for value in self.wavelengths_m))
     object.__setattr__(
       self,
@@ -869,13 +1447,18 @@ class SpectralRayTransferData:
   wavelengths_m: tuple[float, ...]
   lines: tuple[SpectralRayTransferLine, ...]
   source_context: VisualizationSourceContext | None = None
+  next_page_token: str | None = None
 
   def __post_init__(self) -> None:
     if not self.frame_id or not self.lines:
       raise ValueError('ray-transfer data requires a frame and at least one line')
     ####
+    _validate_wavelength_axis(self.wavelengths_m, 'ray-transfer data wavelengths')
     if any(line.frame_id != self.frame_id for line in self.lines):
       raise ValueError('ray-transfer lines must use the shared frame')
+    ####
+    if len({line.ray_id for line in self.lines}) != len(self.lines):
+      raise ValueError('ray-transfer line ray IDs must be unique')
     ####
     if any(line.wavelengths_m != self.wavelengths_m for line in self.lines):
       raise ValueError('ray-transfer lines must use the shared wavelength axis')
@@ -905,7 +1488,7 @@ def extract_spectral_ray_transfer_lines(
   *,
   ray_id: str | None = None,
 ) -> tuple[SpectralRayTransferLine, ...]:
-  """Extract ray spectra, hit/miss state, and optional plume intervals."""
+  """Extract ray spectra, geometry, and status without inferring intersections."""
 
   if not isinstance(result, SpectralRayTransferResult):
     raise TypeError('result must be an exhaust_plume.api SpectralRayTransferResult')
@@ -953,6 +1536,7 @@ def extract_spectral_ray_transfer_data(
     wavelengths_m=tuple(result.payload.wavelengths_m),
     lines=lines,
     source_context=_source_context(result.envelope),
+    next_page_token=result.payload.next_page_token,
   )
 ####
 
@@ -977,43 +1561,131 @@ class PlumeFluxSectionGlyph:
   pressure_match_relative_residual: float
   cross_section_second_moment_m2: Matrix2
   source_context: VisualizationSourceContext | None = None
+  uncertainty: dict[str, Any] = field(default_factory=dict)
+  section_frame: FrameRef | None = None
+  payload_provenance: Provenance | None = None
+  payload_applicability: Applicability | None = None
 
   def __post_init__(self) -> None:
     if not self.frame_id or not self.section_frame_id:
       raise ValueError('flux glyph frame IDs must not be empty')
     ####
+    if not isfinite(self.time_s):
+      raise ValueError('flux glyph time must be finite')
+    ####
+    translation = _validated_vector3('flux glyph section translation', self.section_translation_m)
+    normal = _validated_vector3('flux glyph normal', self.normal, unit=True)
+    momentum = _validated_vector3('flux glyph momentum flux', self.momentum_flux_N)
     if len(self.section_rotation_xyzw) != 4:
       raise ValueError('flux glyph section rotation must have four components')
+    ####
+    if any(isinstance(value, bool) for value in self.section_rotation_xyzw):
+      raise ValueError('flux glyph section rotation must contain numeric values')
+    ####
+    rotation = tuple(float(value) for value in self.section_rotation_xyzw)
+    if not all(isfinite(value) for value in rotation):
+      raise ValueError('flux glyph section rotation must be finite')
+    ####
+    rotation_norm_sq = sum(value * value for value in rotation)
+    if not 0.999_999 <= rotation_norm_sq <= 1.000_001:
+      raise ValueError('flux glyph section rotation must be a unit quaternion')
     ####
     if len(self.cross_section_second_moment_m2) != 2 or any(
       len(row) != 2 for row in self.cross_section_second_moment_m2
     ):
       raise ValueError('flux glyph second moment must be a 2x2 matrix')
     ####
+    if any(
+      isinstance(value, bool)
+      for row in self.cross_section_second_moment_m2
+      for value in row
+    ):
+      raise ValueError('flux glyph second moment must contain numeric values')
+    ####
+    moment = tuple(
+      tuple(float(value) for value in row)
+      for row in self.cross_section_second_moment_m2
+    )
+    if any(not isfinite(value) for row in moment for value in row):
+      raise ValueError('flux glyph second moment must be finite')
+    ####
+    if abs(moment[0][1] - moment[1][0]) > 1.e-12:
+      raise ValueError('flux glyph second moment must be symmetric')
+    ####
+    determinant = moment[0][0] * moment[1][1] - moment[0][1] * moment[1][0]
+    if moment[0][0] < -1.e-12 or moment[1][1] < -1.e-12 or determinant < -1.e-12:
+      raise ValueError('flux glyph second moment must be positive semidefinite')
+    ####
     if len(self.species_mass_flows_kgps) != len({species_id for species_id, _ in self.species_mass_flows_kgps}):
       raise ValueError('flux glyph species IDs must be unique')
     ####
-    object.__setattr__(self, 'section_translation_m', _as_vector3(self.section_translation_m))
-    object.__setattr__(self, 'normal', _as_vector3(self.normal))
-    object.__setattr__(self, 'momentum_flux_N', _as_vector3(self.momentum_flux_N))
-    object.__setattr__(
-      self,
-      'section_rotation_xyzw',
-      tuple(float(value) for value in self.section_rotation_xyzw),
+    species = tuple(
+      (species_id, float(mass_flow))
+      for species_id, mass_flow in self.species_mass_flows_kgps
     )
+    if any(not isinstance(species_id, str) or not species_id for species_id, _ in species):
+      raise ValueError('flux glyph species IDs must be nonempty strings')
+    ####
+    if any(
+      isinstance(mass_flow, bool) or not isfinite(mass_flow) or mass_flow < 0.
+      for _, mass_flow in self.species_mass_flows_kgps
+    ):
+      raise ValueError('flux glyph species mass flows must be finite and nonnegative')
+    ####
+    positive_values = (
+      self.area_m2,
+      self.mass_flow_kgps,
+      self.total_energy_flow_W,
+      self.pressure_Pa,
+      self.ambient_pressure_Pa,
+    )
+    if any(
+      isinstance(value, bool) or not isfinite(value) or value <= 0.
+      for value in positive_values
+    ):
+      raise ValueError('flux glyph area, flow, energy, and pressures must be finite and positive')
+    ####
+    if (
+      isinstance(self.pressure_match_relative_residual, bool)
+      or not isfinite(self.pressure_match_relative_residual)
+      or self.pressure_match_relative_residual < 0.
+    ):
+      raise ValueError('flux glyph pressure residual must be finite and nonnegative')
+    ####
+    expected_residual = abs(self.pressure_Pa - self.ambient_pressure_Pa) / self.ambient_pressure_Pa
+    if abs(self.pressure_match_relative_residual - expected_residual) > 1.e-9 * max(1., expected_residual):
+      raise ValueError('flux glyph pressure residual must match pressure values')
+    ####
+    object.__setattr__(self, 'time_s', float(self.time_s))
+    object.__setattr__(self, 'section_translation_m', translation)
+    object.__setattr__(self, 'normal', normal)
+    object.__setattr__(self, 'momentum_flux_N', momentum)
+    object.__setattr__(self, 'section_rotation_xyzw', rotation)
+    for name in ('area_m2', 'mass_flow_kgps', 'total_energy_flow_W', 'pressure_Pa', 'ambient_pressure_Pa', 'pressure_match_relative_residual'):
+      object.__setattr__(self, name, float(getattr(self, name)))
+    ####
     object.__setattr__(
       self,
       'species_mass_flows_kgps',
-      tuple((str(species_id), float(mass_flow)) for species_id, mass_flow in self.species_mass_flows_kgps),
+      species,
     )
-    object.__setattr__(
-      self,
-      'cross_section_second_moment_m2',
-      tuple(tuple(float(value) for value in row) for row in self.cross_section_second_moment_m2),
-    )
+    object.__setattr__(self, 'cross_section_second_moment_m2', moment)
+    if self.source_context is not None and not isinstance(self.source_context, VisualizationSourceContext):
+      raise TypeError('source_context must be VisualizationSourceContext')
+    ####
     if self.source_context is not None and self.source_context.frame_id != self.frame_id:
       raise ValueError('flux glyph source context must use the glyph frame')
     ####
+    if self.section_frame is not None and not isinstance(self.section_frame, FrameRef):
+      raise TypeError('section_frame must be FrameRef')
+    ####
+    if self.payload_provenance is not None and not isinstance(self.payload_provenance, Provenance):
+      raise TypeError('payload_provenance must be Provenance')
+    ####
+    if self.payload_applicability is not None and not isinstance(self.payload_applicability, Applicability):
+      raise TypeError('payload_applicability must be Applicability')
+    ####
+    object.__setattr__(self, 'uncertainty', dict(self.uncertainty))
   ####
 ####
 
@@ -1049,6 +1721,10 @@ def extract_plume_flux_section_glyph(result: PlumeFluxSectionResult) -> PlumeFlu
     pressure_match_relative_residual=payload.pressure_match_relative_residual,
     cross_section_second_moment_m2=payload.cross_section_second_moment_m2,
     source_context=_source_context(result.envelope),
+    uncertainty=payload.uncertainty,
+    section_frame=payload.frame,
+    payload_provenance=payload.provenance,
+    payload_applicability=payload.applicability,
   )
 ####
 
@@ -1167,11 +1843,36 @@ def _validate_view_spec(
       f'view spec {spec.view_kind!r} is not valid for the {product_prefix} product'
     )
   ####
+  selection_fields = {
+    'visual': {'station_index', 'channel_id', 'component_index'},
+    'signature': {'direction_index', 'wavelength_index'},
+    'ray-transfer': {'ray_id', 'wavelength_index'},
+    'flux': {'component_index'},
+  }
+  allowed_fields = selection_fields.get(product_prefix)
+  if allowed_fields is None:
+    raise ValueError(f'unsupported visualization product prefix: {product_prefix!r}')
+  ####
+  selected_fields = {
+    name
+    for name, value in spec.selection.model_dump().items()
+    if value is not None
+  }
+  unsupported_fields = sorted(selected_fields - allowed_fields)
+  if unsupported_fields:
+    raise ValueError(
+      f'{product_prefix} view does not support selection field(s): '
+      f'{", ".join(unsupported_fields)}'
+    )
+  ####
 ####
 
 
 def _selected_index(index: int | None, count: int, name: str, default: int = 0) -> int:
   selected = default if index is None else index
+  if isinstance(selected, bool) or not isinstance(selected, int):
+    raise TypeError(f'{name} must be an integer')
+  ####
   if selected < 0 or selected >= count:
     raise IndexError(f'{name} out of range: {selected}')
   ####

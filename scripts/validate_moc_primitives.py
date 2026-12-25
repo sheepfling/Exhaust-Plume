@@ -580,27 +580,79 @@ def _euler_companion_field_fixture(sample_count: int) -> Any:
 ####
 
 
-def _euler_ambient_physical_field_fixture(sample_count: int = 9) -> Any:
-  """Build the shaped exact shock used by the physical-field checkpoint."""
+def _euler_ambient_physical_field_fixture(
+  sample_count: int = 9,
+  *,
+  centerline_conditioned_hermite: bool = False,
+) -> Any:
+  """Build the shaped exact shock used by physical-field diagnostics.
+
+  The legacy default retains the endpoint-secant fixture. The optional
+  Hermite construction distributes its centerline-tangent condition over a
+  smooth curve so refinement does not impose the coarse secant on only the
+  final segment.
+  """
 
   base_turns = (0.005, 0.14, 0.20, 0.22, 0.22, 0.20, 0.18, 0.17, 0.081637491676426)
-  points = [
-    (
-      0.5 + 4.93 * distance - 3.36 * distance * distance,
-      0.5 - distance,
+  step = 0.5 / (sample_count - 1)
+  if centerline_conditioned_hermite:
+    terminal_compression = solve_attached_compression_to_turn(
+      upstream_mach=2.0,
+      gamma=1.4,
+      upstream_pressure_Pa=100000.0,
+      target_turn_rad=base_turns[-1],
     )
-    for distance in (
-      index * 0.5 / (sample_count - 1)
-      for index in range(sample_count)
-    )
-  ]
-  if sample_count != 9:
-    terminal_tangent = -0.5118558424318239
-    step = 0.5 / (sample_count - 1)
+    if terminal_compression.beta_rad is None:
+      raise RuntimeError(
+        'centerline-conditioned fixture could not resolve terminal shock angle'
+      )
+    ####
+    terminal_tangent = base_turns[-1] - terminal_compression.beta_rad
+    terminal_dx_ds = -1.0 / tan(terminal_tangent)
+    curve_length = 0.5
+    start_x = 0.5
+    end_x = 2.125
+    start_dx_ds = 4.93
+    points = []
+    for index in range(sample_count):
+      distance = index * step
+      fraction = distance / curve_length
+      fraction_squared = fraction * fraction
+      fraction_cubed = fraction_squared * fraction
+      x = (
+        (2.0 * fraction_cubed - 3.0 * fraction_squared + 1.0) * start_x
+        + (fraction_cubed - 2.0 * fraction_squared + fraction)
+        * curve_length
+        * start_dx_ds
+        + (-2.0 * fraction_cubed + 3.0 * fraction_squared) * end_x
+        + (fraction_cubed - fraction_squared)
+        * curve_length
+        * terminal_dx_ds
+      )
+      points.append((x, 0.5 - distance))
+    ####
+    # Make the terminal secant satisfy the exact centerline condition. For
+    # the Hermite curve this correction is O(step**2), so it vanishes under
+    # refinement instead of leaving a finite kink in the penultimate source.
     points[-1] = (
-      points[-2][0] - step / tan(terminal_tangent),
+      points[-2][0] + step * terminal_dx_ds,
       points[-1][1],
     )
+  else:
+    points = [
+      (
+        0.5 + 4.93 * distance - 3.36 * distance * distance,
+        0.5 - distance,
+      )
+      for distance in (index * step for index in range(sample_count))
+    ]
+    if sample_count != 9:
+      terminal_tangent = -0.5118558424318239
+      points[-1] = (
+        points[-2][0] - step / tan(terminal_tangent),
+        points[-1][1],
+      )
+    ####
   ####
   turns = []
   for index in range(sample_count):
@@ -821,7 +873,7 @@ def _solver_generated_shock_fixture() -> MocFreeBoundaryShockResult:
     CharacteristicState(
       x_m=0.5,
       y_m=0.5,
-      theta_rad=-0.2,
+      theta_rad=0.2,
       mach=2.0,
       gamma=1.4,
     ),
@@ -829,6 +881,7 @@ def _solver_generated_shock_fixture() -> MocFreeBoundaryShockResult:
     (0.5, 0.5),
     outer_downstream_flow_angle_rad=0.05,
     sample_count=17,
+    allow_negative_turn=True,
   )
 ####
 
@@ -4467,6 +4520,48 @@ def _ambient_attachment_transition_probe(
 ####
 
 
+def _failed_characteristic_intersection_report(
+  field: MocPostShockCharacteristicFieldResult | None,
+) -> dict[str, Any] | None:
+  if field is None or field.failed_point_result is None:
+    return None
+  ####
+  point = field.failed_point_result
+  report = {
+    'layer_index': field.failed_layer_index,
+    'boundary_index': field.failed_boundary_index,
+    'intersection_status': point.intersection_status,
+    'ray_a_family': CharacteristicFamily.PLUS.value,
+    'ray_b_family': CharacteristicFamily.MINUS.value,
+    'ray_parameter_a_m': point.ray_parameter_a_m,
+    'ray_parameter_b_m': point.ray_parameter_b_m,
+    'ray_angle_a_rad': point.ray_angle_a_rad,
+    'ray_angle_b_rad': point.ray_angle_b_rad,
+    'geometry_residual': point.geometry_residual,
+    'message': point.message,
+  }
+  if (
+    field.failed_layer_index == 0
+    and field.failed_boundary_index is not None
+    and field.failed_boundary_index + 1 < len(field.shock_boundary_points_m)
+  ):
+    start = field.shock_boundary_points_m[field.failed_boundary_index]
+    end = field.shock_boundary_points_m[field.failed_boundary_index + 1]
+    delta_x = end[0] - start[0]
+    delta_y = end[1] - start[1]
+    segment_length = sqrt(delta_x**2 + delta_y**2)
+    report['shock_secant_angle_rad'] = atan2(delta_y, delta_x)
+    report['shock_segment_length_m'] = segment_length
+    report['ray_parameter_a_over_segment'] = (
+      None
+      if point.ray_parameter_a_m is None or segment_length <= 0.0
+      else point.ray_parameter_a_m / segment_length
+    )
+  ####
+  return report
+####
+
+
 def _solver_generated_shock_refinement_probe() -> list[dict[str, Any]]:
   """Record solver-generated shock endpoint and field refinement evidence."""
 
@@ -4476,7 +4571,7 @@ def _solver_generated_shock_refinement_probe() -> list[dict[str, Any]]:
       CharacteristicState(
         x_m=0.5,
         y_m=0.5,
-        theta_rad=-0.2,
+        theta_rad=0.2,
         mach=2.0,
         gamma=1.4,
       ),
@@ -4484,13 +4579,22 @@ def _solver_generated_shock_refinement_probe() -> list[dict[str, Any]]:
       (0.5, 0.5),
       outer_downstream_flow_angle_rad=0.05,
       sample_count=sample_count,
+      allow_negative_turn=True,
     )
     field = result.field
     probe.append({
       'sample_count': sample_count,
       'status': result.status.value,
+      'failed_sample_index': result.failed_sample_index,
+      'failed_point_m': result.failed_point_m,
       'endpoint_m': result.endpoint_m,
       'maximum_shock_angle_residual_rad': result.maximum_shock_angle_residual_rad,
+      'shock_fit_status': (
+        None if result.shock_fit is None else result.shock_fit.status.value
+      ),
+      'shock_boundary_sample_count': (
+        0 if result.shock_fit is None else len(result.shock_fit.boundary_states)
+      ),
       'field_status': None if field is None else field.status.value,
       'node_count': None if field is None else field.node_count,
       'cell_count': None if field is None else field.cell_count,
@@ -4498,6 +4602,10 @@ def _solver_generated_shock_refinement_probe() -> list[dict[str, Any]]:
       'nonmanifold_edge_count': None if field is None else field.topology.nonmanifold_edge_count,
       'minimum_forward_margin_m': None if field is None else field.minimum_forward_margin_m,
       'pressure_loss_verified': None if field is None else field.pressure_loss_verified,
+      'failed_characteristic_intersection': (
+        _failed_characteristic_intersection_report(field)
+      ),
+      'message': result.message,
     })
   ####
   return probe
@@ -6189,6 +6297,9 @@ def _solver_generated_chain_external_validation_probe(
   Mach-disk data cannot be silently reinterpreted as cell geometry.
   """
 
+  if chain_measurement is None:
+    chain_measurement = measure_moc_shock_cell_chain(())
+  ####
   split_audit = audit_moc_external_validation_splits(())
   promotion_review = review_moc_shock_cell_external_promotion(
     chain_measurement,
@@ -7363,11 +7474,46 @@ def _caustic_shock_remesh_execution_probe(
 
   The canonical reflected seed has a positive event-side turn, so it is not a
   suitable local compression fixture for a forward shock ending on the axis.
-  The probe changes only the selected one-sided state angle, keeps the event
-  and local invariant seam solver-owned, and labels the resulting field as a
-  research contract fixture.  It deliberately stops at open physical
-  closure; no remesh result is appended to the chain.
+  The probe changes only the selected one-sided state angle and uses a
+  separate solver-generated, geometry-consistent attached-shock field as its
+  bounded local reference. The reference is a research contract fixture, not
+  a continuation of the reflected event or physical-validation evidence. It
+  deliberately stops at open physical closure; no remesh result is appended
+  to the chain.
   """
+
+  def blocked_result(
+    status: str,
+    *,
+    preparation: dict[str, Any] | None = None,
+    reference_field: dict[str, Any] | None = None,
+  ) -> dict[str, Any]:
+    return {
+      'status': status,
+      'accepted': False,
+      'preparation': preparation,
+      'reference_field': reference_field,
+      'direct': None,
+      'direct_measurement': None,
+      'planner': None,
+      'planner_measurement': None,
+      'upstream_cauchy_remesh': None,
+      'bridge_coupled_remesh': None,
+      'bridge_coupled_measurement': None,
+      'bridge_coupled_planner': None,
+      'bridge_coupled_planner_measurement': None,
+      'downstream_field_planner': None,
+      'invariant_downstream_field_planner': None,
+      'simple_wave_terminal': None,
+      'simple_wave_terminal_planner': None,
+      'simple_wave_terminal_planner_measurement': None,
+      'upstream_cauchy_contract_field_model': (
+        'prescribed-shock-seeded-post-shock-contract-fixture-test-only'
+      ),
+      'incoming_handoff_sample_count': 0,
+      'claim_status': 'caustic-remesh-execution-pending',
+    }
+  ####
 
   if (
     seed is None
@@ -7375,18 +7521,7 @@ def _caustic_shock_remesh_execution_probe(
     or seed.edge_states[0].state is None
     or seed.edge_states[1].state is None
   ):
-    return {
-      'status': 'missing_seed_or_edge_state',
-      'accepted': False,
-      'direct': None,
-      'planner': None,
-      'direct_measurement': None,
-      'bridge_coupled_remesh': None,
-      'bridge_coupled_measurement': None,
-      'bridge_coupled_planner': None,
-      'upstream_cauchy_remesh': None,
-      'claim_status': 'caustic-remesh-execution-pending',
-    }
+    return blocked_result('missing_seed_or_edge_state')
   ####
 
   negative_state = replace(seed.edge_states[0].state, theta_rad=-0.2)
@@ -7405,65 +7540,48 @@ def _caustic_shock_remesh_execution_probe(
     upstream_edge_index=0,
   )
   if prepared.request is None:
-    return {
-      'status': 'preparation_failure',
-      'accepted': False,
-      'direct': None,
-      'planner': None,
-      'direct_measurement': None,
-      'bridge_coupled_remesh': None,
-      'bridge_coupled_measurement': None,
-      'bridge_coupled_planner': None,
-      'upstream_cauchy_remesh': None,
-      'preparation': prepared.as_report(),
-      'claim_status': 'caustic-remesh-execution-pending',
-    }
+    return blocked_result(
+      'preparation_failure',
+      preparation=prepared.as_report(),
+    )
   ####
   request = prepared.request
   bridge_state = request.local_bridge.downstream_state
   if bridge_state is None or abs(request.event_point_m[1]) <= 1.0e-12:
-    return {
-      'status': 'invalid_fixture_bridge',
-      'accepted': False,
-      'direct': None,
-      'planner': None,
-      'direct_measurement': None,
-      'bridge_coupled_remesh': None,
-      'bridge_coupled_measurement': None,
-      'bridge_coupled_planner': None,
-      'upstream_cauchy_remesh': None,
-      'preparation': prepared.as_report(),
-      'claim_status': 'caustic-remesh-execution-pending',
-    }
+    return blocked_result(
+      'invalid_fixture_bridge',
+      preparation=prepared.as_report(),
+    )
   ####
 
-  reference = solve_uniform_attached_shock_field(
-    CharacteristicState(0.5, 0.5, -0.2, 2.0, 1.4),
-    100000.0,
-    (0.5, 0.5),
-    outer_downstream_flow_angle_rad=0.05,
-    sample_count=9,
+  reference_shock = _euler_ambient_physical_field_fixture()
+  reference = assemble_euler_ambient_physical_field(
+    reference_shock,
+    reference_shock.downstream_static_pressure_Pa[0],
   )
-  if reference.field is None:
-    return {
-      'status': 'reference_field_failure',
-      'accepted': False,
-      'direct': None,
-      'planner': None,
-      'direct_measurement': None,
-      'bridge_coupled_remesh': None,
-      'bridge_coupled_measurement': None,
-      'bridge_coupled_planner': None,
-      'upstream_cauchy_remesh': None,
-      'preparation': prepared.as_report(),
-      'claim_status': 'caustic-remesh-execution-pending',
-    }
+  if not reference.physical_field_verified or reference.field is None:
+    return blocked_result(
+      'reference_field_failure',
+      preparation=prepared.as_report(),
+      reference_field=reference.as_report(),
+    )
   ####
   current = reference.field.as_coupled_chain_cell(start_x_m=0.2, end_x_m=0.5)
+  if current is None:
+    return blocked_result(
+      'reference_field_handoff_failure',
+      preparation=prepared.as_report(),
+      reference_field=reference.as_report(),
+    )
+  ####
+  # This planner contract requires a post-shock characteristic field. Keep
+  # its prescribed fixture separate from the Euler ambient field used by the
+  # direct remesh probe; it is test scaffolding, not physical source evidence.
+  cauchy_contract_field = _shock_seeded_field_fixture()
   caustic_upstream_cauchy_remesh = _caustic_upstream_cauchy_remesh_probe(
     seed,
     total_pressure_Pa,
-    reference.field,
+    cauchy_contract_field,
   )
 
   def upstream_state_at(point_m: tuple[float, float]) -> CharacteristicState:
@@ -7579,33 +7697,39 @@ def _caustic_shock_remesh_execution_probe(
     sample_count=9,
     shock_angle_tolerance_rad=0.2,
   )
-  downstream_field_planner = plan_caustic_remesh_downstream_field_chain(
-    direct,
-    start_x_m=request.event_point_m[0],
-    end_x_m=request.event_point_m[0] + 0.1,
-    start_point_at=lambda _field, _cell, _index: (0.7, 0.05),
-    downstream_flow_angle_rad=0.2,
-    policy=MocChainContinuationPolicy(
-      max_cells=1,
-      require_state_carry=True,
-    ),
-    allow_research_continuation=True,
-  )
-  invariant_downstream_field_planner = plan_caustic_remesh_downstream_field_invariant_chain(
-    direct,
-    start_x_m=request.event_point_m[0],
-    end_x_m=request.event_point_m[0] + 0.1,
-    start_point_at=lambda _field, _cell, _index: (0.7, 0.05),
-    downstream_invariant_family=CharacteristicFamily.PLUS,
-    downstream_invariant_at=(
-      lambda _field, _index, _point: request.downstream_invariant_target
-    ),
-    policy=MocChainContinuationPolicy(
-      max_cells=1,
-      require_state_carry=True,
-    ),
-    allow_research_continuation=True,
-  )
+  downstream_field_planner = None
+  invariant_downstream_field_planner = None
+  if direct.bounded_downstream_field_available:
+    downstream_field_planner = plan_caustic_remesh_downstream_field_chain(
+      direct,
+      start_x_m=request.event_point_m[0],
+      end_x_m=request.event_point_m[0] + 0.1,
+      start_point_at=lambda _field, _cell, _index: (0.7, 0.05),
+      downstream_flow_angle_rad=0.2,
+      policy=MocChainContinuationPolicy(
+        max_cells=1,
+        require_state_carry=True,
+      ),
+      allow_research_continuation=True,
+    )
+    invariant_downstream_field_planner = (
+      plan_caustic_remesh_downstream_field_invariant_chain(
+        direct,
+        start_x_m=request.event_point_m[0],
+        end_x_m=request.event_point_m[0] + 0.1,
+        start_point_at=lambda _field, _cell, _index: (0.7, 0.05),
+        downstream_invariant_family=CharacteristicFamily.PLUS,
+        downstream_invariant_at=(
+          lambda _field, _index, _point: request.downstream_invariant_target
+        ),
+        policy=MocChainContinuationPolicy(
+          max_cells=1,
+          require_state_carry=True,
+        ),
+        allow_research_continuation=True,
+      )
+    )
+  ####
   direct_report = direct.as_report()
   direct_measurement = measure_moc_caustic_remesh(
     MocCausticRemeshObservation(
@@ -7614,8 +7738,14 @@ def _caustic_shock_remesh_execution_probe(
     ),
   )
   planner_report = planner.as_report()
-  downstream_field_planner_report = downstream_field_planner.as_report()
-  invariant_downstream_field_planner_report = invariant_downstream_field_planner.as_report()
+  downstream_field_planner_report = (
+    None if downstream_field_planner is None else downstream_field_planner.as_report()
+  )
+  invariant_downstream_field_planner_report = (
+    None
+    if invariant_downstream_field_planner is None
+    else invariant_downstream_field_planner.as_report()
+  )
   planner_measurement = measure_moc_chain_planner(planner)
   bridge_coupled_planner_measurement = (
     None
@@ -7657,6 +7787,7 @@ def _caustic_shock_remesh_execution_probe(
     and planner_measurement.physical_termination is False
     and planner_measurement.production_claim_allowed is False
     and caustic_upstream_cauchy_remesh['accepted'] is True
+    and downstream_field_planner is not None
     and downstream_field_planner.planner_kind is MocChainPlannerKind.UPSTREAM_COUPLED_RESEARCH
     and downstream_field_planner.production_claim_allowed is False
     and downstream_field_planner.chain.status is MocChainStatus.TRUNCATED
@@ -7730,6 +7861,7 @@ def _caustic_shock_remesh_execution_probe(
     and bridge_coupled_planner_measurement.fidelity_isolation_verified
     and bridge_coupled_planner_measurement.physical_termination is False
     and bridge_coupled_planner_measurement.production_claim_allowed is False
+    and invariant_downstream_field_planner is not None
     and invariant_downstream_field_planner.planner_kind is MocChainPlannerKind.UPSTREAM_COUPLED_RESEARCH
     and invariant_downstream_field_planner.production_claim_allowed is False
     and invariant_downstream_field_planner.chain.status is MocChainStatus.TRUNCATED
@@ -7769,6 +7901,9 @@ def _caustic_shock_remesh_execution_probe(
     'simple_wave_terminal_planner': simple_wave_terminal_planner.as_report(),
     'simple_wave_terminal_planner_measurement': (
       simple_wave_terminal_planner_measurement.as_report()
+    ),
+    'upstream_cauchy_contract_field_model': (
+      'prescribed-shock-seeded-post-shock-contract-fixture-test-only'
     ),
     'incoming_handoff_sample_count': len(current.continuation_boundary),
     'claim_status': (
@@ -10239,6 +10374,19 @@ def build_moc_primitive_report() -> dict[str, Any]:
   reflected_domain_remesh_probe = ambient_shock_strip_probe.get(
     'reflected_domain_remesh',
   )
+  if not isinstance(reflected_domain_remesh_probe, dict):
+    reflected_domain_remesh_probe = {
+      'status': 'upstream-shock-field-unavailable',
+      'accepted': False,
+      'blocked_by': 'solver_generated_attached_shock_field',
+      'upstream_status': ambient_shock_strip_probe.get('status', 'missing'),
+      'message': ambient_shock_strip_probe.get(
+        'message',
+        'reflected-domain remesh was not attempted because its upstream shock field is unavailable',
+      ),
+      'claim_status': 'reflected-domain-remesh-not-attempted; upstream-shock-field-required',
+    }
+  ####
   reflected_domain_remesh_failure = (
     ambient_shock_strip_probe.get('accepted') is True
     and (
@@ -11244,15 +11392,28 @@ def build_moc_primitive_report() -> dict[str, Any]:
     )
   )
   euler_ambient_first_wedge_entropy_characteristic_frontier_reconciliation_cases = ()
+  frontier_refinement_case_angles = (1.0e-6, 2.0e-6, 5.0e-6)
+  frontier_refinement_case_planners: list[Any | None] = [
+    None for _ in frontier_refinement_case_angles
+  ]
+  frontier_refinement_missing_inputs: list[str] = []
+  if entropy_characteristic_field is None:
+    frontier_refinement_missing_inputs.append('entropy-characteristic field')
+  ####
+  if entropy_characteristic_free_boundary_ambient_pressure is None:
+    frontier_refinement_missing_inputs.append('ambient pressure')
+  ####
+  if euler_ambient_first_wedge_entropy_characteristic_frontier_reconciliation is None:
+    frontier_refinement_missing_inputs.append('frontier reconciliation')
+  ####
   if (
     entropy_characteristic_field is not None
     and entropy_characteristic_free_boundary_ambient_pressure is not None
-    and euler_ambient_first_wedge_entropy_characteristic_frontier_reconciliation is not None
+    and euler_ambient_first_wedge_entropy_characteristic_frontier_reconciliation
+    is not None
   ):
-    case_reconciliations = (
-      euler_ambient_first_wedge_entropy_characteristic_frontier_reconciliation,
-    )
-    for angle in (2.0e-6, 5.0e-6):
+    case_reconciliations = []
+    for case_index, angle in enumerate(frontier_refinement_case_angles):
       case_planner = plan_euler_ambient_first_wedge_entropy_characteristic_continuation_closure_chain_reference(
         entropy_characteristic_field,
         ambient_pressure_Pa=entropy_characteristic_free_boundary_ambient_pressure,
@@ -11262,7 +11423,8 @@ def build_moc_primitive_report() -> dict[str, Any]:
         outer_flow_angle_half_width_rad=angle,
         position_tolerance_m=1.0e-8,
       )
-      case_reconciliations += (
+      frontier_refinement_case_planners[case_index] = case_planner
+      case_reconciliations.append(
         reconcile_euler_ambient_first_wedge_entropy_characteristic_continuation_closure_chain(
           case_planner,
           position_tolerance_m=1.0e-8,
@@ -11275,11 +11437,11 @@ def build_moc_primitive_report() -> dict[str, Any]:
         outer_flow_angle_half_width_rad=angle,
         cycle_count=4,
         subdivision_side_count=32,
-        closure_count=2,
+        closure_count=reconciliation.frontier_count,
         result=reconciliation,
       )
       for angle, reconciliation in zip(
-        (1.0e-6, 2.0e-6, 5.0e-6),
+        frontier_refinement_case_angles,
         case_reconciliations,
         strict=True,
       )
@@ -12046,6 +12208,38 @@ def build_moc_primitive_report() -> dict[str, Any]:
       'global_frontier_reconciliation_refinement': (
         euler_ambient_first_wedge_entropy_characteristic_frontier_reconciliation_refinement.as_report()
       ),
+      'global_frontier_reconciliation_refinement_attempts': [
+        {
+          'case_id': f'outer-angle-{angle:g}',
+          'outer_flow_angle_half_width_rad': angle,
+          'attempted': planner is not None,
+          'accepted_closure_count': (
+            0 if planner is None else len(planner.closures)
+          ),
+          'termination_reason': (
+            'precondition_failure'
+            if planner is None
+            else planner.termination.reason.value
+          ),
+          'termination_message': (
+            'frontier refinement not attempted; missing '
+            + ', '.join(frontier_refinement_missing_inputs)
+            if planner is None
+            else planner.termination.message
+          ),
+          'physical_closure_verified': False,
+          'chain_promotion_blocked': True,
+          'production_claim_allowed': False,
+          'steps': []
+          if planner is None
+          else [step.as_report() for step in planner.steps],
+        }
+        for angle, planner in zip(
+          frontier_refinement_case_angles,
+          frontier_refinement_case_planners,
+          strict=True,
+        )
+      ],
       'refinement_ladder': (
         euler_ambient_first_wedge_entropy_characteristic_continuation_refinement_measurement.as_report()
       ),
@@ -12363,9 +12557,26 @@ def build_moc_primitive_report() -> dict[str, Any]:
       'sample_count': solver_generated_shock.sample_count,
       'endpoint_m': solver_generated_shock.endpoint_m,
       'maximum_shock_angle_residual_rad': solver_generated_shock.maximum_shock_angle_residual_rad,
+      'shock_fit_status': (
+        None
+        if solver_generated_shock.shock_fit is None
+        else solver_generated_shock.shock_fit.status.value
+      ),
+      'shock_boundary_sample_count': (
+        0
+        if solver_generated_shock.shock_fit is None
+        else len(solver_generated_shock.shock_fit.boundary_states)
+      ),
       'field_status': solver_generated_shock.field_status.value if solver_generated_shock.field_status is not None else None,
       'node_count': solver_generated_shock.field.node_count if solver_generated_shock.field is not None else None,
       'cell_count': solver_generated_shock.field.cell_count if solver_generated_shock.field is not None else None,
+      'failed_sample_index': solver_generated_shock.failed_sample_index,
+      'failed_point_m': solver_generated_shock.failed_point_m,
+      'failed_characteristic_intersection': (
+        _failed_characteristic_intersection_report(
+          solver_generated_shock.field
+        )
+      ),
       'topology_forms_closed_zone': (
         solver_generated_shock.field.topology.forms_closed_zone
         if solver_generated_shock.field is not None
@@ -12920,9 +13131,9 @@ def build_moc_primitive_report() -> dict[str, Any]:
   euler_ambient_shock_field_planner_failure = (
     euler_ambient_shock_field_planner.planner_kind
     is not MocChainPlannerKind.UPSTREAM_COUPLED_RESEARCH
-    or euler_ambient_shock_field_planner.resolved
+    or not euler_ambient_shock_field_planner.resolved
     or euler_ambient_shock_field_planner.termination.reason
-    is not MocChainTerminationReason.FIDELITY_NOT_ALLOWED
+    is not MocChainTerminationReason.OPEN_PHYSICAL_CLOSURE
     or euler_ambient_shock_field_planner.physical_closure_verified
     or not euler_ambient_shock_field_planner.chain_promotion_blocked
     or euler_ambient_shock_field_planner.production_claim_allowed
@@ -12937,14 +13148,15 @@ def build_moc_primitive_report() -> dict[str, Any]:
     or euler_ambient_shock_field_chain_mock.field_count != 1
     or euler_ambient_shock_field_chain_mock.continued_field_count != 0
     or euler_ambient_shock_field_chain_mock.termination.reason
-    is not MocChainTerminationReason.FIDELITY_NOT_ALLOWED
+    is not MocChainTerminationReason.STATE_NOT_CARRIED
     or euler_ambient_shock_field_chain_mock.physical_closure_verified
     or not euler_ambient_shock_field_chain_mock.chain_promotion_blocked
     or euler_ambient_shock_field_chain_mock.production_claim_allowed
     or euler_ambient_shock_field_chain_mock_measurement.status
-    is not MocEulerAmbientShockFieldChainAuditStatus.FIELD_FAILURE
+    is not MocEulerAmbientShockFieldChainAuditStatus.HANDOFF_FAILURE
     or euler_ambient_shock_field_chain_mock_measurement.converged
-    or euler_ambient_shock_field_chain_mock_measurement.field_audits_verified
+    or not euler_ambient_shock_field_chain_mock_measurement.field_audits_verified
+    or euler_ambient_shock_field_chain_mock_measurement.handoff_links_verified
     or not euler_ambient_shock_field_chain_mock_measurement.chain_promotion_blocked
     or euler_ambient_shock_field_chain_mock_measurement.production_claim_allowed
   )
@@ -15426,6 +15638,13 @@ def build_moc_primitive_report() -> dict[str, Any]:
     ] if ambient_attachment_transition_probe.get('expected_physical_termination') is not True else []),
     *([
       {
+        'case': 'solver_generated_attached_shock_field',
+        'status': solver_generated_shock.status.value,
+        'message': solver_generated_shock.message,
+      }
+    ] if not solver_generated_shock.converged else []),
+    *([
+      {
         'case': 'solver_generated_measurement_operator',
         'status': solver_generated_measurement.status.value,
         'message': solver_generated_measurement.message,
@@ -15795,8 +16014,21 @@ def main(argv: list[str] | None = None) -> int:
   serialized = json.dumps(report, indent=2) + '\n'
   if args.output is not None:
     args.output.write_text(serialized, encoding='utf-8')
+    summary = {
+      'report_id': report['report_id'],
+      'status': report['status'],
+      'claim_status': report['claim_status'],
+      'case_count': len(report['geometry_cases']),
+      'failure_count': len(report['failures']),
+      'low_fidelity_promotion_detected': report[
+        'low_fidelity_promotion_detected'
+      ],
+      'output': str(args.output),
+    }
+    print(json.dumps(summary, sort_keys=True))
+  else:
+    print(serialized, end='')
   ####
-  print(serialized, end='')
   return 0 if report['status'] == 'fan-compression-boundary-foundation-gate-passed-closure-pending' else 1
 ####
 

@@ -3,8 +3,8 @@
 The Version 8 corpus is source-centric and covers the three public products.
 This checker deliberately treats an FPA image as a separate measurement-space
 dataset.  Finding a spectral or thermal plot is not enough to close the FPA
-gate, and the deterministic downstream adapter is never promoted to measured
-detector evidence by this report.
+gate, and deterministic or seeded synthetic downstream outputs are never
+promoted to measured detector evidence by this report.
 """
 
 from __future__ import annotations
@@ -20,11 +20,24 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
   sys.path.insert(0, str(REPO_ROOT))
 ####
+SRC_ROOT = REPO_ROOT / 'src'
+if str(SRC_ROOT) not in sys.path:
+  sys.path.insert(0, str(SRC_ROOT))
+####
 
 from scripts.verify_validation_corpus import (  # noqa: E402
   ArchiveCheck,
   load_manifest,
   verify_manifest,
+)
+from exhaust_plume.products.workflow_fpa import FPA_GALLERY_MANIFEST_SCHEMA  # noqa: E402
+from exhaust_plume.products.workflow_fpa_interactive import (  # noqa: E402
+  FPA_INTERACTIVE_GALLERY_SCHEMA,
+)
+from exhaust_plume.validation.fpa_visualization import (  # noqa: E402
+  FPA_VIEW_PROJECTION_SCHEMA,
+  FPA_VISUALIZATION_SPEC_SCHEMA,
+  FpaDisplayLayer,
 )
 
 
@@ -147,12 +160,31 @@ def build_fpa_validation_readiness_report(
     'implemented_downstream_boundary': {
       'pixel_detector_operator_id': FPA_PROVIDER_OPERATOR_IDS[0],
       'digitization_operator_id': FPA_PROVIDER_OPERATOR_IDS[1],
+      'noise_realization_operator_id': 'op.sensor.fpa-noise-realization',
+      'noise_sample_digitization_operator_id': 'op.sensor.fpa-noise-digitization',
       'status': 'boundary-validated-downstream',
       'claim_ceiling': (
-        'Deterministic expected-electron and expected-ADC-count views only; '
-        'no externally validated FPA image, measured detector-count, '
-        'noise-realization, or detection claim.'
+        'Expected-electron and expected-ADC expectations plus seeded synthetic '
+        'noise samples; no calibrated or externally validated FPA image, '
+        'detector-count or noise-model claim, and no detection claim.'
       ),
+      'visualization_contract': {
+        'spec_schema': FPA_VISUALIZATION_SPEC_SCHEMA,
+        'projection_schema': FPA_VIEW_PROJECTION_SCHEMA,
+        'static_gallery_schema': FPA_GALLERY_MANIFEST_SCHEMA,
+        'interactive_gallery_schema': FPA_INTERACTIVE_GALLERY_SCHEMA,
+        'sample_display_layers': [
+          FpaDisplayLayer.SAMPLED_PHOTO_DARK_CHARGE.value,
+          FpaDisplayLayer.STORED_ELECTRONS.value,
+          FpaDisplayLayer.SAMPLED_MEASURED_ELECTRONS.value,
+          FpaDisplayLayer.DETECTOR_SATURATED_MASK.value,
+          FpaDisplayLayer.SAMPLED_DIGITIZED_COUNTS.value,
+          FpaDisplayLayer.SAMPLED_ADC_SATURATED_MASK.value,
+        ],
+        'view_specs_bind_image_noise_and_digitization_digests': True,
+        'detector_full_well_and_adc_rail_masks_are_separate': True,
+        'status': 'local-synthetic-sample-views-available',
+      },
     },
     'accepted_external_claim': False,
     'blockers': blockers,

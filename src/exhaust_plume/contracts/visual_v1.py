@@ -15,6 +15,7 @@ from exhaust_plume.contracts.common_v1 import (
   QuaternionXyzw,
   ResultMetadata,
   Vector3,
+  _FrozenDict,
 )
 
 class LodProfile(str, Enum):
@@ -32,6 +33,13 @@ class VisualChannelId(str, Enum):
   SHOCK_WEIGHT = 'shock_weight'
   SHOCK_PHASE_RAD = 'shock_phase_rad'
   TURBULENCE_WEIGHT = 'turbulence_weight'
+
+  @property
+  def unit(self) -> str:
+    """Return the unit defined by this standardized channel's semantics."""
+
+    return 'rad' if self is VisualChannelId.SHOCK_PHASE_RAD else '1'
+  ####
 ####
 
 
@@ -153,14 +161,14 @@ class VisualTubeSummary(ApiModel):
 class VisualSectionedTubeResult(ApiModel):
   metadata: ResultMetadata
   sections: tuple[VisualSection, ...] = Field(min_length=2)
-  channels: Mapping[str, tuple[float, ...]] = Field(default_factory=dict)
+  channels: Mapping[str, tuple[float, ...]] = Field(default_factory=_FrozenDict)
   visual_bounds: VisualBounds | None = None
   summary: VisualTubeSummary
 
   @field_validator('channels')
   @classmethod
   def copy_channels(cls, value: Mapping[str, tuple[float, ...]]) -> Mapping[str, tuple[float, ...]]:
-    return dict(value)
+    return _FrozenDict(value)
   ####
 
   @model_validator(mode='after')
@@ -210,12 +218,16 @@ class VisualSectionedTubeResult(ApiModel):
     ####
     if self.visual_bounds is not None:
       for section in self.sections:
-        radius = max(section.radius_major_m, section.radius_minor_m)
-        for axis in range(3):
-          if section.center_m[axis] - radius < self.visual_bounds.minimum_m[axis] - 1.0e-9:
+        x, y, z, w = section.section_to_output_xyzw
+        # The first two rotation-matrix columns span the section ellipse.
+        major = (1 - 2 * (y*y + z*z), 2 * (x*y + z*w), 2 * (x*z - y*w))
+        minor = (2 * (x*y - z*w), 1 - 2 * (x*x + z*z), 2 * (y*z + x*w))
+        for axis, (u, v) in enumerate(zip(major, minor, strict=True)):
+          extent = sqrt((section.radius_major_m * u)**2 + (section.radius_minor_m * v)**2)
+          if section.center_m[axis] - extent < self.visual_bounds.minimum_m[axis] - 1.0e-9:
             raise ValueError('visual bounds do not contain a section cross-section')
           ####
-          if section.center_m[axis] + radius > self.visual_bounds.maximum_m[axis] + 1.0e-9:
+          if section.center_m[axis] + extent > self.visual_bounds.maximum_m[axis] + 1.0e-9:
             raise ValueError('visual bounds do not contain a section cross-section')
           ####
         ####

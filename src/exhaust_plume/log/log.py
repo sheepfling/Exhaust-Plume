@@ -47,9 +47,9 @@ def configureLogging(config_file: Optional[Union[str, Path]] = None, incremental
   ####
 
   if config_file:
-    path = Path(config_file)
+    path = Path(config_file).expanduser()
     if not path.exists():
-      logging.getLogger(__name__).warning('Logging configuration does not exist: %s', path.expanduser().resolve())
+      logging.getLogger(__name__).warning('Logging configuration does not exist: %s', path.resolve())
       return False
     ####
     file_text = path.read_text(encoding='utf-8')

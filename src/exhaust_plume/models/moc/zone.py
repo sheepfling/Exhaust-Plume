@@ -19,6 +19,12 @@ from exhaust_plume.geometry.contracts import GeometryStatus
 from exhaust_plume.geometry.polygons import validate_polygon
 from exhaust_plume.models.moc.boundary import MocReflectedBoundaryResult
 from exhaust_plume.models.moc.fan import MocExpansionFanResult
+from exhaust_plume.models.moc.nozzle_lip_expansion import (
+  MocNozzleLipExpansionFanResult,
+)
+from exhaust_plume.models.moc.nozzle_lip_reflected_boundary import (
+  MocNozzleLipReflectedBoundaryResult,
+)
 from exhaust_plume.models.moc.primitives import (
   CharacteristicPointResult,
   CharacteristicState,
@@ -858,8 +864,10 @@ def _coverage_area(
 
 
 def assemble_reflected_characteristic_zone(
-  fan: MocExpansionFanResult,
-  reflected_boundary: MocReflectedBoundaryResult,
+  fan: MocExpansionFanResult | MocNozzleLipExpansionFanResult,
+  reflected_boundary: (
+    MocReflectedBoundaryResult | MocNozzleLipReflectedBoundaryResult
+  ),
   *,
   position_tolerance_m: float = 1.0e-10,
   invariant_tolerance: float = 1.0e-10,
@@ -884,6 +892,32 @@ def assemble_reflected_characteristic_zone(
   ####
   if not isfinite(invariant_tolerance) or invariant_tolerance <= 0.0:
     raise ValueError('invariant_tolerance must be finite and positive')
+  ####
+  if isinstance(reflected_boundary, MocNozzleLipReflectedBoundaryResult):
+    if (
+      not isinstance(fan, MocNozzleLipExpansionFanResult)
+      or fan is not reflected_boundary.source_fan
+    ):
+      return _failure(
+        status=MocZoneAssemblyStatus.INVALID_INPUT,
+        characteristic_count=0,
+        message='nozzle-lip fan does not match the reflected-boundary source fan',
+      )
+    ####
+    if not reflected_boundary.converged or reflected_boundary.reflected_boundary is None:
+      return _failure(
+        status=MocZoneAssemblyStatus.INVALID_INPUT,
+        characteristic_count=0,
+        message=(
+          'source-bound reflected-boundary result is not converged: '
+          f'{reflected_boundary.message}'
+        ),
+      )
+    ####
+    reflected_boundary = reflected_boundary.reflected_boundary
+    if total_pressure_Pa is None:
+      total_pressure_Pa = fan.lip_expansion.exit_total_pressure_Pa
+    ####
   ####
   if total_pressure_Pa is not None and (
     not isfinite(float(total_pressure_Pa)) or total_pressure_Pa <= 0.0
@@ -914,10 +948,17 @@ def assemble_reflected_characteristic_zone(
     )
   ####
   expected_count = len(centerline_states)
+  if isinstance(fan, MocExpansionFanResult):
+    source_count_matches = (
+      len(fan.states) == expected_count
+      and len(fan.lip_states) == expected_count
+      and len(fan.centerline_points_m) == expected_count
+    )
+  else:
+    source_count_matches = len(fan.samples) == expected_count
+  ####
   if (
-    len(fan.states) != expected_count
-    or len(fan.lip_states) != expected_count
-    or len(fan.centerline_points_m) != expected_count
+    not source_count_matches
     or len(boundary_states) != expected_count
     or len(reflected_boundary.boundary_points_m) != expected_count
   ):

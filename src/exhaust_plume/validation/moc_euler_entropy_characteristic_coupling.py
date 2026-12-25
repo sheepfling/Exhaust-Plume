@@ -76,6 +76,7 @@ class MocEulerAmbientFirstWedgeEntropyCharacteristicShockCouplingAudit:
   maximum_state_residual: float | None = None
   maximum_pressure_residual: float | None = None
   message: str = ''
+  allow_negative_turn: bool = False
 
   def __post_init__(self) -> None:
     if not isinstance(
@@ -152,6 +153,9 @@ class MocEulerAmbientFirstWedgeEntropyCharacteristicShockCouplingAudit:
       object.__setattr__(self, name, numeric)
     ####
     object.__setattr__(self, 'message', str(self.message))
+    if not isinstance(self.allow_negative_turn, bool):
+      raise TypeError('allow_negative_turn must be a bool')
+    ####
   ####
 
   @property
@@ -206,6 +210,7 @@ class MocEulerAmbientFirstWedgeEntropyCharacteristicShockCouplingAudit:
       'first_missing_sample_index': self.first_missing_sample_index,
       'maximum_state_residual': self.maximum_state_residual,
       'maximum_pressure_residual': self.maximum_pressure_residual,
+      'allow_negative_turn': self.allow_negative_turn,
       'physical_closure_verified': False,
       'chain_promotion_blocked': True,
       'production_claim_allowed': False,
@@ -236,6 +241,7 @@ def _failure(
   termination_reason: str | None = None,
   maximum_state_residual: float | None = None,
   maximum_pressure_residual: float | None = None,
+  allow_negative_turn: bool = False,
 ) -> MocEulerAmbientFirstWedgeEntropyCharacteristicShockCouplingAudit:
   return MocEulerAmbientFirstWedgeEntropyCharacteristicShockCouplingAudit(
     status=status,
@@ -258,6 +264,7 @@ def _failure(
     maximum_state_residual=maximum_state_residual,
     maximum_pressure_residual=maximum_pressure_residual,
     message=message,
+    allow_negative_turn=allow_negative_turn,
   )
 ####
 
@@ -297,6 +304,7 @@ def measure_moc_euler_ambient_first_wedge_entropy_characteristic_shock_coupling(
       .FIELD_FAILURE,
       'coupling did not retain an entropy-characteristic field',
       coupling_status=coupling.status.value,
+      allow_negative_turn=coupling.allow_negative_turn,
     )
   ####
   field_audit = measure_moc_euler_ambient_first_wedge_entropy_characteristic_field(
@@ -310,6 +318,7 @@ def measure_moc_euler_ambient_first_wedge_entropy_characteristic_shock_coupling(
       'the retained entropy-characteristic field failed its independent audit',
       coupling_status=coupling.status.value,
       field_audit=field_audit,
+      allow_negative_turn=coupling.allow_negative_turn,
     )
   ####
   fidelity_flags_verified = bool(
@@ -325,6 +334,7 @@ def measure_moc_euler_ambient_first_wedge_entropy_characteristic_shock_coupling(
       coupling_status=coupling.status.value,
       field_audit=field_audit,
       fidelity_flags_verified=False,
+      allow_negative_turn=coupling.allow_negative_turn,
     )
   ####
   incoming_handoff_verified = coupling.incoming_handoff == field.continuation_boundary
@@ -336,6 +346,7 @@ def measure_moc_euler_ambient_first_wedge_entropy_characteristic_shock_coupling(
       coupling_status=coupling.status.value,
       field_audit=field_audit,
       incoming_handoff_verified=False,
+      allow_negative_turn=coupling.allow_negative_turn,
     )
   ####
   shock = coupling.shock
@@ -347,6 +358,7 @@ def measure_moc_euler_ambient_first_wedge_entropy_characteristic_shock_coupling(
       coupling_status=coupling.status.value,
       field_audit=field_audit,
       incoming_handoff_verified=True,
+      allow_negative_turn=coupling.allow_negative_turn,
     )
   ####
 
@@ -498,6 +510,7 @@ def measure_moc_euler_ambient_first_wedge_entropy_characteristic_shock_coupling(
       termination_reason=coupling.as_chain_termination_decision().reason.value,
       maximum_state_residual=maximum_state_residual,
       maximum_pressure_residual=maximum_pressure_residual,
+      allow_negative_turn=coupling.allow_negative_turn,
     )
   ####
   return _failure(
@@ -515,5 +528,6 @@ def measure_moc_euler_ambient_first_wedge_entropy_characteristic_shock_coupling(
     termination_reason=coupling.as_chain_termination_decision().reason.value,
     maximum_state_residual=maximum_state_residual,
     maximum_pressure_residual=maximum_pressure_residual,
+    allow_negative_turn=coupling.allow_negative_turn,
   )
 ####

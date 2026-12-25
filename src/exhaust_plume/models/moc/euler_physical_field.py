@@ -634,10 +634,10 @@ def assemble_euler_ambient_physical_field(
       pressure_tolerance=pressure_tolerance_value,
       tangent_tolerance=field_tangent_tolerance,
       allow_zero_strength_shock_start=(
-        shock_boundary.zero_strength_endpoints_allowed
+        shock_boundary.zero_strength_start_allowed
       ),
       allow_zero_strength_endpoints=(
-        shock_boundary.zero_strength_endpoints_allowed
+        shock_boundary.zero_strength_end_allowed
       ),
     )
   except (ArithmeticError, FloatingPointError, TypeError, ValueError) as error:

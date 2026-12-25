@@ -90,6 +90,7 @@ def _createExtraLevels(override_existing: bool = False) -> None:
     ####
   ####
   # Re-adjust _level2name
+  _level2name.clear()
   _level2name.update({level: name for name, level in _name2level.items()})
 ####
 

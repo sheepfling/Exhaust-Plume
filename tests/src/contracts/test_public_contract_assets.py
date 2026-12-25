@@ -133,3 +133,26 @@ def test_two_clean_generation_runs_are_byte_identical(tmp_path: Path) -> None:
   second_paths = _generated_asset_paths(generated_roots[1])
   assert all(first.read_bytes() == second.read_bytes() for first, second in zip(first_paths, second_paths, strict=True))
 ####
+
+
+def test_module_generation_matches_checked_in_assets(tmp_path: Path) -> None:
+  environment = os.environ.copy()
+  environment['PYTHONPATH'] = str(ROOT / 'src')
+  root = tmp_path / 'module'
+  subprocess.run(
+    (
+      sys.executable, '-m', 'scripts.generate_public_contract_assets',
+      '--schema-directory', str(root / 'schemas'),
+      '--fixture-directory', str(root / 'fixtures/contracts'),
+      '--manifest', str(root / 'schemas/public_contract_manifest_v1.json'),
+    ),
+    cwd=ROOT,
+    env=environment,
+    check=True,
+    capture_output=True,
+    text=True,
+  )
+  for generated in _generated_asset_paths(root):
+    assert generated.read_bytes() == (ROOT / generated.relative_to(root)).read_bytes()
+  ####
+####

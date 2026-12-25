@@ -84,6 +84,10 @@ def test_interior_compatibility_closes_both_invariants_and_forward_geometry() ->
   assert result.invariant_residual_minus == pytest.approx(0.0, abs=1.0e-12)
   assert result.geometry_residual is not None
   assert result.geometry_residual <= 1.0e-10
+  assert result.ray_parameter_a_m is not None and result.ray_parameter_a_m > 0.0
+  assert result.ray_parameter_b_m is not None and result.ray_parameter_b_m > 0.0
+  assert result.ray_angle_a_rad is not None
+  assert result.ray_angle_b_rad is not None
 ####
 
 

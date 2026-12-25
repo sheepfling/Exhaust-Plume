@@ -270,6 +270,65 @@ def _variable_entropy_transport_audit(
 ####
 
 
+def _audit_global_variable_entropy_transport(
+  source_band: MocReflectedDomainAlternatingSourceResult,
+  global_result: MocReflectedDomainGlobalEulerShockBoundaryResult,
+  *,
+  position_tolerance_m: float,
+  pressure_tolerance: float,
+) -> tuple[bool, float | None, str, Any | None]:
+  """Combine boundary lineage with an independent in-field transport trace."""
+
+  boundary_verified, boundary_maximum, boundary_message = (
+    _variable_entropy_transport_audit(
+      source_band,
+      global_result,
+      position_tolerance_m=position_tolerance_m,
+      pressure_tolerance=pressure_tolerance,
+    )
+  )
+  physical = global_result.physical_field
+  field = None if physical is None else physical.field
+  if field is None:
+    return (
+      boundary_verified,
+      boundary_maximum,
+      f'{boundary_message}; no retained field is available for streamline transport',
+      None,
+    )
+  ####
+  try:
+    from exhaust_plume.validation.moc_streamline_total_pressure import (
+      measure_moc_streamline_total_pressure_transport,
+    )
+
+    streamline_audit = measure_moc_streamline_total_pressure_transport(
+      field,
+      pressure_tolerance=pressure_tolerance,
+      position_tolerance_m=position_tolerance_m,
+    )
+  except (ArithmeticError, FloatingPointError, TypeError, ValueError) as error:
+    return (
+      boundary_verified,
+      boundary_maximum,
+      f'{boundary_message}; streamline total-pressure audit failed: {error}',
+      None,
+    )
+  ####
+  maximum = boundary_maximum
+  streamline_verified = streamline_audit.total_pressure_transport_verified
+  verified = boundary_verified
+  message = boundary_message
+  if not streamline_verified:
+    message = (
+      f'{boundary_message}; independent streamline transport failed: '
+      f'{streamline_audit.message}'
+    )
+  ####
+  return verified, maximum, message, streamline_audit
+####
+
+
 @dataclass(frozen=True, slots=True)
 class MocReflectedDomainPromotionEvidence:
   """References to independently verified gates for one exact closure.
@@ -865,6 +924,11 @@ def moc_reflected_domain_global_physical_closure_fingerprint(
     'field_audit': (
       None if closure.field_audit is None else closure.field_audit.as_report()
     ),
+    'streamline_total_pressure_audit': (
+      None
+      if closure.streamline_total_pressure_audit is None
+      else closure.streamline_total_pressure_audit.as_report()
+    ),
     'local_gates': {
       'source_frontier_verified': closure.source_frontier_verified,
       'incoming_handoff_verified': closure.incoming_handoff_verified,
@@ -876,6 +940,11 @@ def moc_reflected_domain_global_physical_closure_fingerprint(
       ),
       'maximum_entropy_lineage_residual': (
         closure.maximum_entropy_lineage_residual
+      ),
+      'streamline_total_pressure_audit': (
+        None
+        if closure.streamline_total_pressure_audit is None
+        else closure.streamline_total_pressure_audit.as_report()
       ),
       'cell_euler_residuals_verified': closure.cell_euler_residuals_verified,
       'source_pressure_target_source': closure.source_pressure_target_source,
@@ -959,6 +1028,7 @@ class MocReflectedDomainGlobalPhysicalClosureResult:
   global_euler: MocReflectedDomainGlobalEulerShockBoundaryResult | None
   global_audit: Any | None = None
   field_audit: Any | None = None
+  streamline_total_pressure_audit: Any | None = None
   source_frontier_verified: bool = False
   incoming_handoff_verified: bool = False
   variable_entropy_transport_verified: bool = False
@@ -1128,6 +1198,17 @@ class MocReflectedDomainGlobalPhysicalClosureResult:
   ####
 
   @property
+  def streamline_total_pressure_transport_verified(self) -> bool:
+    """Whether each bounded post-shock streamline preserves its own p0."""
+
+    audit = self.streamline_total_pressure_audit
+    return bool(
+      audit is not None
+      and audit.total_pressure_transport_verified
+    )
+  ####
+
+  @property
   def downstream_boundary_model(self) -> str:
     """Return the downstream turn law retained by the selected remesh.
 
@@ -1166,6 +1247,11 @@ class MocReflectedDomainGlobalPhysicalClosureResult:
     if not self.physical_closure_verified:
       blockers.append('local physical closure gates are not all verified')
     ####
+    if not self.streamline_total_pressure_transport_verified:
+      blockers.append(
+        'independent post-shock streamline total-pressure transport is not verified'
+      )
+    ####
     if not self.downstream_boundary_closure_verified:
       blockers.append(
         'solver-owned downstream boundary closure is not verified; '
@@ -1200,6 +1286,9 @@ class MocReflectedDomainGlobalPhysicalClosureResult:
     )
     return MappingProxyType({
       'physical_closure_verified': self.physical_closure_verified,
+      'streamline_total_pressure_transport_verified': (
+        self.streamline_total_pressure_transport_verified
+      ),
       'downstream_boundary_closure_verified': (
         self.downstream_boundary_closure_verified
       ),
@@ -1317,6 +1406,14 @@ class MocReflectedDomainGlobalPhysicalClosureResult:
         'source_frontier_verified': self.source_frontier_verified,
         'incoming_handoff_verified': self.incoming_handoff_verified,
         'variable_entropy_transport_verified': self.variable_entropy_transport_verified,
+        'streamline_total_pressure_transport_verified': (
+          self.streamline_total_pressure_transport_verified
+        ),
+        'streamline_total_pressure_audit': (
+          None
+          if self.streamline_total_pressure_audit is None
+          else self.streamline_total_pressure_audit.as_report()
+        ),
         'cell_euler_residuals_verified': self.cell_euler_residuals_verified,
         'source_pressure_target_source': self.source_pressure_target_source,
         'source_pressure_target_consumed': self.source_pressure_target_consumed,
@@ -1356,6 +1453,14 @@ class MocReflectedDomainGlobalPhysicalClosureResult:
       'incoming_handoff_sample_count': len(self.incoming_handoff),
       'variable_entropy_transport_verified': self.variable_entropy_transport_verified,
       'maximum_entropy_lineage_residual': self.maximum_entropy_lineage_residual,
+      'streamline_total_pressure_transport_verified': (
+        self.streamline_total_pressure_transport_verified
+      ),
+      'streamline_total_pressure_audit': (
+        None
+        if self.streamline_total_pressure_audit is None
+        else self.streamline_total_pressure_audit.as_report()
+      ),
       'cell_euler_residuals_verified': self.cell_euler_residuals_verified,
       'source_pressure_target_source': self.source_pressure_target_source,
       'source_pressure_target_consumed': self.source_pressure_target_consumed,
@@ -1408,6 +1513,7 @@ def _closure_result(
   *,
   global_audit: Any | None = None,
   field_audit: Any | None = None,
+  streamline_total_pressure_audit: Any | None = None,
   source_frontier_verified: bool = False,
   incoming_handoff_verified: bool = False,
   variable_entropy_transport_verified: bool = False,
@@ -1438,6 +1544,7 @@ def _closure_result(
     global_euler=global_euler,
     global_audit=global_audit,
     field_audit=field_audit,
+    streamline_total_pressure_audit=streamline_total_pressure_audit,
     source_frontier_verified=source_frontier_verified,
     incoming_handoff_verified=incoming_handoff_verified,
     variable_entropy_transport_verified=variable_entropy_transport_verified,
@@ -1461,6 +1568,7 @@ def solve_reflected_domain_global_physical_closure(
   compression_amplitude_lower_rad: float = 0.005,
   compression_amplitude_upper_rad: float = 0.05,
   compression_envelope_skews: Sequence[float] = (-0.75, 0.0, 0.75),
+  compression_turn_sign: int = 1,
   use_trace_referenced_profile: bool = False,
   closure_tolerance_m: float = 1.0e-6,
   incoming_handoff: Sequence[MocChainBoundarySample] | None = None,
@@ -1497,6 +1605,10 @@ def solve_reflected_domain_global_physical_closure(
   remesh mode.  It keeps the retained reflected trace in the closure lineage,
   but it does not satisfy or bypass the canonical free-boundary, Euler,
   refinement, or external-validation gates.
+
+  ``compression_turn_sign`` selects the signed compression side for the
+  bounded research profile.  ``-1`` enables the reflected-shock branch;
+  neither sign changes the independent global-closure or promotion gates.
 
   ``consume_ambient_pressure_target_geometry`` enables the joint research
   boundary seam.  The fresh source march must consume the declared target
@@ -1745,6 +1857,7 @@ def solve_reflected_domain_global_physical_closure(
       compression_amplitude_lower_rad=compression_amplitude_lower_rad,
       compression_amplitude_upper_rad=compression_amplitude_upper_rad,
       compression_envelope_skews=compression_envelope_skews,
+      compression_turn_sign=compression_turn_sign,
       use_trace_referenced_profile=use_trace_referenced_profile,
       closure_tolerance_m=closure_tolerance_m,
       incoming_handoff=resolved_handoff,
@@ -1891,13 +2004,16 @@ def solve_reflected_domain_global_physical_closure(
       ),
     )
   ####
-  entropy_verified, maximum_entropy_residual, entropy_message = (
-    _variable_entropy_transport_audit(
+  (
+    entropy_verified,
+    maximum_entropy_residual,
+    entropy_message,
+    streamline_total_pressure_audit,
+  ) = _audit_global_variable_entropy_transport(
       source_band,
       global_euler,
       position_tolerance_m=position_tolerance_m,
       pressure_tolerance=pressure_tolerance,
-    )
   )
   cell_residuals_verified = bool(
     field_audit is not None
@@ -1910,6 +2026,7 @@ def solve_reflected_domain_global_physical_closure(
     global_euler,
     global_audit=global_audit,
     field_audit=field_audit,
+    streamline_total_pressure_audit=streamline_total_pressure_audit,
     source_frontier_verified=global_euler.source_frontier_verified,
     incoming_handoff_verified=global_euler.incoming_handoff_verified,
     variable_entropy_transport_verified=entropy_verified,
@@ -1918,9 +2035,17 @@ def solve_reflected_domain_global_physical_closure(
     downstream_boundary=downstream_boundary,
     downstream_boundary_audit=downstream_boundary_audit,
     message=(
-      'globally coupled exact-Euler shock, ambient, centerline, entropy, and '
-      'cell-residual gates passed locally; canonical free-boundary, refinement, '
-      'and external validation remain promotion gates'
+      'globally coupled exact-Euler shock, ambient, centerline, boundary '
+      'entropy-lineage, and cell-residual gates passed locally; '
+      + (
+        'independent streamline total-pressure transport also passed; '
+        if streamline_total_pressure_audit is not None
+        and streamline_total_pressure_audit.total_pressure_transport_verified
+        else 'independent streamline total-pressure transport remains an '
+        'open physical-source admission gate; '
+      )
+      + 'canonical free-boundary, refinement, and external validation remain '
+      'promotion gates'
       if entropy_verified and cell_residuals_verified
       else entropy_message
     ),
@@ -1940,6 +2065,7 @@ def solve_reflected_domain_global_physical_closure(
     global_euler,
     global_audit=global_audit,
     field_audit=field_audit,
+    streamline_total_pressure_audit=streamline_total_pressure_audit,
     source_frontier_verified=global_euler.source_frontier_verified,
     incoming_handoff_verified=global_euler.incoming_handoff_verified,
     variable_entropy_transport_verified=entropy_verified,
@@ -2286,6 +2412,7 @@ def consume_reflected_domain_global_shock_geometry_response(
 
   updated_global_euler = replace(
     previous_global_euler,
+    candidate_shock_points_m=response_points,
     shock_boundary=refit,
     physical_field=physical_field,
     remeshed_shock_points_m=response_points,
@@ -2380,13 +2507,16 @@ def consume_reflected_domain_global_shock_geometry_response(
     )
   ####
 
-  entropy_verified, maximum_entropy_residual, entropy_message = (
-    _variable_entropy_transport_audit(
+  (
+    entropy_verified,
+    maximum_entropy_residual,
+    entropy_message,
+    streamline_total_pressure_audit,
+  ) = _audit_global_variable_entropy_transport(
       source_band,
       updated_global_euler,
       position_tolerance_m=resolved_position_tolerance,
       pressure_tolerance=resolved_pressure_tolerance,
-    )
   )
   cell_residuals_verified = bool(
     field_audit is not None
@@ -2399,6 +2529,7 @@ def consume_reflected_domain_global_shock_geometry_response(
     updated_global_euler,
     global_audit=global_audit,
     field_audit=field_audit,
+    streamline_total_pressure_audit=streamline_total_pressure_audit,
     source_frontier_verified=updated_global_euler.source_frontier_verified,
     incoming_handoff_verified=updated_global_euler.incoming_handoff_verified,
     variable_entropy_transport_verified=entropy_verified,
@@ -2408,8 +2539,16 @@ def consume_reflected_domain_global_shock_geometry_response(
     downstream_boundary_audit=downstream_boundary_audit,
     message=(
       'solver-owned shock geometry response consumed by a fresh global '
-      'exact-Euler closure; canonical free-boundary, downstream-boundary, '
-      'refinement, and external validation remain promotion gates'
+      'exact-Euler closure; '
+      + (
+        'independent streamline total-pressure transport passed; '
+        if streamline_total_pressure_audit is not None
+        and streamline_total_pressure_audit.total_pressure_transport_verified
+        else 'independent streamline total-pressure transport remains an '
+        'open physical-source admission gate; '
+      )
+      + 'canonical free-boundary, downstream-boundary, refinement, and '
+      'external validation remain promotion gates'
       if entropy_verified and cell_residuals_verified
       else entropy_message
     ),
@@ -2430,6 +2569,7 @@ def consume_reflected_domain_global_shock_geometry_response(
     updated_global_euler,
     global_audit=global_audit,
     field_audit=field_audit,
+    streamline_total_pressure_audit=streamline_total_pressure_audit,
     source_frontier_verified=updated_global_euler.source_frontier_verified,
     incoming_handoff_verified=updated_global_euler.incoming_handoff_verified,
     variable_entropy_transport_verified=entropy_verified,
@@ -2566,6 +2706,9 @@ class MocProductionShockCellFitResult:
       'shock_fit_verified': self.shock_fit_verified,
       'downstream_boundary_closure_verified': bool(
         closure_gates.get('downstream_boundary_closure_verified', False)
+      ),
+      'streamline_total_pressure_transport_verified': bool(
+        closure_gates.get('streamline_total_pressure_transport_verified', False)
       ),
       'canonical_free_boundary_verified': bool(
         closure_gates.get('canonical_free_boundary_verified', False)

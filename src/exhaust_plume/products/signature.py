@@ -68,6 +68,9 @@ class SpectralRadiantIntensityProduct(ContractModel):
         columns=len(self.spectral_axis.values),
         name='radiant_intensity',
     )
+    if any(value < 0. for row in matrix for value in row):
+      raise ValueError('Spectral radiant intensity must be nonnegative.')
+    ####
     object.__setattr__(self, 'radiant_intensity', matrix)
     if len(self.validity.valid) != len(self.directions_unit):
       raise ValueError('Signature validity must contain one flag per direction.')

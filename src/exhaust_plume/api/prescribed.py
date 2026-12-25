@@ -5,6 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from uuid import NAMESPACE_URL, UUID, uuid4, uuid5
 
+from scipy.spatial.transform import Rotation
+
 from exhaust_plume.api.capabilities import VISUAL_SECTIONED_TUBE_V1
 from exhaust_plume.api.contracts import (
     Applicability,
@@ -18,6 +20,7 @@ from exhaust_plume.api.contracts import (
     SectionedTubePayload,
     SectionedTubeResult,
     SnapshotRequest,
+  TubeSection,
     ValidationLevel,
     calculate_content_sha256,
 )
@@ -48,6 +51,15 @@ from exhaust_plume.providers.prescribed_visual import (
 )
 
 _SECTIONED_TUBE_SCHEMA_VERSION = '1.0.0'
+
+
+def _section_rotation(section: TubeSection) -> tuple[float, float, float, float]:
+  """Map canonical local X/Y/Z to the legacy normals and tangent."""
+  x, y, z, w = Rotation.from_matrix(
+    tuple(zip(section.normal_1, section.normal_2, section.tangent)),
+  ).as_quat()
+  return float(x), float(y), float(z), float(w)
+####
 
 
 @dataclass(frozen=True)
@@ -110,7 +122,8 @@ class PrescribedSectionedTubeProvider:
         VisualSection(
           arc_length_m=section.arc_length_m,
           center_m=section.center_m,
-          section_to_output_xyzw=(0.0, 0.0, 0.0, 1.0),
+          # Canonical sections lie in local XY, with the tangent along local Z.
+          section_to_output_xyzw=_section_rotation(section),
           radius_major_m=section.semi_axis_1_m,
           radius_minor_m=section.semi_axis_2_m,
         )
@@ -174,7 +187,7 @@ class PrescribedSectionedTubeSession:
         canonical_snapshot=self._canonical_session.create_snapshot(
           time_s=request.time_s,
           source_pose=Pose(
-            frame_id=self._provider.frame.frame_id,
+            frame_id=self._provider.frame.parent_frame_id or self._provider.frame.frame_id,
             translation_m=self._provider.frame.pose_parent_from_frame.translation_m,
             rotation_xyzw=self._provider.frame.pose_parent_from_frame.rotation_xyzw,
           ),

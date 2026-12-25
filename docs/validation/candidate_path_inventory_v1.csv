@@ -1,0 +1,746 @@
+snapshot_head,base_ref,path,branch_delta,worktree_state,ownership_group,review_disposition
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,.github/workflows/ci.yml,yes,modified,other files,reviewed 2026-12-16: retain exact-commit online distribution evidence
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,.rumdl.toml,yes,clean,other files,reviewed 2026-12-16: repository Markdown policy checked with configured lint scope
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,MANIFEST.in,no,modified,packaging,reviewed 2026-12-16: package public asset verification; 32 extracted tests pass
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,README.md,yes,modified,other files,reviewed 2026-12-16: checked package metadata and documented headless CLI dependencies
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,decisions/ADR-canonical-api-v1.md,yes,clean,other files,reviewed 2026-12-16: historical wire authority and compatibility decision compared with canonical facade and tests
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,decisions/ADR-lifecycle-and-capability-registry-v1.md,yes,clean,other files,reviewed 2026-12-16: historical lifecycle decision compared with dispatcher and registry tests
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/README.md,no,modified,other docs,reviewed 2026-12-16: product guide boundaries and links clarified; 10 example tests pass
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/api_008a_compatibility_matrix.md,yes,modified,other docs,reviewed 2026-12-16: compared canonical lifecycle and wire fields with API source; corrected stale migration descriptions where applicable
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/api_008a_public_symbol_inventory.md,yes,modified,other docs,reviewed 2026-12-16: reconciled all six public export inventories with importable modules
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/api_008a_symbol_wire_crosswalk.md,yes,modified,other docs,reviewed 2026-12-16: compared canonical lifecycle and wire fields with API source; corrected stale migration descriptions where applicable
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/api_008b_lifecycle_migration.md,yes,clean,other docs,reviewed 2026-12-16: compared canonical lifecycle and wire fields with API source; corrected stale migration descriptions where applicable
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/api_009_conformance.md,yes,clean,other docs,reviewed 2026-12-16: compared canonical lifecycle and wire fields with API source; corrected stale migration descriptions where applicable
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/api_compatibility_migration.md,yes,clean,other docs,reviewed 2026-12-16: compared canonical lifecycle and wire fields with API source; corrected stale migration descriptions where applicable
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/api_v1_cleanup.md,yes,modified,other docs,reviewed 2026-12-16: historical documentation scope and packet metadata verified
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/api_v1_freeze_report.json,yes,clean,other docs,reviewed 2026-12-16: historical freeze identity and acceptance scope checked; two freeze tests pass
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/api_v1_freeze_report.md,yes,modified,other docs,reviewed 2026-12-16: historical alpha contract and release scope clarified; freeze tests pass
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/coding_agent_handoff/resync_v0.1.0a1/alignment/measurement_operator_registry.csv,yes,modified,other docs,reviewed 2026-12-16: 23 unique registry entries; three pending-data entries lack benchmark IDs and remain unqualified
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/coding_agent_handoff/resync_v0.1.0a1/validation/VALIDATION_RESULTS_V8.md,yes,clean,other docs,reviewed 2026-12-16: historical handoff results; 55 unchanged V7 products distinct from 60 indexed V8 products; no new acceptance
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/implementation_packets/README.md,yes,modified,other docs,include: historical packet authority clarified
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/implementation_packets/post_a1_v1/CHECKSUMS.sha256,yes,clean,other docs,reviewed 2026-12-16: implementation packet integrity checker passed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/implementation_packets/post_a1_v1/MANIFEST.json,yes,modified,other docs,reviewed 2026-12-16: historical documentation scope and packet metadata verified
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/interface_contracts_v1.md,no,modified,other docs,reviewed 2026-12-16: clarified suite and registry boundaries; 36 focused tests passed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/moc_first_cell_contract_v1.md,yes,modified,other docs,reviewed 2026-12-16: historical documentation scope and packet metadata verified
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/model_signature_bridge_v1.md,yes,modified,other docs,reviewed 2026-12-16: aligned curved and planar bridge descriptions with adapter scope
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/model_visualization_standard_v1.md,yes,modified,other docs,reviewed 2026-12-16: five-lane visualization standard inspected for scope
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/mvp_product_alignment.md,yes,modified,other docs,reviewed 2026-12-16: aligned API freeze and downstream boundary descriptions
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/planar_moc_and_chain_work_plan_v1.md,yes,modified,other docs,reviewed 2026-12-16: historical documentation scope and packet metadata verified
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/product_mvp.md,no,modified,other docs,reviewed 2026-12-16: rollback failed export publication and retain recovery backups
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/product_suite_candidate_reconciliation_v1.md,no,untracked,other docs,reviewed 2026-12-16: unapproved committed review worksheet generator
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/product_suite_completion_plan_v1.md,yes,modified,other docs,reviewed 2026-12-16: record guide link verification
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/product_suite_execution_roadmap_v1.md,yes,modified,other docs,reviewed 2026-12-16: reconcile inventory prose
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/product_suite_master_plan_v1.md,no,untracked,other docs,reviewed 2026-12-15: current planning scope and links reconciled; historical evidence and product acceptance remain separate
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/radiant_plume.md,no,modified,other docs,reviewed 2026-12-16: capability-family guide and packaged documentation entry point reviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/release_cleanup_0.1.0a1.md,yes,modified,other docs,reviewed 2026-12-16: historical alpha contract and release scope clarified; freeze tests pass
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/release_gate_0.1.0a1.json,yes,clean,other docs,reviewed 2026-12-16: historical alpha gate; current acceptance tracked separately
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/release_gate_0.1.0a1.md,yes,modified,other docs,reviewed 2026-12-16: historical gate links to current acceptance audit
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/release_gate_0.1.0a1.sha256,yes,clean,other docs,reviewed 2026-12-16: present historical assets match hashes; historical distributions unavailable
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/release_notes_0.1.0a1.md,yes,modified,other docs,reviewed 2026-12-16: historical alpha contract and release scope clarified; freeze tests pass
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/signature_angular_timeline_v1.md,yes,clean,other docs,reviewed 2026-12-16: exact-sample and display aggregation contract checked against implementation
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/solver_fidelity_boundaries.md,yes,modified,other docs,reviewed 2026-12-16: separate provider and composition claim ceilings inspected
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/solver_fidelity_matrix_v1.json,yes,modified,other docs,reviewed 2026-12-16: product target identities match release gates; fidelity boundaries and provider contracts pass 54 scoped tests
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/test_lane_matrix_v1.md,yes,modified,other docs,reviewed 2026-12-16: corrected transport lane boundaries
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/PRODUCT_LANE_STATUS.md,yes,modified,validation docs and data,reviewed 2026-12-16: clarify local FPA evidence ceiling
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/README.md,yes,modified,validation docs and data,reviewed 2026-12-16: release rechecks alignment archive integrity and documents portable CI command; 31 tests pass
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/archive_recovery_audit_v1.json,yes,modified,validation docs and data,"reviewed 2026-12-16: historical archive recovery evidence; both recorded digests match intake and report, no current payload claim"
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/candidate_path_inventory_v1.csv,no,untracked,validation docs and data,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/cj_uej_component_validation_v1.json,yes,clean,validation docs and data,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/completion_requirement_audit_v1.json,yes,modified,validation docs and data,reviewed 2026-12-16: refresh modified path count
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/corpus_intake_manifest_v1.json,yes,modified,validation docs and data,reviewed 2026-12-16: canonical archive identities and historical availability agree with recovery audit and report; external acceptance remains open
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/corpus_intake_report_v1.json,yes,clean,validation docs and data,reviewed 2026-12-16: historical intake identities and digests agree with manifest and audit; release remains false
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/first_cell_phase_1_report.md,yes,clean,validation docs and data,reviewed 2026-12-16: documentation links and stated evidence limits checked; physical acceptance remains open
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/fpa_boundary_validation_v1.json,yes,modified,validation docs and data,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/fpa_full_well_validation_v1.json,no,untracked,validation docs and data,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/fpa_noise_sampling_validation_v1.json,no,untracked,validation docs and data,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/fpa_sample_visualization_validation_v1.json,no,untracked,validation docs and data,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/fpa_visualization_readiness_v1.json,yes,modified,validation docs and data,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/lane_release_manifest_v1.json,yes,modified,validation docs and data,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/moc_caustic_branch_refinement_candidate_v1.json,no,untracked,validation docs and data,research-only caustic refinement evidence; no source admission
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/moc_cj_uej_component_validation_v1.json,yes,clean,validation docs and data,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/moc_first_ray_support_diagnostic_v1.json,no,untracked,validation docs and data,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/moc_nozzle_lip_reflected_support_diagnostic_v1.json,no,untracked,validation docs and data,"all 17/33/65/129 crossings lie in invalid cells; research-only, no source admission"
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/moc_primitive_validation_candidate_2026-12-12.json,no,untracked,validation docs and data,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/moc_primitive_validation_candidate_2026-12-12.json.gz,no,untracked,validation docs and data,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/moc_primitive_validation_v1.json,yes,clean,validation docs and data,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/moc_reflected_source_owned_pressure_law_v1.json,no,untracked,validation docs and data,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/nasa_ames_apu_ir_signature_candidate_v1.json,no,untracked,validation docs and data,source-screen-only; provider-comparison-open
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/nasa_eggers_mach222_validation_candidate_v1.json,no,untracked,validation docs and data,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/nasa_eggers_measurement_intake_v1.json,no,untracked,validation docs and data,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/nasa_fastrac_2000_measurement_intake_v1.json,no,untracked,validation docs and data,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/nasa_lace_uvpi_measurement_intake_v1.json,no,untracked,validation docs and data,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/nasa_plug20_bos_visualization_candidate_v1.json,no,untracked,validation docs and data,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/nasa_plug20_piv_visualization_candidate_v1.json,no,untracked,validation docs and data,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/nasa_saber_sts112_orbit_04507_signature_candidate_v1.json,no,untracked,validation docs and data,source-screen-only; provider-comparison-open
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/nasa_thx5_mach2_2001_validation_v1.json,no,untracked,validation docs and data,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/nasa_thx5_measurement_intake_v1.json,no,untracked,validation docs and data,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/nasa_wasp_flight_mission_candidate_v1.json,no,untracked,validation docs and data,"reviewed 2026-12-15: official NASA source metadata checked; candidate-only; radar uncertainty, compatible model, and provider comparison open"
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/nasa_wilkes_plif_candidate_v1.json,no,untracked,validation docs and data,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/operator_registry_reconciliation_v1.md,yes,clean,validation docs and data,reviewed 2026-12-16: documentation links and stated evidence limits checked; physical acceptance remains open
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/operator_semantic_crosswalk_v1.json,yes,clean,validation docs and data,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/optical_transfer_validation_v1.json,yes,clean,validation docs and data,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/product_lane_validation_v1.json,yes,modified,validation docs and data,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/provider_comparison_preflight_v1.json,yes,modified,validation docs and data,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/provider_validation_acquisition_matrix_v1.md,yes,modified,validation docs and data,reviewed 2026-12-16: documentation links and stated evidence limits checked; physical acceptance remains open
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/ray_signature_consistency_v1.json,yes,clean,validation docs and data,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/release_candidate_review_v1.csv,no,untracked,validation docs and data,reviewed 2026-12-16: empty release review template; no approvals asserted
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/release_freeze_v1.json,yes,clean,validation docs and data,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/shock_train_component_validation_v1.json,yes,clean,validation docs and data,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/source_rights_audit_v1.md,no,untracked,validation docs and data,reviewed 2026-12-16: source-rights audit included for provenance documentation; individual permissions and redistribution remain subject to review
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/supplements/black_brant_1997_ir_primary_v1.zip,no,untracked,validation docs and data,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/supplements/black_brant_1997_ir_primary_v1/README.md,no,untracked,validation docs and data,reviewed 2026-12-16: documentation links and stated evidence limits checked; physical acceptance remains open
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/supplements/black_brant_1997_ir_primary_v1/checksums.sha256,no,untracked,validation docs and data,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/supplements/black_brant_1997_ir_primary_v1/data/black_brant_figure8_digitization_metadata.json,no,untracked,validation docs and data,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/supplements/black_brant_1997_ir_primary_v1/data/black_brant_figure8_measured_shape.csv,no,untracked,validation docs and data,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/supplements/black_brant_1997_ir_primary_v1/scripts/digitize_primary_black_brant_2016.py,no,untracked,validation docs and data,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/supplements/black_brant_1997_ir_primary_v1/source_excerpts/black_brant_figure8_digitization_overlay.png,no,untracked,validation docs and data,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/supplements/black_brant_1997_ir_primary_v1/source_excerpts/black_brant_figure8_source_crop.png,no,untracked,validation docs and data,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/supplements/nasa_eggers_mach222_axisymmetric_v1.zip,no,untracked,validation docs and data,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/supplements/nasa_thx5_smc020_2001_v1.zip,no,untracked,validation docs and data,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/supplements/nasa_tm_84521_mach2_beta2_centerline_v1/README.md,no,untracked,validation docs and data,reviewed 2026-12-16: documentation links and stated evidence limits checked; physical acceptance remains open
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/supplements/nasa_tm_84521_mach2_beta2_centerline_v1/basic_shock_cell_comparison_candidate.json,no,untracked,validation docs and data,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/supplements/nasa_tm_84521_mach2_beta2_centerline_v1/centerline_pressure_profile.csv,no,untracked,validation docs and data,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/supplements/nasa_tm_84521_mach2_beta2_centerline_v1/checksums.sha256,no,untracked,validation docs and data,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/supplements/nasa_tm_84521_mach2_beta2_centerline_v1/digitization_metadata.json,no,untracked,validation docs and data,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/supplements/nasa_tm_84521_mach2_beta2_centerline_v1/plot_crop_printed_page_28.png,no,untracked,validation docs and data,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/supplements/nasa_tm_84521_mach2_beta2_centerline_v1/pressure_extrema.csv,no,untracked,validation docs and data,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/supplements/nasa_wasp_mission_evolution_v1/README.md,no,untracked,validation docs and data,"reviewed 2026-12-15: provenance, units, pixel bounds, and claim limits explicit; WASP candidate is incompatible with vertical single-stage lane"
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/supplements/nasa_wasp_mission_evolution_v1/altitude_range_candidate.csv,no,untracked,validation docs and data,reviewed 2026-12-15: 147 reproducible plot-derived points; digitization bounds are not radar uncertainty; candidate-only
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/supplements/nasa_wasp_mission_evolution_v1/checksums.sha256,no,untracked,validation docs and data,reviewed 2026-12-15: all 9 listed supplement asset hashes verify
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/supplements/nasa_wasp_mission_evolution_v1/digitization_metadata.json,no,untracked,validation docs and data,"reviewed 2026-12-15: crop, axis, output, and uncertainty lineage checked; radar measurement uncertainty unavailable; candidate-only"
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/supplements/nasa_wasp_mission_evolution_v1/figure_15_flight_trace_overlay.png,no,untracked,validation docs and data,reviewed 2026-12-15: digest verified and red trace visually follows solid Flight curve; candidate digitization only
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/supplements/nasa_wasp_mission_evolution_v1/figure_17_flight_trace_overlay.png,no,untracked,validation docs and data,reviewed 2026-12-15: digest verified and red trace visually follows solid Flight curve; candidate digitization only
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/supplements/nasa_wasp_mission_evolution_v1/scripts/digitize_nasa_wasp_trajectory.py,no,untracked,validation docs and data,reviewed 2026-12-15: crop hashes checked and CSV/overlay outputs reproduce byte-for-byte; candidate digitization only
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/supplements/nasa_wasp_mission_evolution_v1/source_excerpts/figure_15_altitude_range.png,no,untracked,validation docs and data,reviewed 2026-12-15: source crop digest verified and figure visually inspected; report-derived candidate only
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/supplements/nasa_wasp_mission_evolution_v1/source_excerpts/figure_17_velocity_time.png,no,untracked,validation docs and data,reviewed 2026-12-15: source crop digest verified and figure visually inspected; report-derived candidate only
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/supplements/nasa_wasp_mission_evolution_v1/velocity_time_candidate.csv,no,untracked,validation docs and data,reviewed 2026-12-15: 95 reproducible plot-derived points; digitization bounds are not radar uncertainty; candidate-only
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/supplements/nasa_wilkes_plif_features_v1.zip,no,untracked,validation docs and data,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/supplements/nasa_wilkes_plif_features_v1/README.md,no,untracked,validation docs and data,reviewed 2026-12-16: documentation links and stated evidence limits checked; physical acceptance remains open
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/supplements/nasa_wilkes_plif_features_v1/checksums.sha256,no,untracked,validation docs and data,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/supplements/nasa_wilkes_plif_features_v1/digitization_metadata.json,no,untracked,validation docs and data,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/supplements/nasa_wilkes_plif_features_v1/figure_10_mach_disk_diameter_overlay.png,no,untracked,validation docs and data,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/supplements/nasa_wilkes_plif_features_v1/figure_11_mach_disk_location_overlay.png,no,untracked,validation docs and data,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/supplements/nasa_wilkes_plif_features_v1/figure_9_primary_wavelength_overlay.png,no,untracked,validation docs and data,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/supplements/nasa_wilkes_plif_features_v1/scripts/digitize_nasa_wilkes_plif_features.py,no,untracked,validation docs and data,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/supplements/nasa_wilkes_plif_features_v1/source_excerpts/figure_10_mach_disk_diameter.png,no,untracked,validation docs and data,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/supplements/nasa_wilkes_plif_features_v1/source_excerpts/figure_11_mach_disk_location.png,no,untracked,validation docs and data,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/supplements/nasa_wilkes_plif_features_v1/source_excerpts/figure_9_primary_wavelength.png,no,untracked,validation docs and data,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/supplements/nasa_wilkes_plif_features_v1/wilkes_plif_feature_points_candidate.csv,no,untracked,validation docs and data,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/supplements/rw_ige_001_primary_v1.zip,no,untracked,validation docs and data,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/supplements/rw_ige_001_primary_v1/README.md,no,untracked,validation docs and data,reviewed 2026-12-16: documentation links and stated evidence limits checked; physical acceptance remains open
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/supplements/rw_ige_001_primary_v1/data/rw_ige_001_digitization_metadata.json,no,untracked,validation docs and data,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/supplements/rw_ige_001_primary_v1/data/rw_ige_001_profile_peaks.csv,no,untracked,validation docs and data,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/supplements/rw_ige_001_primary_v1/data/rw_ige_001_velocity_profiles.csv,no,untracked,validation docs and data,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/supplements/rw_ige_001_primary_v1/scripts/digitize_primary_rotor_ige_2015.py,no,untracked,validation docs and data,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/validation/supplements/rw_ige_001_primary_v1/source_excerpts/rw_ige_001_nasa_tm_2016_219008_figure10.png,no,untracked,validation docs and data,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,docs/visualization_evaluation_plan_v1.md,yes,modified,other docs,reviewed 2026-12-16: enforce visualization guide Markdown lint
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,fixtures/contracts/invalid_visual_nonmonotonic.json,yes,clean,other files,reviewed 2026-12-16: canonical public contract asset digest verified; 22 focused tests pass
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,fixtures/contracts/spectral_ray_transfer_v1.json,yes,clean,other files,reviewed 2026-12-16: canonical public contract asset digest verified; 22 focused tests pass
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,fixtures/contracts/spectral_signature_v1.json,yes,clean,other files,reviewed 2026-12-16: canonical public contract asset digest verified; 22 focused tests pass
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,fixtures/contracts/visual_sectioned_tube_v1.json,yes,clean,other files,reviewed 2026-12-16: canonical public contract asset digest verified; 22 focused tests pass
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,pyproject.toml,yes,clean,other files,"reviewed 2026-12-16: inspected package metadata, extras, entry points and CI compatibility"
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,pyrightconfig.json,yes,clean,other files,reviewed 2026-12-16: Python 3.10 basic package type check passes; tests and MOC explicitly excluded
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,schemas/public_contract_freeze_v1.json,yes,clean,other files,reviewed 2026-12-16: canonical public contract asset digest verified; 22 focused tests pass
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,schemas/public_contract_manifest_v1.json,yes,clean,other files,reviewed 2026-12-16: canonical public contract asset digest verified; 22 focused tests pass
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,scripts/__init__.py,yes,clean,scripts,reviewed 2026-12-16: retain CI tool entry points; configured checks pass locally; scope markers skipped on Python 3.10 by design
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,scripts/audit_moc_caustic_branch_refinement.py,no,untracked,scripts,reproducible research audit; no production promotion
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,scripts/audit_nozzle_lip_reflected_support.py,no,untracked,scripts,regenerated refinement audit with invalid-topology crossings explicit; research-only
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,scripts/check_build.py,yes,modified,scripts,reviewed 2026-12-16: verify product guide archive links
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,scripts/check_candidate_inventory.py,no,untracked,scripts,reviewed 2026-12-16: literal deleted-path verification; twelve inventory tests pass
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,scripts/check_implementation_packet.py,no,untracked,scripts,reviewed 2026-12-16: packet inventory rejects unlisted files and symlinks
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,scripts/check_public_contract_assets.py,yes,modified,scripts,reviewed 2026-12-16: validate declared fixture models and outcomes
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,scripts/check_pyright.py,yes,clean,scripts,reviewed 2026-12-16: retain CI tool entry points; configured checks pass locally; scope markers skipped on Python 3.10 by design
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,scripts/check_rumdl.py,yes,modified,scripts,reviewed 2026-12-16: enforce visualization guide Markdown lint
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,scripts/check_scope_markers.py,yes,clean,scripts,reviewed 2026-12-16: retain CI tool entry points; configured checks pass locally; scope markers skipped on Python 3.10 by design
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,scripts/ci.py,yes,modified,scripts,reviewed 2026-12-16: packet integrity CI and test lane integration; 45 tests pass
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,scripts/digitize_nasa_tm_84521_centerline.py,no,untracked,scripts,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,scripts/digitize_primary_black_brant_2016.py,no,untracked,scripts,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,scripts/digitize_primary_rotor_ige_2015.py,no,untracked,scripts,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,scripts/generate_public_contract_assets.py,yes,modified,scripts,reviewed 2026-12-16: manifest uses public product specifications; deterministic asset checks pass
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,scripts/generate_public_contract_fixtures.py,yes,clean,scripts,reviewed 2026-12-16: public asset generators and deterministic wire checks; module invocation fixed and tested; no physical acceptance
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,scripts/generate_public_contract_schemas.py,yes,clean,scripts,reviewed 2026-12-16: public asset generators and deterministic wire checks; module invocation fixed and tested; no physical acceptance
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,scripts/summarize_pytest_junit.py,no,untracked,scripts,reviewed 2026-12-16: add module failure summary
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,scripts/test_lanes.py,yes,modified,scripts,reviewed 2026-12-16: expand Markdown CI to product guides
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,scripts/validate_cj_uej_component.py,yes,clean,scripts,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,scripts/validate_external_corpus_alignment.py,yes,modified,scripts,reviewed 2026-12-16: corpus checksum coverage rejects duplicate and malformed entries; focused tests pass
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,scripts/validate_lane_releases.py,yes,modified,scripts,reviewed 2026-12-16: preserve Git path bytes in follow-on checks
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,scripts/validate_moc_cj_uej_component.py,yes,clean,scripts,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,scripts/validate_moc_primitives.py,yes,modified,scripts,reviewed 2026-12-15: reports configured frontier cases as precondition failures when prerequisites are unavailable; no solver attempt is implied
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,scripts/validate_nasa_eggers_subset.py,no,untracked,scripts,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,scripts/validate_nasa_saber_sts112_subset.py,no,untracked,scripts,source-screen-only; provider-comparison-open
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,scripts/validate_nasa_thx5_subset.py,no,untracked,scripts,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,scripts/validate_nasa_tm_84521_basic_shock_cell.py,no,untracked,scripts,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,scripts/validate_product_lanes.py,yes,modified,scripts,reviewed 2026-12-16: five-lane aggregate gate and report reproduction; 11 focused tests pass
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,scripts/validate_provider_comparisons.py,yes,modified,scripts,reviewed 2026-12-15: typed FPA observation intake and blocked comparison; 49 focused tests pass
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,scripts/validate_shock_train_component.py,yes,clean,scripts,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,scripts/verify_fpa_validation.py,yes,modified,scripts,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,scripts/verify_validation_corpus.py,yes,modified,scripts,reviewed 2026-12-16: prevent report overwriting input archives
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/__init__.py,yes,modified,other source,reviewed 2026-12-16: public export inventory resolves without duplicates; 17 canonical API tests pass
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/api/__init__.py,yes,modified,product APIs and providers,focused-contract-tests-and-static-checks-passed; held-out-validation-open
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/api/capabilities.py,yes,clean,product APIs and providers,reviewed 2026-12-15: public contract boundary and schema assets; 33 focused tests pass; physical acceptance open
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/api/compatibility.py,yes,modified,product APIs and providers,reviewed 2026-12-15: public contract boundary and schema assets; 33 focused tests pass; physical acceptance open
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/api/contracts.py,yes,modified,product APIs and providers,focused-contract-tests-and-static-checks-passed; held-out-validation-open
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/api/lifecycle.py,yes,modified,product APIs and providers,reviewed 2026-12-16: legacy lifecycle advertisement validation; 19 tests pass
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/api/prescribed.py,yes,modified,product APIs and providers,reviewed 2026-12-16: parent pose reference and section orientation; 13 tests pass
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/api/spatial_visualization.py,no,untracked,product APIs and providers,focused-contract-tests-and-static-checks-passed; held-out-validation-open
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/api/v1.py,yes,modified,product APIs and providers,focused-contract-tests-and-static-checks-passed; held-out-validation-open
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/api/visualization.py,yes,modified,product APIs and providers,focused-contract-tests-and-static-checks-passed; held-out-validation-open
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/api/visualization_spec.py,yes,clean,product APIs and providers,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/api/visualization_v1.py,no,untracked,product APIs and providers,reviewed 2026-12-15: ray request intervals checked at product handoffs; 110 focused tests pass; physical validation open
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/compat/legacy_plume.py,yes,clean,other source,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/constants.py,yes,clean,other source,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/contracts/__init__.py,yes,clean,other source,reviewed 2026-12-15: public contract boundary and schema assets; 33 focused tests pass; physical acceptance open
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/contracts/capability.py,yes,clean,other source,reviewed 2026-12-15: public contract boundary and schema assets; 33 focused tests pass; physical acceptance open
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/contracts/common_v1.py,yes,modified,other source,reviewed 2026-12-16: enforce UTC snapshot expiration at evaluation
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/contracts/conformance_v1.py,yes,clean,other source,reviewed 2026-12-15: public contract boundary and schema assets; 33 focused tests pass; physical acceptance open
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/contracts/descriptor.py,yes,modified,other source,"reviewed 2026-12-16: descriptor identity, version and applicability validation; focused contract tests pass"
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/contracts/errors.py,yes,clean,other source,reviewed 2026-12-16: compatibility contract definitions and provider provenance/termination checks; 49 scoped tests pass
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/contracts/execution.py,yes,modified,other source,reviewed 2026-12-16: execution profile batch limits checked; 13 contract tests pass
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/contracts/handoff.py,yes,clean,other source,reviewed 2026-12-16: compatibility contract definitions and provider provenance/termination checks; 49 scoped tests pass
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/contracts/lifecycle_v1.py,yes,modified,other source,reviewed 2026-12-16: enforce UTC snapshot expiration at evaluation
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/contracts/provenance.py,yes,modified,other source,reviewed 2026-12-16: provider provenance identity and metadata validated; 17 focused tests pass
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/contracts/radiometry.py,yes,modified,other source,reviewed 2026-12-16: legacy radiometry result identity and shape checks; 121 contract/provider tests pass
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/contracts/ray_transfer_v1.py,yes,modified,other source,reviewed 2026-12-15: ray request intervals checked at product handoffs; 110 focused tests pass; physical validation open
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/contracts/schema_v1.py,yes,clean,other source,reviewed 2026-12-15: public contract boundary and schema assets; 33 focused tests pass; physical acceptance open
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/contracts/signature_v1.py,yes,clean,other source,reviewed 2026-12-15: public contract boundary and schema assets; 33 focused tests pass; physical acceptance open
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/contracts/snapshot.py,yes,modified,other source,reviewed 2026-12-16: compatibility contract definitions and provider provenance/termination checks; 49 scoped tests pass
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/contracts/spatial.py,yes,clean,other source,reviewed 2026-12-16: compatibility contract definitions and provider provenance/termination checks; 49 scoped tests pass
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/contracts/specs_v1.py,yes,clean,other source,reviewed 2026-12-15: public contract boundary and schema assets; 33 focused tests pass; physical acceptance open
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/contracts/termination.py,yes,modified,other source,reviewed 2026-12-16: compatibility contract definitions and provider provenance/termination checks; 49 scoped tests pass
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/contracts/visual_v1.py,yes,modified,other source,reviewed 2026-12-16: validate bounds against oriented section ellipses
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/geometry/__init__.py,yes,clean,other source,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/geometry/contracts.py,yes,clean,other source,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/geometry/intersections.py,yes,clean,other source,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/geometry/polygons.py,yes,modified,other source,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/geometry/ray_intervals.py,yes,clean,other source,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/log/extra_log_levels.py,yes,modified,other source,reviewed 2026-12-16: clear stale reverse logging names
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/log/log.py,yes,modified,other source,reviewed 2026-12-16: logging config expands home paths before reading; focused regression passes
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/gas/__init__.py,yes,clean,other source,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/gas/calorically_perfect.py,yes,clean,other source,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/gas/contracts.py,yes,clean,other source,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/gas/frozen_mixture.py,yes,clean,other source,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/integral/straight.py,yes,clean,other source,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/__init__.py,yes,modified,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/ambient_boundary.py,yes,clean,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/ambient_shock_strip.py,yes,modified,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/axisymmetric_rotational_characteristics.py,no,untracked,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/boundary.py,yes,modified,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/caustic_bridge.py,yes,clean,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/caustic_continuation.py,yes,clean,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/caustic_remesh.py,yes,modified,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/caustic_restart.py,yes,clean,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/caustic_shock.py,yes,clean,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/caustic_terminal.py,yes,clean,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/caustic_upstream_remesh.py,yes,modified,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/chain.py,yes,clean,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/compression.py,yes,clean,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/coupled.py,yes,modified,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/coupled_euler_free_boundary.py,yes,clean,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/euler_ambient_attachment.py,no,untracked,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/euler_ambient_attachment_reflection.py,no,untracked,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/euler_ambient_field.py,yes,modified,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/euler_characteristic_field.py,yes,clean,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/euler_entropy_carry.py,yes,modified,nozzle and MOC models,reviewed 2026-12-15: equation-wise residual trial changes dependent field gates; metric remains provisional and closure is not accepted
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/euler_entropy_characteristic_continuation.py,yes,clean,nozzle and MOC models,reviewed: bounded characteristic band; Euler gate fails; no source admission
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/euler_entropy_characteristic_continuation_closure.py,yes,clean,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/euler_entropy_characteristic_continuation_refinement.py,yes,clean,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/euler_entropy_characteristic_continuation_remesh.py,yes,modified,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/euler_entropy_characteristic_coupling.py,yes,modified,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/euler_entropy_characteristic_field.py,yes,clean,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/euler_entropy_characteristic_field_refinement.py,no,untracked,MOC physical-flow refinement,reviewed: bounded red refinement passes local level-2 gates; global physical closure remains false
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/euler_entropy_characteristic_free_boundary.py,yes,clean,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/euler_entropy_characteristic_frontier.py,yes,clean,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/euler_entropy_characteristic_frontier_reconciliation.py,yes,clean,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/euler_entropy_characteristic_remesh_free_boundary.py,yes,modified,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/euler_entropy_characteristic_transport.py,yes,clean,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/euler_entropy_refinement.py,yes,clean,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/euler_first_wedge_remesh.py,yes,clean,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/euler_physical_field.py,yes,modified,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/euler_post_shock.py,yes,clean,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/euler_shock_boundary.py,yes,modified,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/euler_terminal_wedge.py,yes,modified,nozzle and MOC models,reviewed 2026-12-15: shares provisional equation-wise residual gate; dependent field failures remain open
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/euler_two_sided_conservative_residual_solve.py,yes,clean,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/euler_two_sided_field_iteration.py,yes,clean,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/euler_two_sided_interface_law.py,yes,modified,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/euler_two_sided_moving_interface.py,yes,clean,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/euler_two_sided_terminal_closure.py,yes,clean,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/euler_two_sided_terminal_refinement.py,yes,clean,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/family_band_solver.py,yes,clean,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/fan.py,yes,clean,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/field_continuation.py,yes,clean,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/first_cell.py,yes,clean,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/first_cell_candidate.py,yes,clean,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/first_cell_closure.py,yes,clean,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/first_cell_free_boundary.py,yes,clean,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/free_boundary.py,yes,modified,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/global_coupled_downstream.py,yes,clean,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/global_frontier_reconciliation.py,yes,clean,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/global_mixed_regime_characteristic_free_boundary.py,yes,clean,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/global_mixed_regime_normal_closure.py,yes,clean,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/global_mixed_regime_state_consumer.py,yes,clean,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/global_mixed_regime_transonic_interface.py,yes,clean,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/global_mixed_regime_upstream_characteristic_compatibility.py,yes,clean,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/global_mixed_regime_upstream_characteristic_equation.py,yes,modified,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/global_mixed_regime_upstream_characteristic_frame.py,yes,clean,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/global_mixed_regime_upstream_state_equation.py,yes,clean,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/global_physical_closure.py,yes,modified,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/global_two_sided_moving_interface.py,yes,clean,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/mixed_regime.py,yes,clean,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/mixed_regime_entropy.py,yes,clean,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/mixed_regime_entropy_transport.py,yes,clean,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/mixed_regime_planar.py,yes,clean,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/mixed_regime_planar_free_boundary.py,yes,clean,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/mixed_regime_variable_entropy.py,yes,clean,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/mixed_wave.py,yes,clean,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/moving_mixed_regime_interface.py,yes,modified,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/nozzle_lip_expansion.py,no,untracked,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/nozzle_lip_reflected_boundary.py,no,untracked,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/physical_cell.py,yes,modified,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/physical_field_euler_entropy_state.py,no,untracked,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/physical_field_euler_reconciliation.py,yes,clean,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/physical_field_shock_front.py,yes,clean,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/planar_cauchy_net.py,no,untracked,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/planar_nozzle_startline.py,no,untracked,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/planner.py,yes,modified,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/post_shock.py,yes,modified,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/primitives.py,yes,modified,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/reflected_domain.py,yes,modified,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/reflected_domain_mixed_regime.py,yes,clean,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/reflected_wave_origin.py,no,untracked,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/rotational_characteristics.py,no,untracked,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/rotational_field.py,no,untracked,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/rotational_source_strip.py,no,untracked,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/shock_chain.py,yes,modified,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/source_strip.py,yes,modified,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/terminal_closure.py,yes,clean,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/terminal_patch.py,yes,modified,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/terminal_patch_solver.py,yes,modified,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/topology.py,yes,clean,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/transonic_attachment.py,yes,clean,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/transonic_interface.py,yes,clean,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/transonic_placement.py,yes,clean,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/transonic_transition.py,yes,clean,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/moc/zone.py,yes,modified,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/nozzle/__init__.py,no,modified,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/nozzle/area_mach.py,yes,clean,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/nozzle/contracts.py,yes,modified,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/nozzle/exit_state.py,yes,clean,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/nozzle/geometry.py,yes,clean,nozzle and MOC models,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/plume/curved_plume_ambient.py,yes,clean,other source,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/plume/curved_plume_closures.py,yes,clean,other source,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/plume/curved_plume_solver.py,yes,clean,other source,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/plume/curved_plume_state.py,yes,clean,other source,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/plume/motor_parameters.py,yes,clean,other source,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/plume/plume_solve.py,yes,clean,other source,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/plume/projected_areas.py,yes,clean,other source,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/plume/run_plume_solve.py,yes,clean,other source,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/plume/visualization.py,yes,clean,other source,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/shock_cells/__init__.py,yes,clean,other source,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/shock_cells/contracts.py,yes,clean,other source,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/shock_cells/correlations.py,yes,clean,other source,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/shock_cells/fully_expanded.py,yes,clean,other source,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/shock_cells/regime.py,yes,clean,other source,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/shock_cells/solve.py,yes,clean,other source,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/shock_train/__init__.py,yes,clean,other source,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/shock_train/contracts.py,yes,clean,other source,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/shock_train/sensitivity.py,yes,clean,other source,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/models/shock_train/train.py,yes,clean,other source,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/products/__init__.py,yes,modified,product APIs and providers,reviewed 2026-12-16: FPA saved gallery loading and integrity checks; focused gallery tests pass
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/products/_base.py,yes,clean,product APIs and providers,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/products/_export_staging.py,no,untracked,products,reviewed 2026-12-16: rollback failed export publication and retain recovery backups
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/products/mission_propagation.py,no,untracked,product APIs and providers,reviewed 2026-12-15: bounded vertical RK4 mission lane; focused behavior reviewed; physical validation and production claims remain false
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/products/mission_timeline.py,yes,modified,product APIs and providers,reviewed 2026-12-16: mission FPA image recomputed against exact transfer and instrument inputs; 55 mission tests pass
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/products/moc_axisymmetric_visualization.py,no,untracked,product APIs and providers,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/products/moc_rotational_visualization.py,no,untracked,product APIs and providers,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/products/model_signature.py,yes,modified,product APIs and providers,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/products/model_visualization.py,yes,modified,product APIs and providers,five-lane-local-gallery-verified; focused-tests-and-static-checks-passed; external-validation-open
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/products/ray_transfer.py,no,modified,product APIs and providers,reviewed 2026-12-15: nonnegative radiometric values enforced; 21 focused tests pass; external validation open
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/products/signature.py,yes,modified,product APIs and providers,reviewed 2026-12-15: nonnegative radiometric values enforced; 21 focused tests pass; external validation open
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/products/signature_cli.py,yes,modified,product APIs and providers,reviewed 2026-12-16: stage CLI exports before publication
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/products/signature_timeline.py,yes,modified,product APIs and providers,reviewed 2026-12-16: mission time lookup and numeric input checks; 63 focused tests pass
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/products/supporting.py,yes,clean,product APIs and providers,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/products/visual.py,yes,clean,product APIs and providers,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/products/visual_cli.py,yes,modified,product APIs and providers,reviewed 2026-12-16: stage CLI exports before publication
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/products/workflow_comparison.py,yes,clean,product APIs and providers,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/products/workflow_fpa.py,yes,modified,product APIs and providers,reviewed 2026-12-16: FPA saved gallery loading and integrity checks; focused gallery tests pass
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/products/workflow_fpa_interactive.py,yes,modified,product APIs and providers,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/products/workflow_gallery.py,yes,modified,product APIs and providers,reviewed 2026-12-16: portable artifact path verification
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/products/workflow_interactive.py,yes,modified,product APIs and providers,reviewed 2026-12-16: validate restored view settings
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/products/workflow_model_gallery.py,yes,modified,product APIs and providers,five-lane-local-gallery-verified; focused-tests-and-static-checks-passed; external-validation-open
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/products/workflow_ray_transfer.py,no,untracked,product APIs and providers,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/products/workflow_signature.py,yes,modified,product APIs and providers,reviewed 2026-12-16: signature export binds request and table lineage; focused tests and offline installed smoke pass
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/products/workflow_spatial_gallery.py,no,untracked,product APIs and providers,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/products/workflow_v1_gallery.py,no,untracked,product APIs and providers,reviewed 2026-12-16: gallery source identity and digests checked; eight gallery tests pass
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/products/workflow_visual.py,yes,modified,product APIs and providers,reviewed 2026-12-16: mesh export frame validation; 15 tests pass
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/providers/__init__.py,yes,clean,product APIs and providers,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/providers/adapters.py,yes,clean,product APIs and providers,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/providers/compatibility.py,yes,clean,product APIs and providers,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/providers/curved_gray_ray_transfer.py,yes,clean,product APIs and providers,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/providers/curved_visual.py,yes,clean,product APIs and providers,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/providers/gray_ray_transfer.py,yes,clean,product APIs and providers,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/providers/lifecycle.py,yes,modified,product APIs and providers,reviewed 2026-12-16: compatibility descriptor validation and API tests; 150 passed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/providers/moc_visual.py,yes,clean,product APIs and providers,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/providers/planar_moc_gray_ray_transfer.py,yes,modified,product APIs and providers,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/providers/prescribed_visual.py,yes,clean,product APIs and providers,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/providers/shock_cell_visual.py,yes,modified,product APIs and providers,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/providers/shock_diamond.py,yes,clean,product APIs and providers,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/providers/shock_train_visual.py,yes,clean,product APIs and providers,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/providers/signature_table.py,yes,modified,product APIs and providers,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/providers/static.py,yes,clean,product APIs and providers,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/providers/straight_analytical.py,yes,clean,product APIs and providers,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/providers/straight_visual.py,yes,clean,product APIs and providers,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/radiation/__init__.py,yes,modified,product APIs and providers,public exports reviewed with the axisymmetric chord-transfer packet; external provider validation open
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/radiation/axisymmetric.py,no,untracked,product APIs and providers,"analytic chord-transfer tests, Ruff, and Pyright pass; external provider validation open"
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/radiation/far_field.py,yes,modified,product APIs and providers,reviewed 2026-12-15: ray request intervals checked at product handoffs; 110 focused tests pass; physical validation open
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/radiation/gray.py,yes,clean,product APIs and providers,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/radiation/lines.py,yes,clean,product APIs and providers,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/radiation/planck.py,yes,clean,product APIs and providers,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/util/aero/constants.py,yes,clean,other source,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/util/aero/expansion_fan.py,yes,clean,other source,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/util/aero/flow_state.py,yes,clean,other source,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/util/aero/ideal_gas.py,yes,clean,other source,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/util/aero/isentropic_flow.py,yes,clean,other source,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/util/aero/misc.py,yes,clean,other source,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/util/aero/normal_shock.py,yes,clean,other source,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/util/aero/oblique_shock.py,yes,clean,other source,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/util/aero/shock_validity.py,yes,clean,other source,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/util/aero/speed_of_sound.py,yes,clean,other source,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/util/arg_util.py,yes,modified,other source,reviewed 2026-12-16: reject nonfinite floating arguments; CLI and utility tests pass
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/util/atmosphere/constants.py,yes,clean,other source,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/util/atmosphere/pdas_atmosphere_interpolator.py,yes,clean,other source,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/util/atmosphere/speed_of_sound.py,yes,clean,other source,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/util/comparison.py,yes,clean,other source,reviewed 2026-12-16: dataclass field comparison and type boundaries checked; numeric regressions pass
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/util/numeric.py,yes,modified,other source,reviewed 2026-12-16: nested mapping and nonnumeric array comparisons
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/util/pretty_table.py,yes,modified,other source,reviewed 2026-12-16: explicit row-index override honors caller choice
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/__init__.py,yes,modified,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/_moc_reflected_boundary_domain.py,no,untracked,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/claims.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/cli.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/envelope.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/fpa_observation.py,no,untracked,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/fpa_operators.py,yes,modified,validation runtime,reviewed 2026-12-16: preserve detector spectral breakpoints during FPA integration; focused product tests pass
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/fpa_visualization.py,yes,modified,validation runtime,reviewed 2026-12-16: preserve authoritative FPA source identity over metadata labels
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/lane_contracts.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/measurement_operators.py,yes,modified,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_conservative_boundary_flux_audit.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_coupled_euler_free_boundary.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_coupled_euler_free_boundary_refinement.py,yes,modified,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_coupled_euler_pressure_continuation.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_euler.py,yes,modified,validation runtime,reviewed 2026-12-15: independent equation-wise residual trial is pressure-scale invariant; thermodynamic reference remains unresolved
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_euler_attachment_lattice.py,no,untracked,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_euler_attachment_patch.py,no,untracked,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_euler_characteristic.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_euler_entropy.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_euler_entropy_characteristic_chain.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_euler_entropy_characteristic_continuation.py,yes,clean,validation runtime,reviewed: independent raw-state audit confirms Euler gate failure
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_euler_entropy_characteristic_continuation_chain.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_euler_entropy_characteristic_continuation_closure.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_euler_entropy_characteristic_continuation_refinement.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_euler_entropy_characteristic_continuation_remesh.py,yes,modified,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_euler_entropy_characteristic_coupling.py,yes,modified,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_euler_entropy_characteristic_field.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_euler_entropy_characteristic_field_refinement.py,no,untracked,MOC physical-flow validation,reviewed: independent local Euler characteristic pressure-lineage topology and overlap audit passes at refinement level 2
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_euler_entropy_characteristic_free_boundary.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_euler_entropy_characteristic_frontier_reconciliation.py,yes,modified,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_euler_entropy_characteristic_remesh_free_boundary.py,yes,modified,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_euler_entropy_refinement.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_euler_refinement.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_euler_two_sided_conservative_residual.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_euler_two_sided_entropy_refinement.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_euler_two_sided_field_iteration.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_euler_two_sided_field_refinement.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_euler_two_sided_interface_field_joint_closure.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_euler_two_sided_interface_law.py,yes,modified,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_euler_two_sided_interface_law_refinement.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_euler_two_sided_moving_interface.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_euler_two_sided_moving_interface_fixed_point.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_euler_two_sided_terminal_closure.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_euler_two_sided_terminal_refinement.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_euler_variable_entropy_lineage.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_external_comparisons.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_field_continuation.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_global_boundary_frame_extension.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_global_boundary_frame_negotiation.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_global_boundary_state_dimensioned_corrector.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_global_boundary_state_feedback.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_global_boundary_state_joint_refinement.py,yes,modified,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_global_boundary_state_joint_solve.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_global_boundary_state_outer_update.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_global_boundary_state_profile_update.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_global_coupled_boundary_condition_feedback.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_global_coupled_boundary_condition_feedback_refinement.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_global_coupled_downstream_feedback.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_global_coupled_downstream_refinement.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_global_coupled_frontier_feedback.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_global_coupled_pressure_free_boundary_refinement.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_global_coupled_shock_cell_chain.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_global_coupled_shock_cell_chain_refinement.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_global_coupled_shock_cell_fit.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_global_frontier_boundary_condition.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_global_frontier_boundary_condition_refinement.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_global_frontier_fresh_resolve.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_global_frontier_fresh_resolve_residual.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_global_frontier_fresh_resolve_residual_refinement.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_global_frontier_target_pressure_reconciliation.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_global_frontier_target_refinement.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_global_frontier_target_resolve.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_global_mixed_regime_canonical_consumer.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_global_mixed_regime_canonical_consumer_refinement.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_global_mixed_regime_characteristic_free_boundary_pressure_correction.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_global_mixed_regime_characteristic_free_boundary_pressure_correction_refinement.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_global_mixed_regime_conservative_mesh_overlap.py,yes,modified,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_global_mixed_regime_downstream_characteristic_support.py,no,untracked,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_global_mixed_regime_frontier_residual_exchange.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_global_mixed_regime_frontier_residual_exchange_refinement.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_global_mixed_regime_global_fixed_point_consumer.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_global_mixed_regime_joint_fixed_point_refinement.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_global_mixed_regime_joint_state_frontier_feedback.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_global_mixed_regime_joint_state_frontier_feedback_refinement.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_global_mixed_regime_joint_state_frontier_solve.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_global_mixed_regime_moving_state_coupled_step.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_global_mixed_regime_moving_state_coupled_step_refinement.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_global_mixed_regime_moving_upstream_state_equation_corrector.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_global_mixed_regime_moving_upstream_state_equation_corrector_refinement.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_global_mixed_regime_moving_upstream_state_equation_line_search.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_global_mixed_regime_overlap_boundary_solve.py,yes,modified,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_global_mixed_regime_shock_fit_probe.py,no,untracked,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_global_mixed_regime_shock_frontier_refinement.py,yes,modified,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_global_mixed_regime_state_consumer_refinement.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_global_mixed_regime_state_coupled_step.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_global_mixed_regime_state_equation.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_global_mixed_regime_state_equation_contract.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_global_mixed_regime_state_feedback.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_global_mixed_regime_upstream_conservative_reconciliation.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_global_mixed_regime_upstream_state_equation_free_boundary.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_global_mixed_regime_upstream_state_equation_refinement.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_global_mixed_regime_upstream_state_target.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_global_physical_field_handoff.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_global_transonic_closure.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_global_transonic_interface.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_global_transonic_mixed_wave_coverage.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_global_transonic_mixed_wave_downstream.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_global_transonic_mixed_wave_entropy_closure.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_global_transonic_mixed_wave_interface.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_global_transonic_mixed_wave_physical_field.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_global_transonic_mixed_wave_terminal_field.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_global_transonic_mixed_wave_terminal_handoff.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_global_transonic_mixed_wave_terminal_patch_physical_field.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_global_transonic_mixed_wave_terminal_patch_refinement.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_global_transonic_mixed_wave_terminal_probe.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_global_two_sided_moving_interface_fixed_point_refinement.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_global_two_sided_moving_interface_refinement.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_measurements.py,yes,modified,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_physical_field_euler_entropy_envelope.py,no,untracked,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_physical_field_euler_entropy_state.py,no,untracked,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_physical_field_euler_reconciliation.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_physical_field_euler_reconciliation_refinement.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_physical_field_shock_front.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_production_shock_cell_refinement.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_reflected_boundary_characteristic_crossing.py,no,untracked,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_reflected_boundary_ray_envelope.py,no,untracked,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_reflected_centerline_characteristic_crossing.py,no,untracked,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_reflected_characteristic_path_refinement.py,no,untracked,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_reflected_cross_pair_lattice.py,no,untracked,validation runtime,crossings now carry and validate lattice-cell topology status; physical closure open
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_reflected_domain_mixed_regime.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_reflected_domain_refinement.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_reflected_minus_characteristic_path_refinement.py,no,untracked,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_reflected_source_strip_caustic_support.py,no,untracked,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_reflected_wave_origin_companion_support.py,no,untracked,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_rotational_source_strip.py,no,untracked,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_rotational_streamline.py,no,untracked,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_shock_normal_mass_flux.py,no,untracked,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_streamline_total_pressure.py,no,untracked,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_transonic_attachment.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_transonic_characteristic_transport.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_transonic_interface.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/moc_transonic_placement.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/nasa_eggers.py,no,untracked,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/nasa_thx5.py,no,untracked,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/sensor_operators.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/shock_train_comparisons.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/shock_train_validation.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/spectral_comparisons.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,src/exhaust_plume/validation/visual_comparisons.py,yes,clean,validation runtime,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/conformance/__init__.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/conformance/fakes.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/conformance/harness.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/conformance/registrations.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/conformance/test_provider_conformance.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/installed_smoke.py,yes,modified,tests,reviewed 2026-12-16: inspect installed example output contents
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/api/test_canonical_api.py,yes,modified,tests,reviewed 2026-12-16: added public inventory name and count regression; 17 tests pass
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/api/test_contracts.py,no,modified,tests,focused-contract-tests-and-static-checks-passed; held-out-validation-open
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/api/test_legacy_provider_descriptor.py,no,untracked,tests,reviewed 2026-12-16: legacy descriptor regression
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/api/test_prescribed_provider.py,yes,modified,tests,reviewed 2026-12-16: parent pose reference and section orientation; 13 tests pass
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/api/test_spatial_capability_visualization.py,no,untracked,tests,focused-contract-tests-and-static-checks-passed; held-out-validation-open
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/api/test_standard_v1_visualization.py,no,untracked,tests,focused-contract-tests-and-static-checks-passed; held-out-validation-open
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/api/test_standard_visualization.py,yes,modified,tests,focused-contract-tests-and-static-checks-passed; held-out-validation-open
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/api/test_visualization.py,yes,modified,tests,focused-contract-tests-and-static-checks-passed; held-out-validation-open
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/api/test_visualization_spec.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/compat/test_legacy_plume.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/contracts/test_provider_contracts.py,yes,modified,tests,reviewed 2026-12-16: legacy radiometry result identity and shape checks; 121 contract/provider tests pass
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/contracts/test_public_asset_inventory.py,no,untracked,tests,reviewed 2026-12-16: matching-digest invalid fixture regression
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/contracts/test_public_capability_generation.py,no,untracked,tests,reviewed 2026-12-16: public capability schema mapping and missing schema regression
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/contracts/test_public_contract_assets.py,yes,modified,tests,reviewed 2026-12-16: public asset generators and deterministic wire checks; module invocation fixed and tested; no physical acceptance
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/contracts/test_public_v1_contracts.py,yes,modified,tests,reviewed 2026-12-16: validate bounds against oriented section ellipses
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/geometry/test_intersections.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/geometry/test_polygons.py,yes,modified,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/geometry/test_ray_intervals.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/log/test_log.py,yes,modified,tests,reviewed 2026-12-16: reverse logging lookup regression
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/models/gas/test_calorically_perfect.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/models/gas/test_frozen_mixture.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/models/integral/test_straight.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/models/moc/__init__.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/models/moc/test_ambient_boundary.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/models/moc/test_ambient_shock_strip.py,yes,modified,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/models/moc/test_axisymmetric_rotational_characteristics.py,no,untracked,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/models/moc/test_boundary.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/models/moc/test_caustic_bridge.py,yes,modified,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/models/moc/test_caustic_remesh.py,yes,modified,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/models/moc/test_caustic_terminal.py,yes,modified,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/models/moc/test_caustic_upstream_remesh.py,yes,modified,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/models/moc/test_chain.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/models/moc/test_compression.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/models/moc/test_family_band_solver.py,yes,modified,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/models/moc/test_fan.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/models/moc/test_first_cell.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/models/moc/test_first_cell_candidate.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/models/moc/test_first_cell_free_boundary.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/models/moc/test_free_boundary.py,yes,modified,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/models/moc/test_mixed_regime.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/models/moc/test_mixed_regime_entropy.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/models/moc/test_mixed_regime_entropy_transport.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/models/moc/test_mixed_regime_planar_free_boundary.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/models/moc/test_mixed_regime_variable_entropy.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/models/moc/test_mixed_wave.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/models/moc/test_moving_mixed_regime_interface.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/models/moc/test_nozzle_lip_expansion.py,no,untracked,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/models/moc/test_physical_cell.py,yes,modified,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/models/moc/test_planar_cauchy_net.py,no,untracked,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/models/moc/test_planar_nozzle_startline.py,no,untracked,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/models/moc/test_post_shock.py,yes,modified,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/models/moc/test_primitives.py,yes,modified,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/models/moc/test_reflected_domain.py,yes,modified,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/models/moc/test_reflected_wave_origin.py,no,untracked,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/models/moc/test_rotational_characteristics.py,no,untracked,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/models/moc/test_rotational_source_strip.py,no,untracked,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/models/moc/test_source_strip.py,yes,modified,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/models/moc/test_topology.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/models/moc/test_transonic_attachment.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/models/moc/test_transonic_transition.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/models/moc/test_zone.py,yes,modified,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/models/nozzle/test_area_mach.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/models/nozzle/test_exit_profile.py,no,untracked,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/models/nozzle/test_exit_state.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/models/nozzle/test_geometry.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/models/nozzle/test_planar_exit_profile.py,no,untracked,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/models/plume/test_curved_plume.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/models/plume/test_motor_parameters.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/models/plume/test_overexpanded_precursor.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/models/plume/test_plot_projected_areas.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/models/plume/test_plume_solver.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/models/plume/test_run_plume_solve.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/models/shock_cells/test_first_cell_convergence.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/models/shock_cells/test_first_mvp_fixture.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/models/shock_cells/test_fully_expanded.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/models/shock_cells/test_regime.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/models/shock_train/test_shock_train.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/products/test_cli_mvp.py,yes,modified,tests,reviewed 2026-12-16: rollback failed export publication and retain recovery backups
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/products/test_fpa_gallery.py,yes,modified,tests,reviewed 2026-12-16: preserve authoritative FPA source identity over metadata labels
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/products/test_mission_propagation.py,no,untracked,tests,reviewed 2026-12-15: focused mission propagation tests pass (6); synthetic software evidence only; external flight validation open
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/products/test_mission_timeline.py,yes,modified,tests,reviewed 2026-12-16: mission FPA image recomputed against exact transfer and instrument inputs; 55 mission tests pass
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/products/test_moc_axisymmetric_visualization.py,no,untracked,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/products/test_moc_rotational_visualization.py,no,untracked,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/products/test_model_gallery.py,yes,modified,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/products/test_model_signature.py,yes,modified,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/products/test_model_visualization.py,yes,modified,tests,five-lane-local-gallery-verified; focused-tests-and-static-checks-passed; external-validation-open
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/products/test_product_contracts.py,no,modified,tests,reviewed 2026-12-15: nonnegative radiometric values enforced; 21 focused tests pass; external validation open
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/products/test_ray_transfer_gallery.py,no,untracked,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/products/test_signature_mvp.py,yes,modified,tests,reviewed 2026-12-16: signature export binds request and table lineage; focused tests and offline installed smoke pass
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/products/test_signature_timeline.py,yes,modified,tests,reviewed 2026-12-16: mission time lookup and numeric input checks; 63 focused tests pass
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/products/test_spatial_capability_gallery.py,no,untracked,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/products/test_visual_mvp.py,yes,modified,tests,reviewed 2026-12-16: current CI diagnostic and scope-marker correction recorded
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/products/test_visualization_gallery.py,yes,modified,tests,reviewed 2026-12-16: nonportable path regression passed headless
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/products/test_workflow_v1_gallery.py,no,untracked,tests,reviewed 2026-12-16: gallery source identity and digests checked; eight gallery tests pass
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/providers/test_curved_gray_ray_transfer.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/providers/test_curved_visual.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/providers/test_gray_ray_transfer.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/providers/test_moc_visual.py,yes,modified,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/providers/test_planar_moc_gray_ray_transfer.py,yes,modified,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/providers/test_prescribed_visual.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/providers/test_product_fixtures.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/providers/test_provider_lifecycle.py,no,modified,tests,reviewed 2026-12-16: compatibility descriptor regression tests
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/providers/test_shock_cell_visual.py,yes,modified,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/providers/test_shock_diamond.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/providers/test_shock_train_visual.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/providers/test_signature_table.py,yes,modified,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/providers/test_solver_fidelity_boundaries.py,yes,modified,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/providers/test_straight_analytical.py,yes,modified,tests,reviewed 2026-12-16: corrected executable analytical lifecycle example; 10 provider tests pass
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/providers/test_straight_visual.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/radiation/test_axisymmetric.py,no,untracked,tests,"analytic geometry, transfer, and mask tests pass; external provider validation open"
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/radiation/test_far_field.py,yes,modified,tests,reviewed 2026-12-15: ray request intervals checked at product handoffs; 110 focused tests pass; physical validation open
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/radiation/test_fastrac_radiance_screen.py,no,untracked,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/radiation/test_gray.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/radiation/test_lines.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/radiation/test_planck.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/util/aero/test_conservation.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/util/aero/test_expansion_fan.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/util/aero/test_flow_state.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/util/aero/test_normal_shock.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/util/aero/test_oblique_shock.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/util/aero/test_plot_expansion_fan.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/util/aero/test_plot_oblique_shock.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/util/aero/test_shock_validity.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/validation/test_api_freeze.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/validation/test_build_source_snapshot.py,no,untracked,tests,reviewed 2026-12-16: Markdown target regressions
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/validation/test_candidate_inventory.py,no,untracked,tests,reviewed 2026-12-16: literal deleted-path regression; twelve tests pass
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/validation/test_ci_runner.py,no,untracked,tests,reviewed 2026-12-16: workflow artifact handoff regression
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/validation/test_cj_uej_component_validation.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/validation/test_external_corpus_alignment.py,yes,modified,tests,reviewed 2026-12-16: corpus checksum coverage rejects duplicate and malformed entries; focused tests pass
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/validation/test_fpa_observation.py,no,untracked,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/validation/test_fpa_operators.py,yes,modified,tests,reviewed 2026-12-16: preserve detector spectral breakpoints during FPA integration; focused product tests pass
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/validation/test_fpa_validation_readiness.py,yes,modified,tests,reviewed 2026-12-16: synthetic FPA readiness fixtures conform to canonical intake; FPA and governance lanes pass
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/validation/test_fpa_visualization.py,yes,modified,tests,reviewed 2026-12-16: freeze FPA source lineage metadata and verify JSON round trips
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/validation/test_implementation_packet.py,no,untracked,tests,reviewed 2026-12-16: packet inventory rejects unlisted files and symlinks
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/validation/test_interface_v1_gate.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/validation/test_lane_contracts.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/validation/test_lane_release_manifest.py,yes,modified,tests,reviewed 2026-12-16: missing wheel modules regression
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/validation/test_markdown_policy.py,no,untracked,tests,reviewed 2026-12-16: enforce visualization guide Markdown lint
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/validation/test_measurement_operators.py,yes,modified,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/validation/test_moc_cj_uej_component_validation.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/validation/test_moc_euler.py,yes,modified,tests,reviewed 2026-12-15: pressure-scale invariance regression passes; broader affected MOC selection has 44 failures and 81 passes pending metric and contract reconciliation
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/validation/test_moc_euler_ambient_physical_field.py,yes,modified,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/validation/test_moc_euler_entropy_characteristic_field.py,yes,modified,tests,reviewed: local refinement passes level 2 and fails Euler at level 1; independent audit passes; global closure and promotion remain blocked
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/validation/test_moc_euler_post_shock.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/validation/test_moc_external_comparisons.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/validation/test_moc_global_boundary_frame_extension.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/validation/test_moc_global_boundary_frame_negotiation.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/validation/test_moc_global_boundary_state_joint_refinement.py,no,untracked,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/validation/test_moc_measurements.py,yes,modified,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/validation/test_moc_refinement_report.py,yes,modified,tests,reviewed 2026-12-15: regression verifies unavailable frontier prerequisites are explicit and promotion remains blocked
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/validation/test_moc_reflected_boundary_characteristic_crossing.py,no,untracked,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/validation/test_moc_reflected_boundary_ray_envelope.py,no,untracked,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/validation/test_moc_reflected_centerline_characteristic_crossing.py,no,untracked,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/validation/test_moc_reflected_characteristic_path_refinement.py,no,untracked,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/validation/test_moc_reflected_cross_pair_lattice.py,no,untracked,tests,topology classification regressions pass; no source admission
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/validation/test_moc_reflected_minus_characteristic_path_refinement.py,no,untracked,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/validation/test_moc_reflected_source_strip_caustic_support.py,no,untracked,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/validation/test_moc_reflected_wave_origin_companion_support.py,no,untracked,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/validation/test_moc_rotational_streamline.py,no,untracked,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/validation/test_moc_shock_normal_mass_flux.py,no,untracked,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/validation/test_moc_streamline_total_pressure.py,no,untracked,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/validation/test_nasa_eggers_subset.py,no,untracked,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/validation/test_nasa_thx5.py,no,untracked,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/validation/test_phase_0_gate.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/validation/test_product_lane_validation.py,yes,modified,tests,reviewed 2026-12-16: five-lane aggregate gate and report reproduction; 11 focused tests pass
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/validation/test_provider_comparisons.py,yes,modified,tests,reviewed 2026-12-15: typed FPA observation intake and blocked comparison; 49 focused tests pass
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/validation/test_pytest_junit_summary.py,no,untracked,tests,reviewed 2026-12-16: grouped summary CLI regression
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/validation/test_sensor_operators.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/validation/test_shock_train_comparisons.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/validation/test_spectral_comparisons.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/validation/test_test_lanes.py,yes,modified,tests,reviewed 2026-12-16: current CI diagnostic and scope-marker correction recorded
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/validation/test_validation_claims.py,yes,modified,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/validation/test_validation_corpus_intake.py,yes,modified,tests,reviewed 2026-12-16: input alias regression; 29 pass
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/validation/test_validity_matrix.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/validation/test_visual_comparisons.py,yes,clean,tests,unreviewed
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/util/test_numeric.py,no,untracked,tests,reviewed 2026-12-16: nested comparison regressions
+af5e90be12182e7721779d898b75be928e867c16,upstream/main,tests/src/util/test_pretty_table.py,no,untracked,tests,reviewed 2026-12-16: table index override regression passes

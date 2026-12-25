@@ -13,6 +13,7 @@ from exhaust_plume.contracts.common_v1 import (
   MatrixFloat,
   ResultMetadata,
   SampleStatus,
+  canonical_digest,
   validate_rectangular_matrix,
 )
 
@@ -190,8 +191,39 @@ class SpectralRayTransferResult(ApiModel):
 ####
 
 
+def validate_ray_intervals_for_request(
+  request: SpectralRayTransferRequest,
+  result: SpectralRayTransferResult,
+) -> None:
+  """Check reported plume intersections against the exact requested ray segments."""
+
+  if result.metadata.request_digest_sha256 != canonical_digest(request):
+    raise ValueError('ray result must match the exact request digest')
+  ####
+  if result.metadata.output_frame_id != request.ray_frame_id:
+    raise ValueError('ray result frame must match the request frame')
+  ####
+  if len(result.source_spectral_radiance) != len(request.ray_origins_m) or any(
+    len(row) != len(request.wavelengths_m) for row in result.source_spectral_radiance
+  ):
+    raise ValueError('ray result shape must match the request axes')
+  ####
+  if result.plume_intersection_t_m is None:
+    return
+  ####
+  for interval, lower, upper in zip(
+    result.plume_intersection_t_m, request.ray_t_min_m, request.ray_t_max_m, strict=True,
+  ):
+    if interval is not None and not lower <= interval[0] < interval[1] <= upper:
+      raise ValueError('plume intersection must lie within the requested ray interval')
+    ####
+  ####
+####
+
+
 __all__ = (
   'SPECTRAL_RAY_TRANSFER_CAPABILITY',
   'SpectralRayTransferRequest',
   'SpectralRayTransferResult',
+  'validate_ray_intervals_for_request',
 )

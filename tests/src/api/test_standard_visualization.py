@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 from uuid import uuid4
 
@@ -91,7 +92,10 @@ def _signature_result() -> SpectralRadiantIntensityResult:
     wavelengths_m=(3.0e-6, 5.0e-6),
     radiant_intensity_W_sr_m=((1.0, None), (0.5, 0.25)),
     validity_mask=((True, False), (True, True)),
-    uncertainty={'source': 'synthetic'},
+    uncertainty={
+      'source': 'synthetic',
+      'absolute_standard_uncertainty_W_sr_m': ((0.1, None), (0.05, 0.025)),
+    },
   )
   return SpectralRadiantIntensityResult(
     envelope=_envelope(SIGNATURE_SPECTRAL_RADIANT_INTENSITY_V1),
@@ -110,6 +114,7 @@ def _ray_transfer_result() -> SpectralRayTransferResult:
     background_transmittance=((0.8, None), (1.0, 0.5)),
     validity_mask=((True, False), (True, True)),
     item_status=(ItemStatus.OK, ItemStatus.OK),
+    next_page_token='ray-page-2',
   )
   return SpectralRayTransferResult(
     envelope=_envelope(OPTICAL_SPECTRAL_RAY_TRANSFER_V1),
@@ -146,6 +151,7 @@ def _flux_result() -> PlumeFluxSectionResult:
       configuration_sha256='3' * 64,
     ),
     applicability=Applicability(supported=True),
+    uncertainty={'mass_flow_kgps': 0.02},
   )
   return PlumeFluxSectionResult(
     envelope=_envelope(ENGINEERING_FLUX_SECTION_V1),
@@ -175,10 +181,32 @@ def test_signature_visualization_preserves_wavelength_grid_and_validity() -> Non
   assert lines[0].direction == (1.0, 0.0, 0.0)
   assert lines[0].values_W_sr_m == (1.0, None)
   assert lines[0].validity_mask == (True, False)
+  assert lines[0].uncertainty == grid.uncertainty
+  assert lines[0].uncertainty['absolute_standard_uncertainty_W_sr_m'][0] == (0.1, None)
   assert isinstance(grid.source_context, VisualizationSourceContext)
   assert grid.source_context.content_sha256 == result.envelope.content_sha256
   assert grid.source_context.provenance == result.envelope.provenance
   assert lines[0].source_context == grid.source_context
+####
+
+
+def test_signature_visualization_views_reject_invalid_directions_axes_and_masks() -> None:
+  result = _signature_result()
+  grid = extract_spectral_radiant_intensity_grid(result)
+  line = extract_spectral_radiant_intensity_lines(result, direction_index=0)[0]
+
+  with pytest.raises(ValueError, match='unit vector'):
+    replace(grid, directions=((2.0, 0.0, 0.0), (0.0, 1.0, 0.0)))
+  ####
+  with pytest.raises(ValueError, match='must be booleans'):
+    replace(grid, validity_mask=((1, False), (True, True)))
+  ####
+  with pytest.raises(ValueError, match='values and validity mask disagree'):
+    replace(line, validity_mask=(True, True))
+  ####
+  with pytest.raises(ValueError, match='strictly increasing'):
+    replace(line, wavelengths_m=(5.0e-6, 3.0e-6))
+  ####
 ####
 
 
@@ -191,6 +219,7 @@ def test_ray_transfer_visualization_keeps_ray_geometry_and_separate_fields() -> 
   assert isinstance(data, SpectralRayTransferData)
   assert data.frame_id == 'aircraft-body'
   assert data.wavelengths_m == (3.0e-6, 5.0e-6)
+  assert data.next_page_token == 'ray-page-2'
   assert len(data.lines) == 1
   assert data.lines[0].ray_id == 'ray-2'
   assert isinstance(line, SpectralRayTransferLine)
@@ -206,6 +235,31 @@ def test_ray_transfer_visualization_keeps_ray_geometry_and_separate_fields() -> 
 ####
 
 
+def test_ray_transfer_visualization_views_reject_invalid_geometry_and_values() -> None:
+  data = extract_spectral_ray_transfer_data(_ray_transfer_result())
+  line = data.lines[0]
+
+  with pytest.raises(ValueError, match='unit vector'):
+    replace(line, direction=(0.0, 0.0, 2.0))
+  ####
+  with pytest.raises(ValueError, match='finite values'):
+    replace(line, origin_m=(float('nan'), 0.0, 0.0))
+  ####
+  with pytest.raises(ValueError, match='transmittance must be finite in \\[0, 1\\]'):
+    replace(line, background_transmittance=(0.8, 1.2))
+  ####
+  with pytest.raises(ValueError, match='source radiance must be finite and nonnegative or null'):
+    replace(line, source_radiance_W_m2_sr_m=(-0.1, None))
+  ####
+  with pytest.raises(ValueError, match='validity values must be booleans'):
+    replace(line, validity_mask=(1, False))
+  ####
+  with pytest.raises(ValueError, match='strictly increasing'):
+    replace(data, wavelengths_m=(5.0e-6, 3.0e-6))
+  ####
+####
+
+
 def test_flux_visualization_preserves_vector_scalar_and_species_glyph_data() -> None:
   result = _flux_result()
 
@@ -214,13 +268,35 @@ def test_flux_visualization_preserves_vector_scalar_and_species_glyph_data() -> 
   assert isinstance(glyph, PlumeFluxSectionGlyph)
   assert glyph.frame_id == 'aircraft-body'
   assert glyph.section_frame_id == 'aircraft-body'
+  assert glyph.section_frame == result.payload.frame
   assert glyph.section_translation_m == (1.0, 2.0, 3.0)
   assert glyph.normal == (1.0, 0.0, 0.0)
   assert glyph.momentum_flux_N == (60.0, 2.0, 3.0)
   assert glyph.species_mass_flows_kgps == (('exhaust', 1.5), ('air', 0.2))
   assert glyph.cross_section_second_moment_m2 == ((0.01, 0.0), (0.0, 0.02))
+  assert glyph.uncertainty == {'mass_flow_kgps': 0.02}
+  assert glyph.payload_provenance == result.payload.provenance
+  assert glyph.payload_applicability == result.payload.applicability
   assert glyph.source_context is not None
   assert glyph.source_context.actual_time_s == result.envelope.actual_time_s
+####
+
+
+def test_flux_glyph_rejects_invalid_vectors_pose_and_second_moment() -> None:
+  glyph = extract_plume_flux_section_glyph(_flux_result())
+
+  with pytest.raises(ValueError, match='normal must be a unit vector'):
+    replace(glyph, normal=(2.0, 0.0, 0.0))
+  ####
+  with pytest.raises(ValueError, match='unit quaternion'):
+    replace(glyph, section_rotation_xyzw=(0.0, 0.0, 0.0, 0.0))
+  ####
+  with pytest.raises(ValueError, match='positive semidefinite'):
+    replace(glyph, cross_section_second_moment_m2=((-0.01, 0.0), (0.0, -0.01)))
+  ####
+  with pytest.raises(ValueError, match='pressure residual must match'):
+    replace(glyph, pressure_Pa=90000.0)
+  ####
 ####
 
 
@@ -277,5 +353,18 @@ def test_product_visualization_rejects_failed_results_and_unknown_rays() -> None
   ####
   with pytest.raises(IndexError, match='direction_index'):
     extract_spectral_radiant_intensity_lines(result, direction_index=10)
+  ####
+####
+
+
+@pytest.mark.parametrize('direction_index', (True, 0.5))
+def test_signature_line_selection_rejects_boolean_and_fractional_indices(
+  direction_index: bool | float,
+) -> None:
+  with pytest.raises(TypeError, match='direction_index must be an integer'):
+    extract_spectral_radiant_intensity_lines(
+      _signature_result(),
+      direction_index=direction_index,
+    )
   ####
 ####

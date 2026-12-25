@@ -94,6 +94,7 @@ class MocEulerAmbientAttachmentWedgeStatus(str, Enum):
 
   CONVERGED_FIRST_WEDGE = 'converged_euler_ambient_first_wedge'
   NO_FORWARD_INTERSECTION = 'euler_ambient_first_wedge_no_forward_intersection'
+  ENTROPY_LINEAGE_FAILURE = 'euler_ambient_first_wedge_entropy_lineage_failure'
   INVALID_INPUT = 'invalid_input'
 ####
 
@@ -106,6 +107,9 @@ class MocEulerAmbientAttachmentWedgeTrial:
   minus_source_index: int
   point_result: CharacteristicPointResult
   forward_margin_m: float | None
+  forward_intersection: bool
+  relative_total_pressure_residual: float
+  entropy_compatible: bool
   accepted: bool
 
   def __post_init__(self) -> None:
@@ -125,8 +129,35 @@ class MocEulerAmbientAttachmentWedgeTrial:
       ####
       object.__setattr__(self, 'forward_margin_m', margin)
     ####
-    if not isinstance(self.accepted, bool):
-      raise TypeError('accepted must be a bool')
+    residual = float(self.relative_total_pressure_residual)
+    if not isfinite(residual) or residual < 0.0:
+      raise ValueError(
+        'relative_total_pressure_residual must be finite and nonnegative'
+      )
+    ####
+    object.__setattr__(self, 'relative_total_pressure_residual', residual)
+    for name in ('forward_intersection', 'entropy_compatible', 'accepted'):
+      if not isinstance(getattr(self, name), bool):
+        raise TypeError(f'{name} must be a bool')
+      ####
+    ####
+    if self.accepted != (self.forward_intersection and self.entropy_compatible):
+      raise ValueError(
+        'accepted requires a forward intersection and compatible '
+        'total-pressure lineage'
+      )
+    ####
+    if self.forward_intersection and (
+      not self.point_result.converged
+      or self.point_result.point_m is None
+      or self.point_result.state is None
+      or self.forward_margin_m is None
+      or self.forward_margin_m <= 0.0
+    ):
+      raise ValueError(
+        'a forward intersection must retain a converged state and positive '
+        'forward margin'
+      )
     ####
   ####
 
@@ -139,6 +170,9 @@ class MocEulerAmbientAttachmentWedgeTrial:
       'point_m': None if result.point_m is None else list(result.point_m),
       'intersection_status': result.intersection_status,
       'forward_margin_m': self.forward_margin_m,
+      'forward_intersection': self.forward_intersection,
+      'relative_total_pressure_residual': self.relative_total_pressure_residual,
+      'entropy_compatible': self.entropy_compatible,
       'accepted': self.accepted,
       'message': result.message,
     }
@@ -159,6 +193,7 @@ class MocEulerAmbientAttachmentWedgeResult:
   accepted_forward_margin_m: float | None = None
   position_tolerance_m: float = 1.0e-10
   invariant_tolerance: float = 1.0e-10
+  pressure_tolerance: float = 1.0e-8
   physical_closure_verified: bool = False
   chain_promotion_blocked: bool = True
   production_claim_allowed: bool = False
@@ -186,7 +221,11 @@ class MocEulerAmbientAttachmentWedgeResult:
       raise ValueError('trials must retain at least one source pairing')
     ####
     object.__setattr__(self, 'trials', trials)
-    for name in ('position_tolerance_m', 'invariant_tolerance'):
+    for name in (
+      'position_tolerance_m',
+      'invariant_tolerance',
+      'pressure_tolerance',
+    ):
       value = float(getattr(self, name))
       if not isfinite(value) or value <= 0.0:
         raise ValueError(f'{name} must be finite and positive')
@@ -241,6 +280,39 @@ class MocEulerAmbientAttachmentWedgeResult:
           'state, point, and forward margin'
         )
       ####
+      accepted_trials = tuple(trial for trial in trials if trial.accepted)
+      if (
+        len(accepted_trials) != 1
+        or accepted_trials[0].plus_source_index
+        != self.accepted_plus_source_index
+        or accepted_trials[0].minus_source_index
+        != self.accepted_minus_source_index
+        or accepted_trials[0].relative_total_pressure_residual
+        > self.pressure_tolerance
+      ):
+        raise ValueError(
+          'a converged first wedge must retain exactly one pressure-compatible '
+          'accepted source pairing'
+        )
+      ####
+    elif self.status is MocEulerAmbientAttachmentWedgeStatus.ENTROPY_LINEAGE_FAILURE:
+      if (
+        trials[-1].forward_intersection is False
+        or trials[-1].entropy_compatible
+        or any(trial.accepted for trial in trials)
+        or trials[-1].relative_total_pressure_residual <= self.pressure_tolerance
+      ):
+        raise ValueError(
+          'entropy-lineage failure must retain the first forward pair with '
+          'incompatible total pressure'
+        )
+      ####
+    elif self.status is MocEulerAmbientAttachmentWedgeStatus.NO_FORWARD_INTERSECTION:
+      if any(trial.forward_intersection for trial in trials):
+        raise ValueError(
+          'no-forward-intersection status cannot retain a forward intersection'
+        )
+      ####
     ####
     for name in (
       'physical_closure_verified',
@@ -285,6 +357,7 @@ class MocEulerAmbientAttachmentWedgeResult:
       'accepted_forward_margin_m': self.accepted_forward_margin_m,
       'position_tolerance_m': self.position_tolerance_m,
       'invariant_tolerance': self.invariant_tolerance,
+      'pressure_tolerance': self.pressure_tolerance,
       'physical_closure_verified': self.physical_closure_verified,
       'chain_promotion_blocked': self.chain_promotion_blocked,
       'production_claim_allowed': self.production_claim_allowed,
@@ -298,17 +371,22 @@ def solve_euler_ambient_attachment_wedge(
   shock_boundary: MocEulerShockBoundaryCurveResult,
   ambient_march: MocEulerAmbientBoundaryMarchResult,
   *,
-  candidate_span: int = 2,
+  candidate_span: int | None = None,
   position_tolerance_m: float = 1.0e-10,
   invariant_tolerance: float = 1.0e-10,
+  pressure_tolerance: float = 1.0e-8,
 ) -> MocEulerAmbientAttachmentWedgeResult:
   """Probe one-sided characteristic pairings at a shared boundary corner.
 
   The generic companion strip pairs shock and companion samples by the same
   index.  That pairing is singular at a shared attachment, where both source
-  states and points coincide.  This probe searches nearby cross-index pairs
-  and retains their exact characteristic results and forward margins.  It is
-  evidence for a future remesh, not a completed physical cell.
+  states and points coincide.  This probe searches cross-index pairs in
+  increasing index distance, retaining their exact characteristic results
+  and forward margins. By default it searches the full aligned source-pair domain;
+  ``candidate_span`` can bound a diagnostic search. The first forward
+  intersection is accepted only when its two source states carry matching
+  total pressure. A found wedge is evidence for a future remesh, not a
+  completed physical cell.
   """
 
   if not isinstance(shock_boundary, MocEulerShockBoundaryCurveResult):
@@ -327,16 +405,17 @@ def solve_euler_ambient_attachment_wedge(
       ),
     )
   ####
-  if (
+  if candidate_span is not None and (
     isinstance(candidate_span, bool)
     or not isinstance(candidate_span, int)
     or candidate_span < 1
   ):
-    raise ValueError('candidate_span must be a positive integer')
+    raise ValueError('candidate_span must be a positive integer or None')
   ####
   try:
     position_tolerance = float(position_tolerance_m)
     invariant_tolerance_value = float(invariant_tolerance)
+    pressure_tolerance_value = float(pressure_tolerance)
   except (TypeError, ValueError):
     return MocEulerAmbientAttachmentWedgeResult(
       status=MocEulerAmbientAttachmentWedgeStatus.INVALID_INPUT,
@@ -347,6 +426,7 @@ def solve_euler_ambient_attachment_wedge(
   for name, value in (
     ('position_tolerance_m', position_tolerance),
     ('invariant_tolerance', invariant_tolerance_value),
+    ('pressure_tolerance', pressure_tolerance_value),
   ):
     if not isfinite(value) or value <= 0.0:
       raise ValueError(f'{name} must be finite and positive')
@@ -381,6 +461,9 @@ def solve_euler_ambient_attachment_wedge(
       ),
     )
   ####
+  search_span = (
+    2 * (len(samples) - 1) if candidate_span is None else candidate_span
+  )
   first_shock = shock_points[0]
   first_ambient = samples[0].point_m
   if any(
@@ -401,7 +484,7 @@ def solve_euler_ambient_attachment_wedge(
 
   pairs: list[tuple[int, int]] = []
   maximum_index = len(samples) - 1
-  for distance in range(1, candidate_span + 1):
+  for distance in range(1, search_span + 1):
     for plus_index in range(distance + 1):
       minus_index = distance - plus_index
       if plus_index <= maximum_index and minus_index <= maximum_index:
@@ -410,11 +493,6 @@ def solve_euler_ambient_attachment_wedge(
     ####
   ####
   trials: list[MocEulerAmbientAttachmentWedgeTrial] = []
-  accepted_plus_index: int | None = None
-  accepted_minus_index: int | None = None
-  accepted_point: tuple[float, float] | None = None
-  accepted_state: CharacteristicState | None = None
-  accepted_margin: float | None = None
   for plus_index, minus_index in pairs:
     point_result = interior_characteristic_point(
       shock_boundary.downstream_states[plus_index],
@@ -429,54 +507,88 @@ def solve_euler_ambient_attachment_wedge(
         samples[minus_index].state.x_m,
       )
     ####
-    accepted = bool(
+    forward_intersection = bool(
       point_result.converged
       and point_result.point_m is not None
       and point_result.state is not None
       and margin is not None
       and margin > position_tolerance
+      and min(
+        shock_boundary.downstream_states[plus_index].y_m,
+        samples[minus_index].state.y_m,
+      )
+      - position_tolerance
+      <= point_result.point_m[1]
+      <= max(
+        shock_boundary.downstream_states[plus_index].y_m,
+        samples[minus_index].state.y_m,
+      )
+      + position_tolerance
     )
+    plus_pressure = shock_boundary.downstream_total_pressure_Pa[plus_index]
+    minus_pressure = samples[minus_index].total_pressure_Pa
+    relative_pressure_residual = abs(plus_pressure - minus_pressure) / max(
+      abs(plus_pressure), abs(minus_pressure)
+    )
+    entropy_compatible = (
+      relative_pressure_residual <= pressure_tolerance_value
+    )
+    accepted = forward_intersection and entropy_compatible
     trials.append(
       MocEulerAmbientAttachmentWedgeTrial(
         plus_source_index=plus_index,
         minus_source_index=minus_index,
         point_result=point_result,
         forward_margin_m=margin,
+        forward_intersection=forward_intersection,
+        relative_total_pressure_residual=relative_pressure_residual,
+        entropy_compatible=entropy_compatible,
         accepted=accepted,
       )
     )
-    if accepted:
-      accepted_plus_index = plus_index
-      accepted_minus_index = minus_index
-      accepted_point = point_result.point_m
-      accepted_state = point_result.state
-      accepted_margin = margin
-      break
+    if forward_intersection:
+      if accepted:
+        assert point_result.point_m is not None
+        assert point_result.state is not None
+        assert margin is not None
+        return MocEulerAmbientAttachmentWedgeResult(
+          status=MocEulerAmbientAttachmentWedgeStatus.CONVERGED_FIRST_WEDGE,
+          trials=tuple(trials),
+          accepted_plus_source_index=plus_index,
+          accepted_minus_source_index=minus_index,
+          accepted_point_m=point_result.point_m,
+          accepted_state=point_result.state,
+          accepted_forward_margin_m=margin,
+          position_tolerance_m=position_tolerance,
+          invariant_tolerance=invariant_tolerance_value,
+          pressure_tolerance=pressure_tolerance_value,
+          message=(
+            'first forward C+/C- intersection has compatible total-pressure '
+            'lineage; full reflected-field remesh remains pending'
+          ),
+        )
+      ####
+      return MocEulerAmbientAttachmentWedgeResult(
+        status=MocEulerAmbientAttachmentWedgeStatus.ENTROPY_LINEAGE_FAILURE,
+        trials=tuple(trials),
+        position_tolerance_m=position_tolerance,
+        invariant_tolerance=invariant_tolerance_value,
+        pressure_tolerance=pressure_tolerance_value,
+        message=(
+          'the first forward C+/C- intersection has incompatible '
+          'total-pressure lineage; variable-entropy characteristic transport '
+          'is required before the state can be admitted'
+        ),
+      )
     ####
   ####
 
-  if accepted_plus_index is not None:
-    return MocEulerAmbientAttachmentWedgeResult(
-      status=MocEulerAmbientAttachmentWedgeStatus.CONVERGED_FIRST_WEDGE,
-      trials=tuple(trials),
-      accepted_plus_source_index=accepted_plus_index,
-      accepted_minus_source_index=accepted_minus_index,
-      accepted_point_m=accepted_point,
-      accepted_state=accepted_state,
-      accepted_forward_margin_m=accepted_margin,
-      position_tolerance_m=position_tolerance,
-      invariant_tolerance=invariant_tolerance_value,
-      message=(
-        'attachment-aware first characteristic wedge found a forward '
-        'C+/C- intersection; full reflected field remesh remains pending'
-      ),
-    )
-  ####
   return MocEulerAmbientAttachmentWedgeResult(
     status=MocEulerAmbientAttachmentWedgeStatus.NO_FORWARD_INTERSECTION,
     trials=tuple(trials),
     position_tolerance_m=position_tolerance,
     invariant_tolerance=invariant_tolerance_value,
+    pressure_tolerance=pressure_tolerance_value,
     message=(
       'attachment-aware first-wedge probe found no admissible forward '
       'C+/C- intersection in its candidate source span'
@@ -873,6 +985,10 @@ def _free_boundary_point_report(
     'geometry_residual': result.geometry_residual,
     'iterations': result.iterations,
     'intersection_status': result.intersection_status,
+    'incoming_ray_parameter_m': result.incoming_ray_parameter_m,
+    'boundary_ray_parameter_m': result.boundary_ray_parameter_m,
+    'incoming_ray_angle_rad': result.incoming_ray_angle_rad,
+    'boundary_tangent_angle_rad': result.boundary_tangent_angle_rad,
     'message': result.message,
   }
 ####
@@ -1859,6 +1975,7 @@ class MocEulerAmbientShockFieldResult:
   local_field_verified: bool
   attachment_wedge: MocEulerAmbientAttachmentWedgeResult | None = None
   ambient_companion_boundary: MocEulerAmbientCompanionBoundaryResult | None = None
+  attachment_patch: Any | None = None
   physical_closure_verified: bool = False
   chain_promotion_blocked: bool = True
   production_claim_allowed: bool = False
@@ -1900,6 +2017,17 @@ class MocEulerAmbientShockFieldResult:
         'ambient_companion_boundary must be a '
         'MocEulerAmbientCompanionBoundaryResult or None'
       )
+    ####
+    if self.attachment_patch is not None:
+      from exhaust_plume.models.moc.euler_ambient_attachment import (
+        MocEulerAmbientAttachmentPatchResult,
+      )
+
+      if not isinstance(self.attachment_patch, MocEulerAmbientAttachmentPatchResult):
+        raise TypeError(
+          'attachment_patch must be a MocEulerAmbientAttachmentPatchResult or None'
+        )
+      ####
     ####
     if self.ambient_march is not None and self.ambient_companion_boundary is not None:
       raise ValueError(
@@ -1955,13 +2083,16 @@ class MocEulerAmbientShockFieldResult:
 
   @property
   def converged(self) -> bool:
+    patch_converged = bool(
+      self.attachment_patch is not None and self.attachment_patch.converged
+    )
+    field_converged = bool(self.field is not None and self.field.converged)
     return bool(
       self.status is MocEulerAmbientShockFieldStatus.CONVERGED_OPEN
       and self.ambient_boundary_verified
       and self.entropy_lineage_verified
       and self.local_field_verified
-      and self.field is not None
-      and self.field.converged
+      and (field_converged or patch_converged)
     )
   ####
 
@@ -2040,6 +2171,11 @@ class MocEulerAmbientShockFieldResult:
         if self.attachment_wedge is None
         else self.attachment_wedge.as_report()
       ),
+      'attachment_patch': (
+        None
+        if self.attachment_patch is None
+        else self.attachment_patch.as_report()
+      ),
       'field': None if self.field is None else self.field.as_report(),
       'entropy_residuals': list(self.entropy_residuals),
       'maximum_entropy_residual': self.maximum_entropy_residual,
@@ -2068,6 +2204,7 @@ def _field_failure(
   entropy_residuals: Sequence[float] = (),
   attachment_wedge: MocEulerAmbientAttachmentWedgeResult | None = None,
   ambient_companion_boundary: MocEulerAmbientCompanionBoundaryResult | None = None,
+  attachment_patch: Any | None = None,
   ambient_boundary_verified: bool = False,
   entropy_lineage_verified: bool = False,
   local_field_verified: bool = False,
@@ -2080,6 +2217,7 @@ def _field_failure(
     ambient_march=ambient_march,
     attachment_wedge=attachment_wedge,
     ambient_companion_boundary=ambient_companion_boundary,
+    attachment_patch=attachment_patch,
     field=None,
     ambient_pressure_Pa=ambient_pressure_Pa,
     entropy_residuals=residuals,
@@ -2462,23 +2600,77 @@ def assemble_euler_ambient_shock_field(
       march,
       position_tolerance_m=position_tolerance_m,
       invariant_tolerance=invariant_tolerance,
+      pressure_tolerance=pressure_tolerance_value,
     )
+    entropy_pairing_failure = (
+      attachment_wedge.status
+      is MocEulerAmbientAttachmentWedgeStatus.ENTROPY_LINEAGE_FAILURE
+    )
+    attachment_patch = None
+    if entropy_pairing_failure:
+      failure_status = MocEulerAmbientShockFieldStatus.ENTROPY_TRANSPORT_REQUIRED
+      failure_message = attachment_wedge.message
+    elif attachment_wedge.converged:
+      from exhaust_plume.models.moc.euler_ambient_attachment import (
+        MocEulerAmbientAttachmentPatchStatus,
+        assemble_euler_ambient_attachment_patch,
+      )
+
+      attachment_patch = assemble_euler_ambient_attachment_patch(
+        shock_boundary,
+        march,
+        position_tolerance_m=position_tolerance_m,
+        invariant_tolerance=invariant_tolerance,
+        pressure_tolerance=pressure_tolerance_value,
+      )
+      if attachment_patch.converged:
+        return MocEulerAmbientShockFieldResult(
+          status=MocEulerAmbientShockFieldStatus.CONVERGED_OPEN,
+          shock_boundary=shock_boundary,
+          ambient_march=march,
+          field=None,
+          ambient_pressure_Pa=ambient_pressure,
+          entropy_residuals=entropy_residuals,
+          maximum_entropy_residual=maximum_entropy_residual,
+          ambient_boundary_verified=True,
+          entropy_lineage_verified=True,
+          local_field_verified=True,
+          attachment_wedge=attachment_wedge,
+          attachment_patch=attachment_patch,
+          message=(
+            'exact Euler shock and ambient sources formed a connected '
+            'source-supported attachment patch; reflected closure, '
+            'state-chain handoff, and production promotion remain open'
+          ),
+        )
+      ####
+      failure_status = (
+        MocEulerAmbientShockFieldStatus.ENTROPY_TRANSPORT_REQUIRED
+        if attachment_patch.status
+        is MocEulerAmbientAttachmentPatchStatus.ENTROPY_LINEAGE_FAILURE
+        else MocEulerAmbientShockFieldStatus.ATTACHMENT_GEOMETRY_FAILURE
+      )
+      failure_message = attachment_patch.message
+    else:
+      failure_status = MocEulerAmbientShockFieldStatus.ATTACHMENT_GEOMETRY_FAILURE
+      failure_message = (
+        'the exact ambient boundary shares the shock attachment point; the '
+        'attachment-aware search found no admissible forward wedge '
+        f'({attachment_wedge.status.value})'
+      )
+    ####
     return _field_failure(
-      MocEulerAmbientShockFieldStatus.ATTACHMENT_GEOMETRY_FAILURE,
+      failure_status,
       shock_boundary,
       march,
       ambient_pressure,
       entropy_residuals=entropy_residuals,
       attachment_wedge=attachment_wedge,
+      attachment_patch=attachment_patch,
       ambient_boundary_verified=True,
-      entropy_lineage_verified=True,
+      entropy_lineage_verified=not entropy_pairing_failure,
       local_field_verified=False,
-      message=(
-        'the exact ambient boundary shares the shock attachment point; '
-        'the generic paired-node strip requires an attachment-aware first '
-        'interior characteristic wedge and cannot promote this field '
-        f'({attachment_wedge.status.value})'
-      ),
+      message=failure_message,
     )
   ####
   field = assemble_euler_consistent_companion_characteristic_strip(

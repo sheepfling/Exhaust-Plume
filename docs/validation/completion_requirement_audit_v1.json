@@ -1,60 +1,48 @@
 {
   "report_id": "exhaust-plume-completion-requirement-audit-v1",
   "schema_version": "plume.completion-requirement-audit@1",
-  "source_commit": "b16f550b42331491430b18fcdbaf9275125e8b54",
-  "head_commit": "964859fbe1150b81c5eb440a5a68ed8dfa7b2cc7",
-  "head_commit_note": "The evidence snapshot includes the Visualization/Signature lane validation hardening recorded at b16f550; the current ledger commit is documentation-only.",
-  "branch": "work/validation-and-completion",
-  "base_main_commit": "dd4d57611ba940c8fc4a9721d4b3464b6bbd7848",
+  "source_commit": "af5e90be12182e7721779d898b75be928e867c16",
+  "head_commit": "af5e90be12182e7721779d898b75be928e867c16",
+  "head_commit_note": "Historical requirement evidence is retained below. See current_worktree_verification for the latest diagnostic snapshot; this is not a frozen release.",
+  "branch": "feature/global-state-feedback",
+  "base_main_commit": "f7c8b5ab25e6a0690b394f6adab330f3afe4044a",
   "requirements": [
     {
       "requirement_id": "branch-and-pr-integration",
-      "status": "verified",
+      "status": "upstream-main-ancestor-candidate-unintegrated",
       "evidence": {
         "main_is_ancestor": true,
-        "worktree_clean": true,
-        "merged_prs": [5, 6, 7],
+        "worktree_clean": false,
+        "modified_tracked_path_count": 110,
+        "untracked_path_count": 59,
+        "merge_markers_found": false,
+        "git_diff_check": "passed",
+        "branch_matches_remote": true,
+        "merged_prs": [
+          5,
+          6,
+          7,
+          8
+        ],
         "open_pr_count": 0,
         "open_pr_search": "repository-scoped GitHub pull-request search returned no open PRs",
-        "remote_main_commit": "d416cbcb30ee9ff853cac90cb088fcdd79677616"
+        "remote_main_commit": "f7c8b5ab25e6a0690b394f6adab330f3afe4044a",
+        "scope": "Historical snapshot; counts and remote checks are dated and do not establish current integration."
       }
     },
     {
       "requirement_id": "validation-corpus-provenance",
-      "status": "verified",
+      "status": "integrity-verified-rights-review-pending",
       "evidence": {
         "archive_sha256": "79c2a34dd4c43bd976ceb8773fdccd78a2592d903bf03ca57c2aef82f882e9aa",
         "archive_members": 138,
         "internal_checksums_verified": 137,
         "source_corpus_tests_passed": 57,
-        "embedded_alignment_overlay": "verified",
-        "separate_alignment_archive": "missing",
-        "merged_pr_artifact_checks": [
-          {
-            "pull_request": 5,
-            "state": "MERGED",
-            "url": "https://github.com/sheepfling/Exhaust-Plume/pull/5",
-            "archive_present_in_files_or_comments": false
-          },
-          {
-            "pull_request": 6,
-            "state": "MERGED",
-            "url": "https://github.com/sheepfling/Exhaust-Plume/pull/6",
-            "archive_present_in_files_or_comments": false
-          },
-          {
-            "pull_request": 7,
-            "state": "MERGED",
-            "url": "https://github.com/sheepfling/Exhaust-Plume/pull/7",
-            "archive_present_in_files_or_comments": false
-          }
-        ],
-        "separate_archive_recovery_checks": [
-          "no matching local archive, Git object, or temporary attachment was found",
-          "merged PR #5, #6, and #7 file lists and comments contain no separate archive",
-          "repository-scoped GitHub searches for the exact alignment filename and expected SHA returned no artifact",
-          "deterministic ZIP reconstructions from the handoff alignment files did not match the required SHA-256"
-        ]
+        "alignment_archive_sha256": "569aa7f0572f454a1a539b2fbecd977107aced9cab8eb2e65f01c814f8494ceb",
+        "alignment_archive_members": 16,
+        "alignment_archive_internal_checksums_verified": 15,
+        "separate_alignment_archive": "verified",
+        "redistribution_rights_review": "pending"
       }
     },
     {
@@ -71,7 +59,9 @@
           "providers expose display channels, not a physical mach_disk_position_m output",
           "the bounded construction endpoint is not a physical Mach-disk endpoint",
           "the unordered external point cloud has no explicit branch ID"
-        ]
+        ],
+        "external_status": "comparison-pending",
+        "provider_comparison_release_ready": false
       }
     },
     {
@@ -86,8 +76,8 @@
         "claim_status": "not_accepted",
         "blockers": [
           "the provider fixture is synthetic rather than a corpus-bound source/calibration case",
-        "the typed comparison boundary blocks intrinsic-table versus sensor-space/relative-shape pairs before residual calculation",
-        "the remaining same-unit BSUV2 ray probe does not overlap the current provider wavelength domain",
+          "the typed comparison boundary blocks intrinsic-table versus sensor-space/relative-shape pairs before residual calculation",
+          "the remaining same-unit BSUV2 ray probe does not overlap the current provider wavelength domain",
           "sensor-space observations require explicit observer, path, source, and detector binding"
         ]
       }
@@ -133,12 +123,28 @@
     },
     {
       "requirement_id": "planar-moc-first-cell-foundation",
-      "status": "partial-first-cell-pending",
+      "status": "physical-source-and-first-cell-closure-pending",
       "evidence": {
         "foundation_report": "moc_primitive_validation_v1.json",
-        "local_status": "fan-compression-boundary-foundation-gate-passed-closure-pending",
+        "foundation_report_role": "historical checked-in baseline; see current candidate report fields",
+        "historical_baseline_local_status": "fan-compression-boundary-foundation-gate-passed-closure-pending",
+        "latest_candidate_report_manifest": "moc_primitive_validation_candidate_2026-12-12.json",
+        "latest_candidate_report_payload": "moc_primitive_validation_candidate_2026-12-12.json.gz",
+        "latest_candidate_report_sha256": "099426bfd9299a340a645aa587de316f68f141a8098a7338813ce691ee486ad5",
+        "latest_candidate_report_status": "moc-foundation-gate-failed",
+        "latest_candidate_claim_status": "not_accepted",
+        "latest_candidate_geometry_case_count": 72,
+        "latest_candidate_failure_count": 46,
+        "latest_candidate_exit_code": 1,
+        "latest_candidate_physical_source_admitted": false,
+        "latest_candidate_low_fidelity_promotion_detected": false,
+        "local_status": "moc-foundation-gate-failed; physical-source-and-first-cell closure pending",
         "scalar_round_trip_cases": 15,
-        "open_fan_characteristic_counts": [4, 8, 16],
+        "open_fan_characteristic_counts": [
+          4,
+          8,
+          16
+        ],
         "free_boundary_pressure_and_tangent_residuals": "passed-local",
         "attached_compression_pressure_residual": 1.6168794698185392e-16,
         "turn_prescribed_compression": {
@@ -159,14 +165,23 @@
           "maximum_absolute_pressure_residual": 1.4361623714154308e-16,
           "maximum_absolute_tangent_residual": 0.0,
           "maximum_absolute_geometry_residual": 5.551115123125783e-17,
-          "first_boundary_point_m": [0.26762119242516197, 0.1210932242424698],
-          "last_boundary_point_m": [0.7431488332818272, 0.1158153281924007],
+          "first_boundary_point_m": [
+            0.26762119242516197,
+            0.1210932242424698
+          ],
+          "last_boundary_point_m": [
+            0.7431488332818272,
+            0.1158153281924007
+          ],
           "closure_status": "open",
           "shock_closure": "candidate-open-cell",
           "shock_closure_candidate": {
             "status": "converged",
             "shock_status": "attached",
-            "shock_end_m": [0.8381801275335106, -1.3877787807814457e-17],
+            "shock_end_m": [
+              0.8381801275335106,
+              -1.3877787807814457e-17
+            ],
             "geometry_residual_m": -1.3877787807814457e-17,
             "downstream_mach": 1.9526869005729972,
             "topology_status": "not_assembled"
@@ -202,8 +217,14 @@
             "characteristic_family": "C-",
             "centerline_point_count": 2,
             "centerline_points_m": [
-              [0.9373938284262372, 0.0],
-              [0.8381801275335106, 0.0]
+              [
+                0.9373938284262372,
+                0.0
+              ],
+              [
+                0.8381801275335106,
+                0.0
+              ]
             ],
             "maximum_geometry_residual_m": 0.0,
             "maximum_absolute_invariant_residual": 8.36886115962443e-13
@@ -234,7 +255,11 @@
         },
         "open_lattice_convergence": {
           "automated_test": "tests/src/models/shock_cells/test_first_cell_convergence.py",
-          "characteristic_counts": [4, 8, 16],
+          "characteristic_counts": [
+            4,
+            8,
+            16
+          ],
           "diagnostic_status": "passed-open-lattice-only",
           "physical_first_cell_status": "not-assembled"
         },
@@ -243,33 +268,136 @@
           "complete post-shock characteristic field and physical shock closure are not assembled; only prescribed-boundary C- traces are available",
           "the reflected-zone 4/8/16 resolution probe is diagnostic rather than convergence acceptance",
           "the CJ-UEJ centerline comparison is supporting diagnostic evidence only; no independent planar MOC reference family is bound to the provider lane"
-        ]
+        ],
+        "current_candidate_lane_run": {
+          "lane_id": "planar-moc-primitives-v1",
+          "failed": 426,
+          "passed": 405,
+          "errors": 10,
+          "duration_seconds": 307.93,
+          "claim_status": "not_accepted",
+          "reproduced_fixture_failure": "signed shock geometry points away from centerline",
+          "sign_corrected_probe": "shock boundary forms; post-shock field fails behind_first_ray",
+          "physical_source_admitted": false
+        }
       }
     },
     {
       "requirement_id": "repository-release-quality",
-      "status": "verified",
+      "status": "incomplete-current-candidate",
       "evidence": {
-        "pytest_passed": 444,
-        "ruff": "passed",
-        "pyright": "passed",
-        "installed_wheel_smoke": "passed-reproducible-offline-wheel",
-        "wheel_sha256": "c6a9109dccb92fa7755d07d03fd7bb07dc82642de0eb8abb59c66a09c0228bf1",
-        "wheel_reproducibility": {
-          "source_date_epoch": 1787670925,
-          "independent_build_count": 2,
-          "identical_digest": true
+        "candidate_head": "af5e90be12182e7721779d898b75be928e867c16",
+        "worktree_clean": false,
+        "test_lane_partition": "passed: 12 lanes, 148 test modules",
+        "focused_product_selection": "138 passed",
+        "product_lane_report": {
+          "local_status": "passed",
+          "external_status": "comparison-pending",
+          "release_ready": false
         },
-        "first_cell_convergence_test": "passed-diagnostic-open-lattice-only"
+        "planar_moc_lane": "426 failed, 405 passed, 10 errors",
+        "ruff": "passed for the current WP-5 rotational field and regression packet; prior validator checks also passed",
+        "full_suite_on_current_worktree": "not-run",
+        "installed_wheel_smoke_on_current_worktree": "passed after latest WP-5 entropy correction: rebuilt exhaust_plume-0.1.0a2.dev0-py3-none-any.whl; isolated --no-deps install; five API/product/solver imports and four installed CLI --help checks passed",
+        "pyright": "passed on current WP-5 rotational field and regression: 0 errors, 0 warnings, 0 informations",
+        "wp5_rotational_characteristic_and_streamline_selection": "passed: 19 tests; includes zero-strength Mach-wave attachment, varying-strength shock entropy normalization, and tampered-pressure rejection",
+        "caustic_source_c_minus_coverage": "passed: 16 tests; 33 source-derived C- path points covered at fan resolutions 8, 16, 32, and 64; separate domain-gap tests remain passing"
       }
     }
   ],
   "release_ready": false,
   "release_blockers": [
     "provider-bound VIS/SIG/RAY comparisons are not accepted",
-    "reduced-order shock-train calibration lacks a disjoint validation case; its pressure-extrema spacing mapping is diagnostic-only and does not identify physical train cells",
-    "separately named plume_mvp_validation_alignment_v1.zip is not verified",
-    "planar MOC first-cell closure and external reference comparison are not complete",
-    "first-cell correlation has no accepted physical solver-length comparison while shock closure remains open"
-  ]
+    "source-specific redistribution and applicable rights review remain pending",
+    "the recovered corpus contains no FPA camera/detector/pixel observation dataset",
+    "global planar-MOC physical closure and physical first-cell acceptance are incomplete",
+    "the current planar-MOC test lane has unresolved failures and errors",
+    "reduced-order shock-train calibration lacks a disjoint validation case",
+    "the candidate worktree is dirty and has not been frozen on an exact release HEAD",
+    "the recorded release freeze is for an older candidate and does not match the current HEAD"
+  ],
+  "current_worktree_verification": {
+    "scope": "Current Git counts and focused checks; full CI evidence is bound to the recorded pre-audit-update fingerprint. Not a frozen release.",
+    "head": "af5e90be12182e7721779d898b75be928e867c16",
+    "branch": "feature/global-state-feedback",
+    "modified_tracked_paths": 205,
+    "untracked_paths": 175,
+    "unmerged_index_entries": 0,
+    "full_ci": {
+      "status": "failed",
+      "passed": 1722,
+      "failed": 336,
+      "errors": 10,
+      "warnings": 18,
+      "report_sha256": "6d26ca4ffc3381bff7912613de5a5e61b5d253e584e0e445c3e1c4071ec0b51d",
+      "junit_sha256": "2e3b5e0150dc3f4a8fb74f2cec9a3d2ca3292fa4f6de25e30b5f8014eec8b5b2",
+      "log_sha256": "f955c70f6dc5424086875a304d87b037c55c449f2332b408457936e33335f6b2",
+      "content_sha256": "60eddc55e1b0c08b83db8a11f28db5bbfaf655be84d69a4058b90f28a3d9235d",
+      "candidate_unchanged_during_run": true,
+      "scope": "Fingerprint-bound offline diagnostic before this audit update. Pytest failed in nine MOC-related modules; all other commands passed. Not release evidence.",
+      "report_location": "/tmp/exhaust-ci-current-8UWObC/ci.json",
+      "junit_location": "/tmp/exhaust-ci-current-8UWObC/pytest.xml",
+      "log_location": "/tmp/exhaust-ci-current-8UWObC/ci.log",
+      "previous_diagnostic": {
+        "status": "failed",
+        "passed": 1665,
+        "failed": 336,
+        "errors": 10,
+        "warnings": 18,
+        "report_sha256": "7534c43aee3bb599e4a1cd42a0360aebcee99aaf6b247909252d696ad09e082c",
+        "junit_sha256": "21da3a68ae72b169a7220e4feab45ea9b0c8efce17e9efe0c3d30665f965edb5",
+        "log_sha256": "61e3f5135ef9b4d5a6beb1d8aa1d246a511a4f5beab6f134559d0426f8d25c69",
+        "content_sha256": "f564ee53830f19a375970590c2ade7a1364105fc2a48ca09bdb4e85261486690",
+        "candidate_unchanged_during_run": true,
+        "scope": "Fingerprint-bound offline diagnostic before this audit update. Pytest failed in MOC-related modules; all other commands passed. Not release evidence.",
+        "report_location": "/tmp/exhaust-ci-bound-20261216.json",
+        "junit_location": "/tmp/exhaust-ci-bound-20261216.xml",
+        "log_location": "/tmp/exhaust-ci-bound-20261216.log"
+      }
+    },
+    "local_product_status": "passed",
+    "product_acceptance": {
+      "focal_plane_array": false,
+      "signature": false,
+      "visualization": false
+    },
+    "release_ready": false,
+    "release_blockers": [
+      "all current provider-specific external comparisons remain blocked by missing provider-bound measurement-space outputs, physical scenario assets, or accepted product-specific measurement-operator mappings",
+      "reduced-order shock-train closure has no disjoint calibration/validation split; its pressure-extrema spacing mapping is diagnostic-only and does not identify physical train cells",
+      "alignment archive was historically verified but its payload is currently unavailable",
+      "planar MOC first-cell closure is not complete; the CJ-UEJ external reference comparison is quantified diagnostic evidence only and remains not accepted",
+      "first-cell correlation has no accepted physical solver-length comparison while shock closure remains open",
+      "release package artifacts are not verified against the freeze",
+      "release freeze does not identify the current candidate HEAD and the follow-on commit is not documentation-only release evidence",
+      "candidate worktree is not clean; release evidence must be generated from a committed candidate",
+      "provider comparison preflight is not externally accepted",
+      "provider-bound asset bytes were not reverified for this release run",
+      "visualization has no accepted provider-bound product comparison",
+      "signature has no accepted provider-bound product comparison",
+      "focal_plane_array has no accepted provider-bound product comparison",
+      "complete clean online CI evidence has not been supplied"
+    ],
+    "archive_availability": "Required archive payloads not found in checked workspace and temporary locations",
+    "physical_validation": "Not established by local checks",
+    "provider_descriptor_contract_check": {
+      "scope": "Provider identity, schema IDs, major versions, fidelity labels and applicability metadata",
+      "contract_and_provider_tests_passed": 118,
+      "pyright": "passed",
+      "physical_validation_claim": false
+    },
+    "latest_scoped_checks": {
+      "contracts_and_providers": "121 passed before latest documentation test",
+      "mission": "55 passed",
+      "release_validator": "25 passed",
+      "validation_intake": "18 passed",
+      "fpa_gallery": "5 passed",
+      "product_report": "reproduced exactly",
+      "offline_installed_build": "passed",
+      "governance_and_validation": "159 passed",
+      "visual_export_and_lane_runner": "16 passed; scope markers clean after diagnostic",
+      "public_contract_and_release": "216 passed, 1 deprecation warning; API, contracts, CI runner, release manifest, JUnit and candidate inventory selections",
+      "combined_governance": "103 passed on checkout and extracted source archive"
+    }
+  }
 }
