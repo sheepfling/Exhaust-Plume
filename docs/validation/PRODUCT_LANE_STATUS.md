@@ -1,8 +1,9 @@
 # Product-lane acceptance status
 
-This is the working release ledger for the completion branch. It separates
-repository regression evidence from external validation evidence and keeps
-solver fidelity attached to a provider profile.
+Use the [coverage matrix and master roadmap](../product_suite_master_plan_v1.md)
+for the unified candidate. This ledger retains provider-specific checks and
+earlier data recovery results. Recheck the archives and provider assets for
+each release candidate.
 
 ## Current lanes
 
@@ -22,9 +23,11 @@ solver fidelity attached to a provider profile.
 The local optical evidence is recorded in
 [`optical_transfer_validation_v1.json`](optical_transfer_validation_v1.json).
 It is deliberately limited to the exact straight-cylinder gray-transfer
-provider. The curved-support interval refinement is retained as a
-nonmonotonic geometry diagnostic and does not expand the provider’s morphology
-or claim ceiling.
+provider. The earlier curved-support report recorded four nonmonotonic
+path lengths. The current six-level check compares each to the analytic
+reference. The final absolute error at 65 sections is 3.44e-5 m, within the
+1e-4 m tolerance. This remains a local geometric diagnostic. The original
+release report and its source identity are preserved.
 
 The cross-cutting CHEM-0 source-property primitive is locally verified in
 `tests/src/models/gas/test_frozen_mixture.py`. It preserves explicit species
@@ -146,7 +149,7 @@ with its compressed full trace at
 [`moc_primitive_validation_candidate_2026-12-12.json.gz`](moc_primitive_validation_candidate_2026-12-12.json.gz).
 It records 72 cases, 46 failure/diagnostic records, and
 `moc-foundation-gate-failed`; source admission and low-fidelity promotion
-remain false. See the [execution roadmap](../product_suite_execution_roadmap_v1.md)
+remain false. See the [master roadmap](../product_suite_master_plan_v1.md)
 for the next physical-source packet.
 
 The [caustic branch refinement screen](moc_caustic_branch_refinement_candidate_v1.json)

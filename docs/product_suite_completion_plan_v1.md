@@ -1,5 +1,21 @@
 # Exhaust-Plume product-suite completion plan v1
 
+The [coverage matrix and master roadmap](product_suite_master_plan_v1.md)
+owns current scope, status and priorities. Earlier queues in this ledger
+describe their respective candidates.
+
+### 2026-12-25 — Unified operating envelope baseline
+
+On `8754e27d`, the [216-case sweep](coverage/probes_v1.csv) produced 102
+numerical failures and 114 marginal straight visual outputs, including 27
+matched display tubes. The 87 remaining outputs with zones supported a
+synthetic gray intensity probe. No case supplied eligible resolved FPA rays.
+All 81 fixed cases at 100, 1 and 0.01 Pa failed. The original 15 are included
+once. Curved and mission fixtures remain separate component evidence.
+Reproduce with `python3 -m scripts.coverage_matrix --check`. Next isolate
+the signed first-cell failure and map the pressure transitions separately.
+No external acceptance or release decision changed.
+
 ### 2026-12-16 — Reject ambiguous packet manifests
 
 Implementation-packet verification rejects duplicate JSON keys and requires a

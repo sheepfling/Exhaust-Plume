@@ -183,7 +183,7 @@ directory. Unrelated files are preserved.
 Separate APIs provide ray-transfer and downstream detector composition with
 explicit source and calibration requirements. Local synthetic checks do not
 establish measured FPA acceptance or globally coupled physical-flow closure.
-See the [execution roadmap](product_suite_execution_roadmap_v1.md) for the
+See the [master roadmap](product_suite_master_plan_v1.md) for the
 current product gates and supported fidelity boundaries.
 
 ## Focal-Plane Array

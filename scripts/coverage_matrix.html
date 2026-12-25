@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Operating envelope · Radiant Plume</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f7f7;color:#192f40;font:15px/1.47 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+header{background:#112e41;color:white;border-top:5px solid #38bbac}main,.wrap{max-width:1400px;margin:auto;padding:25px 4%}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(30px,4.4vw,50px);font-weight:600;letter-spacing:-.04em;margin:10px 0 4px}h2{font-size:22px;letter-spacing:-.025em}h3{font-size:17px}
+header p{color:#c1d6df;max-width:780px}.row,nav{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.brand,small,th,label,.code{font:600 11px/1.4 ui-monospace,SFMono-Regular,monospace;text-transform:uppercase;letter-spacing:.055em}
+.brand{color:#7ee4d6;letter-spacing:.14em}header small{color:#c1d6df}
+.stats{display:grid;gap:14px;grid-template-columns:repeat(4,1fr);margin-top:24px}.stat{border-top:1px solid #446173;padding-top:9px}.stat strong{font-size:26px;margin-right:10px}
+.stat span{color:#c1d6df;display:inline-block;font-size:13px}
+nav{justify-content:start;gap:4px 18px;border-bottom:1px solid #bacbd2;margin:-10px 0 22px}
+button,select{font:inherit;color:inherit;background:white;border:1px solid #bbcad0;padding:7px 12px;border-radius:6px;cursor:pointer}
+button:hover{background:#e4f2f0}button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #1b81be;outline-offset:2px}
+nav button{font-size:15px;font-weight:600;background:transparent;border:0;border-bottom:3px solid transparent;border-radius:0;padding:12px 4px}
+nav button[aria-pressed=true]{border-color:#00786e;color:#00645d}a,.link{color:#006e68;text-decoration:underline;text-underline-offset:3px}
+.link{padding:0;border:0;background:transparent;font-weight:600}.primary{background:#115666;color:#fff;border-color:transparent}.primary:hover{background:#123d4e}
+.note{color:#465e6c;font-size:14px;margin:7px 0 12px;max-width:950px}.frame{background:white;border:1px solid #ced9dd;border-radius:9px;overflow:auto;margin:12px 0 18px}
+table{border-collapse:collapse;width:100%;text-align:left;white-space:nowrap;font-size:13px}th{color:#4a6575;background:#edf2f3}th,td{padding:10px 12px;border-bottom:1px solid #e1e7e9}
+tbody tr:last-child td{border-bottom:0}tbody tr:hover{background:#f6fafb}
+#checks{white-space:normal;min-width:650px}#checks td:first-child{white-space:nowrap;font-weight:600}#heat{table-layout:fixed;min-width:925px;text-align:center}#heat th:first-child,#heat td:first-child{text-align:left;width:185px}#heat th{padding:10px 4px;white-space:normal}#heat td{padding:4px}
+#heat td:first-child{padding-left:12px;font-weight:600}#heat button{border:0;border-radius:4px;width:100%;font-weight:600;padding:9px 2px}
+#heat button:hover{box-shadow:inset 0 0 0 2px #25536a}.pass{background:#d3ece9;color:#055c55}.fail{background:#fbe0d8;color:#8b3620}.mix{background:#fae9bd;color:#75500d}.idle{background:#edf2f3;color:#526671}
+.tag{display:inline-block;padding:3px 7px;border-radius:4px;font-size:12px;font-weight:550}
+.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(136px,1fr));gap:10px;margin:15px 0 10px}
+label{display:block;color:#46606f}select{font:14px -apple-system,BlinkMacSystemFont,sans-serif;display:block;margin-top:5px;width:100%;text-transform:none;letter-spacing:0;color:#133345;padding:8px 6px}
+#metric{width:auto;font-weight:600}#results{font-size:14px;color:#3c5666}#list{min-width:1090px}#paging{display:flex;align-items:center;gap:10px}
+button:disabled{opacity:.45;cursor:default}article{padding:16px 18px;margin:12px 0;background:white;border:1px solid #cfdbdf;border-radius:8px}
+article p{margin:7px 0;color:#385467}article a{font-size:13px;margin-right:14px;overflow-wrap:anywhere}.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px}
+.code{color:#006c63}
+#detail{margin:14px 0}.subhead{margin:24px 0 6px}footer{margin-top:25px;border-top:1px solid #ccdadf;padding:14px 0;display:flex;flex-wrap:wrap;gap:18px;font-size:13px}
+[hidden]{display:none!important}@media(max-width:700px){.cards{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}.stat strong{display:block}nav{gap:4px 10px}nav button{font-size:14px}main,.wrap{padding:20px 14px}#metric{max-width:100%}}
+</style>
+<header><div class="wrap">
+<div class="row"><span class="brand">Radiant Plume &nbsp; / &nbsp; Engineering roadmap</span><small id="stamp"></small></div>
+<h1>Operating envelope</h1>
+<p>Where the plume models produce geometry, spectral signatures and detector frames. Local outputs describe software behavior. Independent acceptance remains open for all three products.</p>
+<div class="stats" id="stats"></div>
+</div></header>
+<main>
+<nav id="tabs" aria-label="Roadmap views">
+<button data-view="matrix">Coverage matrix</button><button data-view="probes">Operating points</button>
+<button data-view="evidence">Product evidence</button><button data-view="work">Work plan</button>
+</nav>
+<section id="matrix">
+<div class="row"><h2>Pressure and expansion</h2><select id="metric" aria-label="Product shown in pressure table"><option value="visual">Visualization</option><option value="signature">Signature</option><option value="fpa">Focal-plane array</option></select></div>
+<p class="note">Select a cell to inspect its groups. Each fraction counts outputs over sampled points. The overview follows the shape, nozzle, gas and time filters. A dash marks an inapplicable pressure ratio.</p>
+<div class="frame"><table id="heat" aria-label="Local product outputs over sampled points"></table></div>
+<div id="interpret" class="note"></div>
+<h2 class="subhead">Operating groups</h2>
+</section>
+<section id="probes" hidden>
+<h2>Operating points</h2>
+<p class="note">Straight plume · equivalent circular nozzle · constant gamma · steady. The fixed pressures cross three throat areas, three area ratios and three gas/temperature pairs. Additional points target Pe/Pa of 0.85, 1 and 1.2.</p>
+</section>
+<section id="browser">
+<div id="filters" class="filters"></div>
+<div class="row"><div id="results" aria-live="polite"></div><div class="row"><button id="reset">Reset filters</button><button id="download" class="primary">Export filtered CSV</button></div></div>
+<div id="detail" hidden></div>
+<div class="frame"><table id="list" aria-label="Filtered operating data"></table></div>
+<div class="row"><span id="legend" class="note"></span><div id="paging"><button id="prev">Previous</button><span id="page"></span><button id="next">Next</button></div></div>
+</section>
+<section id="evidence" hidden>
+<h2>What each product can do today</h2><p class="note">Component tests and synthetic demonstrations establish a starting point for each product. They do not populate specific nozzle or pressure groups.</p>
+<div id="productCards"></div>
+<h2 class="subhead">Reproduced component checks</h2>
+<div class="frame"><table id="checks" aria-label="Local checks"></table></div>
+<h2 class="subhead">Nozzle families</h2><div class="cards" id="families"></div>
+</section>
+<section id="work" hidden><h2>Work plan and exit criteria</h2>
+<p class="note">Run the candidate review, evidence intake, first-cell investigation and pressure sweep in parallel. Keep acceptance decisions specific to the product, source and operating domain.</p><div id="gates"></div></section>
+<footer><a href="../product_suite_master_plan_v1.md">Master roadmap</a><a href="matrix_v1.csv">All groups · CSV</a><a href="probes_v1.csv">All points · CSV</a><a href="plan_v1.json">Scope and gates · JSON</a></footer>
+</main>
+<script>
+"use strict";
+const {plan,checks,fields,rows,points}=/* COVERAGE_DATA */;
+const $=id=>document.getElementById(id);
+const escapeText=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt=n=>n.toLocaleString("en-US");
+const axes=plan.axes;
+const groups=rows.map(row=>Object.fromEntries(fields.map((field,i)=>[field,row[i]])));
+const measured=groups.filter(r=>r.points>0);
+const byID=new Map(groups.map(r=>[r.id,r]));
+const num=(rows,key)=>rows.reduce((s,r)=>s+Number(r[key]),0);
+const tag=(text,style="idle")=>'<span class="tag '+style+'">'+escapeText(text)+'</span>';
+const sourceLink=path=>'<a href="../../'+escapeText(path)+'">'+escapeText(path.split("/").pop())+'</a>';
+const labels={shape:"Shape",nozzle:"Nozzle",ambient:"Ambient",expansion:"Expansion",gas:"Gas",time:"Operation",sample:"Evidence",suite:"Study",throat_area_m2:"Throat (m²)",area_ratio:"Area ratio",profile:"Gamma / K",pressure:"Pressure",solver_status:"Solver",signature:"Signature"};
+const unique=field=>Object.fromEntries([...new Set(points.map(p=>p[field]))].sort((a,b)=>Number(a)-Number(b)).map(v=>[v,v]));
+const probeFilters={suite:{baseline:"Original 15",crossed:"Crossed inputs",ratio:"Target ratios"},throat_area_m2:unique("throat_area_m2"),area_ratio:unique("area_ratio"),
+profile:Object.fromEntries(points.map(p=>[p.gamma,p.gamma+" / "+p.total_temperature_K])),pressure:{fixed:"Fixed only",...Object.fromEntries(points.filter(p=>p.suite==="baseline").map(p=>[p.ambient_pressure_Pa,p.ambient_pressure_Pa+" Pa"]))},
+expansion:axes.expansion,solver_status:unique("solver_status"),signature:unique("signature")};
+const matrixFilters={...axes,sample:{sampled:"Sampled",unrun:"Unrun",failed:"Any numerical failure"}};
+const filters={matrix:{},probes:{}};
+let view="matrix", page=0, selected=[], pointGroup="";
+const size=15;
+$("stamp").textContent=plan.date+"  /  Solver baseline "+plan.baseline.slice(0,8);
+$("stats").innerHTML=[[groups.length,"planning groups"],[measured.length,"groups sampled"],[points.length,"operating points"],[num(measured,"failures"),"solver failures"]].map(([n,title])=>'<div class="stat"><strong>'+fmt(n)+'</strong><span>'+title+'</span></div>').join("");
+function table(head,body){return "<thead><tr>"+head.map(t=>"<th>"+escapeText(t)+"</th>").join("")+"</tr></thead><tbody>"+body.join("")+"</tbody>"}
+function productStatus(r,k){
+ const t=r[k],n=r[k+"_outputs"]??0;
+ const style=t==="Mixed"?"mix":t==="Blocked"?"fail":n?"pass":"idle";
+ return tag(t+(r.points?" "+n+"/"+r.points:""),style);
+}
+function same(row,filter){return Object.entries(filter).every(([k,v])=>{
+ if(!v)return true;
+ if(k==="sample")return v==="sampled"?row.points>0:v==="failed"?row.failures>0:!row.points;
+ if(k==="pressure")return row.suite!=="ratio"&&(v==="fixed"||row.ambient_pressure_Pa===v);
+ if(k==="profile")return row.gamma===v;
+ if(view==="probes"&&k==="expansion")return byID.get(row.group).expansion===v;
+ return row[k]===v;
+})}
+function heat(){
+ const f={...filters.matrix};delete f.ambient;delete f.expansion;delete f.sample;
+ const scope=groups.filter(r=>same(r,f)),k=$("metric").value;
+ const head=["Ambient pressure","Pe/Pa < 0.5","Overexpanded","Matched","Underexpanded","Pe/Pa ≥ 5","Free expansion"];
+ const body=Object.entries(axes.ambient).map(([a,label])=>"<tr><td>"+escapeText(label)+"</td>"+Object.keys(axes.expansion).map(e=>{
+  const members=scope.filter(r=>r.ambient===a&&r.expansion===e);
+  if(!members.length)return "<td>—</td>";
+  const total=num(members,"points"),out=num(members,k+"_outputs");
+  const style=!total||k==="fpa"?"idle":!out?"fail":out===total?"pass":"mix";
+  const text=total?(k==="fpa"?"No rays":out+" / "+total):"Unrun";
+  return '<td><button data-band="'+a+'" data-regime="'+e+'" class="'+style+'" aria-label="'+escapeText(label+" "+axes.expansion[e]+" "+text)+'">'+text+'</button></td>';
+ }).join("")+"</tr>");
+ $("heat").innerHTML=table(head,body);
+ $("interpret").textContent=({visual:"Matched tubes use the requested display length. Cases with shock zones stopped at the one-cell limit.",signature:"Synthetic gray profiles supply the optical properties. Matched tubes have no shock zones for this bridge.",fpa:"This sweep supplies no resolved ray grids. Detector fixtures are listed under Product evidence."})[k]+" Pe/Pa is exit pressure divided by ambient pressure. The 0.5 and 5 splits organize tests only. They cannot identify separation or a Mach disk.";
+}
+function configure(){
+ const opts=view==="matrix"?matrixFilters:probeFilters;
+ $("filters").innerHTML=Object.entries(opts).map(([k,options])=>'<label>'+labels[k]+'<select data-filter="'+k+'"><option value="">All</option>'+Object.entries(options).map(([v,l])=>'<option value="'+escapeText(v)+'" '+(filters[view][k]===v?"selected":"")+'>'+escapeText(l)+'</option>').join("")+'</select></label>').join("");
+ page=0;render();
+}
+function render(){
+ $("detail").hidden=true;
+ const matrix=view==="matrix";
+ if(matrix)heat();
+ selected=(matrix?groups:points).filter(r=>(matrix||!pointGroup||r.group===pointGroup)&&same(r,filters[view]));
+ if(matrix)selected.sort((a,b)=>Number(!!b.points)-Number(!!a.points));
+ const visible=selected.slice(page*size,page*size+size);
+ $("results").textContent=fmt(selected.length)+(matrix?" groups · "+num(selected,"points")+" points · "+num(selected,"failures")+" failures":" points · "+selected.filter(p=>p.solver_status==="numerical_failure").length+" failures"+(pointGroup?" · "+pointGroup:""));
+ const headers=matrix?["Shape","Nozzle","Ambient","Expansion","Gas","Operation","Visual","Signature","FPA","Next"]:["Case","Throat m²","Ae/At","γ","T₀ K","Ambient Pa","Pe/Pa","Solver","Applicability","Visual","Signature"];
+ const body=visible.map((r,i)=>{
+  const cells=matrix?Object.keys(axes).map(k=>escapeText(axes[k][r[k]])).concat(["visual","signature","fpa"].map(k=>productStatus(r,k)),[r.next_gate]):[r.case_id,r.throat_area_m2,r.area_ratio,r.gamma,r.total_temperature_K,r.ambient_pressure_Pa,r.exit_to_ambient_pressure_ratio,tag(r.solver_status,r.solver_status==="numerical_failure"?"fail":"pass"),r.validity_status,r.visual,r.signature];
+  cells[0]='<button class="link" data-open="'+(page*size+i)+'">'+cells[0]+'</button>';
+  return "<tr>"+cells.map(v=>"<td>"+v+"</td>").join("")+"</tr>";
+ });
+ $("list").innerHTML=table(headers,body.length?body:['<tr><td colspan="'+headers.length+'">No matching entries. Reset filters to see the full inventory.</td></tr>']);
+ $("legend").textContent=matrix?"Select a shape for its limits and next work. Mixed means some points returned an output.":"Select a case for exit conditions, solver termination and reasons. No point supplies resolved FPA rays.";
+ $("prev").disabled=!page;$("next").disabled=(page+1)*size>=selected.length;
+ $("download").disabled=!selected.length;
+ $("page").textContent=(selected.length?page+1:0)+" / "+Math.ceil(selected.length/size);
+}
+function show(name){
+ view=name;
+ for(const tab of document.querySelectorAll("[data-view]")){
+  const active=tab.dataset.view===name;tab.setAttribute("aria-pressed",active);$(tab.dataset.view).hidden=!active;
+ }
+ $("browser").hidden=!["matrix","probes"].includes(name);
+ if(!$("browser").hidden)configure();
+}
+function detail(i){
+ const r=selected[i],g=view==="matrix"?r:byID.get(r.group),gate=plan.gates[g.next_gate];
+ const item=view==="matrix"?"<p>"+escapeText(plan.nozzles[g.nozzle][1])+"</p>":"<p>"+escapeText(r.case_id+" · Pe "+r.exit_static_pressure_Pa+" Pa · Mach "+r.exit_mach+" · "+r.zone_count+" zones · "+r.termination_reason+" · FPA "+r.fpa)+"</p><p>"+escapeText(r.reasons||"Inside the basic study bounds.")+"</p>";
+ $("detail").innerHTML='<article><div class="row"><strong>'+escapeText(g.id)+'</strong><button id="dismiss">Close</button></div>'+item+'<p>'+escapeText(g.source_gap+" · "+g.next_gate+" — "+gate[0])+'</p><p>'+escapeText(gate[2])+'</p>'+sourceLink(gate[3])+(g.points&&view==="matrix"?'<button class="link" id="drill">Inspect '+g.points+' points</button>':'')+'</article>';
+ $("detail").hidden=false;$("dismiss").onclick=()=>$("detail").hidden=true;
+ if($("drill"))$("drill").onclick=()=>{pointGroup=g.id;filters.probes={};show("probes");$("tabs").scrollIntoView()};
+ $("detail").scrollIntoView({block:"nearest"});
+}
+$("filters").onchange=e=>{filters[view][e.target.dataset.filter]=e.target.value;page=0;render()};
+$("tabs").onclick=e=>{if(e.target.dataset.view){pointGroup="";show(e.target.dataset.view)}};
+$("metric").onchange=heat;
+$("reset").onclick=()=>{filters[view]={};pointGroup="";configure()};
+$("heat").onclick=e=>{if(e.target.dataset.band){Object.assign(filters.matrix,{ambient:e.target.dataset.band,expansion:e.target.dataset.regime,sample:""});configure();$("filters").scrollIntoView({block:"nearest"})}};
+$("list").onclick=e=>{if(e.target.dataset.open!==undefined)detail(Number(e.target.dataset.open))};
+$("prev").onclick=()=>{page--;render()};$("next").onclick=()=>{page++;render()};
+$("download").onclick=()=>{
+ const keys=Object.keys(selected[0]),quote=v=>'"'+String(v??"").replaceAll('"','""')+'"';
+ const csv=[keys,...selected.map(r=>keys.map(k=>r[k]))].map(row=>row.map(quote).join(",")).join("\r\n");
+ const link=document.createElement("a");link.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));link.download=view+"-selection.csv";link.click();setTimeout(()=>URL.revokeObjectURL(link.href),5000);
+};
+$("checks").innerHTML=table(["Component","Local status","Evidence and limits"],checks.map(([name,status,detail])=>"<tr><td>"+escapeText(name)+"</td><td>"+tag(status,status==="passed"?"pass":"mix")+"</td><td>"+escapeText(detail)+"</td></tr>"));
+$("productCards").innerHTML=Object.values(plan.products).map(p=>'<h3 class="subhead">'+p.gate+" · "+p.label+'</h3><p class="note">'+escapeText(p.exit)+'</p><div class="cards">'+Object.entries(axes.shape).map(([id,name])=>{
+ const [status,body,...links]=p[id];return '<article><strong>'+name+'</strong> &nbsp; '+tag(status,"mix")+'<p>'+escapeText(body)+'</p>'+links.map(sourceLink).join(" ")+'</article>';
+}).join("")+'</div>').join("");
+$("families").innerHTML=Object.entries(plan.nozzles).map(([id,[tier,desc,ref]])=>'<article><strong>'+axes.nozzle[id]+'</strong> &nbsp; '+tag(tier)+'<p>'+escapeText(desc)+'</p>'+sourceLink(ref)+'</article>').join("");
+$("gates").innerHTML=Object.entries(plan.gates).map(([id,[name,stage,exit,file]])=>'<article><div class="row"><h3><span class="code">'+id+'</span> &nbsp; '+name+'</h3>'+tag(stage,stage==="Now"?"pass":stage==="Blocked"?"fail":"idle")+'</div><p>'+escapeText(exit)+'</p>'+sourceLink(file)+'</article>').join("");
+show("matrix");
+</script>
+</html>

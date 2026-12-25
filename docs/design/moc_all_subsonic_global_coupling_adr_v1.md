@@ -7,7 +7,7 @@ Scope: planar reflected-domain MOC and constant-gamma coupled-Euler research lan
 This record captures the current equations, solver seams, and decision gates
 for the all-subsonic downstream case. It is not approval to set a production
 claim or to add a conservative-state argument to the existing global MOC API.
-The [product-suite roadmap](../product_suite_roadmap_v1.md) tracks the work
+The [product-suite roadmap](../product_suite_master_plan_v1.md) tracks the work
 package that must close this formulation.
 
 ## Current evidence

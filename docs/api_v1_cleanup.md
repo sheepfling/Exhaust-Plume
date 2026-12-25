@@ -1,7 +1,7 @@
 # v1 lifecycle cleanup
 
 This document records the historical API migration. Current product acceptance
-and release requirements are tracked in the [execution roadmap](product_suite_execution_roadmap_v1.md).
+and release requirements are tracked in the [master roadmap](product_suite_master_plan_v1.md).
 
 The canonical source and ray-transfer capabilities share one provider lifecycle:
 

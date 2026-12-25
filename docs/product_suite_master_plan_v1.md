@@ -1,70 +1,231 @@
-# Exhaust-Plume product suite master plan v1
+# Radiant Plume coverage matrix and master roadmap
 
-See the [2026-12-25 integration record](product_suite_candidate_reconciliation_v1.md)
-for the consolidated branch and current verification limits. The queue below
-was last reviewed on 2026-12-16.
+[Open the interactive matrix](coverage/index.html) ·
+[All operating groups](coverage/matrix_v1.csv) ·
+[Individual cases](coverage/probes_v1.csv) ·
+[Scope, evidence and gates](coverage/plan_v1.json)
 
-## Working queue
+Use this matrix to select work and decide what is finished. It supersedes
+the older execution queues. The [integration record](product_suite_candidate_reconciliation_v1.md)
+tracks branch history. The [completion ledger](product_suite_completion_plan_v1.md)
+holds experiment results, including failed attempts.
 
-Use this queue for the next execution cycle. The detailed roadmap owns technical
-packets and the completion ledger records results. Owners have not been assigned.
-Each packet should record its candidate, scope, checks, outcome, and next gate.
+**Start with two independent solver investigations.** Reproduce the signed
+first-cell shock and terminal conservation failures on the unified candidate
+(WP3-A). In parallel, hold the second baseline nozzle and gas fixed and
+sample between `geometry-2-pressure-2` (10,000 Pa, marginal geometry) and
+`geometry-2-pressure-3` (100 Pa, numerical failure). Record termination,
+fields and flux residuals across each transition (WP3-P). Check for multiple
+failure intervals. The quick-look solver cannot qualify the physical source.
+Candidate review and evidence recovery can start immediately.
 
-| Order | Work | Done when |
-| --- | --- | --- |
-| 1 | Review the candidate in contract-sized groups and reconcile the integration base. | Every included path has a recorded decision and the proposed integration has no unresolved conflicts. |
-| 2 | Stabilize the local test suite and package checks. | The full offline suite passes on the intended candidate and the installed package passes its smoke checks. |
-| 3 | Complete the Visualization contract and evidence review. | Supported views carry units, masks, frames and lineage, and matched held-out comparisons pass. |
-| 4 | Review independent Signature and FPA evidence and claim boundaries. | Each product has its own approved evidence and validity domain. Missing or unmatched data remains a blocker. |
-| 5 | Prepare the release candidate and run the release audit. | The clean candidate, package, manifest and proposed tag identify the same commit and the audit reports `release_ready=true`. |
+## Current coverage
 
-Candidate review and evidence intake can proceed in parallel with local contract
-checks. Keep research, quick-look and validated lanes separate. Physical-source
-admission and production claims remain open until independent review accepts the
-required evidence. The pre-integration offline diagnostic recorded 1,759 passes,
-336 failures, 10 errors and one skip, so the local suite is still open. External product
-acceptance and release readiness are also open. Refresh these figures after the
-next full run.
+<!-- coverage:start -->
 
-## Delivery checkpoints
+Screening baseline `8754e27d` · 2026-12-25
 
-Use these checkpoints to decide what can move next. The execution roadmap owns
-the detailed queue, and the completion ledger records dated results. Status is
-based on the current candidate at `af5e90be` and its uncommitted changes.
+**3,276 planning groups · 10 sampled groups · 216 operating points · 0 products externally accepted.**
 
-| Checkpoint | Next deliverable | Exit evidence | Depends on |
+The sweep covers steady, straight, equivalent circular nozzles with constant gamma. Curved, mission and detector fixtures are separate component checks.
+
+| Product | Straight | Curved / washed | Acceptance work |
 | --- | --- | --- | --- |
-| 1. Candidate control | Review branch and worktree changes in contract-sized groups; record include, revise, or exclude decisions. | Every release path has a disposition, the integration base is recorded, and conflicts are resolved. | None |
-| 2. Evidence intake | Recover the exact archives and document rights, measurement operators, uncertainty, and held-out splits. | Hash-verified assets and provider-matched comparison plans for each claimed product. | None |
-| 3. Visualization | Close the supported result/view matrix and publish examples with units, masks, and lineage. | Local contract checks and matched held-out geometry or feature comparisons pass. | 2 for external acceptance |
-| 4. Physical source | Keep solver fidelities separate and resolve the open global closure and refinement gates. | Independent conservation, boundary, entropy, support, and refinement checks pass across distinct cases. Production cell fitting then needs indexed held-out evidence. | None for local research; 2 for measured fitting |
-| 5. Signature | Qualify time-varying source, radiation, and ray outputs in their declared domains. | Independent spectral, angular, spatial, and temporal comparisons pass. | 2 and qualified source operators |
-| 6. FPA | Qualify the resolved-radiance, optics, exposure, detector, and digitization chain. | Calibrated held-out pixel/count comparisons pass. | 2 and eligible resolved radiance from 5 |
-| 7. Release | Decide each product separately, integrate reviewed scope, and verify the package. | All product gates pass and the clean exact-commit audit reports `release_ready=true`; package, manifest, and tag agree. | 1, 3, 4, 5, 6 |
+| Visualization | Bounded geometry | Engineering model | WP2 |
+| Signature | Synthetic optics | Diagnostic optics | WP4 |
+| Focal-plane array | Synthetic detector | Synthetic detector | WP5 |
 
-### First execution cycle
+### Reproduced operating points
 
-1. Refresh the candidate inventory and select one unreviewed contract group.
-   Record its paths, decision, and focused checks before moving to the next group.
-2. In parallel, verify available evidence and list missing assets and rights by
-   provider. Keep unmatched datasets in candidate status.
-3. Run the next dependency-ready local packet from the execution roadmap.
-   Record commands, results, limitations, and the next dependency in the ledger.
-4. Reassess the checkpoint table after each packet. Failed gates stay open.
-   Defer integration and release until the evidence supports the exact candidate.
+Each point counts once. The 15 original cases are a subset of the fixed-pressure rows.
 
-Local contract passes currently support software behavior only. External
-acceptance, global physical-source admission, production cell fitting, and
-release remain open. No schedule or owner assignments have been established.
+| Study | Points | Solver failures | Visual outputs, marginal | Synthetic signatures | FPA frames |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 101,325 Pa | 27 | 15 | 12 | 12 | 0 |
+| 10,000 Pa | 27 | 6 | 21 | 21 | 0 |
+| 100 Pa | 27 | 27 | 0 | 0 | 0 |
+| 1 Pa | 27 | 27 | 0 | 0 | 0 |
+| 0.01 Pa | 27 | 27 | 0 | 0 | 0 |
+| Pe/Pa = 0.85 | 27 | 0 | 27 | 27 | 0 |
+| Pe/Pa = 1 | 27 | 0 | 27 | 0 | 0 |
+| Pe/Pa = 1.2 | 27 | 0 | 27 | 27 | 0 |
+| **Total** | 216 | 102 | 114 | 87 | 0 |
 
-This is the program-level plan for finishing the suite. The
-[execution roadmap](product_suite_execution_roadmap_v1.md) holds the live
-technical queue and next solver packet. The
-[completion plan](product_suite_completion_plan_v1.md) holds dated findings,
-implementation evidence, and rejected approaches. The
-[candidate reconciliation](product_suite_candidate_reconciliation_v1.md)
-tracks branch and worktree dispositions. Keep those records aligned with this
-plan as work advances.
+Solver applicability was inside at 9 points, marginal at 105 and outside at 102. These labels apply to the basic solver only.
+
+### Nozzle results at fixed pressure
+
+Each fraction counts marginal visual outputs over attempted points. Area ratio and throat area give two views of the same cases.
+
+| Nozzle parameter | 101,325 Pa | 10,000 Pa | 100 Pa | 1 Pa | 0.01 Pa |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Exit / throat area = 4 | 9/9 | 3/9 | 0/9 | 0/9 | 0/9 |
+| Exit / throat area = 9 | 3/9 | 9/9 | 0/9 | 0/9 | 0/9 |
+| Exit / throat area = 25 | 0/9 | 9/9 | 0/9 | 0/9 | 0/9 |
+| Throat area (m²) = 0.001 | 4/9 | 7/9 | 0/9 | 0/9 | 0/9 |
+| Throat area (m²) = 0.01 | 4/9 | 7/9 | 0/9 | 0/9 | 0/9 |
+| Throat area (m²) = 0.1 | 4/9 | 7/9 | 0/9 | 0/9 | 0/9 |
+
+### Component evidence outside the sweep
+
+The generator runs `scripts.validate_product_lanes` on local fixtures. These checks do not qualify new pressure or nozzle groups.
+
+| Component | Local status | Evidence and limits |
+| --- | --- | --- |
+| Visualization | passed | 5 standardized model views including washed integral and planar research results. Each keeps its own claim limits. |
+| Signature | passed | Table interpolation with explicit source data. Gas-derived emission remains open. |
+| Straight optics | passed | Analytic gray slab and chord checks with prescribed optical coefficients. |
+| Curved optics | diagnostic-only | At 65 sections the circular path length error is 3.44e-05 m against a 0.0001 m tolerance. This checks geometry only. |
+| Ray to intensity | passed | Synthetic integration over projected area. This conversion is one-way. |
+| Detector | boundary-validated-downstream | Camera, pixel, sampled noise and digitization checks with synthetic inputs. No calibrated detector comparison. |
+| Mission | passed | Synthetic visual snapshots at 0, 5, 10 s. A selected detector pixel passed the timeline check. Flight validation remains open. |
+
+### Delivery order and exit criteria
+
+Run the “Now” tasks in parallel. Later work depends on the source, data and product gates below.
+
+| Work | Stage | Close when |
+| --- | --- | --- |
+| **WP0** Review the unified candidate | Now | Refresh the upstream delta, record a decision for each included path and verify the committed review against its base. Retire the stale release freeze only after qualification. |
+| **WP1** Secure comparable evidence | Now | Verify the corpus, alignment archive and provider assets. Record rights, hashes, case conditions, units, uncertainty, operators and disjoint calibration and holdout sets before fitting. |
+| **WP3-A** Reproduce one physical first cell | Now | Start with the live signed shock attachment. Isolate downstream regressions. Close shock jumps and terminal transverse momentum at 9, 17 and 33 samples under the existing 1e-7 residual criterion. |
+| **WP3-B** Close the attachment handoff | Next | Transport variable entropy and total pressure from the physical source through the first forward Euler pair. Audit pressure lineage without tuning the shock angle. |
+| **WP3-C** Couple the global field | Next | Solve the responsive front and downstream field together. Verify characteristic support, separate ambient boundaries and conservative fluxes on distinct cases under refinement. |
+| **WP3-R** Verify reflected flow and a shock chain | Next | After WP3-A through WP3-C, extend across reflected boundaries. Require connected support, no overlaps and stable conservation on distinct cases and refined meshes. Compare indexed cell lengths on held-out data. |
+| **WP3-P** Map pressure transitions | Now | Locate failures between 10 kPa and 100 Pa at fixed nozzle and gas. Resolve or explicitly reject separation, high expansion and Mach disks. Sweep both sides of the matched boundary without silent fallback. |
+| **WP3-V** Establish low-density limits | Design | Use local length and mean free path to check continuum applicability. Verify any transition to a rarefied model and test zero ambient pressure separately without dividing by zero. |
+| **WP3-N** Qualify nozzle families | Next | Vary throat size, area ratio, contour and inlet state independently. Verify exit mass, momentum and energy flux and profile uncertainty before coupling to the plume. |
+| **WP3-W** Connect the curved plume | Next | Transfer a qualified exit or near field to the washed integral model. Test the zero-crossflow limit and nonzero wind, entrainment and trajectory sweeps against matched observations. |
+| **WP3-G** Qualify gas and temperature bounds | Next | Separate gamma and temperature effects. Carry species and enthalpy from the nozzle into the plume. Validate frozen mixtures separately from reaction rates and radiating populations. |
+| **WP4-M** Traverse regimes in time | Next | Replay and propagate ascent separately. Cross pressure boundaries with throttle, altitude, wind, mass and burnout. Check step refinement, continuity, out-of-domain behavior and exact shared snapshots against telemetry. |
+| **WP2** Accept visualization by feature | Evidence | Finish the result and view inventory and compare held-out features for each declared shape and source. Record unsupported combinations explicitly. |
+| **WP4** Accept spectral products | Evidence | Qualify flow, chemistry, atmosphere and radiation inputs. Compare spectral and directional intensity separately from spatial ray radiance, including time-dependent observations. |
+| **WP5** Accept detector outputs | Evidence | Require resolved radiance, calibrated optics and detector data. Compare expected charge and measured digital counts with masks and saturation on independent cases. |
+| **WP6** Reproduce and release | Blocked | Resolve both whitepaper checks and run full CI. Review the supported scope on main. Require independent product decisions, an isolated online build and an exact-commit release audit before tagging. |
+
+<!-- coverage:end -->
+
+## How to read the matrix
+
+Open the HTML locally. Select a product and pressure cell, then select a
+shape in the table to inspect the limiting issue and its next work package.
+Sampled groups link to individual operating points. The product evidence tab
+links to tests and fixtures for both shapes. Export filtered rows as CSV.
+The two complete CSVs join on `matrix.id = probes.group`.
+
+Each row describes one combination of shape, nozzle family, ambient pressure,
+expansion, gas model and operating mode. It has separate local results and
+external decisions for all three products. Counts describe this screening
+study only. A row can contain several different throat areas or exit states.
+
+- **Unrun** means the sweep contains no case for that group. Some groups
+  need a feasibility decision before implementation. **Blocked** means no
+  downstream output passed the prerequisites. **Mixed** means some did.
+- **Marginal** records a bounded visual result. **Synthetic** records an
+  intensity calculation using prescribed optical properties. **No rays**
+  means this source cannot supply eligible resolved radiance to FPA.
+- **Open** means no independent acceptance for the product and group.
+  Software tests, solver applicability and physical acceptance are separate.
+  Sampled groups do not establish coverage between points or across a band.
+- `next_gate` identifies the first source issue to investigate. Follow the
+  relevant product and evidence gates as well. All gates must apply to the
+  same provider, inputs and claimed domain.
+
+### Scope and feasibility
+
+| Axis | Scope and decision rule |
+| --- | --- |
+| Shape | Straight and curved or washed. Record the driver, wind vector, density ratio and entrainment for each curved case. Check the zero-crossflow limit. Curvature at zero ambient pressure needs a separate physical driver. |
+| Ambient | Report Pa in bands starting at 100,000, 1,000, 10, 0.1 and strictly positive pressure below 0.1. Keep exactly zero separate. Pressure alone determines neither altitude nor continuum applicability. |
+| Expansion | For positive ambient pressure use exit static pressure divided by ambient pressure (Pe/Pa). Matched means absolute relative mismatch at most 0.0001. Split overexpansion below 0.5 and underexpansion at 5 for reporting. These splits do not diagnose separation or Mach disks. |
+| Exact vacuum | Free expansion only. The current solver requires positive ambient pressure. Do not substitute a small pressure or compute a ratio at zero. |
+| Gas | Constant gamma, frozen mixture and reacting gas. Specify species, temperature, reservoirs and applicable chemistry for each provider. |
+| Operation | Steady state, prescribed history and propagated mission. Synthetic trajectory replay and the bounded vertical propagator each need validation against telemetry. |
+
+The pressure bands and nozzle priorities are planning choices. Many combinations
+require different stagnation pressures, geometry or boundary conditions.
+For each proposed claim, first establish a feasible operating point, the
+appropriate flow model and the measurement operator. Record physically
+inapplicable combinations with a reason. Leave unsupported ones open.
+There is no meaningful percentage complete from counting planning groups.
+
+### Nozzle priorities
+
+| Priority | Families | What the next cases must vary |
+| --- | --- | --- |
+| Core | Equivalent circular, conical, contoured bell, high-expansion vacuum | Start with independent throat area and area ratio. Add wall angle, length, contour and pressure history, then verified exit profiles, losses and separation. A ratio of 25 alone does not qualify a vacuum nozzle. |
+| Extended | Rectangular or other noncircular, interacting nozzles | Vary aspect ratio and corner geometry, then count, spacing, cant, throttling and plume interaction. |
+| Specialized | Altitude-compensating or aerospike | Define the plug, truncation, wake and external expansion before assigning a pressure coordinate. |
+
+Treat these as study families. A high-expansion bell needs a declared primary
+family and case identifier to avoid counting the same evidence twice. Agree
+the release scope explicitly for every family and product before WP6.
+
+### What was actually run
+
+The [original 15 cases](validity_envelope.md) remain identifiable as
+`baseline`. Three returned marginal geometry and twelve failed numerically.
+Crossing throat areas of 0.001, 0.01 and 0.1 m² with area ratios of 4, 9
+and 25 and three paired gamma/temperature profiles gives 27 configurations.
+The pairs are 1.2/500 K, 1.4/800 K and 1.67/1,500 K. These runs cannot
+separate temperature effects from gamma. Total pressure is 2,026,500 Pa
+and ambient temperature is 300 K.
+
+Each configuration has five fixed ambient pressures and three additional
+pressures set from its own exit pressure. The latter target Pe/Pa of 0.85,
+1 and 1.2. The absolute pressure and ratio are coupled. The study uses
+steady, straight, supersonic equivalent-area exits throughout.
+The curved demonstration starts from a prescribed source at 101,325 Pa with
+constant entrainment. It verifies a component without a nozzle handoff.
+
+The visual probe checks 16 sections, an 8 m extent limit, frame, channels,
+geometry and claim bounds. Matched outputs use the requested display extent
+and supply no shock zones. All 87 cases with zones reached the one-cell
+construction limit. They cannot establish the downstream plume length.
+The separate gray Signature probe checks two
+directions and three wavelengths with supplied test coefficients. Neither
+output supplies the resolved ray grid required for a detector image.
+
+## Maintaining the roadmap
+
+1. Choose a group and product, then record the provider, operating point,
+   expected behavior, comparison operator, tolerance, uncertainty and
+   independent holdouts before collecting results.
+2. Add reproducible cases in `scripts/coverage_probes.py`. Preserve failures
+   and case identifiers. Extend the group mapping when adding a new source.
+   Update the baseline commit, date, evidence paths, priorities and exit
+   criteria in [the plan](coverage/plan_v1.json).
+3. From the repository root with project dependencies installed, regenerate
+   and verify the outputs. Review changes to the underlying cases before
+   committing the plan, generated files and ledger together.
+
+```bash
+python3 -m scripts.coverage_matrix
+python3 -m scripts.coverage_matrix --check
+python3 -m scripts.test_lanes --check
+```
+
+The generator owns the current coverage section, CSVs and viewer. The
+drift check reruns the study and component fixtures and checks the referenced
+files. External acceptance requires a recorded, provider-specific comparison
+and review.
+Keep all external fields open until that evidence is bound to the relevant
+group and product. Never infer acceptance from counts.
+
+### Integration and release blockers
+
+Eleven local lanes passed together on Python 3.12 (1,146 tests). The planar
+method-of-characteristics and governance lanes remain open. Eight targeted
+planar modules reproduced 90 failures on the December checkpoint, and the
+reflected-domain run was partial. Both whitepaper checks still need a
+reproducible source and figure set. The offline package smoke test passed.
+Local product checks passed with external comparisons pending. The release
+freeze still refers to `b73cb609`. Full CI, provider assets, alignment data
+and an exact-candidate release audit are outstanding.
+
+See the [earlier solver investigations](product_suite_checkpoint_history_v1.md)
+and the [technical packet archive](product_suite_execution_roadmap_v1.md)
+for previous experiments and rejected approaches.
 
 ## Objective
 
@@ -104,35 +265,6 @@ The fast quick-look tool remains useful and easy to run, but it must not
 become a hidden dependency for validated Signature or FPA workflows. Public
 contracts and result metadata must make lane, assumptions, validity domain,
 and claim ceiling discoverable.
-
-## How we will work this goal
-
-Keep this goal active across bounded implementation and evidence packets. At
-the start of each packet, refresh the candidate and relevant validation
-manifests, then select the next dependency-ready item from the live
-[execution roadmap](product_suite_execution_roadmap_v1.md). For that packet,
-write down its exact paths, product/API, fidelity lane, expected artifact,
-acceptance gate, and dependencies before changing code or evidence.
-
-After the packet:
-
-1. Run its focused checks and inspect the produced artifact or comparison.
-2. Record the candidate, changed paths, evidence, outcome, limitations, and
-   next dependency in the [completion ledger](product_suite_completion_plan_v1.md).
-3. Update the roadmap status and next packet. A failed gate stays failed; keep
-   its claim ceiling in place and continue with independent ready work.
-4. Keep branch history and worktree changes as separate review scopes. Carry
-   only reviewed, dispositioned units toward integration.
-
-Candidate review, eligible data recovery, local Visualization contract work,
-and fidelity documentation can proceed while the physical-flow packet is
-underway. Production shock-cell fitting waits for physical-source admission;
-Signature acceptance waits for its source and operator comparisons; FPA
-acceptance waits for eligible resolved radiance and calibrated detector
-evidence. Integration and release wait for all three independent product
-decisions and a clean exact-candidate audit. This sequence lets the goal make
-progress without treating local checks or synthetic data as external product
-acceptance.
 
 ## Work packages and exit gates
 
@@ -177,212 +309,6 @@ The basic shock-cell quick-look solver and reduced-order planner are
 cross-cutting utility lanes governed by the fidelity policy above, not separate
 promotion stages. Keep their contracts, diagnostics, and claim ceilings
 separate from WP3's physical-flow admission and production-cell fitting.
-
-## Execution checkpoints
-
-Use the following checkpoints to decide what can advance. The
-[live roadmap](product_suite_execution_roadmap_v1.md) owns current status and
-the next packet; the [completion ledger](product_suite_completion_plan_v1.md)
-records evidence and failed attempts. A checkpoint closes only when its exit
-evidence is recorded for the candidate under review.
-
-| Checkpoint | Work and dependencies | Exit evidence |
-| --- | --- | --- |
-| 1. Establish the candidate | WP0: review branch and worktree paths in contract groups; reconcile against `upstream/main` and resolve conflicts in reviewed units. WP1: inventory data and rights in parallel. | Every included path has a disposition; exact candidate and integration base are recorded. Data gaps have named owners or remain explicit blockers. |
-| 2. Finish local product contracts | WP2: complete the supported view matrix and examples. WP4: verify mission state, time queries and source lineage. WP5: verify detector and digitization contracts using synthetic fixtures. | Focused contract checks and artifacts pass; unsupported combinations and synthetic claim limits are explicit. |
-| 3. Admit physical flow | WP3-A/B/C: close terminal conservation, attachment pressure transport, connected support and responsive boundaries. Refine across distinct cases. | Independent conservation, shock jump, entropy, boundary, topology and refinement audits pass together. Otherwise keep the source unadmitted. |
-| 4. Qualify products | WP1/2: compare views to matched held-out observations. WP3: fit production cells only from admitted sources and indexed measurements. WP4: qualify evolving flow, chemistry, radiation and ray transfer against matched observations. WP5: follow eligible resolved radiance through calibrated optics and detector measurements. | Separate Visualization, Signature and FPA decisions with units, uncertainty, lineage, holdouts and declared validity domains. |
-| 5. Integrate and release | WP6: integrate reviewed scope into `main`, resolve conflicts, reconcile docs and manifests, build and install the package. | Clean exact-commit audit reports `release_ready=true`; package, manifest and tag identify the same commit before push. |
-
-Candidate review, evidence intake and local contract work may proceed while
-physical flow is open. At each handoff, record the artifact, commands and
-results, claim ceiling, remaining blocker and next dependency. A failed gate
-keeps its checkpoint open; it does not stop independent work.
-
-### Immediate next packets
-
-1. **WP3-A0 — Verify terminal trace-tolerance lineage. Complete.** The
-   focused exact-field regression passes (`1 passed`): an explicit `1e-8 m`
-   forward-trace tolerance survives conversion to an ambient shock strip,
-   appears in the result report, and validates the short forward trace. This
-   is a tolerance-plumbing repair, not physical closure.
-2. **WP3-A0b — Define the zero-strength endpoint limit. Complete locally.**
-   Positive interior diagnostic probes now use the exact post-shock trace at
-   pinned endpoints, where a zero density jump has the compatible zero-speed
-   limit. Interior pseudo-time probes remain research-only. The focused global
-   integration test passes and now reaches the fixed-front/no-motion result
-   instead of failing at sample 0. The legacy canonical-field fixture still
-   stops at `behind_first_ray`; the conservative residual line search also
-   stalls. This repairs the endpoint singularity, not the terminal-cell
-   residual or physical source admission.
-3. **WP3-A1 — Close the exact-Euler terminal-cell residual.** The focused
-   9/17/33-sample validation fails its unchanged `1e-7` assertion at
-   `1.1445e-7`, `1.5074e-7`, and `1.7421e-7`. The broader local audit uses a
-   `1e-2` default, so its local-converged label does not pass this stricter
-   diagnostic. The per-equation audit identifies transverse momentum as the
-   limiting balance at all three resolutions. At 33 samples it is
-   `1.7421161e-7`; mass and energy are each `7.4943950e-8`, and streamwise
-   momentum is `5.8362152e-8`. Repeated 2–32 point edge-flux
-   integration with states interpolated in flow angle, Prandtl–Meyer angle,
-   and log total pressure leaves the maximum near `1.1765e-7`; quadrature
-   order is not the correction. Common profile brackets that lower the 9- and
-   17-sample residuals do not close the 33-sample field/remesh gate. A new
-   geometry probe also shows that subdividing the sampled straight terminal
-   shock segments creates characteristic-degenerate, zero-strength tangents;
-   polygon subdivision is not a smooth-front reconstruction. Build a
-   source-owned smooth terminal shock/characteristic state and solve its
-   geometry and conservative cell flux together. Preserve exact shock jumps,
-   positive attached compression along the front, characteristic constraints,
-   and pressure lineage; permit zero strength only at the physically supported
-   terminal endpoint. The diagnostic Hermite path also fails exact shock
-   fitting at sample 1 after 2x/4x densification for all three base resolutions,
-   so interpolation alone is not a front solver. Do not loosen the strict
-   assertion or infer source admission from a broader local status.
-   The gate uses bounded, varying cell states and pressures: the same meshes
-   yield only `2.2e-16` under a constant-state geometry check, which is not a
-   substitute for the physical cell audit. A common envelope-skew sweep also
-   found no value that closes 9/17/33 together; keep profile tuning
-   diagnostic-only and solve source state, front response, and cell flux
-   together.
-   The source-trace profile also misses the retained centerline edge by
-   `0.164`–`0.167 mm` for positive compression at all three resolutions; exact
-   global assembly returns a typed support failure, with promotion blocked.
-   A full-coordinate least-squares probe on the same synthetic uniform-shock
-   family used exact source resampling, exact shock fitting, and the complete
-   per-cell Euler residual vector. It reduced the 9-sample maximum to
-   `6.27e-8` and the 17-sample maximum to `5.92e-8`, but these isolated
-   geometry fits do not establish a shared source-owned law. At 33 samples,
-   the full x/y fit made only a small change (`1.3832e-7` to `1.3808e-7` in
-   12 evaluations, with 6 invalid trials) and still failed the unchanged
-   `1e-7` gate. Treat all three as diagnostic-only; the next method must
-   couple source characteristics, attached-front response, and conservative
-   cell flux, then pass the full boundary and pressure-lineage audits across
-   resolutions and distinct cases.
-4. **WP3-B — Close the exact attachment entropy/pressure handoff.** The first
-   forward Euler attachment pair `(1, 0)` fails closed with relative total-
-   pressure mismatch `0.00820604585` (about 0.82%). Derive and implement the
-   variable-entropy transport across the attachment using source-owned states,
-   then independently verify the pressure lineage. Do not average the two
-   pressures or tune a shock-angle callback to hide the mismatch.
-5. **WP3-C — Build connected global support and responsive shock closure.**
-   The legacy `_canonical_field` path still stops at `(1, 0)` with
-   `behind_first_ray`; the bounded 45-node/64-cell local refinement does not
-   cover the attachment point and cannot be spliced in as a global bridge.
-   Construct connected opposite-family support from a declared physical
-   source, then couple the reflected boundary, responsive shock/front, and
-   downstream field. Keep source admission and production shock-cell fitting
-   false until independent Euler, characteristic, Rankine–Hugoniot,
-   entropy/total-pressure, boundary, topology, overlap, distinct-case, and
-   refinement gates pass together.
-6. **WP0 — Candidate control is refreshed; review in parallel.** The
-   inventory now has 725 rows: 560 branch paths, 306 full worktree paths, and
-   141 shared paths. It preserves all prior dispositions and now has 86
-   reviewed dispositions with 639 paths unreviewed. Continue bounded
-   contract-aligned review groups. Keep committed branch changes and dirty
-   worktree changes distinct; inventory completion is not product acceptance.
-7. **WP1 and product evidence — Continue parallel intake.** Recover the exact
-   validation and alignment archives and verify rights, hashes, and operators.
-   Choose a held-out Visualization geometry/feature comparison; digitize the
-   NASA-CR-68540 radial spectral-radiance lead with uncertainty and a matching
-   measurement operator; pursue the NASA-TM-110382 APU image/field payload and
-   its band/view operator; retrieve the NASA Plug20 BOS/CAD appendices and
-   companion PIV CAD/velocity supplements; seek calibrated FPA image/count
-   observations.
-   These remain candidate-evidence tasks until rights, a compatible provider,
-   and held-out measurement-space comparisons are established.
-8. **WP4-M0 — Local mission-propagator contract. Complete locally.** The
-   bounded vertical RK4 propagator and its timeline handoff pass the focused
-   mission selection (`45 passed`); Ruff and Pyright are clean. Regressions
-   cover retained throttle knots, exact burnout timing, atmosphere table
-   bounds, declared timeline interpolation, numerical step refinement, and
-   exact Visualization, Signature, and FPA snapshot lineage from one
-   propagated schedule. It always reports
-   `physical_validation_verified=false` and
-   `production_claim_allowed=false`. The three-product handoff uses synthetic
-   flow, radiation, ray-transfer, and detector fixtures and is not physical
-   acceptance.
-9. **WP4-M1a — Screen mission-evolution evidence. In progress.** The official
-   NASA-TM-X-1518 PDF is temporarily staged and hashed; Figures 15 and 17 have
-   reproducible solid-flight digitizations. The NTRS record lists only the
-   report PDF, not raw radar histories. Complete source-credit review and seek
-   raw radar, telemetry, motor, and mass data. The flight was two-stage and
-   launched at 77.7 degrees, so it is not a direct comparison for the current
-   vertical single-stage propagator. Decide whether to develop a separately
-   scoped multi-stage, inclined-flight lane or find compatible single-stage
-   evidence. Keep this source candidate-only until operator, radar uncertainty,
-   and independent holdout cases are specified.
-10. **WP4-M1b — Validate mission evolution against external data. Open after
-    WP4-M1a.** Bind eligible trajectory, engine, mass/burn, and atmosphere
-    observations to predeclared operators, uncertainty, and holdout cases.
-    Compare position/altitude, velocity, propellant, and ambient state. This
-    gate is independent of WP3 source admission and does not close Signature
-    or FPA acceptance by itself.
-
-After the physical source is admitted, fit production shock-cell chains from
-that source and eligible indexed measurements. Independently qualify Signature
-and then FPA; FPA requires eligible resolved radiance plus calibrated optics
-and detector evidence. Only then integrate reviewed scope, resolve conflicts
-against the selected upstream base, build the package, and require a clean
-exact-`HEAD` release audit before tagging or pushing.
-
-## Current baseline — 2026-12-15
-
-- Branch `feature/global-state-feedback` is at `af5e90be`; it is 941 commits
-  ahead of `upstream/main` at `f7c8b5ab`. The committed branch delta is 560
-  paths. The refreshed inventory has 725 unique paths: 560 in the branch
-  delta, 306 in the full worktree, and 141 shared; 86 paths have review
-  dispositions and 639 remain unreviewed. Full Git status counts 147 modified
-  tracked paths and 159 untracked paths, with nothing staged. The inventory
-  was generated with `--untracked-files=all` so untracked directories do not
-  hide individual paths.
-- No open PRs were found in the 2026-12-15 repository-scoped search. The local
-  `main` has diverged from `upstream/main`; use the reviewed upstream base and
-  do not carry local-main-only commits wholesale without review.
-- Local product-lane validation is reported as passed, but external comparison
-  is pending and `release_ready=false`. A dirty-tree wheel/import check is
-  packaging evidence only.
-- The V8 validation archive and separate alignment archive are not currently
-  available for a fresh release-run verification. Eggers and THX5 are staged
-  candidates without matched model/operator acceptance. NASA-CR-68540 is a
-  Signature evidence lead without digitized points or a provider comparison.
-  NASA-TM-110382 is an APU infrared-image lead without its electronic image and
-  measured-field payload or a bound band/view operator. NASA Plug20 BOS/CAD
-  and its companion PIV report are Visualization candidates only: the official
-  appendices/supplements are not staged, and neither source is matched to a
-  current provider. No calibrated FPA observations are admitted.
-- NASA-TM-X-1518 WASP now has a temporarily staged/hash-verified report and
-  plot-digitized candidate trajectories from Figures 15 and 17. The 147
-  altitude/range points and 95 velocity/time points are not raw radar samples;
-  radar uncertainty and independent holdouts remain unavailable, and the
-  two-stage inclined flight is incompatible with the current vertical
-  single-stage propagator. No mission comparison is admitted.
-- Global physical-source admission remains false. The conforming remesh has
-  zero independently audited positive-area triangle overlaps and preserves
-  the traced characteristic network at tested side counts 4, 32, and 64. Its
-  maximum local Euler residuals (`0.0120653`, `0.0366375`, and `0.0379461`)
-  fail the `0.01` gate. The independent source-continuation audit also reports
-  `0.0181187`; cycle counts 4/6/8 repeat the same per-cell residual sequence,
-  so those extra cycles extend the band without locally refining it. The
-  free-boundary attempt then stops at its
-  first interior shock geometry check. Connected opposite-family support and a
-  closed shock/downstream field are still missing. Unique interpolation,
-  same-family mesh crossings, ray-origin estimates, synthetic fixtures, and
-  refinement trends are not substitutes for physical states or closure.
-
-The separate bounded four-triangle characteristic-field refinement passes
-locally at level 2 (45 nodes, 64 cells, maximum Euler residual `0.00816044`,
-characteristic and pressure-lineage residuals below `1e-8`, connected
-topology, and no positive-area overlaps); level 1 fails Euler at `0.0131876`.
-It does not cover the first forward attachment point. The legacy ambient-
-attachment fixture still fails at `behind_first_ray`; the exact-Euler
-attachment pair has a `0.82%` relative total-pressure mismatch; and exact-
-Euler global-field residuals at 9/17/33 samples are `1.1445e-7`, `1.5074e-7`,
-and `1.7421e-7`, exceeding the strict `1e-7` assertion. Keep these as
-separate blockers and preserve all gates.
-
-These are snapshots, not permanent facts. Refresh them from live Git state and
-the current validation manifests before choosing an integration packet or
-making a release decision.
 
 ## Completion criteria
 

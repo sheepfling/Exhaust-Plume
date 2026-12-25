@@ -1,26 +1,10 @@
 # Exhaust-Plume product suite execution roadmap v1
 
-Status: active long-running goal; execution queue refreshed 2026-12-15.
-
-This is the live technical queue for the active goal. The program sequence,
-product boundaries, fidelity policy, dependencies, and final acceptance
-criteria are summarized in the
-[`master plan`](product_suite_master_plan_v1.md). Record technical evidence,
-rejected approaches, measurements, and dated implementation details in
-[`product_suite_completion_plan_v1.md`](product_suite_completion_plan_v1.md).
-Use [`visualization_evaluation_plan_v1.md`](visualization_evaluation_plan_v1.md)
-for the detailed Visualization view matrix.
-
-This roadmap is the short-form plan for the active long-running goal. Advance
-it in bounded packets: choose a deliverable and acceptance gate, make the
-changes needed for that packet, run its scoped validation, and record the
-exact candidate, evidence, limitations, and next dependency in the completion
-ledger. Keep evidence and promotion decisions specific to each product and
-solver-fidelity lane.
-
-The live execution queue below is the current plan of record. Later sections
-labelled historical or dated snapshots retain technical context and do not
-override that queue.
+This is the technical packet archive through 2026-12-16. Use the
+[coverage matrix and master roadmap](product_suite_master_plan_v1.md)
+for current scope, priorities and acceptance gates. Dates, queues and review
+counts below describe earlier candidates. Record new experiments in the
+[completion ledger](product_suite_completion_plan_v1.md).
 
 ## Goal
 
@@ -112,7 +96,7 @@ below; the dated implementation evidence stays in the
 [`completion ledger`](product_suite_completion_plan_v1.md), and branch/path
 review stays in the [`candidate reconciliation`](product_suite_candidate_reconciliation_v1.md).
 
-### Current review snapshot — 2026-12-16
+### Archived review snapshot — 2026-12-16
 
 <!-- review-snapshot: {"unique": 745, "branch": 560, "worktree": 380, "shared": 195, "modified": 205, "untracked": 175, "reviewed": 222, "pending": 523} -->
 
@@ -144,9 +128,9 @@ are recorded separately in the execution queue below. Keep source admission
 and production cell fitting false while those gates and data/provider review
 continue.
 
-### Live execution queue — 2026-12-15
+### Archived execution queue — 2026-12-15
 
-This is the single control queue for the active long-running goal. Advance one
+The following queue records the previous sequence. Advance one
 reviewable packet at a time. Record its candidate, scope, focused evidence,
 claim ceiling, unresolved gate, and next dependency in the
 [`completion ledger`](product_suite_completion_plan_v1.md). Keep the committed

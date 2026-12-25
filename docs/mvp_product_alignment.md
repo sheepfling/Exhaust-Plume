@@ -7,7 +7,7 @@ product and curved-kernel work packets. The strict public boundary is
 `exhaust_plume.api`; `exhaust_plume.products` provides composition and
 adapter surfaces. The [API freeze report](api_v1_freeze_report.md) records
 the accepted development-line baseline. The
-[execution roadmap](product_suite_execution_roadmap_v1.md) tracks the
+[master roadmap](product_suite_master_plan_v1.md) tracks the
 remaining product acceptance gates.
 
 The open curved-kernel, product-alignment, and product-contract branches have

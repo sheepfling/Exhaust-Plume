@@ -12,10 +12,12 @@ identified in the [product map](docs/README.md#product-map).
   camera, detector, and digitization operators. Calibrated external acceptance
   remains open.
 
-The [master plan](docs/product_suite_master_plan_v1.md) defines acceptance
-criteria. The [execution roadmap](docs/product_suite_execution_roadmap_v1.md)
-tracks the remaining work. Local contract checks and synthetic examples do not
-establish physical validation or release readiness.
+The [coverage matrix and master roadmap](docs/product_suite_master_plan_v1.md)
+tracks what works, what is blocked and what to test next for each product.
+[Open the interactive matrix locally](docs/coverage/index.html) or inspect the
+[operating groups](docs/coverage/matrix_v1.csv) and
+[individual cases](docs/coverage/probes_v1.csv). External validation is open
+for all three products.
 
 It contains the zone solver, expansion-fan and oblique-shock relations, nozzle/motor parameter helpers, projected-area calculations, plotting runner, and plume tests.
 

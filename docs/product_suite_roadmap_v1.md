@@ -1,18 +1,8 @@
 # Exhaust-Plume product-suite roadmap v1
 
-Status: active long-running goal. Snapshot date: 2026-11-15.
-
-This is the current execution plan for completing the product suite. The
-long-running goal is already active; this document is its working roadmap.
-Update the status and next actions here as milestones close. The detailed
-[completion plan](product_suite_completion_plan_v1.md) remains the research
-and implementation evidence log, and the [visualization evaluation
-plan](visualization_evaluation_plan_v1.md) defines Visualization views.
-
-The **Live master plan** below is the single current queue and status source.
-Later repeated phase tables are historical snapshots; use them as
-implementation evidence, not as a second live queue. Record new experiment
-results in the completion log, then update the relevant live row here.
+This roadmap preserves the 2026-11-15 snapshot. All queues and priorities
+below are historical. Use the [coverage matrix and master roadmap](product_suite_master_plan_v1.md)
+for current scope and work.
 
 ## Master sequence for the active goal
 

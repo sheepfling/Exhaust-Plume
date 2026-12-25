@@ -10,12 +10,15 @@ and versioned `plume.*` contracts remain stable.
 
 ## Start here
 
+- [Coverage matrix and master roadmap](product_suite_master_plan_v1.md) sets
+  priorities, acceptance criteria and the next work for all three products.
+- [Interactive coverage matrix](coverage/index.html) opens offline. Filter
+  [operating groups](coverage/matrix_v1.csv) and inspect [cases](coverage/probes_v1.csv).
 - [Unified branch and verification status](product_suite_candidate_reconciliation_v1.md)
-  covers the December integration and outstanding checks.
-- [Product suite master plan](product_suite_master_plan_v1.md) — program sequence,
-  product boundaries, fidelity policy, dependencies, and release criteria.
-- [Product suite execution roadmap](product_suite_execution_roadmap_v1.md) —
-  the live technical queue, current status, and next work packet.
+  records the December integration and outstanding checks.
+- [Technical packet archive](product_suite_execution_roadmap_v1.md) preserves
+  earlier implementation details and solver investigations.
+
 - [Visualization survey](visualization_survey_v1.md) — plume products and the views they support.
 - [Visualization demo backlog](visualization_demo_backlog_v1.md) — demo build and walkthrough.
 - [Radiant Plume capability family](radiant_plume.md) — branding, scope, the product and capability map, naming policy, and maturity boundaries.

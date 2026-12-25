@@ -1,5 +1,9 @@
 # Simple-plume validity envelope
 
+The [master coverage matrix](product_suite_master_plan_v1.md) retains these
+15 cases and adds independent geometry sweeps and matched-pressure tests.
+See the [case results](coverage/probes_v1.csv) for the expanded study.
+
 The branch now includes a reproducible validity assessment for the active
 quasi-one-dimensional nozzle and low-order straight shock-cell path.
 

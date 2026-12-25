@@ -203,7 +203,7 @@ run is recorded in
 and its compressed full trace. It fails the physical foundation gate with 46
 failure/diagnostic records; the first downstream characteristic pair remains
 `behind_first_ray`. No source or production shock-cell chain is admitted from
-this run. See the [product-suite roadmap](product_suite_execution_roadmap_v1.md)
+this run. See the [product-suite roadmap](product_suite_master_plan_v1.md)
 for the active closure and release gates.
 Its 15 Mach/gamma round trips, interior and centerline compatibility fixtures,
 8-cell open underexpanded fan, pressure- and turn-prescribed attached

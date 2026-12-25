@@ -209,6 +209,7 @@ TEST_LANES = (
             "tests/src/validation/test_ci_runner.py",
             "tests/src/validation/test_markdown_policy.py",
             "tests/src/validation/test_candidate_inventory.py",
+            "tests/src/validation/test_coverage_matrix.py",
             "tests/src/validation/test_external_corpus_alignment.py",
             "tests/src/validation/test_interface_v1_gate.py",
             "tests/src/validation/test_implementation_packet.py",

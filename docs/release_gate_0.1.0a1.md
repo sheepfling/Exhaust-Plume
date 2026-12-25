@@ -1,7 +1,7 @@
 # Release gate: `0.1.0a1`
 
 This record applies to the historical alpha baseline only. Current suite
-acceptance is tracked in the [execution roadmap](product_suite_execution_roadmap_v1.md)
+acceptance is tracked in the [master roadmap](product_suite_master_plan_v1.md)
 and [completion audit](validation/completion_requirement_audit_v1.json).
 
 ## Result
