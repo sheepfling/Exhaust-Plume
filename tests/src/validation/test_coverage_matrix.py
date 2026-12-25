@@ -143,3 +143,81 @@ def test_conservation_table_separates_local_gates_from_chain_and_product_approva
   assert all(row['source_gap'] == 'Nonuniform first cell'
              for row in _csv('matrix_v1.csv') if row['next_gate'] == 'WP3-A')
 ####
+
+
+def _region(zone_id, points, scale=1.0):
+  from exhaust_plume.contracts import AxisymmetricZoneData
+
+  return AxisymmetricZoneData(
+    zone_id=zone_id, polygon_xr_m=tuple((x * scale, r * scale) for x, r in points),
+    static_pressure_Pa=101325.0, static_temperature_K=300.0, density_kgpm3=1.2,
+    mach=2.0, phase='test', cell_index=1,
+  )
+####
+
+
+@pytest.mark.parametrize('scale', (1.0e-4, 1.0, 1.0e6))
+def test_region_overlap_excludes_shared_edges_tips_and_roundoff(scale):
+  from math import nextafter
+  from exhaust_plume.products._region_geometry import overlap_pairs
+
+  base = _region('base', ((0, 0), (2, 0), (2, 2), (0, 2)), scale)
+  below = nextafter(2.0, 0.0)
+  for points in (
+    ((2, 0), (3, 0), (2, 2)),  # vertical edge
+    ((2, 2), (3, 2), (2, 3)),  # tip
+    ((below, 0), (3, 0), (below, 2)),
+    ((0, below), (2, below), (2, 3), (0, 3)),
+    ((0, 2.01), (2, 2.01), (2, 3)),  # gap
+  ):
+    assert overlap_pairs((base, _region('other', points, scale))) == ()
+  ####
+  adjacent = _region('adjacent', ((2, 0), (1, 1), (0, 2), (2, 2)), scale)
+  triangle = _region('lower', ((0, 0), (2, 0), (0, 2)), scale)
+  assert overlap_pairs((triangle, adjacent)) == ()
+  steep = _region('steep', ((0, 0), (2, 0), (2.00001, 1)), scale)
+  right = _region('right', ((below, 0), (3, 1), (nextafter(2.00001, 0.0), 1)), scale)
+  assert overlap_pairs((steep, right)) == ()
+  sliver = _region('sliver', ((0, 2 - 1e-8), (2, 2 - 1e-8), (2, 3)), scale)
+  assert overlap_pairs((base, sliver)) == (('base', 'sliver'),)
+####
+
+
+def test_region_overlap_detects_crossing_away_from_midpoint_and_containment_in_source_order():
+  from exhaust_plume.products._region_geometry import overlap_pairs
+
+  # The two strips have no vertices inside each other and are disjoint at x=5.
+  rising = _region('z', ((0, 0), (10, 10), (10, 11), (0, 1)))
+  horizontal = _region('m', ((0, 2), (0, 3), (10, 3), (10, 2)))
+  inside = _region('a', ((2, 2.2), (2.1, 2.2), (2, 2.3)))
+  assert overlap_pairs((rising, horizontal, inside)) == (('z', 'm'), ('z', 'a'), ('m', 'a'))
+  assert overlap_pairs((rising, rising.model_copy(update={'zone_id': 'copy'}))) == (('z', 'copy'),)
+  notch = _region('notch', ((0, 0), (3, 1), (0, 3), (1, 1)))
+  gap = _region('gap', ((0.1, 1), (0.5, 1), (0.1, 1.5)))
+  assert overlap_pairs((notch, gap)) == ()
+####
+
+
+@pytest.mark.parametrize(('case_id', 'expected'), (
+  ('geometry-1-pressure-1', (('cell-1-zone-7', 'cell-1-zone-9'),)),
+  ('T1-A1-G1-under', (('cell-1-zone-5', 'cell-1-zone-7'),)),
+  ('T1-A2-G1-P2', ()),
+))
+def test_region_overlap_on_live_snapshots_preserves_raw_result(case_id, expected):
+  from exhaust_plume import AmbientInput, derive_ambient_state
+  from exhaust_plume.contracts import AxisymmetricZoneFieldRequest, SPATIAL_AXISYMMETRIC_ZONE_FIELD_V1
+  from exhaust_plume.products._region_geometry import overlap_pairs
+  from exhaust_plume.products._visual_regions import region_snapshot
+  from scripts.coverage_probes import _exit
+
+  case = next(case for _, case in study_cases() if case.case_id == case_id)
+  ambient = derive_ambient_state(
+    AmbientInput(pressure_Pa=case.ambient_pressure_Pa, temperature_K=case.ambient_temperature_K), case.gas,
+  )
+  with region_snapshot(case, _exit(case), ambient) as snapshot:
+    result = snapshot.evaluate(SPATIAL_AXISYMMETRIC_ZONE_FIELD_V1, AxisymmetricZoneFieldRequest())
+  ####
+  raw = result.model_dump()
+  assert overlap_pairs(result.zones) == expected
+  assert result.model_dump() == raw
+####

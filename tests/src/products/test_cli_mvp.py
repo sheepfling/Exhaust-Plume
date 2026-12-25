@@ -1,16 +1,22 @@
 from __future__ import annotations
 
+import csv
+import json
 from pathlib import Path
+import sys
 
 import pytest
 
-from exhaust_plume.products import signature_cli, visual_cli
+from exhaust_plume.contracts import AxisymmetricZoneFieldResult, canonical_digest
+from exhaust_plume.products import _visual_regions, signature_cli, visual_cli
 from exhaust_plume.products._export_staging import stage_exports
 from exhaust_plume.products.signature_cli import main as signature_main
 from exhaust_plume.products.visual_cli import main as visual_main
+from exhaust_plume.providers import ShockCellVisualConfiguration
 from exhaust_plume.validation.cli import main as validity_main
 
 ROOT = Path(__file__).resolve().parents[3]
+REGION_CONFIG = ROOT / 'fixtures/products/visual_regions_v1.json'
 
 
 @pytest.mark.parametrize('option,value', [
@@ -172,6 +178,147 @@ def test_visual_cli_writes_file_driven_outputs(tmp_path: Path) -> None:
   assert (output_dir / 'visual_result.json').is_file()
   assert (output_dir / 'visual_mesh.json').is_file()
   assert (output_dir / 'visual_mesh.obj').is_file()
+####
+
+
+def test_visual_regions_preserves_nozzle_and_solver_data_without_matplotlib(tmp_path, capsys, monkeypatch) -> None:
+  monkeypatch.setitem(sys.modules, 'matplotlib', None)
+  output = tmp_path / 'regions'
+  assert visual_main(['--regions', '--config', str(REGION_CONFIG), '--output-dir', str(output)]) == 0
+  captured = capsys.readouterr()
+  assert 'regions overlap and do not form a partition' in captured.err
+  assert {p.name for p in output.iterdir()} == {
+    'visual_regions.json', 'visual_regions.csv', 'visual_regions_case.json', 'visual_regions.html',
+  }
+  result = AxisymmetricZoneFieldResult.model_validate_json((output / 'visual_regions.json').read_bytes())
+  record = json.loads((output / 'visual_regions_case.json').read_bytes())
+  assert record['case'] == json.loads(REGION_CONFIG.read_bytes())
+  assert record['assessment']['case_id'] == 'T2-A2-G2-under'
+  assert record['assessment']['regime'] == 'underexpanded'
+  assert record['assessment']['termination_reason'] == 'max-cell-limit'
+  assert record['assessment']['zone_count'] == len(result.zones) == 6
+  assert record['overlapping_zone_pairs'] == [['cell-1-zone-5', 'cell-1-zone-7']]
+  assert record['result_digest_sha256'] == canonical_digest(result)
+  assert record['snapshot_id'] == result.metadata.snapshot.snapshot_id
+  assert record['result_id'] == result.metadata.result_id
+  assert result.metadata.applicability.status.value == 'marginal'
+  assert result.metadata.output_frame_id == 'straight-axisymmetric-xr'
+  assert result.metadata.snapshot.time_s == 0.0
+
+  with (output / 'visual_regions.csv').open(encoding='utf-8', newline='') as stream:
+    for row, zone in zip(csv.DictReader(stream), result.zones, strict=True):
+      assert row['zone_field_digest_sha256'] == record['zone_field_digest_sha256']
+      assert row['zone_id'] == zone.zone_id
+      assert row['region_type'] == zone.region_type
+      assert row['region_label'] == zone.region_label
+      assert json.loads(row['polygon_xr_m_json']) == zone.model_dump(mode='json')['polygon_xr_m']
+      for key in ('static_pressure_Pa', 'static_temperature_K', 'density_kgpm3', 'mach', 'turn_angle_rad', 'shock_angle_rad'):
+        assert (float(row[key]) if row[key] else None) == getattr(zone, key)
+      ####
+    ####
+  ####
+  html = (output / 'visual_regions.html').read_text(encoding='utf-8')
+  header = html.split('<div id="controls"', 1)[0]
+  assert 'id="zone-overlap"' in header
+  assert 'Values in shared areas are ambiguous' in header
+  assert '<code>cell-1-zone-5</code> and <code>cell-1-zone-7</code>' in header
+  payload, _ = json.JSONDecoder().raw_decode(html.split('const DATA=', 1)[1])
+  assert payload['overlapping_zone_pairs'] == record['overlapping_zone_pairs']
+  assert payload['source']['result_id'] == result.metadata.result_id
+  assert payload['zone_field_digest_sha256'] == record['zone_field_digest_sha256']
+  assert payload['zones'] == result.model_dump(mode='json')['zones']
+  assert not payload['interpolation_performed'] and not payload['revolution_performed']
+####
+
+
+def test_visual_regions_omits_overlap_warning_for_disjoint_interiors(tmp_path, capsys) -> None:
+  case = json.loads(REGION_CONFIG.read_bytes())
+  case.update(case_id='T2-A2-G1-P2', total_temperature_K=500.0, ambient_pressure_Pa=10000.0)
+  case['gas']['gamma'] = 1.2
+  config = tmp_path / 'disjoint.json'
+  config.write_text(json.dumps(case), encoding='utf-8')
+  output = tmp_path / 'regions'
+  assert visual_main(['--regions', '--config', str(config), '--output-dir', str(output)]) == 0
+  record = json.loads((output / 'visual_regions_case.json').read_bytes())
+  assert record['overlapping_zone_pairs'] == []
+  assert 'regions overlap' not in capsys.readouterr().err
+  html = (output / 'visual_regions.html').read_text(encoding='utf-8')
+  assert 'id="zone-overlap"' not in html
+  assert 'Values in shared areas are ambiguous' not in html
+####
+
+
+def test_visual_regions_applies_nondefault_case_and_no_preview(tmp_path) -> None:
+  case = json.loads(REGION_CONFIG.read_bytes())
+  case.update(case_id='over', ambient_pressure_Pa=20402.793547568814, expansion_characteristics=4,
+              compression_characteristics=2, pressure_match_rtol=1e-5)
+  config = tmp_path / 'over.json'
+  config.write_text(json.dumps(case), encoding='utf-8')
+  output = tmp_path / 'regions'
+  assert visual_main(['--regions', '--config', str(config), '--output-dir', str(output),
+                      '--no-preview', '--time-s', '3.25']) == 0
+  assert not (output / 'visual_regions.html').exists()
+  result = AxisymmetricZoneFieldResult.model_validate_json((output / 'visual_regions.json').read_bytes())
+  assert result.metadata.snapshot.time_s == 3.25
+  assert result.metadata.provenance.configuration_digest_sha256 == canonical_digest(
+    ShockCellVisualConfiguration(num_expansion_lines=4, num_compression_lines=2, pressure_match_rtol=1e-5)
+  )
+  assessment = json.loads((output / 'visual_regions_case.json').read_bytes())['assessment']
+  assert assessment['regime'] == 'overexpanded'
+  assert assessment['zone_count'] == len(result.zones) == 13
+####
+
+
+@pytest.mark.parametrize('change,reason', [
+  ({'ambient_pressure_Pa': 17342.37451543349}, 'no-pressure-mismatch'),
+  ({'max_cells': 0}, 'max-cell-limit'),
+  ({'ambient_pressure_Pa': 100000.0}, 'numerical_failure'),
+  ({'ambient_pressure_Pa': 0.01}, 'outside'),
+  ({'unknown': True}, 'Extra inputs'),
+])
+def test_visual_regions_rejects_unavailable_cases_without_tube_fallback(tmp_path, capsys, change, reason) -> None:
+  config = tmp_path / 'invalid.json'
+  config.write_text(json.dumps(json.loads(REGION_CONFIG.read_bytes()) | change), encoding='utf-8')
+  output = tmp_path / 'regions'
+  with pytest.raises(SystemExit) as error:
+    visual_main(['--regions', '--config', str(config), '--output-dir', str(output)])
+  ####
+  assert error.value.code != 0
+  assert reason in capsys.readouterr().err
+  assert not output.exists()
+####
+
+
+@pytest.mark.parametrize('option,value', [('--channel', 'mach'), ('--ring-segments', '24'), ('--maximum-section-count', '16')])
+def test_visual_regions_rejects_tube_options(tmp_path, option, value) -> None:
+  with pytest.raises(SystemExit) as error:
+    visual_main(['--regions', '--config', str(REGION_CONFIG), '--output-dir', str(tmp_path), option, value])
+  ####
+  assert error.value.code == 2
+  assert not list(tmp_path.iterdir())
+####
+
+
+def test_visual_regions_preserves_prior_files_and_stages_preview(tmp_path, monkeypatch) -> None:
+  args = ['--regions', '--config', str(REGION_CONFIG), '--output-dir', str(tmp_path)]
+  previous = tmp_path / 'visual_regions.html'
+  previous.write_text('previous', encoding='utf-8')
+  with pytest.raises(SystemExit):
+    visual_main([*args, '--no-preview'])
+  ####
+  assert list(tmp_path.iterdir()) == [previous]
+  assert previous.read_text(encoding='utf-8') == 'previous'
+
+  def fail(*args, **kwargs):
+    raise OSError('preview failed')
+  ####
+
+  monkeypatch.setattr(_visual_regions, 'write_interactive_product_gallery', fail)
+  unrelated = previous.rename(tmp_path / 'unrelated.html')
+  with pytest.raises(SystemExit):
+    visual_main(args)
+  ####
+  assert list(tmp_path.iterdir()) == [unrelated]
 ####
 
 

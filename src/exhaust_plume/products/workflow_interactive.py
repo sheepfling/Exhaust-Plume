@@ -43,6 +43,7 @@ from exhaust_plume.contracts.visualization import (
   extract_spatial_local_field_data,
   extract_engineering_flux_series_data,
 )
+from exhaust_plume.products._region_geometry import overlap_pairs
 from exhaust_plume.products.workflow_gallery import (
   CanonicalSpectralRayTransferGallerySpec,
   EngineeringFluxSectionGallerySpec,
@@ -664,6 +665,16 @@ def _page_shell(payload: Mapping[str, Any]) -> str:
   # Escape HTML-significant characters before embedding JSON in a script element.
   data_literal = data_literal.replace('<', r'\u003c').replace('>', r'\u003e').replace('&', r'\u0026')
   title = escape(f"Exhaust-plume linked gallery — {payload['product']}")
+  notice = ''
+  if pairs := payload.get('overlapping_zone_pairs'):
+    items = ''.join(f'<li><code>{escape(a)}</code> and <code>{escape(b)}</code></li>' for a, b in pairs)
+    notice = (
+      '<aside id="zone-overlap" role="note" style="border-left:3px solid var(--accent);padding-left:12px;margin-top:14px;overflow-wrap:anywhere">'
+      '<strong>Overlapping regions</strong> — Values in shared areas are ambiguous. '
+      'Use the exact zone selector to inspect each region separately.'
+      f'<ul style="max-height:8em;overflow:auto;margin:6px 0">{items}</ul></aside>'
+    )
+  ####
   return (
     '<!doctype html>\n'
     '<html lang="en"><head><meta charset="utf-8">'
@@ -689,7 +700,7 @@ def _page_shell(payload: Mapping[str, Any]) -> str:
     '[hidden]{display:none!important;}'
     '.meta{margin-top:14px;border-top:1px solid var(--line);padding-top:8px;}summary{cursor:pointer;color:var(--muted);}pre{white-space:pre-wrap;overflow:auto;max-height:340px;}'
     '</style></head><body><main>'
-    f'<h1>{title}</h1><code id="identity"></code>'
+    f'<h1>{title}</h1><code id="identity"></code>{notice}'
     '<div id="controls" class="toolbar"></div><div id="selection" class="selection" role="status" aria-live="polite"></div>'
     '<canvas id="raster" hidden aria-label="source-bound spectral-radiance image view"></canvas>'
     '<p id="rasterAxes" hidden></p>'
@@ -1198,6 +1209,9 @@ def write_interactive_product_gallery(
     ####
     resolved_zone_spec = spec or AxisymmetricZoneGallerySpec.for_data(zone_data)
     payload = _axisymmetric_zone_payload(result, resolved_zone_spec)
+    if isinstance(result, AxisymmetricZoneFieldResult) and result.metadata.provenance.model_lineage_id == 'shock-cell-basic-v1':
+      payload['overlapping_zone_pairs'] = overlap_pairs(result.zones)
+    ####
   elif isinstance(result, SpectralRadianceImageResult):
     if spec is not None and not isinstance(spec, SpectralRadianceImageGallerySpec):
       raise TypeError('spectral-radiance image galleries require SpectralRadianceImageGallerySpec')

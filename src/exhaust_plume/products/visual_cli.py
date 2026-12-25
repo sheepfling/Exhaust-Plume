@@ -4,9 +4,11 @@ from __future__ import annotations
 
 from argparse import ArgumentParser
 from pathlib import Path
+import sys
 
+from exhaust_plume.contracts.errors import ProviderError
 from exhaust_plume.products._export_staging import stage_exports
-from exhaust_plume.util.arg_util import getRangeLimitedType
+from exhaust_plume.products._visual_regions import export_regions
 from exhaust_plume.products.workflow_visual import (
   build_sectioned_tube_mesh,
   evaluate_visual_definition,
@@ -16,19 +18,46 @@ from exhaust_plume.products.workflow_visual import (
   write_visual_obj,
   write_visual_result_json,
 )
+from exhaust_plume.util.arg_util import getRangeLimitedType
+from exhaust_plume.validation.envelope import NozzleValidityCase
 
 
 def main(argv: list[str] | None = None) -> int:
-  parser = ArgumentParser(description='Render and export a straight sectioned-tube visual product.')
-  parser.add_argument('--config', required=True, type=Path, help='JSON straight visual definition.')
+  parser = ArgumentParser(description='Export a straight sectioned tube or solve for simple plume regions.')
+  parser.add_argument('--regions', action='store_true', help='Solve one nozzle case and export axial/radial regions as JSON, CSV and offline HTML.')
+  parser.add_argument('--config', required=True, type=Path, help='JSON straight visual definition, or a NozzleValidityCase with --regions.')
   parser.add_argument('--output-dir', default=Path('visual-output'), type=Path)
   parser.add_argument('--maximum-section-count', type=getRangeLimitedType(int, min_val=2), default=None)
-  parser.add_argument('--ring-segments', type=getRangeLimitedType(int, min_val=3), default=24)
+  parser.add_argument('--ring-segments', type=getRangeLimitedType(int, min_val=3), help='Tube mesh segments per ring (default 24).')
   parser.add_argument('--channel', default=None, help='Optional section channel used for preview coloring.')
   parser.add_argument('--time-s', type=getRangeLimitedType(float), default=0.0)
-  parser.add_argument('--no-preview', action='store_true', help='Skip the optional Matplotlib PNG preview.')
+  parser.add_argument('--no-preview', action='store_true', help='Skip the tube PNG or region HTML preview.')
   args = parser.parse_args(argv)
 
+  if args.regions:
+    if any(value is not None for value in (args.maximum_section_count, args.ring_segments, args.channel)):
+      parser.error('--maximum-section-count, --ring-segments and --channel are tube options and cannot be used with --regions')
+    ####
+    try:
+      case = NozzleValidityCase.model_validate_json(args.config.read_bytes(), strict=True)
+      paths, overlap_count = export_regions(case, args.output_dir, time_s=args.time_s, preview=not args.no_preview)
+    except (ArithmeticError, OSError, ProviderError, ValueError) as error:
+      parser.error(str(error))
+    ####
+    if overlap_count:
+      print(
+        f'Warning for {case.case_id} — regions overlap and do not form a partition. '
+        'See visual_regions_case.json for affected zones.',
+        file=sys.stderr,
+      )
+    ####
+    for path in paths:
+      print(path)
+    ####
+    return 0
+  ####
+
+  ring_segments = args.ring_segments or 24
   definition = load_straight_visual_definition(args.config)
   result = evaluate_visual_definition(
     definition,
@@ -36,7 +65,7 @@ def main(argv: list[str] | None = None) -> int:
     requested_channels=(args.channel,) if args.channel else (),
     time_s=args.time_s,
   )
-  mesh = build_sectioned_tube_mesh(result, radial_segments=args.ring_segments)
+  mesh = build_sectioned_tube_mesh(result, radial_segments=ring_segments)
   output_dir: Path = args.output_dir
   with stage_exports(output_dir) as staging:
     outputs = (
@@ -45,7 +74,7 @@ def main(argv: list[str] | None = None) -> int:
       write_visual_obj(mesh, staging / 'visual_mesh.obj'),
     )
     if not args.no_preview:
-      outputs += (render_visual_preview(result, staging / 'visual_preview.png', channel=args.channel, radial_segments=args.ring_segments),)
+      outputs += (render_visual_preview(result, staging / 'visual_preview.png', channel=args.channel, radial_segments=ring_segments),)
     ####
   ####
   for output in outputs:

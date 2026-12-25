@@ -374,6 +374,21 @@ def main() -> None:
     # Exercise the actual examples shipped in the source distribution as well
     # as the independently constructed inputs above.
     example_root = Path(os.environ['EXHAUST_SMOKE_EXAMPLE_ROOT'])
+    regions_dir = working_path / 'example-regions'
+    subprocess.run(
+      [visual_cli, '--regions', '--config', str(example_root / 'visual_regions_v1.json'),
+       '--output-dir', str(regions_dir)],
+      cwd=working_directory, check=True, capture_output=True, text=True,
+    )
+    field = json.loads((regions_dir / 'visual_regions.json').read_text(encoding='utf-8'))
+    record = json.loads((regions_dir / 'visual_regions_case.json').read_text(encoding='utf-8'))
+    assert field['metadata']['result_id'] == record['result_id']
+    assert record['overlapping_zone_pairs'] == [['cell-1-zone-5', 'cell-1-zone-7']]
+    assert len(field['zones']) == 6
+    with (regions_dir / 'visual_regions.csv').open(encoding='utf-8', newline='') as stream:
+      assert len(list(csv.DictReader(stream))) == 6
+    ####
+    assert 'Overlapping regions' in (regions_dir / 'visual_regions.html').read_text(encoding='utf-8')
     for command, expected in (
       ([visual_cli, '--config', str(example_root / 'visual_asset_v1.json'),
         '--channel', 'core_radius_fraction',

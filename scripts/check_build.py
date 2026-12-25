@@ -89,6 +89,7 @@ ROADMAP_VERIFICATION_FILES = (
 )
 PRODUCT_EXAMPLE_ASSETS = (
   'visual_asset_v1.json',
+  'visual_regions_v1.json',
   'signature_asset_v1.json',
   'signature_request_v1.json',
   'signature_time_asset_v1.json',
