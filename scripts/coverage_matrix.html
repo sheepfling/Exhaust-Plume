@@ -43,7 +43,7 @@ article p{margin:7px 0;color:#385467}article a{font-size:13px;margin-right:14px;
 <main>
 <nav id="tabs" aria-label="Roadmap views">
 <button data-view="matrix">Coverage matrix</button><button data-view="probes">Operating points</button>
-<button data-view="evidence">Product evidence</button><button data-view="work">Work plan</button>
+<button data-view="flow">First cell &amp; conservation</button><button data-view="evidence">Product evidence</button><button data-view="work">Work plan</button>
 </nav>
 <section id="matrix">
 <div class="row"><h2>Pressure and expansion</h2><select id="metric" aria-label="Product shown in pressure table"><option value="visual">Visualization</option><option value="signature">Signature</option><option value="fpa">Focal-plane array</option></select></div>
@@ -63,6 +63,12 @@ article p{margin:7px 0;color:#385467}article a{font-size:13px;margin-right:14px;
 <div class="frame"><table id="list" aria-label="Filtered operating data"></table></div>
 <div class="row"><span id="legend" class="note"></span><div id="paging"><button id="prev">Previous</button><span id="page"></span><button id="next">Next</button></div></div>
 </section>
+<section id="flow" hidden>
+<div class="row"><h2>First cell and conservation</h2><strong class="code" id="flowCount"></strong></div>
+<p class="note">These synthetic cases test the flow solvers. Each row reports the largest normalized cell residual at one source resolution. A pass also requires the applicable geometry, shock jump and transport checks. No row qualifies a product.</p>
+<div class="frame"><table id="flowTable" aria-label="First-cell and conservation checks"></table></div>
+<h3 class="subhead">What remains open</h3><p class="note" id="limits"></p>
+</section>
 <section id="evidence" hidden>
 <h2>What each product can do today</h2><p class="note">Component tests and synthetic demonstrations establish a starting point for each product. They do not populate specific nozzle or pressure groups.</p>
 <div id="productCards"></div>
@@ -72,11 +78,11 @@ article p{margin:7px 0;color:#385467}article a{font-size:13px;margin-right:14px;
 </section>
 <section id="work" hidden><h2>Work plan and exit criteria</h2>
 <p class="note">Run the candidate review, evidence intake, first-cell investigation and pressure sweep in parallel. Keep acceptance decisions specific to the product, source and operating domain.</p><div id="gates"></div></section>
-<footer><a href="../product_suite_master_plan_v1.md">Master roadmap</a><a href="matrix_v1.csv">All groups · CSV</a><a href="probes_v1.csv">All points · CSV</a><a href="plan_v1.json">Scope and gates · JSON</a></footer>
+<footer><a href="../product_suite_master_plan_v1.md">Master roadmap</a><a href="matrix_v1.csv">All groups · CSV</a><a href="probes_v1.csv">All points · CSV</a><a href="first_cell_v1.csv">Flow checks · CSV</a><a href="plan_v1.json">Scope and gates · JSON</a></footer>
 </main>
 <script>
 "use strict";
-const {plan,checks,fields,rows,points}=/* COVERAGE_DATA */;
+const {plan,checks,flow,fields,rows,points}=/* COVERAGE_DATA */;
 const $=id=>document.getElementById(id);
 const escapeText=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmt=n=>n.toLocaleString("en-US");
@@ -180,12 +186,16 @@ $("download").onclick=()=>{
  const csv=[keys,...selected.map(r=>keys.map(k=>r[k]))].map(row=>row.map(quote).join(",")).join("\r\n");
  const link=document.createElement("a");link.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));link.download=view+"-selection.csv";link.click();setTimeout(()=>URL.revokeObjectURL(link.href),5000);
 };
+$("flowCount").textContent=flow.filter(r=>r.local_check==="pass").length+" of "+flow.length+" local checks pass";
+$("limits").textContent=plan.flow_limits;
+$("flowTable").innerHTML=table(["Gate","Case","Source samples","Max residual","Limit","Local check"],flow.map(r=>
+ "<tr><td>"+escapeText(r.gate)+"</td><td>"+escapeText(r.case)+"</td><td>"+r.samples+"</td><td>"+escapeText(r.max_cell_euler_residual||"—")+"</td><td>"+escapeText(r.limit)+"</td><td>"+tag(r.local_check,r.local_check==="pass"?"pass":"fail")+"</td></tr>"));
 $("checks").innerHTML=table(["Component","Local status","Evidence and limits"],checks.map(([name,status,detail])=>"<tr><td>"+escapeText(name)+"</td><td>"+tag(status,status==="passed"?"pass":"mix")+"</td><td>"+escapeText(detail)+"</td></tr>"));
 $("productCards").innerHTML=Object.values(plan.products).map(p=>'<h3 class="subhead">'+p.gate+" · "+p.label+'</h3><p class="note">'+escapeText(p.exit)+'</p><div class="cards">'+Object.entries(axes.shape).map(([id,name])=>{
  const [status,body,...links]=p[id];return '<article><strong>'+name+'</strong> &nbsp; '+tag(status,"mix")+'<p>'+escapeText(body)+'</p>'+links.map(sourceLink).join(" ")+'</article>';
 }).join("")+'</div>').join("");
 $("families").innerHTML=Object.entries(plan.nozzles).map(([id,[tier,desc,ref]])=>'<article><strong>'+axes.nozzle[id]+'</strong> &nbsp; '+tag(tier)+'<p>'+escapeText(desc)+'</p>'+sourceLink(ref)+'</article>').join("");
-$("gates").innerHTML=Object.entries(plan.gates).map(([id,[name,stage,exit,file]])=>'<article><div class="row"><h3><span class="code">'+id+'</span> &nbsp; '+name+'</h3>'+tag(stage,stage==="Now"?"pass":stage==="Blocked"?"fail":"idle")+'</div><p>'+escapeText(exit)+'</p>'+sourceLink(file)+'</article>').join("");
+$("gates").innerHTML=Object.entries(plan.gates).map(([id,[name,stage,exit,file]])=>'<article><div class="row"><h3><span class="code">'+id+'</span> &nbsp; '+name+'</h3>'+tag(stage,stage==="Now"?"pass":stage==="Blocked"?"fail":stage==="Partial"?"mix":"idle")+'</div><p>'+escapeText(exit)+'</p>'+sourceLink(file)+'</article>').join("");
 show("matrix");
 </script>
 </html>

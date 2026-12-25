@@ -74,6 +74,8 @@ ROADMAP_VERIFICATION_FILES = (
   'scripts/coverage_matrix.py',
   'scripts/coverage_matrix.html',
   'scripts/coverage_probes.py',
+  'scripts/coverage_first_cell.py',
+  'scripts/validate_moc_primitives.py',
   'scripts/validate_external_corpus_alignment.py',
   'scripts/verify_validation_corpus.py',
   'tests/fixtures/physics/first_mvp_regression_v1.json',

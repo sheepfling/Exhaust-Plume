@@ -4,6 +4,48 @@ The [coverage matrix and master roadmap](product_suite_master_plan_v1.md)
 owns current scope, status and priorities. Earlier queues in this ledger
 describe their respective candidates.
 
+### 2026-12-25 — Signed first cell and conservation
+
+Solver checkpoint `300b96df` follows `453296fe`. The [live flow table](coverage/first_cell_v1.csv)
+runs independently of the 216 nozzle and pressure points. The nominal
+incident flow has Mach 2, gamma 1.4, 100 kPa static pressure and a 0.2 rad
+angle to the axis. The uniform axial reference fits a descending shock
+from (0.5, 0.5) m to the axis. Only forward characteristic pairs contribute
+to its mesh. Its normalized Euler residual is about `3.1e-13` at 9, 17 and
+33 samples. The scalar pressure match leaves the appended perimeter open.
+
+| Reference | Before | After | What the result covers |
+| --- | --- | --- | --- |
+| Weak reflected wave, 9 samples | 1.145e-7 | 8.916e-8 | Local jump, transport and cell balance |
+| Weak reflected wave, 17 samples | 1.507e-7 | 8.516e-8 | Same reference and fixed endpoints |
+| Weak reflected wave, 33 samples | 1.742e-7 | 7.453e-8 | Same local gate, no asymptotic claim |
+| Four-triangle entropy wedge, 9 samples | 0.01613 | 0.009694 | Local split with fixed source states and pressure law |
+
+The weak reflected wave starts from the upper 0.1 m of the incident shock.
+A graded interior mesh reduces the maximum flux imbalance and preserves the
+endpoint geometry. Additional checks at 49 and 65 samples gave `7.848e-8`
+and `8.643e-8`. Both remain below the limit, but the increase after 33
+rules out a monotone convergence claim. The live table uses the planned
+9, 17 and 33 samples. For very weak compression, the total pressure ratio uses
+the normal jump directly. The companion strip uses the downstream Mach
+number when recovering the matched ambient pressure. The original pressure
+mismatch remains a failing control.
+
+The entropy solve minimizes the largest normalized equation residual while
+enforcing characteristic compatibility. At 33 samples the residual is
+0.01011, above the unchanged 0.01 gate. In the separate three-cell
+continuation, both handoffs pass, but the last two fields fail the independent
+jump and cell audits by a large margin. A supplied mixed-regime perimeter
+exercises the boundary API only. A direct downstream patch still fails
+geometry. No canonical or external gate changed.
+
+The eight focused modules passed 200 tests across separate runs. This includes
+rejection tests for the old shock direction, omitted rays, unverified
+pressure matches, the missing terminal patch and failed conservation.
+The broader planar lane remains open. Rebuild the current figures with
+`python3 -m scripts.coverage_matrix` and check drift with
+`python3 -m scripts.coverage_matrix --check`.
+
 ### 2026-12-25 — Unified operating envelope baseline
 
 On `8754e27d`, the [216-case sweep](coverage/probes_v1.csv) produced 102

@@ -26,7 +26,7 @@ straight.round.sea.matched.frozen.evolved,straight,round,sea,matched,frozen,evol
 straight.round.sea.matched.reacting.steady,straight,round,sea,matched,reacting,steady,Core,Chemistry,WP3-G,0,0,Unrun,0,Unrun,0,Unrun,0,Open,Open,Open
 straight.round.sea.matched.reacting.replay,straight,round,sea,matched,reacting,replay,Core,Chemistry,WP3-G,0,0,Unrun,0,Unrun,0,Unrun,0,Open,Open,Open
 straight.round.sea.matched.reacting.evolved,straight,round,sea,matched,reacting,evolved,Core,Chemistry,WP3-G,0,0,Unrun,0,Unrun,0,Unrun,0,Open,Open,Open
-straight.round.sea.under.perfect.steady,straight,round,sea,under,perfect,steady,Core,First cell,WP3-A,0,0,Unrun,0,Unrun,0,Unrun,0,Open,Open,Open
+straight.round.sea.under.perfect.steady,straight,round,sea,under,perfect,steady,Core,Nonuniform first cell,WP3-A,0,0,Unrun,0,Unrun,0,Unrun,0,Open,Open,Open
 straight.round.sea.under.perfect.replay,straight,round,sea,under,perfect,replay,Core,Mission binding,WP4-M,0,0,Unrun,0,Unrun,0,Unrun,0,Open,Open,Open
 straight.round.sea.under.perfect.evolved,straight,round,sea,under,perfect,evolved,Core,Mission binding,WP4-M,0,0,Unrun,0,Unrun,0,Unrun,0,Open,Open,Open
 straight.round.sea.under.frozen.steady,straight,round,sea,under,frozen,steady,Core,Chemistry,WP3-G,0,0,Unrun,0,Unrun,0,Unrun,0,Open,Open,Open
@@ -71,7 +71,7 @@ straight.round.lower.matched.frozen.evolved,straight,round,lower,matched,frozen,
 straight.round.lower.matched.reacting.steady,straight,round,lower,matched,reacting,steady,Core,Chemistry,WP3-G,0,0,Unrun,0,Unrun,0,Unrun,0,Open,Open,Open
 straight.round.lower.matched.reacting.replay,straight,round,lower,matched,reacting,replay,Core,Chemistry,WP3-G,0,0,Unrun,0,Unrun,0,Unrun,0,Open,Open,Open
 straight.round.lower.matched.reacting.evolved,straight,round,lower,matched,reacting,evolved,Core,Chemistry,WP3-G,0,0,Unrun,0,Unrun,0,Unrun,0,Open,Open,Open
-straight.round.lower.under.perfect.steady,straight,round,lower,under,perfect,steady,Core,First cell,WP3-A,36,0,Marginal,36,Synthetic,36,No rays,0,Open,Open,Open
+straight.round.lower.under.perfect.steady,straight,round,lower,under,perfect,steady,Core,Nonuniform first cell,WP3-A,36,0,Marginal,36,Synthetic,36,No rays,0,Open,Open,Open
 straight.round.lower.under.perfect.replay,straight,round,lower,under,perfect,replay,Core,Mission binding,WP4-M,0,0,Unrun,0,Unrun,0,Unrun,0,Open,Open,Open
 straight.round.lower.under.perfect.evolved,straight,round,lower,under,perfect,evolved,Core,Mission binding,WP4-M,0,0,Unrun,0,Unrun,0,Unrun,0,Open,Open,Open
 straight.round.lower.under.frozen.steady,straight,round,lower,under,frozen,steady,Core,Chemistry,WP3-G,0,0,Unrun,0,Unrun,0,Unrun,0,Open,Open,Open

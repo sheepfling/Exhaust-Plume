@@ -3,6 +3,7 @@
 [Open the interactive matrix](coverage/index.html) ·
 [All operating groups](coverage/matrix_v1.csv) ·
 [Individual cases](coverage/probes_v1.csv) ·
+[First-cell and conservation checks](coverage/first_cell_v1.csv) ·
 [Scope, evidence and gates](coverage/plan_v1.json)
 
 Use this matrix to select work and decide what is finished. It supersedes
@@ -10,9 +11,14 @@ the older execution queues. The [integration record](product_suite_candidate_rec
 tracks branch history. The [completion ledger](product_suite_completion_plan_v1.md)
 holds experiment results, including failed attempts.
 
-**Start with two independent solver investigations.** Reproduce the signed
-first-cell shock and terminal conservation failures on the unified candidate
-(WP3-A). In parallel, hold the second baseline nozzle and gas fixed and
+**Next, resolve the 33-sample entropy wedge and the two continued cells.**
+Use the signed, uniform first cell and weak terminal case as regression
+controls (WP3-A). Add degrees of freedom to the variable-entropy wedge
+(WP3-B). In the three-cell reference, compare fitted shock tangents with
+the normals used by the flux audit, then close the failing jumps and cell
+balances (WP3-R). Keep both tolerances fixed.
+
+For the parallel pressure study, hold the second baseline nozzle and gas fixed and
 sample between `geometry-2-pressure-2` (10,000 Pa, marginal geometry) and
 `geometry-2-pressure-3` (100 Pa, numerical failure). Record termination,
 fields and flux residuals across each transition (WP3-P). Check for multiple
@@ -23,7 +29,7 @@ Candidate review and evidence recovery can start immediately.
 
 <!-- coverage:start -->
 
-Screening baseline `8754e27d` · 2026-12-25
+Screening baseline `300b96df` · 2026-12-25
 
 **3,276 planning groups · 10 sampled groups · 216 operating points · 0 products externally accepted.**
 
@@ -34,6 +40,32 @@ The sweep covers steady, straight, equivalent circular nozzles with constant gam
 | Visualization | Bounded geometry | Engineering model | WP2 |
 | Signature | Synthetic optics | Diagnostic optics | WP4 |
 | Focal-plane array | Synthetic detector | Synthetic detector | WP5 |
+
+### First-cell and conservation checks
+
+**8 of 12 local checks pass.** The [flow checks](coverage/first_cell_v1.csv) use synthetic inputs. They add no operating points or product approvals.
+
+Each row gives the largest normalized cell residual. A pass also requires the applicable geometry, jump and transport checks. The four-triangle entropy wedge has a separate limit.
+
+| Gate | Case | Source samples | Max residual | Limit | Local check |
+| --- | --- | ---: | ---: | ---: | --- |
+| WP3-A | Uniform axial first cell | 9 | 3.1e-13 | 1e-07 | pass |
+| WP3-A | Uniform axial first cell | 17 | 3.1e-13 | 1e-07 | pass |
+| WP3-A | Uniform axial first cell | 33 | 3.1e-13 | 1e-07 | pass |
+| WP3-A | Weak reflected terminal | 9 | 8.916e-08 | 1e-07 | pass |
+| WP3-A | Weak reflected terminal | 17 | 8.516e-08 | 1e-07 | pass |
+| WP3-A | Weak reflected terminal | 33 | 7.453e-08 | 1e-07 | pass |
+| WP3-B | Variable-entropy first wedge | 9 | 0.009694 | 0.01 | pass |
+| WP3-B | Variable-entropy first wedge | 17 | 0.009972 | 0.01 | pass |
+| WP3-B | Variable-entropy first wedge | 33 | 0.01011 | 0.01 | open |
+| WP3-R | Three-cell reflected chain | 9 | 0.0002933 | 1e-07 | open |
+| WP3-R | Three-cell reflected chain | 17 | 0.000321 | 1e-07 | open |
+| WP3-R | Three-cell reflected chain | 33 | 0.0003072 | 1e-07 | open |
+
+The uniform first cell and the weak reflected terminal solve are separate references. The
+four-triangle wedge misses its limit at 33 samples. Both handoffs in the reflected chain carry
+state, but cells 2 and 3 fail the shock jump and flux audits. The downstream mixed-regime
+boundary remains open.
 
 ### Reproduced operating points
 
@@ -88,10 +120,10 @@ Run the “Now” tasks in parallel. Later work depends on the source, data and 
 | --- | --- | --- |
 | **WP0** Review the unified candidate | Now | Refresh the upstream delta, record a decision for each included path and verify the committed review against its base. Retire the stale release freeze only after qualification. |
 | **WP1** Secure comparable evidence | Now | Verify the corpus, alignment archive and provider assets. Record rights, hashes, case conditions, units, uncertainty, operators and disjoint calibration and holdout sets before fitting. |
-| **WP3-A** Reproduce one physical first cell | Now | Start with the live signed shock attachment. Isolate downstream regressions. Close shock jumps and terminal transverse momentum at 9, 17 and 33 samples under the existing 1e-7 residual criterion. |
-| **WP3-B** Close the attachment handoff | Next | Transport variable entropy and total pressure from the physical source through the first forward Euler pair. Audit pressure lineage without tuning the shock angle. |
+| **WP3-A** Extend the first cell beyond uniform flow | Partial | The axial reference and weak terminal case pass at 9, 17 and 33 samples. Resolve characteristic intersections for nonuniform postshock flow and verify the complete perimeter, jumps and cell fluxes below 1e-7 on independent cases. |
+| **WP3-B** Conserve the variable-entropy wedge | Now | Resolve the 33-sample failure by refining the four-triangle discretization. Retain the six characteristic equations, pressure lineage and 0.01 local limit. Then verify the first forward pair and the downstream boundary. |
 | **WP3-C** Couple the global field | Next | Solve the responsive front and downstream field together. Verify characteristic support, separate ambient boundaries and conservative fluxes on distinct cases under refinement. |
-| **WP3-R** Verify reflected flow and a shock chain | Next | After WP3-A through WP3-C, extend across reflected boundaries. Require connected support, no overlaps and stable conservation on distinct cases and refined meshes. Compare indexed cell lengths on held-out data. |
+| **WP3-R** Conserve the reflected chain | Partial | Reconstruct the shock normals in cells 2 and 3 and close the individual mass, momentum and energy balances below 1e-7. Repeat on distinct meshes and sources, check overlap and compare held-out cell lengths. |
 | **WP3-P** Map pressure transitions | Now | Locate failures between 10 kPa and 100 Pa at fixed nozzle and gas. Resolve or explicitly reject separation, high expansion and Mach disks. Sweep both sides of the matched boundary without silent fallback. |
 | **WP3-V** Establish low-density limits | Design | Use local length and mean free path to check continuum applicability. Verify any transition to a rarefied model and test zero ambient pressure separately without dividing by zero. |
 | **WP3-N** Qualify nozzle families | Next | Vary throat size, area ratio, contour and inlet state independently. Verify exit mass, momentum and energy flux and profile uncertainty before coupling to the plume. |
@@ -206,8 +238,8 @@ python3 -m scripts.test_lanes --check
 ```
 
 The generator owns the current coverage section, CSVs and viewer. The
-drift check reruns the study and component fixtures and checks the referenced
-files. External acceptance requires a recorded, provider-specific comparison
+drift check reruns the study, the [flow fixtures](../scripts/coverage_first_cell.py)
+and component checks. It also verifies the referenced files. External acceptance requires a recorded, provider-specific comparison
 and review.
 Keep all external fields open until that evidence is bound to the relevant
 group and product. Never infer acceptance from counts.
@@ -215,9 +247,12 @@ group and product. Never infer acceptance from counts.
 ### Integration and release blockers
 
 Eleven local lanes passed together on Python 3.12 (1,146 tests). The planar
-method-of-characteristics and governance lanes remain open. Eight targeted
-planar modules reproduced 90 failures on the December checkpoint, and the
-reflected-domain run was partial. Both whitepaper checks still need a
+method-of-characteristics and governance lanes remain open. The eight targeted
+planar modules moved from 90 failures on the earlier checkpoint to 200 tests
+passing in focused runs on the signed solver checkpoint. Several tests now
+separate valid reference inputs from rejected geometry. The reflected-domain
+run remains partial, with a signed line search and older continuation cases
+still failing. The fan-to-reflection interface also remains open. Both whitepaper checks still need a
 reproducible source and figure set. The offline package smoke test passed.
 Local product checks passed with external comparisons pending. The release
 freeze still refers to `b73cb609`. Full CI, provider assets, alignment data

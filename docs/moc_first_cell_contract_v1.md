@@ -8,6 +8,29 @@ lane. It is intentionally separate from the compatibility-backed
 `shock-cell-basic-v1` provider. The basic provider remains engineering-
 approximate visual geometry until a later validated MOC provider is accepted.
 
+## Signed first-cell reference
+
+For a descending shock below the incident velocity, the geometry-owned
+candidate measures beta clockwise from the upstream direction. It subtracts
+the positive compression magnitude from the upstream angle. The attachment
+and axis angles constrain the same arc-length derivative used for the
+shock fit. A separate interpolation derivative checks the stored knots.
+Terminal solves require explicit `allow_negative_turn=True` for this
+orientation. The reflected profile uses `compression_turn_sign=-1`.
+
+A uniform axial postshock state admits straight characteristic rays. Trace
+the limiting C− ray back from each shock sample to the ambient boundary.
+An earlier ambient source reaches the shock first and cannot supply a
+forward intersection. Tile the resulting cut to the shock and reflect only
+rays that reach the axis downstream of the shock foot. The audit rebuilds
+the admissible pair set and axis intercepts from geometry. Nonuniform flow
+still requires the full characteristic solve.
+
+The [live conservation checks](coverage/first_cell_v1.csv) distinguish this
+local reference, a weak reflected terminal solve, the variable-entropy wedge
+and a three-cell research chain. Topology, pressure matching and handoff
+continuity alone do not establish Euler conservation or provider eligibility.
+
 ## Scope of this tranche
 
 The implementation in `exhaust_plume.models.moc` currently provides:

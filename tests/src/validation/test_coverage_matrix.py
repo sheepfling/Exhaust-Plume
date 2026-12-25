@@ -118,3 +118,28 @@ def test_committed_roadmap_and_offline_viewer_match_live_probes():
     ####
   ####
 ####
+
+
+def test_conservation_table_separates_local_gates_from_chain_and_product_approval():
+  checks = _csv('first_cell_v1.csv')
+  assert len(checks) == 12
+  assert Counter(row['samples'] for row in checks) == {'9': 4, '17': 4, '33': 4}
+  assert len({(r['case'], r['samples']) for r in checks}) == 12
+  for row in checks:
+    assert row['production_allowed'] == 'no'
+    gate = row['gate']
+    assert gate in _plan()['gates']
+    assert float(row['limit']) == (0.01 if gate == 'WP3-B' else 1e-7)
+    error = float(row['max_cell_euler_residual'])
+    if gate == 'WP3-R':
+      assert row['local_check'] == 'open' and error > 1e-7
+      assert row['solver_status'] == 'euler_audit_shock_jump_failure'
+    elif gate == 'WP3-B' and row['samples'] == '33':
+      assert row['local_check'] == 'open' and error > 0.01
+    else:
+      assert row['local_check'] == 'pass' and error < float(row['limit'])
+    ####
+  ####
+  assert all(row['source_gap'] == 'Nonuniform first cell'
+             for row in _csv('matrix_v1.csv') if row['next_gate'] == 'WP3-A')
+####

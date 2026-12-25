@@ -12,6 +12,7 @@ from math import isfinite
 from pathlib import Path
 import subprocess
 import sys
+from textwrap import wrap
 
 ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / 'docs'
@@ -100,7 +101,7 @@ def source_gap(shape, nozzle, ambient, expansion, gas, time):
   if expansion == 'over':
     return 'Overexpansion', 'WP3-P'
   ####
-  return 'First cell', 'WP3-A'
+  return 'Nonuniform first cell', 'WP3-A'
 ####
 
 
@@ -191,7 +192,7 @@ def component_checks():
 ####
 
 
-def summary(plan, probes, rows, checks):
+def summary(plan, probes, rows, checks, flow):
   measured = sum(r['points'] > 0 for r in rows)
   lines = [
     START,
@@ -209,6 +210,19 @@ def summary(plan, probes, rows, checks):
     lines.append(f"| {item['label']} | {item['straight'][0]} | {item['curved'][0]} | {item['gate']} |")
   ####
   lines += [
+    '',
+    '### First-cell and conservation checks',
+    '',
+    f"**{sum(row['local_check'] == 'pass' for row in flow)} of {len(flow)} local checks pass.** "
+    'The [flow checks](coverage/first_cell_v1.csv) use synthetic inputs. They add no operating points or product approvals.',
+    '',
+    'Each row gives the largest normalized cell residual. A pass also requires the applicable geometry, jump and transport checks. The four-triangle entropy wedge has a separate limit.',
+    '',
+    '| Gate | Case | Source samples | Max residual | Limit | Local check |',
+    '| --- | --- | ---: | ---: | ---: | --- |',
+    *[f"| {r['gate']} | {r['case']} | {r['samples']} | {r['max_cell_euler_residual'] or '—'} | {r['limit']} | {r['local_check']} |" for r in flow],
+    '',
+    *wrap(plan['flow_limits'], width=96, break_on_hyphens=False),
     '',
     '### Reproduced operating points',
     '',
@@ -314,8 +328,11 @@ def build(plan, probes):
   if master.count(START) != 1 or master.count(END) != 1:
     raise ValueError('Master roadmap requires one generated block')
   ####
+  from scripts.coverage_first_cell import run_first_cell_checks
+
+  flow = run_first_cell_checks()
   checks = component_checks()
-  master = master.split(START)[0] + summary(plan, points, rows, checks) + master.split(END)[1]
+  master = master.split(START)[0] + summary(plan, points, rows, checks, flow) + master.split(END)[1]
   # The offline viewer uses the same row data as the CSV, including all unrun groups.
   fields = list(rows[0])
   def encode(value):
@@ -324,7 +341,8 @@ def build(plan, probes):
 
   # One record per line keeps changes to the self-contained viewer reviewable.
   payload = (
-    '{"plan":' + encode(plan) + ',"checks":' + encode(checks) + ',"fields":' + encode(fields) +
+    '{"plan":' + encode(plan) + ',"checks":' + encode(checks) +
+    ',"flow":' + encode(flow) + ',"fields":' + encode(fields) +
     ',"points":[\n' + ',\n'.join(map(encode, points)) +
     '\n],"rows":[\n' + ',\n'.join(encode(list(row.values())) for row in rows) + '\n]}'
   )
@@ -335,6 +353,7 @@ def build(plan, probes):
   return {
     MASTER: master,
     COVERAGE / 'probes_v1.csv': csv_text(points),
+    COVERAGE / 'first_cell_v1.csv': csv_text(flow),
     COVERAGE / 'matrix_v1.csv': csv_text(rows),
     COVERAGE / 'index.html': template.replace('/* COVERAGE_DATA */', payload),
   }
@@ -364,7 +383,7 @@ def main():
     print('Stale coverage files:', ', '.join(stale), file=sys.stderr)
     return 1
   ####
-  print('Coverage matrix, operating points, offline viewer and master roadmap are synchronized.')
+  print('Coverage matrix, flow checks, operating points, offline viewer and master roadmap are synchronized.')
   return 0
 ####
 
