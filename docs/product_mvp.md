@@ -13,9 +13,51 @@ The repository's `docs/validation/PRODUCT_LANE_STATUS.md` records lane boundarie
 
 ### Simple spatial regions
 
-Open the [offline viewer](coverage/regions.html) locally to inspect the sweep.
-Select a region or table row to see its state and exact vertices. Download
-the nozzle input for a case to rerun it, or use the bundled example.
+Open the [offline viewer](coverage/regions.html) locally. Click the plume
+or enter downstream x and radius r in metres. The clean view returns one
+piecewise-constant state inside the first cell, including its perimeter.
+On an internal edge or vertex, the incident zone with the highest
+`zone_priority` owns the point. Exterior queries return no state. The
+raw comparison view shows the original polygons and disables sampling.
+
+Run the bundled example to sample a point inside the former gap.
+
+```bash
+exhaust-plume-visualize --partition \
+  --config fixtures/products/visual_regions_v1.json \
+  --sample-xr 2.3 0.1 --output-dir partition-output
+```
+
+The example returns `cell-1-zone-6`, the pressure-equalization compression.
+The optional `--sample-xr` writes the chosen zone or an explicit outside
+result to `visual_partition_case.json`. The same directory contains
+`visual_partition.html`, `visual_partition.csv` and `visual_partition.json`.
+Read the partition once to query more points.
+
+```python
+from pathlib import Path
+from exhaust_plume.products.region_partition import RegionPartition
+
+path = Path("partition-output/visual_partition.json")
+cell = RegionPartition.model_validate_json(path.read_bytes())
+zone = cell.sample(2.3, 0.1)
+if zone is not None:
+    print(zone.zone_id, zone.mach, zone.static_pressure_Pa)
+```
+
+The `straight-first-cell-partition-v1` construction supports one steady
+cell, two expansion characteristics and one compression characteristic.
+It keeps the upstream fan states, computes the pressure-matching shock
+and reflects it at its axis intercept. The reflected turn cancels the
+incoming turn. Its intersection with the slipline fixes the terminal
+station. Both this station and the final state can differ from the raw
+solver. The geometry is exploratory. Conservation and experimental
+validation remain separate. Matched cases, failed solves and unsupported
+configurations produce no partition.
+
+### Original solver regions
+
+For the raw comparison, use the original region command.
 
 ```bash
 exhaust-plume-visualize --regions \

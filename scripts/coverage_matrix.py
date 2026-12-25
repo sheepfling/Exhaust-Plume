@@ -131,14 +131,21 @@ def matrix(plan, probes):
     visual = sum(p['visual'] == 'marginal' for p in members)
     region_maps = sum(p['regions'] == 'mapped' for p in members)
     overlapping = sum(p['overlapping_pairs'] > 0 for p in members)
+    partitions = [p for p in members if p['partition'] == 'unique']
+    no_zones = bool(members) and all(p['regions'] == 'no zones' for p in members)
     signature = sum(p['signature'] == 'synthetic' for p in members)
     failures = sum(p['solver_status'] == 'numerical_failure' for p in members)
     n = len(members)
     yield {
       'id': '.'.join(key), **dict(zip(AXES, key, strict=True)), 'scope': plan['nozzles'][nozzle][0],
       'source_gap': gap, 'next_gate': next_gate, 'points': n, 'failures': failures,
-      'regions': 'No zones' if n and all(p['regions'] == 'no zones' for p in members)
-      else local_state(n, region_maps, 'Mapped'),
+      'partition': 'No zones' if no_zones else local_state(n, len(partitions), 'Unique'),
+      'partition_outputs': len(partitions),
+      'partition_zones': sum(p['partition_zone_count'] for p in partitions),
+      'partitions_with_gaps': sum(float(p['partition_gap_m2']) > 0 for p in partitions),
+      'partitions_with_overlap': sum(p['partition_overlapping_pairs'] > 0 for p in partitions),
+      'regions': 'No zones' if no_zones else local_state(n, region_maps, 'Mapped'),
+      'maps_with_gaps': sum(float(p['raw_gap_m2'] or 0) > 0 for p in members),
       'regions_outputs': region_maps, 'maps_with_overlap': overlapping,
       'region_gate': plan['products']['visual']['gate'],
       'visual': local_state(n, visual, 'Marginal'), 'visual_outputs': visual,
@@ -202,6 +209,9 @@ def summary(plan, probes, rows, checks, flow):
   measured = sum(r['points'] > 0 for r in rows)
   mapped = [p for p in probes if p['regions'] == 'mapped']
   overlaps = sum(p['overlapping_pairs'] > 0 for p in mapped)
+  clean = [p for p in probes if p['partition'] == 'unique']
+  gaps = [float(p['raw_gap_fraction']) for p in mapped if float(p['raw_gap_fraction']) > 0]
+  max_error = max(float(p['partition_relative_area_error']) for p in clean)
   empty = sum(p['regions'] == 'no zones' for p in probes)
   blocked = sum(p['regions'] == 'blocked' for p in probes)
   lines = [
@@ -223,18 +233,21 @@ def summary(plan, probes, rows, checks, flow):
     '',
     '### First product milestone · Spatial regions',
     '',
-    f"**{len(mapped)} maps · {sum(p['zone_count'] for p in mapped)} retained polygons · "
+    f"**{len(clean)} single-valued maps · {sum(p['partition_zone_count'] for p in clean)} regions · "
     f"{empty} matched points without zones · {blocked} blocked points.**",
     '',
-    '[Explore the region maps](coverage/regions.html) or [download the polygon table](coverage/regions_v1.csv).',
+    '[Sample the maps](coverage/regions.html) · [Clean polygons](coverage/regions_partition_v1.csv) · [Raw polygons](coverage/regions_v1.csv)',
     '',
-    f"The spatial capability returned maps for {sum(p['regime'] == 'overexpanded' for p in mapped)} overexpanded "
-    f"and {sum(p['regime'] == 'underexpanded' for p in mapped)} underexpanded cases. "
-    'All maps are exploratory and stop at one cell.',
+    f"The clean maps cover {sum(p['regime'] == 'overexpanded' for p in clean)} overexpanded "
+    f"and {sum(p['regime'] == 'underexpanded' for p in clean)} underexpanded cases. All stop at one exploratory cell.",
     '',
-    f"**{overlaps} maps contain overlapping interiors.** {len(mapped) - overlaps} have no detected overlap. "
-    'The viewer marks intersections and preserves gaps. A map alone cannot assign a unique state everywhere.',
+    f"**{sum(r['partitions_with_overlap'] for r in rows)} overlapping maps and {sum(r['partitions_with_gaps'] for r in rows)} "
+    f"maps with gaps after reconstruction.** The largest relative area discrepancy is `{max_error:.3g}`.",
     '',
+    f"The raw solver returned {sum(p['zone_count'] for p in mapped)} polygons. "
+    f"{overlaps} maps have overlapping interiors. {len(gaps)} have gaps along the final compression.",
+    '',
+    *([f"Those gaps occupy {min(gaps):.2%} to {max(gaps):.2%} of the original axial/radial section inside the intended slipline.", ''] if gaps else []),
     '### First-cell and conservation checks',
     '',
     f"**{sum(row['local_check'] == 'pass' for row in flow)} of {len(flow)} local checks pass.** "
@@ -252,8 +265,8 @@ def summary(plan, probes, rows, checks, flow):
     '',
     'Each point counts once. The 15 original cases are a subset of the fixed-pressure rows.',
     '',
-    '| Study | Points | Solver failures | Region maps | Tubes, marginal | Synthetic signatures | FPA frames |',
-    '| --- | ---: | ---: | ---: | ---: | ---: | ---: |',
+    '| Study | Points | Solver failures | Unique maps | Raw gaps | Raw overlaps | Tubes, marginal | Synthetic signatures | FPA frames |',
+    '| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
   ]
   pressures = sorted({float(p['ambient_pressure_Pa']) for p in probes if p['suite'] == 'baseline'}, reverse=True)
   fixed = [(f'{pressure:,g} Pa', [p for p in probes if p['suite'] != 'ratio' and float(p['ambient_pressure_Pa']) == pressure]) for pressure in pressures]
@@ -263,10 +276,12 @@ def summary(plan, probes, rows, checks, flow):
   ####
   for label, points in [*sections, ('**Total**', probes)]:
     failed = sum(p['solver_status'] == 'numerical_failure' for p in points)
-    maps = sum(p['regions'] == 'mapped' for p in points)
+    maps = sum(p['partition'] == 'unique' for p in points)
+    missing = sum(float(p['raw_gap_m2'] or 0) > 0 for p in points)
+    crossed = sum(p['overlapping_pairs'] > 0 for p in points)
     vis = sum(p['visual'] == 'marginal' for p in points)
     sig = sum(p['signature'] == 'synthetic' for p in points)
-    lines.append(f'| {label} | {len(points)} | {failed} | {maps} | {vis} | {sig} | 0 |')
+    lines.append(f'| {label} | {len(points)} | {failed} | {maps} | {missing} | {crossed} | {vis} | {sig} | 0 |')
   ####
   totals = Counter(p['validity_status'] for p in probes)
   lines += [
@@ -276,7 +291,7 @@ def summary(plan, probes, rows, checks, flow):
     '',
     '### Nozzle results at fixed pressure',
     '',
-    'Each fraction counts returned region maps over attempted points. Area ratio and throat area give two views of the same cases.',
+    'Each fraction counts verified single-valued maps over attempted points. Area ratio and throat area give two views of the same cases.',
     '',
     '| Nozzle parameter | ' + ' | '.join(name for name, _ in fixed) + ' |',
     '| --- |' + ' ---: |' * len(fixed),
@@ -286,7 +301,7 @@ def summary(plan, probes, rows, checks, flow):
       cells = [f'{title} = {value}']
       for _, points in fixed:
         subset = [p for p in points if p[key] == value]
-        outputs = sum(p['regions'] == 'mapped' for p in subset)
+        outputs = sum(p['partition'] == 'unique' for p in subset)
         cells.append(f'{outputs}/{len(subset)}' if subset else '—')
       ####
       lines.append('| ' + ' | '.join(cells) + ' |')
@@ -304,7 +319,7 @@ def summary(plan, probes, rows, checks, flow):
     '',
     '### Delivery order and exit criteria',
     '',
-    'Deliver the simple region map first. Keep the research checks reproducible while extending visualization. Signature and FPA follow independently.',
+    'The first visualization milestone passes locally on mapped cases. Pressure limits and independent checks remain open. Signature and FPA follow independently.',
     '',
     '| Work | Stage | Close when |',
     '| --- | --- | --- |',
@@ -351,6 +366,7 @@ def build(plan, probes):
   points = []
   region_cases = []
   polygons = []
+  partition_rows = []
   for probe in probes:
     point = dict(probe)
     data = point.pop('region_data')
@@ -359,6 +375,23 @@ def build(plan, probes):
     field = data['field']
     if data['case']['case_id'] != point['case_id'] or (field is not None) != (point['regions'] == 'mapped'):
       raise ValueError(f"Spatial result and case disagree for {point['case_id']}")
+    ####
+    partition = data['partition']
+    if (partition is not None) != (point['partition'] == 'unique'):
+      raise ValueError(f"Partition and coverage status disagree for {point['case_id']}")
+    ####
+    if partition is not None:
+      if (field is None or partition['source_result_id'] != point['region_result_id']
+          or partition['case_id'] != point['case_id'] or len(partition['zones']) != point['partition_zone_count']):
+        raise ValueError(f"Partition lost its source for {point['case_id']}")
+      ####
+      for priority, zone in enumerate(partition['zones'], 1):
+        partition_rows.append({
+          **{k: v for k, v in partition.items() if k not in ('zones', 'outline_xr_m')},
+          'zone_priority': priority, **zone,
+          'polygon_xr_m': json.dumps(zone['polygon_xr_m'], allow_nan=False, separators=(',', ':')),
+        })
+      ####
     ####
     region_cases.append(dict(data, point=point))
     if field is None:
@@ -402,7 +435,7 @@ def build(plan, probes):
   if template.count('/* COVERAGE_DATA */') != 1:
     raise ValueError('Viewer requires a single dataset')
   ####
-  region_template = (ROOT / 'scripts/coverage_regions.html').read_text(encoding='utf-8')
+  region_template = (ROOT / 'src/exhaust_plume/products/coverage_regions.html').read_text(encoding='utf-8')
   if region_template.count('/* REGION_CASES */') != 1:
     raise ValueError('Region viewer requires a single dataset')
   ####
@@ -412,6 +445,7 @@ def build(plan, probes):
     MASTER: master,
     COVERAGE / 'regions.html': region_template.replace('/* REGION_CASES */', region_payload),
     COVERAGE / 'regions_v1.csv': csv_text(polygons),
+    COVERAGE / 'regions_partition_v1.csv': csv_text(partition_rows),
     COVERAGE / 'probes_v1.csv': csv_text(points),
     COVERAGE / 'first_cell_v1.csv': csv_text(flow),
     COVERAGE / 'matrix_v1.csv': csv_text(rows),

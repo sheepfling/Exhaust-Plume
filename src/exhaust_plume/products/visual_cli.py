@@ -8,7 +8,7 @@ import sys
 
 from exhaust_plume.contracts.errors import ProviderError
 from exhaust_plume.products._export_staging import stage_exports
-from exhaust_plume.products._visual_regions import export_regions
+from exhaust_plume.products._visual_regions import export_partition, export_regions
 from exhaust_plume.products.workflow_visual import (
   build_sectioned_tube_mesh,
   evaluate_visual_definition,
@@ -23,24 +23,40 @@ from exhaust_plume.validation.envelope import NozzleValidityCase
 
 
 def main(argv: list[str] | None = None) -> int:
-  parser = ArgumentParser(description='Export a straight sectioned tube or solve for simple plume regions.')
-  parser.add_argument('--regions', action='store_true', help='Solve one nozzle case and export axial/radial regions as JSON, CSV and offline HTML.')
-  parser.add_argument('--config', required=True, type=Path, help='JSON straight visual definition, or a NozzleValidityCase with --regions.')
+  parser = ArgumentParser(description='Export a straight sectioned tube, raw plume regions or a non-overlapping partition.')
+  mode = parser.add_mutually_exclusive_group()
+  mode.add_argument('--regions', action='store_true', help='Solve one nozzle case and export axial/radial regions as JSON, CSV and offline HTML.')
+  mode.add_argument('--partition', action='store_true', help='Export a supported one-cell partition as JSON, CSV and offline HTML.')
+  parser.add_argument('--sample-xr', nargs=2, type=getRangeLimitedType(float), metavar=('X', 'R'),
+                      help='With --partition, record the zone state or outside status at axial X and radius R in metres in visual_partition_case.json.')
+  parser.add_argument('--config', required=True, type=Path, help='JSON straight visual definition, or a NozzleValidityCase with --regions or --partition.')
   parser.add_argument('--output-dir', default=Path('visual-output'), type=Path)
   parser.add_argument('--maximum-section-count', type=getRangeLimitedType(int, min_val=2), default=None)
   parser.add_argument('--ring-segments', type=getRangeLimitedType(int, min_val=3), help='Tube mesh segments per ring (default 24).')
   parser.add_argument('--channel', default=None, help='Optional section channel used for preview coloring.')
   parser.add_argument('--time-s', type=getRangeLimitedType(float), default=0.0)
-  parser.add_argument('--no-preview', action='store_true', help='Skip the tube PNG or region HTML preview.')
+  parser.add_argument('--no-preview', action='store_true', help='Skip the tube PNG or offline HTML preview.')
   args = parser.parse_args(argv)
 
-  if args.regions:
+  if args.sample_xr is not None and not args.partition:
+    parser.error('--sample-xr requires --partition')
+  ####
+  if args.regions or args.partition:
     if any(value is not None for value in (args.maximum_section_count, args.ring_segments, args.channel)):
-      parser.error('--maximum-section-count, --ring-segments and --channel are tube options and cannot be used with --regions')
+      option = '--partition' if args.partition else '--regions'
+      parser.error(f'--maximum-section-count, --ring-segments and --channel are tube options and cannot be used with {option}')
     ####
+    overlap_count = 0
     try:
       case = NozzleValidityCase.model_validate_json(args.config.read_bytes(), strict=True)
-      paths, overlap_count = export_regions(case, args.output_dir, time_s=args.time_s, preview=not args.no_preview)
+      if args.partition:
+        paths = export_partition(
+          case, args.output_dir, time_s=args.time_s, preview=not args.no_preview,
+          sample_xr=None if args.sample_xr is None else (args.sample_xr[0], args.sample_xr[1]),
+        )
+      else:
+        paths, overlap_count = export_regions(case, args.output_dir, time_s=args.time_s, preview=not args.no_preview)
+      ####
     except (ArithmeticError, OSError, ProviderError, ValueError) as error:
       parser.error(str(error))
     ####

@@ -389,6 +389,21 @@ def main() -> None:
       assert len(list(csv.DictReader(stream))) == 6
     ####
     assert 'Overlapping regions' in (regions_dir / 'visual_regions.html').read_text(encoding='utf-8')
+    subprocess.run(
+      [visual_cli, '--partition', '--config', str(example_root / 'visual_regions_v1.json'),
+       '--sample-xr', '2.3', '0.1', '--output-dir', str(regions_dir)],
+      cwd=working_directory, check=True, capture_output=True, text=True,
+    )
+    partition = json.loads((regions_dir / 'visual_partition.json').read_text(encoding='utf-8'))
+    witness = json.loads((regions_dir / 'visual_partition_case.json').read_text(encoding='utf-8'))
+    assert partition['source_result_id'] == record['result_id']
+    assert len(partition['zones']) == 7
+    assert witness['sample']['zone'] == partition['zones'][5]
+    with (regions_dir / 'visual_partition.csv').open(encoding='utf-8', newline='') as stream:
+      assert len(list(csv.DictReader(stream))) == 7
+    ####
+    page = (regions_dir / 'visual_partition.html').read_text(encoding='utf-8')
+    assert 'id="sample-result"' in page and '/* REGION_CASES */' not in page
     for command, expected in (
       ([visual_cli, '--config', str(example_root / 'visual_asset_v1.json'),
         '--channel', 'core_radius_fraction',

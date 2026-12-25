@@ -2,14 +2,17 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
+import csv
 import json
 from pathlib import Path
 
 from exhaust_plume.contracts import (
   ApplicabilityStatus,
+  AxisymmetricZoneData,
   AxisymmetricZoneFieldRequest,
+  AxisymmetricZoneFieldResult,
   ImmutableProductSnapshot,
   Pose,
   SPATIAL_AXISYMMETRIC_ZONE_FIELD_V1,
@@ -32,7 +35,7 @@ from exhaust_plume.providers.shock_cell_visual import (
   ShockCellVisualDefinition,
   ShockCellVisualProvider,
 )
-from exhaust_plume.validation.envelope import NozzleValidityCase, evaluate_nozzle_case
+from exhaust_plume.validation.envelope import NozzleCaseAssessment, NozzleValidityCase, evaluate_nozzle_case
 
 
 @contextmanager
@@ -67,14 +70,12 @@ def region_snapshot(
 ####
 
 
-def export_regions(
+def _region_source(
   case: NozzleValidityCase,
-  output_dir: Path,
   *,
   time_s: float,
-  preview: bool,
-) -> tuple[tuple[Path, ...], int]:
-  """Publish retained x-r polygons with the original provider result and case record."""
+) -> tuple[NozzleCaseAssessment, NozzleExitState, AxisymmetricZoneFieldResult]:
+  """Require the same finite provider field for both region export modes."""
 
   assessment = evaluate_nozzle_case(case)
   if assessment.validity_status is ApplicabilityStatus.OUTSIDE:
@@ -102,7 +103,31 @@ def export_regions(
   if len(result.zones) != assessment.zone_count:
     raise ValueError(f'{case.case_id} provider region count differs from nozzle assessment')
   ####
+  return assessment, state, result
+####
 
+
+def _reject_collisions(output_dir: Path, *paths: Path) -> None:
+  """Reject any prior member of the export, including a stale preview."""
+  for path in paths:
+    target = output_dir / path.name
+    if target.exists() or target.is_symlink():
+      raise FileExistsError(f'{target} already exists, choose another --output-dir')
+    ####
+  ####
+####
+
+
+def export_regions(
+  case: NozzleValidityCase,
+  output_dir: Path,
+  *,
+  time_s: float,
+  preview: bool,
+) -> tuple[tuple[Path, ...], int]:
+  """Publish retained x-r polygons with the original provider result and case record."""
+
+  assessment, _, result = _region_source(case, time_s=time_s)
   # The typed result has no case ID or termination fields. Keep it intact and
   # bind its case record to both the original result and the gallery's CSV.
   data = _field_data(result)
@@ -126,16 +151,94 @@ def export_regions(
       report,
     )
     html = staging / 'visual_regions.html'
-    # Refuse stale HTML even on a data-only run.
-    for path in (*outputs, html):
-      target = output_dir / path.name
-      if target.exists() or target.is_symlink():
-        raise FileExistsError(f'{target} already exists, choose another --output-dir')
-      ####
-    ####
+    _reject_collisions(output_dir, *outputs, html)
     if preview:
       outputs += (write_interactive_product_gallery(result, html),)
     ####
   ####
   return tuple(output_dir / path.name for path in outputs), len(overlaps)
+####
+
+
+def _write_partition_csv(
+  path: Path,
+  lineage: Mapping[str, str | float],
+  zones: tuple[AxisymmetricZoneData, ...],
+) -> None:
+  """Keep the original floating-point coordinates and state at each partition zone."""
+  columns = (
+    *lineage, 'zone_priority', 'zone_id', 'cell_index', 'phase', 'region_type', 'region_label',
+    'geometry_status', 'polygon_xr_m_json', 'static_pressure_Pa', 'static_temperature_K',
+    'density_kgpm3', 'mach', 'shock_angle_rad', 'turn_angle_rad',
+  )
+  with path.open('w', encoding='utf-8', newline='') as stream:
+    writer = csv.DictWriter(stream, fieldnames=columns, lineterminator='\n')
+    writer.writeheader()
+    for priority, zone in enumerate(zones, start=1):
+      row = zone.model_dump(mode='json')
+      row['polygon_xr_m_json'] = json.dumps(row.pop('polygon_xr_m'), separators=(',', ':'), allow_nan=False)
+      writer.writerow({**lineage, 'zone_priority': priority, **row})
+    ####
+  ####
+####
+
+
+def export_partition(
+  case: NozzleValidityCase,
+  output_dir: Path,
+  *,
+  time_s: float,
+  preview: bool,
+  sample_xr: tuple[float, float] | None = None,
+) -> tuple[Path, ...]:
+  """Publish a partition and its source lineage without replacing raw regions."""
+  from exhaust_plume.products.region_partition import build_region_partition, write_partition_viewer
+
+  assessment, state, result = _region_source(case, time_s=time_s)
+  partition = build_region_partition(case, state, result)
+  metadata = result.metadata
+  lineage = {
+    'case_id': case.case_id,
+    'model_id': partition.model_id,
+    'boundary_rule': partition.boundary_rule,
+    'source_result_id': metadata.result_id,
+    'source_snapshot_id': metadata.snapshot.snapshot_id,
+    'time_s': metadata.snapshot.time_s,
+    'provider_id': metadata.provenance.provider_id,
+    'model_lineage_id': metadata.provenance.model_lineage_id,
+    'output_frame_id': metadata.output_frame_id,
+    'axis_definition': result.axis_definition,
+    'source_result_digest_sha256': canonical_digest(result),
+    'partition_digest_sha256': canonical_digest(partition),
+  }
+  record = {
+    **lineage,
+    'case': case.model_dump(mode='json'),
+    'assessment': assessment.model_dump(mode='json'),
+  }
+  if sample_xr is not None:
+    x, r = sample_xr
+    zone = partition.sample(x, r)
+    record['sample'] = {
+      'x_m': x, 'r_m': r,
+      'status': 'outside' if zone is None else 'inside',
+      'zone': None if zone is None else zone.model_dump(mode='json'),
+    }
+  ####
+
+  with stage_exports(output_dir) as staging:
+    data = staging / 'visual_partition.json'
+    table = staging / 'visual_partition.csv'
+    report = staging / 'visual_partition_case.json'
+    html = staging / 'visual_partition.html'
+    outputs = (data, table, report)
+    _reject_collisions(output_dir, *outputs, html)
+    data.write_text(partition.model_dump_json(indent=2) + '\n', encoding='utf-8')
+    _write_partition_csv(table, lineage, partition.zones)
+    report.write_text(json.dumps(record, indent=2, allow_nan=False) + '\n', encoding='utf-8')
+    if preview:
+      outputs += (write_partition_viewer(html, case, assessment, result, partition),)
+    ####
+  ####
+  return tuple(output_dir / path.name for path in outputs)
 ####

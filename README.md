@@ -13,13 +13,13 @@ identified in the [product map](docs/README.md#product-map).
   remains open.
 
 **Start with [spatial regions](docs/coverage/regions.html).** Open the HTML
-locally, choose a nozzle and pressure, then select a region to inspect its
-vertices and flow state. The exploratory maps cover straight circular
-nozzles and flag overlapping regions. See the
+locally, choose a nozzle and pressure, then click any point in the first
+cell to inspect its state. The exploratory maps cover straight circular
+nozzles. Switch to raw polygons for comparison. See the
 [visualization guide](docs/product_mvp.md#simple-spatial-regions) for exports.
 
 ```bash
-exhaust-plume-visualize --regions --config fixtures/products/visual_regions_v1.json --output-dir region-output
+exhaust-plume-visualize --partition --config fixtures/products/visual_regions_v1.json --sample-xr 2.3 0.1 --output-dir partition-output
 ```
 
 The [coverage matrix and master roadmap](docs/product_suite_master_plan_v1.md)

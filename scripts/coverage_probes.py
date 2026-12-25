@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from itertools import product
-from math import isfinite
+from fractions import Fraction
+from itertools import pairwise, product
+from math import fsum, isclose, isfinite
 
 from exhaust_plume import (
   AmbientInput, NozzleGeometry, VISUAL_SECTIONED_TUBE_V1, VisualSampling,
@@ -14,6 +15,7 @@ from exhaust_plume.contracts import (
   AxisymmetricZoneFieldRequest, SPATIAL_AXISYMMETRIC_ZONE_FIELD_CAPABILITY,
   SPATIAL_AXISYMMETRIC_ZONE_FIELD_V1,
 )
+from exhaust_plume.geometry import polygon_signed_area
 from exhaust_plume.models.shock_cells import ShockCellSolveConfig, solve_shock_cells
 from exhaust_plume.products import (
   GrayRadiationProfile, ModelSignatureSampling, ModelVisualizationLane,
@@ -21,6 +23,7 @@ from exhaust_plume.products import (
 )
 from exhaust_plume.products._region_geometry import overlap_pairs
 from exhaust_plume.products._visual_regions import region_snapshot
+from exhaust_plume.products.region_partition import build_region_partition
 from exhaust_plume.providers import ShockCellVisualDefinition
 from exhaust_plume.validation.lane_contracts import validate_straight_visual_result
 
@@ -134,6 +137,52 @@ def _signature(solved):
 ####
 
 
+def _exact_area(polygon):
+  # Independent of the floating shoelace diagnostic, use the exact rational
+  # represented by each binary coordinate to detect even subpixel gaps.
+  vertices = [(Fraction(x), Fraction(r)) for x, r in polygon]
+  return sum(a*d - b*c for (a, b), (c, d) in pairwise([*vertices, vertices[0]])) / 2
+####
+
+
+def _raw_terminal_areas(field, partition, pairs):
+  """Measure the original terminal hole relative to its intended outer slipline.
+
+  For reversed axis intercepts, the two oblique edges cross. The triangle
+  above the crossing is absent and the one below it is covered twice.
+  Check these areas against the independent raw perimeter and polygon sum.
+  """
+  polygons = [zone.polygon_xr_m for zone in field.zones]
+  end, j, _ = polygons[-1]
+  k = (end[0], 0.0)
+  outline = list(partition.outline_xr_m)
+  terminal = outline.index(partition.zones[-1].polygon_xr_m[-1])
+  outline[terminal:terminal+2] = [k, end]
+  total = polygon_signed_area(outline)
+  missing = duplicate = 0.0
+  if pairs:
+    if pairs != ((field.zones[-2].zone_id, field.zones[-1].zone_id),):
+      raise ValueError('Unexpected raw overlap outside terminal construction')
+    ####
+    _, g, h = polygons[-2]
+    if not g[0] < j[0] < h[0] < end[0]:
+      raise ValueError('Expected reversed terminal axis intercepts')
+    ####
+    descending = g[1] / (h[0] - g[0])
+    rising = (end[1] - j[1]) / (end[0] - j[0])
+    offset = (descending*(h[0] - j[0]) - j[1]) / (descending + rising)
+    crossing = (j[0] + offset, j[1] + rising*offset)
+    missing = abs(polygon_signed_area((g, crossing, end)))
+    duplicate = abs(polygon_signed_area((j, h, crossing)))
+  ####
+  covered = fsum(abs(polygon_signed_area(p)) for p in polygons)
+  if not isclose(covered + missing - duplicate, total, rel_tol=1e-12):
+    raise ValueError('Raw region areas do not reconcile with the intended first-cell outline')
+  ####
+  return missing, duplicate, missing / total
+####
+
+
 def run_probes():
   """Keep rejected points in the denominator and gate each downstream probe."""
 
@@ -145,6 +194,10 @@ def run_probes():
     row.update(shape='straight', nozzle='round', gas='perfect', time='steady', fpa='no resolved rays')
     row['visual'] = row['signature'] = row['regions'] = 'blocked'
     row.update(region_result_id='', overlapping_pairs=0)
+    row.update(partition='blocked', partition_zone_count=0, raw_gap_m2=None, raw_overlap_m2=None,
+               raw_gap_fraction=None, partition_area_m2=None, partition_relative_area_error=None,
+               partition_gap_m2=None, partition_overlapping_pairs=None, partition_end_x_m=None, raw_end_x_m=None)
+    partition = None
     field = None
     pairs = ()
     if row['validity_status'] != 'outside':
@@ -171,9 +224,25 @@ def run_probes():
           ####
           pairs = overlap_pairs(field.zones)
           row.update(regions='mapped', region_result_id=field.metadata.result_id, overlapping_pairs=len(pairs))
+          partition = build_region_partition(case, state, field)
+          missing, duplicate, fraction = _raw_terminal_areas(field, partition, pairs)
+          area = polygon_signed_area(partition.outline_xr_m)
+          covered = fsum(polygon_signed_area(z.polygon_xr_m) for z in partition.zones)
+          # Check the area independently after verifying paired edges.
+          gap = _exact_area(partition.outline_xr_m) - sum(_exact_area(z.polygon_xr_m) for z in partition.zones)
+          intersections = overlap_pairs(partition.zones)
+          if gap or intersections:
+            raise ValueError(f'{case.case_id}: incomplete partition or overlapping regions')
+          ####
+          row.update(partition='unique', partition_zone_count=len(partition.zones),
+                     raw_gap_m2=missing, raw_overlap_m2=duplicate, raw_gap_fraction=fraction,
+                     partition_area_m2=area, partition_relative_area_error=abs(covered-area)/area,
+                     partition_gap_m2=float(gap), partition_overlapping_pairs=len(intersections),
+                     partition_end_x_m=partition.zones[-1].polygon_xr_m[0][0],
+                     raw_end_x_m=field.zones[-1].polygon_xr_m[0][0])
           row['signature'] = _signature(solved)
         else:
-          row.update(regions='no zones', signature='no zones')
+          row.update(regions='no zones', partition='no zones', signature='no zones')
         ####
       ####
     ####
@@ -183,6 +252,7 @@ def run_probes():
       'case': case.model_dump(mode='json'),
       'field': field.model_dump(mode='json') if field is not None else None,
       'overlaps': pairs,
+      'partition': partition.model_dump(mode='json') if partition is not None else None,
     }
     yield {k: format(v, '.9g') if isinstance(v, float) else v for k, v in row.items()}
   ####

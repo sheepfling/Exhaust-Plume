@@ -40,6 +40,7 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 "exhaust_plume.etc" = ["*.yaml"]
+"exhaust_plume.products" = ["coverage_regions.html"]
 
 [tool.setuptools.dynamic]
 version = {attr = "exhaust_plume.constants.VERSION"}

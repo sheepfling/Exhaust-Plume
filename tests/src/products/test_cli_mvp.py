@@ -8,7 +8,7 @@ import sys
 import pytest
 
 from exhaust_plume.contracts import AxisymmetricZoneFieldResult, canonical_digest
-from exhaust_plume.products import _visual_regions, signature_cli, visual_cli
+from exhaust_plume.products import _visual_regions, region_partition, signature_cli, visual_cli
 from exhaust_plume.products._export_staging import stage_exports
 from exhaust_plume.products.signature_cli import main as signature_main
 from exhaust_plume.products.visual_cli import main as visual_main
@@ -319,6 +319,143 @@ def test_visual_regions_preserves_prior_files_and_stages_preview(tmp_path, monke
     visual_main(args)
   ####
   assert list(tmp_path.iterdir()) == [unrelated]
+####
+
+
+def test_visual_partition_binds_exact_state_and_keeps_raw_export(tmp_path, capsys) -> None:
+  args = ['--config', str(REGION_CONFIG), '--output-dir', str(tmp_path), '--no-preview', '--time-s', '3.25']
+  assert visual_main(['--regions', *args]) == 0
+  raw = {p: p.read_bytes() for p in tmp_path.iterdir()}
+  source = AxisymmetricZoneFieldResult.model_validate_json(raw[tmp_path / 'visual_regions.json'])
+  assert 'regions overlap' in capsys.readouterr().err
+
+  assert visual_main(['--partition', *args, '--sample-xr', '0.01', '0.01']) == 0
+  captured = capsys.readouterr()
+  assert 'regions overlap' not in captured.err
+  assert {Path(line).name for line in captured.out.splitlines()} == {
+    'visual_partition.json', 'visual_partition.csv', 'visual_partition_case.json',
+  }
+  assert not (tmp_path / 'visual_partition.html').exists()
+  assert all(path.read_bytes() == data for path, data in raw.items())
+
+  data = (tmp_path / 'visual_partition.json').read_bytes()
+  partition = region_partition.RegionPartition.model_validate_json(data)
+  assert json.loads(data) == partition.model_dump(mode='json')
+  record = json.loads((tmp_path / 'visual_partition_case.json').read_bytes())
+  assert record['case'] == json.loads(REGION_CONFIG.read_bytes())
+  assert record['assessment'] == json.loads(raw[tmp_path / 'visual_regions_case.json'])['assessment']
+  assert record['assessment']['zone_count'] == len(source.zones) == 6
+  assert len(partition.zones) == 7
+  assert record['model_id'] == partition.model_id
+  assert record['boundary_rule'] == partition.boundary_rule
+  assert record['source_result_id'] == partition.source_result_id == source.metadata.result_id
+  assert record['source_snapshot_id'] == partition.source_snapshot_id == source.metadata.snapshot.snapshot_id
+  assert record['time_s'] == source.metadata.snapshot.time_s == 3.25
+  assert record['source_result_digest_sha256'] == partition.source_result_digest_sha256 == canonical_digest(source)
+  assert record['partition_digest_sha256'] == canonical_digest(partition)
+  assert record['sample'] == {
+    'x_m': 0.01, 'r_m': 0.01, 'status': 'inside',
+    'zone': partition.zones[0].model_dump(mode='json'),
+  }
+  with (tmp_path / 'visual_partition.csv').open(encoding='utf-8', newline='') as stream:
+    rows = zip(csv.DictReader(stream), partition.zones, strict=True)
+    for priority, (row, zone) in enumerate(rows, start=1):
+      assert int(row['zone_priority']) == priority
+      for key in ('case_id', 'model_id', 'boundary_rule', 'source_result_id', 'source_snapshot_id', 'source_result_digest_sha256',
+                  'partition_digest_sha256', 'time_s', 'provider_id', 'model_lineage_id', 'output_frame_id', 'axis_definition'):
+        assert row[key] == str(record[key])
+      ####
+      values = zone.model_dump(mode='json')
+      assert json.loads(row['polygon_xr_m_json']) == values.pop('polygon_xr_m')
+      for key, value in values.items():
+        assert row[key] == ('' if value is None else str(value))
+      ####
+    ####
+  ####
+####
+
+
+def test_visual_partition_preview_embeds_the_exact_partition(tmp_path, monkeypatch) -> None:
+  monkeypatch.setitem(sys.modules, 'matplotlib', None)
+  assert visual_main(['--partition', '--config', str(REGION_CONFIG), '--output-dir', str(tmp_path)]) == 0
+  html = (tmp_path / 'visual_partition.html').read_text(encoding='utf-8')
+  payload = json.loads(html.split('<script id="cases" type="application/json">', 1)[1].split('</script>', 1)[0])
+  case, = payload
+  assert case['partition'] == json.loads((tmp_path / 'visual_partition.json').read_bytes())
+  assert case['case'] == json.loads(REGION_CONFIG.read_bytes())
+  assert canonical_digest(case['field']) == case['partition']['source_result_digest_sha256']
+  assert 'sample' not in json.loads((tmp_path / 'visual_partition_case.json').read_bytes())
+####
+
+
+@pytest.mark.parametrize('x,r', [(10.0, 0.0), (0.01, 1.0), (-1.0, 0.0)])
+def test_visual_partition_reports_outside_without_extrapolation(tmp_path, x, r) -> None:
+  assert visual_main([
+    '--partition', '--config', str(REGION_CONFIG), '--output-dir', str(tmp_path),
+    '--sample-xr', str(x), str(r), '--no-preview',
+  ]) == 0
+  record = json.loads((tmp_path / 'visual_partition_case.json').read_bytes())
+  assert record['sample'] == {'x_m': x, 'r_m': r, 'status': 'outside', 'zone': None}
+####
+
+
+@pytest.mark.parametrize('options', [
+  ['--regions', '--partition'], ['--sample-xr', '0', '0'], ['--regions', '--sample-xr', '0', '0'],
+  ['--partition', '--sample-xr', 'NaN', '0'], ['--partition', '--sample-xr', '0', 'inf'],
+  ['--partition', '--sample-xr', '1e999', '0'], ['--partition', '--sample-xr', '0'],
+  ['--partition', '--channel', 'mach'], ['--partition', '--ring-segments', '24'],
+  ['--partition', '--maximum-section-count', '8'],
+])
+def test_visual_partition_rejects_incompatible_or_nonfinite_arguments(tmp_path, options) -> None:
+  with pytest.raises(SystemExit) as error:
+    visual_main([*options, '--config', str(REGION_CONFIG), '--output-dir', str(tmp_path)])
+  ####
+  assert error.value.code == 2
+  assert not list(tmp_path.iterdir())
+####
+
+
+@pytest.mark.parametrize('change,reason', [
+  ({'ambient_pressure_Pa': 17342.37451543349}, 'no-pressure-mismatch'),
+  ({'ambient_pressure_Pa': 100000.0}, 'numerical_failure'),
+  ({'expansion_characteristics': 4, 'compression_characteristics': 2, 'ambient_pressure_Pa': 20402.793547568814}, 'Partition requires'),
+])
+def test_visual_partition_rejects_unsupported_sources_without_fallback(tmp_path, capsys, change, reason) -> None:
+  config = tmp_path / 'unsupported.json'
+  config.write_text(json.dumps(json.loads(REGION_CONFIG.read_bytes()) | change), encoding='utf-8')
+  output = tmp_path / 'result'
+  with pytest.raises(SystemExit) as error:
+    visual_main(['--partition', '--config', str(config), '--output-dir', str(output), '--no-preview'])
+  ####
+  assert error.value.code == 2
+  assert reason in capsys.readouterr().err
+  assert not output.exists()
+####
+
+
+@pytest.mark.parametrize('suffix', ['.json', '.csv', '_case.json', '.html'])
+def test_visual_partition_rejects_existing_files_even_without_preview(tmp_path, suffix) -> None:
+  previous = tmp_path / f'visual_partition{suffix}'
+  previous.write_text('previous', encoding='utf-8')
+  with pytest.raises(SystemExit):
+    visual_main(['--partition', '--config', str(REGION_CONFIG), '--output-dir', str(tmp_path), '--no-preview'])
+  ####
+  assert list(tmp_path.iterdir()) == [previous]
+  assert previous.read_text(encoding='utf-8') == 'previous'
+####
+
+
+def test_visual_partition_stages_preview_before_publication(tmp_path, monkeypatch) -> None:
+  def fail(path, *args):
+    path.write_text('partial', encoding='utf-8')
+    raise OSError('preview failed')
+  ####
+
+  monkeypatch.setattr(region_partition, 'write_partition_viewer', fail)
+  with pytest.raises(SystemExit):
+    visual_main(['--partition', '--config', str(REGION_CONFIG), '--output-dir', str(tmp_path)])
+  ####
+  assert not list(tmp_path.iterdir())
 ####
 
 

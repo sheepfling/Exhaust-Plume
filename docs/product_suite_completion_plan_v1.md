@@ -4,6 +4,30 @@ The [coverage matrix and master roadmap](product_suite_master_plan_v1.md)
 owns current scope, status and priorities. Earlier queues in this ledger
 describe their respective candidates.
 
+### 2026-12-25 — Single-valued first-cell maps (WP2-R)
+
+The original solver used different intercepts on the axis for the two
+terminal shocks. In 84 cases the compression polygon crossed itself and
+was discarded. This left a gap above the crossing and duplicated the
+interior below it. The other three cases had a finite interval of turned
+flow along the axis. The original outputs remain available in the viewer.
+
+The [derived partition](coverage/regions_partition_v1.csv) uses one
+reflection point. The attached weak shock returns through the actual
+incoming turn and meets the inward slipline at a new terminal station.
+The fan interface is split at the existing wave intersection to give
+both sides identical vertices. All 87 available fields now have a
+single-valued first cell, totaling 711 polygons. The 27 matched and 102
+blocked cases remain without region fields.
+
+Opposed interior edges, exact signed areas and overlap checks pass.
+Regression tests query each edge, vertex and both sides of internal
+boundaries. An independent scan checked 2,844 profiles. Python and the
+viewer agreed on 48,528 point queries. The example at (2.3, 0.1) m now
+returns the pressure-equalization state. The four open solver checks
+below still limit physical interpretation. Next investigate pressure
+transitions and the shock-free display domain.
+
 ### 2026-12-25 — Simple spatial regions first (WP2-R)
 
 The [region viewer](coverage/regions.html) and [polygon table](coverage/regions_v1.csv)

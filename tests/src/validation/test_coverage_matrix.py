@@ -301,3 +301,178 @@ def test_first_view_reproduces_the_command_line_example(tmp_path):
   record = json.loads((tmp_path / 'visual_regions_case.json').read_bytes())
   assert record['overlapping_zone_pairs'] == entry['overlaps']
 ####
+
+
+def _partitions():
+  from exhaust_plume.products.region_partition import RegionPartition
+
+  for entry in _region_cases():
+    if entry['partition'] is not None:
+      yield entry, RegionPartition.model_validate(entry['partition'])
+    ####
+  ####
+####
+
+
+def test_partition_inventory_counts_geometry_checks_separately_from_raw_solver():
+  rows = _csv('matrix_v1.csv')
+  assert sum(int(row['partition_outputs']) for row in rows) == 87
+  assert sum(int(row['partition_zones']) for row in rows) == 711
+  assert sum(int(row['maps_with_gaps']) for row in rows) == 84
+  assert sum(int(row['maps_with_overlap']) for row in rows) == 84
+  assert all(row['partitions_with_overlap'] == row['partitions_with_gaps'] == '0' for row in rows)
+  points = _csv('probes_v1.csv')
+  assert Counter(p['partition'] for p in points) == {'unique': 87, 'no zones': 27, 'blocked': 102}
+  for entry, point in zip(_region_cases(), points, strict=True):
+    if point['regions'] != 'mapped':
+      assert entry['partition'] is None
+      assert point['partition_gap_m2'] == point['partition_overlapping_pairs'] == ''
+      continue
+    ####
+    assert point['partition'] == 'unique'
+    assert point['partition_gap_m2'] == point['partition_overlapping_pairs'] == '0'
+    assert float(point['partition_relative_area_error']) < 1e-12
+    assert (float(point['raw_gap_m2']) > 0) == (float(point['raw_overlap_m2']) > 0) == (point['overlapping_pairs'] == '1')
+    assert int(point['partition_zone_count']) == (7 if point['regime'] == 'underexpanded' else 9)
+  ####
+  rows = _csv('regions_partition_v1.csv')
+  by_zone = {(row['case_id'], row['zone_id']): row for row in rows}
+  assert len(rows) == len(by_zone) == 711
+  for entry, part in _partitions():
+    assert part.source_result_id == entry['field']['metadata']['result_id']
+    for priority, z in enumerate(part.zones, 1):
+      row = by_zone.pop((part.case_id, z.zone_id))
+      assert int(row['zone_priority']) == priority
+      assert row['boundary_rule'] == part.boundary_rule
+      assert row['source_result_digest_sha256'] == part.source_result_digest_sha256
+      assert json.loads(row['polygon_xr_m']) == z.model_dump(mode='json')['polygon_xr_m']
+      assert float(row['static_pressure_Pa']) == z.static_pressure_Pa
+    ####
+  ####
+  assert not by_zone
+####
+
+
+def test_derived_terminal_reflection_is_forward_and_returns_to_axial_flow():
+  from math import atan2
+
+  for entry, part in _partitions():
+    raw = entry['field']['zones']
+    for old, z in zip(raw[:len(part.zones)-2], part.zones[:-2], strict=True):
+      for key, value in z.model_dump(mode='json').items():
+        if key != 'polygon_xr_m':
+          assert old[key] == value
+        ####
+      ####
+    ####
+    fan, incident, reflected = part.zones[-3:]
+    g, h, i = incident.polygon_xr_m
+    assert fan.polygon_xr_m[1:] == (h, g)
+    assert reflected.polygon_xr_m == (i, h, (i[0], 0.0))
+    assert g[0] < h[0] < i[0] and g[1] > i[1] > h[1] == 0.0
+    assert incident.static_pressure_Pa == pytest.approx(entry['case']['ambient_pressure_Pa'], rel=1e-10)
+    assert incident.turn_angle_rad == reflected.turn_angle_rad
+    assert atan2(g[1], h[0]-g[0]) == pytest.approx(incident.shock_angle_rad, abs=1e-12)
+    assert atan2(g[1]-i[1], i[0]-g[0]) == pytest.approx(incident.turn_angle_rad, abs=1e-12)
+    assert atan2(i[1], i[0]-h[0]) == pytest.approx(reflected.shock_angle_rad-incident.turn_angle_rad, abs=1e-12)
+    assert part.sample(*h) == reflected
+    assert part.sample(*i) == reflected
+    assert part.sample(*g) == incident
+  ####
+####
+
+
+def test_unique_zone_at_each_vertex_edge_and_either_side_of_shared_boundaries():
+  from math import hypot
+  from itertools import pairwise
+
+  for _, part in _partitions():
+    owners = {}
+    for z in part.zones:
+      points = z.polygon_xr_m
+      for a, b in pairwise((*points, points[0])):
+        owners[a] = z
+        midpoint = ((a[0]+b[0])/2, (a[1]+b[1])/2)
+        owners[midpoint] = z
+        # Every polygon is counterclockwise, so its interior lies to the left.
+        dx, dr = b[0]-a[0], b[1]-a[1]
+        assert hypot(dx, dr) > 0
+        assert part.sample(midpoint[0]-dr*1e-8, midpoint[1]+dx*1e-8) == z
+      ####
+    ####
+    for pt, z in owners.items():
+      assert part.sample(*pt) == z
+    ####
+    for a, b in pairwise((*part.outline_xr_m, part.outline_xr_m[0])):
+      dx, dr = b[0]-a[0], b[1]-a[1]
+      assert part.sample((a[0]+b[0])/2+dr*1e-8, (a[1]+b[1])/2-dx*1e-8) is None
+    ####
+  ####
+####
+
+
+def test_partition_rejects_missing_regions_double_coverage_and_invalid_points():
+  from exhaust_plume.products.region_partition import RegionPartition
+
+  _, part = next(_partitions())
+  for invalid in (float('nan'), float('inf'), float('-inf')):
+    with pytest.raises(ValueError, match='finite'):
+      part.sample(invalid, 0.0)
+    ####
+  ####
+  for change in ('gap', 'duplicate', 'reverse', 'moved'):
+    data = part.model_dump()
+    zones = list(data['zones'])
+    if change == 'gap':
+      zones.pop(-2)
+    elif change == 'duplicate':
+      zones.append({**zones[0], 'zone_id': 'another-id'})
+    elif change == 'reverse':
+      zones[-1]['polygon_xr_m'] = zones[-1]['polygon_xr_m'][::-1]
+    else:
+      top, axis, end = zones[-1]['polygon_xr_m']
+      zones[-1]['polygon_xr_m'] = top, (axis[0]+1e-9, axis[1]), end
+    ####
+    with pytest.raises(ValueError, match='partition|orientation'):
+      RegionPartition.model_validate({**data, 'zones': zones})
+    ####
+  ####
+####
+
+
+def test_command_and_viewer_agree_inside_original_terminal_gap(tmp_path):
+  from exhaust_plume.products.visual_cli import main
+
+  fixture = coverage.ROOT / 'fixtures/products/visual_regions_v1.json'
+  assert main(['--partition', '--config', str(fixture), '--output-dir', str(tmp_path), '--sample-xr', '2.3', '0.1']) == 0
+  entry, part = next((e, p) for e, p in _partitions() if p.case_id == 'T2-A2-G2-under')
+  assert entry['partition'] == json.loads((tmp_path / 'visual_partition.json').read_bytes())
+  witness = json.loads((tmp_path / 'visual_partition_case.json').read_bytes())
+  assert witness['sample']['zone']['zone_id'] == 'cell-1-zone-6'
+  assert witness['sample']['zone'] == part.sample(2.3, 0.1).model_dump(mode='json')
+  # A point in the old double-covered sliver now has just the upstream fan state.
+  assert part.sample(2.30, 0.001) == part.zones[4]
+####
+
+
+def test_partition_does_not_repair_unrelated_defects_or_rebind_a_different_case():
+  from exhaust_plume.contracts import AxisymmetricZoneFieldResult
+  from exhaust_plume.products.region_partition import build_region_partition
+  from scripts.coverage_probes import _exit
+
+  entry = next(e for e in _region_cases() if e['case']['case_id'] == 'T2-A2-G2-under')
+  case = next(c for _, c in study_cases() if c.case_id == entry['case']['case_id'])
+  field = AxisymmetricZoneFieldResult.model_validate(entry['field'])
+  state = _exit(case)
+  different = case.model_copy(update={'ambient_pressure_Pa': case.ambient_pressure_Pa * 1.01})
+  with pytest.raises(ValueError, match='does not match'):
+    build_region_partition(different, state, field)
+  ####
+  for index, vertex, message in ((2, 1, 'off the descending edge'), (3, 0, 'Inconsistent upstream')):
+    data = field.model_dump(mode='json')
+    data['zones'][index]['polygon_xr_m'][vertex][1] += 1e-5
+    with pytest.raises(ValueError, match=message):
+      build_region_partition(case, state, AxisymmetricZoneFieldResult.model_validate(data))
+    ####
+  ####
+####
