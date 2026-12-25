@@ -55,6 +55,8 @@ include scripts/__init__.py
 include scripts/coverage_matrix.html
 include scripts/coverage_matrix.py
 include scripts/coverage_probes.py
+include scripts/validate_external_corpus_alignment.py
+include scripts/verify_validation_corpus.py
 include tests/fixtures/physics/first_mvp_regression_v1.json
 include tests/src/models/gas/test_frozen_mixture.py
 include tests/src/models/moc/test_axisymmetric_nozzle_euler.py

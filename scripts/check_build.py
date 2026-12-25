@@ -70,6 +70,15 @@ TOOLING_VERIFICATION_FILES = (
 ROADMAP_VERIFICATION_FILES = (
   'scripts/check_candidate_inventory.py',
   'tests/src/validation/test_candidate_inventory.py',
+  'scripts/__init__.py',
+  'scripts/coverage_matrix.py',
+  'scripts/coverage_matrix.html',
+  'scripts/coverage_probes.py',
+  'scripts/validate_external_corpus_alignment.py',
+  'scripts/verify_validation_corpus.py',
+  'tests/fixtures/physics/first_mvp_regression_v1.json',
+  'docs/solver_fidelity_matrix_v1.json',
+  'tests/src/validation/test_coverage_matrix.py',
 )
 PRODUCT_EXAMPLE_ASSETS = (
   'visual_asset_v1.json',
