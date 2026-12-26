@@ -1,0 +1,198 @@
+{
+  "paper": "K. B. M. Q. Zaman (1998), Asymptotic spreading rate of initially compressible jets — experiment and analysis, Physics of Fluids 10",
+  "doi": "10.1063/1.869778",
+  "record": "https://ntrs.nasa.gov/citations/20000002813",
+  "pdf": "https://ntrs.nasa.gov/api/citations/20000002813/downloads/20000002813.pdf?attachment=true",
+  "sha256": "d7cc6f7519ed89fa16862c664f9b19b7dffe397e52c815acbcafd2237bbccd41",
+  "rights": "NASA NTRS lists public distribution and US government work, public use permitted. Archive numeric readings only.",
+  "purpose": "Compare far-field mass uptake and centerline speed decay across the transition from subsonic discharge to choked and supersonic flow. Test the effect of shear on plume extent separately. No change to any atlas default.",
+  "separation": "The figures and reported low-speed spreading coefficient were inspected before scoring. The plotted markers and the curve are different evidence. Never include the drawn curve as a measurement. This is a diagnostic, not a blind test.",
+  "axes": "Pixel centers on the full 300 dpi bilevel scans, origin at upper left. Frames in TL, TR, BL, BR order. Rectify the four corners by bilinear interpolation. Use bounding box centers of circles and downward triangles. Retain all markers of 5a, 6a and 8a–b independently. No matching by nearest Mach number.",
+  "raster_sha256": {
+    "3": "76b505d3f54c610f3ccc7b6ff1f51c14830dc71fb68a36b7ff8b0fa02886f75c",
+    "4": "1f284b20778f7ae2cdbf50a02cd0a5f88c0b5b52ba6fa297e13539da54d1c2fd",
+    "5": "499a5906a3fca056232d020ea0279bc610a4bba686d9204317aa2d25e5fb3832"
+  },
+  "reading_pixels": 4,
+  "slopes": [
+    {
+      "fig": "5a",
+      "page": 4,
+      "nozzle": "convergent",
+      "value": "K",
+      "x": [0, 3],
+      "y": [0.1, 0.4],
+      "frame": [
+        [605.72, 236.24],
+        [1282.54, 233.85],
+        [614.32, 819.69],
+        [1290.65, 817.96]
+      ],
+      "points": [
+        [677, 481],
+        [765, 494],
+        [823, 520],
+        [868, 585],
+        [920, 535],
+        [980, 602],
+        [1019, 661],
+        [1057, 691]
+      ]
+    },
+    {
+      "fig": "6a",
+      "page": 4,
+      "nozzle": "divergent",
+      "value": "K",
+      "x": [0, 3],
+      "y": [0.1, 0.4],
+      "frame": [
+        [1701.56, 200.89],
+        [2372.65, 202.77],
+        [1707.95, 783.88],
+        [2379.82, 785.22]
+      ],
+      "points": [
+        [1806, 483],
+        [1835, 493],
+        [1865, 471],
+        [1917, 462],
+        [1976, 481],
+        [2062, 558],
+        [2092, 577]
+      ]
+    },
+    {
+      "fig": "8a",
+      "page": 5,
+      "nozzle": "convergent",
+      "value": "C",
+      "x": [0, 3],
+      "y": [0, 0.2],
+      "frame": [
+        [1634.09, 198.85],
+        [2315.63, 197.77],
+        [1642.1, 786.81],
+        [2321.09, 785.25]
+      ],
+      "points": [
+        [1700, 316],
+        [1788, 331],
+        [1851, 340],
+        [1897, 428],
+        [1949, 512],
+        [2008, 578],
+        [2049, 599],
+        [2084, 611]
+      ]
+    },
+    {
+      "fig": "8b",
+      "page": 5,
+      "nozzle": "divergent",
+      "value": "C",
+      "x": [0, 3],
+      "y": [0, 0.4],
+      "frame": [
+        [1641.17, 862.05],
+        [2327.43, 856.96],
+        [1652.81, 1452.33],
+        [2337.79, 1447.6]
+      ],
+      "points": [
+        [1754, 1222],
+        [1784, 1238],
+        [1814, 1241],
+        [1863, 1111],
+        [1921, 1169],
+        [1989, 1257],
+        [2010, 1271],
+        [2040, 1262]
+      ]
+    }
+  ],
+  "stations": {
+    "fig": "4",
+    "page": 3,
+    "nozzle": "convergent",
+    "value": "flow_ratio",
+    "x": [10, 70],
+    "y": [2, 12],
+    "frame": [
+      [1616.79, 207.08],
+      [2282.85, 206.42],
+      [1620.97, 898.01],
+      [2286.74, 898.1]
+    ],
+    "selection": "Use every readable symbol with x/D above 18. Exclude the overlapping first station at 14 and the 1.37 point clipped at the top of the graph. Use the plotted Mach labels and read both station coordinates from the graph. The triangles pointing up denote 0.96, squares 1.14.",
+    "points": {
+      "0.31": [
+        [1720, 667]
+      ],
+      "0.96": [
+        [1720, 695],
+        [1776, 615],
+        [1843, 519]
+      ],
+      "1.14": [
+        [1720, 718],
+        [1776, 644],
+        [1843, 554]
+      ],
+      "1.37": [
+        [1719, 572],
+        [1775, 481],
+        [1842, 381]
+      ],
+      "1.63": [
+        [1720, 756],
+        [1776, 696],
+        [1843, 614],
+        [1953, 474],
+        [2064, 329]
+      ],
+      "1.97": [
+        [1777, 814],
+        [1844, 759],
+        [2020, 602],
+        [2129, 494],
+        [2239, 381]
+      ]
+    }
+  },
+  "model": {
+    "nozzles": {
+      "convergent": {
+        "throat_m": 0.0127,
+        "exit_m": 0.0127
+      },
+      "divergent": {
+        "throat_m": 0.02289,
+        "exit_m": 0.0254
+      }
+    },
+    "gas": "air",
+    "gamma": 1.4,
+    "gas_molar_mass": 0.0289647,
+    "reservoir_K": 295,
+    "ambient_K": 295,
+    "ambient_Pa": 101325,
+    "primary_shear": 0.06,
+    "other_shear": [
+      0.07,
+      0.075,
+      0.105
+    ],
+    "shear_basis": "0.070 corresponds to a normalized mass slope 0.28 at zero Mach in the paper. Include the existing scalar comparisons 0.075 and 0.105. Do not fit to these readings.",
+    "rim": 0.01,
+    "aligned_grids": [
+      [32, 161],
+      [64, 641],
+      [128, 1281]
+    ],
+    "pressure": "Use the existing atlas pressure trials when applicable. Launch with the actual back pressure and axial exit. Keep all bulk adjustments explicit.",
+    "slopes": "Use normalized x/D. Compare d(m/m_e)/d(x/D) and d(U_e/U_center)/d(x/D) in the analytic far limit. Verify with the native solution from 200 to 300 D. U_e means discharge speed, not the fully expanded speed. Check Mach reading bounds at ±4 pixels horizontally. Report any branch change.",
+    "stations": "Integrate mass using native ring density, area and axial velocity through the outermost ring at or above 1% of centerline Mach. Interpolate section integrals in x/D. Also report the whole modeled flux. Keep stations separate from slopes, since the measurements overlap.",
+    "scoring": "Report signed mean model minus observed and RMS differences by nozzle and quantity. Report finite distances separately. Use all retained points. A ±4 pixel sensitivity is a reading check and does not express measurement accuracy. Neither mass flux nor velocity measures the end of the diluted gas."
+  }
+}
