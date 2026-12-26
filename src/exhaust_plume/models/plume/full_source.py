@@ -168,6 +168,8 @@ class PressureTrial(_FiniteModel):
 PRESSURE_RINGS = (32, 64, 96, 128, 192)
 PRESSURE_TRIALS = (PressureTrial(rings=192, step_divisor=2, budget_multiplier=2),
                    PressureTrial(rings=256, budget_multiplier=2))
+FINE_PRESSURE_TRIALS = (PressureTrial(rings=384, budget_multiplier=4),
+                        PressureTrial(rings=512, budget_multiplier=4))
 
 
 def _pressure_key(entry: int | PressureTrial) -> tuple[int, int]:
@@ -370,10 +372,11 @@ class FullPlumeCase(_FiniteModel):
     return FullPlumeCase.model_validate(spec)
   ####
 
-  def with_pressure_checks(self) -> FullPlumeCase:
+  def with_pressure_checks(self, *, fine: bool = False) -> FullPlumeCase:
     """Add missing atlas pressure trials while respecting custom grids and budgets."""
     present = {(self.march.rings, 1), *map(_pressure_key, self.verification_rings)}
-    additions = tuple(entry for entry in (*PRESSURE_RINGS, *PRESSURE_TRIALS) if _pressure_key(entry) not in present)
+    extra = FINE_PRESSURE_TRIALS if fine else ()
+    additions = tuple(entry for entry in (*PRESSURE_RINGS, *PRESSURE_TRIALS, *extra) if _pressure_key(entry) not in present)
     if not additions:
       return self
     ####

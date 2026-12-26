@@ -284,6 +284,20 @@ def test_standard_pressure_checks_extend_custom_grids_and_preserve_existing_budg
 ####
 
 
+def test_fine_pressure_checks_keep_the_standard_and_user_trials_without_duplicates():
+  custom = PressureTrial(rings=384, budget_multiplier=6)
+  base = _case(verification_rings=(custom, 36))
+  checked = base.with_pressure_checks(fine=True)
+  assert checked.verification_rings == (*base.with_pressure_checks().verification_rings,
+                                         PressureTrial(rings=512, budget_multiplier=4))
+  assert checked.with_pressure_checks(fine=True) is checked
+  assert checked.with_pressure_checks() is checked
+  assert FullPlumeCase.model_validate_json(checked.model_dump_json(), strict=True) == checked
+  end = base.model_copy(update={'march': base.march.model_copy(update={'rings': 512})})
+  assert len(end.with_pressure_checks(fine=True).verification_rings) == len(checked.verification_rings)-1
+####
+
+
 def test_strong_expansion_has_no_implicit_pressure_or_cell_cutoff():
   from exhaust_plume.models.plume.full_plume import coupled_decay_distance
 

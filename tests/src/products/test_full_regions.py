@@ -741,6 +741,23 @@ def test_aligned_exhaust_cli_retains_panel_geometry_in_json_arrays_view_and_cuta
 ####
 
 
+def test_cli_fine_checks_add_high_resolution_trials_and_respect_the_full_mode(tmp_path):
+  config, out = tmp_path/'in.json', tmp_path/'out'
+  base = _case(profile={'nodes': 32})
+  config.write_text(base.model_dump_json(), encoding='utf-8')
+  args = ['--config', str(config), '--output-dir', str(out), '--fine-pressure-checks']
+  # A subsonic discharge needs no external march even with all nine checks enabled.
+  assert visual_cli.main(['--full', *args, '--ambient-pressure', '1000000', '--crosswind', '0', '0', '--no-preview']) == 0
+  payload = json.loads((out/'visual_full.json').read_bytes())
+  case = FullPlumeCase.model_validate_json(json.dumps(payload['config']), strict=True)
+  assert case.verification_rings == base.with_pressure_checks(fine=True).verification_rings
+  assert not payload['radial_checks']
+  with pytest.raises(SystemExit):
+    visual_cli.main(['--train', *args])
+  ####
+####
+
+
 def test_cli_combines_custom_contour_atmosphere_and_concentration_and_rejects_an_inconsistent_throat(tmp_path):
   config, out = tmp_path/'input.json', tmp_path/'output'
   base = _case(profile={'nodes': 32})

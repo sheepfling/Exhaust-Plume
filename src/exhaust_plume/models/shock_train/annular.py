@@ -582,8 +582,13 @@ def annular_march(exit_state: NozzleExitState, ambient_pressure_Pa: float, setti
   else:
     distance = settings.max_axial_distance_m
     xmax = np.inf if distance is None else distance/e.radius_m
+    # A single 512-ring run can exceed a gigabyte. Keep its audited
+    # summary in the verification cache, but release the full history.
+    integrate = _march if settings.rings <= 256 else _march.__wrapped__
     with np.errstate(divide='raise', invalid='raise', over='raise'):
-      x, data, boundaries, stop, rejected = _march(gas.gamma, e.mach, e.static_pressure_Pa/ambient_pressure_Pa, xmax, exit_lip_slope, **settings.model_dump())
+      x, data, boundaries, stop, rejected = integrate(
+        gas.gamma, e.mach, e.static_pressure_Pa/ambient_pressure_Pa, xmax, exit_lip_slope, **settings.model_dump(),
+      )
     ####
     radii, u, v, pressure = data.transpose(1, 0, 2)
   ####
