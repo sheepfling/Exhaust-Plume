@@ -1,7 +1,7 @@
 """Conditional pressure trains after a choked opening in a continuum atmosphere.
 
 Retain the unmodified pressure-adjustment control for each input. Test three
-short isentropic launches on the five standard wave grids. All wind cases
+short isentropic launches on the seven pressure trials. All wind cases
 start from the same audited core on each grid and launch.
 """
 
@@ -19,7 +19,7 @@ from exhaust_plume.models.plume.full_source import ConvergentNozzle, FullPlumeCa
 from exhaust_plume.products._visual_full import full_preview, full_record, inventory_rows, render_full_html
 from exhaust_plume.products.full_regions import dimensions, solve_full_plume
 from exhaust_plume.products.plume_concentration import concentration_regions
-from scripts.coverage_full import FIXTURE, FULL_GRIDS, _row, _round, _wind_control, full_cases
+from scripts.coverage_full import FIXTURE, PRESSURE_KEYS, _row, _round, _wind_control, full_cases
 from scripts.coverage_matrix import COVERAGE, csv_text
 
 DROPS = (.001, .002, .004)
@@ -27,12 +27,15 @@ PRIMARY = .002
 EXTRA_RATIOS = tuple(i/5 for i in range(11, 25) if i != 15)
 
 
-def sources():
+def sources(primary=None):
   """Every original sonic-exit stop plus evenly spaced reservoir ratios from 2 to 5."""
   example = FullPlumeCase.model_validate_json(FIXTURE.read_bytes(), strict=True)
-  with (COVERAGE/'full_plumes_v1.csv').open(encoding='utf-8') as stream:
-    ledger = {r['case_id']: r for r in csv.DictReader(stream) if r['train_status'] == 'sonic-exit'}
+  if primary is None:
+    with (COVERAGE/'full_plumes_v1.csv').open(encoding='utf-8') as stream:
+      primary = list(csv.DictReader(stream))
+    ####
   ####
+  ledger = {r['case_id']: r for r in primary if r.get('train_status') == 'sonic-exit'}
   for suite, height, base in full_cases(example.march):
     if not isinstance(base.geometry, ConvergentNozzle) or base.case_id+'-still' not in ledger:
       continue
@@ -66,11 +69,18 @@ def sources():
 ####
 
 
+def sonic_case(base, drop):
+  """Retain the primary controls, then independently refine spacing and rings."""
+  return base.with_sonic_start(drop).with_pressure_checks()
+####
+
+
 def _case(job):
   (name, height, original, members), drop = job
-  primary = members[0].with_sonic_start(drop)
+  primary = sonic_case(members[0], drop)
   core = solve_core(primary, discharge(primary))
-  if tuple(g.rings for g in core.grids) != FULL_GRIDS or core.route not in ('train', 'bulk'):
+  trials = tuple(g.rings if g.step_divisor == 1 else f'{g.rings}_half' for g in core.grids)
+  if trials != PRESSURE_KEYS or core.route not in ('train', 'bulk'):
     raise ValueError('Missing grid or unfinished pressure march at '+name)
   ####
   rows, records, plots = [], [], []
@@ -79,7 +89,7 @@ def _case(job):
     if old.core.route != 'bulk' or old.core.stop != 'sonic-exit' or not old.end_m:
       raise ValueError('Expected a choked unmodified control at '+base.case_id)
     ####
-    case = base.with_sonic_start(drop)
+    case = sonic_case(base, drop)
     if discharge(case) != core.source or case.march != primary.march or case.ambient_pressure_Pa != primary.ambient_pressure_Pa:
       raise ValueError('Incompatible common pressure solution at '+case.case_id)
     ####
@@ -109,8 +119,8 @@ def _case(job):
                    bulk_axial_m=before.axial_reach_m, bulk_drift_m=before.crosswind_drift_m)
     row = _row(flow, r, 'sonic', height, source_id, 'sonic')
     row.update(control)
-    for check in r['radial_checks']:
-      row.update({f"{k}_{check['rings']}": v for k, v in check['sonic'].items()})
+    for grid, check in zip(PRESSURE_KEYS, r['radial_checks'], strict=True):
+      row.update({f'{k}_{grid}': v for k, v in check['sonic'].items()})
     ####
     rows.append(_round(row))
     del r['claim_limits']

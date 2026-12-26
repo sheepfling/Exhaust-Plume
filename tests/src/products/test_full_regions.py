@@ -589,3 +589,121 @@ def test_cli_new_operating_conditions_recompute_all_outputs_and_preserve_the_inp
   assert window['config']['total_pressure_Pa'] == 1800000. and window['config']['ambient_temperature_K'] == 230.
   assert src.read_text() == case.model_dump_json()
 ####
+
+
+@pytest.mark.parametrize('wind', [(0., 0., 0.), (0., -30., 40.)])
+def test_aligned_rings_collapse_at_dilution_without_leaving_empty_point_owners(wind):
+  from exhaust_plume.products.full_regions import exhaust_radii
+  from exhaust_plume.products.plume_concentration import concentration_regions
+  from exhaust_plume.products.plume_inventory import spatial_inventory
+
+  cuts = (.5, .1, .075, .05, .01)
+  base = _case(profile={'nodes': 32}, wind_mps=wind).with_concentration_edges(cuts)
+  flow = solve_full_plume(base)
+  s, p = flow.sections, flow.profile
+  assert flow.audit.maximum_error < 1.e-8
+  assert np.isfinite(exhaust_radii(flow, (.9, .99, np.nextafter(1., 0.)))).all()
+  regions = concentration_regions(flow, cuts)
+  inventory = spatial_inventory(flow, regions)
+  widths = np.diff(p.outer_radius_m, axis=1, prepend=s.core_radius_m[:, None])
+  assert np.all(inventory.layer_volume_m3[widths == 0.] == 0.)
+  assert np.all(inventory.layer_volume_m3[widths > 0.] > 0.)
+  expected = np.count_nonzero(widths) + np.count_nonzero(s.core_radius_m)*base.march.rings
+  assert full_record(flow, regions=regions, inventory=inventory)['region_count'] == expected
+  for r in regions:
+    # The moving boundary uses the same slot on both sides of the
+    # midplane. It closes at the last station where the peak equals it.
+    mid = .5*(r.radius_m[:-1]+r.radius_m[1:])
+    np.testing.assert_allclose(r.upstream_mid_radius_m, mid, atol=1.e-12)
+    np.testing.assert_allclose(r.downstream_mid_radius_m, mid, atol=1.e-12)
+    tip = np.searchsorted(s.arc_m, r.last_arc_m)
+    assert r.radius_m[tip] == 0. and s.arc_m[tip] == r.last_arc_m
+    if s.core_radius_m[tip-1] == 0.:
+      assert s.layer_exhaust_fraction[tip] == pytest.approx(.505*r.mass_fraction)
+    ####
+    for offset in (.25, .5, .75):
+      arc = (1.-offset)*s.arc_m[tip-1]+offset*s.arc_m[tip]
+      radius = r.radius_at(arc)
+      assert radius > 0.
+      inside = sample_sr(flow, arc, radius*.999)
+      outside = sample_sr(flow, arc, radius*1.001)
+      assert inside.exhaust_mass_fraction >= r.mass_fraction > outside.exhaust_mass_fraction
+    ####
+  ####
+  for k in np.flatnonzero((s.core_radius_m == 0.) & (widths[:, 0] == 0.))[::8]:
+    assert sample_sr(flow, s.arc_m[k], 0.).ring == np.argmax(widths[k] > 0.)
+    for radius in np.unique(p.outer_radius_m[k]):
+      owner = sample_sr(flow, s.arc_m[k], radius)
+      assert owner.outer_radius_m > owner.inner_radius_m
+      assert widths[owner.station, owner.ring] > 0.
+    ####
+    assert sample_xyz(flow, *s.center_m[k]).zone_id == sample_sr(flow, s.arc_m[k], 0.).zone_id
+  ####
+  refined = solve_full_plume(base.with_mixing_resolution(128, 1281))
+  for a, b in zip(regions, concentration_regions(refined, cuts), strict=True):
+    assert a.maximum_diameter_m == pytest.approx(b.maximum_diameter_m, rel=.002)
+    assert a.last_arc_m == pytest.approx(b.last_arc_m, rel=1.e-8)
+    assert a.volume_m3 == pytest.approx(b.volume_m3, rel=.006)
+  ####
+####
+
+
+def test_aligned_exhaust_cli_retains_panel_geometry_in_json_arrays_view_and_cutaway(tmp_path):
+  config, out = tmp_path/'input.json', tmp_path/'output'
+  case = _case(profile={'nodes': 32})
+  config.write_text(case.model_dump_json(), encoding='utf-8')
+  args = ['--config', str(config), '--align-exhaust', '--minimum-exhaust', '.075', '--output-dir', str(out)]
+  with pytest.raises(SystemExit):
+    visual_cli.main(['--train', *args])
+  ####
+  assert visual_cli.main(['--full', *args, '--mixing-resolution', '64', '641', '--split-regions']) == 0
+  data = json.loads((out/'visual_full.json').read_bytes())
+  assert data['config']['profile']['concentration_edges'] == [.5, .1, .075, .05, .01]
+  assert data['config']['profile']['nodes'] == 64
+  flow = solve_full_plume(FullPlumeCase.model_validate_json(json.dumps(data['config']), strict=True))
+  from exhaust_plume.products.plume_concentration import concentration_regions
+  preview = full_preview(flow, regions=concentration_regions(
+    flow, tuple(r['mass_fraction'] for r in data['concentration_regions'])))
+  packed = np.frombuffer(b64decode(preview['layer']), '<f4').reshape(-1, 64, 4)
+  np.testing.assert_allclose(packed[-1, :, 0], flow.profile.outer_radius_m[-1]/flow.core.source.diameter_m, rtol=1.e-6)
+  assert preview['layer'] in (out/'visual_full.html').read_text(encoding='utf-8')
+  with np.load(out/'visual_full.npz') as archive:
+    np.testing.assert_allclose(archive['mixed_exhaust_fraction'], flow.profile.exhaust_fraction)
+    np.testing.assert_allclose(archive['mixed_outer_radius_m'], flow.profile.outer_radius_m)
+  ####
+  for name in ('visual_full.glb', 'visual_full_cutaway.glb'):
+    extra, *_ = _unpack_mesh((out/name).read_bytes())
+    assert extra['minimum_exhaust_fraction'] == .075
+    assert extra['displayed_length_m'] == pytest.approx(data['concentration_regions'][-1]['last_arc_m'])
+  ####
+####
+
+
+def test_cli_combines_custom_contour_atmosphere_and_concentration_and_rejects_an_inconsistent_throat(tmp_path):
+  config, out = tmp_path/'input.json', tmp_path/'output'
+  base = _case(profile={'nodes': 32})
+  config.write_text(base.model_dump_json(), encoding='utf-8')
+  args = ['--config', str(config), '--output-dir', str(out), '--nozzle-family', 'bell', '--lip-angle', '6.5',
+          '--area-ratio', '6.5', '--throat-area', '.002', '--ambient-pressure', '1000000', '--crosswind', '-3', '4']
+  assert visual_cli.main(['--full', *args, '--align-exhaust', '--minimum-exhaust', '.075', '--split-regions',
+                          '--pressure-checks']) == 0
+  input_path = out/'visual_full.json'
+  record = input_path.read_bytes()
+  case = FullPlumeCase.model_validate_json(json.dumps(json.loads(record)['config']), strict=True)
+  assert case.geometry.area_ratio == pytest.approx(6.5) and case.geometry.throat.area_m2 == .002
+  assert case.family == 'bell' and case.lip_slope == pytest.approx(np.tan(np.deg2rad(6.5)))
+  assert case.profile.concentration_edges == (.5, .1, .075, .05, .01)
+  assert case.verification_rings == base.with_pressure_checks().verification_rings
+  assert case.wind_mps == (0., -3., 4.) and case.ambient_pressure_Pa == 1.e6
+  assert solve_full_plume(case).end_m == pytest.approx(json.loads(record)['plume_end_m'])
+  with pytest.raises(SystemExit):
+    visual_cli.main(['--full', *args, '--exit-diameter', '1.'])
+  ####
+  with pytest.raises(SystemExit):
+    visual_cli.main(['--train', *args])
+  ####
+  with pytest.raises(SystemExit):
+    visual_cli.main(['--train', '--config', str(config), '--output-dir', str(out), '--pressure-checks'])
+  ####
+  assert input_path.read_bytes() == record
+####

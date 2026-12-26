@@ -207,6 +207,7 @@ def component_checks():
 
 def summary(plan, probes, rows, checks, flow, washed, train, plume):
   from scripts.coverage_full import roadmap_section
+  from scripts.coverage_sizes import size_summary
 
   measured = sum(r['points'] > 0 for r in rows)
   mapped = [p for p in probes if p['regions'] == 'mapped']
@@ -233,7 +234,8 @@ def summary(plan, probes, rows, checks, flow, washed, train, plume):
   ####
   lines += [
     '',
-    *roadmap_section(*plume),
+    *roadmap_section(*plume[:2]),
+    *size_summary(plume[2]),
     '### Straight first-cell regions',
     '',
     f"**{len(clean)} straight first-cell maps · {sum(p['partition_zone_count'] for p in clean)} regions · "
@@ -396,7 +398,7 @@ def summary(plan, probes, rows, checks, flow, washed, train, plume):
 ####
 
 
-def build(plan, probes):
+def build(plan, probes, *, refresh_sizes=False):
   if tuple(plan['axes']) != AXES or tuple(plan['products']) != PRODUCTS:
     raise ValueError('Unexpected coverage axes or products')
   ####
@@ -482,6 +484,9 @@ def build(plan, probes):
   from exhaust_plume.products._visual_washed import render_washed_html, washed_rows
   from scripts.coverage_annular import march_summary, run_annular_study
   from scripts.coverage_first_cell import run_first_cell_checks
+  from scripts import coverage_resolution
+  from scripts.coverage_additional import additional
+  from scripts.coverage_sizes import record_coverage, render_sizes, size_rows, sizes as size_guide
   from scripts.coverage_full import FullStudy, overview
   from scripts.coverage_train import cutoff_checks, handoff_checks, train_summary
   from scripts.coverage_washed import run_washed_checks
@@ -519,7 +524,19 @@ def build(plan, probes):
   whole = FullStudy()
   marches, cycles, controls, records, plots, refinement = run_annular_study(points, rows)
   full_runs, full_cases, full_plots, full_controls = whole.finish(rows)
-  plume = (full_runs, full_controls)
+  # Attach verified controls once. A joint refresh also works from a clean
+  # checkout after changing the physical grid or the primary solver.
+  if refresh_sizes:
+    sizes = coverage_resolution.build(full_cases)
+  else:
+    sizes = coverage_resolution.RESULT.read_text(encoding='utf-8')
+  ####
+  coverage_resolution.attach_checks(full_cases, sizes)
+  guide = size_guide(full_runs, full_cases)
+  extra, supplementary = additional(full_runs, refresh=refresh_sizes)
+  guide.extend(extra)
+  record_coverage(rows, guide)
+  plume = (full_runs, full_controls, guide)
   train = {
     'summary': train_summary(handoffs), 'cutoffs': list(cutoff_checks()),
     'march_summary': march_summary(marches), 'controls': controls, 'runs': marches, 'refinement': refinement,
@@ -536,7 +553,7 @@ def build(plan, probes):
   # One record per line keeps changes to the self-contained viewer reviewable.
   payload = (
     '{"plan":' + encode(plan) + ',"checks":' + encode(checks) +
-    ',"full":' + encode(overview(*plume)) +
+    ',"full":' + encode(overview(full_runs, full_controls)) +
     ',"train":' + encode(train) + ',"flow":' + encode(flow) + ',"fields":' + encode(fields) +
     ',"points":[\n' + ',\n'.join(map(encode, points)) +
     '\n],"rows":[\n' + ',\n'.join(encode(list(row.values())) for row in rows) + '\n]}'
@@ -553,6 +570,8 @@ def build(plan, probes):
   region_payload = '[\n' + ',\n'.join(map(encode, region_cases)) + '\n]'
   return {
     MASTER: master,
+    **supplementary,
+    **({coverage_resolution.RESULT: sizes} if refresh_sizes else {}),
     COVERAGE / 'washed.html': render_washed_html([part for _, _, part in washed]),
     COVERAGE / 'washed_inputs_v1.json': json.dumps(inputs, indent=2, allow_nan=False) + '\n',
     COVERAGE / 'washed_regions_v1.csv': csv_text(stations),
@@ -564,6 +583,8 @@ def build(plan, probes):
     COVERAGE / 'train_cutoffs_v1.csv': csv_text(train['cutoffs']),
     COVERAGE / 'train_handoffs_v1.csv': csv_text(handoffs),
     COVERAGE / 'full.html': render_full_html(full_cases, full_plots),
+    COVERAGE / 'sizes.html': render_sizes(guide),
+    COVERAGE / 'plume_sizes_v1.csv': csv_text(list(size_rows(guide))),
     COVERAGE / 'full_plumes_v1.csv': csv_text(full_runs),
     COVERAGE / 'full_regions_v1.csv': csv_text([row for r in full_cases for row in inventory_rows(r)]),
     COVERAGE / 'full_sensitivity_v1.csv': csv_text(full_controls),
@@ -581,12 +602,13 @@ def build(plan, probes):
 def main():
   parser = argparse.ArgumentParser(description=__doc__)
   parser.add_argument('--check', action='store_true', help='compare fresh results without writing')
+  parser.add_argument('--refresh-sizes', action='store_true', help='solve all eight mixing grids with the fresh primary runs')
   args = parser.parse_args()
   sys.path.insert(0, str(ROOT / 'src'))
   from scripts.coverage_probes import run_probes
 
   plan = json.loads((COVERAGE / 'plan_v1.json').read_text(encoding='utf-8'))
-  outputs = build(plan, list(run_probes()))
+  outputs = build(plan, list(run_probes()), refresh_sizes=args.refresh_sizes)
   stale = []
   for path, content in outputs.items():
     if args.check:

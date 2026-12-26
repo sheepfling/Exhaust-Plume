@@ -14,6 +14,7 @@ from math import isfinite, pi
 import numpy as np
 
 from exhaust_plume.models.plume.full_plume import PlumeFlow
+from exhaust_plume.models.plume.full_source import AlignedMixing
 
 
 CONCENTRATIONS = (.5, .1, .05, .01)
@@ -103,7 +104,7 @@ def concentration_regions(flow: PlumeFlow, fractions: tuple[float, ...] = CONCEN
   A pure core qualifies at all thresholds. In the adjacent layer the
   concentration is nonincreasing with radius. Choose the last qualifying
   ring of the occupied station that owns each half chord. At a vanishing
-  layer its surviving neighbor owns both halves, as for point queries.
+  ring its surviving neighbor owns both halves, as for point queries.
   """
   goals = np.asarray(fractions, dtype=float)
   if goals.ndim != 1 or not goals.size or not np.all((goals > 0) & (goals <= 1)):
@@ -118,6 +119,11 @@ def concentration_regions(flow: PlumeFlow, fractions: tuple[float, ...] = CONCEN
   ####
   layer = profile.outer_radius_m if profile else s.radius_m[:, None]
   edges = np.column_stack((s.core_radius_m, layer))
+  aligned = isinstance(flow.case.profile, AlignedMixing) and profile is not None
+  if aligned:
+    wet_rings = np.diff(edges, axis=1) > 0.
+    slots = np.arange(1, f.shape[1]+1)
+  ####
   weights = _volume_weights(flow)
   stations = np.arange(len(x))
   idx = stations[:-1]
@@ -126,11 +132,22 @@ def concentration_regions(flow: PlumeFlow, fractions: tuple[float, ...] = CONCEN
   for goal in goals:
     # Fractions at exact events can differ by a few ulps after recovering
     # mass flow from log dilution. Keep equality on the occupied side.
-    k = np.sum(f >= goal-32*np.spacing(goal), axis=1)
+    rich = f >= goal-32*np.spacing(goal)
+    k = np.sum(rich, axis=1)
     k[~wet] = 0
     radius = edges[stations, k]
-    left = np.where(wet[:-1], k[:-1], k[1:])
-    right = np.where(wet[1:], k[1:], k[:-1])
+    if aligned:
+      # A band can collapse while the adjoining bands remain wet.
+      # Use its positive-area neighbor on both sides of the midplane.
+      included = rich & wet_rings
+      up = included[:-1] | (~wet_rings[:-1] & included[1:])
+      down = included[1:] | (~wet_rings[1:] & included[:-1])
+      left = np.max(np.where(up, slots, 0), axis=1)
+      right = np.max(np.where(down, slots, 0), axis=1)
+    else:
+      left = np.where(wet[:-1], k[:-1], k[1:])
+      right = np.where(wet[1:], k[1:], k[:-1])
+    ####
     a = .5*(edges[idx, left]+edges[idx+1, left])
     b = .5*(edges[idx, right]+edges[idx+1, right])
     volume = 0.

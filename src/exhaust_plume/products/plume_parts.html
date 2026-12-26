@@ -1,0 +1,548 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Plume regions · 3D inspection</title>
+<style>
+:root{--ink:#122d3a;--muted:#516b78;--edge:#d4e1e5;--teal:#076a68;--mint:#e5f3f1;--paper:#fff}
+*{box-sizing:border-box}
+body{margin:0;background:#f3f6f7;color:var(--ink);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(1600px,100%);margin:auto;padding:22px clamp(15px,3vw,48px) 40px}
+header,.bar,.tools,.choice,.scale,.steps,footer,.hrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,.bar,footer,.hrow{justify-content:space-between}
+header{padding-bottom:18px;gap:16px}
+.eyebrow{font-size:11px;font-weight:750;letter-spacing:.12em;text-transform:uppercase;color:var(--teal)}
+h1,h2,p{margin:0}
+h1{font-size:clamp(22px,2.5vw,33px);letter-spacing:-.035em;line-height:1.16;margin:5px 0}
+h2{font-size:16px;letter-spacing:-.02em}
+p,.sub,small{color:var(--muted);font-size:13px}
+button,select,a{font:inherit;color:var(--ink);font-weight:560}
+a{color:var(--teal);text-underline-offset:3px}
+button,select{cursor:pointer;background:white;border:1px solid #bfcfd5;border-radius:7px;padding:7px 11px;font-size:13px;max-width:100%}
+select{min-height:36px}
+button:hover,select:hover{border-color:var(--teal);background:#e7f3f2}
+button:focus-visible,canvas:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #db8b16;outline-offset:2px}
+button:disabled{cursor:auto;color:#83969e;border-color:var(--edge);background:transparent}
+button[aria-pressed=true]{background:var(--teal);color:#fff;border-color:var(--teal)}
+.choice{gap:0;flex-wrap:nowrap}
+.choice button{border-radius:0;margin-left:-1px}
+.choice button:first-child{border-radius:7px 0 0 7px;margin-left:0}
+.choice button:last-child{border-radius:0 7px 7px 0}
+.choice button[aria-pressed=true]{z-index:1}
+#case{overflow-wrap:anywhere}
+.metrics{display:grid;grid-template-columns:repeat(4,auto);gap:24px}
+.metrics b{display:block;font-size:20px;font-weight:650;letter-spacing:-.02em}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) clamp(350px,29vw,410px);gap:16px;align-items:start}
+.box{background:var(--paper);border:1px solid var(--edge);border-radius:13px;min-width:0;overflow:hidden}
+.bar,.tools{padding:13px 16px}
+.bar{border-bottom:1px solid var(--edge)}
+.tools{gap:7px;padding:0}
+#stage{position:relative;height:clamp(390px,55vh,740px);background:radial-gradient(#cedde2 .75px,transparent .85px) 0 0/18px 18px,#fafdfe;isolation:isolate}
+canvas{display:block;position:absolute;width:100%;height:100%;top:0;left:0}
+#view{touch-action:none;cursor:grab}
+#view:active{cursor:grabbing}
+#hud{pointer-events:none}
+#viewinfo,#legend{position:absolute;font-size:12px;font-weight:590;background:#ffffffea;max-width:calc(100% - 24px);padding:6px 10px;border:1px solid var(--edge);border-radius:7px;pointer-events:none}
+#viewinfo{top:12px;left:12px}
+#legend{right:12px;bottom:11px}
+#grad{margin:4px 0 2px;height:7px;border-radius:2px}
+.scale{justify-content:space-between;gap:10px;font-weight:480;font-size:11px}
+.below{display:flex;gap:12px 20px;align-items:center;justify-content:space-between;padding:12px 16px;border-top:1px solid var(--edge);flex-wrap:wrap}
+.below small{font-size:12px}
+#steps{padding:12px 16px;border-top:1px solid var(--edge);background:#fcfdfd}
+.steps{gap:5px;margin-top:8px}
+.steps button{padding:5px 7px;min-width:31px;font-size:12px;border-top:3px solid var(--c)}
+aside{padding:17px}
+#part{width:100%;margin:8px 0 14px;font-size:15px;font-weight:650}
+.data{display:grid;grid-template-columns:1fr 1fr;gap:12px 10px}
+.data>div{border-top:1px solid var(--edge);padding-top:8px}
+.data b{display:block;font-size:17px;font-weight:630}
+#interval{font-size:15px}
+table{width:100%;border-collapse:collapse;font-size:13px;text-align:right;white-space:nowrap}
+td,th{border-bottom:1px solid #e0e9eb;padding:7px 3px}
+td:nth-child(3),th:nth-child(3){background:#eff8f7;color:#025c5a;font-weight:610}
+th:first-child,td:first-child{text-align:left;padding-left:0}
+th{color:var(--muted);font-size:12px;font-weight:550}
+td span{font-size:11px;color:var(--muted)}
+.table{overflow:auto;margin:7px 0 10px}
+#box{display:grid;grid-template-columns:1fr;gap:2px;margin:14px 0 0;padding:8px 10px;background:#f1f6f7;border-radius:8px;font-size:12px}
+#box>div{display:flex;justify-content:space-between;gap:10px;color:var(--muted)}
+#box b{color:var(--ink);font-weight:580}
+aside h2{margin-top:20px}
+aside p{font-size:12px}
+.note{margin-top:15px;padding:13px 16px;background:#fff9ed;border-left:3px solid #cb8627;border-radius:0 9px 9px 0}
+.note p{color:#604521;max-width:112ch}
+footer{padding:14px 0 0;gap:12px 24px;font-size:13px}
+footer p{max-width:90ch}
+[hidden]{display:none!important}
+@media(max-width:1000px){
+ .layout{grid-template-columns:1fr}
+ #stage{height:clamp(350px,50vh,550px)}
+ aside{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+ aside h2{margin-top:0}
+ .data{grid-template-columns:repeat(2,1fr)}
+}
+@media(max-width:700px){
+ main{padding:15px 10px 24px}
+ .metrics{grid-template-columns:1fr 1fr;gap:6px 24px;width:100%}
+ .metrics b{font-size:17px}
+ .layout{gap:12px}
+ #stage{height:355px}
+ .bar,.below,#steps,aside{padding:11px}
+ .tools{gap:5px}
+ button,select{padding:7px 9px}
+ aside{display:block}
+ aside h2{margin-top:16px}
+ #legend{font-size:11px;right:6px;bottom:8px;max-width:67%}
+ #viewinfo{top:9px;left:9px}
+ td,th{padding:7px 2px}
+ table{font-size:12px}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+ <div><div class="eyebrow">Plume regions &nbsp; / &nbsp; 3D inspection</div>
+ <h1 id="title">Plume assembly</h1><p id="case"></p></div>
+ <div class="metrics">
+  <div><small>Path length</small><b id="end"></b></div>
+  <div><small>Widest section</small><b id="widest"></b></div>
+  <div><small>Complete cells</small><b id="count"></b></div>
+  <div><small>Exit diameter</small><b id="diam"></b></div>
+ </div>
+</header>
+<div class="layout">
+<section class="box" aria-label="Geometry">
+ <div class="bar">
+  <div role="group" aria-label="Surface" class="choice">
+   <button id="cut" aria-pressed="true">Cutaway</button><button id="solid" aria-pressed="false">Exterior</button>
+  </div>
+  <div class="tools">
+   <select aria-label="Color by" id="color"><option value="state">Gas state</option><option value="part">Region</option></select>
+   <button id="reset" title="Face the cut plane and fit">Reset view</button>
+  </div>
+ </div>
+ <div id="stage">
+  <canvas id="view" tabindex="0" aria-label="Orbit the plume with arrow keys or drag. Zoom with plus and minus or scroll. Shift and drag to pan."></canvas>
+  <canvas id="hud" aria-hidden="true"></canvas>
+  <div id="viewinfo"></div>
+  <div id="legend"><div id="label"></div><div id="grad"></div><div class="scale"><span id="low"></span><span id="middle"></span><span id="high"></span></div></div>
+ </div>
+ <div class="below">
+  <div class="tools" role="group" aria-label="Frame">
+   <button id="all">Full plume</button><button id="near">Core</button><button id="only">Isolate region</button>
+  </div>
+  <small>Click to select · Drag to orbit · Shift + drag to pan · Scroll to zoom</small>
+ </div>
+ <div id="steps">
+  <div class="hrow"><b>Regions from the nozzle</b><small id="station"></small></div>
+  <div class="steps" id="picker" role="group" aria-label="Pick a region"></div>
+ </div>
+</section>
+<aside class="box" aria-label="Measurements">
+ <div>
+  <label for="part" class="eyebrow">Inspect a region</label><select id="part"></select>
+  <div class="data" aria-live="polite">
+   <div><small>Along path</small><b id="interval"></b></div>
+   <div><small>Max diameter</small><b id="width"></b></div>
+   <div><small>Region volume</small><b id="volume"></b></div>
+   <div><small>Gas mass</small><b id="mass"></b></div>
+   <div><small>Exhaust mass</small><b id="exhaust"></b></div>
+   <div><small>Share of volume</small><b id="share"></b></div>
+  </div>
+  <div id="box" aria-label="Region bounds in the nozzle frame"></div>
+ </div>
+ <div>
+  <h2>Gas properties</h2>
+  <div class="table"><table><thead><tr><th>Quantity</th><th>Min</th><th>Mean</th><th>Max</th></tr></thead><tbody id="fields"></tbody></table></div>
+  <p>Means use volume weights. Values cover the full circumference on the native grid, including when viewing a cutaway. Mesh colors are sampled.</p>
+ </div>
+</aside>
+</div>
+<div class="note"><p id="scope"></p></div>
+<footer>
+ <p id="source"></p>
+ <div class="tools"><button id="save">Save GLB</button><a href="visual_full.html">Sections and profiles ↗</a></div>
+</footer>
+</main>
+<script>
+'use strict';
+const encoded=/* REGION_SOLIDS */;
+const $=id=>document.getElementById(id),set=(id,v)=>$(id).textContent=v;
+const view=$('view'),hud=$('hud'),ctx=hud.getContext('2d');
+const props={temperature_K:['Temperature','K'],pressure_Pa:['Pressure','Pa'],density_kgpm3:['Density','kg/m³'],
+             speed_mps:['Speed','m/s'],mach:['Mach',''],exhaust_fraction:['Exhaust','%']};
+function fmt(v,n=4){
+ if(v===0)return '0';
+ if(Math.abs(v)>=1e5||Math.abs(v)<.001)return v.toExponential(n-1).replace('e+','e');
+ return String(+v.toPrecision(n));
+}
+function unit(v,s='m'){return fmt(v)+' '+s}
+function decoded(index){
+ const bin=atob(encoded[index]),bytes=new Uint8Array(bin.length);
+ for(let i=0;i<bytes.length;i++)bytes[i]=bin.charCodeAt(i);
+ const len=new DataView(bytes.buffer).getUint32(12,true);
+ const doc=JSON.parse(new TextDecoder().decode(bytes.subarray(20,20+len)));
+ const data=id=>{
+  const acc=doc.accessors[id],b=doc.bufferViews[acc.bufferView],Type=acc.componentType===5126?Float32Array:Uint32Array;
+  return new Type(bytes.buffer,28+len+b.byteOffset,b.byteLength/4);
+ };
+ const parts=doc.meshes.map((m,i)=>{
+  const p=m.primitives[0],a=p.attributes,info=m.extras;
+  return {i,name:m.name,key:info.part==='cell'?'cell-'+info.cell:info.part,info,
+          x:data(a.POSITION),c:data(a.COLOR_0),idx:data(p.indices)};
+ });
+ return {parts,bytes,meta:doc.scenes[0].extras};
+}
+const cache=[],mesh=i=>cache[i]||(cache[i]=decoded(i));
+const info=mesh(1).meta,whole=info.retained,wind=Math.hypot(...info.wind_mps);
+const plus=(a,b,t=1)=>a.map((v,i)=>v+t*b[i]),times=(a,t)=>a.map(v=>v*t);
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const axis=[1,0,0],lateral=wind?times(info.wind_mps,1/wind):[0,1,0],normal=cross(axis,lateral);
+const hues=['#166b80','#e79d46','#4974b6','#359c90','#ae5962','#7363a2'];
+const partHue=p=>p.key==='layer'?'#99cbd1':hues[p.i%hues.length];
+const rgb=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255);
+let cut=1,selected=-1,mode='all',az=0,el=0,r,u,eye,center=[0,0,0],zoom=1,pp=1,W=0,H=0,depth=1;
+const parts=()=>mesh(cut).parts,byPart=()=>$('color').value==='part';
+function basis(){
+ r=plus(times(axis,Math.cos(az)),normal,-Math.sin(az));
+ const n=plus(times(normal,Math.cos(az)),axis,Math.sin(az));
+ u=plus(times(lateral,Math.cos(el)),n,-Math.sin(el));
+ eye=cross(r,u);
+}
+function active(p){return selected===-2?p.key!=='layer':selected===-1||selected===p.i}
+function visible(){return parts().filter(p=>mode!=='only'||active(p))}
+function fit(){
+ basis();
+ const targets=mode==='near'?parts().filter(p=>p.key!=='layer'):visible();
+ let lo=[Infinity,Infinity,Infinity],hi=lo.map(x=>-x);
+ const vec=[r,u,eye];
+ for(const part of targets){
+  const x=part.x;
+  for(let j=0;j<x.length;j+=3)for(let k=0;k<3;k++){
+   const a=vec[k],v=a[0]*x[j]+a[1]*x[j+1]+a[2]*x[j+2];
+   if(v<lo[k])lo[k]=v;
+   if(v>hi[k])hi[k]=v;
+  }
+ }
+ const mid=lo.map((v,k)=>(v+hi[k])/2);
+ center=plus(plus(times(r,mid[0]),u,mid[1]),eye,mid[2]);
+ zoom=Math.min(W*.90/Math.max(hi[0]-lo[0],1e-30),H*.69/Math.max(hi[1]-lo[1],1e-30));
+ draw();
+}
+// Orthographic rendering uses the GLB coordinates directly. An unlit ID pass
+// picks a visible triangle, including shared interfaces in the cut plane.
+function hardware(gl){
+ const program=gl.createProgram();
+ function add(type,source){
+  const s=gl.createShader(type);
+  gl.shaderSource(s,'#version 300 es\nprecision highp float;\n'+source);
+  gl.compileShader(s);
+  if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));
+  gl.attachShader(program,s);
+ }
+ add(gl.VERTEX_SHADER,`
+ layout(location=0) in vec3 pos;
+ layout(location=1) in vec3 rgb;
+ uniform vec3 c,ax,ay,az;
+ out vec3 v,p;
+ void main(){
+  vec3 delta=pos-c;
+  gl_Position=vec4(dot(delta,ax),dot(delta,ay),dot(delta,az),1.);
+  p=delta;
+  v=rgb;
+ }`);
+ add(gl.FRAGMENT_SHADER,`
+ in vec3 v,p;
+ uniform float id,fade;
+ uniform vec3 light,paint;
+ out vec4 color;
+ void main(){
+  if(id>0.){color=vec4(id/255.,0.,0.,1.);return;}
+  vec3 c=paint.x>=0.?paint:mix(12.92*v,1.055*pow(max(v,vec3(0.)),vec3(1./2.4))-.055,step(vec3(.0031308),v));
+  float shade=.72+.28*abs(dot(normalize(cross(dFdx(p),dFdy(p))),light));
+  color=vec4(mix(c*shade,vec3(.83,.89,.90),fade),1.);
+ }`);
+ gl.linkProgram(program);
+ if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
+ gl.useProgram(program);
+ gl.enable(gl.DEPTH_TEST);
+ gl.disable(gl.DITHER);
+ const loc={};
+ for(const k of ['c','ax','ay','az','light','paint','id','fade'])loc[k]=gl.getUniformLocation(program,k);
+ function upload(p){
+  p.va=gl.createVertexArray();
+  gl.bindVertexArray(p.va);
+  for(const [j,src] of [p.x,p.c].entries()){
+   gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
+   gl.bufferData(gl.ARRAY_BUFFER,src,gl.STATIC_DRAW);
+   gl.enableVertexAttribArray(j);
+   gl.vertexAttribPointer(j,3,gl.FLOAT,false,0,0);
+  }
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,p.idx,gl.STATIC_DRAW);
+ }
+ return (point)=>{
+  gl.viewport(0,0,view.width,view.height);
+  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  gl.uniform3fv(loc.c,center);
+  gl.uniform3fv(loc.ax,times(r,zoom*2/W));
+  gl.uniform3fv(loc.ay,times(u,zoom*2/H));
+  gl.uniform3fv(loc.az,times(eye,-1/depth));
+  gl.uniform3fv(loc.light,plus(plus(times(eye,.88),u,.424),r,-.21));
+  for(const p of visible()){
+   if(!p.va)upload(p);
+   gl.bindVertexArray(p.va);
+   gl.uniform1f(loc.id,point?p.i+1:0);
+   gl.uniform1f(loc.fade,!active(p)?.53:0);
+   gl.uniform3fv(loc.paint,byPart()?rgb(partHue(p)):[-1,0,0]);
+   gl.drawElements(gl.TRIANGLES,p.idx.length,gl.UNSIGNED_INT,0);
+  }
+  if(point){
+   const buffer=new Uint8Array(4);
+   gl.readPixels(Math.floor(point[0]*pp),view.height-1-Math.floor(point[1]*pp),1,1,gl.RGBA,gl.UNSIGNED_BYTE,buffer);
+   return buffer[0]-1;
+  }
+ };
+}
+
+// Some offline viewers disable WebGL. Rasterize the same triangles with a
+// depth buffer on the CPU, with vertex colors and the same picking semantics.
+function software(){
+ const g=view.getContext('2d');
+ let ids;
+ return point=>{
+  const w=view.width,h=view.height;
+  if(point)return ids[Math.floor(point[1]*pp)*w+Math.floor(point[0]*pp)]-1;
+  const frame=g.createImageData(w,h),z=new Float32Array(w*h).fill(-Infinity);
+  ids=new Int32Array(w*h);
+  for(const p of visible()){
+   const {x,c,idx}=p,v=new Float32Array(x.length);
+   const scale=zoom*pp,ch=byPart()?rgb(partHue(p)):null,dim=!active(p);
+   for(let j=0;j<x.length;j+=3){
+    const a=x[j]-center[0],b=x[j+1]-center[1],d=x[j+2]-center[2];
+    v[j]=w/2+scale*(a*r[0]+b*r[1]+d*r[2]);
+    v[j+1]=h/2-scale*(a*u[0]+b*u[1]+d*u[2]);
+    v[j+2]=a*eye[0]+b*eye[1]+d*eye[2];
+   }
+   if(!ch&&!p.screen)p.screen=c.map(f=>f<=.0031308?f*12.92:1.055*f**(1/2.4)-.055);
+   for(let j=0;j<idx.length;j+=3){
+    const A=3*idx[j],B=3*idx[j+1],C=3*idx[j+2];
+    const x0=v[A],y0=v[A+1],x1=v[B],y1=v[B+1],x2=v[C],y2=v[C+1];
+    const left=Math.max(0,Math.ceil(Math.min(x0,x1,x2))),right=Math.min(w-1,Math.floor(Math.max(x0,x1,x2)));
+    const top=Math.max(0,Math.ceil(Math.min(y0,y1,y2))),bottom=Math.min(h-1,Math.floor(Math.max(y0,y1,y2)));
+    if(left>right||top>bottom)continue;
+    const bx=x1-x0,by=y1-y0,cx=x2-x0,cy=y2-y0,area=bx*cy-by*cx;
+    if(!area)continue;
+    const bz=(v[B+2]-v[A+2])*scale,cz=(v[C+2]-v[A+2])*scale;
+    const nx=by*cz-bz*cy,ny=bz*cx-bx*cz;
+    const shade=.72+.28*Math.abs((.88*area-.424*ny-.21*nx)/Math.hypot(nx,ny,area));
+    for(let y=top;y<=bottom;y++)for(let x=left;x<=right;x++){
+     const b=((x-x0)*cy-(y-y0)*cx)/area,d=(bx*(y-y0)-by*(x-x0))/area,a=1-b-d;
+     if(Math.min(a,b,d)<-1e-6)continue;
+     const k=y*w+x,depth=a*v[A+2]+b*v[B+2]+d*v[C+2];
+     if(depth<z[k])continue;
+     z[k]=depth;ids[k]=p.i+1;
+     for(let q=0;q<3;q++){
+      const f=ch?ch[q]:a*p.screen[A+q]+b*p.screen[B+q]+d*p.screen[C+q];
+      frame.data[k*4+q]=255*(dim?.47*shade*f+.53*(q===0?.83:.9):shade*f);
+     }
+     frame.data[k*4+3]=255;
+    }
+   }
+  }
+  g.putImageData(frame,0,0);
+ };
+}
+const gl=view.getContext('webgl2',{antialias:true,alpha:true,preserveDrawingBuffer:true});
+const render=gl?hardware(gl):software();
+function overlay(){
+ ctx.setTransform(pp,0,0,pp,0,0);
+ ctx.clearRect(0,0,W,H);
+ const raw=Math.min(100,W*.19)/zoom,base=10**Math.floor(Math.log10(raw));
+ const m=(raw/base>=5?5:raw/base>=2?2:1)*base,x=17,y=H-19;
+ ctx.lineWidth=2;ctx.strokeStyle=ctx.fillStyle='#143846';
+ ctx.beginPath();ctx.moveTo(x,y-5);ctx.lineTo(x,y);ctx.lineTo(x+m*zoom,y);ctx.lineTo(x+m*zoom,y-5);ctx.stroke();
+ ctx.font='600 12px system-ui';ctx.fillText(unit(m),x,y-10);
+ const ox=W-51,oy=54;
+ for(const [i,s] of ['x','y','z'].entries()){
+  const dx=32*r[i],dy=-32*u[i];
+  if(Math.hypot(dx,dy)<8)continue;
+  ctx.fillStyle=ctx.strokeStyle=['#a04d2c','#09675d','#4e63a0'][i];
+  ctx.beginPath();ctx.moveTo(ox,oy);ctx.lineTo(ox+dx,oy+dy);ctx.stroke();
+  ctx.fillText(s,ox+1.25*dx-3,oy+1.25*dy+4);
+ }
+}
+function draw(){
+ if(!W||!H)return;
+ basis();
+ depth=Math.max(whole.maximum_diameter_m,whole.end_m)*3+Math.hypot(...center);
+ render();
+ overlay();
+}
+function resize(){
+ W=view.clientWidth;H=view.clientHeight;
+ pp=Math.min(gl?2:1,devicePixelRatio||1);
+ hud.width=view.width=Math.round(W*pp);
+ hud.height=view.height=Math.round(H*pp);
+ fit();
+}
+function legend(){
+ const key=info.channel,[name,unit]=props[key],pressure=key==='pressure_Pa'&&info.ambient_pressure_Pa>0;
+ const log=['density_kgpm3','pressure_Pa','exhaust_fraction'].includes(key);
+ $('legend').hidden=byPart();
+ const [lo,hi]=info.range,mid=pressure?info.ambient_pressure_Pa:log?Math.sqrt(lo*hi):(lo+hi)/2;
+ const scale=key==='exhaust_fraction'?100:1;
+ const palette=pressure?'#1a3881,#338dbd,#d3edea,#f8a445,#ad2b1c':'#192152,#215c95,#139797,#7bcd89,#fcd75a,#df4c25';
+ $('grad').style.background='linear-gradient(to right,'+palette+')';
+ set('label',name+(unit?' · '+unit:'')+(pressure?' · ambient centered':log?' · log scale':''));
+ set('low',fmt(lo*scale,3));set('middle',fmt(mid*scale,3));set('high',fmt(hi*scale,3));
+}
+function pressed(id,value){$(id).setAttribute('aria-pressed',String(value))}
+function panel(){
+ const p=selected===-2?{info:info.core,name:'Unmixed core'}:parts()[selected],q=p?p.info:whole;
+ $('part').value=selected;
+ set('interval',fmt(q.start_m,3)+' – '+unit(q.end_m));set('width',unit(q.maximum_diameter_m));
+ set('volume',unit(q.volume_m3,'m³'));set('mass',unit(q.gas_mass_kg,'kg'));
+ set('exhaust',unit(q.exhaust_mass_kg,'kg'));set('share',unit(100*q.volume_m3/whole.volume_m3,'%'));
+ $('box').replaceChildren();
+ for(const [i,a] of ['x','y','z'].entries()){
+  const row=document.createElement('div'),b=document.createElement('b');
+  row.textContent=a+' interval';b.textContent=fmt(q.bounds_min_m[i])+' to '+unit(q.bounds_max_m[i]);
+  row.append(b);$('box').append(row);
+ }
+ $('fields').replaceChildren();
+ for(const [key,[label,unit]] of Object.entries(props)){
+  const tr=$('fields').insertRow(),td=tr.insertCell(),s=document.createElement('span');
+  td.textContent=label+' ';s.textContent=unit;td.append(s);
+  for(const value of q.fields[key])tr.insertCell().textContent=fmt(value*(key==='exhaust_fraction'?100:1));
+ }
+ for(const b of $('picker').children)b.setAttribute('aria-pressed',String(+b.value===selected));
+ $('only').disabled=!p;
+ pressed('cut',cut===1);pressed('solid',cut===0);
+ for(const id of ['near','all','only'])pressed(id,mode===id);
+ const title=mode==='only'?p.name:mode==='near'?'Core detail':info.plume_end_m?'Full extent':'Retained extent';
+ set('viewinfo',title+' · '+(cut?'cutaway':'exterior'));
+ set('save','Save '+(cut?'cutaway':'exterior')+' GLB');
+}
+function focus(id,reset=false){
+ mode=id;
+ if(reset)az=el=0;
+ panel();fit();
+}
+function choose(i,frame=false){
+ selected=i;
+ if(i===-1){focus('all',true);return}
+ if(frame||mode==='only'){focus('only',true);return}
+ if(mode==='near'&&parts()[i].key==='layer'){focus('all');return}
+ panel();draw();
+}
+function initialize(){
+ const route=info.route,free=route==='free';
+ set('title',(free?'Expansion window':info.wind_coupled?'Curved plume':'Straight plume'));
+ set('case',info.case_id+' · '+unit(info.ambient_pressure_Pa,'Pa')+' ambient · '+unit(wind,'m/s')+' transverse wind');
+ set('end',unit(whole.end_m));
+ set('widest',unit(whole.maximum_diameter_m));set('count',info.completed_cells||(['matched','subsonic'].includes(route)?'0':'—'));
+ set('diam',unit(info.exit_diameter_m));
+ const msg=['Exploratory model.'];
+ if(info.conditional_bend)msg.push('The bend limit reduces uptake through sharp turns. Extent depends on this assumption.');
+ if(info.sonic_start)msg.push('Conditional Mach 1 start with a log-density drop of '+fmt(info.sonic_start)+'.');
+ if(route==='bulk')msg.push('The pressure train is unresolved. The bulk plume is a size estimate only.');
+ if(free&&wind)msg.push('The requested wind is not coupled in this expansion.');
+ if(!info.plume_end_m)msg.push('Only the retained interval is shown. No full endpoint was established ('+info.stop+').');
+ else msg.push('The path ends at the configured mixing thresholds. The outer boundary is a model surface. Visibility requires a separate calculation.');
+ set('scope',msg.join(' '));
+ set('source','Nozzle frame · metres · '+info.frame_id+' · Orthographic view. Each GLB contains every retained region. Read profiles for individual point values.');
+ const hasCore=parts().some(p=>p.key!=='layer');
+ $('near').hidden=!hasCore;
+ if(!info.plume_end_m)set('all','All regions');
+ if(info.completed_cells)set('near','Shock train');
+ set('station',info.shock_end_m>0?'Last cell ends at '+unit(info.shock_end_m):'');
+ if(info.completed_cells&&info.core)$('part').add(new Option('Unmixed core · all cells',-2));
+ for(const p of [{i:-1,name:'All retained gas',key:'retained'},...parts()]){
+  $('part').add(new Option(p.name,p.i));
+  const b=document.createElement('button');
+  b.type='button';b.value=p.i;b.title=p.name;b.setAttribute('aria-label',p.name);
+  b.textContent=p.i<0?'All':p.info.cell||({layer:'Layer',core:'Core',remainder:'Partial'})[p.key];
+  b.style.setProperty('--c',p.i<0?'#35606f':partHue(p));
+  b.onclick=()=>{choose(p.i,p.i>=0)};
+  $('picker').append(b);
+ }
+ const key=location.hash.slice(1);
+ selected=parts().findIndex(p=>p.key===key);
+ if(selected>=0)mode='only';
+ else if(key==='core'&&info.core){mode='only';selected=-2}
+ $('color').options[0].textContent=props[info.channel][0];
+ legend();panel();resize();
+}
+$('part').onchange=e=>choose(+e.target.value,true);
+$('color').onchange=()=>{legend();draw()};
+$('cut').onclick=()=>{cut=1;panel();draw()};
+$('solid').onclick=()=>{cut=0;panel();draw()};
+$('reset').onclick=()=>focus(mode,true);
+for(const id of ['all','near','only'])$(id).onclick=()=>{
+ if(id==='all')selected=-1;
+ if(id==='near')selected=info.completed_cells?-2:parts().findIndex(p=>p.key!=='layer');
+ focus(id,true);
+};
+$('save').onclick=()=>{
+ const a=document.createElement('a');
+ a.download='visual_full_parts'+(cut?'_cutaway':'')+'.glb';
+ a.href=URL.createObjectURL(new Blob([mesh(cut).bytes],{type:'model/gltf-binary'}));
+ a.click();setTimeout(()=>URL.revokeObjectURL(a.href),15000);
+};
+let drag=null;
+view.onpointerdown=e=>{
+ if(e.button!==0)return;
+ view.setPointerCapture(e.pointerId);
+ drag={id:e.pointerId,x:e.clientX,y:e.clientY,az,el,center,pan:e.shiftKey,moved:false};
+};
+view.onpointermove=e=>{
+ if(!drag||drag.id!==e.pointerId)return;
+ const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+ if(!drag.moved&&Math.hypot(dx,dy)<3)return;
+ drag.moved=true;
+ if(drag.pan)center=plus(plus(drag.center,r,-dx/zoom),u,dy/zoom);
+ else{az=drag.az-dx*.009;el=Math.max(-1.57,Math.min(1.57,drag.el+dy*.009))}
+ draw();
+};
+view.onpointercancel=()=>drag=null;
+view.onpointerup=e=>{
+ if(!drag||drag.id!==e.pointerId)return;
+ if(!drag.moved){
+  const box=view.getBoundingClientRect(),i=render([e.clientX-box.left,e.clientY-box.top]);
+  if(i>=0)choose(i);else draw();
+ }
+ drag=null;
+};
+function magnify(f,x=W/2,y=H/2){
+ const old=zoom;
+ zoom=Math.min(W*1e5/Math.min(whole.maximum_diameter_m,info.exit_diameter_m),Math.max(old*f,W*.005/Math.max(whole.maximum_diameter_m,whole.end_m)));
+ const d=1/old-1/zoom;
+ center=plus(plus(center,r,(x-W/2)*d),u,(H/2-y)*d);
+ draw();
+}
+view.addEventListener('wheel',e=>{
+ e.preventDefault();
+ const box=view.getBoundingClientRect();
+ magnify(Math.exp(-Math.sign(e.deltaY)*.16),e.clientX-box.left,e.clientY-box.top);
+},{passive:false});
+view.onkeydown=e=>{
+ if(e.key==='ArrowLeft')az-=.10;
+ else if(e.key==='ArrowRight')az+=.10;
+ else if(e.key==='ArrowUp')el=Math.min(1.57,el+.10);
+ else if(e.key==='ArrowDown')el=Math.max(-1.57,el-.10);
+ else if(e.key==='+'||e.key==='=')magnify(1.2);
+ else if(e.key==='-')magnify(1/1.2);
+ else if(e.key==='0')focus(mode,true);
+ else return;
+ e.preventDefault();draw();
+};
+initialize();
+new ResizeObserver(()=>{if(view.clientWidth!==W||view.clientHeight!==H)resize()}).observe($('stage'));
+</script>
+</body>
+</html>

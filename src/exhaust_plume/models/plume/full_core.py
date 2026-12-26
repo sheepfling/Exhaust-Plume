@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass, replace
 from functools import lru_cache
 from math import ceil, exp, log, pi, sqrt
 
@@ -45,6 +45,20 @@ class ReferenceGrid:
   minimum_axial_mach: float
   rejected_steps: int
   sonic: SonicCheck | None = None
+  step_divisor: int = 1
+  budget_multiplier: int = 1
+
+  def report(self) -> dict:
+    """Keep standard grid evidence stable and include nondefault trial settings."""
+    evidence = asdict(self)
+    if self.sonic is None:
+      del evidence['sonic']
+    ####
+    if self.step_divisor == self.budget_multiplier == 1:
+      del evidence['step_divisor'], evidence['budget_multiplier']
+    ####
+    return evidence
+  ####
 ####
 
 
@@ -383,22 +397,29 @@ def solve_core(case: FullPlumeCase, source: Discharge, *, reference: AnnularTrai
       result = solve_annular_train(source.design, pa, case.march, pressure_match_rtol=1.e-10, exit_lip_slope=source.lip_slope)
     ####
     checks = [_grid(result)]
-    for rings in case.verification_rings:
-      settings = case.march.model_copy(update={'rings': rings})
+    for grid in case.verification_rings:
+      if isinstance(grid, int):
+        settings = case.march.model_copy(update={'rings': grid})
+        divisor = multiplier = 1
+      else:
+        settings = grid.settings(case.march)
+        divisor, multiplier = grid.step_divisor, grid.budget_multiplier
+      ####
       if sonic:
         # A converging choked nozzle has a uniform axial discharge on
         # every grid. Wind affects only the later mapping of distance.
         fixed = case.model_copy(update={'march': settings})
-        checks.append(_grid(_launch_sonic(fixed, source)))
+        checks.append(replace(_grid(_launch_sonic(fixed, source)), step_divisor=divisor, budget_multiplier=multiplier))
         continue
       ####
       e = design_exit(case.model_copy(update={'march': settings}))
       if isinstance(e, SonicExit):
         raise ValueError('Reference nozzle changed to a sonic opening')
       ####
-      checks.append(_verify_grid(_GridLaunch(e, pa, settings, source.lip_slope)))
+      check = _verify_grid(_GridLaunch(e, pa, settings, source.lip_slope))
+      checks.append(replace(check, step_divisor=divisor, budget_multiplier=multiplier))
     ####
-    grids = tuple(sorted(checks, key=lambda item: item.rings))
+    grids = tuple(sorted(checks, key=lambda item: (item.rings, item.step_divisor)))
     stops = {item.stop for item in grids}
     reason = result.stop.value
     if stops == {AnnularStop.DECAY.value}:

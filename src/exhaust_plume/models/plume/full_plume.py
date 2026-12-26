@@ -15,7 +15,7 @@ from scipy.integrate import solve_ivp
 
 from exhaust_plume.models.plume.full_core import CoreFlow, solve_core
 from exhaust_plume.models.plume.full_profile import LayerRings, local_dilution, radial_layer
-from exhaust_plume.models.plume.full_source import BendLimitedMixing, Discharge, FullPlumeCase, discharge
+from exhaust_plume.models.plume.full_source import AlignedMixing, BendLimitedMixing, Discharge, FullPlumeCase, discharge
 from exhaust_plume.models.shock_train.annular import AnnularTrain
 
 
@@ -270,7 +270,22 @@ def _trajectory(case: FullPlumeCase, core: CoreFlow):
       ####
       # Retain the actual threshold stations independent of sampling density.
       # Keep neighboring event nodes distinct from roundoff duplicates.
-      for event in (*events.values(), *(-log(f) for f in (.5, .1, .05, .01))):
+      nodes = [*events.values(), *(-log(f) for f in (.5, .1, .05, .01))]
+      if isinstance(case.profile, AlignedMixing):
+        # Once the core has transferred, the layer mean is exp(-q).
+        # Retain the end of the pure plateau and both contacts of each
+        # requested level with the peak and rim of the linear ramp.
+        rim = case.profile.rim_fraction
+        plateau = -log(.5*(1.+rim))
+        nodes.append(plateau)
+        for f in case.profile.concentration_edges:
+          nodes.append(plateau-log(f))
+          if f < rim:
+            nodes.append(plateau+log(rim)-log(f))
+          ####
+        ####
+      ####
+      for event in nodes:
         if q[-1]+1.e-10 < event < q_stop-1.e-10 and np.min(abs(grid-event)) > 1.e-10:
           grid = np.insert(grid, np.searchsorted(grid, event), event)
         ####

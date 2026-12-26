@@ -4,24 +4,26 @@ from __future__ import annotations
 
 from collections import Counter, defaultdict
 from concurrent.futures import ProcessPoolExecutor
-from math import radians, tan
 import os
 from pathlib import Path
 from textwrap import fill
 from typing import Any
 
-from exhaust_plume.models.nozzle import AxisymmetricNozzleContour, NozzleGeometry
 from exhaust_plume.models.nozzle.area_mach import calc_area_mach_ratio
 from exhaust_plume.models.plume.full_plume import SweepOverlapError, with_crossflow
-from exhaust_plume.models.plume.full_source import ConvergentNozzle, FullPlumeCase, PlumeMixing, RadialMixing, design_exit, discharge
+from exhaust_plume.models.plume.full_source import (
+  PRESSURE_RINGS, ConvergentNozzle, FullPlumeCase, PlumeMixing, RadialMixing, design_exit, discharge,
+)
+from exhaust_plume.models.plume.full_source import study_nozzle as _contour
 from exhaust_plume.models.shock_train import AnnularSettings
 from exhaust_plume.util.atmosphere.pdas_atmosphere_interpolator import calculateAtmosphereStateFromGeopotentialAltitude
 from exhaust_plume.products.plume_concentration import concentration_regions
 from scripts.coverage_probes import study_cases
 
 FIXTURE = Path(__file__).resolve().parents[1] / 'fixtures/products/visual_full_v1.json'
-CHECK_RINGS = (32, 96, 128, 192)
-FULL_GRIDS = (32, 64, 96, 128, 192)
+FULL_GRIDS = PRESSURE_RINGS
+CHECK_RINGS = tuple(rings for rings in FULL_GRIDS if rings != 64)
+PRESSURE_KEYS = (*FULL_GRIDS, '192_half', 256)
 # Keep the existing three throat scales. At the common middle throat,
 # independently vary shape, exit angle and area ratio across the designs.
 SCALED = {'sonic': ('round', 1., 0.), 'cone': ('cone', 4., 15.), 'slender': ('cone', 4., 7.5),
@@ -39,28 +41,23 @@ ALTITUDES_KM = (0, 5, 10, 15, 20, 25, 30, 40, 50, 60, 70, 80)
 PRESSURE_RATIOS = (1.02, 1.1, 1.25, 1.5, 2., 3., 5., 8., 12., 30., 60., 100.)
 
 
-def _contour(family, throat, name, ratio, angle):
-  throat = throat.model_copy(update={'profile_id': name+'-throat'})
-  if ratio == 1. and family == 'round':
-    return ConvergentNozzle(family='circular-convergent', geometry_id=name, throat=throat), None
+def full_cases(march: AnnularSettings):
+  """Include extra resolution checks for every external supersonic march."""
+  for suite, height, case in _physical_cases(march):
+    kn = case.ambient_knudsen
+    if kn is not None and kn <= case.knudsen_limit and not isinstance(case.geometry, ConvergentNozzle):
+      source = discharge(case)
+      if (source.branch == 'supersonic'
+          and (case.lip_slope or abs(source.pressure_Pa/case.ambient_pressure_Pa-1.) > 1.e-10)):
+        case = case.with_pressure_checks()
+      ####
+    ####
+    yield suite, height, case
   ####
-  geometry = NozzleGeometry(geometry_id=name, throat=throat, exit_area_m2=throat.area_m2*ratio)
-  if family == 'round':
-    return geometry, None
-  ####
-  r = throat.equivalent_radius_m
-  dr = geometry.exit_radius_m-r
-  length = dr/tan(radians(angle))*(1 if family == 'cone' else .8)
-  rise = {'cone': (0., 1.), 'bell': (0., .46, .82, 1.), 'wide': (0., .47, .834, 1.)}[family]
-  wall = AxisymmetricNozzleContour(
-    geometry_id=name, x_stations_m=tuple(length*i/(len(rise)-1) for i in range(len(rise))),
-    wall_radii_m=tuple(r+t*dr for t in rise),
-  )
-  return geometry, wall
 ####
 
 
-def full_cases(march: AnnularSettings):
+def _physical_cases(march: AnnularSettings):
   """One row per physical source. Attach wind only where there is ambient mass."""
   sources, pressures = {}, set()
   for suite, point in study_cases():
@@ -241,8 +238,10 @@ def _row(flow, record, suite, height, name, group):
   for key in ('minimum_cells', 'maximum_cells', 'earliest_m', 'latest_m', 'relative_span'):
     row['decay_'+key] = (r['decay_range'] or {}).get(key)
   ####
-  for grid in FULL_GRIDS:
-    run = next((item for item in r['radial_checks'] if item['rings'] == grid), {})
+  for grid in PRESSURE_KEYS:
+    rings, divisor = (192, 2) if grid == '192_half' else (grid, 1)
+    run = next((item for item in r['radial_checks']
+                if item['rings'] == rings and item.get('step_divisor', 1) == divisor), {})
     row[f'stop_{grid}'] = run.get('stop')
     row[f'rejected_steps_{grid}'] = run.get('rejected_steps')
     row[f'last_reference_{grid}_m'] = run.get('last_station_m')
@@ -314,7 +313,7 @@ def _sensitivity(case):
 
 
 class FullStudy:
-  """Keep the five-grid runs for each dimensionless launch in one process."""
+  """Keep the pressure trials for each dimensionless launch in one process."""
 
   def __init__(self, batch=None):
     self.example = FullPlumeCase.model_validate_json(FIXTURE.read_bytes(), strict=True)
@@ -545,11 +544,13 @@ def roadmap_section(runs, controls):
   variable = sum(r['decay_minimum_cells'] != r['decay_maximum_cells'] for r in trains)
   newly_disputed = sum(r['route'] != 'train' and all(r.get(f'stop_{n}') == 'pressure-oscillation-decayed'
                        for n in FULL_GRIDS[:3]) for r in runs)
-  fine_agree = sum(r['cells_128'] == r['cells_192'] for r in trains)
+  extra_stops = sum(r['route'] != 'train' and all(r.get(f'stop_{n}') == 'pressure-oscillation-decayed'
+                    for n in FULL_GRIDS) for r in runs)
+  fine_agree = sum(r['cells_192'] == r['cells_256'] for r in trains)
   spans = sorted(r['decay_relative_span'] for r in trains)
   widest = max(trains, key=lambda r: r['decay_relative_span'])
   middle = .5*(spans[(len(spans)-1)//2]+spans[len(spans)//2])
-  failures = sum(any(r.get(f'stop_{n}') == 'nonphysical-state' for n in FULL_GRIDS) for r in runs)
+  failures = sum(any(r.get(f'stop_{n}') == 'nonphysical-state' for n in PRESSURE_KEYS) for r in runs)
   disputed = sum(r.get('train_status') == 'grid-disagreement' for r in runs)
   sample = [r for r in runs if r['source_id'] == 'T2-A2-G2-under']
   max_error = max(r['relative_error_bound'] for r in runs if r['route'] != 'rejected')
@@ -557,7 +558,7 @@ def roadmap_section(runs, controls):
     '### First goal · Full plume dimensions and local gas properties',
     '',
     '[Compare nozzles and atmospheres](coverage/full.html) · [Operating data](coverage/full_plumes_v1.csv) · '
-    '[Compare still air and wind](coverage/full.html#T2-A2-G2-under-wind?pair=10) · [Gas by region](coverage/full_regions_v1.csv) · '
+    '[Size guide](coverage/sizes.html) · [Compare still air and wind](coverage/full.html#T2-A2-G2-under-wind?pair=10) · [Gas by region](coverage/full_regions_v1.csv) · '
     '[Sensitivity](coverage/full_sensitivity_v1.csv) · [Methods and limits](full_plumes.md)',
     '',
     f"**{n:,} runs in {len({r['group'] for r in runs})} planning groups.** "
@@ -571,14 +572,16 @@ def roadmap_section(runs, controls):
     '| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |',
     *grid,
     '',
-    f"All five grids reach decay in the repeated-cell column. In {variable} of those runs, the count varies across 32, 64, 96, 128 and 192 rings. "
+    f"All seven pressure trials reach decay in the repeated-cell column. In {variable} of those runs the count changes with resolution. "
     f"In {disputed} additional runs the grids disagree about reaching decay. In {sonic} the axial sonic guard stops the march. "
     "Both groups stay in the bulk column. Failed trial steps are retried at reduced spacing and counted per grid. "
     f"The remaining {choked} bulk runs start at a choked circular opening and use a separate expansion.",
     '',
-    f"The 128 and 192 ring checks withdraw {newly_disputed} pressure endpoints that the first three grids would have reported. "
-    f"Of {len(trains)} surviving runs, {fine_agree} agree on count between the finest two grids. "
-    f"The median spread in end distance across all five grids is {middle:.1%} of the 64-ring length. "
+    f"Refinement withdraws {newly_disputed} pressure endpoints that the first three grids would have reported. "
+    f"This includes {extra_stops} that passed the first five. See the [pressure limits](coverage/pressure_limits.html) "
+    "for the 192-ring half-step and 256-ring checks. "
+    f"Of {len(trains)} surviving runs, {fine_agree} agree on count between the 192 and 256 ring grids at the original step factor. "
+    f"The median spread in end distance across all seven trials is {middle:.1%} of the 64-ring length. "
     f"The largest spread is [{spans[-1]:.1%}](coverage/full.html#{widest['case_id']}). "
     f"In {failures} runs at least one grid stops on a nonphysical state. Candidate lengths and failed grids remain in the operating data. "
     "The observed range measures mesh sensitivity. It does not bound the physical error.",
@@ -622,7 +625,7 @@ def roadmap_section(runs, controls):
     '#### One fixed nozzle across altitude',
     '',
     'The same nozzle and reservoir now use the atmosphere table. Select a path length to inspect that run. '
-    'Widths are maximum outer diameters. The 64-ring count is shown only after all five grids reach pressure decay. '
+    'Widths are maximum outer diameters. The 64-ring count is shown only after all seven trials reach pressure decay. '
     'Cold marks a temperature below 100 K. Scale marks dimensions above a tenth of a local scale height. '
     'Either caution can apply to just one member of the pair. Treat the large lengths as extrapolations.',
     '',

@@ -10,7 +10,9 @@ import json
 import pytest
 
 from exhaust_plume import default_validity_cases
+from exhaust_plume.models.plume.full_source import PRESSURE_TRIALS
 from scripts import coverage_matrix as coverage
+from scripts.coverage_full import CHECK_RINGS, FULL_GRIDS, PRESSURE_KEYS
 from scripts.coverage_probes import run_probes, study_cases
 
 
@@ -702,7 +704,7 @@ def test_full_operating_points_pair_still_and_wind_across_geometry_and_altitude(
       assert wind['wind_coupled'] == 'False'
       continue
     ####
-    for key in ('route', 'train_status', 'complete_cells', 'stop_32', 'stop_64', 'stop_96', 'stop_128', 'stop_192'):
+    for key in ('route', 'train_status', 'complete_cells', *(f'stop_{grid}' for grid in PRESSURE_KEYS)):
       assert wind[key] == still[key]
     ####
     coupled = wind['wind_coupled'] == 'True'
@@ -714,23 +716,30 @@ def test_full_operating_points_pair_still_and_wind_across_geometry_and_altitude(
 def test_full_endpoints_require_mixing_and_wave_claims_require_every_grid():
   runs = _csv('full_plumes_v1.csv')
   assert Counter(r['route'] for r in runs) == {
-    'train': 466, 'matched': 70, 'subsonic': 223, 'bulk': 820, 'free': 267, 'rejected': 25,
+    'train': 436, 'matched': 70, 'subsonic': 223, 'bulk': 850, 'free': 267, 'rejected': 25,
   }
-  grids = (32, 64, 96, 128, 192)
+  grids = PRESSURE_KEYS
+  assert grids == (32, 64, 96, 128, 192, '192_half', 256)
   reached = 'pressure-oscillation-decayed'
-  assert sum(r['train_status'] == 'grid-disagreement' for r in runs) == 282
+  assert sum(r['train_status'] == 'grid-disagreement' for r in runs) == 312
   assert sum(r['train_status'] == 'axial-sonic-limit' for r in runs) == 460
   assert sum(r['train_status'] == 'sonic-exit' for r in runs) == 78
   assert sum(bool(r['plume_end_m']) for r in runs) == 1579
-  assert sum(len({r[f'cells_{n}'] for n in grids}) > 1 for r in runs if r['route'] == 'train') == 360
-  assert sum(r['cells_128'] == r['cells_192'] for r in runs if r['route'] == 'train') == 388
+  assert sum(len({r[f'cells_{n}'] for n in grids}) > 1 for r in runs if r['route'] == 'train') == 364
+  assert sum(r['cells_192'] == r['cells_256'] for r in runs if r['route'] == 'train') == 396
+  assert sum(int(r['complete_cells']) for r in runs if r['route'] == 'train') == 7248
   first_three = [r for r in runs if all(r[f'stop_{n}'] == reached for n in grids[:3])]
   withheld = [r for r in first_three if r['route'] != 'train']
-  assert len(first_three) == 566 and len(withheld) == 100
+  assert len(first_three) == 566 and len(withheld) == 130
+  first_five = [r for r in first_three if all(r[f'stop_{n}'] == reached for n in FULL_GRIDS)]
+  assert len(first_five) == 466 and sum(r['route'] == 'bulk' for r in first_five) == 30
+  lost = next(r for r in first_five if r['case_id'] == 'T2-A2-G3-P3-still')
+  assert [int(lost[f'cells_{n}']) for n in grids] == [20]*6+[0]
+  assert lost['stop_256'] == 'axial-sonic-limit' and not lost['shock_end_m']
   assert all(r['train_status'] == 'grid-disagreement' and r['route'] == 'bulk' for r in withheld)
   at_30 = next(r for r in withheld if r['case_id'] == 'alt-round-30km-wind')
-  assert [int(at_30[f'cells_{n}']) for n in grids] == [19, 20, 20, 0, 0]
-  assert at_30['stop_128'] == at_30['stop_192'] == 'axial-sonic-limit'
+  assert [int(at_30[f'cells_{n}']) for n in grids] == [19, 20, 20, 0, 0, 0, 0]
+  assert all(at_30[f'stop_{n}'] == 'axial-sonic-limit' for n in grids[3:])
   for r in runs:
     assert r['production_allowed'] == 'no'
     launched = r['train_status'] in (reached, 'grid-disagreement', 'axial-sonic-limit')
@@ -826,7 +835,8 @@ def test_full_viewer_contains_reproducible_inputs_for_every_csv_entry():
     assert row['source_digest_sha256'] == entry['source_digest_sha256'] == canonical_digest(case)
     assert entry['case_id'] == case.case_id and entry['group'] == row['group']
     assert not entry['production_claim_allowed']
-    assert case.march.rings == 64 and case.verification_rings == (32, 96, 128, 192)
+    expected_grids = (*CHECK_RINGS, *PRESSURE_TRIALS) if row['stop_64'] else CHECK_RINGS
+    assert case.march.rings == 64 and case.verification_rings == expected_grids
     assert case.march.max_steps == 75000
     if row['route'] == 'rejected':
       assert entry['plot'] is None and 'retained' not in entry and not entry['cells']

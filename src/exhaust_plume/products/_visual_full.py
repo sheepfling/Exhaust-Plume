@@ -14,9 +14,10 @@ from scipy.constants import g
 
 from exhaust_plume.contracts import canonical_digest
 from exhaust_plume.models.plume.full_plume import coupled_decay_distance
-from exhaust_plume.models.plume.full_source import AngularExtent, SonicStart
+from exhaust_plume.models.plume.full_source import AlignedMixing, AngularExtent, SonicStart
 from exhaust_plume.products._export_staging import stage_exports
 from exhaust_plume.products._full_mesh import CHANNELS, display_indices, plume_glb
+from exhaust_plume.products._plume_parts import parts_glb, parts_preview
 from exhaust_plume.products._visual_regions import _reject_collisions
 from exhaust_plume.products.full_regions import (
   FullPlumeCase, PlumeFlow, axis_and_rim, dilution_points, dimensions, disturbance_limits, exhaust_radii, radial_edges, sample_sr, sample_xyz as sample_xyz_fn, solve_full_plume, state_ranges,
@@ -118,17 +119,17 @@ def full_record(flow: PlumeFlow, *, regions=None, inventory: PlumeInventory | No
   if inventory is None:
     inventory = spatial_inventory(flow, regions)
   ####
-  profile_count = flow.profile.outer_radius_m.shape[1] if flow.profile else 1
+  layer_count = int((s.layer_mass_flow_kgps > 0).sum())
+  if flow.profile is not None:
+    layer_count = int(np.count_nonzero(np.diff(flow.profile.outer_radius_m, axis=1, prepend=s.core_radius_m[:, None])))
+  ####
   mixed = s.layer_mass_flow_kgps[-1] > 0
   cell_claim = core.route in ('train', 'partial', 'matched', 'subsonic')
   grids = []
   for grid in core.grids:
     candidate = grid.reference_decay_m
     mapped = coupled_decay_distance(case, grid.rings, candidate) if candidate is not None else None
-    evidence = asdict(grid)
-    if grid.sonic is None:
-      del evidence['sonic']
-    ####
+    evidence = grid.report()
     grids.append(dict(evidence, coupled_candidate_m=mapped))
   ####
   span = None
@@ -165,7 +166,7 @@ def full_record(flow: PlumeFlow, *, regions=None, inventory: PlumeInventory | No
     'wave_count': flow.completed_cells if cell_claim else None, 'cells': cells,
     'shock_end_m': flow.shock_end_m, 'plume_end_m': flow.end_m,
     'section_count': len(s.arc_m), 'core_section_count': int((s.core_radius_m > 0).sum()),
-    'region_count': int((s.core_radius_m > 0).sum())*case.march.rings+profile_count*int((s.layer_mass_flow_kgps > 0).sum()),
+    'region_count': int((s.core_radius_m > 0).sum())*case.march.rings+layer_count,
     'mixing_profile': 'radial' if flow.profile else 'uniform' if mixed else 'none',
     'limits_apply_to': 'all-rings' if case.profile and case.profile.local_limits else 'section-mean',
     'last_ring_extrema': _last_extrema(flow),
@@ -207,6 +208,9 @@ def inventory_rows(record: dict):
       'end_drift_m': part['end_drift_m'], 'maximum_diameter_m': part['maximum_diameter_m'],
       'volume_m3': part['volume_m3'], 'gas_mass_kg': part['gas_mass_kg'], 'exhaust_mass_kg': part['exhaust_mass_kg'],
     }
+    for i, axis in enumerate('xyz'):
+      row['min_'+axis+'_m'], row['max_'+axis+'_m'] = part['bounds_min_m'][i], part['bounds_max_m'][i]
+    ####
     for key, (low, mean, high) in part['fields'].items():
       row['min_'+key], row['volume_mean_'+key], row['max_'+key] = low, mean, high
     ####
@@ -333,6 +337,11 @@ def full_preview(flow: PlumeFlow, *, regions=None) -> dict:
   ))
   data = {'geometry': _binary(rows, '<f4'), 'depth': 0, 'concentration': _binary(counts, '<u2')}
   native = c.sections
+  if isinstance(flow.case.profile, AlignedMixing) and flow.profile is not None:
+    p = flow.profile
+    data['layer'] = _binary(np.stack((p.outer_radius_m[ids]/diameter, p.temperature_K[ids],
+                                      p.velocity_mps[ids], p.exhaust_fraction[ids]), axis=-1), '<f4')
+  ####
   selected = ids[s.core_radius_m[ids] > 0]
   if native is not None and len(selected):
     if isinstance(flow.case.extent, AngularExtent):
@@ -375,14 +384,17 @@ def export_full(
   sample_xyz: tuple[float, float, float] | None = None, sample_sr_point: tuple[float, float] | None = None,
   channel: str = 'temperature', segments: int = 40, minimum_exhaust: float | None = None,
   minimum_bend_radii: float | None = None, sonic_start: float | None = None,
-  exit_diameter_m: float | None = None, free_density_ratio: float | None = None, angular_expansion: bool = False,
+  split_regions: bool = False, align_exhaust: bool = False, pressure_checks: bool = False,
+  mixing_resolution: tuple[int, int] | None = None,
+  nozzle_family: str | None = None, area_ratio: float | None = None, throat_area_m2: float | None = None,
+  lip_angle_deg: float | None = None, exit_diameter_m: float | None = None, free_density_ratio: float | None = None, angular_expansion: bool = False,
   altitude_km: float | None = None, ambient_pressure_Pa: float | None = None,
   ambient_temperature_K: float | None = None, crosswind_mps: tuple[float, float] | None = None,
   total_pressure_Pa: float | None = None, total_temperature_K: float | None = None,
 ) -> tuple[Path, ...]:
   """Write native arrays, section table and visual geometry as one staged product."""
   names = ['visual_full.json', 'visual_full.csv', 'visual_full.npz', 'visual_full.glb', 'visual_full_cutaway.glb', 'visual_full.html',
-           'visual_full_regions.csv']
+           'visual_full_regions.csv', 'visual_full_parts.glb', 'visual_full_parts_cutaway.glb', 'visual_full_parts.html']
   _reject_collisions(output_dir, *map(Path, names))
   if sample_xyz is not None and sample_sr_point is not None:
     raise ValueError('Choose a Cartesian or arc/radius point')
@@ -391,9 +403,8 @@ def export_full(
     raise ValueError(f'Choose one of {tuple(CHANNELS)} and 8 to 512 ring segments')
   ####
   case = FullPlumeCase.model_validate_json(config.read_bytes(), strict=True)
-  if exit_diameter_m is not None:
-    case = case.with_exit_diameter(exit_diameter_m)
-  ####
+  case = case.with_nozzle(family=nozzle_family, throat_area_m2=throat_area_m2, area_ratio=area_ratio,
+                          exit_diameter_m=exit_diameter_m, lip_angle_deg=lip_angle_deg)
   case = case.with_conditions(
     altitude_km=altitude_km, ambient_pressure_Pa=ambient_pressure_Pa, ambient_temperature_K=ambient_temperature_K,
     crosswind_mps=crosswind_mps, total_pressure_Pa=total_pressure_Pa, total_temperature_K=total_temperature_K,
@@ -407,14 +418,26 @@ def export_full(
   if sonic_start is not None:
     case = case.with_sonic_start(sonic_start)
   ####
+  if pressure_checks:
+    case = case.with_pressure_checks()
+  ####
   if minimum_bend_radii is not None:
     case = case.with_bend_limit(minimum_bend_radii)
   ####
-  flow = solve_full_plume(case)
+  if mixing_resolution is not None:
+    case = case.with_mixing_resolution(*mixing_resolution)
+  ####
   requested = CONCENTRATIONS
+  if isinstance(case.profile, AlignedMixing):
+    requested = tuple(dict.fromkeys((*requested, *case.profile.concentration_edges)))
+  ####
   if minimum_exhaust is not None and minimum_exhaust not in requested:
     requested = (*requested, minimum_exhaust)
   ####
+  if align_exhaust:
+    case = case.with_concentration_edges(requested)
+  ####
+  flow = solve_full_plume(case)
   regions = concentration_regions(flow, requested)
   inventory = spatial_inventory(flow, regions)
   record = full_record(flow, regions=regions, inventory=inventory)
@@ -433,8 +456,15 @@ def export_full(
   ####
   mesh = len(flow.sections.arc_m) >= 2
   record['mesh_channel'] = CHANNELS[channel] if mesh else None
+  if split_regions:
+    if not mesh:
+      raise ValueError('Need at least two retained sections for --split-regions')
+    ####
+    record['split_regions'] = {'files': names[-3:-1], 'preview': names[-1] if preview else None,
+                               'scope': 'all-retained', 'inventory_scope': 'full-circumference'}
+  ####
   with stage_exports(output_dir) as staging:
-    data, table, profiles, glb, cut, html, spatial = (staging / name for name in names)
+    data, table, profiles, glb, cut, html, spatial, parts, half, inspect = (staging / name for name in names)
     paths = [data, table, profiles]
     data.write_text(json.dumps(record, indent=2, allow_nan=False)+'\n', encoding='utf-8')
     rows = station_rows(flow, regions=regions)
@@ -459,8 +489,18 @@ def export_full(
       glb.write_bytes(plume_glb(flow, channel=channel, minimum_exhaust=minimum_exhaust, segments=segments))
       cut.write_bytes(plume_glb(flow, channel=channel, minimum_exhaust=minimum_exhaust, segments=segments, cutaway=True))
       paths.extend((glb, cut))
+      if split_regions:
+        for target in (parts, half):
+          target.write_bytes(parts_glb(flow, channel=channel, segments=segments, cutaway=target == half, inventory=inventory))
+          paths.append(target)
+        ####
+      ####
     ####
     if preview:
+      if split_regions:
+        inspect.write_text(parts_preview(parts, half), encoding='utf-8')
+        paths.append(inspect)
+      ####
       html.write_text(render_full_html([dict(record, plot=0)], [full_preview(flow, regions=regions)]), encoding='utf-8')
       paths.append(html)
     ####

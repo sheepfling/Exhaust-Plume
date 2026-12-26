@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from math import acos, exp, hypot, isclose, isfinite, pi, sqrt
+from math import acos, exp, hypot, isclose, isfinite, pi, radians, sqrt, tan
 from typing import Literal
 
 import numpy as np
@@ -52,6 +52,25 @@ class RadialMixing(_FiniteModel):
 ####
 
 
+class AlignedMixing(RadialMixing):
+  """Place radial panel edges at specified local exhaust fractions."""
+
+  concentration_edges: tuple[float, ...]
+
+  @model_validator(mode='after')
+  def validate_quadrature(self) -> AlignedMixing:
+    cuts = self.concentration_edges
+    if not cuts or len(set(cuts)) != len(cuts) or not all(0 < f <= 1 for f in cuts):
+      raise ValueError('Use distinct concentration edges in (0, 1]')
+    ####
+    if self.nodes % 2 or self.nodes < 2*(len(cuts)+2):
+      raise ValueError('Aligned mixing needs an even number of nodes and two spare panels')
+    ####
+    return self
+  ####
+####
+
+
 class PlumeMixing(_FiniteModel):
   """Exploratory entrainment and loss of unmixed core area in a uniform stream."""
 
@@ -94,10 +113,65 @@ class ConvergentNozzle(_FiniteModel):
 ####
 
 
+def study_nozzle(family: str, throat: ThroatConfiguration, name: str, ratio: float, angle: float
+                 ) -> tuple[NozzleGeometry | ConvergentNozzle, AxisymmetricNozzleContour | None]:
+  """Set the equivalent cone angle and compute the exit tangent from the wall."""
+  if family not in ('round', 'cone', 'bell', 'wide') or not isfinite(ratio) or ratio < 1.:
+    raise ValueError('Expected a circular study nozzle with an area ratio of at least one')
+  ####
+  if family != 'round' and (ratio == 1. or not 0. < angle < 90.):
+    raise ValueError('A divergent wall requires a positive length and area increase')
+  ####
+  throat = throat.model_copy(update={'profile_id': name+'-throat'})
+  if ratio == 1. and family == 'round':
+    return ConvergentNozzle(family='circular-convergent', geometry_id=name, throat=throat), None
+  ####
+  geometry = NozzleGeometry(geometry_id=name, throat=throat, exit_area_m2=throat.area_m2*ratio)
+  if family == 'round':
+    return geometry, None
+  ####
+  r = throat.equivalent_radius_m
+  dr = geometry.exit_radius_m-r
+  length = dr/tan(radians(angle))*(1 if family == 'cone' else .8)
+  rise = {'cone': (0., 1.), 'bell': (0., .46, .82, 1.), 'wide': (0., .47, .834, 1.)}[family]
+  wall = AxisymmetricNozzleContour(
+    geometry_id=name, x_stations_m=tuple(length*i/(len(rise)-1) for i in range(len(rise))),
+    wall_radii_m=tuple(r+t*dr for t in rise),
+  )
+  return geometry, wall
+####
+
+
 class SonicStart(AnnularSettings):
   """Small drop in log density used for a conditional transonic launch."""
 
   sonic_log_density_drop: float = Field(ge=.001, le=.004)
+####
+
+
+class PressureTrial(_FiniteModel):
+  """A radial resolution with optional smaller axial steps and a scaled step budget."""
+
+  rings: int = Field(ge=8)
+  step_divisor: int = Field(default=1, ge=1)
+  budget_multiplier: int = Field(default=1, ge=1)
+
+  def settings(self, march: AnnularSettings) -> AnnularSettings:
+    return march.model_copy(update={'rings': self.rings, 'cfl': march.cfl/self.step_divisor,
+                                     'max_steps': march.max_steps*self.budget_multiplier})
+  ####
+####
+
+
+# Common checks for the full-plume atlas and for custom inputs. Keep the
+# 192-ring half-step control separate from the radial refinement.
+PRESSURE_RINGS = (32, 64, 96, 128, 192)
+PRESSURE_TRIALS = (PressureTrial(rings=192, step_divisor=2, budget_multiplier=2),
+                   PressureTrial(rings=256, budget_multiplier=2))
+
+
+def _pressure_key(entry: int | PressureTrial) -> tuple[int, int]:
+  return (entry, 1) if isinstance(entry, int) else (entry.rings, entry.step_divisor)
 ####
 
 
@@ -118,13 +192,13 @@ class FullPlumeCase(_FiniteModel):
   wind_mps: Vector3 = (0., 0., 0.)
   march: SonicStart | AnnularSettings
   mixing: BendLimitedMixing | PlumeMixing = Field(default_factory=PlumeMixing)
-  profile: RadialMixing | None = None
+  profile: AlignedMixing | RadialMixing | None = None
   extent: AngularExtent | ExtentCriteria = Field(default_factory=ExtentCriteria)
   collision_diameter_m: float = Field(default=3.7e-10, gt=0)
   knudsen_limit: float = Field(default=.01, gt=0)
   tail_stations: int = Field(default=161, ge=8, le=10000)
   max_train_pressure_ratio: float | None = Field(default=None, gt=1)
-  verification_rings: tuple[int, ...] = ()
+  verification_rings: tuple[int | PressureTrial, ...] = ()
   unresolved_envelope: bool = False
 
   @model_validator(mode='after')
@@ -166,9 +240,9 @@ class FullPlumeCase(_FiniteModel):
         raise ValueError('A sonic start requires an underexpanded outlet through the initial expansion')
       ####
     ####
-    grids = (*self.verification_rings, self.march.rings)
-    if min(grids) < 8 or len(set(grids)) != len(grids):
-      raise ValueError('Use distinct radial grids with at least eight rings each')
+    grids = [(self.march.rings, 1), *map(_pressure_key, self.verification_rings)]
+    if min(r for r, _ in grids) < 8 or len(set(grids)) != len(grids):
+      raise ValueError('Use distinct radial grids or step sizes with at least eight rings each')
     ####
     contour = self.contour
     if (contour is None) != (self.family == 'round'):
@@ -246,6 +320,46 @@ class FullPlumeCase(_FiniteModel):
     return FullPlumeCase.model_validate(spec)
   ####
 
+  def with_concentration_edges(self, levels: tuple[float, ...]) -> FullPlumeCase:
+    """Keep a finite, pressure-matched state in each concentration interval."""
+    if self.profile is None:
+      raise ValueError('A radial mixing profile is required for concentration edges')
+    ####
+    spec = self.model_dump()
+    goal = tuple(sorted(set(levels), reverse=True))
+    if isinstance(self.profile, AlignedMixing) and goal == self.profile.concentration_edges:
+      return self
+    ####
+    spec['profile']['concentration_edges'] = goal
+    spec['case_id'] += '-cuts'+'-'.join(str(f) for f in goal)
+    return FullPlumeCase.model_validate(spec)
+  ####
+
+  def with_mixing_resolution(self, nodes: int, stations: int) -> FullPlumeCase:
+    """Change the mixed-layer quadrature and tail sampling, retaining the pressure grids."""
+    if self.profile is None:
+      raise ValueError('Choose a radial mixing profile before changing its resolution')
+    ####
+    if isinstance(nodes, int) and isinstance(stations, int) and (nodes, stations) == (self.profile.nodes, self.tail_stations):
+      return self
+    ####
+    spec = self.model_dump()
+    spec['profile']['nodes'] = nodes
+    spec['tail_stations'] = stations
+    spec['case_id'] += f'-mix{nodes}x{stations}'
+    return FullPlumeCase.model_validate(spec)
+  ####
+
+  def with_pressure_checks(self) -> FullPlumeCase:
+    """Add missing atlas pressure trials while respecting custom grids and budgets."""
+    present = {(self.march.rings, 1), *map(_pressure_key, self.verification_rings)}
+    additions = tuple(entry for entry in (*PRESSURE_RINGS, *PRESSURE_TRIALS) if _pressure_key(entry) not in present)
+    if not additions:
+      return self
+    ####
+    return self.model_copy(update={'verification_rings': (*self.verification_rings, *additions)})
+  ####
+
   def with_sonic_start(self, log_density_drop: float = .002) -> FullPlumeCase:
     """Request a conservative expansion just beyond a choked converging exit."""
     spec = self.model_dump()
@@ -295,6 +409,97 @@ class FullPlumeCase(_FiniteModel):
     spec['case_id'] += f'-rho{ratio}'
     spec['extent']['free_density_ratio'] = ratio
     return FullPlumeCase.model_validate(spec)
+  ####
+
+  def with_nozzle(
+    self, *, family: str | None = None, area_ratio: float | None = None, throat_area_m2: float | None = None,
+    exit_diameter_m: float | None = None, lip_angle_deg: float | None = None,
+  ) -> FullPlumeCase:
+    """Change circular nozzle dimensions, then re-evaluate the launch on the next solve.
+
+    A single diameter preserves area ratio. A single ratio preserves
+    throat area. Throat and diameter together set the ratio. A changed
+    ratio preserves an existing contour's normalized shape and slope.
+    A new wall family starts from its atlas template.
+    """
+    if all(x is None for x in (family, area_ratio, throat_area_m2, lip_angle_deg)):
+      return self if exit_diameter_m is None else self.with_exit_diameter(exit_diameter_m)
+    ####
+    for name, value in (('throat area', throat_area_m2), ('exit diameter', exit_diameter_m), ('area ratio', area_ratio)):
+      if value is not None and (not isfinite(value) or value <= 0):
+        raise ValueError(f'The {name} must be finite and positive')
+      ####
+    ####
+    if lip_angle_deg is not None and not 0. <= lip_angle_deg < 90.:
+      raise ValueError('Lip angle must be in [0, 90) degrees')
+    ####
+    throat = self.geometry.throat
+    area = throat.area_m2 if throat_area_m2 is None else throat_area_m2
+    ratio = self.geometry.area_ratio if area_ratio is None else area_ratio
+    if exit_diameter_m is not None:
+      exit_area = pi*(exit_diameter_m/2.)**2
+      if throat_area_m2 is None:
+        area = exit_area/ratio
+      elif area_ratio is None:
+        measured = exit_area/area
+        ratio = 1. if isclose(measured, 1., rel_tol=2.e-15) else measured
+      elif not isclose(exit_area, ratio*area, rel_tol=1.e-9, abs_tol=0.):
+        raise ValueError('Exit diameter, throat area and area ratio disagree')
+      ####
+    ####
+    if not isfinite(area) or area <= 0 or not isfinite(ratio) or ratio < 1.:
+      raise ValueError('Exit area must be at least the throat area')
+    ####
+    shape = self.family if family is None else family
+    if family is None and ratio == 1.:
+      shape = 'round'
+    elif family is None and self.family == 'round' and lip_angle_deg:
+      shape = 'cone'
+    ####
+    if shape == 'round' and lip_angle_deg:
+      raise ValueError('A parallel or converging exit has zero lip angle')
+    ####
+    if shape == 'cone' and lip_angle_deg == 0.:
+      raise ValueError('A cone requires a positive lip angle')
+    ####
+    suffix = f'-{shape}-A{area}-AR{ratio}'
+    if lip_angle_deg is not None:
+      suffix += f'-lip{lip_angle_deg}'
+    ####
+    tag = self.geometry.geometry_id+suffix
+    new_throat = ThroatConfiguration(area_m2=area, shape=throat.shape)
+    geometry, wall = study_nozzle(shape, new_throat, tag, ratio, 15.)
+    if wall is not None:
+      old = self.contour
+      if old is not None and shape == self.family and (lip_angle_deg is None or self.lip_slope > 0.):
+        # A uniform factor on both axial and radial differences
+        # preserves the derivative at each control point.
+        a = new_throat.equivalent_radius_m
+        scale = (geometry.exit_radius_m-a)/(old.exit_radius_m-old.throat_radius_m)
+        wall = AxisymmetricNozzleContour(
+          geometry_id=tag,
+          x_stations_m=tuple(scale*x for x in old.x_stations_m),
+          wall_radii_m=tuple(a+scale*(r-old.throat_radius_m) for r in old.wall_radii_m),
+        )
+      ####
+      if lip_angle_deg == 0.:
+        # A short cylindrical terminal segment sets zero slope at a bell lip.
+        wall = AxisymmetricNozzleContour(
+          geometry_id=tag, x_stations_m=wall.x_stations_m,
+          wall_radii_m=(*wall.wall_radii_m[:-2], wall.exit_radius_m, wall.exit_radius_m),
+        )
+      elif lip_angle_deg is not None:
+        # The endpoint tangent of a Hermite wall differs from its
+        # last secant. Dilation in x rescales the actual derivative.
+        scale = wall.sample(wall.exit_station_m).wall_slope_dr_dx/tan(radians(lip_angle_deg))
+        wall = AxisymmetricNozzleContour(
+          geometry_id=tag, x_stations_m=tuple(scale*x for x in wall.x_stations_m), wall_radii_m=wall.wall_radii_m,
+        )
+      ####
+    ####
+    config = self.model_dump()
+    config.update(case_id=self.case_id+suffix, family=shape, geometry=geometry, contour=wall)
+    return FullPlumeCase.model_validate(config)
   ####
 
   def with_exit_diameter(self, diameter_m: float) -> FullPlumeCase:

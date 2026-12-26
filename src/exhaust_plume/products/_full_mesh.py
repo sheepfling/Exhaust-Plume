@@ -104,22 +104,42 @@ def _colors(values, key, limits, pa):
 
 
 def _binary_mesh(positions, colors, triangles, metadata):
-  arrays = [np.asarray(a, dtype=d) for a, d in ((positions, '<f4'), (colors, '<f4'), (triangles.ravel(), '<u4'))]
-  if not all(np.isfinite(a).all() for a in arrays):
-    raise ValueError('Nonfinite GLB data')
+  return _binary_parts([(metadata['case_id'], positions, colors, triangles, metadata)])
+####
+
+
+def _binary_parts(parts, *, scene=None):
+  """One independently selectable glTF node and mesh per closed solid."""
+  views, accessors, nodes, meshes = [], [], [], []
+  payload = bytearray()
+  for i, (name, positions, colors, triangles, metadata) in enumerate(parts):
+    arrays = [np.asarray(a, dtype=d) for a, d in ((positions, '<f4'), (colors, '<f4'), (triangles.ravel(), '<u4'))]
+    if not all(np.isfinite(a).all() for a in arrays):
+      raise ValueError('Nonfinite GLB data')
+    ####
+    first = len(accessors)
+    for j, array in enumerate(arrays):
+      views.append({'buffer': 0, 'byteOffset': len(payload), 'byteLength': array.nbytes, 'target': 34963 if j == 2 else 34962})
+      accessors.append({'bufferView': first+j, 'count': len(array), 'componentType': 5125 if j == 2 else 5126,
+                        'type': 'SCALAR' if j == 2 else 'VEC3'})
+      payload.extend(array.tobytes())
+    ####
+    accessors[first].update(min=arrays[0].min(axis=0).tolist(), max=arrays[0].max(axis=0).tolist())
+    nodes.append({'mesh': i, 'name': name})
+    primitive = {'attributes': {'POSITION': first, 'COLOR_0': first+1}, 'indices': first+2, 'material': 0}
+    meshes.append({'primitives': [primitive], 'extras': metadata})
+    if scene is not None:
+      meshes[-1]['name'] = name
+      nodes[-1]['extras'] = {key: metadata[key] for key in ('part', 'volume_m3', 'gas_mass_kg', 'exhaust_mass_kg')}
+    ####
   ####
-  payload = b''.join(a.tobytes() for a in arrays)
-  views, accessors, offset = [], [], 0
-  for i, array in enumerate(arrays):
-    views.append({'buffer': 0, 'byteOffset': offset, 'byteLength': array.nbytes, 'target': 34963 if i == 2 else 34962})
-    accessors.append({'bufferView': i, 'count': len(array), 'componentType': 5125 if i == 2 else 5126, 'type': 'SCALAR' if i == 2 else 'VEC3'})
-    offset += array.nbytes
+  if not nodes:
+    raise ValueError('No occupied regions to export')
   ####
-  accessors[0].update(min=arrays[0].min(axis=0).tolist(), max=arrays[0].max(axis=0).tolist())
   gltf = {
     'asset': {'version': '2.0', 'generator': 'Radiant Plume'},
-    'scene': 0, 'scenes': [{'nodes': [0]}], 'nodes': [{'mesh': 0, 'name': metadata['case_id']}],
-    'meshes': [{'primitives': [{'attributes': {'POSITION': 0, 'COLOR_0': 1}, 'indices': 2, 'material': 0}], 'extras': metadata}],
+    'scene': 0, 'scenes': [{'nodes': list(range(len(nodes))), **({'extras': scene} if scene is not None else {})}],
+    'nodes': nodes, 'meshes': meshes,
     'materials': [{'pbrMetallicRoughness': {'metallicFactor': 0., 'roughnessFactor': .9}, 'doubleSided': True}],
     'accessors': accessors, 'bufferViews': views, 'buffers': [{'byteLength': len(payload)}],
   }

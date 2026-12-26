@@ -54,7 +54,17 @@ class Dimensions:
 
 
 def _bounds(s: PlumeSections):
-  """Enclose all swept disks, including extrema between sampled stations.
+  samples = np.column_stack((s.center_m, s.radius_m, s.tangent))
+  return _chord_bounds(samples[:-1], samples[1:], samples)
+####
+
+
+def _chord_bounds(a, b, samples=None):
+  """Enclose all supplied chords, including extrema between sampled stations.
+
+  Input rows are (x, y, z, radius, nx, ny, nz). Disk normals are
+  normalized *after* interpolation. Passing endpoint pairs allows
+  one-sided midpoints and gaps in a local concentration band.
 
   Projection of the unit disk onto each axis is monotone along a
   monotonically turning planar chord. The larger endpoint factor times
@@ -66,13 +76,14 @@ def _bounds(s: PlumeSections):
                              n[:, 0]**2+n[:, 1]**2), axis=1))/np.linalg.norm(n, axis=1)[:, None]
   ####
 
-  radius = s.radius_m[:, None]
-  extent = radius*projection(s.tangent)
-  low, high = (s.center_m-extent).min(axis=0), (s.center_m+extent).max(axis=0)
+  if samples is None:
+    samples = np.vstack((a, b))
+  ####
+  radius, centers = samples[:, 3:4], samples[:, :3]
+  extent = radius*projection(samples[:, 4:])
+  low, high = (centers-extent).min(axis=0), (centers+extent).max(axis=0)
   out_low, out_high = low.copy(), high.copy()
-  tol = 1.e-8*float(radius.max())
-  samples = np.column_stack((s.center_m, radius, s.tangent))
-  a, b = samples[:-1], samples[1:]
+  tol = max(1.e-8*float(radius.max()), 8*np.spacing(float(np.abs(centers).max())))
   while len(a):
     factor = np.maximum(projection(a[:, 4:]), projection(b[:, 4:]))
     lower = np.minimum(a[:, :3]-factor*a[:, 3:4], b[:, :3]-factor*b[:, 3:4])
@@ -260,7 +271,10 @@ def exhaust_radii(flow: PlumeFlow, fractions: tuple[float, ...] = (.9, .99)) -> 
       t = (target-retained[outer])/(1-retained[outer])
       result[outer, column] = np.sqrt(base+t*(s.radius_m[outer]**2-base))
     else:
-      k = np.minimum(np.sum(total[outer] < target, axis=1), p.outer_radius_m.shape[1]-1)
+      # Clamp roundoff at a requested share just below 100%. There
+      # can be trailing zero-area bands after the last occupied ring.
+      last = share.shape[1]-1-np.argmax(share[outer, ::-1] > 0., axis=1)
+      k = np.minimum(np.sum(total[outer] < target, axis=1), last)
       a = p.outer_radius_m[outer, k]**2
       b = np.where(k > 0, p.outer_radius_m[outer, k-1]**2, base)
       t = 1.-(total[outer, k]-target)/share[outer, k]
@@ -398,8 +412,16 @@ def _state(flow: PlumeFlow, arc_m: float, radius_m: float, tol: float) -> Region
     layer = flow.profile
     edges = (1-t)*layer.outer_radius_m[i]+t*layer.outer_radius_m[j]
     k = min(int(np.searchsorted(edges, radius_m)), len(edges)-1)
-    if k and abs(radius_m-edges[k-1]) <= max(tol, 8*ulp(radius_m)):
-      k -= 1
+    if edges[k] <= boundary:
+      # At the axis skip collapsed inner bands. On a shared wall
+      # resolve repeated boundaries to the occupied inner annulus.
+      k = int(np.searchsorted(edges, boundary, side='right'))
+    elif k and edges[k-1] > boundary and abs(radius_m-edges[k-1]) <= max(tol, 8*ulp(radius_m)):
+      k = int(np.searchsorted(edges, edges[k-1]))
+    ####
+    wall = layer.outer_radius_m[owner, k-1] if k else s.core_radius_m[owner]
+    if layer.outer_radius_m[owner, k] == wall:
+      owner = j if owner == i else i
     ####
     return RegionState(
       f'layer-{owner:05d}-{k:03d}', 'shear-layer' if boundary else 'mixed', None, owner, k,

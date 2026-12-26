@@ -65,14 +65,25 @@ include scripts/coverage_first_cell.py
 include scripts/coverage_train.py
 include src/exhaust_plume/products/coverage_train.html
 include src/exhaust_plume/products/coverage_full.html
+include src/exhaust_plume/products/plume_parts.html
 include tests/src/models/plume/test_full_plume.py
 include tests/src/products/test_full_regions.py
 include tests/src/products/test_plume_concentration.py
 include tests/src/products/test_plume_inventory.py
+include tests/src/products/test_plume_parts.py
 include scripts/coverage_annular.py
 include scripts/coverage_full.py
 include scripts/coverage_turns.py
 include scripts/coverage_sonic.py
+include scripts/coverage_resolution.py
+include scripts/coverage_additional.py
+include scripts/coverage_sizes.py
+include scripts/coverage_sizes.html
+include tests/src/validation/test_plume_sizes.py
+include scripts/coverage_pressure_limits.py
+include scripts/coverage_pressure_limits.html
+include tests/src/validation/test_pressure_limits.py
+include tests/src/validation/test_coverage_resolution.py
 include tests/src/validation/test_sonic_starts.py
 include scripts/validate_sonic_spacing.py
 recursive-include docs/validation/supplements/mercier_sonic_spacing_v1 *.md *.json *.csv

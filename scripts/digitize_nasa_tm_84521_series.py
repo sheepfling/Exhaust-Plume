@@ -7,7 +7,6 @@ the stored, dimensionless observations. No pressure case is fitted.
 from __future__ import annotations
 
 import argparse
-from dataclasses import asdict
 from hashlib import sha256
 from io import BytesIO
 import json
@@ -215,7 +214,7 @@ def compare(observation, settings):
   output = {
     'beta': beta, 'split': next(k for k in ('development', 'transfer', 'challenge') if beta in settings[k+'_beta']),
     'p0_over_pa': case.total_pressure_Pa/pa, 'pe_over_pa': flow.core.source.pressure_Pa/pa,
-    'route': flow.core.route, 'status': flow.core.stop, 'grids': [asdict(r) for r in flow.core.grids],
+    'route': flow.core.route, 'status': flow.core.stop, 'grids': [r.report() for r in flow.core.grids],
     'domain_over_d': [float(x[0]), float(x[-1])], 'x_over_d': x.tolist(), 'measured_p_over_pa': observed.tolist(),
     'eligible': eligible.tolist(), 'excluded_steep': int(np.count_nonzero(~eligible)),
     'measured_features': measured, 'score': None, 'prediction': None,

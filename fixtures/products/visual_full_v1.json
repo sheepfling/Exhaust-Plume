@@ -75,6 +75,10 @@
   "knudsen_limit": 0.01,
   "tail_stations": 161,
   "max_train_pressure_ratio": null,
-  "verification_rings": [32, 96, 128, 192],
+  "verification_rings": [
+    32, 96, 128, 192,
+    {"rings": 192, "step_divisor": 2, "budget_multiplier": 2},
+    {"rings": 256, "step_divisor": 1, "budget_multiplier": 2}
+  ],
   "unresolved_envelope": true
 }

@@ -11,7 +11,7 @@ from math import isclose
 
 import numpy as np
 
-from exhaust_plume.products.full_regions import PlumeFlow, _FIELDS, _layer_values, dimensions, radial_edges
+from exhaust_plume.products.full_regions import PlumeFlow, _FIELDS, _chord_bounds, _layer_values, dimensions, radial_edges
 from exhaust_plume.products.plume_concentration import ConcentrationRegion, _volume_weights, concentration_regions
 
 
@@ -29,7 +29,7 @@ def _ring_volumes(edges, weights):
   """Integrate each half chord and assign it to its occupied station.
 
   Edges include the inner boundary. The midplane separates the nearest
-  station owners. At the birth or disappearance of a layer the occupied
+  station owners. At the birth or disappearance of a ring the occupied
   neighbor supplies both states, as in sample_sr and sample_xyz.
   """
   result = np.zeros((len(edges), edges.shape[1]-1))
@@ -38,14 +38,14 @@ def _ring_volumes(edges, weights):
   ####
   left, right = edges[:-1], edges[1:]
   mid = .5*(left+right)
-  occupied = edges[:, -1] > edges[:, 0]
+  occupied = np.diff(edges, axis=1) > 0.
   for side, (a, b) in enumerate(((left, mid), (mid, right))):
     u, v, w = weights[side, :, :, None]
     # Radial differencing of cumulative disk volumes gives the shells.
     annuli = np.diff((u*a+v*b)*a+w*b*b, axis=1)
     use_left = occupied[:-1] if side == 0 else ~occupied[1:]
-    result[:-1] += np.where(use_left[:, None], annuli, 0.)
-    result[1:] += np.where(use_left[:, None], 0., annuli)
+    result[:-1] += np.where(use_left, annuli, 0.)
+    result[1:] += np.where(use_left, 0., annuli)
   ####
   if not np.isfinite(result).all() or np.any(result < 0.) or np.any(result[~occupied]):
     raise ValueError('Invalid spatial volumes for the transported annuli')
@@ -110,6 +110,20 @@ def _envelope(trace):
 ####
 
 
+def _part_bounds(s, shell, ids):
+  """Use only occupied half chords. Keep the two traces of a radial jump distinct."""
+  def samples(k, radii):
+    left, right = k//2, (k+1)//2
+    centers = .5*(s.center_m[left]+s.center_m[right])
+    normals = .5*(s.tangent[left]+s.tangent[right])
+    return np.column_stack((centers, radii, normals))
+  ####
+
+  lo, hi = _chord_bounds(samples(ids, shell[ids, 0]), samples(ids+1, shell[ids, 1]))
+  return dict(bounds_min_m=lo, bounds_max_m=hi)
+####
+
+
 def _geometry(s, outer, inner=None):
   """Return the outer diameter and axial extent of the occupied half chords."""
   shell = _envelope(outer)
@@ -121,7 +135,8 @@ def _geometry(s, outer, inner=None):
     return float(.5*(x[k//2]+x[(k+1)//2]))
   ####
 
-  return dict(start_m=at(ids[0]), end_m=at(ids[-1]+1), maximum_diameter_m=float(2*shell[ids].max()))
+  return dict(start_m=at(ids[0]), end_m=at(ids[-1]+1), maximum_diameter_m=float(2*shell[ids].max()),
+              **_part_bounds(s, shell, ids))
 ####
 
 
@@ -167,8 +182,12 @@ def spatial_inventory(flow: PlumeFlow, regions: tuple[ConcentrationRegion, ...] 
         'speed_mps': np.hypot(native.axial_velocity_mps[span], native.radial_velocity_mps[span]), 'exhaust_fraction': 1.,
       })
       core = _union(core, segment)
-      if segment and i < len(complete):
-        cells.append(dict(part='cell', cell=complete[i].index, start_m=float(x[start]), end_m=float(x[end]),
+      if segment and complete:
+        # Do not count a truncated terminal interval as a completed cycle.
+        tag = dict(part='cell', cell=complete[i].index) if i < len(complete) else dict(part='remainder')
+        trace = np.column_stack((s.center_m[span], s.core_radius_m[span], s.tangent[span]))
+        lo, hi = _chord_bounds(trace[:-1], trace[1:], trace)
+        cells.append(dict(**tag, start_m=float(x[start]), end_m=float(x[end]), bounds_min_m=lo, bounds_max_m=hi,
                           maximum_diameter_m=float(2*s.core_radius_m[span].max()), **segment))
       ####
       start = end
@@ -183,7 +202,8 @@ def spatial_inventory(flow: PlumeFlow, regions: tuple[ConcentrationRegion, ...] 
   if not isclose(total['volume_m3'], size.volume_m3, rel_tol=1.e-8):
     raise ValueError('Spatial owner volumes do not close over the full sweep')
   ####
-  rows: list[dict] = [dict(part='retained', start_m=0., end_m=float(x[-1]), maximum_diameter_m=size.maximum_diameter_m, **total)]
+  rows: list[dict] = [dict(part='retained', start_m=0., end_m=float(x[-1]), maximum_diameter_m=size.maximum_diameter_m,
+                           bounds_min_m=size.bounds_min_m, bounds_max_m=size.bounds_max_m, **total)]
   if core:
     rows.append(dict(part='core', **_geometry(s, s.core_radius_m), **core))
   ####

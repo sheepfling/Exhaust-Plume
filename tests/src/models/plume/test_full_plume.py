@@ -13,7 +13,7 @@ from exhaust_plume.models.plume.curved_plume import (
 )
 from exhaust_plume.models.plume.full_plume import audit_plume, solve_full_plume, terminal_dilution, with_crossflow
 from exhaust_plume.models.plume.full_source import (
-  ConvergentNozzle, ExtentCriteria, FullPlumeCase, PlumeMixing, SonicExit, design_exit, discharge,
+  ConvergentNozzle, ExtentCriteria, FullPlumeCase, PlumeMixing, PressureTrial, SonicExit, design_exit, discharge,
 )
 from exhaust_plume.models.shock_train.annular import AnnularSettings, solve_annular_train
 
@@ -235,6 +235,51 @@ def test_refinement_disagreement_withholds_a_cell_claim_and_preserves_each_stop(
   assert strict.core.grids == result.core.grids
   with pytest.raises(ValueError, match='distinct'):
     _case(verification_rings=(16, 64))
+  ####
+####
+
+
+def test_pressure_trial_changes_step_without_replacing_the_rings_or_relaxation():
+  trial = PressureTrial(rings=16, step_divisor=2, budget_multiplier=2)
+  case = _case(verification_rings=(trial, 24))
+  assert FullPlumeCase.model_validate_json(case.model_dump_json()) == case
+  settings = trial.settings(case.march)
+  assert settings.cfl == case.march.cfl/2 and settings.max_steps == 2*case.march.max_steps
+  assert settings.radial_relaxation == case.march.radial_relaxation
+  flow = solve_full_plume(case)
+  assert flow.core.route == 'train'
+  original, half, fine = flow.core.grids
+  assert [(t.rings, t.step_divisor, t.budget_multiplier) for t in (original, half, fine)] == [
+    (16, 1, 1), (16, 2, 2), (24, 1, 1),
+  ]
+  independent = solve_full_plume(case.model_copy(update={'march': settings, 'verification_rings': ()}))
+  assert half.cells == independent.completed_cells and half.last_station_m == independent.core.x_m[-1]
+  assert half.maximum_flux_error < 1.e-10
+  for duplicate in ((16,), (PressureTrial(rings=16, budget_multiplier=2),), (trial, trial)):
+    with pytest.raises(ValueError, match='distinct'):
+      _case(verification_rings=duplicate)
+    ####
+  ####
+  with pytest.raises(ValueError):
+    PressureTrial(rings=16, step_divisor=0)
+  ####
+####
+
+
+def test_standard_pressure_checks_extend_custom_grids_and_preserve_existing_budgets():
+  half = PressureTrial(rings=192, step_divisor=2, budget_multiplier=3)
+  original = _case(verification_rings=(half, 32, 40))
+  checked = original.with_pressure_checks()
+  fine = PressureTrial(rings=256, budget_multiplier=2)
+  assert checked.verification_rings == (half, 32, 40, 64, 96, 128, 192, fine)
+  assert checked.with_pressure_checks() is checked
+  assert checked.march == original.march and original.verification_rings == (half, 32, 40)
+  assert FullPlumeCase.model_validate_json(checked.model_dump_json(), strict=True) == checked
+  for rings in (32, 64, 96, 128, 192, 256):
+    base = original.model_copy(update={'march': original.march.model_copy(update={'rings': rings}), 'verification_rings': ()})
+    case = base.with_pressure_checks()
+    assert len(case.verification_rings) == 6 and case.with_pressure_checks() is case
+    assert FullPlumeCase.model_validate_json(case.model_dump_json(), strict=True) == case
   ####
 ####
 
@@ -504,6 +549,164 @@ def test_new_operating_point_selects_uniform_conditions_and_recomputes_discharge
   ):
     with pytest.raises(ValueError):
       source.with_conditions(**invalid)
+    ####
+  ####
+####
+
+
+@pytest.mark.parametrize('rim', [.0001, .01, .45])
+def test_fixed_concentration_panels_integrate_each_requested_flux_exactly(rim):
+  from exhaust_plume.models.plume.full_profile import concentration
+  from exhaust_plume.models.plume.full_source import AlignedMixing, RadialMixing
+
+  cuts = (1., .5, .1001, .1, .05, .01)
+  base = _case(profile=RadialMixing(rim_fraction=rim))
+  case = base.with_concentration_edges(cuts)
+  assert case is case.with_concentration_edges(cuts)
+  assert isinstance(case.profile, AlignedMixing)
+  assert FullPlumeCase.model_validate_json(case.model_dump_json(), strict=True) == case
+  critical = .5*(1+rim)
+  mean = np.r_[np.linspace(0., 1., 1001), critical*np.asarray(cuts)]
+  species, mass = concentration(case.profile, mean)
+  assert np.all(mass >= 0.) and np.all(np.diff(species, axis=1) <= 0.)
+  np.testing.assert_allclose(mass.sum(axis=1), 1., rtol=1.e-14)
+  np.testing.assert_allclose((species*mass).sum(axis=1), mean, rtol=1.e-14)
+  peak = np.minimum(1., mean/critical)
+  ramp = np.minimum(1., (1.-mean)/(1.-critical))
+  for goal in cuts:
+    # Compute the part of the continuous linear ramp above the cutoff
+    # directly in mass coordinates, including the pure plateau.
+    low = np.clip(goal/np.maximum(peak, 1.e-30), rim, 1.)
+    share = ramp*(1.-low)/(1.-rim)
+    rich = species >= goal-32*np.spacing(goal)
+    np.testing.assert_allclose((mass*rich).sum(axis=1), 1.-ramp+share, atol=1.e-14)
+    np.testing.assert_allclose((mass*rich*species).sum(axis=1), 1.-ramp+share*.5*peak*(1.+low), atol=1.e-14)
+  ####
+  for invalid in ((), (-.1,), (1.1,), (float('nan'),)):
+    with pytest.raises(ValueError):
+      base.with_concentration_edges(invalid)
+    ####
+  ####
+  with pytest.raises(ValueError, match='radial mixing'):
+    _case().with_concentration_edges(cuts)
+  ####
+  for nodes in (8, 31):
+    with pytest.raises(ValueError, match='even number'):
+      case.with_mixing_resolution(nodes, 161)
+    ####
+  ####
+####
+
+
+def test_continuous_mixing_limits_bound_every_intermediate_radial_state():
+  from exhaust_plume.models.plume.full_profile import _ramp_crossings
+
+  rng = np.random.default_rng(1422)
+  for wind in (0., 1.e-8, 25., 90., 300.):
+    for _ in range(12):
+      j = 10**rng.uniform(.5, 3.15)
+      cp, cpa = rng.uniform(850., 2400., 2)
+      thermal = rng.uniform(-190., 1500.)
+      speed, tol = 10**rng.uniform(-.3, 2.5, 2)
+      rim = 10**rng.uniform(-3., -.03)
+      for i, stop in enumerate(_ramp_crossings(j, wind, cp, cpa, thermal, speed, tol, rim)):
+        mean = np.minimum(1., np.exp(-stop)*np.r_[1.0001, 1., np.geomspace(.999999, 1.e-5, 50)])[:, None]
+        vel = np.hypot(j*mean, wind*(1-mean))
+        tx, ty = j*mean/vel, wind*(1-mean)/vel
+        f = np.linspace(1., rim, 1001)*np.minimum(1., 2*mean/(1+rim))
+        u = f*j*tx+(1-f)*wind*ty
+        temp = (f*cp*thermal+.5*(wind**2-u*u))/(f*cp+(1-f)*cpa)
+        worst = np.max(np.hypot(u*tx, u*ty-wind)/speed if i == 0 else abs(temp)/tol, axis=1)
+        assert np.all(worst[1:] <= 1.+1.e-8)
+        if stop > 0:
+          assert worst[0] > 1. and worst[1] == pytest.approx(1., abs=1.e-5)
+        ####
+      ####
+    ####
+  ####
+####
+
+
+def test_single_occupied_panel_does_not_assign_the_plateau_to_a_diluted_ring():
+  from exhaust_plume.models.plume.full_profile import concentration
+  from exhaust_plume.models.plume.full_source import AlignedMixing
+
+  profile = AlignedMixing(nodes=12, rim_fraction=.9999, concentration_edges=(.905, .50, .1, .01))
+  mean = np.array([1., .99999, .99997, .99995, .98, .1])
+  species, mass = concentration(profile, mean)
+  np.testing.assert_allclose(mass.sum(axis=1), 1., atol=2.e-15)
+  np.testing.assert_allclose((mass*species).sum(axis=1), mean, atol=2.e-15)
+  assert np.all(species[:4, 0] == 1.)
+  for wind in (0., 3., 50.):
+    flow = solve_full_plume(_case(ratio=1., wind=wind, profile=profile))
+    assert flow.audit.maximum_error < 1.e-8
+  ####
+####
+
+
+@pytest.mark.parametrize('family, angle', [
+  ('round', 0.), ('cone', 7.), ('bell', 9.5), ('wide', 6.), ('bell', 0.), ('wide', 0.),
+])
+def test_new_nozzle_sets_true_exit_tangent_and_resizes_without_changing_the_flow_inputs(family, angle):
+  base = _case()
+  original = base.model_dump()
+  assert base.with_nozzle() is base
+  x = base.with_nozzle(family=family, throat_area_m2=.0063, area_ratio=6.5, lip_angle_deg=angle)
+  assert x.geometry.throat.area_m2 == .0063 and x.geometry.area_ratio == pytest.approx(6.5)
+  assert x.lip_slope == pytest.approx(tan(radians(angle)), abs=1.e-12)
+  assert x.family == family and x.case_id != base.case_id and x.geometry.geometry_id != base.geometry.geometry_id
+  assert x.march == base.march and x.verification_rings == base.verification_rings
+  assert x.model_dump(exclude={'geometry', 'contour', 'case_id', 'family'}) == base.model_dump(
+    exclude={'geometry', 'contour', 'case_id', 'family'})
+  assert FullPlumeCase.model_validate_json(x.model_dump_json(), strict=True) == x
+  y = x.with_nozzle(area_ratio=11.)
+  assert y.lip_slope == pytest.approx(x.lip_slope)
+  assert y.geometry.throat.area_m2 == x.geometry.throat.area_m2
+  assert y.geometry.area_ratio == pytest.approx(11.)
+  z = y.with_nozzle(exit_diameter_m=.14, area_ratio=8.)
+  assert z.geometry.exit_radius_m == pytest.approx(.07)
+  assert z.geometry.throat.area_m2 == pytest.approx(pi*.07**2/8)
+  assert z.lip_slope == pytest.approx(x.lip_slope)
+  if x.contour is not None:
+    for c in (x, y, z):
+      assert c.contour.exit_radius_m == pytest.approx(c.geometry.exit_radius_m)
+      assert c.contour.throat_radius_m == pytest.approx(c.geometry.throat.equivalent_radius_m)
+    ####
+  ####
+  assert base.model_dump() == original
+  # The current projected launch is insensitive to upstream contour
+  # differences at fixed area and terminal slope.
+  cone = base.with_nozzle(family='cone' if angle else 'round', area_ratio=6.5, throat_area_m2=.0063, lip_angle_deg=angle)
+  assert design_exit(cone).mach == pytest.approx(design_exit(x).mach, rel=1.e-11)
+  for c in (x, y):
+    jet = solve_full_plume(c.with_conditions(ambient_pressure_Pa=1.e6))
+    assert jet.audit.maximum_error < 1.e-7 and jet.end_m > 0
+    assert jet.core.source.mass_flow_kgps == pytest.approx(design_exit(c).mass_flow_rate_kgps)
+  ####
+####
+
+
+def test_converging_opening_and_two_dimensions_infer_area_ratio_and_reject_contradictions():
+  base = _case(family='bell')
+  width = .11
+  area = pi*(width/2.)**2
+  opening = base.with_nozzle(throat_area_m2=area, exit_diameter_m=width)
+  assert isinstance(opening.geometry, ConvergentNozzle)
+  assert opening.contour is None and opening.family == 'round'
+  assert isinstance(design_exit(opening), SonicExit)
+  again = opening.with_nozzle(area_ratio=1.25, lip_angle_deg=3.)
+  assert again.family == 'cone' and again.lip_slope == pytest.approx(tan(radians(3.)))
+  assert again.geometry.area_ratio == pytest.approx(1.25)
+  assert base.with_nozzle(throat_area_m2=area/3, exit_diameter_m=width).geometry.area_ratio == pytest.approx(3.)
+  for kwargs in (
+    {'throat_area_m2': area, 'exit_diameter_m': width, 'area_ratio': 2.},
+    {'throat_area_m2': area*2, 'exit_diameter_m': width}, {'area_ratio': .999}, {'area_ratio': float('nan')},
+    {'throat_area_m2': 0.}, {'family': 'unknown'}, {'family': 'cone', 'lip_angle_deg': 0.},
+    {'family': 'round', 'lip_angle_deg': 10.}, {'lip_angle_deg': 90.}, {'lip_angle_deg': -1.},
+    {'family': 'cone', 'area_ratio': 1.}, {'family': 'bell', 'area_ratio': 1.},
+  ):
+    with pytest.raises(ValueError):
+      opening.with_nozzle(**kwargs)
     ####
   ####
 ####

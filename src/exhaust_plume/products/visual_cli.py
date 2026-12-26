@@ -34,6 +34,9 @@ def _export_zones(args: Namespace, time_s: float) -> tuple[Path, ...]:
       args.config, args.output_dir, preview=preview, sample_xyz=sample_xyz,
       sample_sr_point=None if args.sample_sr is None else tuple(args.sample_sr),
       channel=args.channel if args.channel is not None else 'temperature', segments=args.ring_segments or 40,
+      split_regions=bool(args.split_regions), align_exhaust=bool(args.align_exhaust), pressure_checks=bool(args.pressure_checks),
+      mixing_resolution=None if args.mixing_resolution is None else (args.mixing_resolution[0], args.mixing_resolution[1]),
+      nozzle_family=args.nozzle_family, area_ratio=args.area_ratio, throat_area_m2=args.throat_area, lip_angle_deg=args.lip_angle,
       minimum_exhaust=args.minimum_exhaust, exit_diameter_m=args.exit_diameter, free_density_ratio=args.free_density_ratio,
       angular_expansion=bool(args.angular_expansion), minimum_bend_radii=args.minimum_bend_radii, sonic_start=args.sonic_start,
       altitude_km=args.altitude_km, ambient_pressure_Pa=args.ambient_pressure,
@@ -96,7 +99,15 @@ def main(argv: list[str] | None = None) -> int:
   parser.add_argument('--maximum-section-count', type=getRangeLimitedType(int, min_val=2), default=None)
   parser.add_argument('--ring-segments', type=getRangeLimitedType(int, min_val=3), help='Tube mesh segments per ring (default 24). For --full choose 8–512 (default 40).')
   parser.add_argument('--exit-diameter', type=float, metavar='METRES',
-                      help='With --full, resize the nozzle to this exit diameter at fixed area ratio and rerun the solver.')
+                      help='With --full, set exit diameter. The area ratio stays fixed unless given a new ratio or throat area.')
+  parser.add_argument('--throat-area', type=float, metavar='M2',
+                      help='With --full, set circular throat area in square metres.')
+  parser.add_argument('--area-ratio', type=float, metavar='RATIO',
+                      help='With --full, set exit area divided by throat area. One gives a converging opening.')
+  parser.add_argument('--nozzle-family', choices=('round', 'cone', 'bell', 'wide'),
+                      help='With --full, choose a circular wall family. Round means a parallel exit or a converging opening.')
+  parser.add_argument('--lip-angle', type=float, metavar='DEGREES',
+                      help='With --full, set the actual wall tangent at the exit. A positive angle on a round nozzle selects a cone.')
   parser.add_argument('--altitude-km', type=float, metavar='KM',
                       help='With --full, use uniform dry air at this geopotential altitude (0 to 84.852 km).')
   parser.add_argument('--ambient-pressure', type=float, metavar='PA',
@@ -111,6 +122,14 @@ def main(argv: list[str] | None = None) -> int:
                       help='With --full, set reservoir total temperature in K.')
   parser.add_argument('--free-density-ratio', type=float, metavar='RATIO',
                       help='With --full in a rarefied ambient or vacuum, stop the expansion at this fraction of exit density or an earlier model limit.')
+  parser.add_argument('--split-regions', action='store_true', default=None,
+                      help='With --full, also write whole and half GLBs with separate unmixed cells and mixing layer.')
+  parser.add_argument('--align-exhaust', action='store_true', default=None,
+                      help='With --full, place radial panel edges at the reported mass fractions including --minimum-exhaust.')
+  parser.add_argument('--mixing-resolution', nargs=2, type=int, metavar=('RINGS', 'STATIONS'),
+                      help='With --full and a radial mixing profile, change the mixed rings and requested tail stations.')
+  parser.add_argument('--pressure-checks', action='store_true', default=None,
+                      help='With --full, add missing pressure trials at 32 to 256 rings and half the step at 192 rings.')
   parser.add_argument('--sonic-start', type=float, metavar='DROP',
                       help='With --full and an underexpanded convergent nozzle, use a short expansion (log density drop 0.001 to 0.004).')
   parser.add_argument('--minimum-bend-radii', type=float, metavar='NUMBER',
@@ -125,8 +144,9 @@ def main(argv: list[str] | None = None) -> int:
   args = parser.parse_args(argv)
 
   if args.mode != 'full':
-    for key in ('altitude_km', 'ambient_pressure', 'ambient_temperature', 'crosswind', 'total_pressure', 'total_temperature',
-                'free_density_ratio', 'angular_expansion', 'minimum_bend_radii', 'sonic_start'):
+    for key in ('nozzle_family', 'area_ratio', 'throat_area', 'lip_angle', 'altitude_km', 'ambient_pressure', 'ambient_temperature', 'crosswind', 'total_pressure', 'total_temperature',
+                'free_density_ratio', 'angular_expansion', 'minimum_bend_radii', 'sonic_start', 'split_regions', 'align_exhaust',
+                'pressure_checks', 'mixing_resolution'):
       if getattr(args, key) is not None:
         parser.error(f'--{key.replace("_", "-")} requires --full')
       ####

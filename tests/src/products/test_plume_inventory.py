@@ -9,7 +9,9 @@ import numpy as np
 import pytest
 
 from exhaust_plume.products._visual_full import export_full, full_record
-from exhaust_plume.products.full_regions import FullPlumeCase, dimensions, radial_edges, sample_sr, solve_full_plume, state_ranges
+from exhaust_plume.products.full_regions import (
+  FullPlumeCase, _chord_bounds, dimensions, radial_edges, sample_sr, solve_full_plume, state_ranges,
+)
 from exhaust_plume.products.plume_concentration import concentration_regions
 from exhaust_plume.products.plume_inventory import spatial_inventory
 
@@ -39,6 +41,18 @@ def test_regions_partition_the_same_retained_volume_and_preserve_gas_limits(chan
   result = spatial_inventory(flow, levels)
   total, *rows = result.regions
   assert total['part'] == 'retained'
+  tol = 2.e-8*total['maximum_diameter_m']
+  for row in rows:
+    lo, hi = np.asarray(row['bounds_min_m']), np.asarray(row['bounds_max_m'])
+    assert np.all(hi > lo)
+    assert np.all(lo >= np.asarray(total['bounds_min_m'])-tol)
+    assert np.all(hi <= np.asarray(total['bounds_max_m'])+tol)
+    assert np.all(lo-tol <= row['end_center_m']) and np.all(hi+tol >= row['end_center_m'])
+    if flow.case.wind_speed == 0.:
+      assert lo[0] == pytest.approx(row['start_m']) and hi[0] == pytest.approx(row['end_m'])
+      assert np.allclose(hi[1:], .5*row['maximum_diameter_m']) and np.allclose(lo[1:], -hi[1:])
+    ####
+  ####
   assert total['volume_m3'] == pytest.approx(dimensions(flow.sections).volume_m3, rel=1.e-9)
   assert total['volume_m3'] == pytest.approx(result.core_volume_m3.sum()+result.layer_volume_m3.sum())
   assert not result.core_volume_m3.flags.writeable and not result.layer_volume_m3.flags.writeable
@@ -147,4 +161,21 @@ def test_inventory_files_reconstruct_mass_and_volume_weighting_from_native_state
   ####
   empty = solve_full_plume(_case(extent={'max_arc_length_m': 1.e-12}))
   assert spatial_inventory(empty).regions == () and not full_record(empty)['inventory']
+####
+
+
+def test_disconnected_turning_rims_bound_extrema_between_samples():
+  # Even when each chord is monotone in orientation, the product of a
+  # growing radius and a shrinking projection can peak between its ends.
+  a = np.array(((0., 0., 0., .01, 1., 0., 0.), (1., -3., 4., 2., .6, -.48, .64)))
+  b = np.array(((1., -3., 4., 2., .6, -.48, .64), (1., -3., 4., .2, 0., -.6, .8)))
+  left, right = _chord_bounds(a, b)
+  t = np.linspace(0., 1., 8193)[:, None, None]
+  data = ((1-t)*a+t*b).reshape(-1, 7)
+  unit = data[:, 4:]/np.linalg.norm(data[:, 4:], axis=1)[:, None]
+  extent = data[:, 3:4]*np.sqrt(np.maximum(0., 1.-unit**2))
+  low, high = (data[:, :3]-extent).min(axis=0), (data[:, :3]+extent).max(axis=0)
+  assert np.all(low >= np.asarray(left)-1.e-12) and np.all(high <= np.asarray(right)+1.e-12)
+  assert np.allclose(left, low, atol=2.e-7, rtol=0.) and np.allclose(right, high, atol=2.e-7, rtol=0.)
+  assert right[0] > 1.+2.*.8
 ####

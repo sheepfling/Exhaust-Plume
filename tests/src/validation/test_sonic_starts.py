@@ -20,7 +20,8 @@ from exhaust_plume.products.full_regions import sample_sr, sample_xyz, solve_ful
 from exhaust_plume.products.visual_cli import main
 from scripts import validate_sonic_spacing as spacing
 from scripts.coverage_matrix import COVERAGE, csv_text
-from scripts.coverage_sonic import DROPS, FIXTURE, FULL_GRIDS, PRIMARY, sources
+from scripts.coverage_full import FULL_GRIDS, PRESSURE_KEYS
+from scripts.coverage_sonic import DROPS, FIXTURE, PRIMARY, sonic_case, sources
 
 
 def _case(ratio=1.2, wind=0., **options):
@@ -217,14 +218,15 @@ def test_atlas_sonic_controls_preserve_every_original_and_refine_the_pressure_sw
   for r, c in zip(rows, data['cases'], strict=True):
     ctrl = c['sonic_control']
     k, drop = ctrl['base_id'], ctrl['drop']
-    case = inputs[k].with_sonic_start(drop)
+    case = sonic_case(inputs[k], drop)
     assert c['case_id'] == case.case_id == r['case_id']
     assert c['source_digest_sha256'] == canonical_digest(case) == r['source_digest_sha256']
     assert case == FullPlumeCase.model_validate_json(json.dumps(c['config']), strict=True)
     assert c['route'] == r['route'] and not c['production_claim_allowed']
     assert bool(c['cells']) == (c['route'] == 'train') == (c['shock_end_m'] is not None)
     assert len(c['inventory']) > 0 and data['plots'][c['plot']]['geometry']
-    assert [g['rings'] for g in c['radial_checks']] == list(FULL_GRIDS)
+    assert [g['rings'] for g in c['radial_checks']] == [*FULL_GRIDS, 192, 256]
+    assert [g.get('step_divisor', 1) for g in c['radial_checks']] == [1]*5+[2, 1]
     assert (c['route'] == 'train') == all(g['stop'] == AnnularStop.DECAY.value for g in c['radial_checks'])
     if c['route'] == 'train':
       assert c['cells'][-1]['weak_count'] == case.march.persistence_cells
@@ -232,8 +234,8 @@ def test_atlas_sonic_controls_preserve_every_original_and_refine_the_pressure_sw
     else:
       assert c['route'] == 'bulk' and c['wave_count'] is None
     ####
-    for g in c['radial_checks']:
-      rings, a = g['rings'], g['sonic']
+    for rings, g in zip(PRESSURE_KEYS, c['radial_checks'], strict=True):
+      a = g['sonic']
       assert g['maximum_flux_error'] <= 1.e-7
       assert g['stop'] == r[f'stop_{rings}']
       assert a['interface_min_axial_mach'] > 1.001 and g['minimum_axial_mach'] == pytest.approx(1.)
@@ -251,14 +253,27 @@ def test_atlas_sonic_controls_preserve_every_original_and_refine_the_pressure_sw
     by_base.setdefault(k, {})[drop] = c
   ####
   assert all(set(variants) == set(DROPS) for variants in by_base.values())
-  assert all(len({c['train_status'] for c in variants.values()}) == 1 for variants in by_base.values())
+  sensitive = {k for k, v in by_base.items() if len({c['train_status'] for c in v.values()}) > 1}
+  assert sensitive == {f'npr-sonic-3-{wind}' for wind in ('still', 'light', 'breeze', 'wind')}
+  for k in sensitive:
+    runs = by_base[k]
+    assert [runs[drop]['route'] for drop in DROPS] == ['train', 'train', 'bulk']
+    stopped = runs[.004]
+    assert stopped['train_status'] == 'grid-disagreement' and stopped['decay_range'] is None
+    assert stopped['radial_checks'][-1]['stop'] == 'axial-sonic-limit'
+    assert all(g['stop'] == 'pressure-oscillation-decayed' for g in stopped['radial_checks'][:-1])
+  ####
+  common = {k for k, v in by_base.items() if all(r['route'] == 'train' for r in v.values())}
+  assert len(common) == 18 and len(common & original_ids) == 6
+  assert sum(k.endswith('-still') for k in common) == 6
   complete = {k for k, v in by_base.items() if v[PRIMARY]['route'] == 'train'}
+  assert complete == common | sensitive
   assert len(complete) == 22 and len(complete & original_ids) == 10
   assert Counter(v[PRIMARY]['train_status'] for v in by_base.values()) == {
     'pressure-oscillation-decayed': 22, 'grid-disagreement': 20, 'axial-sonic-limit': 88,
   }
   region_rows = [r for case in data['cases'] for r in inventory_rows(case)]
-  assert len(region_rows) == 6072 and sum(r['part'] == 'cell' for r in region_rows) == 1392
+  assert len(region_rows) == 5988 and sum(r['part'] == 'cell' for r in region_rows) == 1308
   assert (COVERAGE/'sonic_regions_v1.csv').read_text(encoding='utf-8') == csv_text(region_rows)
 ####
 

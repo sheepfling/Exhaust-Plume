@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shock cells across pressure · Full plume study</title>
+<style>
+:root{--ink:#132e3e;--muted:#516975;--teal:#006663;--light:#e4f4f0;--line:#d4e1e4}
+*{box-sizing:border-box}
+body{margin:0;background:#f2f6f7;font:14px/1.5 system-ui,sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
+main,.wrap{max-width:1260px;margin:auto;padding:22px 28px}
+main{display:grid;gap:18px}
+header{background:var(--ink);color:white}
+header a,header .kicker{color:#a4e3db}
+a,button{font-weight:620;color:var(--teal);text-underline-offset:3px}
+nav,.row,.group{display:flex;align-items:center;justify-content:space-between;gap:10px 18px;flex-wrap:wrap}
+.group{justify-content:flex-start}
+h1,h2,h3,p,dl,dd{margin:0}
+h1{font-size:clamp(25px,3.4vw,40px);letter-spacing:-.04em;margin:13px 0 4px;line-height:1.15}
+h2{font-size:20px;letter-spacing:-.025em}
+h3{font-size:15px;margin:14px 0 4px}
+.kicker,dt,th{font-size:11.5px;font-weight:680;letter-spacing:.065em;text-transform:uppercase}
+section{background:white;border:1px solid var(--line);border-radius:13px;padding:19px;min-width:0;scroll-margin-top:10px}
+select,button{font:inherit;font-size:14px;border:1px solid #b8cbd2;background:white;border-radius:7px;cursor:pointer;color:var(--ink);min-height:34px;padding:6px 10px;max-width:100%}
+button{font-weight:620;color:var(--teal)}
+button:hover,select:hover{background:var(--light)}
+button.active{background:var(--teal);color:#fff}
+a:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid #dc8917;outline-offset:2px}
+label{font-size:13px;font-weight:620}
+label select{display:block;width:100%;margin-top:4px}
+label,.row>*,.cards>*{min-width:0}
+#filters{display:grid;grid-template-columns:1.4fr 1fr 1.1fr;gap:16px}
+dl{display:grid;grid-template-columns:repeat(4,1fr);gap:10px 20px}
+dt,small,.note,summary{color:var(--muted)}
+dd{font-weight:630;font-size:18px;letter-spacing:-.02em;overflow-wrap:anywhere}
+.note,footer{font-size:13px;margin-top:8px;color:var(--muted)}
+#summary dd{font-size:25px}
+#summary{border-bottom:1px solid var(--line);margin-bottom:16px;padding-bottom:15px}
+#entry,#report{margin:14px 0 8px}
+#report{border-left:4px solid var(--color);padding:12px 14px;background:#f4f8f8;overflow-wrap:anywhere}
+#report strong{display:block;color:var(--color);font-size:16px;margin-bottom:3px}
+#strip{margin-top:14px;display:flex;gap:7px;overflow:auto;padding:4px 4px 11px}
+#strip button{border-top:5px solid var(--color);min-width:78px;padding:6px 10px;text-align:left}
+#strip small{display:block;font-size:12px;font-weight:520}
+#strip button.active small{color:white}
+.scroll{overflow:auto}
+table{width:100%;border-collapse:collapse;white-space:nowrap;margin:10px 0;font-size:13px}
+th,td{text-align:right;padding:8px 10px;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child,td:nth-child(2),th:nth-child(2){text-align:left}
+th{color:var(--muted);background:#f5f8f9}
+tbody tr:last-child td{border-bottom:none}
+tr.extra{background:#edf6f6}
+td:first-child{font-weight:600}
+#detail{display:grid;grid-template-columns:1fr 1fr;gap:0 22px;border-top:1px solid var(--line)}
+#detail dl{grid-template-columns:1fr 1fr;margin:12px 0}
+#detail dd{font-size:16px}
+#links{margin-top:13px;display:flex;gap:9px;flex-wrap:wrap}
+#links a{display:inline-block;padding:6px 10px;border-radius:5px;border:1px solid var(--line)}
+#legend{margin:10px 0;font-size:13px;gap:7px 17px}
+#legend b{font-size:18px;vertical-align:middle;margin-right:5px}
+#chart{min-width:830px;padding:0 6px}
+.line{display:grid;grid-template-columns:240px minmax(0,1fr);gap:14px;align-items:center;min-height:32px;padding:0 8px;border-bottom:1px solid #e6edef}
+.line.chosen{background:#e6f3f2}
+.line>button{border:none;background:transparent;text-align:left;color:var(--ink);font-size:13px;font-weight:550;min-height:29px;padding:3px 0}
+.line>button:hover{text-decoration:underline}
+.track{height:100%;position:relative;margin:0 18px}
+button.dot{position:absolute;top:50%;font-size:18px;text-align:center;transform:translate(-50%,-50%);width:20px;height:20px;line-height:19px;font-weight:650;padding:0;background:transparent;border:none;min-height:0}
+button.dot:hover,button.dot:focus-visible,button.dot.picked{outline:2px solid currentColor;border-radius:50%;z-index:2;background:white}
+.tick{position:absolute;top:0;bottom:0;border-left:1px dashed #d5e1e6}
+.tick.base{border-left:2px solid #93a5ac}
+.top .tick{border:none;transform:translateX(-50%);font-weight:600;color:var(--muted);padding-top:7px}
+.top{font-size:12px;font-weight:600;background:#f5f8f9}
+summary{cursor:pointer;font-weight:650;margin:10px 0}
+#ring{display:grid;gap:11px;margin-top:13px}
+#ring .track{height:9px;background:#e5edf0;border-radius:5px;margin:5px 0 0}
+#ring .track b{position:absolute;display:block;height:100%;background:var(--teal);min-width:2px}
+footer{margin:0}
+@media(max-width:780px){
+ main,.wrap{padding:16px 12px}
+ section{padding:14px}
+ #filters,#detail{grid-template-columns:1fr;gap:10px}
+ dl{grid-template-columns:1fr 1fr}
+ .line{gap:10px}
+ th,td{padding:7px}
+ #strip button{min-width:73px}
+}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<nav><span class="kicker">Full plume study · WP3-T</span><div class="group">
+<a href="index.html">Roadmap</a><a href="full.html">Plume sizes</a><a href="sonic.html">Mach 1 exits</a><a href="pressure_limits_v1.csv" download>Trials CSV</a>
+</div></nav>
+<h1>Where do repeated cells reach decay?</h1>
+<p>Compare ambient pressure with the exit pressure of a supersonic nozzle. Check what happens when the march takes smaller steps or uses finer rings.</p>
+</div></header>
+<main>
+<section id="selection">
+<dl id="summary"></dl>
+<div id="filters">
+<label>Nozzle and gas<select id="design"></select></label>
+<label>Exit / ambient pressure<select id="ratio"></select></label>
+<label>Source and exit diameter<select id="source"></select></label>
+</div>
+<div id="strip" aria-label="Sampled pressure ratios"></div>
+<p class="note">Each button is a sampled pressure ratio. Ratios below one indicate overexpansion, above one underexpansion. A nonzero lip angle can produce waves even at equal pressure. A blank interval is untested.</p>
+<div id="report" aria-live="polite"></div>
+<dl id="entry"></dl>
+<div id="links"></div>
+</section>
+<section>
+<div class="row"><h2>Unmixed pressure march</h2><span class="kicker">Same physical launch</span></div>
+<p class="note">The first five rows check radial resolution. Two further trials halve the step factor or increase the ring count. All seven must reach decay before the atlas shows repeated cells. Distances here refer to the unmixed reference solution. Choose a wind above to see the modelled plume length after mixing.</p>
+<div class="scroll"><table><thead><tr><th>Rings</th><th>Stop</th><th>Step factor</th><th>Cycles</th><th>Last x / D</th><th>Last x</th><th>Min axial M</th></tr></thead><tbody id="trials"></tbody></table></div>
+<div id="detail">
+<div><h3>At the initial turn</h3><dl id="turn"></dl><p id="lip" class="note"></p></div>
+<div><h3>At the last accepted section</h3><div id="ring"></div>
+<p class="note">From axis to rim, the bar locates the ring with the lowest axial Mach number on that section. Thin rings use a minimum mark width. A rejected step supplies no physical state.</p></div>
+</div>
+<details id="audit"><summary>Ring properties and conservation checks</summary>
+<div class="scroll"><table><thead><tr><th>Trial</th><th>Ring</th><th>Axial M</th><th>Mach</th><th>p / ambient</th><th>p₀ / inlet</th><th>Max local p₀ gain</th><th>Flux error</th></tr></thead><tbody id="checks"></tbody></table></div>
+<p class="note">Ring properties refer to the minimum axial Mach on the final accepted section of each trial. Peak local stagnation-pressure gain and maximum relative mass, impulse or energy error use the whole march and a reporting floor of 10⁻¹¹. Local gains can indicate numerical error even where the mass-weighted cycle trend shows a loss.</p>
+</details>
+</section>
+<section>
+<div class="row"><h2>All sampled pressure ratios</h2><span class="kicker">Logarithmic scale</span></div>
+<p class="note" id="description"></p>
+<div class="group" id="legend"></div>
+<div class="scroll"><div id="chart"></div></div>
+<p class="note">Select a mark to inspect the pressure checks. Use the selectors above to distinguish sources with coincident marks. A change of color does not locate an exact transition between samples.</p>
+</section>
+<footer>Exploratory calculations for circular nozzles in a uniform atmosphere. A sonic limit stops the axially supersonic solver. A subsonic solution or Mach disk would require additional modelling. <a href="../full_plumes.md">Assumptions and evidence</a> · <a href="pressure.html">Measured pressure profiles</a></footer>
+</main>
+<script id="sources" type="application/json">/* PRESSURE_LIMITS */</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),records=JSON.parse($('sources').textContent);
+const fmt=(n,d=4)=>n==null?'—':Math.abs(n)<1e-4&&n!==0?n.toExponential(2):Number(n.toPrecision(d)).toLocaleString('en-US',{maximumSignificantDigits:d});
+const metres=n=>fmt(n)+' m',deg=n=>n==null?'—':fmt(n)+'°',decay='pressure-oscillation-decayed',sonic='axial-sonic-limit';
+const names={round:'Round',bell:'Bell',cone:'Cone',wide:'Wide'};
+const kinds={
+ 'all-decay':['Decay on all seven','#03665f','●','The pressure departure stays within 1% for two cycles on every trial. Cycle count and spacing may still depend on resolution.'],
+ 'additional-stop':['Further trial stops','#914477','◆','The first five grids reached decay. A further trial stopped early, so the atlas withholds the cell count and pressure endpoint. It reports a separate bulk size estimate.'],
+ 'grid-split':['First five split','#ad5a12','▲','The five initial pressure grids disagree. Use the bulk estimate only.'],
+ 'axial-limit':['Axial limit on all seven','#2c4e77','■','The axial Mach guard stops all seven trials. The last station measures how far the calculation ran. The shock train could extend farther.'],
+ 'other-stop':['Other solver stop','#705730','✚','The original grids did not reach decay. Inspect the numerical stop before using this bulk estimate.'],
+ 'additional-decay':['Only further trials decay','#60408b','◆','A further calculation reaches decay, but the original pressure grids stop early. A pressure endpoint remains unconfirmed.']
+};
+const byKey=new Map(records.map(s=>[s.key,s]));
+function node(root,tag,text,cls){
+ const el=document.createElement(tag);
+ if(text!=null)el.textContent=text;
+ if(cls)el.className=cls;
+ root.append(el);return el;
+}
+function dl(id,items){
+ const root=$(id);root.replaceChildren();
+ for(const [label,text] of items){const div=node(root,'div');node(div,'dt',label);node(div,'dd',text)}
+}
+function menu(id,items,value){
+ const sel=$(id);
+ sel.replaceChildren(...items.map(([v,label])=>new Option(label,String(v))));
+ sel.value=String(value);sel.disabled=items.length<2;
+}
+function row(id,items,extra){
+ const tr=$(id).insertRow();if(extra)tr.className='extra';
+ items.forEach(x=>tr.insertCell().textContent=x);
+}
+function short(s){
+ const status={'nonphysical-state':'Nonphysical state','cell-budget':'Cell budget','step-budget':'Step budget'};
+ return s===decay?'Decay':s===sonic?'Axial limit':status[s]||s;
+}
+const title=d=>(names[d.family]||d.family)+' · '+fmt(d.ar,6)+'× · '+deg(d.angle)+' · γ '+fmt(d.gamma);
+const groups=new Map();
+for(const d of [...records].sort((a,b)=>a.family.localeCompare(b.family)||a.ar-b.ar||a.angle-b.angle||a.gamma-b.gamma||a.ratio-b.ratio||a.diameter-b.diameter)){
+ const key=title(d),p=String(d.ratio);
+ if(!groups.has(key))groups.set(key,new Map());
+ const g=groups.get(key);
+ if(!g.has(p))g.set(p,[]);
+ g.get(p).push(d);
+}
+const total=records.reduce((a,d)=>a+d.cases.length,0);
+dl('summary',[['Nozzle and gas combinations',groups.size],['Pressure sources',records.length],
+ ['Linked plume cases',fmt(total,6)],['Decay in all seven trials',records.filter(v=>v.decision==='all-decay').length]]);
+$('description').textContent='Rows show nozzle family, exit / throat area ratio, lip angle and gas γ. The reference line at 1 is pressure match. Markers show agreement across all seven numerical tests.';
+const start=10**Math.floor(Math.log10(Math.min(...records.map(d=>d.ratio))));
+const finish=10**Math.ceil(Math.log10(Math.max(...records.map(d=>d.ratio))));
+const at=x=>100*Math.log(x/start)/Math.log(finish/start)+'%';
+function track(parent,heading=false){
+ const line=node(parent,'div',null,'track');
+ for(let k=Math.round(Math.log10(start));k<=Math.round(Math.log10(finish));k++){
+  const v=10**k;
+  const tick=node(line,'span',heading?fmt(v,6):'',v===1?'tick base':'tick');
+  tick.style.left=at(v);
+ }
+ return line;
+}
+function map(){
+ for(const [code,[name,color,shape]] of Object.entries(kinds)){
+  const count=records.filter(x=>x.decision===code).length;
+  if(!count)continue;
+  const item=node($('legend'),'span');
+  node(item,'b',shape).style.color=color;item.append(name+' · '+count);
+ }
+ const top=node($('chart'),'div',null,'line top');node(top,'span','Nozzle · area ratio · lip · gas');track(top,true);
+ for(const [key,group] of groups){
+  const line=node($('chart'),'div',null,'line');line.dataset.key=key;
+  const label=node(line,'button',key);
+  label.onclick=()=>choose(nearest(group,1),true);
+  const strip=track(line);
+  for(const [ratio,bucket] of group){
+   const d=bucket[0],[name,color,shape]=kinds[d.decision];
+   const mark=node(strip,'button',shape,'dot');
+   mark.title=key+'  ·  '+fmt(d.ratio,7)+'  ·  '+name;
+   mark.setAttribute('aria-label',mark.title);mark.style.left=at(d.ratio);mark.style.color=color;
+   mark.dataset.ratio=ratio;
+   mark.onclick=()=>choose(d,true);
+  }
+ }
+}
+// Preserve the pressure coordinate. Stagger close samples vertically so
+// a neighbouring marker cannot intercept a pointer or cover the selection.
+function stagger(){
+ for(const strip of document.querySelectorAll('#chart .line:not(.top) .track')){
+  const end=[];
+  for(const mark of strip.querySelectorAll('button.dot')){
+   const x=parseFloat(mark.style.left)*strip.clientWidth/100;
+   let lane=0;
+   while(end[lane]!=null&&x-end[lane]<26)lane++;
+   end[lane]=x;
+   mark.style.top=(15+lane*25)+'px';
+  }
+  strip.parentElement.style.minHeight=32+25*(end.length-1)+'px';
+ }
+}
+function nearest(group,p){
+ return [...group.values()].map(z=>z[0]).sort((a,b)=>Math.abs(Math.log(a.ratio/p))-Math.abs(Math.log(b.ratio/p)))[0];
+}
+function focusStrip(){
+ const item=$('strip').querySelector('.active');
+ if(item)$('strip').scrollLeft+=item.getBoundingClientRect().left-$('strip').getBoundingClientRect().left-($('strip').clientWidth-item.offsetWidth)/2;
+}
+function caseMenus(s){
+ const key=title(s),g=groups.get(key),p=String(s.ratio);
+ menu('design',[...groups.keys()].map(t=>[t,t]),key);
+ menu('ratio',[...g.keys()].map(v=>[v,fmt(Number(v),8)]),p);
+ menu('source',g.get(p).map(d=>[d.key,d.key+' · '+metres(d.diameter)]),s.key);
+ $('strip').replaceChildren();
+ for(const [ratio,bucket] of g){
+  const d=bucket[0],[name,color,shape]=kinds[d.decision];
+  const b=node($('strip'),'button',fmt(d.ratio,5),ratio===p?'active':'');
+  b.style.setProperty('--color',color);
+  b.title=name+' · '+fmt(d.ratio,8);
+  b.setAttribute('aria-pressed',String(p===ratio));
+  node(b,'small',shape+' '+d.decay_grids+'/7');
+  b.onclick=()=>choose(d);
+ }
+ focusStrip();
+ for(const line of document.querySelectorAll('#chart .line:not(.top)')){
+  line.classList.toggle('chosen',line.dataset.key===key);
+  for(const mark of line.querySelectorAll('button.dot'))mark.classList.toggle('picked',line.dataset.key===key&&p===mark.dataset.ratio);
+ }
+}
+function details(s){
+ const [label,color,shape,reason]=kinds[s.decision];
+ const report=$('report');report.replaceChildren();report.style.setProperty('--color',color);
+ node(report,'strong',shape+'  '+label+' · '+s.decay_grids+' of 7 reach decay');
+ report.append(reason+(s.step_changes_stop?' The smaller step changes the stop.':'')+(s.rings_change_stop?' The finer radial grid changes the stop.':''));
+ dl('entry',[['Pressure ratio',fmt(s.ratio,6)],['Ambient pressure',fmt(s.pressure,5)+' Pa'],['Exit Mach',fmt(s.mach,5)],['Exit diameter',metres(s.diameter)]]);
+ $('links').replaceChildren();node($('links'),'b','View plume');
+ for(const [id,wind] of s.cases){
+  const a=node($('links'),'a',wind?fmt(wind)+' m/s wind ↗':'Still air ↗');
+  a.href='full.html#'+encodeURIComponent(id);
+ }
+ $('trials').replaceChildren();
+ const trialRow=(n,stop,cfl,m,last,x,minimum,extra)=>row('trials',[n,short(stop),cfl,m,fmt(last,5),metres(x),fmt(minimum,7)],extra);
+ s.original.forEach((r,i)=>trialRow([32,64,96,128,192][i],r.stop,.55,r.cells,r.last/s.diameter,r.last,r.minimum,false));
+ for(const r of s.checks.slice(1))trialRow(r.rings,r.stop,r.cfl,r.cells,r.last_reference_D,r.last_reference_m,r.min_axial_mach,true);
+ dl('turn',[['Planar wave',s.lip_wave.replace('-',' ')],['Turn from lip',deg(s.lip_turn_deg)],['Mach after',fmt(s.lip_mach,5)],['Axial Mach',fmt(s.lip_axial_mach,5)]]);
+ $('lip').textContent=(s.lip_axial_supersonic==null?'No attached planar solution was found.':s.lip_axial_supersonic?'This independent lip calculation stays above the axial guard.':'Even the independent planar lip calculation reaches or falls below the axial guard.')+' It matches ambient pressure at the lip and omits axisymmetric wave interactions, mixing and wind.';
+ $('ring').replaceChildren();$('checks').replaceChildren();
+ for(const q of s.checks){
+  const label=q.rings+' · '+q.cfl;
+  const r=node($('ring'),'div'),header=node(r,'div',null,'row');
+  node(header,'b',label);node(header,'small','Ring '+q.final_ring_from_axis+' · Mₓ '+fmt(q.final_min_axial_mach,7));
+  const bar=node(node(r,'div',null,'track'),'b');
+  bar.style.left=100*q.final_inner_r_over_R+'%';bar.style.width=100*(q.final_outer_r_over_R-q.final_inner_r_over_R)+'%';
+  bar.title=fmt(100*q.final_inner_r_over_R)+'% – '+fmt(100*q.final_outer_r_over_R)+'% of radius';
+  row('checks',[label,q.final_ring_from_axis,fmt(q.final_min_axial_mach,7),fmt(q.final_ring_mach,6),fmt(q.final_ring_pressure_ratio,5),
+     fmt(q.final_ring_total_pressure_ratio,6),fmt(100*q.max_local_total_pressure_gain_bound,3)+'%',fmt(q.flux_error_bound,3)]);
+ }
+}
+function choose(s,scroll=false){
+ caseMenus(s);details(s);
+ const hash='#'+encodeURIComponent(s.key);
+ if(location.hash!==hash)history.replaceState(null,'',hash);
+ if(scroll)$('selection').scrollIntoView({block:'start'});
+}
+function load(){
+ let key;try{key=decodeURIComponent(location.hash.slice(1))}catch{}
+ choose(byKey.get(key)||records.find(x=>x.cases.some(c=>c[0]===key))||byKey.get('alt-round4-15km')||records[0]);
+}
+$('design').onchange=()=>choose(nearest(groups.get($('design').value),Number($('ratio').value)));
+$('ratio').onchange=()=>choose(groups.get($('design').value).get($('ratio').value)[0]);
+$('source').onchange=()=>choose(byKey.get($('source').value));
+window.addEventListener('hashchange',load);window.addEventListener('resize',()=>{focusStrip();stagger()});
+map();stagger();load();
+</script>
+</body>
+</html>

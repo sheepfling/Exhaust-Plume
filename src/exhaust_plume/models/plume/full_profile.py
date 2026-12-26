@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from exhaust_plume.models.plume.full_source import Discharge, FullPlumeCase, RadialMixing
+from exhaust_plume.models.plume.full_source import AlignedMixing, Discharge, FullPlumeCase, RadialMixing
 
 if TYPE_CHECKING:
   from exhaust_plume.models.plume.full_plume import PlumeSections
@@ -55,6 +55,90 @@ def _quadrature(n: int, edge: float):
 ####
 
 
+@lru_cache(maxsize=128)
+def _panel_coordinates(nodes: int, rim: float, cuts: tuple[float, ...]):
+  """Reserve the same indices for every boundary along the whole path."""
+  panels = nodes//2
+  span = np.r_[-np.diff(np.log([1., *cuts])), -log(rim)]
+  # One panel per interval, distribute the rest by log width. Give
+  # the terminal interval room for the ramp when its peak is low.
+  count = np.ones(len(span), dtype=int)
+  for _ in range(panels-len(span)):
+    count[int(np.argmax(span/count))] += 1
+  ####
+  which = np.repeat(np.arange(len(count)), count)
+  t = np.concatenate([np.arange(n)/n for n in count])
+  return which, t
+####
+
+
+def _aligned_concentration(profile: AlignedMixing, mean: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+  """Anchor radial panels to the same concentration interval along the path.
+
+  When a whole band vanishes, its panels collapse together. Moving a
+  boundary to a different ring index would create an artificial bulge
+  between neighboring sections. Two points per panel exactly integrate
+  the mass share and the linear ramp's tracer flux.
+  """
+  shape = mean.shape+(profile.nodes,)
+  mean = mean.reshape(-1)
+  rim = profile.rim_fraction
+  critical = .5*(1+rim)
+  peak = np.minimum(1., mean/critical)
+  ramp = np.clip(2*(1-mean)/(1-rim), 0., 1.)
+  cuts = tuple(sorted(profile.concentration_edges, reverse=True))
+  which, t = _panel_coordinates(profile.nodes, rim, cuts)
+  targets = np.asarray(cuts)
+  relative = targets[None, :]/np.maximum(peak[:, None], np.finfo(float).tiny)
+  slack = 32*np.spacing(targets)
+  relative[targets >= peak[:, None]-slack] = 1.
+  relative[targets <= rim*peak[:, None]+slack] = rim
+  edges = np.column_stack((np.ones(len(mean)), relative, np.full(len(mean), rim)))
+  left, right = edges[:, which], edges[:, which+1]
+  # A ratio of one stays exactly constant across a collapsed interval.
+  front = left*np.power(right/left, t)
+  knots = np.column_stack((front, edges[:, -1]))
+  delta = -np.diff(knots, axis=1)
+  if np.any(delta < 0.):
+    raise ValueError('Concentration panels must be ordered from peak to rim')
+  ####
+  center = .5*(knots[:, :-1]+knots[:, 1:])
+  q = np.stack((center+delta/np.sqrt(12.), center-delta/np.sqrt(12.)), axis=2)
+  w = np.repeat((.5*delta)[:, :, None], 2, axis=2)
+
+  # One-sided Radau rules on the occupied end panels preserve the
+  # peak and rim. When a target equals the peak, the ramp touches it
+  # only on the axis, so use interior nodes for that first panel.
+  i = np.arange(len(mean))
+  start = np.argmax(delta > 0., axis=1)
+  end = delta.shape[1]-1-np.argmax(delta[:, ::-1] > 0., axis=1)
+  touches = (np.abs(targets-peak[:, None]) <= slack).any(axis=1)
+  use = i[(start != end) & ~touches]
+  k = start[use]
+  q[use, k, 0], q[use, k, 1] = 1., 1.-2*delta[use, k]/3
+  w[use, k, 0], w[use, k, 1] = .25*delta[use, k], .75*delta[use, k]
+  q[i, end, 0], q[i, end, 1] = rim+2*delta[i, end]/3, rim
+  w[i, end, 0], w[i, end, 1] = .75*delta[i, end], .25*delta[i, end]
+  # A narrow ramp can fit in just one panel. Use both endpoints
+  # there so that adding plateau mass never dilutes the pure gas.
+  # An exact cutoff at the peak retains the interior upper node.
+  lone = i[(start == end) & ~touches]
+  k = start[lone]
+  q[lone, k, 0] = 1.
+  w[lone, k, :] = .5*delta[lone, k, None]
+  fractions = q.reshape(len(mean), -1)*peak[:, None]
+  shares = w.reshape(len(mean), -1)*ramp[:, None]/(1-rim)
+  shares[:, 0] += 1.-ramp
+  # A collapsed band has zero flux at this section. Continue the
+  # neighboring limiting states into its zero-width entries.
+  first = np.argmax(shares > 0., axis=1)
+  last = profile.nodes-1-np.argmax(shares[:, ::-1] > 0., axis=1)
+  positions = np.arange(profile.nodes)
+  fractions = np.take_along_axis(fractions, np.clip(positions, first[:, None], last[:, None]), axis=1)
+  return fractions.reshape(shape), shares.reshape(shape)
+####
+
+
 def concentration(profile: RadialMixing, mean: np.ndarray):
   """Return the concentration and mass share of each ring.
 
@@ -62,10 +146,13 @@ def concentration(profile: RadialMixing, mean: np.ndarray):
   mean of the linear ramp. Larger means require a plateau of pure gas.
   Add its mass to the inner node of the quadrature, whose value is one.
   """
+  if isinstance(profile, AlignedMixing):
+    return _aligned_concentration(profile, np.asarray(mean))
+  ####
   ratio, weight = _quadrature(profile.nodes, profile.rim_fraction)
   critical = .5*(1+profile.rim_fraction)
   peak = np.minimum(1., mean/critical)
-  ramp = np.clip((1-mean)/(1-critical), 0., 1.)
+  ramp = np.clip(2*(1-mean)/(1-profile.rim_fraction), 0., 1.)
   fractions = peak[..., None]*ratio
   shares = ramp[..., None]*weight
   shares[..., 0] += 1-ramp
@@ -110,7 +197,8 @@ def radial_layer(case: FullPlumeCase, source: Discharge, s: PlumeSections) -> La
   increments = s.layer_mass_flow_kgps[wet, None]*shares/(pi*density*velocity)
   radius = np.repeat(s.core_radius_m[:, None], n, axis=1)
   radius[wet] = np.sqrt(s.core_radius_m[wet, None]**2+np.cumsum(increments, axis=1))
-  if np.any(np.diff(radius[wet], axis=1, prepend=s.core_radius_m[wet, None]) <= 0):
+  gap = np.diff(radius[wet], axis=1, prepend=s.core_radius_m[wet, None])
+  if np.any((gap < 0.) | ((shares > 0.) & (gap == 0.))):
     raise ValueError('Layer ring width fell below numerical resolution')
   ####
 
@@ -196,17 +284,64 @@ def _crossings(j: float, wind: float, cp: float, cpa: float, dT: float, speed: f
 ####
 
 
+@lru_cache(maxsize=4096)
+def _ramp_crossings(j: float, wind: float, cp: float, cpa: float, dT: float,
+                    speed: float, tol: float, rim: float) -> tuple[float, float]:
+  """Bound the entire continuous ramp even as the aligned nodes move.
+
+  Relative speed is largest at the peak. After multiplication by the
+  positive heat capacity and Q, the thermal excess is concave in local
+  source fraction f. Its minimum is at one endpoint. For the upper
+  limit also test the vertex of A + B f - D² f²/2 if it is inside the
+  ramp. This covers every ring without assuming monotone cooling.
+  """
+  velocity, thermal = _crossings(j, wind, cp, cpa, dT, speed, tol, 2, rim)
+  first = np.exp(-thermal)
+  b = np.polynomial.Polynomial([0., 1.])
+  w2 = wind*wind
+  k = w2*(1-b)
+  q = w2*(1-b)**2+j*j*b**2
+  d = j*j*b-k
+  a = (.5*w2-cpa*tol)*q-.5*k**2
+  linear = (cp*dT-tol*(cp-cpa))*q-k*d
+  critical = .5*(1+rim)
+  for left, right, peak in ((0., critical, b/critical), (critical, 1., np.polynomial.Polynomial([1.]))):
+    if left >= first:
+      break
+    ####
+    tests = (linear**2+2*a*d**2, linear-rim*peak*d**2, peak*d**2-linear)
+    roots = [float(z.real) for poly in tests for z in poly.roots() if abs(z.imag) < 1.e-10 and left < z.real < right]
+    points = [left, *sorted(roots), right]
+    for lo, hi in zip(points, points[1:], strict=False):
+      if hi > lo and all(test(.5*(lo+hi)) > 0. for test in tests):
+        first = min(first, lo)
+        break
+      ####
+    ####
+  ####
+  if first <= 0.:
+    raise ValueError('No finite thermal endpoint for the continuous ramp')
+  ####
+  return velocity, max(thermal, -log(first))
+####
+
+
 def local_dilution(case: FullPlumeCase, source: Discharge) -> dict[str, float]:
   """Required log dilution for the last mixed ring to enter each band."""
   profile = case.profile
   if profile is None:
     raise ValueError('A radial profile is required for local limits')
   ####
-  speed, temperature = _crossings(
+  args = (
     source.impulse_mps, case.wind_speed, case.gas.specific_heat_pressure_JpkgK,
     case.ambient_gas.specific_heat_pressure_JpkgK, case.total_temperature_K-case.ambient_temperature_K,
-    case.extent.relative_speed_mps, case.extent.temperature_difference_K, profile.nodes, profile.rim_fraction,
+    case.extent.relative_speed_mps, case.extent.temperature_difference_K,
   )
+  if isinstance(profile, AlignedMixing):
+    speed, temperature = _ramp_crossings(*args, profile.rim_fraction)
+  else:
+    speed, temperature = _crossings(*args, profile.nodes, profile.rim_fraction)
+  ####
   return {'exhaust': -log(.5*(1+profile.rim_fraction)*case.extent.exhaust_fraction),
           'relative-speed': speed, 'temperature': temperature}
 ####
