@@ -1,5 +1,5 @@
 {
-  "baseline": "38d16e03ae24302ddc03f92744020956c30079a3",
+  "baseline": "b17e5630f65f2cfd3d849a37c2c2ead8165c2ffd",
   "date": "2026-12-25",
   "flow_limits": "The uniform first cell and the weak reflected terminal solve are separate references. The four-triangle wedge misses its limit at 33 samples. Both handoffs in the reflected chain carry state, but cells 2 and 3 fail the shock jump and flux audits. The downstream mixed-regime boundary remains open.",
   "axes": {
@@ -23,7 +23,7 @@
     "visual": {
       "label": "Visualization", "gate": "WP2-R",
       "exit": "Verify one owner per point in straight first cells and pressure-matched swept regions. Keep the two studies separate. WP2 covers independent feature validation.",
-      "straight": ["Single-valued regions", "The derived first cell closes at one axis intercept and returns one state per point. The raw polygons remain available separately. Matched exits also drive a separate still-air integral study.", "fixtures/products/visual_regions_v1.json", "tests/src/products/test_cli_mvp.py"],
+      "straight": ["Single-valued regions", "The derived first cell closes at one axis intercept and returns one state per point. The raw polygons remain available separately. Matched exits drive the integral study. A separate straight annular march supplies sampled trains and complete radial profiles. Its attenuation is uncalibrated.", "fixtures/products/visual_regions_v1.json", "fixtures/products/visual_train_v1.json", "tests/src/products/test_cli_mvp.py"],
       "curved": ["Swept bulk regions", "Matched exits and prescribed sources supply circular sections with one uniform state per region. The crosswind study uses prescribed entrainment. Curved shock structure remains open.", "tests/src/products/test_washed_regions.py", "fixtures/products/visual_washed_v1.json"]
     },
     "signature": {
@@ -41,7 +41,7 @@
   },
   "gates": {
     "WP2-R": ["Deliver simple spatial regions", "Local pass", "Verify the first-cell tiling and the separating planes of each swept tube. Check unique ownership at seams, exterior rejection and the zero-wind limit. Keep unsupported cases explicit.", "tests/src/validation/test_coverage_matrix.py"],
-    "WP3-T": ["Continue shock cells to decay", "Next", "Close mass, axial momentum and energy at the first handoff. Track cell spacing, pressure extrema, total-pressure loss and supersonic core width. Verify distinct decay, core loss, validity and truncation stops. Compare the predicted endpoint with independent measurements before extending the region product.", "scripts/coverage_train.py"],
+    "WP3-T": ["Continue shock cells to decay", "Partial", "The straight annular march conserves mass, net axial thrust and energy through shared sections. Resolve grid sensitivity and local sonic limits. Calibrate relaxation, then validate pressure extrema, spacing, total-pressure loss, core width and decay distance on independent cases.", "scripts/coverage_annular.py"],
     "WP0": ["Review the unified candidate", "Parallel", "Refresh the upstream delta, record a decision for each included path and verify the committed review against its base. Retire the stale release freeze only after qualification.", "docs/product_suite_candidate_reconciliation_v1.md"],
     "WP1": ["Secure comparable evidence", "Parallel", "Verify the corpus, alignment archive and provider assets. Record rights, hashes, case conditions, units, uncertainty, operators and disjoint calibration and holdout sets before fitting.", "docs/validation/provider_comparison_preflight_v1.json"],
     "WP3-A": ["Extend the first cell beyond uniform flow", "Partial", "The axial reference and weak terminal case pass at 9, 17 and 33 samples. Resolve characteristic intersections for nonuniform postshock flow and verify the complete perimeter, jumps and cell fluxes below 1e-7 on independent cases.", "scripts/coverage_first_cell.py"],

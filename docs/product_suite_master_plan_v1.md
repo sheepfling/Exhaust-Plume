@@ -1,6 +1,8 @@
 # Radiant Plume coverage matrix and master roadmap
 
 [Straight first cells](coverage/regions.html) ·
+[Shock trains](coverage/train.html) ·
+[Conservation and stops](coverage/train_march_v1.csv) ·
 [Straight and washed integral regions](coverage/washed.html) ·
 [Clean polygons](coverage/regions_partition_v1.csv) ·
 [Raw polygons](coverage/regions_v1.csv) ·
@@ -41,11 +43,19 @@ Both products support Cartesian point queries in metres. The first-cell
 polygons revolve around the x axis. The integral model follows the
 actual path traced by the solver.
 
-**Next, continue the shock cells until they weaken (WP3-T).** Start
-with a conservative transfer from cell 1 to cell 2. Keep the resolved
-chain checks (WP3-R) separate from the reduced model. For a proposed
-last cell, report which criterion ended the calculation, the pressure
-history and the effect of changing that criterion.
+**WP3-T now carries a straight train through multiple cells.** Open the
+[train viewer](coverage/train.html) to inspect pressure, temperature,
+Mach and density. The annular solver starts at the nozzle and conserves
+the complete section flux through each handoff. Its first oscillation
+can end at a different location from the polygon display. The original
+display outlet still fails the uniform-disk audit.
+
+**Next, qualify the stopping distance (WP3-T).** Refine the grid for
+each distinct nozzle and pressure ratio, especially near the axial
+sonic limit. Resolve the mixed regime or bracket its boundary before
+claiming core loss. Calibrate attenuation with independent pressure
+profiles and test on held-out cases. Keep the separate reflected shock
+jump checks (WP3-R) open.
 
 **Then qualify the transition to washed flow (WP3-W and WP3-P).**
 For off-design exits, locate a pressure-matched downstream section and
@@ -62,7 +72,7 @@ failures remain visible below and still limit the physical claims.
 
 <!-- coverage:start -->
 
-Screening baseline `38d16e03` · 2026-12-25
+Screening baseline `b17e5630` · 2026-12-25
 
 **3,276 planning groups · 10 sampled groups · 216 operating points · 0 products externally accepted.**
 
@@ -128,6 +138,47 @@ state, but cells 2 and 3 fail the shock jump and flux audits. The downstream mix
 boundary remains open.
 
 ### Shock-train continuation and decay (WP3-T)
+
+At 64 rings, 75 of 87 mapped exits reach the pressure criterion (14–19 cells). 12 encounter the
+axial sonic limit. The march carries 1,044 full cell interfaces. Relative mass, thrust and
+energy errors stay at or below 1e-12 across all retained sections. At 32 and 64 rings, 42 of 75
+completed cases agree on cell count. The stop reason changes for 3 exits.
+
+[View the straight trains](coverage/train.html) · [Section audits by nozzle](coverage/train_march_v1.csv) · [Cell histories](coverage/train_cycles_v1.csv)
+
+The annular march solves from the nozzle. Adjacent cells share one complete radial profile.
+For decay, every ring must stay within 1% of ambient pressure for two complete cycles.
+The sonic guard leaves the endpoint blank. Neither stop establishes core or thermal plume length.
+
+The [relaxation study](coverage/train_sensitivity_v1.csv) holds T2-A2-G2-under at 64 rings and caps each run at 32 cells.
+The coefficient is an uncalibrated assumption. Zero removes the explicit relaxation term.
+
+| Radial relaxation | Completed cells | Decay distance / D | Stop |
+| ---: | ---: | ---: | --- |
+| 0 | 32 | — | `max-cell-limit` |
+| 0.125 | 26 | 137.66134 | `pressure-oscillation-decayed` |
+| 0.25 | 14 | 74.116253 | `pressure-oscillation-decayed` |
+| 0.5 | 9 | 47.920547 | `pressure-oscillation-decayed` |
+
+The [four-grid check](coverage/train_refinement_v1.csv) repeats three selected cases.
+An empty distance means the solver stopped before meeting the pressure criterion.
+
+| Nozzle | Rings | Cells | Last x / D at decay | Stop |
+| --- | ---: | ---: | ---: | --- |
+| T1-A1-G2-P1 | 32 | 17 | 45.128479 | `pressure-oscillation-decayed` |
+| T1-A1-G2-P1 | 64 | 0 | — | `axial-sonic-limit` |
+| T1-A1-G2-P1 | 96 | 0 | — | `axial-sonic-limit` |
+| T1-A1-G2-P1 | 128 | 0 | — | `axial-sonic-limit` |
+| T2-A2-G2-under | 32 | 14 | 74.1252 | `pressure-oscillation-decayed` |
+| T2-A2-G2-under | 64 | 14 | 74.116253 | `pressure-oscillation-decayed` |
+| T2-A2-G2-under | 96 | 15 | 79.438339 | `pressure-oscillation-decayed` |
+| T2-A2-G2-under | 128 | 15 | 79.436659 | `pressure-oscillation-decayed` |
+| T1-A2-G3-P2 | 32 | 12 | 69.544026 | `pressure-oscillation-decayed` |
+| T1-A2-G3-P2 | 64 | 14 | 81.037655 | `pressure-oscillation-decayed` |
+| T1-A2-G3-P2 | 96 | 14 | 81.033508 | `pressure-oscillation-decayed` |
+| T1-A2-G3-P2 | 128 | 14 | 81.032501 | `pressure-oscillation-decayed` |
+
+#### Separate first-cell and reduced-model controls
 
 The basic solver returns one cell at caps of 1, 3 and 64 for 87 of 87 mapped exits. Exit Mach
 ranges from 2.62 to 7.12. The experimental train seed covers Mach 1.0 to 1.2 and rejects 87 of
@@ -202,7 +253,7 @@ The first visualization milestone passes locally on mapped cases. Pressure limit
 | Work | Stage | Close when |
 | --- | --- | --- |
 | **WP2-R** Deliver simple spatial regions | Local pass | Verify the first-cell tiling and the separating planes of each swept tube. Check unique ownership at seams, exterior rejection and the zero-wind limit. Keep unsupported cases explicit. |
-| **WP3-T** Continue shock cells to decay | Next | Close mass, axial momentum and energy at the first handoff. Track cell spacing, pressure extrema, total-pressure loss and supersonic core width. Verify distinct decay, core loss, validity and truncation stops. Compare the predicted endpoint with independent measurements before extending the region product. |
+| **WP3-T** Continue shock cells to decay | Partial | The straight annular march conserves mass, net axial thrust and energy through shared sections. Resolve grid sensitivity and local sonic limits. Calibrate relaxation, then validate pressure extrema, spacing, total-pressure loss, core width and decay distance on independent cases. |
 | **WP0** Review the unified candidate | Parallel | Refresh the upstream delta, record a decision for each included path and verify the committed review against its base. Retire the stale release freeze only after qualification. |
 | **WP1** Secure comparable evidence | Parallel | Verify the corpus, alignment archive and provider assets. Record rights, hashes, case conditions, units, uncertainty, operators and disjoint calibration and holdout sets before fitting. |
 | **WP3-A** Extend the first cell beyond uniform flow | Partial | The axial reference and weak terminal case pass at 9, 17 and 33 samples. Resolve characteristic intersections for nonuniform postshock flow and verify the complete perimeter, jumps and cell fluxes below 1e-7 on independent cases. |
@@ -365,6 +416,61 @@ output supplies the resolved ray grid required for a detector image.
 
 ### What limits the shock train
 
+#### Conservative march for straight nozzles
+
+The [annular solver](../src/exhaust_plume/models/shock_train/annular.py)
+uses the circular nozzle state and ambient pressure directly. The
+[study](../scripts/coverage_annular.py) selects the same 87 mapped
+sources for comparison. The three throat sizes give 29 distinct
+dimensionless inputs. Their distances scale with exit diameter.
+They cannot serve as independent calibration or validation data.
+
+Each annulus carries a fixed mass fraction. Write `m` for cumulative
+mass fraction, `x` and `r` in nozzle radii, velocities `u, v` in exit
+speed units and pressure in units of exit density times speed squared.
+The steady finite-volume update advances the following section variables.
+
+- Specific area `a = d(r²)/dm = 1/(ρ u)` changes by the difference
+  of the face values `2r v/u` divided by the ring mass fraction.
+- Specific axial impulse `J = u + (p − pa) a` uses the same face
+  values multiplied by `p − pa`. Internal contributions cancel.
+  The axis has zero radius and the free surface has pressure `pa`.
+- Radial velocity follows the pressure gradient `−2r ∂p/∂m` with an
+  explicit relaxation term `−k c v/(u R)`. Here `c` is local sound speed
+  and `R` is the current free-surface radius. Total enthalpy per unit
+  mass remains fixed as transverse kinetic energy converts to heat.
+
+The solver recovers the axially supersonic state from these variables
+and the gas law. It uses limited pressure and slope reconstruction,
+an acoustic face approximation and two-stage Runge–Kutta stepping.
+There is no entrainment, chemistry or heat exchange. The relaxation
+coefficient of 0.25 per radial acoustic transit is a study assumption.
+Shock losses and numerical dissipation remain when it is zero.
+
+Every complete cycle ends at the first station where the mass-weighted
+moment of `r v` returns to the original sense of motion after reversal.
+Thus the spacing and pressure history emerge from the march. The outlet
+of one cycle and inlet of the next are the same station, including all
+radial velocities and ring radii. Verify the interface before advancing
+and reintegrate mass, axial thrust and energy from the dimensional
+fields at **every** saved station. The radial kinetic term is included
+in energy. A relative discrepancy above `1e-7` rejects the result.
+The published CSVs round to eight significant figures and bound errors
+below `1e-12` at that value. Use the CLI for unrounded fields and errors.
+
+The reported endpoint is the end of the second consecutive complete
+cycle within the pressure band, including its inlet and outlet.
+A single excursion above tolerance resets the count. This is an
+operational definition of weak waves. The local axial Mach guard
+at 1.001, loss of the real supersonic branch, invalid states and
+step, distance or cell limits cannot certify decay. The last retained
+station may lie inside an unfinished cycle. No subsonic continuation,
+core termination, thermal extent or transition to a washed plume is
+implied. The [cell table](coverage/train_cycles_v1.csv) reports the
+width of the fully supersonic section at each completed outlet.
+
+#### Earlier first-cell and scaled-train controls
+
 The [basic solver](../src/exhaust_plume/models/shock_cells/solve.py)
 requests one construction pass whenever a mismatched exit has a positive
 cell budget. The [handoff audit](../scripts/coverage_train.py) repeats
@@ -443,7 +549,9 @@ python3 -m scripts.test_lanes --check
 
 The generator owns the current coverage section, CSVs and offline viewers.
 The drift check reruns the study, the [flow fixtures](../scripts/coverage_first_cell.py),
-the [shock-train audit](../scripts/coverage_train.py) and component checks. It also verifies the referenced files. External
+the [shock-train audit](../scripts/coverage_train.py), the
+[annular sweeps](../scripts/coverage_annular.py) and component checks.
+It also verifies the referenced files. External
 acceptance requires a recorded, provider-specific comparison and review.
 Keep all external fields open until that evidence is bound to the relevant
 group and product. Never infer acceptance from counts.

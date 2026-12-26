@@ -42,15 +42,15 @@ article p{margin:7px 0;color:#385467}article a{font-size:13px;margin-right:14px;
 </div></header>
 <main>
 <nav id="tabs" aria-label="Roadmap views">
-<a href="regions.html">First cells ↗</a><a href="washed.html">Straight &amp; washed ↗</a><button data-view="matrix">Coverage matrix</button><button data-view="probes">Operating points</button>
+<a href="regions.html">First cells ↗</a><a href="train.html">Shock trains ↗</a><a href="washed.html">Straight &amp; washed ↗</a><button data-view="matrix">Coverage matrix</button><button data-view="probes">Operating points</button>
 <button data-view="flow">Shock cells &amp; conservation</button><button data-view="evidence">Product evidence</button><button data-view="work">Work plan</button>
 </nav>
 <section id="matrix">
-<div class="row"><h2>Pressure and expansion</h2><select id="metric" aria-label="Product shown in pressure table"><option value="partition">Visualization · first cell</option><option value="bulk">Visualization · integral regions</option><option value="regions">Visualization · raw regions</option><option value="visual">Visualization · tube</option><option value="signature">Signature</option><option value="fpa">Focal-plane array</option></select></div>
+<div class="row"><h2>Pressure and expansion</h2><select id="metric" aria-label="Product shown in pressure table"><option value="partition">Visualization · first cell</option><option value="march">Visualization · shock train</option><option value="bulk">Visualization · integral regions</option><option value="regions">Visualization · raw regions</option><option value="visual">Visualization · tube</option><option value="signature">Signature</option><option value="fpa">Focal-plane array</option></select></div>
 <p class="note">Select a cell to inspect its groups. Fractions refer to the shock study. Integral counts use a separate set of matched exits. The overview follows the shape, nozzle, gas and time filters. A dash marks an inapplicable pressure ratio.</p>
 <div class="frame"><table id="heat" aria-label="Local product outputs over sampled points"></table></div>
 <div id="interpret" class="note"></div>
-<div id="regionSummary" class="note"></div><p class="note" id="bulkSummary"></p><h2 class="subhead">Operating groups</h2>
+<div id="regionSummary" class="note"></div><p class="note" id="marchSummary"></p><p class="note" id="bulkSummary"></p><h2 class="subhead">Operating groups</h2>
 </section>
 <section id="probes" hidden>
 <h2>Operating points</h2>
@@ -68,6 +68,11 @@ article p{margin:7px 0;color:#385467}article a{font-size:13px;margin-right:14px;
 <p class="note">These synthetic cases test the flow solvers. Each row reports the largest normalized cell residual at one source resolution. A pass also requires the applicable geometry, shock jump and transport checks. No row qualifies a product.</p>
 <div class="frame"><table id="flowTable" aria-label="First-cell and conservation checks"></table></div>
 <h3 class="subhead">Shock-train continuation and decay · WP3-T</h3>
+<p class="note" id="marchResults"></p>
+<p class="note">The annular march starts at the nozzle and passes full profiles between cells. All rings must stay within 1% of ambient pressure for two cycles. Sonic and numerical limits leave the endpoint open. This comparison varies radial relaxation for T2-A2-G2-under. Its value is uncalibrated.</p>
+<div class="frame"><table id="marchTable" aria-label="Sensitivity to radial relaxation"></table></div>
+<p class="note"><a href="train.html">Explore the trains ↗</a> &nbsp; <a href="train_march_v1.csv">Balances · CSV</a> &nbsp; <a href="train_cycles_v1.csv">Cells · CSV</a> &nbsp; <a href="train_sensitivity_v1.csv">Relaxation · CSV</a> &nbsp; <a href="train_refinement_v1.csv">Grid refinement · CSV</a></p>
+<h3 class="subhead">First-cell and reduced-model controls</h3>
 <p class="note" id="trainSummary"></p>
 <p class="note">The separate CJ-UEJ-001 near-sonic example uses unfitted coefficients. Pressure amplitude and mean departure must both stay within the selected tolerance for two cells. The cap is a safety limit. Distances use exit diameters. These counts are model outputs.</p>
 <div class="frame"><table id="trainTable" aria-label="Sensitivity to shock-train stopping criteria"></table></div>
@@ -103,22 +108,29 @@ const unique=field=>Object.fromEntries([...new Set(points.map(p=>p[field]))].sor
 const probeFilters={suite:{baseline:"Original 15",crossed:"Crossed inputs",ratio:"Target ratios"},throat_area_m2:unique("throat_area_m2"),area_ratio:unique("area_ratio"),
 profile:Object.fromEntries(points.map(p=>[p.gamma,p.gamma+" / "+p.total_temperature_K])),pressure:{fixed:"Fixed only",...Object.fromEntries(points.filter(p=>p.suite==="baseline").map(p=>[p.ambient_pressure_Pa,p.ambient_pressure_Pa+" Pa"]))},
 expansion:axes.expansion,regions:unique("regions"),partition:unique("partition"),solver_status:unique("solver_status"),signature:unique("signature")};
-const matrixFilters={...axes,sample:{sampled:"Shock study",bulk:"Integral study",unrun:"Unrun",failed:"Any numerical failure"}};
+const matrixFilters={...axes,sample:{sampled:"Shock study",march:"Train study",bulk:"Integral study",unrun:"Unrun",failed:"Any numerical failure"}};
 const filters={matrix:{},probes:{}};
 let view="matrix", page=0, selected=[], pointGroup="";
 const size=15;
 $("stamp").textContent=plan.date+"  /  Solver baseline "+plan.baseline.slice(0,8);
 $("stats").innerHTML=[[groups.length,"planning groups"],[measured.length,"shock groups sampled"],[points.length,"shock study points"],[num(measured,"failures"),"solver failures"]].map(([n,title])=>'<div class="stat"><strong>'+fmt(n)+'</strong><span>'+title+'</span></div>').join("");
 function table(head,body){return "<thead><tr>"+head.map(t=>"<th>"+escapeText(t)+"</th>").join("")+"</tr></thead><tbody>"+body.join("")+"</tbody>"}
+const marchById=new Map(train.runs.map(r=>[r.case_id,r]));
+function trainLink(p){
+ const m=marchById.get(p.case_id);
+ if(!m)return p.regime==="matched"?"No waves":"—";
+ return '<a href="train.html#'+encodeURIComponent(p.case_id)+'">'+(m.shock_train_end_x_m===null?escapeText(m.stop):m.cells+" cells")+'</a>';
+}
 function productStatus(r,k){
  const t=r[k],n=r[k+"_outputs"]??0;
  const style=t==="Mixed"?"mix":t==="Blocked"?"fail":n?"pass":"idle";
+ if(k==="march")return r.march_attempts?tag(n+"/"+r.march_attempts+" decay",t==="Limited"?"fail":style):tag(t);
  if(k==="bulk")return n?tag(n+" maps","pass"):tag(t);
  return tag(t+(r.points?" "+n+"/"+r.points:""),style);
 }
 function same(row,filter){return Object.entries(filter).every(([k,v])=>{
  if(!v)return true;
- if(k==="sample")return v==="sampled"?row.points>0:v==="failed"?row.failures>0:v==="bulk"?row.bulk_outputs>0:!row.points&&!row.bulk_outputs;
+ if(k==="sample")return v==="sampled"?row.points>0:v==="failed"?row.failures>0:v==="march"?row.march_attempts>0:v==="bulk"?row.bulk_outputs>0:!row.points&&!row.bulk_outputs;
  if(k==="pressure")return row.suite!=="ratio"&&(v==="fixed"||row.ambient_pressure_Pa===v);
  if(k==="profile")return row.gamma===v;
  if(view==="probes"&&k==="expansion")return byID.get(row.group).expansion===v;
@@ -132,6 +144,8 @@ function heat(){
  summary.textContent=k==="partition"
    ? num(scope,"partition_outputs")+" clean maps · "+num(scope,"partition_zones")+" regions · "+num(scope,"partitions_with_gaps")+" maps with gaps · "+num(scope,"partitions_with_overlap")+" with overlaps."
    : num(scope,"regions_outputs")+" original maps · "+num(scope,"maps_with_gaps")+" with gaps · "+num(scope,"maps_with_overlap")+" with overlaps.";
+ $("marchSummary").hidden=!["partition","march"].includes(k);
+ $("marchSummary").innerHTML='<a href="train.html">Straight shock trains</a> · '+num(scope,"march_outputs")+' of '+num(scope,"march_attempts")+' marches reached the pressure threshold · '+fmt(num(scope,"march_cells"))+' complete cells.';
  const count=num(scope,"bulk_outputs");
  $("bulkSummary").hidden=!["partition","bulk"].includes(k);
  $("bulkSummary").innerHTML=count?'<a href="washed.html">Integral study</a> · '+count+' pressure-matched maps · '+fmt(num(scope,"bulk_zones"))+' bulk regions. Select the integral metric for this study.':'No integral maps for these filters.';
@@ -139,13 +153,13 @@ function heat(){
  const body=Object.entries(axes.ambient).map(([a,label])=>"<tr><td>"+escapeText(label)+"</td>"+Object.keys(axes.expansion).map(e=>{
   const members=scope.filter(r=>r.ambient===a&&r.expansion===e);
   if(!members.length)return "<td>—</td>";
-  const total=num(members,k==="bulk"?"bulk_outputs":"points"),out=num(members,k+"_outputs");
+  const total=num(members,k==="bulk"?"bulk_outputs":k==="march"?"march_attempts":"points"),out=num(members,k+"_outputs");
   const style=!total||k==="fpa"?"idle":!out?"fail":out===total?"pass":"mix";
-  const text=total?(k==="fpa"?"No rays":k==="bulk"?out+" maps":out+" / "+total):"Unrun";
+  const text=total?(k==="fpa"?"No rays":k==="bulk"?out+" maps":out+" / "+total):k==="march"&&num(members,"points")?(e==="matched"?"No waves":"Blocked"):"Unrun";
   return '<td><button data-band="'+a+'" data-regime="'+e+'" class="'+style+'" aria-label="'+escapeText(label+" "+axes.expansion[e]+" "+text)+'">'+text+'</button></td>';
  }).join("")+"</tr>");
  $("heat").innerHTML=table(head,body);
- $("interpret").textContent=({bulk:"Each matched exit drives one straight integral run and one washed run. Select a group to open its swept regions. The four prescribed controls are separate.",partition:"The derived first cell assigns one state per point. Select a group, then an operating point to sample the map or compare the original polygons.",regions:"A map requires actual source polygons. Matched tubes supply none. Select an operating point to inspect its regions.",visual:"Matched tubes use the requested display length. Cases with shock zones stopped at the one-cell limit.",signature:"Synthetic gray profiles supply the optical properties. Matched tubes have no shock zones for this bridge.",fpa:"This sweep supplies no resolved ray grids. Detector fixtures are listed under Product evidence."})[k]+" Pe/Pa is exit pressure divided by ambient pressure. The 0.5 and 5 splits organize tests only. They cannot identify separation or a Mach disk.";
+ $("interpret").textContent=({march:"The fraction counts pressure-decay stops among eligible straight annular marches. No waves marks a matched exit. A blocked source lacks a clean first cell. Open an operating point for its pressure history.",bulk:"Each matched exit drives one straight integral run and one washed run. Select a group to open its swept regions. The four prescribed controls are separate.",partition:"The derived first cell assigns one state per point. Select a group, then an operating point to sample the map or compare the original polygons.",regions:"A map requires actual source polygons. Matched tubes supply none. Select an operating point to inspect its regions.",visual:"Matched tubes use the requested display length. Cases with shock zones stopped at the one-cell limit.",signature:"Synthetic gray profiles supply the optical properties. Matched tubes have no shock zones for this bridge.",fpa:"This sweep supplies no resolved ray grids. Detector fixtures are listed under Product evidence."})[k]+" Pe/Pa is exit pressure divided by ambient pressure. The 0.5 and 5 splits organize tests only. They cannot identify separation or a Mach disk.";
 }
 function configure(){
  const opts=view==="matrix"?matrixFilters:probeFilters;
@@ -157,12 +171,12 @@ function render(){
  const matrix=view==="matrix";
  if(matrix)heat();
  selected=(matrix?groups:points).filter(r=>(matrix||!pointGroup||r.group===pointGroup)&&same(r,filters[view]));
- if(matrix)selected.sort((a,b)=>{const key=$("metric").value==="bulk"?"bulk_outputs":"points";return Number(!!b[key])-Number(!!a[key])});
+ if(matrix)selected.sort((a,b)=>{const key=$("metric").value==="bulk"?"bulk_outputs":$("metric").value==="march"?"march_attempts":"points";return Number(!!b[key])-Number(!!a[key])});
  const visible=selected.slice(page*size,page*size+size);
  $("results").textContent=fmt(selected.length)+(matrix?" groups · "+num(selected,"points")+" points · "+num(selected,"failures")+" failures":" points · "+selected.filter(p=>p.solver_status==="numerical_failure").length+" failures"+(pointGroup?" · "+pointGroup:""));
- const headers=matrix?["Shape","Nozzle","Ambient","Expansion","Gas","Operation","First cell","Integral","Raw","Tube","Signature","FPA","Source gate"]:["Case","Throat m²","Ae/At","γ","T₀ K","Ambient Pa","Pe/Pa","Solver","Applicability","Clean","Raw","Tube","Signature"];
+ const headers=matrix?["Shape","Nozzle","Ambient","Expansion","Gas","Operation","First cell","Train","Integral","Raw","Tube","Signature","FPA","Source gate"]:["Case","Throat m²","Ae/At","γ","T₀ K","Ambient Pa","Pe/Pa","Solver","Applicability","Clean","Train","Raw","Tube","Signature"];
  const body=visible.map((r,i)=>{
-  const cells=matrix?Object.keys(axes).map(k=>escapeText(axes[k][r[k]])).concat(["partition","bulk","regions","visual","signature","fpa"].map(k=>productStatus(r,k)),[r.next_gate]):[r.case_id,r.throat_area_m2,r.area_ratio,r.gamma,r.total_temperature_K,r.ambient_pressure_Pa,r.exit_to_ambient_pressure_ratio,tag(r.solver_status,r.solver_status==="numerical_failure"?"fail":"pass"),r.validity_status,'<a href="regions.html#'+encodeURIComponent(r.case_id)+'">'+(r.partition==="unique"?r.partition_zone_count+" zones":escapeText(r.partition))+'</a>',r.regions==="mapped"?r.zone_count+" zones":escapeText(r.regions),r.visual,r.signature];
+  const cells=matrix?Object.keys(axes).map(k=>escapeText(axes[k][r[k]])).concat(["partition","march","bulk","regions","visual","signature","fpa"].map(k=>productStatus(r,k)),[r.next_gate]):[r.case_id,r.throat_area_m2,r.area_ratio,r.gamma,r.total_temperature_K,r.ambient_pressure_Pa,r.exit_to_ambient_pressure_ratio,tag(r.solver_status,r.solver_status==="numerical_failure"?"fail":"pass"),r.validity_status,'<a href="regions.html#'+encodeURIComponent(r.case_id)+'">'+(r.partition==="unique"?r.partition_zone_count+" zones":escapeText(r.partition))+'</a>',trainLink(r),r.regions==="mapped"?r.zone_count+" zones":escapeText(r.regions),r.visual,r.signature];
   cells[0]='<button class="link" data-open="'+(page*size+i)+'">'+cells[0]+'</button>';
   return "<tr>"+cells.map(v=>"<td>"+v+"</td>").join("")+"</tr>";
  });
@@ -183,10 +197,11 @@ function show(name){
 function detail(i){
  const r=selected[i],g=view==="matrix"?r:byID.get(r.group),gate=plan.gates[g.next_gate];
  const pairLinks=p=>['still','wind'].map(mode=>'<a href="washed.html#'+encodeURIComponent(p.case_id)+'-'+mode+'">'+(mode==='still'?'Still air':'Crosswind')+'</a>').join(' ');
+ const trains=view==="matrix"?(g.march_attempts?'<p>Train endpoints · '+g.march_outputs+' of '+g.march_attempts+' marches</p>':''):marchById.has(r.case_id)?'<p>Straight shock train · '+trainLink(r)+'</p>':'';
  const runs=view==="matrix"&&g.bulk_outputs?points.filter(p=>p.group===g.id.replace(/^curved\./,'straight.')):[];
  const bulk=runs.length?'<details open><summary>'+runs.length+' matched exits · integral regions</summary>'+runs.map(p=>'<p>'+escapeText(p.case_id)+' &nbsp; '+pairLinks(p)+'</p>').join('')+'</details>':view==="probes"&&r.regime==="matched"?'<p>Integral regions &nbsp; '+pairLinks(r)+'</p>':'';
  const item=view==="matrix"?"<p>"+escapeText(plan.nozzles[g.nozzle][1])+"</p>":"<p>"+escapeText(r.case_id+" · Pe "+r.exit_static_pressure_Pa+" Pa · Mach "+r.exit_mach+" · "+r.zone_count+" raw zones · "+r.partition_zone_count+" clean zones · "+r.termination_reason+" · FPA "+r.fpa)+'</p><p><a href="regions.html#'+encodeURIComponent(r.case_id)+'">'+(r.regions==="mapped"?"Open region map":"Review missing regions")+'</a></p><p>' +escapeText(r.reasons||"Inside the basic study bounds.")+"</p>";
- $("detail").innerHTML='<article><div class="row"><strong>'+escapeText(g.id)+'</strong><button id="dismiss">Close</button></div>'+item+bulk+'<p>'+escapeText(g.source_gap+" · "+g.next_gate+" — "+gate[0])+'</p><p>'+escapeText(gate[2])+'</p>'+sourceLink(gate[3])+(g.points&&view==="matrix"?'<button class="link" id="drill">Inspect '+g.points+' points</button>':'')+'</article>';
+ $("detail").innerHTML='<article><div class="row"><strong>'+escapeText(g.id)+'</strong><button id="dismiss">Close</button></div>'+item+trains+bulk+'<p>'+escapeText(g.source_gap+" · "+g.next_gate+" — "+gate[0])+'</p><p>'+escapeText(gate[2])+'</p>'+sourceLink(gate[3])+(g.points&&view==="matrix"?'<button class="link" id="drill">Inspect '+g.points+' points</button>':'')+'</article>';
  $("detail").hidden=false;$("dismiss").onclick=()=>$("detail").hidden=true;
  if($("drill"))$("drill").onclick=()=>{pointGroup=g.id;filters.probes={};show("probes");$("tabs").scrollIntoView()};
  $("detail").scrollIntoView({block:"nearest"});
@@ -205,6 +220,9 @@ $("download").onclick=()=>{
 };
 $("flowCount").textContent=flow.filter(r=>r.local_check==="pass").length+" of "+flow.length+" local checks pass";
 $("limits").textContent=plan.flow_limits;
+$("marchResults").textContent=train.march_summary;
+$("marchTable").innerHTML=table(["Radial relaxation","Cell cap","Full cells","Decay distance / D","Stop reason"],train.controls.map(r=>
+ "<tr><td>"+r.radial_relaxation+"</td><td>"+r.cell_cap+"</td><td>"+r.cells+"</td><td>"+(r.shock_train_end_over_D?.toFixed(2)??"—")+"</td><td>"+escapeText(r.stop)+"</td></tr>"));
 $("trainSummary").textContent=train.summary;
 $("trainTable").innerHTML=table(["Pressure tolerance","Cell cap","Cells returned","Last end / D","Stop reason"],train.cutoffs.map(r=>
  "<tr><td>"+(100*r.pressure_tolerance).toFixed(1)+"%</td><td>"+r.max_cells+"</td><td>"+r.cells+"</td><td>"+r.last_end_over_D+"</td><td>"+escapeText(r.stop)+"</td></tr>"));

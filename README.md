@@ -18,11 +18,15 @@ rotate a [straight or washed integral plume](docs/coverage/washed.html)
 and color its regions by temperature, pressure, Mach or density.
 The second viewer pairs 27 pressure-matched exits in still air and
 crosswind. Each integral region carries a uniform cross-sectional state.
+Follow the [straight shock trains](docs/coverage/train.html) to inspect
+cell boundaries, conservation and the modeled pressure-decay criterion.
+Their attenuation is uncalibrated.
 See the [visualization guide](docs/product_mvp.md#simple-spatial-regions)
 for point queries, exports and limits.
 
 ```bash
 exhaust-plume-visualize --partition --config fixtures/products/visual_regions_v1.json --sample-xr 2.3 0.1 --output-dir partition-output
+exhaust-plume-visualize --train --config fixtures/products/visual_train_v1.json --sample-xr 2.3 0.1 --output-dir train-output
 exhaust-plume-visualize --washed --config fixtures/products/visual_washed_v1.json --sample-xyz 4 1 0 --output-dir washed-output
 ```
 

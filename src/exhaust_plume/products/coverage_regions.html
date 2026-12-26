@@ -67,7 +67,7 @@ footer{margin:18px 0;font-size:14px}#field{background:#086761;color:white;border
 </nav>
 <section class="card">
 <div class="pad" id="identity" aria-live="polite">
-<div class="row"><div class="actions"><h2 id="regime"></h2><code id="name"></code></div><span class="pill" id="status"></span></div>
+<div class="row"><div class="actions"><h2 id="regime"></h2><code id="name"></code><a id="train" hidden>Shock train ↗</a></div><span class="pill" id="status"></span></div>
 <p id="info" class="hint"></p></div>
 <div id="empty" hidden><h2 id="reason"></h2><p id="why"></p>
 <p id="matched" hidden>Explore the same exit in the integral model &nbsp; <a id="still">Still air</a> · <a id="wind">Crosswind</a></p></div>
@@ -295,6 +295,8 @@ function render(){
   const id=single?initial:location.hash.slice(1)||initial;
   current=cases.find(c=>c.case.case_id===id);
   $('#name').textContent=id;
+  $('#train').hidden=single||!current?.partition;
+  if(!$('#train').hidden)$('#train').href='train.html#'+encodeURIComponent(id);
   $('#view').options[0].disabled=!current?.partition;
   if(current?.field&&!current.partition) $('#view').value='field';
   $('#map').hidden=$('#states').hidden=$('#field').disabled=!current?.field;

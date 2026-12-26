@@ -563,3 +563,73 @@ def test_train_sensitivity_separates_pressure_decay_from_sonic_and_safety_stops(
     ####
   ####
 ####
+
+
+def test_train_march_reuses_sections_and_keeps_pressure_decay_separate_from_limits():
+  from math import sinh
+
+  points = {r['case_id']: r for r in _csv('probes_v1.csv') if r['partition'] == 'unique'}
+  page = (coverage.COVERAGE / 'train.html').read_text(encoding='utf-8')
+  data = json.loads(page.split('id="train-data">')[1].split('</script>')[0])
+  assert {r['case_id'] for r in data['cases']} == points.keys()
+  assert all(0 < 1 + .01*sinh(p['pressure'][0]) < 1 for p in data['plots'])
+  runs = _csv('train_march_v1.csv')
+  cycles = _csv('train_cycles_v1.csv')
+  groups = _csv('matrix_v1.csv')
+  assert {r['case_id'] for r in runs} == points.keys() and len(runs) == 87
+  assert sum(int(g['march_attempts']) for g in groups) == len(runs)
+  assert sum(int(g['march_outputs']) for g in groups) == 75
+  assert sum(int(g['march_cells']) for g in groups) == len(cycles) == 1119
+  assert sum(int(r['handoffs']) for r in runs) == 1044
+  assert sum(r['stop'] != r['coarse_stop'] for r in runs) == 3
+  assert all(g['shape'] == 'straight' for g in groups if int(g['march_attempts']))
+  for run in runs:
+    key = run['case_id']
+    assert run['group'] == points[key]['group'] and run['production_allowed'] == 'no'
+    assert max(float(run[k+'_error_bound']) for k in ('mass', 'thrust', 'energy')) <= 1.e-12
+    history = [c for c in cycles if c['case_id'] == key]
+    assert len(history) == int(run['cells'])
+    if run['stop'] == 'axial-sonic-limit':
+      assert not history and not run['shock_train_end_x_m'] and not run['shock_train_end_over_D']
+      assert float(run['last_station_x_m']) > 0.
+      continue
+    ####
+    assert run['stop'] == 'pressure-oscillation-decayed'
+    assert run['shock_train_end_x_m'] == history[-1]['end_x_m'] == run['last_station_x_m']
+    assert int(history[-1]['end_station']) == int(run['stations'])-1
+    count = 0
+    for i, c in enumerate(history):
+      assert int(c['index']) == i+1
+      assert float(c['minimum_axial_mach']) > 1.001
+      assert float(c['outlet_total_pressure_Pa']) <= float(c['inlet_total_pressure_Pa'])
+      if i:
+        prev = history[i-1]
+        assert prev['end_station'] == c['start_station'] and prev['end_x_m'] == c['start_x_m']
+        assert prev['outlet_total_pressure_Pa'] == c['inlet_total_pressure_Pa']
+      ####
+      for quantity in ('mass_flow_kgps', 'axial_thrust_N', 'energy_flow_W'):
+        assert float(c['outlet_'+quantity]) == pytest.approx(float(run['inlet_'+quantity]), rel=1.e-7)
+      ####
+      count = count+1 if float(c['peak_departure_ratio']) <= float(run['pressure_tolerance']) else 0
+      assert count == int(c['weak_count'])
+      assert (count == int(run['persistence_cells'])) == (i == len(history)-1)
+    ####
+  ####
+####
+
+
+def test_train_controls_disclose_grid_and_relaxation_sensitivity():
+  controls = _csv('train_sensitivity_v1.csv')
+  assert [float(r['radial_relaxation']) for r in controls] == [0., .125, .25, .5]
+  assert controls[0]['stop'] == 'max-cell-limit' and not controls[0]['shock_train_end_x_m']
+  assert float(controls[0]['last_peak_departure']) > .01
+  assert [int(r['cells']) for r in controls] == [32, 26, 14, 9]
+  grid = _csv('train_refinement_v1.csv')
+  assert len(grid) == 12
+  for case_id, numbers in [('T2-A2-G2-under', [14, 14, 15, 15]), ('T1-A1-G2-P1', [17, 0, 0, 0]), ('T1-A2-G3-P2', [12, 14, 14, 14])]:
+    cases = [r for r in grid if r['case_id'] == case_id]
+    assert [int(r['rings']) for r in cases] == [32, 64, 96, 128]
+    assert [int(r['cells']) for r in cases] == numbers
+    assert cases[-1]['stop'] == cases[-2]['stop']
+  ####
+####

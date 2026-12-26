@@ -15,6 +15,10 @@ and versioned `plume.*` contracts remain stable.
 - Inspect [straight shock cells](coverage/regions.html) or
   [straight and washed integral regions](coverage/washed.html). Compare
   still air with crosswind, sample a point or [export one case](product_mvp.md#simple-spatial-regions).
+- Follow the [straight shock trains](coverage/train.html) through successive
+  cells. Check [conservation and stop reasons](coverage/train_march_v1.csv),
+  [grid refinement](coverage/train_refinement_v1.csv) and
+  [relaxation sensitivity](coverage/train_sensitivity_v1.csv).
 - [Interactive coverage matrix](coverage/index.html) opens offline. Filter
   [operating groups](coverage/matrix_v1.csv) and inspect [cases](coverage/probes_v1.csv).
 - [Unified branch and verification status](product_suite_candidate_reconciliation_v1.md)

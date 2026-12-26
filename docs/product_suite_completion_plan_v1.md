@@ -4,6 +4,28 @@ The [coverage matrix and master roadmap](product_suite_master_plan_v1.md)
 owns current scope, status and priorities. Earlier queues in this ledger
 describe their respective candidates.
 
+### 2026-12-25 — Conservative straight shock trains (WP3-T)
+
+At solver baseline `b17e5630`, the [annular march](coverage/train.html)
+recomputed the 87 mapped cases from their nozzles. It carried one radial
+profile through each of 1,044 shared boundaries. The [flux checks](coverage/train_march_v1.csv)
+gave relative errors below `1e-12` for mass flow, net axial thrust
+and total energy at all retained stations. The [1,119 complete cycles](coverage/train_cycles_v1.csv)
+include the two consecutive cycles required within 1% of ambient.
+At 64 rings and a specified radial relaxation rate of 0.25, 75 cases
+reached that threshold after 14–19 cycles. The other 12 reached the
+axial sonic guard before completing a cycle.
+
+The [rate sweep](coverage/train_sensitivity_v1.csv) reached the 32-cell
+cap at zero explicit relaxation. At rates 0.125, 0.25 and 0.5 the
+same nozzle reached the threshold at 26, 14 and 9 cells. The
+[grid study](coverage/train_refinement_v1.csv) changed the example
+from 14 cycles at 32 and 64 rings to 15 at 96 and 128. For
+`T1-A1-G2-P1` the 32-ring run appeared to decay, while all three finer
+grids reached the axial sonic guard. Keep WP3-T partial pending grid
+checks, sonic continuation and independent attenuation data. The
+uniform-disk failure below and the WP3-R shock jumps remain open.
+
 ### 2026-12-25 — Shock-cell continuation audit (WP3-T)
 
 At solver baseline `38d16e03`, changing the basic cell budget to 3

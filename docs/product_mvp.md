@@ -55,6 +55,63 @@ solver. The geometry is exploratory. Conservation and experimental
 validation remain separate. Matched cases, failed solves and unsupported
 configurations produce no partition.
 
+### Straight shock trains
+
+Open the [offline train viewer](coverage/train.html). Select a nozzle,
+choose a color field and click a cell to see its station indices,
+pressure extrema, length, width and total-pressure loss. The pressure
+colors use an inverse hyperbolic sine scale with separate ranges above
+and below ambient. The section is sampled for display. The solver
+checks every ring and axial step for decay. Choose **Save input JSON**
+to reproduce the selected run or use the supplied case.
+
+```bash
+exhaust-plume-visualize --train \
+  --config fixtures/products/visual_train_v1.json \
+  --sample-xyz 2.3 0.06 0.08 --output-dir train-output
+```
+
+The example samples the second cell. The same point can be specified
+by `--sample-xr 2.3 0.1`. The steady CLI accepts the same circular
+off-design sources as the clean first-cell view. The `first_cell` block
+checks source eligibility. The `march` block sets the independent train
+budget, grid and relaxation. The solver recomputes the entire flow
+from the nozzle. Cell 1 therefore has its own length and states.
+
+| Output | Contents |
+| --- | --- |
+| `visual_train.html` | Offline preview. Omit with `--no-preview`. |
+| `visual_train.json` | Inputs, exit state, model limits, optional point, stop reason, flux errors and cell statistics. |
+| `visual_train.csv` | One row per complete cycle. Consecutive rows share their boundary station. |
+| `visual_train.npz` | Full SI fields, ring radii, station coordinates and integrated flux histories. |
+
+```python
+import numpy as np
+
+with np.load("train-output/visual_train.npz", allow_pickle=False) as flow:
+    x = flow["x_m"]
+    radii = flow["outer_radius_m"]  # [station, ring], from the axis outward
+    pressure = flow["static_pressure_Pa"]
+    axial_thrust = flow["axial_thrust_N"]  # [station], includes ambient force
+```
+
+For Python runs, pass a uniform `NozzleExitState`, ambient pressure in
+Pa and `AnnularSettings(radial_relaxation=0.25, rings=64)` to
+`exhaust_plume.models.shock_train.solve_annular_train`. Query the result
+with `sample(x_m, r_m)` or `sample_xyz(x_m, y_m, z_m)`. The nearest
+axial station supplies the state, with ties going downstream. The inner
+ring owns a radial boundary and the downstream cell owns a shared
+station. Exterior queries return `None`. The last partial cycle can have
+valid samples with no complete cell index.
+
+The example uses a **prescribed, uncalibrated** relaxation rate.
+The pressure test requires every ring to stay within 1% of ambient
+for two complete cycles. A local sonic limit or an exhausted budget
+leaves `shock_train_end_x_m` empty. Check `stop` and `last_station_x_m`
+before drawing the endpoint. No core or thermal end is assigned.
+See the [model and controls](product_suite_master_plan_v1.md#what-limits-the-shock-train)
+before interpreting the distance.
+
 ### Straight and washed integral regions
 
 Open the [3D viewer](coverage/washed.html) locally. Rotate the plume, select

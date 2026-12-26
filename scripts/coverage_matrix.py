@@ -279,6 +279,33 @@ def summary(plan, probes, rows, checks, flow, washed, train):
     '',
     '### Shock-train continuation and decay (WP3-T)',
     '',
+    *wrap(train['march_summary'], width=96, break_on_hyphens=False),
+    '',
+    '[View the straight trains](coverage/train.html) · [Section audits by nozzle](coverage/train_march_v1.csv) · '
+    '[Cell histories](coverage/train_cycles_v1.csv)',
+    '',
+    'The annular march solves from the nozzle. Adjacent cells share one complete radial profile.',
+    'For decay, every ring must stay within 1% of ambient pressure for two complete cycles.',
+    'The sonic guard leaves the endpoint blank. Neither stop establishes core or thermal plume length.',
+    '',
+    'The [relaxation study](coverage/train_sensitivity_v1.csv) holds T2-A2-G2-under at 64 rings and caps each run at 32 cells.',
+    'The coefficient is an uncalibrated assumption. Zero removes the explicit relaxation term.',
+    '',
+    '| Radial relaxation | Completed cells | Decay distance / D | Stop |',
+    '| ---: | ---: | ---: | --- |',
+    *[f"| {r['radial_relaxation']:g} | {r['cells']} | {r['shock_train_end_over_D'] or '—'} | `{r['stop']}` |"
+      for r in train['controls']],
+    '',
+    'The [four-grid check](coverage/train_refinement_v1.csv) repeats three selected cases.',
+    'An empty distance means the solver stopped before meeting the pressure criterion.',
+    '',
+    '| Nozzle | Rings | Cells | Last x / D at decay | Stop |',
+    '| --- | ---: | ---: | ---: | --- |',
+    *[f"| {r['case_id']} | {r['rings']} | {r['cells']} | {r['shock_train_end_over_D'] or '—'} | `{r['stop']}` |"
+      for r in train['refinement']],
+    '',
+    '#### Separate first-cell and reduced-model controls',
+    '',
     *wrap(train['summary'], width=96, break_on_hyphens=False),
     '',
     '[Handoff audit by nozzle](coverage/train_handoffs_v1.csv) · [Stopping rules](coverage/train_cutoffs_v1.csv) · '
@@ -447,7 +474,9 @@ def build(plan, probes):
   if master.count(START) != 1 or master.count(END) != 1:
     raise ValueError('Master roadmap requires one generated block')
   ####
+  from exhaust_plume.products._visual_train import render_train_html
   from exhaust_plume.products._visual_washed import render_washed_html, washed_rows
+  from scripts.coverage_annular import march_summary, run_annular_study
   from scripts.coverage_first_cell import run_first_cell_checks
   from scripts.coverage_train import cutoff_checks, handoff_checks, train_summary
   from scripts.coverage_washed import run_washed_checks
@@ -482,7 +511,11 @@ def build(plan, probes):
   ####
 
   handoffs = list(handoff_checks(probes))
-  train = {'summary': train_summary(handoffs), 'cutoffs': list(cutoff_checks())}
+  marches, cycles, controls, records, plots, refinement = run_annular_study(points, rows)
+  train = {
+    'summary': train_summary(handoffs), 'cutoffs': list(cutoff_checks()),
+    'march_summary': march_summary(marches), 'controls': controls, 'runs': marches, 'refinement': refinement,
+  }
   flow = run_first_cell_checks()
   checks = component_checks()
   master = master.split(START)[0] + summary(plan, points, rows, checks, flow, washed, train) + master.split(END)[1]
@@ -521,6 +554,11 @@ def build(plan, probes):
     COVERAGE / 'first_cell_v1.csv': csv_text(flow),
     COVERAGE / 'train_cutoffs_v1.csv': csv_text(train['cutoffs']),
     COVERAGE / 'train_handoffs_v1.csv': csv_text(handoffs),
+    COVERAGE / 'train.html': render_train_html(records, plots),
+    COVERAGE / 'train_march_v1.csv': csv_text(marches),
+    COVERAGE / 'train_refinement_v1.csv': csv_text(refinement),
+    COVERAGE / 'train_cycles_v1.csv': csv_text(cycles),
+    COVERAGE / 'train_sensitivity_v1.csv': csv_text(controls),
     COVERAGE / 'matrix_v1.csv': csv_text(rows),
     COVERAGE / 'index.html': template.replace('/* COVERAGE_DATA */', payload),
   }
