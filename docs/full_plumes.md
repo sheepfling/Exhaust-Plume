@@ -195,6 +195,67 @@ those contributions by native station and ring, summed over adjacent
 segments. The core array is absent if the model has no core. A single section has no volume or inventory table. Resizing
 all lengths by the same factor scales the masses and volumes by its cube.
 
+### What gas does a point or a region contain?
+
+In the [plume explorer](coverage/full.html), move the distance and radius
+sliders in **Local gas properties**. Expand **Composition and total
+temperature** for the mass fractions, local heat capacity, speed of sound
+and total temperature in the nozzle frame. For an integrated result,
+choose a cell, layer or concentration in **Gas by region** and expand
+**Gas components and energy in this region**. The point is sampled. The
+integrals use the full native rings and the same boundaries as the gas
+mass calculation. Browser sizing at a different diameter applies the
+same similarity assumptions as the geometry.
+
+The two streams are the nozzle gas and its surroundings. The source
+file can specify `species_mass_fractions` separately under `gas` and
+`ambient_gas`. For example, this list would label two constituents
+in one stream.
+
+```json
+[
+  {"species": "A", "mass_fraction": 0.4},
+  {"species": "B", "mass_fraction": 0.6}
+]
+```
+
+Names are case sensitive and passive. The list for each stream must sum
+to one or be empty. An empty list leaves that stream unnamed. If both
+streams contain B, the model combines their contributions. Both gases
+in the example atlas carry the label `dry-air` with separate gas settings.
+Use the **exhaust fraction** to distinguish material from the nozzle.
+The labels provide no chemical or optical prediction. Each input stream
+uses its specified molar mass and constant ratio of specific heats.
+
+For a local exhaust mass fraction *f*, mass average the two specific
+gas constants and the two specific heats at constant pressure. Compute
+the local ratio of specific heats from these mixed values. The total
+enthalpy per kilogram is the static enthalpy plus half the squared
+speed, including radial motion. The reference for sensible enthalpy is
+zero at 0 K. In the surrounding gas include the wind kinetic energy.
+The local check recomputes pressure, Mach and total enthalpy from each
+occupied state. The section flux audit remains separate.
+
+The integral of total enthalpy is the sum of the two stream masses
+multiplied by their respective total enthalpies per kilogram. Subtract
+volume times the volume mean static pressure for internal plus kinetic
+energy. For example, the 10% region on the original grid contains
+**8.25 MJ** of total enthalpy in still air and **3.45 MJ** in wind.
+The corresponding internal plus kinetic energies are 6.01 and 2.53 MJ.
+These numbers include entrained air and exclude chemical energy.
+
+The [gas routines](../src/exhaust_plume/products/plume_gas.py) expose
+`point_gas(case, state)` and `audit_gas(flow)` in Python. Use
+`spatial_inventory(flow, include_gas=True)` to attach the mass and
+energy totals to every region. The command-line exporter includes
+these by default. Look for `gas_basis`, `gas_audit`, `sample.gas` and
+the `gas` object on each inventory row. The per-case CSV stores
+`species_mass_kg` as a JSON object, and the split GLBs carry the same
+fields in their metadata. In the NPZ, combine the two rows of
+`gas_species_mass_fractions` in `gas_streams` order using the local
+exhaust fraction. Columns correspond to `gas_species`. A pure core has
+a fraction of one. An empty volume contributes zero mass.
+
 ### How sensitive is the size to resolution?
 
 Select a concentration and gas property under **How much does the grid
@@ -750,7 +811,7 @@ With the CLI installed, the command produces the following files.
 | `visual_full.json` | Inputs and digest, discharge, limits, cycle and grid evidence, native extrema, flux checks, requested point and dimensions |
 | `visual_full.csv` | Native stations with center, tangent, radii, 90% and 99% exhaust radii and axis and rim states |
 | `visual_full_regions.csv` | Dimensions, x/y/z bounds, mass and gas properties by region and cell for positive volumes |
-| `visual_full.npz` | Native sections, rings and volumes in SI units, readable with NumPy and `allow_pickle=False` |
+| `visual_full.npz` | Native sections, rings, volumes and stream coefficients in SI units, readable with NumPy and `allow_pickle=False` |
 | `visual_full.glb` | Closed outer surface with vertex colors |
 | `visual_full_cutaway.glb` | Closed half plume exposing the center and rings |
 | `visual_full.html` | Standalone interactive preview, omitted with `--no-preview` |
@@ -1083,6 +1144,12 @@ Across the 966 rows the largest relative change in length was below
 It tells us little about whether the plume is uniform across its width.
 
 #### Angular assumption and edge check
+
+For some nearly transverse limiting directions, the first edge limit
+falls too close to the lip for the angular impulse solve to recover a
+positive window. A single exit disk supplies no resolved downstream
+volume. In this case the angular calculation stops with an explicit
+error. A uniform-section window uses a different assumption.
 
 Write z for squared launch radius in exit-radius units and use the
 ideal-gas terminal speed V∞ from stagnation enthalpy. Assume that

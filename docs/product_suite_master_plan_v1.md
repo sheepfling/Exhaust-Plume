@@ -86,7 +86,10 @@ selector controls the highlighted outline and both mesh downloads.
 For a washed plume, expand **Wind sensitivity** to see how two
 assumptions about air entering the plume change its dimensions.
 Follow pressure, temperature, density, Mach, speed and exhaust mass fraction
-from the exit through each resolved cell. Compare distances to pressure
+from the exit through each resolved cell. Check [gas components and energy](full_plumes.md#what-gas-does-a-point-or-a-region-contain)
+in the point inspector and regional inventory. The source fraction
+distinguishes the nozzle stream even when both streams have the same
+gas label. Compare distances to pressure
 decay, thermal recovery, speed recovery and dilution. Choose a threshold
 that fits the observation. There is no unique sharp edge to a real plume.
 
@@ -239,7 +242,7 @@ failures remain visible below and still limit the physical claims.
 
 <!-- coverage:start -->
 
-Screening baseline `bb3f42f4` · 2026-12-26
+Screening baseline `6aef05bc` · 2026-12-26
 
 **3,276 planning groups · 10 original shock groups · 216 original shock points · 0 products externally accepted.**
 
@@ -618,7 +621,7 @@ Prioritize complete plume dimensions, field quality and the pressure limits of r
 | **WP3-V** Establish low-density limits | Partial | Screen the ambient and unmixed core by mean free path. Compare uniform and angular profiles at six density levels on three grids. Preserve the limiting streamline and check the radial model against independent data beyond the sonic example. Resolve a kinetic transition and any remaining dilution before claiming plume length in rarefied gas. |
 | **WP3-N** Qualify nozzle families | Partial | Twenty-one geometry tracks at one throat and reservoir separate cone angle, area ratio and contour. Similarity rescales a design at fixed wall slopes and checks changes in continuum limits. Measure size effects, projected discharge, radial profiles, total pressure loss and off-design wall behavior. |
 | **WP3-W** Qualify the curved plume | Partial | Two crosswind surveys favor full projected width but show excess penetration. Check the 21 weak discharges at 1 m/s intervals on three grids. Withhold folded and grid-sensitive sweeps. Keep the 677 conditional shapes at each of three assumed bend radii separate. Test air uptake, wall interference, penetration, dilution and shock asymmetry against measurements. Keep the earlier coefficient as a sensitivity control. |
-| **WP3-G** Qualify gas and temperature bounds | Next | Separate gamma and temperature effects. Carry species and enthalpy from the nozzle into the plume. Validate frozen mixtures separately from reaction rates and radiating populations. |
+| **WP3-G** Qualify gas and temperature bounds | Partial | Carry passive species mass and total enthalpy from the two streams to each sampled point, concentration region and shock cell. Reintegrate energy independently from the native rings. Isolate the effects of reservoir temperature and heat-capacity ratio at common nozzles, pressures and winds. Validate actual frozen gases separately from reaction rates and radiating populations. |
 | **WP4-M** Traverse regimes in time | Next | Replay and propagate ascent separately. Cross pressure boundaries with throttle, altitude, wind, mass and burnout. Check step refinement, continuity, out-of-domain behavior and exact shared snapshots against telemetry. |
 | **WP2** Accept visualization by feature | Evidence | Finish the result and view inventory and compare held-out features for each declared shape and source. Record unsupported combinations explicitly. |
 | **WP4** Accept spectral products | Evidence | Qualify flow, chemistry, atmosphere and radiation inputs. Compare spectral and directional intensity separately from spatial ray radiance, including time-dependent observations. |

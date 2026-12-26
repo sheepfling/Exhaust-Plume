@@ -6,6 +6,23 @@ describe their respective candidates.
 
 ## Operating envelope results
 
+### 2026-12-26 — Composition and enthalpy by spatial owner
+
+The [regional gas checks](../tests/src/products/test_plume_gas.py)
+compare the entrained and exhaust masses, species and energy against
+independent sums of density, internal energy and kinetic energy in each
+occupied ring. The two streams may carry different, shared or unnamed
+components. Local gas closure and the section flux balance are independent
+checks. All seven explorers show point and region properties on the
+existing solutions. Native output includes stream coefficients and
+preserves the same gas metadata across JSON, CSV and split GLBs.
+
+The angular expansion at γ = 1.31, area ratio 9 and 0.01 Pa returned
+a root at the exit itself for 16, 64 and 128 rings. This test now
+requires an explicit unresolved-window error. The fixed gas labels
+are passive tracers. Composition-dependent heat capacity, chemistry
+and independent thermal validation remain open.
+
 ### 2026-12-26 — Conserving flux between reflected cells
 
 The [per-cell audit](coverage/reflected_balance_v1.csv) separates the
