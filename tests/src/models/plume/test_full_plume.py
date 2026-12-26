@@ -349,6 +349,36 @@ def test_actual_mixed_rings_conserve_all_fluxes_and_close_only_after_local_dilut
 ####
 
 
+@pytest.mark.parametrize('aligned', [False, True])
+def test_last_thermal_crossing_matches_the_actual_gas_in_a_curved_plume(aligned):
+  """Only the entrained mass carries wind energy, even in an exhaust-rich ring."""
+  from exhaust_plume.models.plume.full_core import CoreFlow, _bulk
+  from exhaust_plume.models.plume.full_plume import _couple
+  from exhaust_plume.models.plume.full_source import RadialMixing
+
+  case = _case(wind=50., profile=RadialMixing(), unresolved_envelope=True)
+  case = case.with_nozzle(family='cone', area_ratio=25., lip_angle_deg=15.)
+  pa = design_exit(case).static_pressure_Pa/.85
+  case = case.with_conditions(ambient_pressure_Pa=pa, gamma=1.67, total_temperature_K=500.).with_mixing_limits(.02, 20., 40.)
+  if aligned:
+    case = case.with_concentration_edges((.5, .1, .05, .01))
+  ####
+  outlet = discharge(case)
+  # Isolate the thermal event from grid-dependent pressure classification.
+  sections, fade = _bulk(case, outlet)
+  flow = _couple(case, CoreFlow(outlet, 'bulk', 'grid-disagreement', sections, fade_start_m=fade))
+  q = np.log1p(flow.sections.entrained_kgps/outlet.mass_flow_kgps)
+  target = terminal_dilution(case, outlet)['temperature']
+  k = np.argmin(abs(q-target))
+  assert k > 0 and q[k] == pytest.approx(target) and flow.profile is not None
+  peak = np.max(abs(flow.profile.temperature_K-case.ambient_temperature_K), axis=1)
+  assert peak[k-1] > 20.
+  assert peak[k] == pytest.approx(20., abs=1.e-9)
+  assert peak[k:].max() <= 20.+1.e-9
+  assert flow.audit.maximum_error < 1.e-10
+####
+
+
 def test_local_terminal_roots_cover_heating_cooling_low_wind_and_shear_reversal():
   from exhaust_plume.models.plume.full_profile import _crossings
 
@@ -369,7 +399,8 @@ def test_local_terminal_roots_cover_heating_cooling_low_wind_and_shear_reversal(
         tx, ty = j*mean/vel, wind*(1-mean)/vel
         f = np.geomspace(1., rim, 32)*np.minimum(1., 2*mean/(1+rim))
         u = f*j*tx+(1-f)*wind*ty
-        diff = (f*cp*thermal+.5*(wind**2-u*u))/(f*cp+(1-f)*cpa)
+        enthalpy = f*cp*(300.+thermal)+(1.-f)*(cpa*300.+.5*wind**2)
+        diff = (enthalpy-.5*u**2)/(f*cp+(1.-f)*cpa)-300.
         condition = np.max(np.hypot(u*tx, u*ty-wind)/speed if i == 0 else abs(diff)/tol, axis=1)
         assert np.all(condition[1:] <= 1.+1.e-8)
         if stop > 0:
@@ -638,7 +669,8 @@ def test_continuous_mixing_limits_bound_every_intermediate_radial_state():
         tx, ty = j*mean/vel, wind*(1-mean)/vel
         f = np.linspace(1., rim, 1001)*np.minimum(1., 2*mean/(1+rim))
         u = f*j*tx+(1-f)*wind*ty
-        temp = (f*cp*thermal+.5*(wind**2-u*u))/(f*cp+(1-f)*cpa)
+        enthalpy = f*cp*(300.+thermal)+(1.-f)*(cpa*300.+.5*wind**2)
+        temp = (enthalpy-.5*u**2)/(f*cp+(1.-f)*cpa)-300.
         worst = np.max(np.hypot(u*tx, u*ty-wind)/speed if i == 0 else abs(temp)/tol, axis=1)
         assert np.all(worst[1:] <= 1.+1.e-8)
         if stop > 0:

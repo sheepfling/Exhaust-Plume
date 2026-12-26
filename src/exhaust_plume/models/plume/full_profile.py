@@ -263,7 +263,10 @@ def _crossings(j: float, wind: float, cp: float, cpa: float, dT: float, speed: f
       ####
       delta[:2] += [w2, -w2]
       # Q cp_mix (T-Ta), with the local kinetic contribution subtracted.
-      heat = f*(cp*dT)
+      # The wind contributes kinetic energy only through the ambient
+      # mass fraction. The nozzle stagnation enthalpy already includes
+      # all of its kinetic energy in the nozzle frame.
+      heat = f*(cp*dT-.5*w2)
       heat[0] += .5*w2
       excess = -.5*np.convolve(delta, delta)
       excess[:4] += np.convolve(heat, Q)
@@ -303,7 +306,7 @@ def _ramp_crossings(j: float, wind: float, cp: float, cpa: float, dT: float,
   q = w2*(1-b)**2+j*j*b**2
   d = j*j*b-k
   a = (.5*w2-cpa*tol)*q-.5*k**2
-  linear = (cp*dT-tol*(cp-cpa))*q-k*d
+  linear = (cp*dT-.5*w2-tol*(cp-cpa))*q-k*d
   critical = .5*(1+rim)
   for left, right, peak in ((0., critical, b/critical), (critical, 1., np.polynomial.Polynomial([1.]))):
     if left >= first:
