@@ -647,6 +647,22 @@ def design_exit(case: FullPlumeCase) -> NozzleExitState | SonicExit:
 ####
 
 
+def choking_back_pressure_Pa(case: FullPlumeCase) -> float:
+  """Highest back pressure for the choked mass flow in the discharge model.
+
+  At incipient choking a divergent nozzle has the subsonic area–Mach
+  solution downstream of the sonic throat. The internal-shock screen
+  uses the full exit area even for a nonzero design lip angle.
+  """
+  if isinstance(case.geometry, ConvergentNozzle):
+    mach = 1.
+  else:
+    mach = solve_mach_from_area_ratio(case.geometry.area_ratio, case.gas.gamma, MachBranch.SUBSONIC)
+  ####
+  return case.gas.static_pressure_from_total(mach, case.total_pressure_Pa)
+####
+
+
 def discharge(case: FullPlumeCase) -> Discharge:
   """Use back pressure to distinguish external waves, an internal shock and unchoked flow.
 
@@ -687,8 +703,7 @@ def discharge(case: FullPlumeCase) -> Discharge:
       return Discharge(e, 'supersonic', e.static_pressure_Pa, e.static_temperature_K, e.density_kgpm3, e.mach, e.velocity_mps,
                        mass, thrust, mass*cp*t0, case.lip_slope, shock_pressure)
     ####
-    low_mach = solve_mach_from_area_ratio(ar, gamma, MachBranch.SUBSONIC)
-    internal = pa <= gas.static_pressure_from_total(low_mach, p0)
+    internal = pa <= choking_back_pressure_Pa(case)
   ####
   if internal:
     branch = 'internal-shock'

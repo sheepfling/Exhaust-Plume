@@ -13,7 +13,7 @@ from exhaust_plume.models.plume.curved_plume import (
 )
 from exhaust_plume.models.plume.full_plume import audit_plume, solve_full_plume, terminal_dilution, with_crossflow
 from exhaust_plume.models.plume.full_source import (
-  ConvergentNozzle, ExtentCriteria, FullPlumeCase, PlumeMixing, PressureTrial, SonicExit, design_exit, discharge,
+  ConvergentNozzle, ExtentCriteria, FullPlumeCase, PlumeMixing, PressureTrial, SonicExit, choking_back_pressure_Pa, design_exit, discharge,
 )
 from exhaust_plume.models.shock_train.annular import AnnularSettings, solve_annular_train
 
@@ -384,6 +384,29 @@ def test_local_terminal_roots_cover_heating_cooling_low_wind_and_shear_reversal(
 def _converging(**opts):
   opening = ConvergentNozzle(family='circular-convergent', throat=ThroatConfiguration(area_m2=.01))
   return _case(geometry=opening, **opts)
+####
+
+
+@pytest.mark.parametrize('ar,family', [(1., 'round'), (1.275, 'round'), (4., 'cone'), (9., 'bell'), (64., 'round')])
+@pytest.mark.parametrize('gamma', [1.2, 1.4, 1.67])
+def test_choking_pressure_brackets_discharge_for_the_fixed_nozzle(ar, family, gamma):
+  ref = _converging(ratio=1.1) if ar == 1. else _case(ar=ar, family=family)
+  case = ref.model_copy(update={'gas': ref.gas.model_copy(update={'gamma': gamma})})
+  limit = choking_back_pressure_Pa(case)
+  assert 0. < limit < case.total_pressure_Pa
+  design = design_exit(case)
+  below, at, above = [discharge(case.model_copy(update={'ambient_pressure_Pa': factor*limit}))
+                      for factor in (1.-1.e-9, 1., 1.+1.e-9)]
+  assert below.branch == at.branch == ('sonic' if ar == 1. else 'internal-shock')
+  assert below.mass_flow_kgps == at.mass_flow_kgps == pytest.approx(design.mass_flow_rate_kgps)
+  assert above.branch == 'unchoked'
+  assert 0. < above.mass_flow_kgps <= at.mass_flow_kgps*(1.+1.e-10)
+  if ar == 1.:
+    assert limit == design.static_pressure_Pa
+  else:
+    assert design.static_pressure_Pa < at.normal_shock_pressure_Pa < limit
+    assert at.mach < 1. and at.pressure_Pa == limit
+  ####
 ####
 
 
