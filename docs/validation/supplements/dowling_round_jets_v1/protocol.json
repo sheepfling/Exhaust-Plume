@@ -1,0 +1,155 @@
+{
+  "schema": "full-plume-scalar-comparison-v1",
+  "purpose": "Test the length and spreading of a straight turbulent jet using the reported mass-fraction fit within the range of the observation stations. These sources have not been scored with the solver. Both fits and plots were visible before this protocol. The dilute model is expected to decay too slowly on the basis of its shear coefficient. This is exploratory evidence.",
+  "source": {
+    "author": "David Russell Dowling",
+    "title": "Mixing in Gas Phase Turbulent Jets",
+    "year": 1988,
+    "doi": "10.7907/9233-5476",
+    "record": "https://thesis.caltech.edu/2571/",
+    "url": "https://thesis.caltech.edu/2571/3/Dowling_dr_1988.pdf",
+    "sha256": "4d9b68f59c3ef2adf912c23d15a0c9b9e1654fe2a8ed07ac87e942f90de1511c",
+    "pages": "PDF 33, 38, 41, 54–56, 201–202 and 242. Use the thesis mass fraction, reported centerline fits and virtual origins, momentum diameters and geometric diameters in inches. Keep the names, molar masses and nominal conditions as reported.",
+    "article": "Dowling and Dimotakis, J. Fluid Mech. 218 (1990), pp. 109–141. Same experiments. Do not count twice.",
+    "article_record": "https://authors.library.caltech.edu/records/k8vsy-53167",
+    "article_sha256": "c595d4c8f92782451f7aa3bd469e1e864e8ff83cc93fdf397bbeed0543959716"
+  },
+  "cases": [
+    {
+      "reynolds": 5000,
+      "jet": "ethylene",
+      "ambient": "nitrogen",
+      "molar_mass_gpmol": [
+        28.054,
+        28.013
+      ],
+      "assumed_gamma": [
+        1.24,
+        1.4
+      ],
+      "exit_in": 0.75,
+      "exit_mps": 4.04,
+      "coflow_mps": [
+        0.024,
+        0.024
+      ],
+      "momentum_over_exit": 0.96,
+      "origin_D": -3.7,
+      "decay": 5.11,
+      "decay_plus_minus": 0.05,
+      "x_over_D": [
+        20,
+        40,
+        60,
+        80
+      ]
+    },
+    {
+      "reynolds": 16000,
+      "jet": "propylene",
+      "ambient": "argon",
+      "molar_mass_gpmol": [
+        42.08,
+        39.948
+      ],
+      "assumed_gamma": [
+        1.15,
+        1.6666666666666667
+      ],
+      "exit_in": 0.3,
+      "exit_mps": 28.6,
+      "coflow_mps": [
+        0.05,
+        0.06
+      ],
+      "momentum_over_exit": 1.005,
+      "origin_D": 0.5,
+      "decay": 4.73,
+      "decay_plus_minus": 0.1,
+      "x_over_D": [
+        30,
+        90
+      ]
+    }
+  ],
+  "source_model": {
+    "pressure_Pa": 101325,
+    "temperature_K": 295,
+    "gas_policy": "Assume a common static temperature and pressure, fixed heat capacities and pure gases. Impose the reported speed at a uniform subsonic opening. Reconstruct total conditions. Use still air in the sense of zero imposed surrounding velocity. Small axial coflow, exit boundary layers, gravity, viscosity and enclosure effects are absent.",
+    "diameter": "Use physical exit diameter D. Separately match exit momentum by replacing the diameter with d* divided by the square root of the modeled jet-to-ambient density ratio. Normalize both by physical D."
+  },
+  "fit": "For x in units of D compute mean axial concentration K (d*/D)/(x-x0/D). Compute the 10% crossing only if bracketed by the first and last experimental stations. Vary K by the reported plus and minus range. These curves are fits, not probe values. Never extrapolate a measured 5% or 1% endpoint.",
+  "half_width": {
+    "basis": "One normalized mean profile fit at Re 5000 in Fig. 3-1. Fig. 3-2 repeats the same line. In each native 300 dpi plot image read the 0.5 crossing, allowing for the tilt of the vertical scale. Quote a common approximate slope and a deliberately wider reading interval. Apply only at the four Re 5000 stations. No independent width fit at 16000.",
+    "eta": 0.111,
+    "reading_range": [
+      0.108,
+      0.114
+    ],
+    "figure_checks": [
+      {
+        "page": 55,
+        "x_limits_px": [
+          183,
+          1732
+        ],
+        "half_row_px": 784,
+        "x_px": 874
+      },
+      {
+        "page": 56,
+        "x_limits_px": [
+          51,
+          1602
+        ],
+        "half_row_px": 793,
+        "x_px": 739
+      }
+    ],
+    "eta_limits": [
+      0,
+      0.25
+    ]
+  },
+  "controls": {
+    "aligned_ring_and_station_trials": [
+      [
+        32,
+        161
+      ],
+      [
+        64,
+        641
+      ],
+      [
+        128,
+        1281
+      ],
+      [
+        256,
+        2561
+      ]
+    ],
+    "atlas_trial": [
+      128,
+      1281
+    ],
+    "levels": [
+      0.5,
+      0.1,
+      0.05,
+      0.01
+    ],
+    "reference_shear": 0.06,
+    "shear_sensitivity": [
+      0.075,
+      0.09,
+      0.105
+    ],
+    "rim_fraction": 0.01,
+    "initial_development": 0.1,
+    "development_diameters": 6
+  },
+  "measurement": "Evaluate actual concentration-region endpoints and sample the center state at each source station. Use the outermost occupied ring with at least half of the model central fraction at each station. Also evaluate the pressure-matched still-jet dilution law by integrating its development term analytically. Report the relative 10% length error, signed bias and RMS in mass fraction and half-radius divided by D, respectively. Do not merge the two experiments or count the same fit at different grids as new measurements.",
+  "limits": "The shear trials explore sensitivity after inspecting the decay rates. They select no coefficient for the atlas. A better fit to this study does not establish an improved compressible, curved, remote, or heated jet. No endpoint below 10% is checked. No distribution of the studies, image crops or tables of extracted traces."
+}

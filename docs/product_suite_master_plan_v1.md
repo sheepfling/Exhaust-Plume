@@ -110,6 +110,12 @@ region ownership. This gives 7,749 planned cases, including 927 controls
 that repeat existing conditions. Require agreement on the controls before
 adding any new settings to the totals.
 
+**In progress · Check the 10% boundary against measured mixing.** The
+[comparison protocol](validation/supplements/dowling_round_jets_v1/protocol.json)
+uses two straight gas jets. Compare length with the reported fits
+within their surveyed intervals and half-width with the measured
+profile fit. Keep changes in the shear assumption separate.
+
 **Work next on the largest limits to sizing.** The
 [pressure limit study](coverage/pressure_limits.html) identifies
 209 sources with decay on all seven trials and 197 stopped by the
