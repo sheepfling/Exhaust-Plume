@@ -72,6 +72,9 @@ include tests/src/products/test_plume_inventory.py
 include scripts/coverage_annular.py
 include scripts/coverage_full.py
 include scripts/coverage_turns.py
+include scripts/coverage_sonic.py
+include tests/src/validation/test_sonic_starts.py
+include docs/validation/supplements/mercier_sonic_spacing_v1/protocol.json
 include scripts/coverage_bends.py
 include tests/src/validation/test_bend_control.py
 include scripts/coverage_expansion.py

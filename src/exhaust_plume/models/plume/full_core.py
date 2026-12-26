@@ -11,10 +11,24 @@ from scipy.optimize import brentq
 
 from exhaust_plume.models.nozzle import NozzleExitState
 from exhaust_plume.models.plume.full_expansion import AngularEdge, angular_expansion
-from exhaust_plume.models.plume.full_source import AngularExtent, Discharge, FullPlumeCase, SonicExit, design_exit
+from exhaust_plume.models.plume.full_source import AngularExtent, Discharge, FullPlumeCase, SonicExit, SonicStart, design_exit
 from exhaust_plume.models.shock_train.annular import (
-  AnnularCell, AnnularSections, AnnularSettings, AnnularStop, AnnularTrain, exit_rings, solve_annular_train,
+  AnnularCell, AnnularSections, AnnularSettings, AnnularStop, AnnularTrain, continue_sonic_expansion, exit_rings, solve_annular_train,
 )
+
+
+_SONIC_STATIONS = 9
+
+
+@dataclass(frozen=True)
+class SonicCheck:
+  """Location of the handoff and total-pressure diagnostics of the retained march."""
+
+  interface_m: float | None
+  interface_min_axial_mach: float | None
+  maximum_local_stagnation_excess: float
+  maximum_cycle_stagnation_change: float | None
+####
 
 
 @dataclass(frozen=True)
@@ -30,6 +44,7 @@ class ReferenceGrid:
   minimum_temperature_K: float
   minimum_axial_mach: float
   rejected_steps: int
+  sonic: SonicCheck | None = None
 ####
 
 
@@ -39,9 +54,26 @@ def _grid(result: AnnularTrain) -> ReferenceGrid:
     raise ValueError('Mass-weighted total pressure gain across a reference cycle')
   ####
   ma = s.axial_velocity_mps/np.sqrt(result.exit_state.gas.gamma*s.static_pressure_Pa/s.density_kgpm3)
+  sonic = None
+  if isinstance(result.settings, SonicStart):
+    station = _SONIC_STATIONS-1
+    joined = len(s.x_m) > station
+    g, p0 = result.exit_state.gas.gamma, result.exit_state.total_pressure_Pa
+    # A small local numerical total-pressure gain can coexist with a
+    # mass-weighted loss. Expose both instead of treating them as identical.
+    peak = 0.
+    for i in range(0, len(s.x_m), 256):
+      rows = slice(i, i+256)
+      total = s.static_pressure_Pa[rows]*(1+.5*(g-1)*s.mach[rows]**2)**(g/(g-1))
+      peak = max(peak, float(total.max()/p0-1.))
+    ####
+    change = max((c.outlet_total_pressure_Pa/c.inlet_total_pressure_Pa-1. for c in result.cells), default=None)
+    sonic = SonicCheck(float(s.x_m[station]) if joined else None, float(ma[station].min()) if joined else None,
+                       peak, change)
+  ####
   return ReferenceGrid(result.settings.rings, result.stop.value, len(result.cells), result.shock_train_end_x_m,
                        float(s.x_m[-1]), max(result.fluxes.max_relative_errors),
-                       float(np.min(s.static_temperature_K)), float(np.min(ma)), result.rejected_steps)
+                       float(np.min(s.static_temperature_K)), float(np.min(ma)), result.rejected_steps, sonic)
 ####
 
 
@@ -189,6 +221,17 @@ def _expansion(
 ####
 
 
+def _launch_sonic(case: FullPlumeCase, source: Discharge) -> AnnularTrain:
+  """Use the same expanding-ring closure as in an unmixed launch, then march."""
+  options = case.march
+  if not isinstance(options, SonicStart) or not isinstance(source.design, SonicExit) or source.branch != 'sonic':
+    raise ValueError('Inconsistent sonic launch')
+  ####
+  entrance = _expansion(case, source, exp(-options.sonic_log_density_drop), stations=_SONIC_STATIONS)
+  return continue_sonic_expansion(source.design, case.ambient_pressure_Pa, options, entrance)
+####
+
+
 def _bulk(case: FullPlumeCase, source: Discharge) -> tuple[AnnularSections, float]:
   """Independent bulk sizing when individual shocks cannot be represented.
 
@@ -303,7 +346,8 @@ def solve_core(case: FullPlumeCase, source: Discharge, *, reference: AnnularTrai
   if abs(ratio-1.) <= 1.e-10 and not source.lip_slope:
     return CoreFlow(source, 'matched', AnnularStop.MATCHED.value, None)
   ####
-  if isinstance(source.design, SonicExit):
+  sonic = isinstance(case.march, SonicStart)
+  if isinstance(source.design, SonicExit) and not sonic:
     # Marching the supersonic equations directly from Mach 1 is singular.
     # Keep the external pressure adjustment separate from all wave claims.
     if reference is not None:
@@ -322,18 +366,32 @@ def solve_core(case: FullPlumeCase, source: Discharge, *, reference: AnnularTrai
       return _window(case, source, reason)
     ####
   else:
-    if reference is not None:
+    if sonic:
+      if reference is not None:
+        raise ValueError('A sonic launch must retain its own initial expansion')
+      ####
+      result = _launch_sonic(case, source)
+    elif reference is not None:
       if (reference.exit_state != source.design or reference.settings != case.march or reference.ambient_pressure_Pa != pa
           or reference.exit_lip_slope != source.lip_slope):
         raise ValueError('Mismatched reference train and nozzle')
       ####
       result = reference
+    elif isinstance(source.design, SonicExit):
+      raise ValueError('A sonic outlet requires an explicit expansion')
     else:
       result = solve_annular_train(source.design, pa, case.march, pressure_match_rtol=1.e-10, exit_lip_slope=source.lip_slope)
     ####
     checks = [_grid(result)]
     for rings in case.verification_rings:
       settings = case.march.model_copy(update={'rings': rings})
+      if sonic:
+        # A converging choked nozzle has a uniform axial discharge on
+        # every grid. Wind affects only the later mapping of distance.
+        fixed = case.model_copy(update={'march': settings})
+        checks.append(_grid(_launch_sonic(fixed, source)))
+        continue
+      ####
       e = design_exit(case.model_copy(update={'march': settings}))
       if isinstance(e, SonicExit):
         raise ValueError('Reference nozzle changed to a sonic opening')

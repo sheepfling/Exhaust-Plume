@@ -125,7 +125,11 @@ def full_record(flow: PlumeFlow, *, regions=None, inventory: PlumeInventory | No
   for grid in core.grids:
     candidate = grid.reference_decay_m
     mapped = coupled_decay_distance(case, grid.rings, candidate) if candidate is not None else None
-    grids.append(dict(asdict(grid), coupled_candidate_m=mapped))
+    evidence = asdict(grid)
+    if grid.sonic is None:
+      del evidence['sonic']
+    ####
+    grids.append(dict(evidence, coupled_candidate_m=mapped))
   ####
   span = None
   if flow.shock_end_m and len(grids) > 1:
@@ -179,6 +183,8 @@ def full_record(flow: PlumeFlow, *, regions=None, inventory: PlumeInventory | No
       'exhaust_fraction': float(s.layer_exhaust_fraction[-1]),
     } if mixed and not s.core_radius_m[-1] else None,
     'claim_limits': [
+      *(['Conditional sonic start. A short isentropic expansion approximates the transonic region.']
+        if 'sonic_log_density_drop' in inputs['config']['march'] else []),
       *(['Conditional bend radius. The air uptake per metre is limited by geometry and has no weak-jet calibration.']
         if flow.bend else []),
       'Steady uniform atmosphere. Uncalibrated entrainment, core erosion and radial relaxation.',
@@ -368,7 +374,7 @@ def export_full(
   config: Path, output_dir: Path, *, preview: bool,
   sample_xyz: tuple[float, float, float] | None = None, sample_sr_point: tuple[float, float] | None = None,
   channel: str = 'temperature', segments: int = 40, minimum_exhaust: float | None = None,
-  minimum_bend_radii: float | None = None,
+  minimum_bend_radii: float | None = None, sonic_start: float | None = None,
   exit_diameter_m: float | None = None, free_density_ratio: float | None = None, angular_expansion: bool = False,
   altitude_km: float | None = None, ambient_pressure_Pa: float | None = None,
   ambient_temperature_K: float | None = None, crosswind_mps: tuple[float, float] | None = None,
@@ -397,6 +403,9 @@ def export_full(
   ####
   if angular_expansion:
     case = case.with_angular_expansion()
+  ####
+  if sonic_start is not None:
+    case = case.with_sonic_start(sonic_start)
   ####
   if minimum_bend_radii is not None:
     case = case.with_bend_limit(minimum_bend_radii)

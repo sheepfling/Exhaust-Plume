@@ -1832,7 +1832,8 @@ boundaries remain in the manuscript crosswalk and evidence register.
 - [`full_core.py`](../../src/exhaust_plume/models/plume/full_core.py)
   Summary: Near-field selection for the full-plume study, with explicit limits on cell claims.
   Path-matched test: none found (may be covered by grouped tests).
-  Static test-import references: none found (dynamic or grouped use may exist).
+  Static test-import references:
+  - [`tests/src/validation/test_sonic_starts.py`](../../tests/src/validation/test_sonic_starts.py)
 - [`full_expansion.py`](../../src/exhaust_plume/models/plume/full_expansion.py)
   Summary: A conservative angular model for unmixed circular expansion windows.
   Path-matched test: none found (may be covered by grouped tests).
@@ -1858,6 +1859,7 @@ boundaries remain in the manuscript crosswalk and evidence register.
   - [`tests/src/validation/test_bend_control.py`](../../tests/src/validation/test_bend_control.py)
   - [`tests/src/validation/test_crosswind_profiles.py`](../../tests/src/validation/test_crosswind_profiles.py)
   - [`tests/src/validation/test_expansion_windows.py`](../../tests/src/validation/test_expansion_windows.py)
+  - [`tests/src/validation/test_sonic_starts.py`](../../tests/src/validation/test_sonic_starts.py)
 - [`motor_parameters.py`](../../src/exhaust_plume/models/plume/motor_parameters.py)
   Summary: Legacy engine parameters with derived choked-throat and exit-flow states.
   Path-matched test: [`tests/src/models/plume/test_motor_parameters.py`](../../tests/src/models/plume/test_motor_parameters.py).
@@ -1946,6 +1948,7 @@ boundaries remain in the manuscript crosswalk and evidence register.
   Static test-import references:
   - [`tests/src/models/plume/test_full_plume.py`](../../tests/src/models/plume/test_full_plume.py)
   - [`tests/src/models/shock_train/test_annular.py`](../../tests/src/models/shock_train/test_annular.py)
+  - [`tests/src/validation/test_sonic_starts.py`](../../tests/src/validation/test_sonic_starts.py)
 - [`contracts.py`](../../src/exhaust_plume/models/shock_train/contracts.py)
   Summary: Contracts for the fidelity-isolated reduced-order coherent shock train.
   Path-matched test: none found (may be covered by grouped tests).
@@ -2137,6 +2140,7 @@ boundaries remain in the manuscript crosswalk and evidence register.
   - [`tests/src/validation/test_coverage_matrix.py`](../../tests/src/validation/test_coverage_matrix.py)
   - [`tests/src/validation/test_crosswind_profiles.py`](../../tests/src/validation/test_crosswind_profiles.py)
   - [`tests/src/validation/test_expansion_windows.py`](../../tests/src/validation/test_expansion_windows.py)
+  - [`tests/src/validation/test_sonic_starts.py`](../../tests/src/validation/test_sonic_starts.py)
 - [`mission_propagation.py`](../../src/exhaust_plume/products/mission_propagation.py)
   Summary: Explicit, unvalidated vertical vehicle propagation for mission products.
   Path-matched test: [`tests/src/products/test_mission_propagation.py`](../../tests/src/products/test_mission_propagation.py).
@@ -2252,6 +2256,7 @@ boundaries remain in the manuscript crosswalk and evidence register.
   - [`tests/src/validation/test_bend_control.py`](../../tests/src/validation/test_bend_control.py)
   - [`tests/src/validation/test_coverage_matrix.py`](../../tests/src/validation/test_coverage_matrix.py)
   - [`tests/src/validation/test_expansion_windows.py`](../../tests/src/validation/test_expansion_windows.py)
+  - [`tests/src/validation/test_sonic_starts.py`](../../tests/src/validation/test_sonic_starts.py)
 - [`washed_regions.py`](../../src/exhaust_plume/products/washed_regions.py)
   Summary: Single-valued swept regions for the steady pressure-matched integral model.
   Path-matched test: [`tests/src/products/test_washed_regions.py`](../../tests/src/products/test_washed_regions.py).

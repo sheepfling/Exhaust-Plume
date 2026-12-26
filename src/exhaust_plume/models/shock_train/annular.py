@@ -15,6 +15,7 @@ import numpy as np
 from pydantic import ConfigDict, Field
 
 from exhaust_plume.contracts.common_v1 import ApiModel
+from exhaust_plume.models.gas import CaloricallyPerfectGas
 from exhaust_plume.models.nozzle import NozzleExitState
 from exhaust_plume.models.shock_cells import ExpansionRegime, classify_expansion_regime
 
@@ -31,6 +32,29 @@ class AnnularSettings(ApiModel):
   max_cells: int = Field(default=64, ge=1)
   max_steps: int = Field(default=50000, ge=1)
   max_axial_distance_m: float | None = Field(default=None, gt=0)
+####
+
+
+class SonicExit(ApiModel):
+  """Choked circular opening. The supersonic nozzle contract excludes Mach 1."""
+
+  model_config = ConfigDict(allow_inf_nan=False, strict=True)
+  gas: CaloricallyPerfectGas
+  radius_m: float = Field(gt=0)
+  area_m2: float = Field(gt=0)
+  total_temperature_K: float = Field(gt=0)
+  total_pressure_Pa: float = Field(gt=0)
+  static_temperature_K: float = Field(gt=0)
+  static_pressure_Pa: float = Field(gt=0)
+  density_kgpm3: float = Field(gt=0)
+  velocity_mps: float = Field(gt=0)
+  mass_flow_rate_kgps: float = Field(gt=0)
+  mach: float = Field(default=1., ge=1., le=1.)
+
+  @property
+  def axial_velocity_mps(self) -> float:
+    return self.velocity_mps
+  ####
 ####
 
 
@@ -120,7 +144,7 @@ class AnnularFluxes:
 
 @dataclass(frozen=True, eq=False)
 class AnnularTrain:
-  exit_state: NozzleExitState
+  exit_state: NozzleExitState | SonicExit
   ambient_pressure_Pa: float
   settings: AnnularSettings
   sections: AnnularSections
@@ -190,7 +214,7 @@ def exit_rings(rings: int, lip_slope: float) -> tuple[np.ndarray, np.ndarray, np
 ####
 
 
-def exit_momentum_speed(e: NozzleExitState, rings: int, lip_slope: float) -> float:
+def exit_momentum_speed(e: NozzleExitState | SonicExit, rings: int, lip_slope: float) -> float:
   """Return the mass-weighted axial speed, including nonuniform discharge angle."""
   if lip_slope == 0:
     return e.axial_velocity_mps
@@ -200,7 +224,7 @@ def exit_momentum_speed(e: NozzleExitState, rings: int, lip_slope: float) -> flo
 ####
 
 
-def audit_annular_fluxes(s: AnnularSections, exit_state: NozzleExitState, ambient_pressure_Pa: float,
+def audit_annular_fluxes(s: AnnularSections, exit_state: NozzleExitState | SonicExit, ambient_pressure_Pa: float,
                          *, exit_lip_slope: float = 0.) -> AnnularFluxes:
   """Reintegrate dimensional primitives and actual ring areas against the nozzle.
 
@@ -352,13 +376,20 @@ def _march(gamma: float, mach: float, ratio: float, xmax: float, lip_slope: floa
   dm = area*u0
   impulse = (float(dm @ u0) if lip_slope else 1.) + pe - pa
   state = np.array([1/u0, u0 + (pe-pa)/u0 if lip_slope else np.full_like(dm, impulse), v0])
-  x = [0.]
+  phase = 1 if pe > pa or lip_slope else -1
+  return _advance(options, state, dm, pa, gamma, h0, impulse, 0., xmax, phase, abs(ratio-1))
+####
+
+
+def _advance(options: AnnularSettings, state: np.ndarray, dm: np.ndarray, pa: float, gamma: float,
+             h0: float, impulse: float, start: float, xmax: float, phase: int, departure: float,
+             ) -> tuple[np.ndarray, np.ndarray, list[int], AnnularStop, int]:
+  """Advance a strictly supersonic section in the original mass coordinates."""
+  x = [start]
   history = []
   boundaries = [0]
   count = 0
-  phase = 1 if pe > pa or lip_slope else -1
   moment = 0.
-  departure = abs(ratio-1)
   stop = AnnularStop.STEPS
   rejected = 0
   if impulse <= 0.:
@@ -514,6 +545,17 @@ def solve_annular_train(exit_state: NozzleExitState, ambient_pressure_Pa: float,
     ####
     radii, u, v, pressure = data.transpose(1, 0, 2)
   ####
+  return _dimensional_train(e, ambient_pressure_Pa, settings, x, radii, u, v, pressure, boundaries, stop, exit_lip_slope, rejected)
+####
+
+
+def _dimensional_train(
+  e: NozzleExitState | SonicExit, ambient_pressure_Pa: float, settings: AnnularSettings,
+  x: np.ndarray, radii: np.ndarray, u: np.ndarray, v: np.ndarray, pressure: np.ndarray, boundaries: list[int],
+  stop: AnnularStop, exit_lip_slope: float, rejected: int, *, entrance: AnnularSections | None = None,
+) -> AnnularTrain:
+  """Restore SI sections and audit the whole march including any launch interval."""
+  gas = e.gas
   scale = e.velocity_mps if exit_lip_slope else e.axial_velocity_mps
   u = u*scale
   v = v*scale
@@ -522,6 +564,20 @@ def solve_annular_train(exit_state: NozzleExitState, ambient_pressure_Pa: float,
   rho = p/(gas.specific_gas_constant_JpkgK*temperature)
   mach = np.hypot(u, v)/np.sqrt(gas.gamma*p/rho)
   sections = AnnularSections(x*e.radius_m, radii*e.radius_m, p, temperature, rho, u, v, mach)
+  if entrance is not None:
+    # Recover the junction from its specific fluxes. The two descriptions
+    # must agree before sharing this station, including all ring interfaces.
+    joined = {}
+    for name, field in vars(sections).items():
+      prefix = getattr(entrance, name)
+      if not np.allclose(field[0], prefix[-1], rtol=2.e-9, atol=1.e-13):
+        raise ValueError('Sonic expansion and supersonic march disagree at the interface')
+      ####
+      joined[name] = np.concatenate((prefix, field[1:]))
+    ####
+    sections = AnnularSections(**joined)
+    boundaries = [0, *(i+len(entrance.x_m)-1 for i in boundaries[1:])]
+  ####
   fluxes = audit_annular_fluxes(sections, e, ambient_pressure_Pa, exit_lip_slope=exit_lip_slope)
   if max(fluxes.max_relative_errors) > 1.e-7:
     raise ValueError('Conservation audit failed on the reconstructed annular flow')
@@ -531,4 +587,68 @@ def solve_annular_train(exit_state: NozzleExitState, ambient_pressure_Pa: float,
     raise ValueError('Reconstructed pressures disagree with the decay criterion')
   ####
   return AnnularTrain(e, ambient_pressure_Pa, settings, sections, fluxes, cells, stop, exit_lip_slope, rejected)
+####
+
+
+def continue_sonic_expansion(
+  e: SonicExit, ambient_pressure_Pa: float, settings: AnnularSettings, entrance: AnnularSections,
+) -> AnnularTrain:
+  """Continue a conservative, isentropic opening from its last supersonic section.
+
+  The short launch is part of the first cycle. Keep the original exit as
+  the unit of length, mass and impulse and retain its pressure departure.
+  """
+  g, pa_si = e.gas.gamma, ambient_pressure_Pa
+  if not (isfinite(pa_si) and 0. < pa_si < e.static_pressure_Pa):
+    raise ValueError('Sonic continuation requires a positive, lower ambient pressure')
+  ####
+  count = len(entrance.x_m)
+  if count < 2 or entrance.x_m[0] != 0 or entrance.outer_radius_m.shape != (count, settings.rings):
+    raise ValueError('Expected an expansion from the nozzle on the requested rings')
+  ####
+  dm, _, _ = exit_rings(settings.rings, 0.)
+  u, v = entrance.axial_velocity_mps/e.velocity_mps, entrance.radial_velocity_mps/e.velocity_mps
+  rho, pressure = entrance.density_kgpm3/e.density_kgpm3, entrance.static_pressure_Pa/e.static_pressure_Pa
+  mass = _areas(entrance)*rho*u/e.area_m2
+  temperature = entrance.static_temperature_K/e.static_temperature_K
+  if (not np.allclose(mass, dm[None, :], rtol=1.e-9, atol=0.)
+      or not np.allclose(pressure, rho**g, rtol=1.e-9, atol=0.)
+      or not np.allclose(temperature, rho**(g-1), rtol=1.e-9, atol=0.)
+      or not np.allclose(temperature+.5*(g-1)*(u*u+v*v), .5*(g+1), rtol=1.e-9, atol=0.)
+      or not np.allclose(entrance.mach, np.hypot(u, v)/np.sqrt(temperature), rtol=1.e-9, atol=0.)
+      or not np.allclose(u[0], 1., rtol=1.e-9, atol=0.) or np.max(abs(v[0])) > 1.e-9
+      or np.any(v < 0.) or np.any(np.diff(pressure, axis=0) >= 0.) or np.min(entrance.static_pressure_Pa) <= pa_si):
+    raise ValueError('Inconsistent sonic expansion states or streamtube mass fractions')
+  ####
+  fluxes = audit_annular_fluxes(entrance, e, pa_si)
+  if max(fluxes.max_relative_errors) > 1.e-9:
+    raise ValueError('Sonic expansion fails the nozzle flux audit')
+  ####
+  limit = settings.max_axial_distance_m
+  remaining = settings.max_steps - (count-1)
+  if remaining <= 0 or (limit is not None and limit <= entrance.x_m[-1]):
+    end = min(count, settings.max_steps+1)
+    stop = AnnularStop.STEPS
+    if limit is not None and limit <= entrance.x_m[end-1]:
+      end = int(np.searchsorted(entrance.x_m, limit, side='right'))
+      stop = AnnularStop.DOMAIN
+    ####
+    prefix = AnnularSections(**{k: a[:end] for k, a in vars(entrance).items()})
+    return AnnularTrain(e, pa_si, settings, prefix, audit_annular_fluxes(prefix, e, pa_si), (), stop)
+  ####
+  ratio = e.static_pressure_Pa/pa_si
+  pa = 1/(g*ratio)
+  impulse = 1.+1/g-pa
+  h0 = .5+1/(g-1)
+  a = 1./(rho[-1]*u[-1])
+  state = np.array([a, u[-1]+(pressure[-1]/g-pa)*a, v[-1]])
+  start = float(entrance.x_m[-1]/e.radius_m)
+  xmax = np.inf if limit is None else limit/e.radius_m
+  with np.errstate(divide='raise', invalid='raise', over='raise'):
+    x, data, boundaries, stop, rejected = _advance(
+      settings.model_copy(update={'max_steps': remaining}), state, dm, pa, g, h0, impulse, start, xmax, 1, ratio-1.,
+    )
+  ####
+  radii, ax, radial, p = data.transpose(1, 0, 2)
+  return _dimensional_train(e, pa_si, settings, x, radii, ax, radial, p, boundaries, stop, 0., rejected, entrance=entrance)
 ####

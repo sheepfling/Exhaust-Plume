@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from math import acos, hypot, isclose, isfinite, pi, sqrt
+from math import acos, exp, hypot, isclose, isfinite, pi, sqrt
 from typing import Literal
 
 import numpy as np
@@ -16,7 +16,7 @@ from exhaust_plume.models.nozzle import (
   AxisymmetricNozzleContour, MachBranch, NozzleExitInput, NozzleExitState, NozzleGeometry, NozzleStateSourceKind,
   ThroatConfiguration, calc_mass_flow_rate, derive_nozzle_exit_from_geometry, derive_uniform_nozzle_exit, solve_mach_from_area_ratio,
 )
-from exhaust_plume.models.shock_train.annular import AnnularSettings, exit_momentum_speed, exit_rings
+from exhaust_plume.models.shock_train.annular import AnnularSettings, SonicExit, exit_momentum_speed, exit_rings
 
 
 class _FiniteModel(ApiModel):
@@ -94,6 +94,13 @@ class ConvergentNozzle(_FiniteModel):
 ####
 
 
+class SonicStart(AnnularSettings):
+  """Small drop in log density used for a conditional transonic launch."""
+
+  sonic_log_density_drop: float = Field(ge=.001, le=.004)
+####
+
+
 class FullPlumeCase(_FiniteModel):
   """Steady circular nozzle, optional explicit wall contour, and uniform atmosphere."""
 
@@ -109,7 +116,7 @@ class FullPlumeCase(_FiniteModel):
   ambient_temperature_K: float = Field(gt=0)
   ambient_gas: CaloricallyPerfectGas = Field(default_factory=CaloricallyPerfectGas.dry_air)
   wind_mps: Vector3 = (0., 0., 0.)
-  march: AnnularSettings
+  march: SonicStart | AnnularSettings
   mixing: BendLimitedMixing | PlumeMixing = Field(default_factory=PlumeMixing)
   profile: RadialMixing | None = None
   extent: AngularExtent | ExtentCriteria = Field(default_factory=ExtentCriteria)
@@ -145,6 +152,19 @@ class FullPlumeCase(_FiniteModel):
     ####
     if self.gas.gamma > 2 or self.ambient_gas.gamma > 2:
       raise ValueError('The extent study requires 1 < gamma <= 2')
+    ####
+    if isinstance(self.march, SonicStart):
+      if not isinstance(self.geometry, ConvergentNozzle):
+        raise ValueError('A sonic start requires a circular convergent nozzle')
+      ####
+      kn = self.ambient_knudsen
+      if kn is None or kn > self.knudsen_limit:
+        raise ValueError('A sonic start requires a continuum atmosphere')
+      ####
+      pe = self.gas.static_pressure_from_total(1., self.total_pressure_Pa)
+      if pe*exp(-self.gas.gamma*self.march.sonic_log_density_drop) <= self.ambient_pressure_Pa:
+        raise ValueError('A sonic start requires an underexpanded outlet through the initial expansion')
+      ####
     ####
     grids = (*self.verification_rings, self.march.rings)
     if min(grids) < 8 or len(set(grids)) != len(grids):
@@ -223,6 +243,16 @@ class FullPlumeCase(_FiniteModel):
       return self
     ####
     spec['case_id'] += '-'+'-'.join(tags)
+    return FullPlumeCase.model_validate(spec)
+  ####
+
+  def with_sonic_start(self, log_density_drop: float = .002) -> FullPlumeCase:
+    """Request a conservative expansion just beyond a choked converging exit."""
+    spec = self.model_dump()
+    if spec['march'].get('sonic_log_density_drop') != log_density_drop:
+      spec['case_id'] += f'-sonic{log_density_drop}'
+    ####
+    spec['march']['sonic_log_density_drop'] = log_density_drop
     return FullPlumeCase.model_validate(spec)
   ####
 
@@ -327,24 +357,6 @@ class FullPlumeCase(_FiniteModel):
 
 
 @dataclass(frozen=True)
-class SonicExit:
-  """Choked design state of a circular opening, independent of back pressure."""
-
-  gas: CaloricallyPerfectGas
-  radius_m: float
-  area_m2: float
-  total_temperature_K: float
-  total_pressure_Pa: float
-  static_temperature_K: float
-  static_pressure_Pa: float
-  density_kgpm3: float
-  velocity_mps: float
-  mass_flow_rate_kgps: float
-  mach: float = 1.
-####
-
-
-@dataclass(frozen=True)
 class Discharge:
   """Actual modeled exit and the ideal choked design point used for screening."""
 
@@ -394,8 +406,10 @@ def design_exit(case: FullPlumeCase) -> NozzleExitState | SonicExit:
     pressure = g.static_pressure_from_total(1., case.total_pressure_Pa)
     speed = g.sound_speed_mps(temp)
     density = g.density_from_pressure_temperature(pressure, temp)
-    return SonicExit(g, geom.exit_radius_m, geom.exit_area_m2, case.total_temperature_K, case.total_pressure_Pa,
-                     temp, pressure, density, speed, density*speed*geom.exit_area_m2)
+    return SonicExit(gas=g, radius_m=geom.exit_radius_m, area_m2=geom.exit_area_m2,
+                     total_temperature_K=case.total_temperature_K, total_pressure_Pa=case.total_pressure_Pa,
+                     static_temperature_K=temp, static_pressure_Pa=pressure, density_kgpm3=density,
+                     velocity_mps=speed, mass_flow_rate_kgps=density*speed*geom.exit_area_m2)
   ####
   if not case.lip_slope:
     return derive_nozzle_exit_from_geometry(
