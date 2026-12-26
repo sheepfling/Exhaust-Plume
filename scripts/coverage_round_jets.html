@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Air intake and speed decay in round jets · Radiant Plume</title>
+<style>
+*{box-sizing:border-box}
+body{background:#eff4f6;color:#132f40;margin:0;font:15px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header{background:#102f40;color:white;padding:22px 0}
+header>div,main{width:min(1170px,94%);margin:auto}main{display:grid;gap:14px;grid-template-columns:minmax(0,1fr);padding:18px 0 36px}
+h1,h2,p{margin:0}h1{font-size:clamp(23px,4vw,32px);letter-spacing:-.035em}h2{font-size:19px;letter-spacing:-.02em}
+a,button{color:#006568;font-weight:620}header a{color:#b7eee9}header nav{display:flex;gap:16px;flex-wrap:wrap}
+small,label,.sub{font-size:13px;color:#48647a}label{display:block;font-weight:600}
+.row{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px 12px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+section,details{background:#fff;padding:18px;border:1px solid #ccdae0;border-radius:12px;min-width:0}
+section p,details p{margin-top:8px;max-width:104ch}
+select,button{border:1px solid #aac0ca;background:white;padding:8px;border-radius:6px;font-size:14px;min-height:38px}
+select{color:#133c51;display:block;margin-top:4px}button,select,summary{cursor:pointer}
+.summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}
+.summary>div{background:#f1f6f8;padding:10px;border-radius:8px}.summary strong{display:block;font-size:clamp(18px,2.5vw,26px)}
+.summary small,td small{display:block}
+.summary>div:nth-child(1){background:#e4f4f3;color:#045955}
+.summary>div:nth-child(2){background:#e6effd;color:#204878}
+.summary>div:nth-child(3){background:#faf1e2;color:#894203}
+.legend{display:flex;gap:18px;flex-wrap:wrap;color:#405972;font-size:13px;margin:12px 0 2px}
+.legend span:before{display:inline-block;content:"";background:white;border:2px solid #ae4a0a;width:8px;height:8px;border-radius:50%;margin-right:7px}
+.legend span+span:before{border:0;border-radius:1px;background:#00696b;transform:rotate(45deg);margin-left:2px}
+.plot{display:block;width:100%;min-height:195px}
+.plot g[tabindex]{cursor:pointer}.plot g[tabindex]:is(:hover,:focus) .pair{stroke-width:3}
+table{border-collapse:collapse;width:100%;white-space:nowrap;font-size:14px}
+th,td{text-align:right;border-bottom:1px solid #dce5e9;padding:7px 6px;font-weight:450}
+th:first-child,td:first-child{text-align:left;padding-left:1px}
+tr:last-child td,tbody tr:last-child th{border-bottom:none}
+thead th{font-weight:620;color:#536e82;font-size:13px}
+tr.active>*{background:#e9f6f4;color:#064e52;font-weight:650}
+td.best{font-weight:700;text-decoration:underline;text-decoration-color:#7ab6b6;text-underline-offset:4px}
+.scroll{max-width:100%;overflow:auto;margin-top:8px}
+.field{align-items:end}
+#scoreNote,#stationNote{padding-left:12px;border-left:3px solid #dc9439;color:#42576c;font-size:14px}
+#records{max-height:400px}#records thead{background:#edf4f6;position:sticky;top:0}
+#readout{min-height:64px;background:#ecf3f6;border-radius:8px;padding:12px}
+#dataButtons{margin-top:14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+#pressure{font-size:14px;margin-top:12px}
+summary{color:#006164;font-weight:630}
+@media(max-width:875px){.grid{grid-template-columns:1fr}}
+@media(max-width:620px){
+ body{font-size:14px}section,details{padding:13px}
+ .summary{gap:6px}.summary>div{padding:8px}.summary strong{font-size:17px}.summary small{font-size:12px}
+ td,th{padding:7px 4px}table,thead th{font-size:12px}
+ .field label,.field select{width:100%}.sub{font-size:13px}
+}
+</style></head><body>
+<header><div class="row"><h1>How fast does the plume take in air?</h1>
+<nav><a href="sizes.html">Size guide</a><a href="mixing.html#dilution">Still-air dilution</a><a href="wind_dilution.html">Wind tests</a><a href="index.html">Coverage</a></nav></div></header>
+<main>
+<section>
+<div class="row field">
+<div><h2>Two round nozzles in still air</h2>
+<p>Cold air jets show how quickly the flow gains mass and loses speed. The guide uses a shear coefficient of 0.060. Raising it draws in more air and shortens the modeled plume.</p></div>
+<label>Shear coefficient<select id="shear"></select></label></div>
+<div class="summary" id="score"></div>
+<p class="sub">Each value is the root mean square difference from the measured quantity. Smaller means closer. Compare coefficients within each column.</p>
+<p id="scoreNote"></p>
+<details style="margin-top:14px"><summary>Compare all four coefficients</summary>
+<div class="scroll"><table id="scores" aria-label="Root mean square differences by coefficient and observable"></table></div>
+<p class="sub">The smallest difference in each column is underlined. Each marker has equal weight within a column. The station readings and mass slopes share data.</p>
+</details></section>
+<section>
+<div class="row field"><div><h2>Rates far downstream</h2>
+<p class="sub">The horizontal axis uses the ideal Mach number at ambient pressure. It can differ from the exit Mach number.</p></div>
+<label>Nozzle<select id="nozzle"><option value="convergent">Converging · 12.7 mm</option><option value="divergent">Converging–diverging · 25.4 mm</option></select></label></div>
+<div class="legend"><span>Measurement</span><span>Model at the same Mach number</span></div>
+<div class="grid"><div>
+<svg class="plot" id="uptake" role="group" aria-label="Mass flow slope against ideal jet Mach number"></svg>
+<p class="sub" id="massScore"></p></div><div>
+<svg class="plot" id="velocity" role="group" aria-label="Speed decay slope against ideal jet Mach number"></svg>
+<p class="sub" id="speedScore"></p></div></div>
+<p id="readout" aria-live="polite"></p>
+<p class="sub">Select a pair in either chart to inspect the values and exit condition. Both slopes use distance in exit diameters. A larger speed slope means the centerline slows faster.</p>
+</section>
+<div class="grid">
+<section>
+<div class="row field"><div><h2>Air uptake at measured distances</h2>
+<p class="sub">Converging nozzle only · flow divided by exit flow</p></div>
+<label>Ideal jet Mach<select id="pressureRatio"></select></label></div>
+<div class="legend"><span>Measurement</span><span>Model at the same station</span></div>
+<svg class="plot" id="station" role="group" aria-label="Normalized mass flow by exit diameters downstream"></svg>
+<p id="stationNote"></p>
+<div class="scroll"><table aria-label="Mass flow at the measured distances" id="stationTable"></table></div>
+<p class="sub">The comparison integrates out to the last ring at 1% or more of centerline Mach. The last column includes every ring. D is exit diameter.</p>
+</section>
+<section>
+<h2>What this means for size</h2>
+<p id="pressure"></p>
+<div class="scroll"><table id="sizeTable" aria-label="Modeled extent at the station survey condition"></table></div>
+<p id="change"></p>
+<p class="sub">Distances and widths are in exit diameters. The 10% region contains at least 10% exhaust by mass. The full path ends when every ring meets the exhaust, temperature and velocity limits.</p>
+<p>The experiment measured mass flow and speed. These lengths are model estimates. The tests do not establish the size of a hot jet, its visible edge or a safe distance.</p>
+<p><a href="sizes.html">Try these assumptions on the full set of plumes</a></p>
+</section></div>
+<section>
+<div class="row"><h2>Does a higher rate help faster jets?</h2>
+<a href="mixing.html">Measured profiles</a></div>
+<p>In two pressure-matched jets the original coefficient gives the smallest speed errors. A higher setting can improve how much air the jet takes in and still make its velocity less accurate.</p>
+<div class="scroll"><table id="transfer" aria-label="Root mean square differences at high speeds"></table></div>
+<p id="trade"></p>
+<p class="sub">Each entry is a root mean square difference on the 128-ring grid. The Mach 2.22 survey uses speed divided by exit speed at 30 centerline stations. The Mach 2 survey uses 2,196 velocity samples and 97 temperature and density samples. These measurements were used in earlier checks.</p>
+</section>
+<details><summary>Readings, pressure checks and model inputs</summary>
+<p id="basis"></p>
+<p>The cold runs use 295 K for the reservoir and surroundings, 101.325 kPa ambient pressure and circular, axial exits. Each of the four shear choices uses the same pressure solution and three mixing grids. The converging–diverging model uses the measured throat and exit diameters.</p>
+<p>Moving a plotted marker by four scan pixels tests sensitivity to reading the paper. The paper reports repeatability of about ±4% for most mass measurements, with more variation at low speeds. Neither number gives a prediction interval.</p>
+<p id="reading"></p>
+<div class="scroll" id="records"><table id="all" aria-label="Every comparison for the selected coefficient"></table></div>
+<div id="dataButtons"><button id="save">Save all comparisons CSV</button>
+<a href="../validation/supplements/zaman_round_jets_v1/comparison.json" download>Inputs and results JSON</a>
+<a href="../validation/supplements/zaman_round_jets_v1/README.md">Methods</a></div>
+<p class="sub">K and C are the slopes of normalized mass flow and inverse centerline speed. At stations, x/D is downstream distance in exit diameters. Differences use model minus measurement. The range perturbs the reading on both axes. Pressure calculations stop at the specified local decay criterion or fall back to bulk adjustment.</p>
+</details>
+<section><h2>Source</h2>
+<p>K. B. M. Q. Zaman (1998), <a href="https://ntrs.nasa.gov/citations/20000002813">Asymptotic spreading rate of initially compressible jets — experiment and analysis</a>. Figures 4, 5a, 6a and 8a–b. The experiment reports strong flapping at ideal jet Mach 1.37. The steady model does not represent that motion.</p></section>
+</main>
+<script type="application/json" id="round-data">/* ROUND_JETS */</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const {observations,studies,scores,high_speed}=JSON.parse($('round-data').textContent);
+const rates=studies[0].trials.map(t=>t.shear);
+const variables=['K','C','flow_ratio'];
+const names={K:'Air uptake',C:'Speed decay',flow_ratio:'Mass at stations'};
+const raw=new Map(observations.map(r=>[r.id,r]));
+const stations=studies.filter(s=>s.trials[0].comparisons[0].observable==='flow_ratio');
+const routes={train:'Repeated cells',bulk:'Bulk adjustment',subsonic:'Subsonic exit',matched:'Matched'};
+const branches={unchoked:'unchoked',sonic:'sonic',supersonic:'supersonic','internal-shock':'internal shock'};
+const num=(x,n=4)=>Number(x.toPrecision(n)).toString();
+const signed=x=>(x>0?'+':'')+num(x,3);
+const text=(id,v)=>$(id).textContent=v;
+const rms=rows=>Math.sqrt(rows.reduce((n,v)=>n+v.error**2,0)/rows.length);
+const members=i=>studies.flatMap(s=>s.trials[i].comparisons.map(v=>({...v,s,r:raw.get(v.id)})));
+function put(el,tag,value){
+ const child=document.createElement(tag);child.textContent=value;el.append(child);return child;
+}
+function table(id,header,rows,active=-1){
+ const el=$(id);el.replaceChildren();
+ const h=el.createTHead().insertRow();
+ header.forEach(k=>put(h,'th',k).scope='col');
+ const b=el.createTBody();
+ rows.forEach((row,index)=>{
+  const tr=b.insertRow();
+  if(index===active)tr.className='active';
+  row.forEach((value,k)=>put(tr,k===0?'th':'td',value));
+  tr.cells[0].scope='row';
+ });
+ return b;
+}
+function summary(i,all){
+ const groups=variables.map(k=>all.filter(v=>v.observable===k));
+ $('score').replaceChildren();
+ groups.forEach((rows,k)=>{
+  const cell=put($('score'),'div','');
+  put(cell,'small',names[variables[k]]);
+  put(cell,'strong',num(rms(rows)));
+  put(cell,'small',rows.filter(v=>v.error<0).length+' of '+rows.length+' below data')
+ });
+ const metrics=rates.map((a,j)=>{
+  const values=members(j);
+  return variables.map(k=>rms(values.filter(v=>v.observable===k)));
+ });
+ const body=table('scores',['Shear','Uptake K','Decay C','Stations'],metrics.map((v,j)=>[rates[j].toFixed(3),...v.map(x=>num(x))]),i);
+ variables.forEach((key,k)=>{
+  const series=metrics.map(a=>a[k]);
+  body.rows[series.indexOf(Math.min(...series))].cells[k+1].classList.add('best')
+ });
+ text('scoreNote',[
+  'At 0.060 the model takes in air too slowly and loses speed too slowly at every measured slope. A plume can remain concentrated too far downstream.',
+  'Of these four settings, 0.070 comes closest to the measured air uptake rates. It still misses changes with pressure.',
+  'Of these four settings, 0.075 comes closest to the speed decay rates and station measurements. It overpredicts most air uptake rates.',
+  'At 0.105 the model draws in air and slows down too quickly at every measured slope. This setting tests a much steeper rate.'
+ ][i]);
+}
+function pairLabel(v){
+ return 'Figure '+v.r.figure+' · Ideal Mach '+num(v.s.mach_j)+' · '+names[v.observable]+
+  ' · Measured '+num(v.observed)+' · Model '+num(v.prediction)+' · Difference '+signed(v.error)
+}
+function plot(id,rows,kind,select){
+ const svg=$(id),flow=kind==='flow_ratio';
+ svg.replaceChildren();
+ const w=Math.max(280,Math.round(svg.getBoundingClientRect().width)),h=248;
+ svg.setAttribute('viewBox','0 0 '+w+' '+h);
+ const left=42,right=w-13,top=43,bottom=h-45;
+ const x=value=>left+(right-left)*value/(flow?70:2.1);
+ const y=value=>bottom-(bottom-top)*value/(flow?20:kind==='K'?.5:.35);
+ function draw(tag,attrs,label,parent=svg){
+  const node=document.createElementNS('http://www.w3.org/2000/svg',tag);
+  for(const [k,v] of Object.entries(attrs))node.setAttribute(k,v);
+  if(label!=null)node.textContent=label;
+  parent.append(node);return node;
+ }
+ function tick(a,b,label,align='middle',size=12){
+  return draw('text',{x:a,y:b,fill:'#426176','text-anchor':align,'font-size':size},label)
+ }
+ tick(2,21,flow?'Total flow ÷ exit flow':kind==='K'?'K  ·  Mass flow slope':'C  ·  Inverse speed slope','start',14).setAttribute('font-weight','650');
+ for(const t of flow?[0,5,10,15,20]:kind==='K'?[0,.1,.2,.3,.4,.5]:[0,.1,.2,.3]){
+  draw('line',{x1:left,x2:right,y1:y(t),y2:y(t),stroke:'#dce7eb'});
+  tick(left-8,y(t)+4,t,'end')
+ }
+ for(const t of flow?(w<360?[0,20,40,60]:[0,10,20,30,40,50,60,70]):[0,.5,1,1.5,2]){
+  tick(x(t),bottom+17,t)
+ }
+ tick((left+right)/2,h-5,flow?'Distance in exit diameters':'Ideal jet Mach number');
+ for(const v of rows){
+  const u=x(flow?Number(v.r.x_over_D):v.s.mach_j),a=y(v.observed),b=y(v.prediction);
+  const group=draw('g',{tabindex:0,role:'button','aria-label':pairLabel(v)});
+  draw('title',{},pairLabel(v),group);
+  draw('rect',{x:u-10,y:Math.min(a,b)-10,width:20,height:Math.abs(a-b)+20,fill:'transparent'},null,group);
+  draw('line',{x1:u,x2:u,y1:a,y2:b,stroke:'#91b1ba','stroke-width':1.7,class:'pair'},null,group);
+  draw('circle',{cx:u,cy:a,r:5,fill:'white',stroke:'#ae4a0a','stroke-width':2},null,group);
+  draw('rect',{x:u-3.2,y:b-3.2,width:6.4,height:6.4,fill:'#00696b',transform:'rotate(45 '+u+' '+b+')'},null,group);
+  group.onclick=group.onfocus=()=>select(v);
+  group.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();select(v)}};
+ }
+}
+function farFields(i,all){
+ const nozzle=$('nozzle').value;
+ const chosen=all.filter(v=>v.r.nozzle===nozzle&&v.observable!=='flow_ratio');
+ const read=v=>{
+  const r=v.s;
+  text('readout',pairLabel(v)+'. Exit Mach '+num(r.exit_Mach)+' ('+branches[r.discharge]+'). '+
+   routes[r.route]+'.'+(v.branches.length>1?' The scan reading range crosses an exit regime change.':''))
+ };
+ for(const [name,id,note] of [['K','uptake','massScore'],['C','velocity','speedScore']]){
+  const rows=chosen.filter(c=>c.observable===name);
+  const score=scores.find(s=>s.shear===rates[i]&&s.nozzle===nozzle&&s.observable===name);
+  plot(id,rows,name,read);
+  text(note,rows.length+' rates · Mean difference '+signed(score.bias)+' · RMS '+num(score.rms));
+ }
+ read(chosen.reduce((a,b)=>Math.abs(a.error)>Math.abs(b.error)?a:b));
+}
+function finiteStations(i,all){
+ const model=stations[Number($('pressureRatio').value)],trial=model.trials[i];
+ const rows=all.filter(v=>v.s===model);
+ const grid=trial.grids.at(-1);
+ const body=table('stationTable',['x/D','Measured','Model','Difference','All rings'],
+  rows.map(v=>[num(Number(v.r.x_over_D)),num(v.observed),num(v.prediction),signed(v.error),num(grid.probes[v.id].whole)]));
+ function inspect(row){
+  for(const [k,r] of Array.from(body.rows).entries())r.classList.toggle('active',rows[k]===row);
+  text('stationNote','At '+num(Number(row.r.x_over_D))+' diameters the measured flow is '+num(row.observed)+
+   ' times the exit flow. The model gives '+num(row.prediction)+' ('+signed(row.error/row.observed*100)+'%).')
+ }
+ plot('station',rows,'flow_ratio',inspect);
+ inspect(rows.reduce((a,b)=>Math.abs(a.error)>Math.abs(b.error)?a:b));
+ text('pressure','At ideal jet Mach '+model.mach_j+' the exit is '+branches[model.discharge]+
+  ' at Mach '+num(model.exit_Mach)+'. '+routes[model.route]+'.');
+ table('sizeTable',['Shear','10% path','10% width','Full path','Full width'],model.trials.map(t=>{
+  const g=t.grids.at(-1);
+  return [t.shear.toFixed(3),num(g.path_10_D),num(g.width_10_D),num(g.path_D),num(g.width_D)]
+ }),i);
+ const ref=model.trials[0].grids.at(-1);
+ const end=grid.path_10_D*model.exit_diameter_m;
+ text('change','The 10% region extends '+num(end)+' m downstream at '+rates[i].toFixed(3)+'. '+
+  (i?'The change from 0.060 is '+signed((grid.path_10_D/ref.path_10_D-1)*100)+'%.':
+   'At 0.070 it ends '+num((1-model.trials[1].grids.at(-1).path_10_D/grid.path_10_D)*100,3)+'% sooner.'));
+}
+function transfer(i){
+ const checks=high_speed.trials.filter(t=>t.aligned);
+ table('transfer',['Shear','Mach 2.22 · Centerline','Mach 2 · Speed (m/s)','Temp. (K)','Density (kg/m³)'],
+  checks.map(t=>[t.shear.toFixed(3),num(t.eggers.centerline_U_over_Ue.rms),
+   num(t.thx5.u_mps.rms),num(t.thx5.temperature_K.rms),num(t.thx5.density_kgpm3.rms)]),i);
+ const delta=checks[i].thx5.u_mps.rms-checks[0].thx5.u_mps.rms;
+ text('trade',i?'The Mach 2 speed error increases by '+num(delta,3)+' m/s at '+rates[i].toFixed(3)+'.':
+  'At 0.060 the Mach 2 speed error is '+num(checks[0].thx5.u_mps.rms,3)+' m/s. The temperature error is lowest at 0.075.');
+}
+function list(i,all){
+ text('basis',studies.length+' distinct readings of jet pressure or Mach give '+all.length+' comparisons. '+
+  studies.filter(s=>s.route==='train').length+' settings sustain repeated cells, '+
+  studies.filter(s=>s.route==='bulk').length+' use bulk pressure adjustment and '+
+  studies.filter(s=>s.route==='subsonic').length+' have subsonic exits.');
+ const crossing=all.filter(v=>v.branches.length>1);
+ text('reading','At '+rates[i].toFixed(3)+' the model is below the reading range for '+all.filter(v=>v.high<0).length+
+  ' points and above it for '+all.filter(v=>v.low>0).length+'. The exit regime changes within the horizontal reading range at '+
+  crossing.map(v=>v.id).join(', ')+'.');
+ table('all',['Figure / point','Nozzle','Mach','x/D','Quantity','Read','Model','Difference','Range','Exit','Pressure'],
+  all.map(v=>[v.id,v.r.nozzle==='convergent'?'Converging':'C–D',v.r.Mach_j,v.r.x_over_D||'—',
+   v.observable==='flow_ratio'?'Flow':v.observable,num(v.observed),num(v.prediction),signed(v.error),
+   signed(v.low)+' to '+signed(v.high),branches[v.s.discharge],routes[v.s.route]]));
+}
+function save(){
+ const header=['figure_point','nozzle','ideal_Mach','x_over_D','quantity','shear','measurement','model',
+  'model_minus_measurement','low_difference','high_difference','exit_regimes','exit_Mach','route','pressure_status',
+  'modeled_10pct_path_D','modeled_whole_path_D','fine_input_sha256'];
+ const rows=rates.flatMap((a,i)=>members(i).map(v=>{
+  const s=v.s,g=s.trials[i].grids.at(-1);
+  return [v.id,v.r.nozzle,v.r.Mach_j,v.r.x_over_D,v.observable,a,v.observed,v.prediction,v.error,
+   v.low,v.high,v.branches.join('|'),s.exit_Mach,s.route,s.train_status,g.path_10_D,g.path_D,g.input_digest_sha256]
+ }));
+ const contents=[header,...rows].map(r=>r.join(',')).join('\r\n')+'\r\n';
+ const url=URL.createObjectURL(new Blob([contents],{type:'text/csv'})),link=document.createElement('a');
+ link.href=url;link.download='round-jet-comparisons.csv';link.click();setTimeout(()=>URL.revokeObjectURL(url),10000)
+}
+rates.forEach((a,i)=>$('shear').add(new Option(a.toFixed(3)+(i?'':' · Guide'),i)));
+stations.forEach((s,i)=>$('pressureRatio').add(new Option(s.mach_j.toFixed(2),i)));
+$('pressureRatio').value=String(stations.findIndex(s=>s.mach_j===1.37));
+function render(){
+ const i=Number($('shear').value),all=members(i);
+ summary(i,all);farFields(i,all);finiteStations(i,all);transfer(i);list(i,all)
+}
+$('shear').onchange=$('nozzle').onchange=$('pressureRatio').onchange=render;
+$('save').onclick=save;
+window.addEventListener('resize',render);
+render();
+</script></body></html>
