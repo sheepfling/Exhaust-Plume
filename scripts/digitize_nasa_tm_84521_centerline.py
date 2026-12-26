@@ -12,6 +12,7 @@ import csv
 import hashlib
 import json
 from pathlib import Path
+from typing import TypedDict
 
 import numpy as np
 from PIL import Image
@@ -26,6 +27,36 @@ EXPECTED_CROP_SIZE = (1210, 790)
 DEFAULT_RELATIVE_DIR = Path(
     "docs/validation/supplements/nasa_tm_84521_mach2_beta2_centerline_v1"
 )
+
+
+class _Extremum(TypedDict):
+  extremum_id: str
+  kind: str
+  x_over_d: float
+  p_over_pa: float
+  prominence_over_pa: float
+  x_digitization_uncertainty_over_d: float
+  p_digitization_uncertainty_over_pa: float
+  trace_smoothing_width_px: int
+  minimum_prominence_over_pa: float
+  smoothing_sensitivity_x_over_d: float | None
+  smoothing_sensitivity_p_over_pa: float | None
+####
+
+
+class _Trace(TypedDict):
+  profile_rows: list[dict[str, float]]
+  extrema_rows: list[_Extremum]
+  metadata: dict[str, object]
+####
+
+
+def _sensitivity(value: float | None) -> float:
+  if value is None:
+    raise ValueError("missing smoothing test for the first peak or minimum")
+  ####
+  return value
+####
 
 
 def _sha256(path: Path) -> str:
@@ -57,7 +88,7 @@ def _centers(mask: np.ndarray, threshold: int, lower: int, upper: int) -> list[f
 ####
 
 
-def digitize(plot_path: Path, sample_step: float, source_pdf_path: Path | None) -> dict[str, object]:
+def digitize(plot_path: Path, sample_step: float, source_pdf_path: Path | None) -> _Trace:
   gray = np.asarray(Image.open(plot_path).convert("L"))
   if gray.shape[::-1] != EXPECTED_CROP_SIZE:
     raise ValueError(
@@ -151,7 +182,7 @@ def digitize(plot_path: Path, sample_step: float, source_pdf_path: Path | None) 
   sample_y = np.interp(sample_x, x_over_d, p_over_pa)
   sample_span = np.interp(sample_x, x_over_d, column_spans)
 
-  profile_rows = [
+  profile_rows: list[dict[str, float]] = [
       {
           "x_over_d": float(x),
           "p_over_pa": float(p),
@@ -164,7 +195,7 @@ def digitize(plot_path: Path, sample_step: float, source_pdf_path: Path | None) 
   ]
 
   smooth_pressure = np.convolve(p_over_pa, np.ones(7) / 7.0, mode="same")
-  extrema_rows: list[dict[str, object]] = []
+  extrema_rows: list[_Extremum] = []
   for kind, values in (("maximum", smooth_pressure), ("minimum", -smooth_pressure)):
     peak_indices, peak_properties = signal.find_peaks(
         values, prominence=0.08, distance=20
@@ -187,6 +218,8 @@ def digitize(plot_path: Path, sample_step: float, source_pdf_path: Path | None) 
               "p_digitization_uncertainty_over_pa": float(p_uncertainty),
               "trace_smoothing_width_px": 7,
               "minimum_prominence_over_pa": 0.08,
+              "smoothing_sensitivity_x_over_d": None,
+              "smoothing_sensitivity_p_over_pa": None,
           }
       )
     ####
@@ -226,10 +259,6 @@ def digitize(plot_path: Path, sample_step: float, source_pdf_path: Path | None) 
     ####
   ####
 
-  for row in extrema_rows:
-    row["smoothing_sensitivity_x_over_d"] = None
-    row["smoothing_sensitivity_p_over_pa"] = None
-  ####
   for kind, row in (("maximum", first_peak), ("minimum", first_post_peak_minimum)):
     xs = smoothing_sensitivity[kind]["x_over_d"]
     ps = smoothing_sensitivity[kind]["p_over_pa"]
@@ -322,11 +351,11 @@ def digitize(plot_path: Path, sample_step: float, source_pdf_path: Path | None) 
               "p_over_pa": float(first_peak["p_over_pa"]),
               "x_uncertainty_over_d": max(
                   float(x_uncertainty),
-                  float(first_peak["smoothing_sensitivity_x_over_d"]),
+                  _sensitivity(first_peak["smoothing_sensitivity_x_over_d"]),
               ),
               "p_uncertainty_over_pa": max(
                   float(p_uncertainty),
-                  float(first_peak["smoothing_sensitivity_p_over_pa"]),
+                  _sensitivity(first_peak["smoothing_sensitivity_p_over_pa"]),
               ),
               "operator": "first prominent local maximum of the plotted axial centerline static-pressure trace at x/d >= 1",
               "interpretation": "pressure-peak proxy for the first compression/shock location; not an exact measured shock-front coordinate",
@@ -336,11 +365,11 @@ def digitize(plot_path: Path, sample_step: float, source_pdf_path: Path | None) 
               "p_over_pa": float(first_post_peak_minimum["p_over_pa"]),
               "x_uncertainty_over_d": max(
                   float(x_uncertainty),
-                  float(first_post_peak_minimum["smoothing_sensitivity_x_over_d"]),
+                  _sensitivity(first_post_peak_minimum["smoothing_sensitivity_x_over_d"]),
               ),
               "p_uncertainty_over_pa": max(
                   float(p_uncertainty),
-                  float(first_post_peak_minimum["smoothing_sensitivity_p_over_pa"]),
+                  _sensitivity(first_post_peak_minimum["smoothing_sensitivity_p_over_pa"]),
               ),
               "operator": "first prominent local minimum following the first prominent pressure maximum",
           },

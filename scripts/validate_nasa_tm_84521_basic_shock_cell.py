@@ -12,6 +12,9 @@ import hashlib
 import json
 from math import sqrt
 from pathlib import Path
+from typing import TypedDict
+
+import numpy as np
 
 from exhaust_plume.models.gas.calorically_perfect import CaloricallyPerfectGas
 from exhaust_plume.models.nozzle.contracts import AmbientInput, NozzleExitInput
@@ -35,8 +38,14 @@ def _sha256(path: Path) -> str:
 ####
 
 
-def _inside_polygon(x: float, y: float, vertices: object) -> bool:
-  points = vertices
+class _QueryState(TypedDict):
+  zone_id: str
+  region_type: str | None
+  static_pressure_over_ambient: float
+####
+
+
+def _inside_polygon(x: float, y: float, points: np.ndarray) -> bool:
   inside = False
   previous = len(points) - 1
   for current in range(len(points)):
@@ -131,7 +140,8 @@ def main() -> int:
 
   resolutions: list[dict[str, object]] = []
   final_intercept: float | None = None
-  final_query_states: list[dict[str, object]] = []
+  previous_intercept: float | None = None
+  final_query_states: list[_QueryState] = []
   for expansion_count in SAMPLE_COUNTS:
     compression_count = max(1, expansion_count // 2)
     result = solve_shock_cells(
@@ -155,7 +165,7 @@ def main() -> int:
     else:
       intercept = min(centerline_shock_vertices)
     ####
-    query_states = [
+    query_states: list[_QueryState] = [
         {
             "zone_id": zone.zone_id,
             "region_type": zone.region_type,
@@ -179,12 +189,15 @@ def main() -> int:
             "pressure_states_at_observation_query": query_states,
         }
     )
-    final_intercept = intercept
+    previous_intercept, final_intercept = final_intercept, intercept
     final_query_states = query_states
   ####
 
   if final_intercept is None:
     raise ValueError("the finest result did not contain a centerline shock vertex")
+  ####
+  if previous_intercept is None:
+    raise ValueError("the previous refinement did not contain a centerline shock vertex")
   ####
   finest_state_pressure = (
       float(final_query_states[0]["static_pressure_over_ambient"])
@@ -237,10 +250,7 @@ def main() -> int:
           "feature_residual_x_over_d": feature_residual,
           "absolute_relative_feature_difference": abs(feature_residual)
           / observed_peak_x,
-          "last_refinement_change_x_over_d": abs(
-              float(resolutions[-1]["first_centerline_oblique_shock_intercept_x_over_d"])
-              - float(resolutions[-2]["first_centerline_oblique_shock_intercept_x_over_d"])
-          ),
+          "last_refinement_change_x_over_d": abs(final_intercept - previous_intercept),
       },
       "pressure_amplitude_diagnostic": {
           "query_x_over_d": query_x,
