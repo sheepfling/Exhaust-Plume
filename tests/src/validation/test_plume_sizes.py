@@ -10,7 +10,7 @@ from statistics import median
 import pytest
 
 from exhaust_plume.contracts import canonical_digest
-from exhaust_plume.models.plume.full_source import FullPlumeCase, design_exit
+from exhaust_plume.models.plume.full_source import FullPlumeCase, design_exit, discharge
 from exhaust_plume.products._visual_full import full_record, inventory_rows
 from exhaust_plume.products.full_regions import solve_full_plume
 from scripts.coverage_full import FIXTURE, _compute_batch, _round
@@ -39,6 +39,7 @@ def test_small_guide_replays_real_regions_and_keeps_launch_windows_out_of_ranges
     chosen = FullPlumeCase.model_validate_json(json.dumps(item['input']), strict=True)
     assert item['input_digest_sha256'] == canonical_digest(chosen)
     flow = solve_full_plume(chosen)
+    assert item['exit_speed_mps'] == _round(flow.core.source.speed_mps)
     if item['route'] == 'free':
       assert item['window_path_m'] == _round(float(flow.sections.arc_m[-1]))
       assert item['window_width_m'] > 0. and item['status'] == 'window' and item['regions'] == []
@@ -54,6 +55,9 @@ def test_small_guide_replays_real_regions_and_keeps_launch_windows_out_of_ranges
     ####
   ####
   assert size_summary(guide) == size_summary(guide[:2])
+  with pytest.raises(ValueError, match='Inconsistent discharge speed_mps'):
+    sizes([dict(inputs[0], exit_speed_mps=None)], records[:1])
+  ####
   records[0]['resolution'][-1] = None
   assert sizes(inputs, records)[0]['status'] == 'grid-dependent'
   with pytest.raises(ValueError, match='mismatch'):
@@ -109,6 +113,17 @@ def test_all_guide_metrics_and_inputs_are_bound_to_their_own_primary_and_refinem
     assert (r['window_width_m'] is not None) == (r['status'] == 'window')
     case = FullPlumeCase.model_validate_json(json.dumps(r['input']), strict=True)
     assert canonical_digest(case) == r['input_digest_sha256']
+    src = discharge(case)
+    for key, physical in {
+      'design_speed_mps': src.design.velocity_mps, 'design_mach': src.design.mach,
+      'design_temperature_K': src.design.static_temperature_K, 'design_pressure_Pa': src.design.static_pressure_Pa,
+      'design_density_kgpm3': src.design.density_kgpm3, 'design_mass_flow_kgps': src.design.mass_flow_rate_kgps,
+      'exit_mach': src.mach, 'exit_speed_mps': src.speed_mps, 'exit_density_kgpm3': src.density_kgpm3,
+      'exit_mass_flow_kgps': src.mass_flow_kgps, 'exit_pressure_Pa': src.pressure_Pa,
+      'exit_temperature_K': src.temperature_K, 'exit_energy_W': src.energy_W, 'net_thrust_N': src.thrust_N,
+    }.items():
+      assert float(row[key]) == r[key] == _round(physical) > 0.
+    ####
     if r['status'] != 'modeled':
       assert r['input_digest_sha256'] == r['source_digest_sha256'] and r['regions'] == []
       continue

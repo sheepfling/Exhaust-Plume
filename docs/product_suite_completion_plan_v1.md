@@ -6,6 +6,16 @@ describe their respective candidates.
 
 ## Operating envelope results
 
+### 2026-12-26 — Design and discharge states
+
+The [size guide](coverage/sizes.html) now compares the ideal choked
+reference with the discharge at the selected back pressure. The
+regional CSV had an empty exit speed column. The common nozzle
+record now includes speed and design conditions. All 2,910 pairs
+of states agree with a separate nozzle calculation using the saved
+full-precision inputs, including cases without a swept geometry.
+There is no change to the plume endpoints or wave counts.
+
 ### 2026-12-26 — Full-plume dimensions across the operating envelope
 
 The [size guide](coverage/sizes.html) consolidates 1,871 original

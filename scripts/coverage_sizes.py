@@ -16,8 +16,10 @@ from scripts.coverage_resolution import LEVELS, METRICS, TRIALS, trial_case
 SOURCE = (
   'case_id', 'source_id', 'suite', 'group', 'shape', 'nozzle', 'area_ratio', 'lip_angle_deg', 'throat_m2', 'exit_diameter_m',
   'gamma', 'reservoir_K', 'reservoir_Pa', 'reservoir_to_ambient_ratio', 'geopotential_altitude_km',
-  'ambient_Pa', 'ambient_K', 'crosswind_mps', 'wind_coupled', 'discharge', 'exit_mach', 'exit_mass_flow_kgps',
-  'exit_pressure_Pa', 'exit_temperature_K', 'exit_speed_mps', 'exit_density_kgpm3', 'net_thrust_N',
+  'ambient_Pa', 'ambient_K', 'crosswind_mps', 'wind_coupled', 'design_mach', 'design_pressure_Pa',
+  'design_temperature_K', 'design_speed_mps', 'design_density_kgpm3', 'design_mass_flow_kgps', 'discharge',
+  'exit_mach', 'exit_mass_flow_kgps',
+  'exit_pressure_Pa', 'exit_temperature_K', 'exit_speed_mps', 'exit_density_kgpm3', 'net_thrust_N', 'exit_energy_W',
   'route', 'train_status', 'extent_status', 'complete_cells', 'shock_end_m', 'decay_minimum_cells',
   'decay_maximum_cells', 'decay_earliest_m', 'decay_latest_m', 'ambient_knudsen', 'maximum_core_knudsen',
   'source_digest_sha256', 'production_allowed',
@@ -68,6 +70,12 @@ def sizes(inputs, records):
     status, vectors = _refinements(case, row)
     chosen = trial_case(source, *TRIALS[ALIGNED[-1]]) if vectors else source
     data = {k: row.get(k) for k in SOURCE}
+    # Even a rejected turn has an independently computed exit state.
+    for field in ('mach', 'mass_flow_kgps', 'pressure_Pa', 'temperature_K', 'speed_mps', 'density_kgpm3', 'energy_W'):
+      if data['exit_'+field] != case['exit'][field]:
+        raise ValueError(f'Inconsistent discharge {field} at {name}')
+      ####
+    ####
     window = status == 'window'
     # Compare the actual fine-grid dimensions with the local scale
     # height. Include any gas below the cold diagnostic threshold.

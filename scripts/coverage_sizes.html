@@ -137,6 +137,12 @@ footer{margin-top:16px}
   <h2 id="focusTitle"></h2><p id="facts" class="small"></p>
   <div id="brief" class="stats"></div>
   <p id="flag" class="note"></p>
+  <details id="nozzleExit">
+   <summary id="outlet"></summary>
+   <div class="scroll"><table id="discharge"></table></div>
+   <p id="propulsion" class="small"></p>
+   <p class="small">Design values assume ideal choked flow for this nozzle. Exit values use the modeled response to back pressure. Speed is the gas speed at the exit, before mixing. Thrust includes the pressure force.</p>
+  </details>
   <div id="pairing">
    <h3 id="pairTitle">Same nozzle and atmosphere</h3>
    <p class="small" id="peerNote"></p>
@@ -356,12 +362,31 @@ function decay(c){
  if(c.route!=='train')return c.route==='matched'||c.route==='subsonic'?'0':missing;
  return rangeText(c.decay_minimum_cells,c.decay_maximum_cells,n=>num(n));
 }
+function showExit(c){
+ const branch={supersonic:'Supersonic exit',sonic:'Sonic exit',unchoked:'Unchoked exit','internal-shock':'Exit after an internal shock'};
+ label('outlet',branch[c.discharge]+' · Mach '+num(c.exit_mach)+' · '+speed(c.exit_speed_mps));
+ label('propulsion','Net thrust '+fmt(c.net_thrust_N,'N')+' · Energy flow '+fmt(c.exit_energy_W/1000,'kW'));
+ const table=$('discharge');table.replaceChildren();
+ const head=table.createTHead().insertRow();
+ for(const name of ['Property','Design','Exit'])put(head,'th',name);
+ const body=table.createTBody();
+ for(const [name,ideal,actual] of [
+  ['Mach',num(c.design_mach),num(c.exit_mach)],
+  ['Pressure',pa(c.design_pressure_Pa),pa(c.exit_pressure_Pa)],
+  ['Temperature',fmt(c.design_temperature_K,'K'),fmt(c.exit_temperature_K,'K')],
+  ['Speed',speed(c.design_speed_mps),speed(c.exit_speed_mps)],
+  ['Density',fmt(c.design_density_kgpm3,'kg/m³'),fmt(c.exit_density_kgpm3,'kg/m³')],
+  ['Mass flow',fmt(c.design_mass_flow_kgps,'kg/s'),fmt(c.exit_mass_flow_kgps,'kg/s')]]){
+  const r=body.insertRow();put(r,'th',name).scope='row';put(r,'td',ideal);put(r,'td',actual);
+ }
+}
 function detail(){
  const c=chosen;
  for(const id of ['focus','gas','gasNote','gasSource'])$(id).hidden=!c;
  if(!c)return;
  const ok=!!c.regions.length,windowed=c.status==='window';
  const alt=finite(c.geopotential_altitude_km)?' · '+fmt(c.geopotential_altitude_km,'km'):'';
+ showExit(c);
  label('focusId',c.case_id);
  label('focusTitle',design(c)+' · '+wind(c));
  label('facts',metres(c.exit_diameter_m)+' exit · '+fmt(c.throat_m2,'m²')+' throat · γ '+num(c.gamma)+

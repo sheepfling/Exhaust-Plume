@@ -27,6 +27,17 @@ different winds at the **same nozzle, atmosphere and reservoir**. Means
 are weighted by volume. The [regional size table](coverage/plume_sizes_v1.csv)
 keeps these values beside the operating conditions and inputs.
 
+Expand the line showing exit Mach and speed to compare the ideal
+choked design with the discharge at the selected back pressure.
+Both columns show Mach, static pressure, static temperature, speed,
+density and mass flow. Net thrust includes the pressure force.
+[At 1.25 times sea-level pressure](coverage/sizes.html#npr-round-1.25-wind)
+the 9∶1 nozzle has a design speed of 1,093 m/s. The internal-shock
+model gives 45.52 m/s and an exit temperature of 799 K. The
+modeled exit state remains available when a strong wind prevents
+a unique plume geometry. In the CSV, use `exit_speed_mps` for the
+actual discharge and `design_speed_mps` for the choked reference.
+
 The 1,966 estimates with a mixing endpoint include 436 with repeated
 pressure cells, 628 with no external train and 902 with a bulk pressure
 adjustment. Another 267 are open launch windows. The 677 unresolved

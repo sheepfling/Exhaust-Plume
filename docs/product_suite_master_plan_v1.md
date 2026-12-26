@@ -51,8 +51,11 @@ gas, nozzle, wind or result. Select local exhaust content, compare
 path lengths and maximum widths, and inspect the gas inside each
 region. Expand **What changes with wind?** to compare the same sources
 in still air and wind. The [comparison table](coverage/plume_sizes_v1.csv)
-keeps atmosphere, wind and nozzle inputs beside the dimensions. Use
-the optional filter to exclude cold gas and large extrapolations in
+keeps atmosphere, wind and nozzle inputs beside the dimensions.
+Expand the exit Mach and speed line to compare design and modeled
+discharge at all 2,910 settings, including rejected turns. Check
+static pressure, temperature, density, speed, Mach and mass flow
+before comparing plume sizes. Use the optional filter to exclude cold gas and large extrapolations in
 uniform air. Save a case to reproduce the finest aligned calculation.
 Use the [full plume explorer](coverage/full.html) to select a nozzle,
 pressure, altitude or reservoir setting and wind speed. Expand the
