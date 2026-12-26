@@ -710,3 +710,45 @@ def test_converging_opening_and_two_dimensions_infer_area_ratio_and_reject_contr
     ####
   ####
 ####
+
+
+@pytest.mark.parametrize(('family', 'ratio', 'settings'), [
+  ('round', 1., {}), ('round', 1.2, {}), ('round', .85, {}), ('cone', 1.2, {}), ('bell', .85, {}),
+  ('round', .25, {}), ('round', 1.2, {'max_steps': 1}), ('round', 1.2, {'max_cells': 3}),
+  ('round', 1.2, {'max_axial_distance_m': 1.6}), ('round', 1.2, {'max_steps': 870}),
+])
+def test_interval_verification_matches_all_at_once_including_stopped_sections(family, ratio, settings):
+  from exhaust_plume.models.plume.full_core import _GridLaunch, _grid, _verify_grid
+  from exhaust_plume.models.shock_train.annular import annular_march
+
+  case = _case(family=family, ratio=ratio)
+  source = discharge(case)
+  exit_state, angle, pressure = source.design, source.lip_slope, case.ambient_pressure_Pa
+  assert not isinstance(exit_state, SonicExit)
+  march = case.march.model_copy(update=settings)
+  run = solve_annular_train(exit_state, pressure, march, pressure_match_rtol=1.e-10, exit_lip_slope=angle)
+  evidence = _verify_grid(_GridLaunch(exit_state, pressure, march, angle))
+  assert evidence == _grid(run)
+
+  reference = annular_march(exit_state, pressure, march, pressure_match_rtol=1.e-10, exit_lip_slope=angle)
+  end, count = 0, 0
+  for s, fluxes, cells in reference.audited_intervals():
+    assert len(cells) <= 1
+    rows = slice(end, end+len(s.x_m))
+    for name, field in vars(s).items():
+      assert np.array_equal(field, getattr(run.sections, name)[rows])
+    ####
+    for name in ('mass_flow_kgps', 'axial_thrust_N', 'energy_flow_W'):
+      assert np.array_equal(getattr(fluxes, name), getattr(run.fluxes, name)[rows])
+    ####
+    end += len(s.x_m)-1
+    for cell in cells:
+      full = run.cells[count]
+      assert end == full.end_station
+      assert cell.peak_departure_ratio == full.peak_departure_ratio
+      assert cell.outlet_total_pressure_Pa == full.outlet_total_pressure_Pa
+      count += 1
+    ####
+  ####
+  assert end == len(run.sections.x_m)-1 and count == len(run.cells)
+####

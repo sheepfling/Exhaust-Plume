@@ -13,7 +13,7 @@ from exhaust_plume.models.nozzle import NozzleExitState
 from exhaust_plume.models.plume.full_expansion import AngularEdge, angular_expansion
 from exhaust_plume.models.plume.full_source import AngularExtent, Discharge, FullPlumeCase, SonicExit, SonicStart, design_exit
 from exhaust_plume.models.shock_train.annular import (
-  AnnularCell, AnnularSections, AnnularSettings, AnnularStop, AnnularTrain, continue_sonic_expansion, exit_rings, solve_annular_train,
+  AnnularCell, AnnularSections, AnnularSettings, AnnularStop, AnnularTrain, annular_march, continue_sonic_expansion, exit_rings, solve_annular_train,
 )
 
 
@@ -62,12 +62,17 @@ class ReferenceGrid:
 ####
 
 
-def _grid(result: AnnularTrain) -> ReferenceGrid:
-  s = result.sections
-  if any(c.outlet_total_pressure_Pa > c.inlet_total_pressure_Pa*(1+1.e-7) for c in result.cells):
+def _check_axial(s: AnnularSections, gamma: float, cells: tuple[AnnularCell, ...]):
+  if any(c.outlet_total_pressure_Pa > c.inlet_total_pressure_Pa*(1+1.e-7) for c in cells):
     raise ValueError('Mass-weighted total pressure gain across a reference cycle')
   ####
-  ma = s.axial_velocity_mps/np.sqrt(result.exit_state.gas.gamma*s.static_pressure_Pa/s.density_kgpm3)
+  return s.axial_velocity_mps/np.sqrt(gamma*s.static_pressure_Pa/s.density_kgpm3)
+####
+
+
+def _grid(result: AnnularTrain) -> ReferenceGrid:
+  s = result.sections
+  ma = _check_axial(s, result.exit_state.gas.gamma, result.cells)
   sonic = None
   if isinstance(result.settings, SonicStart):
     station = _SONIC_STATIONS-1
@@ -107,9 +112,27 @@ def _verify_grid(launch: _GridLaunch) -> ReferenceGrid:
   Wind and dilution affect the later mapping of the distance. The complete
   grid march and reconstructed flux audit depend only on these frozen inputs.
   """
-  result = solve_annular_train(launch.exit_state, launch.pressure_Pa, launch.settings,
-                               pressure_match_rtol=1.e-10, exit_lip_slope=launch.lip_slope)
-  return _grid(result)
+  e, settings = launch.exit_state, launch.settings
+  run = annular_march(e, launch.pressure_Pa, settings, pressure_match_rtol=1.e-10, exit_lip_slope=launch.lip_slope)
+  # Verification needs just the extrema and closure. Do not keep the
+  # whole fine grid of dimensional properties alive alongside the primary.
+  error, temperature, mach = 0., float('inf'), float('inf')
+  count = weak = 0
+  for s, fluxes, cells in run.audited_intervals():
+    error = max(error, *fluxes.max_relative_errors)
+    temperature = min(temperature, float(np.min(s.static_temperature_K)))
+    mach = min(mach, float(_check_axial(s, e.gas.gamma, cells).min()))
+    for cell in cells:
+      count += 1
+      weak = weak+1 if cell.peak_departure_ratio <= settings.pressure_tolerance else 0
+    ####
+  ####
+  if count != len(run.boundaries)-1 or (run.stop == AnnularStop.DECAY and weak < settings.persistence_cells):
+    raise ValueError('Reconstructed pressures disagree with the decay criterion')
+  ####
+  last = float(run.x[-1]*e.radius_m)
+  decay = 0. if run.stop == AnnularStop.MATCHED else last if run.stop == AnnularStop.DECAY else None
+  return ReferenceGrid(settings.rings, run.stop.value, count, decay, last, error, temperature, mach, run.rejected)
 ####
 
 

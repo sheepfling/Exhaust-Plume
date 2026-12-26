@@ -9,6 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import Enum
 from functools import lru_cache
+from io import BytesIO
 from math import acos, hypot, isclose, isfinite, pi
 
 import numpy as np
@@ -386,7 +387,17 @@ def _advance(options: AnnularSettings, state: np.ndarray, dm: np.ndarray, pa: fl
              ) -> tuple[np.ndarray, np.ndarray, list[int], AnnularStop, int]:
   """Advance a strictly supersonic section in the original mass coordinates."""
   x = [start]
-  history = []
+  # Copy each accepted row immediately. Retaining the speed views
+  # would also hold every full Runge-Kutta state until the last row.
+  # The cached history shares one immutable, contiguous byte buffer.
+  history = BytesIO()
+
+  def record(s: _Section):
+    for field in (s.radius, s.u, s.v, s.pressure):
+      history.write(np.ascontiguousarray(field, dtype=np.float64).data)
+    ####
+  ####
+
   boundaries = [0]
   count = 0
   moment = 0.
@@ -397,7 +408,7 @@ def _advance(options: AnnularSettings, state: np.ndarray, dm: np.ndarray, pa: fl
   ####
   try:
     section = _recover(state, dm, pa, gamma, h0)
-    history.append((section.radius, section.u, section.v, section.pressure))
+    record(section)
     for _ in range(options.max_steps):
       first, step = _rhs(state, section, dm, pa, gamma, options)
       step = min(step, xmax-x[-1])
@@ -429,7 +440,7 @@ def _advance(options: AnnularSettings, state: np.ndarray, dm: np.ndarray, pa: fl
         raise ValueError('Axial impulse failed to telescope')
       ####
       x.append(min(xmax, x[-1]+step))
-      history.append((section.radius, section.u, section.v, section.pressure))
+      record(section)
       # Start at an extremum. A full cell returns to that sense of
       # motion after a reversal. No prescribed wavelength or copied state.
       previous = moment
@@ -464,12 +475,13 @@ def _advance(options: AnnularSettings, state: np.ndarray, dm: np.ndarray, pa: fl
       ####
     ####
   except _StopMarch as exc:
-    if not history:
+    if not history.tell():
       raise ValueError('No axially supersonic initial section') from exc
     ####
     stop = exc.reason
   ####
-  stations, data = np.asarray(x), np.asarray(history)
+  stations = np.asarray(x)
+  data = np.frombuffer(history.getvalue(), dtype=np.float64).reshape(len(x), 4, options.rings)
   stations.flags.writeable = data.flags.writeable = False
   return stations, data, boundaries, stop, rejected
 ####
@@ -502,13 +514,43 @@ def _cells(s: AnnularSections, fluxes: AnnularFluxes, boundaries: list[int],
 ####
 
 
-def solve_annular_train(exit_state: NozzleExitState, ambient_pressure_Pa: float, settings: AnnularSettings,
-                        *, pressure_match_rtol: float = 1.e-4, exit_lip_slope: float = 0.) -> AnnularTrain:
-  """March an axial exit or an explicitly specified linear discharge slope.
+@dataclass(frozen=True, eq=False)
+class _AnnularMarch:
+  """Dimensionless history. Each interval ends on a shared cap or the last retained disk."""
 
-  For a profiled exit, flow_angle_rad is the angle with cosine equal to
-  the area-mean axial speed fraction. It is not the lip angle.
-  """
+  exit_state: NozzleExitState
+  ambient_pressure_Pa: float
+  settings: AnnularSettings
+  lip_slope: float
+  x: np.ndarray
+  radii: np.ndarray
+  u: np.ndarray
+  v: np.ndarray
+  pressure: np.ndarray
+  boundaries: list[int]
+  stop: AnnularStop
+  rejected: int
+
+  def audited_intervals(self):
+    """Reconstruct the same dimensional fields one interval at a time on verification grids."""
+    end = len(self.x)-1
+    intervals = [(a, b, True) for a, b in zip(self.boundaries, self.boundaries[1:])]
+    if not intervals or self.boundaries[-1] < end:
+      # A stopped march can include an incomplete cycle, or just the exit.
+      intervals.append((self.boundaries[-1], end, False))
+    ####
+    for a, b, complete in intervals:
+      rows = slice(a, b+1)
+      yield _audited_sections(self.exit_state, self.ambient_pressure_Pa, self.settings, self.x[rows], self.radii[rows],
+                              self.u[rows], self.v[rows], self.pressure[rows], [0, b-a] if complete else [0], self.lip_slope)
+    ####
+  ####
+####
+
+
+def annular_march(exit_state: NozzleExitState, ambient_pressure_Pa: float, settings: AnnularSettings,
+                  *, pressure_match_rtol: float, exit_lip_slope: float) -> _AnnularMarch:
+  """Apply identical exit, regime and marching checks before choosing how to audit the result."""
   e = exit_state
   gas = e.gas
   if not isfinite(pressure_match_rtol) or pressure_match_rtol <= 0:
@@ -545,16 +587,29 @@ def solve_annular_train(exit_state: NozzleExitState, ambient_pressure_Pa: float,
     ####
     radii, u, v, pressure = data.transpose(1, 0, 2)
   ####
-  return _dimensional_train(e, ambient_pressure_Pa, settings, x, radii, u, v, pressure, boundaries, stop, exit_lip_slope, rejected)
+  return _AnnularMarch(e, ambient_pressure_Pa, settings, exit_lip_slope, x, radii, u, v, pressure, boundaries, stop, rejected)
 ####
 
 
-def _dimensional_train(
+def solve_annular_train(exit_state: NozzleExitState, ambient_pressure_Pa: float, settings: AnnularSettings,
+                        *, pressure_match_rtol: float = 1.e-4, exit_lip_slope: float = 0.) -> AnnularTrain:
+  """March an axial exit or an explicitly specified linear discharge slope.
+
+  For a profiled exit, flow_angle_rad is the angle with cosine equal to
+  the area-mean axial speed fraction. It is not the lip angle.
+  """
+  m = annular_march(exit_state, ambient_pressure_Pa, settings, pressure_match_rtol=pressure_match_rtol, exit_lip_slope=exit_lip_slope)
+  return _dimensional_train(exit_state, ambient_pressure_Pa, settings, m.x, m.radii, m.u, m.v, m.pressure,
+                            m.boundaries, m.stop, exit_lip_slope, m.rejected)
+####
+
+
+def _audited_sections(
   e: NozzleExitState | SonicExit, ambient_pressure_Pa: float, settings: AnnularSettings,
   x: np.ndarray, radii: np.ndarray, u: np.ndarray, v: np.ndarray, pressure: np.ndarray, boundaries: list[int],
-  stop: AnnularStop, exit_lip_slope: float, rejected: int, *, entrance: AnnularSections | None = None,
-) -> AnnularTrain:
-  """Restore SI sections and audit the whole march including any launch interval."""
+  exit_lip_slope: float, *, entrance: AnnularSections | None = None,
+) -> tuple[AnnularSections, AnnularFluxes, tuple[AnnularCell, ...]]:
+  """Restore SI sections and audit every disk, including any launch interval."""
   gas = e.gas
   scale = e.velocity_mps if exit_lip_slope else e.axial_velocity_mps
   u = u*scale
@@ -583,6 +638,17 @@ def _dimensional_train(
     raise ValueError('Conservation audit failed on the reconstructed annular flow')
   ####
   cells = _cells(sections, fluxes, boundaries, gas.gamma, ambient_pressure_Pa, settings.pressure_tolerance)
+  return sections, fluxes, cells
+####
+
+
+def _dimensional_train(
+  e: NozzleExitState | SonicExit, ambient_pressure_Pa: float, settings: AnnularSettings,
+  x: np.ndarray, radii: np.ndarray, u: np.ndarray, v: np.ndarray, pressure: np.ndarray, boundaries: list[int],
+  stop: AnnularStop, exit_lip_slope: float, rejected: int, *, entrance: AnnularSections | None = None,
+) -> AnnularTrain:
+  sections, fluxes, cells = _audited_sections(e, ambient_pressure_Pa, settings, x, radii, u, v, pressure,
+                                             boundaries, exit_lip_slope, entrance=entrance)
   if stop == AnnularStop.DECAY and cells[-1].weak_count < settings.persistence_cells:
     raise ValueError('Reconstructed pressures disagree with the decay criterion')
   ####
