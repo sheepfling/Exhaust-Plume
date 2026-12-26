@@ -271,12 +271,15 @@ class FullPlumeCase(_FiniteModel):
     self, *, altitude_km: float | None = None, ambient_pressure_Pa: float | None = None,
     ambient_temperature_K: float | None = None, crosswind_mps: tuple[float, float] | None = None,
     total_pressure_Pa: float | None = None, total_temperature_K: float | None = None,
+    gamma: float | None = None,
   ) -> FullPlumeCase:
     """Change one operating point, preserving geometry and all numerical settings.
 
     Altitude selects a uniform dry-air state from the project atmosphere
     table. Direct pressure or temperature changes preserve the ambient gas.
     Wind components are signed along the nozzle-frame y and z axes.
+    Gamma changes the constant heat capacities of the nozzle stream,
+    retaining its molar mass and passive species labels.
     """
     spec = self.model_dump()
     tags = []
@@ -308,6 +311,10 @@ class FullPlumeCase(_FiniteModel):
         tags.append(f'{label}{value}')
       ####
     ####
+    if gamma is not None:
+      spec['gas']['gamma'] = gamma
+      tags.append(f'g{gamma}')
+    ####
     if crosswind_mps is not None:
       y, z = crosswind_mps
       spec['wind_mps'] = (0., y, z)
@@ -317,6 +324,19 @@ class FullPlumeCase(_FiniteModel):
       return self
     ####
     spec['case_id'] += '-'+'-'.join(tags)
+    return FullPlumeCase.model_validate(spec)
+  ####
+
+  def with_mixing_limits(self, exhaust_fraction: float, temperature_difference_K: float,
+                         relative_speed_mps: float) -> FullPlumeCase:
+    """Recompute the endpoint at the latest of all three recovery criteria."""
+    if self.ambient_knudsen is None or self.ambient_knudsen > self.knudsen_limit:
+      raise ValueError('Mixing limits require ambient coupling. Use a density window for a free expansion.')
+    ####
+    spec = self.model_dump()
+    spec['extent'].update(exhaust_fraction=exhaust_fraction, temperature_difference_K=temperature_difference_K,
+                          relative_speed_mps=relative_speed_mps)
+    spec['case_id'] += f'-limits{exhaust_fraction}-{temperature_difference_K}K-{relative_speed_mps}mps'
     return FullPlumeCase.model_validate(spec)
   ####
 

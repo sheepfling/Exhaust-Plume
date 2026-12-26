@@ -226,6 +226,80 @@ def inventory_rows(record: dict):
 ####
 
 
+def sizing_summary(record: dict) -> str:
+  """Render the already audited inventory, keeping partial results distinct from endpoints."""
+  cfg, size, src = record['config'], record['retained'], record['exit']
+  route, end = record['route'], record['plume_end_m']
+  window = route == 'free'
+  title = 'Mixing endpoint' if end is not None else 'Expansion window' if window else 'Retained segment'
+  lines = [
+    f"{title}   {size['path_length_m']:.5g} m path   {size['maximum_diameter_m']:.5g} m maximum width",
+    f"Tip center   {size['axial_reach_m']:.5g} m axial   {size['crosswind_drift_m']:.5g} m drift",
+    f"Exit   {record['exit_diameter_m']:.5g} m diameter   {src['branch']}   Mach {src['mach']:.5g}"
+    f"   {src['pressure_Pa']:.5g} Pa   {src['temperature_K']:.5g} K   {src['mass_flow_kgps']:.5g} kg/s",
+  ]
+  if end is None:
+    lines.append(f"No mixing endpoint. Stop at {record['stop']}.")
+  else:
+    crit = cfg['extent']
+    who = 'Every ring' if record['limits_apply_to'] == 'all-rings' else 'Section average'
+    lines.append(f"{who} after core transfer   exhaust <= {100*crit['exhaust_fraction']:g}%"
+                 f"   within {crit['temperature_difference_K']:g} K and {crit['relative_speed_mps']:g} m/s of ambient")
+    events = record['disturbance_limits']
+    lines.append(f"Recovery   temperature {events['temperature_m']:.5g} m   speed {events['relative_speed_m']:.5g} m"
+                 f"   exhaust {events['exhaust_m']:.5g} m")
+  ####
+  span = record['decay_range']
+  if span:
+    n = len(record['radial_checks'])
+    count = str(span['minimum_cells'])
+    if span['maximum_cells'] != span['minimum_cells']:
+      count += f" to {span['maximum_cells']}"
+    ####
+    lines.append(f"Pressure decay   {count} cycles   {span['earliest_m']:.5g} to {span['latest_m']:.5g} m across {n} trials")
+  elif route in ('subsonic', 'matched'):
+    lines.append('No external shock train for this discharge.')
+  elif record['shock_end_m'] is not None:
+    lines.append(f"Pressure decay   {record['wave_count']} cycles   {record['shock_end_m']:.5g} m on one grid")
+  elif window:
+    lines.append('Unmixed launch only. No wind or shock decay prediction.')
+  elif route == 'bulk':
+    lines.append(f"Bulk adjustment ({record['train_status']}). Shock count and decay distance unresolved.")
+  else:
+    lines.append(f"{record['wave_count']} complete cycles retained. Pressure decay unconfirmed.")
+  ####
+  if record['inventory']:
+    lines.extend(['', 'Region       Path m   Width m    Vol m3    Mean K   Mean Pa  Mean kg/m3   Peak Mach'])
+    for row in inventory_rows(record):
+      if row['part'] not in ('retained', 'minimum') or (end is None and row['part'] != 'retained'):
+        continue
+      ####
+      if row['part'] == 'retained':
+        label = 'All' if end is not None else 'Retained'
+      else:
+        label = f">={100*row['at_least']:g}%"
+      ####
+      lines.append(f"{label:<9} {row['end_m']:>9.4g} {row['maximum_diameter_m']:>9.4g} {row['volume_m3']:>9.4g}"
+                   f" {row['volume_mean_temperature_K']:>9.4g} {row['volume_mean_pressure_Pa']:>9.4g}"
+                   f" {row['volume_mean_density_kgpm3']:>11.4g} {row['max_mach']:>11.4g}")
+    ####
+    lines.append('Volume-weighted means.'+(' Each threshold includes all richer gas in the retained field.'
+                                          if end is not None else ' Properties cover the retained segment only.'))
+  ####
+  if 'bend_control' in record or 'sonic_log_density_drop' in cfg['march']:
+    lines.append('Conditional geometry. Check the assumed bend or sonic launch before using these results.')
+  ####
+  if record['uniform_atmosphere_caution']:
+    lines.append('The modeled size exceeds 10% of the local atmospheric scale height.')
+  ####
+  if record['ranges']['temperature_K'][0] < 100:
+    lines.append('Some gas falls below 100 K. Phase changes are omitted.')
+  ####
+  lines.append('Exploratory steady-flow estimate in uniform surroundings.')
+  return '\n'.join(lines)
+####
+
+
 def station_rows(flow: PlumeFlow, *, regions=None):
   if regions is None:
     regions = concentration_regions(flow)
@@ -402,6 +476,7 @@ def export_full(
   altitude_km: float | None = None, ambient_pressure_Pa: float | None = None,
   ambient_temperature_K: float | None = None, crosswind_mps: tuple[float, float] | None = None,
   total_pressure_Pa: float | None = None, total_temperature_K: float | None = None,
+  gamma: float | None = None, mixing_limits: tuple[float, float, float] | None = None,
 ) -> tuple[Path, ...]:
   """Write native arrays, section table and visual geometry as one staged product."""
   names = ['visual_full.json', 'visual_full.csv', 'visual_full.npz', 'visual_full.glb', 'visual_full_cutaway.glb', 'visual_full.html',
@@ -418,8 +493,11 @@ def export_full(
                           exit_diameter_m=exit_diameter_m, lip_angle_deg=lip_angle_deg)
   case = case.with_conditions(
     altitude_km=altitude_km, ambient_pressure_Pa=ambient_pressure_Pa, ambient_temperature_K=ambient_temperature_K,
-    crosswind_mps=crosswind_mps, total_pressure_Pa=total_pressure_Pa, total_temperature_K=total_temperature_K,
+    crosswind_mps=crosswind_mps, total_pressure_Pa=total_pressure_Pa, total_temperature_K=total_temperature_K, gamma=gamma,
   )
+  if mixing_limits is not None:
+    case = case.with_mixing_limits(*mixing_limits)
+  ####
   if free_density_ratio is not None:
     case = case.with_density_window(free_density_ratio)
   ####

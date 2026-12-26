@@ -14,7 +14,7 @@ import pytest
 
 from exhaust_plume.products import visual_cli
 from exhaust_plume.products._full_mesh import CHANNELS, display_indices, plume_glb
-from exhaust_plume.products._visual_full import export_full, full_preview, full_record, render_full_html
+from exhaust_plume.products._visual_full import export_full, full_preview, full_record, render_full_html, sizing_summary
 from exhaust_plume.products.full_regions import (
   FullPlumeCase, axis_and_rim, dimensions, disturbance_limits, radial_edges, sample_sr, sample_xyz,
   section_frame, solve_full_plume, state_ranges,
@@ -543,6 +543,68 @@ def test_resolution_interval_uses_each_mapped_grid_and_excludes_partial_and_unre
   disputed = full_record(solve_full_plume(_case(ambient_pressure_Pa=100., verification_rings=[64])))
   assert disputed['route'] == 'bulk' and disputed['decay_range'] is None
   assert any(g['coupled_candidate_m'] is not None for g in disputed['radial_checks'])
+####
+
+
+def test_cli_summary_measures_actual_regions_with_changed_gas_and_mixing_targets(tmp_path, capsys):
+  case = _case(profile={'nodes': 16})
+  src = tmp_path/'ref.json'
+  src.write_text(case.model_dump_json(), encoding='utf-8')
+  out = tmp_path/'new'
+  opts = ['--config', str(src), '--output-dir', str(out), '--ring-segments', '8', '--no-preview']
+  for extra in (['--summary'], ['--gamma', '1.21'], ['--mixing-limits', '.005', '5', '15']):
+    with pytest.raises(SystemExit):
+      visual_cli.main(['--washed', *opts, *extra])
+    ####
+  ####
+  for err in ('--gamma 1', '--gamma nan', '--mixing-limits 0 5 10', '--mixing-limits .5 -1 20',
+              '--mixing-limits .1 5 inf', '--ambient-pressure 0 --crosswind 0 0 --mixing-limits .1 5 10'):
+    with pytest.raises(SystemExit):
+      visual_cli.main(['--full', *opts, *err.split()])
+    ####
+  ####
+  assert not out.exists()
+  capsys.readouterr()
+  assert visual_cli.main(['--full', *opts, '--summary', '--gamma', '1.3', '--mixing-limits', '.005', '5', '12',
+                          '--minimum-exhaust', '.17', '--align-exhaust']) == 0
+  text = capsys.readouterr().out
+  state = json.loads((out/'visual_full.json').read_bytes())
+  actual = FullPlumeCase.model_validate_json(json.dumps(state['config']), strict=True)
+  assert actual.gas.gamma == 1.3 and actual.ambient_gas == case.ambient_gas
+  assert actual.gas.molar_mass_kg_per_mol == case.gas.molar_mass_kg_per_mol
+  assert actual.gas.species_mass_fractions == case.gas.species_mass_fractions
+  assert actual.extent == case.with_mixing_limits(.005, 5., 12.).extent
+  assert state['plume_end_m'] is not None and state['mesh_minimum_exhaust'] == .17
+  assert 'Every ring' in text and 'exhaust <= 0.5%' in text and 'within 5 K and 12 m/s' in text
+  assert f"{state['plume_end_m']:.5g} m path" in text and 'Mixing endpoint' in text
+  assert '>=17%' in text
+  for part in state['inventory']:
+    if part['part'] != 'minimum':
+      continue
+    ####
+    marker = f">={100*part['minimum']:g}%"
+    line = next(s for s in text.splitlines() if s.startswith(marker))
+    data = [part['end_m'], part['maximum_diameter_m'], part['volume_m3']]
+    data.extend(part['fields'][field][1] for field in ('temperature_K', 'pressure_Pa', 'density_kgpm3'))
+    data.append(part['fields']['mach'][2])
+    assert line.split()[1:] == [f'{x:.4g}' for x in data]
+  ####
+  assert src.read_text() == case.model_dump_json()
+####
+
+
+def test_summary_does_not_turn_windows_and_early_stops_into_complete_plumes(washed):
+  report = sizing_summary(full_record(washed))
+  assert 'Pressure decay' in report and 'on one grid' in report
+  vacuum = _case(ambient_pressure_Pa=0., wind_mps=(0., 0., 0.))
+  window = sizing_summary(full_record(solve_full_plume(vacuum)))
+  assert 'Expansion window' in window and 'No mixing endpoint' in window and '>=10%' not in window
+  limit = washed.case.extent.model_copy(update={'max_arc_length_m': 1.e-6})
+  short = sizing_summary(full_record(solve_full_plume(washed.case.model_copy(update={'extent': limit}))))
+  assert 'Retained segment' in short and 'Pressure decay unconfirmed' in short
+  assert 'Volume-weighted means' not in short
+  bulk = sizing_summary(full_record(solve_full_plume(_case(ambient_pressure_Pa=100., verification_rings=[64]))))
+  assert 'Bulk adjustment' in bulk and 'unresolved' in bulk and '0 cycles' not in bulk
 ####
 
 

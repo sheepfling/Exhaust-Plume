@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 from argparse import ArgumentParser, Namespace
+import json
 from math import isfinite
 from pathlib import Path
 import sys
 
 from exhaust_plume.contracts.errors import ProviderError
 from exhaust_plume.products._export_staging import stage_exports
-from exhaust_plume.products._visual_full import export_full
+from exhaust_plume.products._visual_full import export_full, sizing_summary
 from exhaust_plume.products._visual_regions import export_partition, export_regions
 from exhaust_plume.products._visual_train import export_train
 from exhaust_plume.products._visual_washed import export_washed
@@ -41,7 +42,8 @@ def _export_zones(args: Namespace, time_s: float) -> tuple[Path, ...]:
       angular_expansion=bool(args.angular_expansion), minimum_bend_radii=args.minimum_bend_radii, sonic_start=args.sonic_start,
       altitude_km=args.altitude_km, ambient_pressure_Pa=args.ambient_pressure,
       ambient_temperature_K=args.ambient_temperature, total_pressure_Pa=args.total_pressure,
-      total_temperature_K=args.total_temperature,
+      total_temperature_K=args.total_temperature, gamma=args.gamma,
+      mixing_limits=tuple(args.mixing_limits) if args.mixing_limits else None,
       crosswind_mps=None if args.crosswind is None else (args.crosswind[0], args.crosswind[1]),
     )
   ####
@@ -120,6 +122,12 @@ def main(argv: list[str] | None = None) -> int:
                       help='With --full, set reservoir total pressure in Pa.')
   parser.add_argument('--total-temperature', type=float, metavar='K',
                       help='With --full, set reservoir total temperature in K.')
+  parser.add_argument('--gamma', type=float, metavar='RATIO',
+                      help='With --full, set the constant heat capacity ratio of the nozzle gas. Ambient gas is unchanged.')
+  parser.add_argument('--mixing-limits', nargs=3, type=float, metavar=('FRACTION', 'K', 'MPS'),
+                      help='With --full, set maximum exhaust mass fraction, temperature difference and relative speed at the mixing endpoint.')
+  parser.add_argument('--summary', action='store_true', default=None,
+                      help='With --full, print the regional sizes, gas properties, pressure result and limits.')
   parser.add_argument('--free-density-ratio', type=float, metavar='RATIO',
                       help='With --full in a rarefied ambient or vacuum, stop the expansion at this fraction of exit density or an earlier model limit.')
   parser.add_argument('--split-regions', action='store_true', default=None,
@@ -146,7 +154,7 @@ def main(argv: list[str] | None = None) -> int:
   if args.mode != 'full':
     for key in ('nozzle_family', 'area_ratio', 'throat_area', 'lip_angle', 'altitude_km', 'ambient_pressure', 'ambient_temperature', 'crosswind', 'total_pressure', 'total_temperature',
                 'free_density_ratio', 'angular_expansion', 'minimum_bend_radii', 'sonic_start', 'split_regions', 'align_exhaust',
-                'pressure_checks', 'mixing_resolution'):
+                'pressure_checks', 'mixing_resolution', 'gamma', 'mixing_limits', 'summary'):
       if getattr(args, key) is not None:
         parser.error(f'--{key.replace("_", "-")} requires --full')
       ####
@@ -182,6 +190,10 @@ def main(argv: list[str] | None = None) -> int:
       paths = _export_zones(args, time_s)
     except (ArithmeticError, OSError, ProviderError, ValueError) as error:
       parser.error(str(error))
+    ####
+    if args.summary:
+      data = args.output_dir/'visual_full.json'
+      print(sizing_summary(json.loads(data.read_bytes())))
     ####
     for path in paths:
       print(path)
