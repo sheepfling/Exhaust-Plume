@@ -89,15 +89,15 @@ body.turns .multi,body.expansion .multi,body.expansion #concentrations,body.expa
 <body>
 <header><div class="wrap row"><div><div class="small">Radiant Plume &nbsp; / &nbsp; Exploratory sizing</div>
 <h1>Full plume dimensions</h1></div>
-<nav id="windowNav" hidden><a href="index.html">Coverage matrix</a><a href="full.html">Full plumes</a><a href="expansion_v1.csv" download>Density windows CSV</a></nav>
+<nav id="windowNav" hidden><a href="index.html">Coverage matrix</a><a href="full.html">Full plumes</a><a href="expansion_reference.html">Free-jet comparison</a><a href="expansion_v1.csv" download id="windowCsv">Density windows CSV</a></nav>
 <nav id="weakNav" hidden><a href="index.html">Coverage matrix</a><a href="full.html">Full plumes</a><a href="wind_limits_v1.csv" download>Wind sweep CSV</a></nav>
 <nav class="multi"><a href="index.html">Coverage matrix</a><a href="wind_limits.html">Wind limits</a><a href="expansion.html">Thin air &amp; vacuum</a><a href="full_plumes_v1.csv" download>All cases CSV</a>
 <a href="full_sensitivity_v1.csv" download>Sensitivity CSV</a></nav></div></header>
 <main>
 <section>
 <div id="windowPanel" hidden>
-<div class="row"><h2>Size at a specified density</h2><a id="windowReturn">View this source in the full atlas</a></div>
-<p class="sub">An unmixed expansion remains 100% exhaust by mass. Choose a fraction of the exit density to bound the part you want to inspect. The calculation stops sooner if the gas reaches ambient pressure. No wind coupling or plume endpoint is inferred.</p>
+<div class="row"><h2 id="windowHeading">Size at a specified density</h2><a id="windowReturn">View this source in the full atlas</a></div>
+<div class="row"><p id="windowIntro" class="sub">Each section has uniform density. Choose a fraction of the exit density. Ambient pressure can stop the calculation earlier. The jet remains unmixed.</p><a id="otherWindow">Compare a radial profile →</a></div>
 <div id="windowMenu" class="filters">
 <label>Surroundings<select id="windowAmbient"></select></label>
 <label>Throat area<select id="windowArea"></select></label>
@@ -106,7 +106,9 @@ body.turns .multi,body.expansion .multi,body.expansion #concentrations,body.expa
 <label>Density left<select id="windowRatio"></select></label>
 </div>
 <div class="scroll"><table id="densityTable"></table></div>
-<p class="sub">Select a row for its geometry and gas states. Window length and diameter refer to the last retained section. Pressure can stop expansion before the requested density. Temperatures below 100 K are especially uncertain.</p>
+<p class="sub" id="windowNote">Choose a row to inspect the retained gas. No wind coupling or mixing endpoint is inferred. The uniform model substantially overstates half-density width in the sonic comparison. Temperatures below 100 K are especially uncertain.</p>
+<details id="radialTip" hidden><summary>Compare the axis, outer ring and edge limit</summary>
+<div class="scroll"><table id="radialData"></table></div><p class="sub" id="tipWidths"></p><p class="sub">One state belongs to each annulus. The edge check evaluates an infinitesimal streamline at the rim and carries no separate gas volume. At a wide lip the constraint can stop the field almost immediately, even while the center is dense.</p></details>
 <details id="windowChecks"><summary>Check length and diameter at higher resolution</summary>
 <div class="scroll"><table id="windowGrids"></table></div>
 <p id="windowChange" class="sub"></p></details>
@@ -145,6 +147,7 @@ body.turns .multi,body.expansion .multi,body.expansion #concentrations,body.expa
 </div>
 <div id="inputs" class="sub"></div>
 <a id="windowLink" class="sub" hidden>Compare size at six density levels for this source →</a>
+<a id="angularLink" class="sub" hidden>Compare a radial expansion with a separate edge limit →</a>
 <a id="turnLinks" class="sub" hidden>Check this nozzle at every 1 m/s from 0 to 50 m/s →</a>
 <details id="custom">
 <summary>Set your own exit diameter</summary>
@@ -1864,9 +1867,10 @@ function resizeCase(c,throat){
   return out;
  }
  for(const key of ['shock_end_m','plume_end_m'])if(c[key]!=null)resized[key]=c[key]*f;
- for(const key of ['retained','disturbance_limits','wind_control','decay_range','expansion'])if(c[key])resized[key]=distances(c[key]);
+ for(const key of ['retained','disturbance_limits','wind_control','decay_range','expansion','angular'])if(c[key])resized[key]=distances(c[key]);
  for(const key of ['radial_checks','cells','dilution','concentration_regions'])resized[key]=c[key].map(distances);
  resized.exhaust_diameters=Object.fromEntries(Object.entries(c.exhaust_diameters).map(([key,val])=>[key,distances(val)]));
+ if(c.angular)resized.angular.edge_knudsen=c.angular.edge_knudsen/f;
  resized.maximum_core_knudsen=c.maximum_core_knudsen==null?null:c.maximum_core_knudsen/f;
  resized.uniform_atmosphere_caution=!!c.ambient_scale_height_m&&Math.max(resized.retained.path_length_m,resized.retained.maximum_diameter_m)>.1*c.ambient_scale_height_m;
  return resized;
@@ -1896,7 +1900,7 @@ $('resizeForm').onsubmit=e=>{
 };
 $('originalSize').onclick=()=>resizeTo(null);
 // Use density relative to the local nozzle exit for unmixed launches.
-const expansion=cases[0].suite==='expansion',windowsBySource=new Map();
+const angularView=cases[0].suite==='angular',expansion=angularView||cases[0].suite==='expansion',windowsBySource=new Map();
 const targetRatio=c=>c.config.extent.free_density_ratio;
 const environmentKey=c=>c.height_km==null?'p'+c.config.ambient_pressure_Pa:'z'+c.height_km;
 const windowDesign=c=>variant(c)+'-'+c.area_ratio;
@@ -1923,6 +1927,16 @@ if(expansion){
  document.title='Expansion in thin air and vacuum · Radiant Plume';
  document.querySelector('h1').textContent='Expansion in thin air and vacuum';
  $('windowNav').hidden=$('windowPanel').hidden=false;
+ if(angularView){
+  document.title='Radial expansion · Radiant Plume';
+  document.querySelector('h1').textContent='Radial expansion in thin air and vacuum';
+  $('windowCsv').href='angular_v1.csv';put('windowCsv','Radial windows CSV');
+  put('windowHeading','Size at a specified centerline density');
+  put('windowIntro','Gas varies from the axis to the rim. A pressure or rarefaction limit in the outer gas can stop the calculation before the axis reaches your target.');
+  put('windowNote','Choose a row for the last retained section. Gas values in the table are on the axis. Each window is unmixed. No wind coupling, mixing endpoint or physical edge is established. The radial model is experimental.');
+  put('otherWindow','Compare a uniform section →');
+ }
+
  for(const c of cases){
   if(!windowsBySource.has(c.source_id))windowsBySource.set(c.source_id,[]);
   windowsBySource.get(c.source_id).push(c);
@@ -1933,11 +1947,14 @@ function densityControls(c){
  const name=reference.source_id+'-still',suffix=c.similarity?'?throat='+c.similarity.throat_m2:'';
  if(!expansion){
   const offer=!single&&reference.route==='free';
-  $('windowLink').hidden=!offer;
+  $('windowLink').hidden=$('angularLink').hidden=!offer;
+  if(offer)$('angularLink').href='angular.html#'+encodeURIComponent(name)+'-angular'+suffix;
   if(offer)$('windowLink').href='expansion.html#'+encodeURIComponent(name)+suffix;
   return;
  }
  $('windowReturn').href='full.html#'+encodeURIComponent(name)+suffix;
+ $('otherWindow').href=angularView?'expansion.html#'+encodeURIComponent(reference.case_id.replace(/-angular$/,''))+suffix:
+  'angular.html#'+encodeURIComponent(reference.case_id+'-angular')+suffix;
  let pool=cases;
  for(const [id,get,label] of toolsForWindows){
   const choices=[...new Map(pool.map(r=>[get(r),label(r)])).entries()];
@@ -1951,15 +1968,27 @@ function densityControls(c){
  const list=windowsBySource.get(reference.source_id);
  const body=table('densityTable',['Requested','Window','Diameter','Stop','Density left','Density · kg/m³','Pressure','Temperature','Mach']);
  for(const row of list){
-  const s=atSize(row),v=s.retained,r=s.ranges;
+  const s=atSize(row),v=s.retained,r=s.ranges,a=s.angular;
+  const status={'density-window':'Density','ambient-pressure':'Pressure first','jet-knudsen-limit':'Rarefied edge'};
   const text=blocked(s)?['Rerun',...Array(7).fill('—')]:
-    [metres(v.path_length_m),metres(v.maximum_diameter_m),s.stop==='density-window'?'Density':'Pressure first',pct(row.expansion.actual_density_ratio),
-     num(r.density_kgpm3[0]),pressure(r.pressure_Pa[0]),num(r.temperature_K[0])+' K',num(r.mach[1])];
+    [metres(v.path_length_m),metres(v.maximum_diameter_m),status[s.stop],pct(row.expansion.actual_density_ratio),
+     num(a?.axis_density_kgpm3??r.density_kgpm3[0]),pressure(a?.axis_static_pressure_Pa??r.pressure_Pa[0]),
+     num(a?.axis_static_temperature_K??r.temperature_K[0])+' K',num(a?.axis_mach??r.mach[1])];
   const tr=item(body,['',...text]);tr.classList.toggle('current',row===reference);
   action(tr.cells[0],pct(targetRatio(row)),()=>display(row));
  }
  $('windowChecks').hidden=blocked(c);
+ $('radialTip').hidden=!angularView||blocked(c);
  if(blocked(c))return;
+ if(c.angular){
+  const a=c.angular,body=table('radialData',['Location','Temperature','Static pressure','Density · kg/m³','Mach']);
+  for(const [key,title] of [['axis','Axis'],['rim','Outermost ring']]){
+   item(body,[title,num(a[key+'_static_temperature_K'])+' K',pressure(a[key+'_static_pressure_Pa']),num(a[key+'_density_kgpm3']),num(a[key+'_mach'])]);
+  }
+  item(body,['Edge check',num(a.edge_temperature_K)+' K',pressure(a.edge_pressure_Pa),'—','—']);
+  put('tipWidths','Width at half the local axis density '+metres(a.half_density_width_m)+'. Width carrying 90% of exhaust '+metres(c.exhaust_diameters['90pct'].tip_m)+
+   '. Full width '+metres(c.retained.maximum_diameter_m)+'. Edge Knudsen number '+num(a.edge_knudsen)+' at a limit of '+num(c.config.knudsen_limit)+'.');
+ }
  const ref=c.expansion,d=c.retained;
  const grid=table('windowGrids',['Method','Length','Diameter']);
  item(grid,['64 rings · 97 stations',metres(d.path_length_m),metres(d.maximum_diameter_m)]);
@@ -1968,7 +1997,7 @@ function densityControls(c){
  }
  if(ref.integral_length_m!=null)item(grid,['Continuous parallel exit',metres(ref.integral_length_m),metres(ref.integral_diameter_m)]);
  put('windowChange','Largest relative differences from 64 rings · length '+pct(ref.relative_length_change)+' · diameter '+pct(ref.relative_diameter_change)+
-  '. '+(ref.integral_length_m==null?'The inclined exit uses the two finer grids. ':'The angular integral supplies a separate check for a parallel exit. ')+
+  '. '+(angularView?'The density, pressure or edge limit is the same on each grid. ':ref.integral_length_m==null?'The inclined exit uses the two finer grids. ':'The angular integral supplies a separate check for a parallel exit. ')+
   'This tests the numerical calculation. The model omits collisions with ambient gas, phase changes and any later mixing.');
 }
 // Wind limits for the 21 sources whose full crosswind sweep fails.
@@ -2082,6 +2111,7 @@ function unpack(c){
  const read=s=>Uint8Array.from(atob(s),ch=>ch.charCodeAt(0)).buffer;
  const coords=new Float32Array(read(raw.geometry)),counts=new Uint16Array(read(raw.concentration));
  function decode([a,b,s]){return Float64Array.from(new Uint16Array(read(s)),v=>Math.exp(a+(b-a)*v/65535))}
+ const radial=raw.radial&&new Float32Array(read(raw.radial));
  const T=raw.depth&&decode(raw.temperature),P=raw.depth&&decode(raw.pressure);
  const R=gasR(gas),Ra=gasR(air),cp=gas.gamma*R/(gas.gamma-1),cpa=air.gamma*Ra/(air.gamma-1);
  function state(t,p,v,f){
@@ -2119,6 +2149,7 @@ function unpack(c){
   }
   const z={s:s*D,x:x*D,y:y*D,r:r*D,a:a*D,tx,ty,bulk,core,carry90:carry90*D,carry99:carry99*D,
    layer:t>0?state(t,c.config.ambient_pressure_Pa,v,f):null};
+  if(radial)z.edges=radial.subarray(result.length*raw.depth,(result.length+1)*raw.depth);
   z.rings=layers(z,f,v);
   const len=c.concentration_regions.length;
   z.counts=counts.subarray(result.length*len,(result.length+1)*len);
@@ -2128,6 +2159,12 @@ function unpack(c){
 }
 function at(z,r){
  if(z.a>0&&(Math.abs(r)<=z.a||!z.layer)){
+  if(z.edges){
+   const q=Math.abs(r)/z.a;
+   let lo=0,hi=z.edges.length-1;
+   while(lo<hi){const mid=(lo+hi)>>1;if(z.edges[mid]<q)lo=mid+1;else hi=mid}
+   return z.core[lo];
+  }
   return z.core[Math.min(z.core.length-1,Math.round(Math.abs(r)/z.a*(z.core.length-1)))];
  }
  return (z.rings.find(k=>k.r>=Math.abs(r))||z.rings.at(-1)).gas;
@@ -2239,7 +2276,12 @@ function outline(){
     }
    }
   }
-  if(a.a>0){
+  if(a.edges&&b.edges){
+   for(let j=0;j<a.edges.length;j++){
+    for(const sign of [-1,1])band(sign*a.a*(a.edges[j-1]??0),sign*a.a*a.edges[j],
+     sign*b.a*(b.edges[j-1]??0),sign*b.a*b.edges[j],a.core[j][key]);
+   }
+  }else if(a.a>0){
    const n=Math.max(1,Math.min(a.core.length,Math.ceil(scale*a.a)));
    for(let j=-n;j<n;j++){
     const lo=j/n,hi=(j+1)/n;
@@ -2459,8 +2501,9 @@ function numbers(){
  }
  localConcentrations(c);windComparison(c);
  if(c.route==='free'){
-  const left=c.ranges.density_kgpm3[0]/c.exit.density_kgpm3;
-  $('status').append(' Density at the last section is '+pct(left)+' of its exit value.'+
+  const left=c.angular?.axis_density_ratio??c.ranges.density_kgpm3[0]/c.exit.density_kgpm3;
+  if(c.angular)$('status').append(' Experimental angular profile. Width at half the last centerline density is '+metres(c.angular.half_density_width_m)+'.');
+  $('status').append((c.angular?' Centerline density':' Density')+' at the last section is '+pct(left)+' of its exit value.'+
    (c.stop==='ambient-pressure'?' Ambient pressure was reached before further expansion.':
     c.stop==='jet-knudsen-limit'?' Further expansion requires a kinetic model.':''));
  }
@@ -2735,7 +2778,7 @@ function mesh(cut){
  });
  const extras={case_id:current.case_id,model:current.model_id,channel:key,range:current.ranges[key],cutaway:cut,
   units:'m',frame_id:current.frame_id,route:current.route,stop:current.stop,source_digest_sha256:current.source_digest_sha256,
-  similarity:current.similarity,
+  similarity:current.similarity,free_profile:current.route==='free'?(current.angular?'angular':'uniform'):null,
   mixing_profile:current.mixing_profile,displayed_length_m:(view.tip||view.at(-1)).s,extent_estimate_m:current.plume_end_m,
   minimum_exhaust_fraction:region?.mass_fraction??null,concentration_region:region,
   applicability:'exploratory',sampled_preview:true,production_claim_allowed:false};
@@ -2762,7 +2805,7 @@ $('download').onclick=()=>saveFile(new Blob([JSON.stringify(config,null,2)+'\n']
 function load(){
  const [name,query]=location.hash.slice(1).split('?');
  let id=name;try{id=decodeURIComponent(name)}catch{}
- const c=ids.get(id)||ids.get('T2-A2-G2-under-wind')||ids.get('npr-round-2-w25')||ids.get('T2-A2-G2-vacuum-still-rho0.1')||cases[0];
+ const c=ids.get(id)||ids.get('T2-A2-G2-under-wind')||ids.get('npr-round-2-w25')||ids.get('T2-A2-G2-vacuum-still-rho0.1')||ids.get('T2-sonic-G2-vacuum-still-rho0.1-angular')||cases[0];
  const throat=Number(new URLSearchParams(query).get('throat'));
  customArea=ids.has(id)&&Math.fround(throat)>0&&Number.isFinite(Math.fround(throat))?throat:null;
  sizes.clear();display(c);

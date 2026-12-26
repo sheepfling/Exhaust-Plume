@@ -4,6 +4,32 @@ The [coverage matrix and master roadmap](product_suite_master_plan_v1.md)
 owns current scope, status and priorities. Earlier queues in this ledger
 describe their respective candidates.
 
+### 2026-12-26 — Angular expansion and the sonic free-jet comparison
+
+The new [radial calculation](coverage/angular.html) keeps the earlier
+[uniform calculation](coverage/expansion.html) as a control. Compare
+the same 161 launches at the same six density levels. The first
+prototype used equally spaced nozzle radii and grid-dependent
+outer-ring checks. The event changed with resolution in 93 requests.
+Clustering near the lip left seven. Evaluating the limiting streamline
+separately gives the same stop on 64, 128 and 256 rings in every request.
+Of 966 requests, 393 reach ambient pressure, 314 reach the local
+Knudsen limit and 259 reach the requested density on the axis. The
+longest relative length change is under 0.85%. In 192 requests the
+constraint acts before 1% of an exit diameter. Very low modeled
+temperatures are common. See the [guard table](coverage/angular_v1.csv).
+
+After freezing the [uniform protocol](validation/supplements/ashkenas_sherman_free_expansion_v1/protocol.json)
+at `a775742d`, we examined the errors and developed the angular model.
+RMS width error against the characteristics fit is 8.54% on the 64-ring
+mesh, 6.59% at 128 and 7.11% at 256. The uniform control misses by
+134%. In the [separate 40-point comparison](coverage/expansion_reference.html),
+RMS radial Mach error changes from 18.19% to 4.35%. The near-lip
+variation remains too weak. This comparison needs independent follow-up.
+Each grid also integrates every occupied annulus to check the 90% and
+99% exhaust-flow widths. That caught a transport bug when the grid
+changed from uniform radial spacing to finer rings near the lip.
+
 ### 2026-12-26 — Sizing unmixed launches
 
 The [density study](coverage/expansion.html) compares 55 vacuum and
