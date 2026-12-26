@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from enum import Enum
 import hashlib
 import json
-from math import isfinite, log, sqrt
+from math import fsum, isfinite, log, sqrt
 from typing import Any
 
 import numpy as np
@@ -4187,10 +4187,9 @@ def _audit_field(
     ####
   ####
   residual = np.zeros_like(states)
-  global_boundary_fluxes = np.zeros(
-    (len(_GLOBAL_BOUNDARY_SURFACE_NAMES), 4),
-    dtype=float,
-  )
+  # Sum each physical surface independently. Inlet and outlet energy
+  # fluxes can nearly cancel, exposing errors from sequential addition.
+  surface_terms: list[list[np.ndarray]] = [[] for _ in _GLOBAL_BOUNDARY_SURFACE_NAMES]
   global_explicit_source_integral = np.zeros(4, dtype=float)
   top_pressure = np.zeros(axial_count, dtype=float)
   top_normal_velocity = np.zeros(axial_count, dtype=float)
@@ -4581,10 +4580,7 @@ def _audit_field(
           boundary_surface_index = 0
         ####
         if boundary_surface_index is not None:
-          global_boundary_fluxes[boundary_surface_index] += np.asarray(
-            flux,
-            dtype=float,
-          )
+          surface_terms[boundary_surface_index].append(np.array(flux, dtype=float))
         ####
         residual[i, j] += flux
         wave_sum += wave * length
@@ -4664,8 +4660,11 @@ def _audit_field(
       ####
     ####
   ####
-  global_cell_residual_sum = np.sum(residual, axis=(0, 1))
-  global_boundary_flux_sum = np.sum(global_boundary_fluxes, axis=0)
+  global_boundary_fluxes = np.asarray([
+    [fsum(face[k] for face in terms) for k in range(4)] for terms in surface_terms
+  ])
+  global_cell_residual_sum = np.asarray([fsum(residual[:, :, k].flat) for k in range(4)])
+  global_boundary_flux_sum = np.asarray([fsum(column) for column in global_boundary_fluxes.T])
   global_balance_replay_error = (
     global_cell_residual_sum
     - global_boundary_flux_sum

@@ -7960,6 +7960,28 @@ def test_reflected_domain_alternating_source_measurement_rejects_changed_raw_row
 ####
 
 
+def test_alternating_shock_default_turn_is_inward_and_opposite_turn_fails_closed():
+  field, patch = _patch()
+  ambient = field.ambient_boundary.ambient_pressure_Pa
+  assert ambient is not None
+  source = solve_reflected_domain_alternating_source(
+    patch, ambient, incoming_handoff=_handoff(field),
+  )
+  inward = solve_reflected_domain_alternating_physical_field(source, 0.05)
+  explicit = solve_reflected_domain_alternating_physical_field(source, 0.05, compression_turn_sign=-1)
+  assert inward.converged and explicit.converged
+  assert inward.compression_turn_sign == explicit.compression_turn_sign == -1
+  assert inward.field is not None and explicit.field is not None
+  assert inward.field.shock_boundary_points_m == explicit.field.shock_boundary_points_m
+  assert inward.field.shock_boundary_points_m[-1][1] == pytest.approx(0.)
+  outward = solve_reflected_domain_alternating_physical_field(source, 0.05, compression_turn_sign=1)
+  assert not outward.converged
+  assert outward.compression_turn_sign == 1
+  assert 'does not travel toward the centerline' in outward.message
+  assert not inward.production_claim_allowed and not outward.production_claim_allowed
+####
+
+
 def test_reflected_domain_alternating_source_couples_to_physical_shock_field():
   field, patch = _patch()
   ambient_pressure = field.ambient_boundary.ambient_pressure_Pa

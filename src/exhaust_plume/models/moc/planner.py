@@ -18413,7 +18413,7 @@ def plan_reflected_domain_alternating_source_chain_sequence(
   outer_source_index: int = 0,
   use_outer_seed_attachment: bool = False,
   use_trace_referenced_profile: bool = False,
-  compression_turn_sign: int = 1,
+  compression_turn_sign: int = -1,
   target_centerline_y_m: float = 0.0,
   target_centerline_flow_angle_rad: float = 0.0,
   attachment_angle_half_width_rad: float = 1.0e-6,
@@ -18435,6 +18435,9 @@ def plan_reflected_domain_alternating_source_chain_sequence(
   ] | None = None,
 ) -> MocChainPlannerResult:
   """Plan a sequence of fresh alternating-source physical shock cells.
+
+  The default turn is inward, matching the descending shock at the
+  upper boundary. Each continuation keeps the requested sign.
 
   ``initial_source_band`` supplies the domain for the first continued cell.
   Every later ``source_band_at`` call must return a newly solved alternating
@@ -18893,7 +18896,7 @@ def plan_reflected_domain_alternating_source_chain_from_physical_field(
   source_sample_count: int = 6,
   outer_source_index: int = 0,
   use_trace_referenced_profile: bool = False,
-  compression_turn_sign: int = 1,
+  compression_turn_sign: int = -1,
   target_centerline_y_m: float = 0.0,
   target_centerline_flow_angle_rad: float = 0.0,
   attachment_angle_half_width_rad: float = 1.0e-6,
@@ -18922,6 +18925,9 @@ def plan_reflected_domain_alternating_source_chain_from_physical_field(
   ] | None = None,
 ) -> MocChainPlannerResult:
   """Plan a fresh-band alternating chain from accepted physical fields.
+
+  The default compression turns toward the centerline. An explicit
+  sign is passed unchanged to every projected band.
 
   The first source band is projected from ``seed`` and each later band is
   projected from the field accepted for the preceding chain cell.  The

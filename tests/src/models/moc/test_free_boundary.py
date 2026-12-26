@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
+from math import atan, cos, sin, sqrt
 from types import SimpleNamespace
 
 import pytest
@@ -1482,6 +1483,48 @@ def test_uniform_constant_turn_fails_closed_on_unsupported_geometry() -> None:
   assert result.field is not None
   assert result.field.status is MocPostShockFieldStatus.GEOMETRY_FAILURE
   assert 'behind_first_ray' in result.message
+####
+
+
+@pytest.mark.parametrize('intervals', [8, 16, 32])
+def test_trace_seeded_shock_integrates_a_known_curve(intervals: int) -> None:
+  # Prescribe cot(beta) as a quadratic in the distance below the lip.
+  # With axial incident flow this is precisely dx/d(1-y). The
+  # theta-beta-M relation supplies angles to the ordinary turn solver.
+  cot_mu = sqrt(3.0)
+  amplitude = 0.1
+
+  def axial(point):
+    return CharacteristicState(point[0], point[1], 0., 2., 1.4)
+  ####
+
+  def turn(_index, point):
+    y = point[1]
+    cot_beta = cot_mu - 4.0*amplitude*y*(1.0-y)
+    beta = atan(1.0/cot_beta)
+    return -atan(2.0*cot_beta*(4.0*sin(beta)**2-1.0)/(4.0*(1.4+cos(2.0*beta))+2.0))
+  ####
+
+  trace = tuple(
+    MocChainBoundarySample(state=axial((cot_mu*t, 1.-t)), total_pressure_Pa=100000.*1.8**3.5)
+    for t in (0., 1.)
+  )
+  for seed, order in ((None, 2), (trace, 3)):
+    field = solve_marched_attached_shock_field(
+      axial, lambda _: 100000., (0., 1.), downstream_flow_angle_at=turn,
+      allow_negative_turn=True, allow_zero_strength_start=True,
+      allow_zero_strength_endpoints=True, zero_strength_start_trace=seed,
+      sample_count=intervals+1, shock_angle_tolerance_rad=0.02,
+    )
+    assert field.converged
+    assert len(field.shock_points_m) == intervals+1
+    exact_end_x = cot_mu - 2.0*amplitude/3.0
+    # Trapezoidal integration has the same positive error on every
+    # interval. On the reflected path only the first interval has it.
+    assert field.shock_points_m[-1][0]-exact_end_x == pytest.approx(
+      2.0*amplitude/(3.0*intervals**order), rel=1.e-7, abs=1.e-12,
+    )
+  ####
 ####
 
 

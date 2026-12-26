@@ -938,8 +938,11 @@ def solve_marched_attached_shock_field(
   pressure.  The downstream flow-angle callback supplies the local turn
   boundary condition. The shock tangent is ``theta_upstream + beta`` for a
   positive signed turn and ``theta_upstream - beta`` for an explicitly
-  allowed negative turn or zero-strength endpoint. A trapezoidal march in
-  ``x(y)`` generates the next point. The generated samples are rechecked by
+  allowed negative turn or zero-strength endpoint. A trapezoidal step in
+  ``x(y)`` starts the march. With a retained Mach-wave trace the reflected
+  chain uses third-order Adams–Moulton integration on later intervals to
+  reduce accumulated spacing error. A direct attachment keeps the original
+  two-point quadrature. The generated samples are rechecked by
   :func:`fit_attached_shock_boundary` before the complete post-shock field is
   assembled.
 
@@ -1312,6 +1315,7 @@ def solve_marched_attached_shock_field(
   upstream_pressures.append(current_sample.upstream_pressure_Pa)
   downstream_angles.append(current_sample.downstream_flow_angle_rad)
 
+  previous_slope = None
   for index in range(1, sample_count):
     next_y = start[1] + index * dy
     tangent = current_sample.shock_angle_rad
@@ -1351,7 +1355,17 @@ def solve_marched_attached_shock_field(
       ####
       next_sample = candidate_sample
       next_tangent = candidate_sample.shock_angle_rad
-      updated_x = current_point[0] + dy * 0.5 * (1.0 / tan(tangent) + 1.0 / tan(next_tangent))
+      # For a trace-seeded reflection, integrate the quadratic through
+      # three slopes on the uniform y grid. The new slope belongs to
+      # the same endpoint the corrector is solving for.
+      slope = 1.0 / tan(tangent)
+      candidate_slope = 1.0 / tan(next_tangent)
+      if start_trace is None or previous_slope is None:
+        average = 0.5 * (slope + candidate_slope)
+      else:
+        average = (5.0 * candidate_slope + 8.0 * slope - previous_slope) / 12.0
+      ####
+      updated_x = current_point[0] + dy * average
       if abs(updated_x - next_x) <= position_tolerance_m:
         next_x = updated_x
         final_sample, final_error, final_status = evaluate(
@@ -1404,6 +1418,7 @@ def solve_marched_attached_shock_field(
         message=f'shock segment {index - 1} produced no endpoint sample',
       )
     ####
+    previous_slope = 1.0 / tan(tangent)
     current_point = (float(next_x), float(next_y))
     if current_point[0] <= points[-1][0] + position_tolerance_m:
       return _failure(

@@ -4151,7 +4151,7 @@ def solve_reflected_domain_alternating_physical_field(
   use_outer_seed_attachment: bool = False,
   use_trace_referenced_profile: bool = False,
   compression_envelope_skew: float = 0.0,
-  compression_turn_sign: int = 1,
+  compression_turn_sign: int = -1,
   target_centerline_y_m: float = 0.0,
   target_centerline_flow_angle_rad: float = 0.0,
   attachment_angle_half_width_rad: float = 1.0e-6,
@@ -4197,11 +4197,10 @@ def solve_reflected_domain_alternating_physical_field(
   condition.
 
   ``compression_turn_sign`` selects the signed side of the compression turn:
-  ``+1`` retains the established convention and ``-1`` requests the explicit
-  reflected-shock convention.  The amplitude remains a positive magnitude;
-  negative turns are passed only through the explicit negative-turn shock
-  branch.  This controls a research profile and does not establish global
-  closure or production validity.
+  ``-1`` defaults to the inward shock, with tangent angle theta minus
+  beta. A positive turn uses theta plus beta and must still travel
+  toward the centerline. The amplitude remains a positive magnitude.
+  Both branches remain research profiles.
 
   The source callbacks remain bounded by ``source_band``.  If a candidate
   shock leaves that finite source domain, the underlying physical solver
@@ -4721,7 +4720,7 @@ def solve_reflected_domain_solver_owned_first_cell(
   maximum_bracket_scan_samples: int = 0,
   compression_envelope_skew: float = 0.0,
   use_trace_referenced_profile: bool = False,
-  compression_turn_sign: int = 1,
+  compression_turn_sign: int = -1,
 ) -> MocReflectedDomainSolverOwnedFirstCellResult:
   """Iterate a solver-generated first-cell endpoint without shock geometry.
 
@@ -4755,8 +4754,8 @@ def solve_reflected_domain_solver_owned_first_cell(
   next-centerline source pair and it cannot promote a canonical chain cell.
 
   ``compression_turn_sign`` is forwarded to every local physical-field trial
-  and retained in the result. The default ``+1`` preserves the existing turn
-  side; ``-1`` explicitly enables the reflected-compression branch.
+  and retained in the result. The default ``-1`` selects the inward
+  reflected compression. An explicit ``+1`` selects the other side.
   """
 
   resolved_target_index: int | None = None
@@ -5332,7 +5331,7 @@ def solve_reflected_domain_global_shock_remesh(
   maximum_bracket_scan_samples: int = 0,
   maximum_attempts: int = 64,
   use_trace_referenced_profile: bool = False,
-  compression_turn_sign: int = 1,
+  compression_turn_sign: int = -1,
 ) -> MocReflectedDomainGlobalShockRemeshResult:
   """Sweep a bounded global shock-profile remesh over source interfaces.
 
@@ -5349,7 +5348,7 @@ def solve_reflected_domain_global_shock_remesh(
   the first generated centerline state (source indices ``0, 0``); it does not
   reinterpret that front-seed experiment as an ordinary source-row remesh.
   ``compression_turn_sign`` applies to every source/profile attempt and is
-  retained in the remesh report.
+  retained in the remesh report. It defaults to the inward side.
   """
 
   resolved_trace_profile = (
