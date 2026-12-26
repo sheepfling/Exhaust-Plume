@@ -909,8 +909,8 @@ does not close the physical-source gate. One plot-digitized supplement now
 records the Mach-2, `beta=2.00`, centerline curve with page/crop hashes, tick
 calibration, and uncertainty. A bounded `shock-cell-basic-v1` screening run
 places its finest sampled centerline shock intercept at `x/d=4.9854` versus
-the plotted first pressure-peak proxy at `4.8827`; the next centerline pressure
-minimum is `0.3269 p/p_a` in the plot and `1.0000 p/p_a` in the model. The
+the plotted first pressure-peak proxy at `2.8827`; the next centerline pressure
+minimum is `0.3269 p/p_a` in the plot and `0.6700 p/p_a` in the model. The
 comparison is diagnostic-only, has no held-out split, and exposes a pressure
 mismatch. Locate the original arrays or digitize additional Mach-2 cases
 under a predeclared split before provider acceptance. Use these profiles only

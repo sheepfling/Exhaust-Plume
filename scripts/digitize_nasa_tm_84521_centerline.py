@@ -72,8 +72,17 @@ def digitize(plot_path: Path, sample_step: float, source_pdf_path: Path | None) 
   if len(x_tick_centers) != 36:
     raise ValueError(f"expected 36 integer x/d ticks, found {len(x_tick_centers)}")
   ####
-  x_tick_values = np.arange(36, dtype=float)
+  # The first two ticks are upstream of the exit. The printed 0, 5, ...,
+  # 30 are under ticks 2, 7, ..., 32 (zero based). Fitting spacings alone
+  # cannot identify an origin offset. Check independent label positions.
+  x_tick_values = np.arange(-2., 34.)
+  labelled = {0: 160, 5: 315, 10: 469, 15: 622, 20: 773, 25: 926, 30: 1080}
   x_slope, x_intercept = np.polyfit(x_tick_values, x_tick_centers, 1)
+  for label, center in labelled.items():
+    if abs(x_intercept+x_slope*label-center) > 6:
+      raise ValueError(f"x/d = {label} does not align with the printed label")
+    ####
+  ####
   x_axis_fit_rmse_px = float(
       np.sqrt(np.mean((np.asarray(x_tick_centers) - (x_intercept + x_slope * x_tick_values)) ** 2))
   )
@@ -136,7 +145,7 @@ def digitize(plot_path: Path, sample_step: float, source_pdf_path: Path | None) 
   x_uncertainty = 1.5 / x_slope
   p_uncertainty = 1.5 / abs(y_slope)
 
-  sample_start = np.ceil(x_over_d[0] / sample_step) * sample_step
+  sample_start = max(0., np.ceil(x_over_d[0] / sample_step) * sample_step)
   sample_stop = np.floor(x_over_d[-1] / sample_step) * sample_step
   sample_x = np.arange(sample_start, sample_stop + sample_step / 2.0, sample_step)
   sample_y = np.interp(sample_x, x_over_d, p_over_pa)
@@ -164,7 +173,7 @@ def digitize(plot_path: Path, sample_step: float, source_pdf_path: Path | None) 
         peak_indices, peak_properties["prominences"], strict=True
     ):
       x_value = float(x_over_d[index])
-      if x_value < 2.7 or x_value > 30.0:
+      if x_value < 0.7 or x_value > 28.0:
         continue
       ####
       extrema_rows.append(
@@ -190,7 +199,7 @@ def digitize(plot_path: Path, sample_step: float, source_pdf_path: Path | None) 
   first_peak = next(
       row
       for row in extrema_rows
-      if row["kind"] == "maximum" and float(row["x_over_d"]) >= 3.0
+      if row["kind"] == "maximum" and float(row["x_over_d"]) >= 1.0
   )
   peak_x = float(first_peak["x_over_d"])
   first_post_peak_minimum = next(
@@ -207,7 +216,7 @@ def digitize(plot_path: Path, sample_step: float, source_pdf_path: Path | None) 
     filtered = np.convolve(p_over_pa, np.ones(width) / width, mode="same")
     local_maxima, _ = signal.find_peaks(filtered, prominence=0.5, distance=20)
     local_minima, _ = signal.find_peaks(-filtered, prominence=0.5, distance=20)
-    max_index = next(index for index in local_maxima if x_over_d[index] >= 3.0)
+    max_index = next(index for index in local_maxima if x_over_d[index] >= 1.0)
     min_index = next(
         index for index in local_minima if x_over_d[index] > x_over_d[max_index]
     )
@@ -270,6 +279,8 @@ def digitize(plot_path: Path, sample_step: float, source_pdf_path: Path | None) 
               "note": "Perfect-gas mapping of the report's beta=sqrt(M_j^2-1) to a uniform Mach-2 exit state; this is a model-input assumption, not a measured nozzle-exit profile.",
           },
           "axis_calibration": {
+              "x_tick_values": [-2, 33],
+              "printed_x_labels_approx_px": {str(k): v for k, v in labelled.items()},
               "x_pixel_intercept_for_x_over_d_zero": float(x_intercept),
               "x_pixels_per_diameter": float(x_slope),
               "y_pixel_intercept_for_pressure_ratio_zero": float(y_intercept),
@@ -317,7 +328,7 @@ def digitize(plot_path: Path, sample_step: float, source_pdf_path: Path | None) 
                   float(p_uncertainty),
                   float(first_peak["smoothing_sensitivity_p_over_pa"]),
               ),
-              "operator": "first prominent local maximum of the plotted axial centerline static-pressure trace at x/d >= 3",
+              "operator": "first prominent local maximum of the plotted axial centerline static-pressure trace at x/d >= 1",
               "interpretation": "pressure-peak proxy for the first compression/shock location; not an exact measured shock-front coordinate",
           },
           "first_post_peak_pressure_minimum": {
@@ -378,12 +389,12 @@ def main() -> int:
   extrema_path = args.output_dir / "pressure_extrema.csv"
   metadata_path = args.output_dir / "digitization_metadata.json"
   with profile_path.open("w", newline="", encoding="utf-8") as stream:
-    writer = csv.DictWriter(stream, fieldnames=list(output["profile_rows"][0]))
+    writer = csv.DictWriter(stream, fieldnames=list(output["profile_rows"][0]), lineterminator="\n")
     writer.writeheader()
     writer.writerows(output["profile_rows"])
   ####
   with extrema_path.open("w", newline="", encoding="utf-8") as stream:
-    writer = csv.DictWriter(stream, fieldnames=list(output["extrema_rows"][0]))
+    writer = csv.DictWriter(stream, fieldnames=list(output["extrema_rows"][0]), lineterminator="\n")
     writer.writeheader()
     writer.writerows(output["extrema_rows"])
   ####

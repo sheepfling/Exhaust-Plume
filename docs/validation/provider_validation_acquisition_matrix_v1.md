@@ -234,7 +234,7 @@ The official NTRS record links the report PDF; no separate numeric survey
 archive was found. A plot-digitized supplement now records the Mach-2,
 `beta=2.00`, `y/d=0` curve from printed page 28, its pixel crop, calibration,
 uncertainty, and extrema. The first prominent pressure maximum is at
-`x/d=4.8827`; the accompanying comparison with `shock-cell-basic-v1` is
+`x/d=2.8827`; the accompanying comparison with `shock-cell-basic-v1` is
 diagnostic-only and reports a centerline pressure mismatch at the following
 trough. See the
 [`plot-digitized candidate`](supplements/nasa_tm_84521_mach2_beta2_centerline_v1/README.md)

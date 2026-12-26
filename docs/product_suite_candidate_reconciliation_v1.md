@@ -641,9 +641,10 @@ contains the plotted curve, but no original indexed survey array was found.
 The reproducible packet contains 320 traced samples, extrema, calibration and
 uncertainty metadata, and a basic-solver comparison candidate.
 
-The first pressure-peak proxy is `x/d=4.8827`; the finest quick-look shock
+With the x/d origin corrected on 2026-12-26, the first pressure-peak proxy
+is `x/d=2.8827`. The finest quick-look shock
 intercept is `x/d=4.9854`. At the first post-peak minimum, observed pressure is
-`0.3269 p/p_a` while the solver gives `1.0000 p/p_a`. The peak is not an exact
+`0.3269 p/p_a` while the solver gives `0.6700 p/p_a`. The peak is not an exact
 shock coordinate, and the solver comparison is diagnostic-only, not a held-out
 provider comparison or source-admission result. Next: obtain indexed source
 values or digitize additional operating conditions, predeclare the held-out
@@ -1664,11 +1665,11 @@ axis calibration, profile samples, extrema, uncertainty notes, and deterministic
 reproduction scripts. The NTRS record states Public Use Permitted; no original
 numeric probe array was found.
 
-The first plotted pressure maximum is `x/d=4.8827`, `p/p_a=1.9782`. A
+The first plotted pressure maximum is `x/d=2.8827`, `p/p_a=1.9782`. A
 diagnostic `shock-cell-basic-v1` refinement ladder places its finest sampled
 centerline shock intercept at `x/d=4.9854`, with a final step of `0.0371 d`.
 At the first post-peak minimum, the plotted pressure is `0.3269 p/p_a` and the
-piecewise model pressure is `1.0000 p/p_a`. The peak is a location proxy, not
+piecewise model pressure is `0.6700 p/p_a`. The peak is a location proxy, not
 an exact shock-front measurement. This is one exploratory case without a
 predeclared holdout, and the comparison remains unaccepted. It does not change
 physical-source, product-acceptance, or release status. See the

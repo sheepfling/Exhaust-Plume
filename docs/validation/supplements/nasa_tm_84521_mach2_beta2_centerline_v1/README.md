@@ -41,16 +41,32 @@ is additional and does not replace those instrument limits.
   the bounded `shock-cell-basic-v1` construction solver.
 - `checksums.sha256` — hashes for the supplement files.
 
+## Correction to the downstream coordinate · 2026-12-26
+
+The original digitizer put the zero of x/d at the first visible tick.
+The plot labels 0, 5, 10, 15, 20, 25 and 30 align with ticks 3 through
+33 in steps of five, counting from one. The 36 ticks cover −2 through 33.
+The corrected origin is 161.41 pixels from the left of the crop.
+This subtracts two diameters from every previously published x/d and
+leaves the relative spacing and pressure calibration intact. The digitizer
+checks the independent label centers to catch future origin errors.
+The source file and rendered page match the stored digests.
+
+The extrema selection and smoothing checks use the same physical pixels as
+before. The peak screen starts at x/d = 1. The pressure at the following
+minimum was recomputed from the basic model at its corrected coordinate.
+Earlier feature residuals and same-location pressures are superseded.
+
 ## Diagnostic comparison
 
-The first prominent plotted pressure maximum is at `x/d=4.8827`,
-`p/p_a=1.9782`; the first prominent minimum after it is at `x/d=6.1191`,
+The first prominent plotted pressure maximum is at `x/d=2.8827`,
+`p/p_a=1.9782`; the first prominent minimum after it is at `x/d=4.1191`,
 `p/p_a=0.3269`. The basic solver's first centerline oblique-shock intercept
 moves from `x/d=3.7331` at 2 expansion characteristics to `4.9854` at 64;
 the final refinement step is `0.0371 d`. At that finest setting, the shock
-intercept is `0.1028 d` downstream of the plotted peak proxy. At the measured
+intercept is `2.1028 d` downstream of the plotted peak proxy. At the measured
 first post-peak minimum, the solver's piecewise centerline pressure is
-`p/p_a=1.0000`, compared with the digitized `0.3269`.
+`p/p_a=0.6700`, compared with the digitized `0.3269`.
 
 The pressure maximum is only a proxy for shock position. The model uses a
 uniform parallel Mach-2 exit state inferred from the plotted beta with

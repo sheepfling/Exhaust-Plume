@@ -92,6 +92,7 @@ TEST_LANES = (
             "tests/src/providers/test_shock_train_visual.py",
             "tests/src/validation/test_shock_train_comparisons.py",
             "tests/src/validation/test_shock_train_external_comparisons.py",
+            "tests/src/validation/test_nasa_tm_pressure.py",
         ),
     ),
     TestLane(

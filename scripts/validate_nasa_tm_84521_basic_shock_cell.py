@@ -73,6 +73,9 @@ def main() -> int:
   ) as stream:
     extrema = list(csv.DictReader(stream))
   ####
+  if metadata["axis_calibration"].get("x_tick_values") != [-2, 33]:
+    raise ValueError("Regenerate the digitized data with the corrected printed x/d origin")
+  ####
   observed_peak = metadata["first_centerline_peak_proxy"]
   observed_peak_x = float(observed_peak["x_over_d"])
   first_post_peak_minimum = metadata["first_post_peak_pressure_minimum"]
@@ -81,7 +84,7 @@ def main() -> int:
   peak_row = next(
       row
       for row in extrema
-      if row["kind"] == "maximum" and float(row["x_over_d"]) >= 3.0
+      if row["kind"] == "maximum" and float(row["x_over_d"]) >= 1.0
   )
   minimum_row = next(
       row

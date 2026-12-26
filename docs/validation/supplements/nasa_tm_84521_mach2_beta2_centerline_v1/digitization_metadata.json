@@ -28,11 +28,24 @@
     "note": "Perfect-gas mapping of the report's beta=sqrt(M_j^2-1) to a uniform Mach-2 exit state; this is a model-input assumption, not a measured nozzle-exit profile."
   },
   "axis_calibration": {
-    "x_pixel_intercept_for_x_over_d_zero": 99.94294294294305,
-    "x_pixels_per_diameter": 30.732625482625483,
+    "x_tick_values": [
+      -2,
+      33
+    ],
+    "printed_x_labels_approx_px": {
+      "0": 160,
+      "5": 315,
+      "10": 469,
+      "15": 622,
+      "20": 773,
+      "25": 926,
+      "30": 1080
+    },
+    "x_pixel_intercept_for_x_over_d_zero": 161.4081939081939,
+    "x_pixels_per_diameter": 30.732625482625476,
     "y_pixel_intercept_for_pressure_ratio_zero": 761.7954545454546,
     "y_pixels_per_pressure_ratio": -357.29545454545456,
-    "x_tick_fit_rmse_px": 0.3911441774807645,
+    "x_tick_fit_rmse_px": 0.39114417748075464,
     "pressure_tick_fit_rmse_px": 0.8694778522407329,
     "x_tick_count": 36,
     "pressure_tick_count": 11
@@ -59,10 +72,10 @@
     "sample_step_x_over_d": 0.1,
     "profile_sample_count": 320,
     "profile_domain_x_over_d": [
-      2.0,
-      33.90000000000003
+      0.0,
+      31.900000000000002
     ],
-    "digitization_uncertainty_x_over_d": 0.04880806557994912,
+    "digitization_uncertainty_x_over_d": 0.04880806557994913,
     "digitization_uncertainty_p_over_pa": 0.004198206220978309,
     "near_vertical_trace_flag_threshold_px": 8.0,
     "crop_sha256": "f819eadd2d26f609f8ac68fb2f2e05a54d4a895f2e79aad64c93f58f22c4ce47"
@@ -82,17 +95,17 @@
     ]
   },
   "first_centerline_peak_proxy": {
-    "x_over_d": 4.882663121050002,
+    "x_over_d": 2.8826631210500056,
     "p_over_pa": 1.978182049487946,
-    "x_uncertainty_over_d": 0.04880806557994912,
+    "x_uncertainty_over_d": 0.04880806557994913,
     "p_uncertainty_over_pa": 0.02938744354684797,
-    "operator": "first prominent local maximum of the plotted axial centerline static-pressure trace at x/d >= 3",
+    "operator": "first prominent local maximum of the plotted axial centerline static-pressure trace at x/d >= 1",
     "interpretation": "pressure-peak proxy for the first compression/shock location; not an exact measured shock-front coordinate"
   },
   "first_post_peak_pressure_minimum": {
-    "x_over_d": 6.119134115742046,
+    "x_over_d": 4.1191341157420505,
     "p_over_pa": 0.32688760256981125,
-    "x_uncertainty_over_d": 0.04880806557994912,
+    "x_uncertainty_over_d": 0.04880806557994913,
     "p_uncertainty_over_pa": 0.004198206220978309,
     "operator": "first prominent local minimum following the first prominent pressure maximum"
   },
@@ -104,9 +117,9 @@
     ],
     "first_peak": {
       "x_over_d": [
-        4.882663121050002,
-        4.882663121050002,
-        4.915201831436635
+        2.8826631210500056,
+        2.8826631210500056,
+        2.9152018314366384
       ],
       "p_over_pa": [
         1.978182049487946,
@@ -116,9 +129,9 @@
     },
     "first_post_peak_minimum": {
       "x_over_d": [
-        6.119134115742046,
-        6.119134115742046,
-        6.119134115742046
+        4.1191341157420505,
+        4.1191341157420505,
+        4.1191341157420505
       ],
       "p_over_pa": [
         0.32688760256981125,

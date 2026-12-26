@@ -1119,8 +1119,8 @@ validity.
 
 The NASA-TM-84521 Mach-2, beta-2 centerline pressure curve is now preserved as
 a reproducible digitization candidate. The basic solver's finest first-shock
-location is `0.1028 d` downstream of the plotted pressure-peak proxy, while
-its pressure at the first post-peak minimum is `1.0000 p/p_a` versus `0.3269`
+location is `2.1028 d` downstream of the plotted pressure-peak proxy, while
+its pressure at the first post-peak minimum is `0.6700 p/p_a` versus `0.3269`
 in the plot. This single mean curve is diagnostic only: it is not raw probe
 data, has no held-out split, and does not admit the solver as a physical
 source. The next evidence step is to obtain indexed source arrays or digitize
@@ -17815,16 +17815,17 @@ The reproducible digitizer stores the plot crop, 320 profile samples at 0.1
 `x/d` spacing, detected extrema, axis calibration, source/crop digests, and
 per-point digitization uncertainty in
 [`nasa_tm_84521_mach2_beta2_centerline_v1`](validation/supplements/nasa_tm_84521_mach2_beta2_centerline_v1/README.md).
-The first prominent pressure peak is at `x/d=4.8827`, `p/p_a=1.9782`; the
-first minimum after it is at `x/d=6.1191`, `p/p_a=0.3269`.
+The 2026-12-26 origin correction places the first prominent peak at
+`x/d=2.8827`, `p/p_a=1.9782`. The
+first minimum after it is at `x/d=4.1191`, `p/p_a=0.3269`.
 
 The bounded `shock-cell-basic-v1` comparison uses a uniform parallel Mach-2
 exit state mapped from the plotted beta under calorically perfect air. Its
 centerline oblique-shock intercept moves from `3.7331 d` at 2 expansion
 characteristics to `4.9854 d` at 64; the last refinement change is `0.0371 d`.
-The finest intercept is `0.1028 d` downstream of the plotted pressure-peak
+The finest intercept is `2.1028 d` downstream of the plotted pressure-peak
 proxy. At the first post-peak pressure minimum, the model's piecewise
-centerline pressure is `1.0000 p/p_a`, versus `0.3269 p/p_a` in the plotted
+centerline pressure is `0.6700 p/p_a`, versus `0.3269 p/p_a` in the plotted
 curve. The pressure peak is only a location proxy. This single plotted case
 has no held-out split and remains diagnostic-only; it is not raw probe data,
 full-field validation, MOC source admission, Signature/FPA evidence, or

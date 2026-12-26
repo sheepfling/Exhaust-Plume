@@ -5,7 +5,7 @@
   "model_lane_id": "shock-cell-basic-v1",
   "source_report_id": "NASA-TM-84521",
   "source_data_status": "plot-digitized-candidate",
-  "source_data_sha256": "a4153401eee3ef66397415212c081c8e147d843caa2753f735cb73c5836d7e74",
+  "source_data_sha256": "48cb89250b9def19ec3ee564498f3ff3c7b1b9b10fc879934d230f6a8bb8531d",
   "measurement_operator_id": "operator.plot-digitized-centerline-pressure-extrema-v1",
   "model_operator_id": "operator.basic-first-oblique-shock-centerline-intercept-v1",
   "input_mapping": {
@@ -25,11 +25,11 @@
   },
   "observed_feature": {
     "feature_id": "first_centerline_pressure_peak_proxy",
-    "x_over_d": 4.882663121050002,
+    "x_over_d": 2.8826631210500056,
     "p_over_pa": 1.978182049487946,
-    "x_digitization_uncertainty_over_d": 0.04880806557994912,
+    "x_digitization_uncertainty_over_d": 0.04880806557994913,
     "p_digitization_uncertainty_over_pa": 0.02938744354684797,
-    "operator": "first prominent local maximum of the plotted axial centerline static-pressure trace at x/d >= 3",
+    "operator": "first prominent local maximum of the plotted axial centerline static-pressure trace at x/d >= 1",
     "interpretation": "pressure-peak proxy for the first compression/shock location; not an exact measured shock-front coordinate"
   },
   "predicted_feature": {
@@ -45,7 +45,13 @@
           3.733066678936617,
           4.781457439891248
         ],
-        "pressure_states_at_observation_query": []
+        "pressure_states_at_observation_query": [
+          {
+            "zone_id": "cell-1-zone-7",
+            "region_type": "ObliqueShock",
+            "static_pressure_over_ambient": 1.4452881456500462
+          }
+        ]
       },
       {
         "expansion_characteristics": 4,
@@ -55,14 +61,14 @@
         "first_centerline_oblique_shock_intercept_x_over_d": 4.468024333657407,
         "centerline_oblique_shock_vertices_x_over_d": [
           4.468024333657407,
-          6.2238968379965875,
-          7.253532963358232
+          6.223896837996589,
+          7.253532963358235
         ],
         "pressure_states_at_observation_query": [
           {
-            "zone_id": "cell-1-zone-11",
-            "region_type": "ObliqueShock",
-            "static_pressure_over_ambient": 1.0000000000000002
+            "zone_id": "cell-1-zone-9",
+            "region_type": "ExpansionFan",
+            "static_pressure_over_ambient": 0.6700877985811124
           }
         ]
       },
@@ -79,9 +85,9 @@
         ],
         "pressure_states_at_observation_query": [
           {
-            "zone_id": "cell-1-zone-21",
-            "region_type": "ObliqueShock",
-            "static_pressure_over_ambient": 1.0000000000000002
+            "zone_id": "cell-1-zone-17",
+            "region_type": "ExpansionFan",
+            "static_pressure_over_ambient": 0.6701181757121079
           }
         ]
       },
@@ -90,17 +96,17 @@
         "compression_characteristics": 8,
         "status": "converged_at_boundary",
         "closed_zone_count": 35,
-        "first_centerline_oblique_shock_intercept_x_over_d": 4.875432120603066,
+        "first_centerline_oblique_shock_intercept_x_over_d": 4.875432120603067,
         "centerline_oblique_shock_vertices_x_over_d": [
-          4.875432120603066,
-          19.421130654137034,
-          20.429426714609377
+          4.875432120603067,
+          19.421130654137038,
+          20.42942671460938
         ],
         "pressure_states_at_observation_query": [
           {
-            "zone_id": "cell-1-zone-41",
-            "region_type": "ObliqueShock",
-            "static_pressure_over_ambient": 1.0000000000000002
+            "zone_id": "cell-1-zone-33",
+            "region_type": "ExpansionFan",
+            "static_pressure_over_ambient": 0.6701251119885777
           }
         ]
       },
@@ -109,17 +115,17 @@
         "compression_characteristics": 16,
         "status": "converged_at_boundary",
         "closed_zone_count": 67,
-        "first_centerline_oblique_shock_intercept_x_over_d": 4.948356578272827,
+        "first_centerline_oblique_shock_intercept_x_over_d": 4.948356578272828,
         "centerline_oblique_shock_vertices_x_over_d": [
-          4.948356578272827,
-          36.66681364285674,
-          37.67103011018414
+          4.948356578272828,
+          36.66681364285675,
+          37.671030110184155
         ],
         "pressure_states_at_observation_query": [
           {
-            "zone_id": "cell-1-zone-81",
-            "region_type": "ObliqueShock",
-            "static_pressure_over_ambient": 1.0
+            "zone_id": "cell-1-zone-65",
+            "region_type": "ExpansionFan",
+            "static_pressure_over_ambient": 0.6700751979380106
           }
         ]
       },
@@ -128,33 +134,33 @@
         "compression_characteristics": 32,
         "status": "converged_at_boundary",
         "closed_zone_count": 131,
-        "first_centerline_oblique_shock_intercept_x_over_d": 4.985428858987472,
+        "first_centerline_oblique_shock_intercept_x_over_d": 4.985428858987474,
         "centerline_oblique_shock_vertices_x_over_d": [
-          4.985428858987472,
-          71.07542756634732,
-          72.07755260016175
+          4.985428858987474,
+          71.07542756634734,
+          72.07755260016178
         ],
         "pressure_states_at_observation_query": [
           {
-            "zone_id": "cell-1-zone-161",
-            "region_type": "ObliqueShock",
-            "static_pressure_over_ambient": 0.9999999999999997
+            "zone_id": "cell-1-zone-129",
+            "region_type": "ExpansionFan",
+            "static_pressure_over_ambient": 0.6700361156555172
           }
         ]
       }
     ],
-    "finest_x_over_d": 4.985428858987472,
-    "feature_residual_x_over_d": 0.10276573793747001,
-    "absolute_relative_feature_difference": 0.021047067018494316,
-    "last_refinement_change_x_over_d": 0.037072280714644634
+    "finest_x_over_d": 4.985428858987474,
+    "feature_residual_x_over_d": 2.1027657379374682,
+    "absolute_relative_feature_difference": 0.7294524714256375,
+    "last_refinement_change_x_over_d": 0.03707228071464552
   },
   "pressure_amplitude_diagnostic": {
-    "query_x_over_d": 6.119134115742046,
+    "query_x_over_d": 4.1191341157420505,
     "observed_p_over_pa": 0.32688760256981125,
-    "observed_x_uncertainty_over_d": 0.04880806557994912,
+    "observed_x_uncertainty_over_d": 0.04880806557994913,
     "observed_p_uncertainty_over_pa": 0.004198206220978309,
-    "model_p_over_pa": 0.9999999999999997,
-    "model_minus_observed_p_over_pa": 0.6731123974301885,
+    "model_p_over_pa": 0.6700361156555172,
+    "model_minus_observed_p_over_pa": 0.343148513085706,
     "model_zone_state_count": 1,
     "observation_feature": "first local centerline pressure minimum following the first prominent maximum",
     "model_operator": "piecewise constant centerline zone state at the observed x/d coordinate",
