@@ -523,6 +523,15 @@ def _bound_bend(fields: PlumeSections, minimum: float) -> tuple[PlumeSections, B
     return fields, BendControl(minimum, 0, 0., None, 1.)
   ####
   arc = fields.arc_m+np.r_[0., np.cumsum(extra)]
+  # Two event grids can land almost on top of each other. If subtracting
+  # the stored endpoints loses half the significand, allow for rounding
+  # of both the cumulative offset and the final sum at each endpoint.
+  # Apply the same increment to the arc, center and uptake diagnostic.
+  close = (extra > 0.) & (required < np.sqrt(np.finfo(float).eps)*arc[1:])
+  if np.any(close):
+    extra[close] += 4*np.spacing(arc[1:][close])
+    arc = fields.arc_m+np.r_[0., np.cumsum(extra)]
+  ####
   offsets = np.cumsum(delta*(extra/ds)[:, None], axis=0)
   centers = fields.center_m+np.vstack((np.zeros(3), offsets))
   ids = np.flatnonzero(extra)

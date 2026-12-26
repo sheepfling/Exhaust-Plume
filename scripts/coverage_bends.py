@@ -59,9 +59,15 @@ def _solve(case):
   # Challenge both sides of the turn near maximum rotation per metre.
   k = int(np.argmax(np.linalg.norm(np.diff(s.tangent, axis=0), axis=1)/np.diff(s.arc_m)))+1
   normal, _ = section_frame(s, case.wind_mps)
+  # Aligned cuts can leave trailing, zero-area rings. The first ring
+  # ending at the rim owns the wall, on the inside and outside of a turn.
+  edges = flow.profile.outer_radius_m[k]
+  rim = int(np.searchsorted(edges, s.radius_m[k]))
   for side in (-1, 1):
-    state = sample_xyz(flow, *(s.center_m[k]+side*s.radius_m[k]*normal[k]))
-    if state is None or state.station != k or state.ring != flow.profile.outer_radius_m.shape[1]-1:
+    offset = side*s.radius_m[k]*normal[k]
+    state = sample_xyz(flow, *(s.center_m[k]+offset))
+    if (state is None or state.station != k or state.ring != rim or state.inner_radius_m >= state.outer_radius_m
+        or sample_xyz(flow, *(s.center_m[k]+1.000001*offset)) is not None):
       raise ValueError('Ambiguous inside or outside bend wall for '+case.case_id)
     ####
   ####

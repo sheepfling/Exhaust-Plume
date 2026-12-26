@@ -15,7 +15,8 @@ from exhaust_plume.models.plume.full_plume import SweepOverlapError, with_crossf
 from exhaust_plume.models.plume.full_source import BendLimitedMixing, FullPlumeCase
 from exhaust_plume.products.full_regions import dimensions, sample_sr, sample_xyz, section_frame, solve_full_plume
 from exhaust_plume.products.visual_cli import main
-from scripts.coverage_bends import COVERAGE, PRIMARY, RADII, RESOLUTIONS, withheld
+from scripts.coverage_bends import COVERAGE, PRIMARY, RADII, RESOLUTIONS, _solve, withheld
+from scripts.coverage_resolution import TRIALS, trial_case
 from scripts.coverage_turns import FIXTURE, inspect_turn
 
 
@@ -187,4 +188,43 @@ def test_all_grid_checks_and_fields_are_bound_to_the_withheld_operating_points()
       ####
     ####
   ####
+####
+
+
+def test_aligned_rim_owner_skips_collapsed_bands_on_both_sides():
+  source = next(c for _, c, _, _ in withheld() if c.case_id == 'npr-round-1.02-wind')
+  cfg = trial_case(source.with_bend_limit(1.05), *TRIALS[-3])
+  flow, values = _solve(cfg)
+  s, layer = flow.sections, flow.profile
+  assert layer is not None and values['upstream_m'] > 0.
+  k = int(np.argmax(np.linalg.norm(np.diff(s.tangent, axis=0), axis=1)/np.diff(s.arc_m)))+1
+  owner = sample_sr(flow, float(s.arc_m[k]), float(s.radius_m[k]))
+  assert owner and owner.station == k and owner.ring is not None and owner.inner_radius_m < owner.outer_radius_m
+  assert owner.ring < layer.outer_radius_m.shape[1]-1
+  assert np.all(layer.outer_radius_m[k, owner.ring:] == s.radius_m[k])
+  normal, _ = section_frame(s, cfg.wind_mps)
+  for sign in (-1, 1):
+    wall = sign*normal[k]*s.radius_m[k]
+    actual = sample_xyz(flow, *(s.center_m[k]+wall))
+    assert actual and actual.zone_id == owner.zone_id and actual.temperature_K == owner.temperature_K
+    assert sample_xyz(flow, *(s.center_m[k]+1.000001*wall)) is None
+  ####
+####
+
+
+@pytest.mark.parametrize('minimum', RADII)
+def test_bend_limit_survives_almost_coincident_turn_and_dilution_stations(minimum):
+  source = next(c for _, c, _, _ in withheld() if c.case_id == 'npr-round25-3-w36')
+  cfg = trial_case(source.with_bend_limit(minimum), *TRIALS[-1])
+  flow, values = _solve(cfg)
+  s = flow.sections
+  a, b = s.tangent[:-1], s.tangent[1:]
+  rotation = 2*np.linalg.norm(np.cross(a, b), axis=1)/(1+(a*b).sum(axis=1))
+  required = minimum*rotation*np.maximum.accumulate(s.radius_m)[1:]
+  ds = np.diff(s.arc_m)
+  k = ds.argmin()
+  assert 0 < ds[k] < 5.e-9 and ds[k] >= required[k]
+  assert abs(np.linalg.norm(s.center_m[k+1]-s.center_m[k])-ds[k]) < 1.e-15
+  assert values['maximum_turn_ratio']*minimum <= 1.+1.e-8
+  assert flow.audit.maximum_error < 1.e-10
 ####

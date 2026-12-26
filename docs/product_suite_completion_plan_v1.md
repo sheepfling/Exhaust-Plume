@@ -6,6 +6,20 @@ describe their respective candidates.
 
 ## Operating envelope results
 
+### 2026-12-26 — Closely spaced stations in sharp turns
+
+At 36 m/s with a 25∶1 parallel nozzle and reservoir ratio 3, a
+turn station and a dilution station are only 2.34 nm apart on the
+finest aligned grid. Rounding of their arc coordinates led to a
+1.86 × 10⁻⁸ relative overshoot of the assumed bend limit. Reserve
+four units of the last place when that subtraction would lose half
+the available precision. Apply the same increment to center, arc
+and uptake. The largest overshoot is now below 2 × 10⁻¹¹ for this
+case at all three bend assumptions. The wall check also accounts for
+zero-area bands at the rim. All 114 focused tests passed and the
+[original wind study](coverage/bend_limits.html) reproduced without
+changes to either its data or its geometry.
+
 ### 2026-12-26 — Core contraction and pressure spacing
 
 The [contraction test](validation/supplements/core_shrinkage_v1/README.md)
