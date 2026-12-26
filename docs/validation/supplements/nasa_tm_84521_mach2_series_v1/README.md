@@ -76,6 +76,25 @@ peak matching at 1 D and compare peak spacings in order. Missing and
 extra peaks remain explicit. The plotted comparison samples are coarser
 than the native extrema.
 
+## Extension to five radial grids
+
+The original table and its three-grid protocol remain fixed. The
+extension uses the same seven traces after seeing the original scores
+and finding new axial sonic stops on other nozzles. This is a sensitivity
+check on known data. There are no new holdouts.
+
+For every pressure setting, retain 32, 64 and 96 rings and add 128 and
+192. Allow 75,000 steps at each resolution to accommodate the smaller
+steps on the fine grids. Keep the 64-cell limit, radial relaxation 0.25,
+the same nozzle and ambient gas, shear, core erosion and both pressure
+decay tests. Never replace a stopped march by a pressure trace from the
+bulk approximation. Keep all stop reasons and counts. Only if all five
+reach decay, compare their separate lengths along the mixing plume,
+pressure errors, counts of missed or extra peaks and spacing errors.
+Use the original sampling and masks for every mesh. Report the direction
+of change at fixed β from 64 to 192 rings. Do not pool samples across
+β or choose a grid by its experimental error.
+
 ## Reproduce
 
 ```bash
