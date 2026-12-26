@@ -4,6 +4,32 @@ The [coverage matrix and master roadmap](product_suite_master_plan_v1.md)
 owns current scope, status and priorities. Earlier queues in this ledger
 describe their respective candidates.
 
+### 2026-12-26 — Five-grid coverage and endpoint revisions
+
+The [updated atlas](coverage/full.html) retains all 1,871 operating
+points. The same 1,579 mixing endpoints retain their path length,
+drift and maximum diameter to the stored precision. Finer grids withdraw
+100 pressure endpoints that passed at 32, 64 and 96 rings. These are
+52 altitude, 20 contour, 16 original and 12 reservoir settings.
+They now carry a bulk adjustment, which changes local properties,
+concentration geometry and volume. The largest relative change in
+the 10% region length among these cases is 1.99%.
+
+There are 466 repeated trains on all five grids and 293 matched or
+subsonic runs with no external train. Of the 820 bulk runs, 282 have
+inconsistent grid stops, 460 reach the axial sonic guard and 78 start
+sonic. In 2 cases the coarsest grid also fails to retain a physical
+state. The 267 launch windows and 25 rejected turns stay separate.
+Of the 1,579 endpoints, 418 have a uniform-atmosphere caution and
+546 predict temperatures below 100 K. Their union contains 588 runs.
+
+The browser displayed all 1,871 settings. The 7,384 concentration
+regions agreed with native volumes within 0.032%. The example set
+covers still air, two crosswind assumptions and a resized nozzle at
+12.5 km. Native and browser GLB checks cover face orientation,
+closure, colors and volume. A standalone viewer opens on the quantity
+chosen for its meshes. These checks address numerical consistency.
+
 ### 2026-12-26 — New operating points between sampled conditions
 
 The [full export](full_plumes.md#run-a-new-operating-point) now takes

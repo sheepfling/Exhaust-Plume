@@ -702,7 +702,7 @@ def test_full_operating_points_pair_still_and_wind_across_geometry_and_altitude(
       assert wind['wind_coupled'] == 'False'
       continue
     ####
-    for key in ('route', 'train_status', 'complete_cells', 'stop_32', 'stop_64', 'stop_96'):
+    for key in ('route', 'train_status', 'complete_cells', 'stop_32', 'stop_64', 'stop_96', 'stop_128', 'stop_192'):
       assert wind[key] == still[key]
     ####
     coupled = wind['wind_coupled'] == 'True'
@@ -714,16 +714,47 @@ def test_full_operating_points_pair_still_and_wind_across_geometry_and_altitude(
 def test_full_endpoints_require_mixing_and_wave_claims_require_every_grid():
   runs = _csv('full_plumes_v1.csv')
   assert Counter(r['route'] for r in runs) == {
-    'train': 566, 'matched': 70, 'subsonic': 223, 'bulk': 720, 'free': 267, 'rejected': 25,
+    'train': 466, 'matched': 70, 'subsonic': 223, 'bulk': 820, 'free': 267, 'rejected': 25,
   }
-  grids = (32, 64, 96)
-  assert sum(r['train_status'] == 'grid-disagreement' for r in runs) == 182
+  grids = (32, 64, 96, 128, 192)
+  reached = 'pressure-oscillation-decayed'
+  assert sum(r['train_status'] == 'grid-disagreement' for r in runs) == 282
   assert sum(r['train_status'] == 'axial-sonic-limit' for r in runs) == 460
   assert sum(r['train_status'] == 'sonic-exit' for r in runs) == 78
   assert sum(bool(r['plume_end_m']) for r in runs) == 1579
-  assert sum(len({r[f'cells_{n}'] for n in grids}) > 1 for r in runs if r['route'] == 'train') == 368
+  assert sum(len({r[f'cells_{n}'] for n in grids}) > 1 for r in runs if r['route'] == 'train') == 360
+  assert sum(r['cells_128'] == r['cells_192'] for r in runs if r['route'] == 'train') == 388
+  first_three = [r for r in runs if all(r[f'stop_{n}'] == reached for n in grids[:3])]
+  withheld = [r for r in first_three if r['route'] != 'train']
+  assert len(first_three) == 566 and len(withheld) == 100
+  assert all(r['train_status'] == 'grid-disagreement' and r['route'] == 'bulk' for r in withheld)
+  at_30 = next(r for r in withheld if r['case_id'] == 'alt-round-30km-wind')
+  assert [int(at_30[f'cells_{n}']) for n in grids] == [19, 20, 20, 0, 0]
+  assert at_30['stop_128'] == at_30['stop_192'] == 'axial-sonic-limit'
   for r in runs:
     assert r['production_allowed'] == 'no'
+    launched = r['train_status'] in (reached, 'grid-disagreement', 'axial-sonic-limit')
+    for n in grids:
+      assert bool(r[f'stop_{n}']) == launched
+      if launched:
+        assert float(r[f'min_axial_mach_{n}']) > 1.
+        assert 0 < float(r[f'flux_error_bound_{n}']) <= 1.e-7
+        assert bool(r[f'candidate_shock_end_{n}_m']) == (r[f'stop_{n}'] == reached)
+        assert int(r[f'rejected_steps_{n}']) >= 0
+      ####
+    ####
+    if r['route'] == 'train':
+      counts = [int(r[f'cells_{n}']) for n in grids]
+      ends = [float(r[f'candidate_shock_end_{n}_m']) for n in grids]
+      assert int(r['decay_minimum_cells']) == min(counts)
+      assert int(r['decay_maximum_cells']) == max(counts)
+      assert float(r['decay_earliest_m']) == min(ends)
+      assert float(r['decay_latest_m']) == max(ends)
+      expected = (max(ends)-min(ends))/float(r['shock_end_m'])
+      assert float(r['decay_relative_span']) == pytest.approx(expected, abs=2.e-7)
+    else:
+      assert not any(r['decay_'+key] for key in ('minimum_cells', 'maximum_cells', 'earliest_m', 'latest_m', 'relative_span'))
+    ####
     if r['route'] == 'rejected':
       assert int(r['stations']) == int(r['regions']) == 0
       assert not any(r[k] for k in ('complete_cells', 'retained_length_m', 'plume_end_m', 'shock_end_m',
@@ -790,9 +821,15 @@ def test_full_viewer_contains_reproducible_inputs_for_every_csv_entry():
     assert row['source_digest_sha256'] == entry['source_digest_sha256'] == canonical_digest(case)
     assert entry['case_id'] == case.case_id and entry['group'] == row['group']
     assert not entry['production_claim_allowed']
+    assert case.march.rings == 64 and case.verification_rings == (32, 96, 128, 192)
+    assert case.march.max_steps == 75000
     if row['route'] == 'rejected':
       assert entry['plot'] is None and 'retained' not in entry and not entry['cells']
       continue
+    ####
+    assert bool(entry['decay_range']) == (row['route'] == 'train')
+    for key, value in (entry['decay_range'] or {}).items():
+      assert float(row['decay_'+key]) == value
     ####
     plot = data['plots'][entry['plot']]
     assert plot['geometry'] and plot['concentration']

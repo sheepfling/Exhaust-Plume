@@ -1937,7 +1937,7 @@ function filters(){
 for(const k of Object.keys(spec))$(k).onchange=()=>choose(k,$(k).value);
 for(const id of ['sweep','altitude','reservoir'])$(id).onclick=()=>choose('track',id);
 for(const [id,w] of [['still',0],['light',1],['breeze',5],['wind',50]])$(id).onclick=()=>choose('wind',w);
-menu('field',fields.map(k=>[k,names[k]]),fields[0]);
+menu('field',fields.map(k=>[k,names[k]]),single&&fields.includes(cases[0].mesh_channel)?cases[0].mesh_channel:fields[0]);
 
 
 // The thumbnail contains station geometries in exit diameters, plus sampled

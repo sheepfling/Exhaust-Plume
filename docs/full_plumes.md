@@ -41,7 +41,9 @@ define visibility, safety, detectability or an abrupt physical boundary.
 
 This example has a 0.339 m circular exit, 0.01 m² throat, area ratio 9,
 reservoir at 2.0265 MPa and 800 K, and dry air at 14.45 kPa and 300 K.
-Both primary runs count 14 cycles. The 96-ring grid counts 15. The
+Both primary runs count 14 cycles. Across 32, 64, 96, 128 and 192 rings
+the counts are 14, 14, 15, 15 and 16. Decay occurs at 9.31–10.01 m
+in still air and 8.46–9.04 m in wind. The
 crosswind case extends to x = 63.9 m and y = 140.0 m when the rim is
 included. Its regions span 156.2–404.8 K and 6.66–20.83 kPa. Peak Mach
 is 4.54. The last section is 0.505% exhaust by mass on average when the
@@ -104,11 +106,24 @@ screening aids and cannot establish validity below either limit.
 | Rejected turn | Input and nozzle discharge only | The sections may overlap under strong crossflow. No plume size, field or mesh is offered. |
 | Truncated calculation | Retained part of a strict solve or a user-limited run | The requested endpoint has not been established. Check the stop reason and separate cell history. |
 
-Of 1,871 attempts, 566 reach pressure decay on all three grids. Another
-293 start with a matched or subsonic discharge, and 720 supply a bulk
-estimate only. Together these give 1,579 modeled endpoints. There are
-267 launch windows and 25 rejected sweeps. In 368 of the 566 decayed
-runs the number of cycles changes with grid resolution.
+Of 1,871 attempts, 466 reach pressure decay on all five grids. Another
+293 start with a matched or subsonic discharge, and 820 supply a bulk
+estimate with unresolved shocks. Together these give 1,579 modeled
+endpoints. There are 267 launch windows and 25 rejected sweeps.
+
+Of the 466 repeated trains, 224 are straight and 242 are curved. Their
+64-ring counts range from 4 to 20. In 360 runs the number of cycles
+varies across the five grids. The two finest grids agree on count in
+388 runs. The median range in decay distance is 3.1% of the primary
+length. The [largest range](coverage/full.html#npr-roundM136-3-still)
+is 40.3%. This spread measures numerical sensitivity only.
+
+Adding the 128 and 192 ring checks withdrew 100 pressure endpoints.
+For example, [the 30 km setting](coverage/full.html#alt-round-30km-wind)
+gave 19, 20 and 20 cycles at 32, 64 and 96 rings. Both finer grids
+reach the axial sonic guard during the first cell. The revised field
+uses a bulk pressure estimate. Its local properties and concentration
+regions can change even when the distant mixing endpoint stays fixed.
 
 The [operating table](coverage/full_plumes_v1.csv) includes every run,
 including failures of the pressure calculation. Blank distances and cell
@@ -313,7 +328,8 @@ With the CLI installed, the command produces the following files.
 | `visual_full.html` | Standalone interactive preview, omitted with `--no-preview` |
 
 Use `temperature`, `pressure`, `density`, `mach`, `speed` or `exhaust`
-for `--channel`. Vary `--ring-segments` between 8 and 512. The meshes use
+for `--channel`. The standalone preview opens on the same quantity as the
+meshes. Vary `--ring-segments` between 8 and 512. The meshes use
 metres and the nozzle frame, with +x along the initial jet and the origin
 at the exit center. The browser projects the path into the plane of the
 nozzle axis and the wind. Its color scale is local to the selected case.
@@ -420,10 +436,10 @@ runs a conservative annular march. Adjacent cells share the entire
 profile. Radial motion reverses and returns to its original sense to
 complete a cycle. The full reference profile must stay within 1% of
 ambient pressure for two consecutive cycles. The default case uses
-64 rings and checks 32 and 96 independently. Radial relaxation of
+64 rings and checks 32, 96, 128 and 192 independently. Radial relaxation of
 0.25 per acoustic transit is prescribed. The cycle count emerges from
 the march and depends on this parameter, numerical diffusion and grid
-resolution. The 64-cell cap, 50,000-step cap, axial sonic guard and
+resolution. The example's 64-cell cap, 75,000-step cap, axial sonic guard and
 loss of a physical state never certify dissipation. Invalid trial updates
 are retried with a shorter step up to 12 times. The retained mass,
 impulse, energy and cell history change only on acceptance.
