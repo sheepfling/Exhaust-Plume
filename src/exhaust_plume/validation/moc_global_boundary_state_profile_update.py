@@ -1268,6 +1268,7 @@ def run_reflected_domain_global_boundary_state_profile_update(
         compression_amplitude_upper_rad=amplitude_bracket[1],
         compression_envelope_skews=(skew,),
         use_trace_referenced_profile=source.global_remesh.use_trace_referenced_profile,
+        compression_turn_sign=source.global_remesh.compression_turn_sign,
         closure_tolerance_m=closure_tolerance,
         incoming_handoff=source_band.incoming_handoff,
         sample_count=sample_count,

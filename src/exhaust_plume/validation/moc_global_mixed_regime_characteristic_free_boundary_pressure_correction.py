@@ -395,6 +395,8 @@ def _fresh_global_resolve(
     source_band,
     outer_source_indices=remesh.outer_source_indices,
     target_centerline_indices=remesh.target_centerline_indices,
+    compression_turn_sign=remesh.compression_turn_sign,
+    use_trace_referenced_profile=remesh.use_trace_referenced_profile,
     compression_amplitude_lower_rad=bracket[0],
     compression_amplitude_upper_rad=bracket[1],
     compression_envelope_skews=(selected.compression_envelope_skew,),

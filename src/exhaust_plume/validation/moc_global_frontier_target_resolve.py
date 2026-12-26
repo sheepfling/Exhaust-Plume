@@ -1406,6 +1406,8 @@ def run_reflected_domain_global_frontier_target_guided_resolve(
         source_closure.source_band,
         outer_source_indices=remesh.outer_source_indices,
         target_centerline_indices=remesh.target_centerline_indices,
+        compression_turn_sign=remesh.compression_turn_sign,
+        use_trace_referenced_profile=remesh.use_trace_referenced_profile,
         compression_amplitude_lower_rad=float(bracket[0]),
         compression_amplitude_upper_rad=float(bracket[1]),
         compression_envelope_skews=(skew,),

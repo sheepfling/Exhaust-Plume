@@ -21960,7 +21960,15 @@ def test_global_frontier_target_guided_resolve_fresh_solves_candidates_without_p
   assert resolved.target_match_verified
   assert resolved.selected_candidate is not None
   assert len(resolved.candidates) == 2
-  assert all(candidate.closure is not closure for candidate in resolved.candidates)
+  assert closure.global_remesh is not None
+  assert closure.global_remesh.compression_turn_sign == -1
+  for candidate in resolved.candidates:
+    assert candidate.closure is not None and candidate.closure is not closure
+    fresh = candidate.closure.global_remesh
+    assert fresh is not None
+    assert fresh.compression_turn_sign == closure.global_remesh.compression_turn_sign
+    assert fresh.use_trace_referenced_profile == closure.global_remesh.use_trace_referenced_profile
+  ####
   assert resolved.global_coupling_verified is False
   assert resolved.downstream_boundary_closure_verified is False
   assert resolved.chain_promotion_blocked
