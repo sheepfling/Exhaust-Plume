@@ -518,7 +518,7 @@ def _cells(s: AnnularSections, fluxes: AnnularFluxes, boundaries: list[int],
 class _AnnularMarch:
   """Dimensionless history. Each interval ends on a shared cap or the last retained disk."""
 
-  exit_state: NozzleExitState
+  exit_state: NozzleExitState | SonicExit
   ambient_pressure_Pa: float
   settings: AnnularSettings
   lip_slope: float
@@ -530,6 +530,14 @@ class _AnnularMarch:
   boundaries: list[int]
   stop: AnnularStop
   rejected: int
+  entrance: AnnularSections | None = None
+
+  def dimensional(self) -> AnnularTrain:
+    """Reconstruct the full train for the selected primary grid."""
+    return _dimensional_train(self.exit_state, self.ambient_pressure_Pa, self.settings, self.x, self.radii,
+                              self.u, self.v, self.pressure, self.boundaries, self.stop, self.lip_slope, self.rejected,
+                              entrance=self.entrance)
+  ####
 
   def audited_intervals(self):
     """Reconstruct the same dimensional fields one interval at a time on verification grids."""
@@ -542,7 +550,8 @@ class _AnnularMarch:
     for a, b, complete in intervals:
       rows = slice(a, b+1)
       yield _audited_sections(self.exit_state, self.ambient_pressure_Pa, self.settings, self.x[rows], self.radii[rows],
-                              self.u[rows], self.v[rows], self.pressure[rows], [0, b-a] if complete else [0], self.lip_slope)
+                              self.u[rows], self.v[rows], self.pressure[rows], [0, b-a] if complete else [0], self.lip_slope,
+                              entrance=self.entrance if a == 0 else None)
     ####
   ####
 ####
@@ -604,8 +613,7 @@ def solve_annular_train(exit_state: NozzleExitState, ambient_pressure_Pa: float,
   the area-mean axial speed fraction. It is not the lip angle.
   """
   m = annular_march(exit_state, ambient_pressure_Pa, settings, pressure_match_rtol=pressure_match_rtol, exit_lip_slope=exit_lip_slope)
-  return _dimensional_train(exit_state, ambient_pressure_Pa, settings, m.x, m.radii, m.u, m.v, m.pressure,
-                            m.boundaries, m.stop, exit_lip_slope, m.rejected)
+  return m.dimensional()
 ####
 
 
@@ -664,6 +672,15 @@ def _dimensional_train(
 def continue_sonic_expansion(
   e: SonicExit, ambient_pressure_Pa: float, settings: AnnularSettings, entrance: AnnularSections,
 ) -> AnnularTrain:
+  """Reconstruct all sections of the conditional sonic train, including its entrance."""
+  run = sonic_march(e, ambient_pressure_Pa, settings, entrance)
+  return run if isinstance(run, AnnularTrain) else run.dimensional()
+####
+
+
+def sonic_march(
+  e: SonicExit, ambient_pressure_Pa: float, settings: AnnularSettings, entrance: AnnularSections,
+) -> _AnnularMarch | AnnularTrain:
   """Continue a conservative, isentropic opening from its last supersonic section.
 
   The short launch is part of the first cycle. Keep the original exit as
@@ -730,5 +747,5 @@ def continue_sonic_expansion(
     )
   ####
   radii, ax, radial, p = data.transpose(1, 0, 2)
-  return _dimensional_train(e, pa_si, settings, x, radii, ax, radial, p, boundaries, stop, 0., rejected, entrance=entrance)
+  return _AnnularMarch(e, pa_si, settings, 0., x, radii, ax, radial, p, boundaries, stop, rejected, entrance)
 ####

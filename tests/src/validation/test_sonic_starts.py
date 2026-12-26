@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 
 from exhaust_plume.contracts import canonical_digest
-from exhaust_plume.models.plume.full_core import _expansion
+from exhaust_plume.models.plume.full_core import _expansion, _grid, _launch_sonic, _verify_sonic_grid
 from exhaust_plume.models.plume.full_source import (
   ConvergentNozzle, FullPlumeCase, SonicStart, design_exit, discharge,
 )
@@ -89,6 +89,17 @@ def test_conserve_nozzle_state_and_share_stations_through_each_cycle(wind, drop)
     assert probe.station == point.station == j
     assert probe.pressure_Pa == pytest.approx(point.pressure_Pa)
   ####
+####
+
+
+@pytest.mark.parametrize(('ratio', 'options'), [
+  (1.2, {}), (1.2, {'max_steps': 4}), (1.2, {'max_steps': 10}), (1.2, {'max_cells': 3}),
+  (1.4, {'max_axial_distance_m': .08}), (6., {}), (1.2, {'max_axial_distance_m': 1.e-9}),
+])
+def test_sonic_verification_keeps_the_entrance_and_each_audited_cycle(ratio, options):
+  case = _case(ratio, **options).with_sonic_start()
+  source = discharge(case)
+  assert _verify_sonic_grid(case, source) == _grid(_launch_sonic(case, source))
 ####
 
 
