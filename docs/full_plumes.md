@@ -256,6 +256,33 @@ fields in their metadata. In the NPZ, combine the two rows of
 exhaust fraction. Columns correspond to `gas_species`. A pure core has
 a fraction of one. An empty volume contributes zero mass.
 
+### Does each cell conserve mass, momentum and energy?
+
+A pressure cell in the inventory covers its **unmixed core**. Gas passes
+from that core into the surrounding layer. To check conservation across
+a cell, include **both** regions and the air that enters between the
+two faces. Use the [cell balance calculation](../src/exhaust_plume/products/plume_cells.py)
+as `cell_balances(flow)` or read `cell_balances` in `visual_full.json`.
+The list contains one record per complete retained cycle. A truncated
+solution can have balances without having reached pressure decay.
+
+The outlet of one cell is the inlet of the next, at the same native
+station, center, tangent and diameters. The check integrates each ring
+from its density, velocity, pressure, temperature, composition and area.
+It uses the pressure force relative to ambient, radial kinetic energy
+in the core, and the momentum vector in nozzle coordinates. The mass
+of air added per second is the change in entrained flow across the cell.
+Subtract its momentum and total enthalpy flux when comparing the faces.
+The remaining changes in mass, exhaust, momentum and energy should be
+zero. The errors use the nozzle mass flow, thrust or energy flow to set
+the scale. The export rejects relative errors above 1e−7.
+
+At the final transfer the pure core can carry zero mass while the
+layer still carries the entire nozzle exhaust. The two total-pressure
+values in each balance describe the unmixed **reference** calculation
+before its core is eroded. A small balance error does not validate
+the model's pressure losses or mixing length.
+
 ### How sensitive is the size to resolution?
 
 Select a concentration and gas property under **How much does the grid
@@ -808,7 +835,7 @@ With the CLI installed, the command produces the following files.
 
 | File | Contents |
 | --- | --- |
-| `visual_full.json` | Inputs and digest, discharge, limits, cycle and grid evidence, native extrema, flux checks, requested point and dimensions |
+| `visual_full.json` | Inputs and digest, discharge, limits, cycle balances and grid evidence, native extrema, flux checks, requested point and dimensions |
 | `visual_full.csv` | Native stations with center, tangent, radii, 90% and 99% exhaust radii and axis and rim states |
 | `visual_full_regions.csv` | Dimensions, x/y/z bounds, mass and gas properties by region and cell for positive volumes |
 | `visual_full.npz` | Native sections, rings, volumes and stream coefficients in SI units, readable with NumPy and `allow_pickle=False` |

@@ -22,6 +22,7 @@ from exhaust_plume.products._visual_regions import _reject_collisions
 from exhaust_plume.products.full_regions import (
   FullPlumeCase, PlumeFlow, axis_and_rim, dilution_points, dimensions, disturbance_limits, exhaust_radii, radial_edges, sample_sr, sample_xyz as sample_xyz_fn, solve_full_plume, state_ranges,
 )
+from exhaust_plume.products.plume_cells import cell_balances
 from exhaust_plume.products.plume_concentration import CONCENTRATIONS, concentration_regions
 from exhaust_plume.products.plume_gas import audit_gas, point_gas, stream_basis
 from exhaust_plume.products.plume_inventory import PlumeInventory, spatial_inventory
@@ -453,6 +454,7 @@ def export_full(
   record = full_record(flow, regions=regions, inventory=inventory)
   record['gas_basis'] = stream_basis(case)
   record['gas_audit'] = audit_gas(flow)
+  record['cell_balances'] = cell_balances(flow)
   record['mesh_minimum_exhaust'] = minimum_exhaust
   query: dict[str, float] = {}
   state = None

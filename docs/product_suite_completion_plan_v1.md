@@ -6,6 +6,19 @@ describe their respective candidates.
 
 ## Operating envelope results
 
+### 2026-12-26 — Coupled cell balances
+
+The [independent check](../src/exhaust_plume/products/plume_cells.py)
+sums the native core and layer rings at each complete cell boundary.
+Successive cells share one disk. Compare both faces after removing
+entrained air, its momentum and energy. The JSON keeps the two diameters,
+centers, tangents, mass split and the four relative residuals.
+[Tests](../tests/src/products/test_plume_cells.py) cover uniform, radial
+and concentration-aligned mixing, signed wind in both transverse
+directions, missing profiles, a changed handoff and an injected energy
+error. The 64-ring example with 50 m/s wind transfers the last of the
+unmixed gas by 8.464 m. The whole plume still travels to 157 m.
+
 ### 2026-12-26 — Composition and enthalpy by spatial owner
 
 The [regional gas checks](../tests/src/products/test_plume_gas.py)

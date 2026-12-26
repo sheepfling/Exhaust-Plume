@@ -100,6 +100,16 @@ a bulk size estimate and a finite launch window have different meanings.
 The [sizing guide](full_plumes.md) explains each and shows how to generate
 the colored meshes, section tables and native region states.
 
+**In progress · Separate temperature from the gas model.** The original
+three pairs change both at once. At the common 0.01 m² throat, cross
+three reservoir temperatures (500, 800 and 1,500 K) with three ratios
+of specific heats (1.2, 1.4 and 1.67) at each nozzle and atmosphere.
+Hold molar mass, reservoir pressure, air and nozzle dimensions fixed.
+Recompute the discharge and pressure trials, then check mixing and
+region ownership. This gives 7,749 planned cases, including 927 controls
+that repeat existing conditions. Require agreement on the controls before
+adding any new settings to the totals.
+
 **Work next on the largest limits to sizing.** The
 [pressure limit study](coverage/pressure_limits.html) identifies
 209 sources with decay on all seven trials and 197 stopped by the
@@ -146,6 +156,14 @@ Mach and density. The annular solver starts at the nozzle and conserves
 the complete section flux through each handoff. Its first oscillation
 can end at a different location from the polygon display. The original
 display outlet still fails the uniform-disk audit.
+
+**Check each coupled handoff (WP3-T).** The
+[per-cell audit](full_plumes.md#does-each-cell-conserve-mass-momentum-and-energy)
+integrates each shared disk from its native ring states in both the
+core and the layer. It subtracts the air added between disks, including
+its momentum vector and energy. These checks also cover curved plumes.
+Read `cell_balances` in the per-case JSON to trace the transfer from the
+core into the layer.
 
 **Qualify the stopping distance (WP3-T).** The full plume checks each
 supersonic launch at 32, 64, 96, 128, 192 and 256 rings with a second
