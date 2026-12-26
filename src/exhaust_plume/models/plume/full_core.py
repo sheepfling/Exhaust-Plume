@@ -7,7 +7,7 @@ from math import log, pi, sqrt
 
 import numpy as np
 
-from exhaust_plume.models.plume.full_source import Discharge, FullPlumeCase, design_exit
+from exhaust_plume.models.plume.full_source import Discharge, FullPlumeCase, SonicExit, design_exit
 from exhaust_plume.models.shock_train.annular import (
   AnnularCell, AnnularSections, AnnularStop, AnnularTrain, exit_rings, solve_annular_train,
 )
@@ -189,7 +189,7 @@ def _bulk(case: FullPlumeCase, source: Discharge) -> tuple[AnnularSections, floa
 
 
 def _window(case: FullPlumeCase, source: Discharge, reason: str) -> CoreFlow:
-  if source.pressure_Pa <= case.ambient_pressure_Pa or source.branch != 'supersonic':
+  if source.pressure_Pa <= case.ambient_pressure_Pa or source.branch not in ('supersonic', 'sonic'):
     raise ValueError('A rarefied discharge without free expansion requires a kinetic model')
   ####
   target = (case.ambient_pressure_Pa/source.pressure_Pa)**(1/case.gas.gamma)
@@ -217,12 +217,24 @@ def solve_core(case: FullPlumeCase, source: Discharge, *, reference: AnnularTrai
   if kn is None or kn > case.knudsen_limit:
     return _window(case, source, 'vacuum' if kn is None else 'ambient-knudsen-limit')
   ####
-  if source.branch != 'supersonic':
+  if source.branch not in ('supersonic', 'sonic'):
     return CoreFlow(source, 'subsonic', source.branch, None)
   ####
   ratio = source.pressure_Pa/pa
   if abs(ratio-1.) <= 1.e-10 and not source.lip_slope:
     return CoreFlow(source, 'matched', AnnularStop.MATCHED.value, None)
+  ####
+  if isinstance(source.design, SonicExit):
+    # Marching the supersonic equations directly from Mach 1 is singular.
+    # Keep the external pressure adjustment separate from all wave claims.
+    if reference is not None:
+      raise ValueError('A sonic outlet cannot use a supersonic reference')
+    ####
+    if not case.unresolved_envelope:
+      return _window(case, source, 'sonic-exit')
+    ####
+    sections, fade = _bulk(case, source)
+    return CoreFlow(source, 'bulk', 'sonic-exit', sections, fade_start_m=fade)
   ####
   grids = ()
   if case.max_train_pressure_ratio is not None and ratio > case.max_train_pressure_ratio:
@@ -244,6 +256,9 @@ def solve_core(case: FullPlumeCase, source: Discharge, *, reference: AnnularTrai
     for rings in case.verification_rings:
       settings = case.march.model_copy(update={'rings': rings})
       e = design_exit(case.model_copy(update={'march': settings}))
+      if isinstance(e, SonicExit):
+        raise ValueError('Reference nozzle changed to a sonic opening')
+      ####
       checks.append(_grid(solve_annular_train(e, pa, settings, pressure_match_rtol=1.e-10, exit_lip_slope=source.lip_slope)))
     ####
     grids = tuple(sorted(checks, key=lambda item: item.rings))

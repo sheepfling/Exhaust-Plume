@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Crosswind trajectory checks · Radiant Plume</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f0f5f7;color:#142f40;font:15px/1.55 system-ui,sans-serif}
+main,header>div{margin:auto;width:min(1120px,94%)}header{background:#102f40;color:white;padding:24px 0}
+.row{display:flex;gap:12px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+nav{display:flex;gap:16px;flex-wrap:wrap}a{color:#006c70;font-weight:600}header a{color:#b7eee9}
+h1,h2,p,dl,dd{margin:0}h1{font-size:clamp(24px,4vw,32px);letter-spacing:-.04em}h2{font-size:20px;letter-spacing:-.025em}
+section{background:white;padding:clamp(14px,2vw,24px);border:1px solid #cedfe5;border-radius:13px;margin:18px 0}
+p{max-width:102ch;margin-top:10px}.sub,dt{font-size:14px;color:#456279}.scroll{overflow:auto}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums;margin-top:12px}
+th,td{padding:9px 10px;border-bottom:1px solid #d9e5e9;text-align:right;white-space:nowrap}
+th{color:#456279;font-size:12px;background:#f2f7f8}td:first-child,th:first-child{text-align:left}
+select,button{font:inherit;font-size:14px;border-radius:6px;border:1px solid #bccfd7;padding:8px 10px;background:white;color:#006969;cursor:pointer;font-weight:610}
+button[aria-pressed=true]{background:#006b70;color:white}button:hover{border-color:#006b70}
+select{color:#102f40;max-width:100%}.buttons{display:flex;gap:6px;flex-wrap:wrap}
+svg{width:100%;display:block;overflow:visible;cursor:crosshair;margin:8px 0}
+.layout{display:grid;grid-template-columns:minmax(0,2.5fr) minmax(225px,1fr);gap:24px;margin-top:16px}
+.detail{background:#f1f7f8;border-radius:10px;padding:16px;min-width:0}
+dd{font-size:23px;letter-spacing:-.04em;font-weight:650;color:#143844;margin-bottom:10px;font-variant-numeric:tabular-nums}
+dd.primary{color:#006f70}.row label{display:flex;align-items:center;gap:8px;max-width:100%}
+.legend{font-size:13px;display:flex;gap:10px 18px;flex-wrap:wrap;justify-content:center;color:#344e61}
+.legend span{display:flex;align-items:center;gap:5px}.sample,.new,.old{display:inline-block;width:20px;border-top:3px solid #00787a}
+.old{border-top:2px dashed #96601c}.sample{width:9px;height:9px;border:none;border-radius:50%;background:#102f40}
+.alert{background:#fff1db;color:#774514;border-radius:7px;padding:10px 15px;margin:12px 0 4px;max-width:none;font-size:14px}
+td button{padding:3px 8px}.selected{background:#def4ef}summary{font-weight:650;cursor:pointer}
+@media(max-width:760px){.layout{grid-template-columns:1fr;gap:10px}.detail dl{display:grid;grid-template-columns:1fr 1fr;gap:10px}dd{font-size:20px;margin-bottom:0}p{font-size:14px}select{min-width:0}section{margin:12px 0}}
+</style></head><body>
+<header><div class="row"><h1>Turning in a crosswind</h1><nav><a href="full.html">Plumes</a><a href="mixing.html">Still air</a><a href="index.html">Coverage</a></nav></div></header>
+<main>
+<section>
+<div class="row">
+<div class="buttons"><button id="air">Subsonic jets</button><button id="sonic">Sonic opening</button></div>
+<label>Condition <select id="setting"></select></label>
+</div>
+<p class="alert">Both approximations tend to carry the jet too far across the wind. The updated model reduces the error in both experiments. Neither survey establishes the distant mixing limit.</p>
+<div class="layout">
+<div>
+<div class="legend"><span><i class="sample"></i>Measurement</span><span><i class="new"></i>Projected width · 1.00</span><span><i class="old"></i>Earlier model · 0.30</span></div>
+<svg id="plot" role="img" aria-label="Jet penetration versus distance downwind in nozzle diameters"></svg>
+<p id="legend" class="sub"></p>
+</div>
+<div class="detail">
+<div class="row"><h2>At the probe</h2><select id="reading" aria-label="Observation"></select></div>
+<p id="location" class="sub"></p><dl id="metrics"></dl><p id="probe" class="sub"></p>
+<button id="save">Save projected input</button>
+</div></div>
+</section>
+<section>
+<h2>How much did the trajectory change?</h2>
+<p id="summary"></p>
+<div class="scroll"><table id="scores"></table></div>
+<p class="sub" id="method"></p>
+</section>
+<section>
+<details open><summary>Measurements and predictions at this setting</summary>
+<div class="scroll"><table id="samples"></table></div></details>
+<p class="sub">Select a row number or a marker to inspect a measurement. D is the exit diameter. Each chart uses independent horizontal and vertical scales.</p>
+</section>
+<section>
+<h2>Interpreting these checks</h2>
+<p>The model estimates how much air enters from the side. A coefficient of 1 uses the entire projected width of the equivalent flow. The earlier value uses 30% of that width. Shear, erosion, energy balance and discharge are unchanged.</p>
+<p><a href="https://ntrs.nasa.gov/citations/19790024329">NASA TP-1506</a> reports jet positions, directions and speeds in Table II. We used all 16 readings for perpendicular injection, including repeats and temperature variants. The earlier results motivated the projected-width alternative. <a href="../validation/supplements/nasa_tp_1506_crosswind_v1/README.md">Read the method</a>.</p>
+<p><a href="https://ntrs.nasa.gov/citations/20210024918">NASA/TM-20210024918</a> reports a separate experiment with an underexpanded jet in Mach 0.275 air. We used 45 marked points from Figure 6, checking the coordinates against Figure 7. The model uses a sonic exit and a bulk expansion. It cannot locate the shock train in these cases. <a href="../validation/supplements/nasa_tm_20210024918_trajectory_v1/README.md">Read the transfer check</a>.</p>
+<p>Neither circular model resolves the wall, the crossflow boundary layer, paired vortices or asymmetric shocks. Comparing an axis with a measured velocity maximum introduces additional error. The scores describe these sampled conditions only.</p>
+</section>
+</main>
+<script id="results" type="application/json">/* CROSSWIND_REPORT */</script>
+<script>
+'use strict';
+const database=JSON.parse(document.getElementById('results').textContent);
+const $=id=>document.getElementById(id),put=(id,s)=>$(id).textContent=s;
+const fmt=(x,k=2)=>Number(x).toFixed(k),names=['Earlier','Projected'];
+let mode,series,sets,index,points,selected,chart;
+const isAir=()=>mode==='air';
+function element(parent,tag,text){const el=document.createElement(tag);el.textContent=text;parent.append(el);return el}
+function metric(label,value,primary=false){
+ const box=element($('metrics'),'div','');element(box,'dt',label);element(box,'dd',value).className=primary?'primary':'';
+}
+function makeTable(id,headers){
+ const t=$(id);t.replaceChildren();const tr=t.createTHead().insertRow();
+ for(const label of headers)element(tr,'th',label);
+ return t.createTBody();
+}
+function row(body,fields){const t=body.insertRow();for(const label of fields)t.insertCell().textContent=label;return t}
+function menu(id,options){
+ $(id).replaceChildren(...options.map((label,i)=>new Option(label,i)));$(id).selectedIndex=0;
+}
+function load(key){
+ mode=key;series=database[key];
+ for(const id of ['air','sonic'])$(id).setAttribute('aria-pressed',id===key);
+ sets=isAir()?[4,8]:series[0].groups.map(g=>g.mach);
+ menu('setting',sets.map(v=>isAir()?'Effective ratio '+v:'Fully expanded Mach '+v));
+ $('setting').selectedIndex=isAir()?0:2;
+ put('method',isAir()?'RMS errors include all observations in each group. Position is the signed distance within the measured plane. The speed ratio uses the component normal to that plane divided by wind speed.':'RMS errors use penetration at the measured downwind coordinate. A second estimate uses the local speed maximum on native disks intersecting the survey line. It omits probe response.');
+ put('summary',isAir()?'At 16 measurement planes the position error fell from 7.73 to 2.16 diameters RMS. The measured locations inside the calculated rim increased from 5 to 16.':'For six injector pressure ratios the penetration error fell from 26.07 to 10.66 diameters RMS. The measured locations inside the calculated rim increased from 2 to 30 of 45.');
+ settings();
+}
+function settings(){
+ index=$('setting').selectedIndex;
+ let labels,body;
+ if(isAir()){
+  const samples=series.map(s=>s.points.filter(p=>p.observed.ratio===sets[index]));
+  points=samples[0].map((a,i)=>{const r=a.observed;return {id:r.id,x:r.X_D,z:r.Z_D,p:[a,samples[1][i]]}});
+  labels=points.map(q=>q.id);
+  body=makeTable('scores',['Group','Model','Points','Plane RMS · D','Height RMS · D','Angle RMS · °','Speed ratio RMS']);
+  for(const [k,name] of [['all','All'],['ratio_4','R = 4'],['ratio_8','R = 8'],['near','Near exit'],['other','Other readings']]){
+   series.forEach((s,i)=>{
+    const x=s.scores[k];
+    row(body,[name,names[i],x.normal_displacement_D.points,...['normal_displacement_D','penetration_error_D','angle_error_deg','speed_ratio_error'].map(j=>fmt(x[j].rms,3))]);
+   });
+  }
+ }else{
+  const samples=series.map(s=>s.groups[index].observations);
+  points=samples[0].map((a,i)=>({id:String(i+1),x:a.X_D,z:a.Z_D,p:[a,samples[1][i]]}));
+  labels=points.map(q=>'Point '+q.id);
+  body=makeTable('scores',['Mach','Model','Points','Height RMS · D','Signed mean · D','Max error · D','Peak-speed RMS · D','Inside rim']);
+  for(const j of [-1,...sets.keys()])series.forEach((s,i)=>{
+    const x=(j<0?s:s.groups[j]).scores;
+    const tr=row(body,[j<0?'All':sets[j],names[i],x.axis_D.points,fmt(x.axis_D.rms),fmt(x.axis_D.bias),fmt(x.axis_D.max_abs),fmt(x.speed_peak_D.rms),x.inside]);
+    if(j===index)tr.className='selected';
+  });
+ }
+ menu('reading',labels);
+ body=makeTable('samples',['Probe','Downwind · D','Observed · D','Earlier · D','Projected · D','Difference · D','Inside rim',...(isAir()?['Wind · m/s','Condition']:['Speed peak · D'])]);
+ points.forEach((q,i)=>{
+  const [a,b]=q.p,ia=isAir();
+  const extra=ia?[b.observed.wind_mps,b.observed.condition]:[fmt(b.peak.mid_D)];
+  const pred=p=>ia?p.Z_at_X_D:p.axis_Z_D;
+  const tr=row(body,['',fmt(q.x,3),fmt(q.z,3),fmt(pred(a)),fmt(pred(b)),fmt(pred(b)-q.z),(ia?b.center_inside:b.inside)?'Yes':'No',...extra]);
+  element(tr.cells[0],'button',q.id).onclick=()=>inspect(i);
+ });
+ inspect(Math.floor(points.length/2));
+}
+function inspect(i){
+ selected=i;$('reading').selectedIndex=i;
+ const q=points[i],b=q.p[1],air=isAir();
+ [...$('samples').tBodies[0].rows].forEach((tr,k)=>tr.classList.toggle('selected',k===i));
+ put('location','Downwind '+fmt(q.x,3)+' D · diameter '+(air?'101.6':'0.508')+' mm');
+ $('metrics').replaceChildren();
+ metric('Observed height',fmt(q.z)+' D');
+ metric('Projected at same X',fmt(air?b.Z_at_X_D:b.axis_Z_D)+' D',true);
+ metric('Earlier at same X',fmt(air?q.p[0].Z_at_X_D:q.p[0].axis_Z_D)+' D');
+ metric(air?'Offset on probe plane':'Speed peak height',fmt(air?b.normal_displacement_D:b.peak.mid_D)+' D',true);
+ put('probe',air?('Measured angle '+fmt(b.observed.phi_deg,1)+'° and projected '+fmt(b.angle_deg,1)+'°. Measured speed ratio '+fmt(b.observed.Uc_Uinf)+' and projected '+fmt(b.projected_ratio)+'.'):('Exit Mach 1. Peak speed sampled at '+b.peak.samples+' disk intersections. '+(b.inside?'Measured point inside rim.':'Measured point outside rim.')));
+ put('legend',air?'Curves use the selected row’s wind and temperature. Each dot has its own source conditions. The dotted segment joins the observation to the projected axis in the measured plane.':'Each curve uses the same source as the observations. The dotted segment compares penetration at the same distance downwind.');
+ draw();
+}
+function svg(tag,attrs,txt=''){
+ const o=document.createElementNS('http://www.w3.org/2000/svg',tag);
+ for(const [k,v] of Object.entries(attrs))o.setAttribute(k,v);
+ o.textContent=txt;$('plot').append(o);return o;
+}
+function draw(){
+ if(!points)return;
+ const w=Math.max(280,$('plot').clientWidth),h=Math.max(320,Math.round(w*.67));
+ $('plot').setAttribute('viewBox',[0,0,w,h].join(' '));$('plot').replaceChildren();
+ const q=points[selected],air=isAir(),curves=air?q.p:series.map(s=>s.groups[index]);
+ const xmax=Math.ceil(Math.max(...points.map(p=>p.x))/5)*5+1;
+ const paths=curves.map(c=>c.path_XZ_D.filter(p=>p[0]<=xmax));
+ const ymax=5*Math.ceil((Math.max(...paths.flat().map(p=>p[1]),...points.map(p=>p.z))+1)/5);
+ const x=v=>47+(w-66)*v/xmax,z=v=>h-42-(h-63)*v/ymax;
+ chart={x,z};
+ const line=(a,b,c,d,stroke,extra={})=>svg('line',{x1:x(a),y1:z(b),x2:x(c),y2:z(d),stroke,...extra});
+ const label=(px,py,t,extra={})=>svg('text',{x:px,y:py,'font-size':12,'text-anchor':'middle',fill:'#3f5e70',...extra},t);
+ for(let j=0;j<=xmax;j+=5){line(j,0,j,ymax,'#dae5eb');label(x(j),z(0)+17,j)}
+ for(let j=0;j<=ymax;j+=ymax>40?10:5){line(0,j,xmax,j,'#dae5eb');label(32,z(j)+4,j)}
+ label(w/2,h-3,'Downwind · X/D');label(12,h/2,'Penetration · Z/D',{transform:'rotate(-90 12 '+h/2+')'});
+ paths.forEach((p,i)=>svg('polyline',{points:p.map(([a,b])=>x(a)+','+z(b)).join(' '),fill:'none',stroke:i?'#00787a':'#96601c','stroke-width':i?3:2,'stroke-dasharray':i?'none':'7 4'}));
+ const b=q.p[1],u=air?b.X_D:q.x,v=air?b.Z_D:b.axis_Z_D;
+ line(q.x,q.z,u,v,'#006b70',{'stroke-width':2,'stroke-dasharray':'3 3'});
+ svg('circle',{cx:x(u),cy:z(v),r:4,fill:'#00787a'});
+ for(const p of points)svg('circle',{cx:x(p.x),cy:z(p.z),r:4.5,fill:'#102f40',stroke:'white','stroke-width':1.1});
+ svg('circle',{cx:x(q.x),cy:z(q.z),r:8,fill:'none',stroke:'#bc4d19','stroke-width':2});
+}
+$('plot').onclick=e=>{
+ const box=$('plot').getBoundingClientRect();
+ const d=points.map(p=>Math.hypot(e.clientX-box.left-chart.x(p.x),e.clientY-box.top-chart.z(p.z)));
+ inspect(d.indexOf(Math.min(...d)));
+};
+$('reading').onchange=()=>inspect($('reading').selectedIndex);$('setting').onchange=settings;
+$('save').onclick=()=>{
+ const config=isAir()?points[selected].p[1].config:series[1].groups[index].config;
+ const url=URL.createObjectURL(new Blob([JSON.stringify(config,null,2)+'\n'],{type:'application/json'}));
+ const a=document.createElement('a');a.href=url;a.download=config.case_id+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
+for(const key of ['air','sonic'])$(key).onclick=()=>load(key);
+window.addEventListener('resize',draw);
+load(location.hash==='#sonic'?'sonic':'air');
+</script>
+</body></html>

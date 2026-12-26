@@ -1839,6 +1839,7 @@ boundaries remain in the manuscript crosswalk and evidence register.
   Path-matched test: none found (may be covered by grouped tests).
   Static test-import references:
   - [`tests/src/models/plume/test_full_plume.py`](../../tests/src/models/plume/test_full_plume.py)
+  - [`tests/src/validation/test_crosswind_profiles.py`](../../tests/src/validation/test_crosswind_profiles.py)
 - [`motor_parameters.py`](../../src/exhaust_plume/models/plume/motor_parameters.py)
   Summary: Legacy engine parameters with derived choked-throat and exit-flow states.
   Path-matched test: [`tests/src/models/plume/test_motor_parameters.py`](../../tests/src/models/plume/test_motor_parameters.py).

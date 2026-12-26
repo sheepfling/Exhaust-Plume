@@ -319,7 +319,10 @@ def test_weak_jet_keeps_only_certified_sweeps_through_a_tight_turn(wind):
   # In this pressure range the internal-shock solution leaves a slow,
   # subsonic jet. The all-future-angle bound alone would reject both.
   initial = FullPlumeCase.model_validate_json(FIXTURE.read_bytes(), strict=True)
-  case = initial.model_copy(update={'total_pressure_Pa': 101325.*1.1, 'ambient_pressure_Pa': 101325., 'wind_mps': wind})
+  case = initial.model_copy(update={
+    'total_pressure_Pa': 101325.*1.1, 'ambient_pressure_Pa': 101325., 'wind_mps': wind,
+    'mixing': initial.mixing.model_copy(update={'crossflow_coefficient': .3}),
+  })
   result = solve_full_plume(case)
   s = result.sections
   assert result.core.route == 'subsonic' and result.end_m

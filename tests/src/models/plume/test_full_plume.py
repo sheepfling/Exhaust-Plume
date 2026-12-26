@@ -11,8 +11,10 @@ from exhaust_plume.models.nozzle import AxisymmetricNozzleContour, NozzleGeometr
 from exhaust_plume.models.plume.curved_plume import (
   AmbientState, CurvedPlumeOptions, CurvedPlumeSource, DevelopingShearForcedEntrainment, UniformAmbientField, solveCurvedPlume,
 )
-from exhaust_plume.models.plume.full_plume import audit_plume, solve_full_plume, terminal_dilution
-from exhaust_plume.models.plume.full_source import ExtentCriteria, FullPlumeCase, PlumeMixing, design_exit, discharge
+from exhaust_plume.models.plume.full_plume import audit_plume, solve_full_plume, terminal_dilution, with_crossflow
+from exhaust_plume.models.plume.full_source import (
+  ConvergentNozzle, ExtentCriteria, FullPlumeCase, PlumeMixing, SonicExit, design_exit, discharge,
+)
 from exhaust_plume.models.shock_train.annular import AnnularSettings, solve_annular_train
 
 
@@ -329,6 +331,84 @@ def test_local_terminal_roots_cover_heating_cooling_low_wind_and_shear_reversal(
           assert condition[0] > 1 and condition[1] == pytest.approx(1., abs=1.e-8)
         ####
       ####
+    ####
+  ####
+####
+
+
+def _converging(**opts):
+  opening = ConvergentNozzle(family='circular-convergent', throat=ThroatConfiguration(area_m2=.01))
+  return _case(geometry=opening, **opts)
+####
+
+
+def test_convergent_orifice_preserves_sonic_flux_and_unchokes_continuously():
+  case = _converging(ratio=1.)
+  assert case == FullPlumeCase.model_validate_json(case.model_dump_json(), strict=True)
+  d = design_exit(case)
+  assert isinstance(d, SonicExit)
+  assert case.geometry.area_ratio == 1. and d.area_m2 == .01
+  assert d.static_temperature_K == pytest.approx(case.total_temperature_K/1.2)
+  assert d.static_pressure_Pa == pytest.approx(case.total_pressure_Pa/1.2**3.5)
+  e = discharge(case)
+  assert e.branch == 'sonic' and e.mach == 1. and e.normal_shock_pressure_Pa is None
+  choked = calc_mass_flow_rate(area_m2=.01, mach=1., total_pressure_Pa=case.total_pressure_Pa,
+                               total_temperature_K=case.total_temperature_K, gamma=case.gas.gamma,
+                               specific_gas_constant_JpkgK=case.gas.specific_gas_constant_JpkgK)
+  assert e.mass_flow_kgps == pytest.approx(choked, rel=1.e-12)
+  assert solve_full_plume(case).core.route == 'matched'
+  assert discharge(_converging(ambient_pressure_Pa=float(np.nextafter(e.pressure_Pa, np.inf)))).branch == 'sonic'
+  for ratio in (.9, 1.-1.e-8):
+    sub = _converging(ratio=ratio)
+    result = solve_full_plume(sub)
+    s = result.core.source
+    assert s.branch == 'unchoked' and s.normal_shock_pressure_Pa is None and s.mach < 1.
+    assert s.pressure_Pa == sub.ambient_pressure_Pa
+    assert result.shock_end_m == 0 and result.end_m and result.audit.maximum_error < 1.e-10
+  ####
+  assert s.mass_flow_kgps == pytest.approx(e.mass_flow_kgps, rel=1.e-12)
+  assert s.thrust_N == pytest.approx(e.thrust_N, rel=1.e-7)
+  with pytest.raises(ValueError, match='no divergent contour'):
+    _converging(family='cone')
+  ####
+####
+
+
+def test_choked_opening_has_a_pressure_term_without_fictitious_waves():
+  for back_pressure in (0., .01, 101325.):
+    for allow_bulk in (False, True):
+      case = _converging(ambient_pressure_Pa=back_pressure, unresolved_envelope=allow_bulk, wind=50. if back_pressure else 0.)
+      result = solve_full_plume(case)
+      e = result.core.source
+      assert e.mach == 1. and e.branch == 'sonic' and e.normal_shock_pressure_Pa is None
+      assert e.thrust_N == pytest.approx(e.mass_flow_kgps*e.speed_mps+(e.pressure_Pa-back_pressure)*.01)
+      assert result.audit.maximum_error < 1.e-10
+      assert not result.completed_cells and not result.core.grids and result.shock_end_m is None
+      if back_pressure == 101325. and allow_bulk:
+        assert result.core.route == 'bulk' and result.core.stop == 'sonic-exit' and result.end_m
+        assert result.sections.center_m[-1, 1] > 0
+      else:
+        assert result.core.route == 'free' and result.end_m is None
+        assert not np.any(result.sections.center_m[:, 1:])
+      ####
+    ####
+  ####
+####
+
+
+def test_new_crossflow_control_agrees_with_a_fresh_solve():
+  flow = solve_full_plume(_case(mixing=PlumeMixing(crossflow_coefficient=1.)))
+  control = with_crossflow(flow, .3)
+  direct = solve_full_plume(_case())
+  assert flow.core is control.core and control.case == direct.case
+  assert flow.shock_end_m < control.shock_end_m < flow.end_m < control.end_m
+  assert control.audit == direct.audit
+  for field, array in vars(direct.sections).items():
+    np.testing.assert_array_equal(getattr(control.sections, field), array)
+  ####
+  for invalid in (-1., np.nan, np.inf):
+    with pytest.raises(ValueError):
+      with_crossflow(flow, invalid)
     ####
   ####
 ####

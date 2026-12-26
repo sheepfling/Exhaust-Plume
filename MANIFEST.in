@@ -77,6 +77,12 @@ recursive-include docs/validation/supplements/nasa_tm_84521_mach2_series_v1 *.md
 include scripts/validate_mixing_profiles.py
 include scripts/coverage_mixing.html
 include tests/src/validation/test_mixing_profiles.py
+include scripts/validate_crosswind.py
+include scripts/validate_sonic_crosswind.py
+include scripts/coverage_crosswind.html
+include tests/src/validation/test_crosswind_profiles.py
+recursive-include docs/validation/supplements/nasa_tp_1506_crosswind_v1 *.md *.json *.csv
+recursive-include docs/validation/supplements/nasa_tm_20210024918_trajectory_v1 *.md *.json *.csv
 include docs/validation/nasa_eggers_mach222_validation_candidate_v1.json
 include docs/validation/nasa_thx5_mach2_2001_validation_v1.json
 include docs/validation/supplements/nasa_eggers_mach222_axisymmetric_v1.zip

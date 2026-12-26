@@ -15,7 +15,7 @@ from scipy.integrate import solve_ivp
 
 from exhaust_plume.models.plume.full_core import CoreFlow, solve_core
 from exhaust_plume.models.plume.full_profile import LayerRings, local_dilution, radial_layer
-from exhaust_plume.models.plume.full_source import Discharge, FullPlumeCase, discharge
+from exhaust_plume.models.plume.full_source import Discharge, FullPlumeCase, PlumeMixing, discharge
 from exhaust_plume.models.shock_train.annular import AnnularTrain
 
 
@@ -434,6 +434,25 @@ def solve_full_plume(case: FullPlumeCase, *, reference: AnnularTrain | None = No
   """Solve a case and audit its actual geometry before exposing any results."""
   source = discharge(case)
   core = solve_core(case, source, reference=reference)
+  return _couple(case, core)
+####
+
+
+def with_crossflow(flow: PlumeFlow, coefficient: float) -> PlumeFlow:
+  """Change only wind entrainment, preserving the uncoupled pressure solution.
+
+  The reference core is independent of entrainment. Reintegrate the actual
+  path, all mixed states, the sweep check and the flux audit from the exit.
+  """
+  parameters = flow.case.mixing.model_dump()
+  parameters['crossflow_coefficient'] = coefficient
+  case = flow.case.model_copy(update={'mixing': PlumeMixing.model_validate(parameters)})
+  return _couple(case, flow.core)
+####
+
+
+def _couple(case: FullPlumeCase, core: CoreFlow) -> PlumeFlow:
+  source = core.source
   if core.route == 'free':
     arc = core.x_m
     centers = np.zeros((len(arc), 3))
