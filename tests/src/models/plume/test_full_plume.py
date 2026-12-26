@@ -412,3 +412,63 @@ def test_new_crossflow_control_agrees_with_a_fresh_solve():
     ####
   ####
 ####
+
+
+@pytest.mark.parametrize('family', ['round', 'cone', 'bell', 'wide', 'converging'])
+@pytest.mark.parametrize('wind', [0., 50.])
+def test_resized_nozzle_has_similar_geometry_properties_and_fluxes(family, wind):
+  from exhaust_plume.models.plume.full_source import RadialMixing
+  from exhaust_plume.products._visual_full import full_record
+
+  opts = dict(wind=wind, unresolved_envelope=True, profile=RadialMixing(nodes=16))
+  case = _converging(**opts) if family == 'converging' else _case(family=family, **opts)
+  before = case.model_dump_json()
+  d = 2*case.geometry.exit_radius_m
+  factor = .713
+  updated = case.with_exit_diameter(d*factor)
+  assert updated.geometry.area_ratio == pytest.approx(case.geometry.area_ratio)
+  assert updated.lip_slope == pytest.approx(case.lip_slope)
+  assert updated.geometry.throat.area_m2 == pytest.approx(case.geometry.throat.area_m2*factor**2)
+  assert updated.geometry.geometry_id != case.geometry.geometry_id and updated.case_id != case.case_id
+  assert updated.ambient_knudsen == pytest.approx(case.ambient_knudsen/factor)
+  if case.contour:
+    np.testing.assert_allclose(updated.contour.wall_radii_m, np.array(case.contour.wall_radii_m)*factor)
+    np.testing.assert_allclose(updated.contour.x_stations_m, np.array(case.contour.x_stations_m)*factor)
+  ####
+  assert updated == FullPlumeCase.model_validate_json(updated.model_dump_json(), strict=True)
+  assert before == case.model_dump_json()
+  old = full_record(solve_full_plume(case))
+  new = full_record(solve_full_plume(updated))
+  assert new['route'] == old['route'] and new['wave_count'] == old['wave_count']
+  for key in ('mass_flow_kgps', 'thrust_N', 'energy_W'):
+    assert new['exit'][key] == pytest.approx(old['exit'][key]*factor**2, rel=1.e-9)
+  ####
+  for key, val in old['ranges'].items():
+    np.testing.assert_allclose(new['ranges'][key], val, rtol=1.e-6)
+  ####
+  for key, val in old['retained'].items():
+    np.testing.assert_allclose(new['retained'][key], np.array(val)*factor**(3 if key == 'volume_m3' else 1), rtol=1.e-6, atol=1.e-12)
+  ####
+  for a, b in zip(old['concentration_regions'], new['concentration_regions'], strict=True):
+    for key in ('last_arc_m', 'volume_m3', 'maximum_diameter_m', 'widest_at_m'):
+      assert b[key] == pytest.approx(a[key]*factor**(3 if key == 'volume_m3' else 1), rel=1.e-6)
+    ####
+  ####
+####
+
+
+def test_resize_recomputes_ambient_regime_and_preserves_distance_limits():
+  source = _case(ambient_pressure_Pa=1., unresolved_envelope=True)
+  narrow = source.with_exit_diameter(.1)
+  wide = narrow.with_exit_diameter(2.)
+  assert narrow.ambient_knudsen > source.knudsen_limit > wide.ambient_knudsen
+  assert solve_full_plume(narrow).core.route == 'free'
+  assert solve_full_plume(wide).core.route in ('train', 'bulk')
+  limited = _case(extent=ExtentCriteria(max_arc_length_m=8.))
+  assert limited.with_exit_diameter(1.7).extent == limited.extent
+  for bad in (0., -.1, float('nan'), float('inf'), 1.e-300, 1.e300):
+    with pytest.raises(ValueError, match='diameter'):
+      source.with_exit_diameter(bad)
+    ####
+  ####
+####

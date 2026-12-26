@@ -146,6 +146,39 @@ class FullPlumeCase(_FiniteModel):
     return self
   ####
 
+  def with_exit_diameter(self, diameter_m: float) -> FullPlumeCase:
+    """Resize the entire nozzle. Recompute the discharge and regime on the next solve.
+
+    Preserve the reservoir, ambient, area ratio, wall slopes and any
+    absolute distance cutoffs. The original input remains unchanged.
+    """
+    if not isfinite(diameter_m) or diameter_m <= 0:
+      raise ValueError('Exit diameter must be finite and positive')
+    ####
+    ratio = diameter_m/(2*self.geometry.exit_radius_m)
+    area_factor = ratio*ratio
+    if not isfinite(area_factor) or not 0 < self.geometry.exit_area_m2*area_factor < float('inf'):
+      raise ValueError('Exit diameter gives an unrepresentable area')
+    ####
+    spec = self.model_dump()
+    suffix = f'-D{diameter_m}m'
+    spec['case_id'] += suffix
+    geom = spec['geometry']
+    geom['geometry_id'] += suffix
+    geom['throat']['area_m2'] *= area_factor
+    if 'exit_area_m2' in geom:
+      geom['exit_area_m2'] *= area_factor
+    ####
+    contour = spec['contour']
+    if contour is not None:
+      contour['geometry_id'] += suffix
+      for key in ('x_stations_m', 'wall_radii_m'):
+        contour[key] = tuple(value*ratio for value in contour[key])
+      ####
+    ####
+    return FullPlumeCase.model_validate(spec)
+  ####
+
   @property
   def wind_speed(self) -> float:
     return hypot(*self.wind_mps)

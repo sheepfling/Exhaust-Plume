@@ -426,3 +426,93 @@ def test_minimum_exhaust_option_retains_whole_gas_field_and_exact_concentration_
     assert a.shape == b.shape == (len(rows)-1, 5) and np.any(a != b)
   ####
 ####
+
+
+def test_cli_diameter_triggers_new_calculation_and_records_resized_geometry(tmp_path):
+  case = _case()
+  src = tmp_path/'nozzle.json'
+  src.write_text(case.model_dump_json(), encoding='utf-8')
+  out = tmp_path/'resized'
+  args = ['--config', str(src), '--output-dir', str(out), '--exit-diameter']
+  for invalid in ('nan', '-0.3', '0', 'inf'):
+    with pytest.raises(SystemExit):
+      visual_cli.main(['--full', *args, invalid])
+    ####
+  ####
+  with pytest.raises(SystemExit):
+    visual_cli.main(['--washed', *args, '.25'])
+  ####
+  assert visual_cli.main(['--full', *args, '.25', '--minimum-exhaust', '.1']) == 0
+  record = json.loads((out/'visual_full.json').read_text())
+  direct = full_record(solve_full_plume(case.with_exit_diameter(.25)))
+  assert record['config'] == direct['config'] and record['source_digest_sha256'] == direct['source_digest_sha256']
+  assert record['exit_diameter_m'] == pytest.approx(.25)
+  assert record['concentration_regions'] == direct['concentration_regions']
+  with np.load(out/'visual_full.npz', allow_pickle=False) as arrays:
+    assert arrays['radius_m'][0] == pytest.approx(.125)
+  ####
+  assert src.read_text() == case.model_dump_json()
+####
+
+
+def test_browser_similarity_matches_native_resolve_and_blocks_regime_changes():
+  import shutil
+  import subprocess
+
+  node = shutil.which('node')
+  if node is None:
+    pytest.skip('Node.js is required to execute the embedded JavaScript')
+  ####
+  case = _case(profile={'nodes': 16, 'local_limits': True, 'rim_fraction': .01}, verification_rings=[12])
+  original = full_record(solve_full_plume(case))
+  thin = full_record(solve_full_plume(_case(ambient_pressure_Pa=1.)))
+  vacuum = full_record(solve_full_plume(_case(ambient_pressure_Pa=0., wind_mps=[0., 0., 0.])))
+  expected = full_record(solve_full_plume(case.with_exit_diameter(.25)))
+  html = render_full_html([], [])
+  area = html[html.index('const speed=c=>'):html.index('const num=')]
+  helpers = html[html.index('const exactRatio='):html.index('function atSize(')]
+  program = area+helpers+"""
+const [a,b,c] = JSON.parse(require('node:fs').readFileSync(0, 'utf8'));
+const before=JSON.stringify(a);
+const r=resizeCase(a,Math.PI*.125**2/9);
+const blocked=[resizeCase(b,1),resizeCase(a,1e-11),resizeCase({...a,stop:'jet-knudsen-limit'},.01),
+  resizeCase({...a,config:{...a.config,extent:{max_arc_length_m:2}}},.02)];
+if (JSON.stringify(a)!==before) throw new Error('mutated reference case');
+console.log(JSON.stringify([r,blocked,resizeCase(c,.02)]));
+"""
+  result = subprocess.run([node, '-e', program], input=json.dumps([original, thin, vacuum]),
+                          capture_output=True, text=True, check=True)
+  actual, blocked, window = json.loads(result.stdout)
+  assert 'source_digest_sha256' not in actual
+  assert actual['similarity']['reference_digest_sha256'] == original['source_digest_sha256']
+  assert actual['wave_count'] == expected['wave_count']
+  for key, bounds in expected['ranges'].items():
+    assert actual['ranges'][key] == pytest.approx(bounds)
+  ####
+  assert actual['config']['geometry']['exit_area_m2'] == pytest.approx(expected['config']['geometry']['exit_area_m2'])
+  assert actual['ambient_knudsen'] == pytest.approx(expected['ambient_knudsen'])
+  assert actual['maximum_core_knudsen'] == pytest.approx(expected['maximum_core_knudsen'])
+  assert actual['shock_end_m'] == pytest.approx(expected['shock_end_m'])
+  assert actual['plume_end_m'] == pytest.approx(expected['plume_end_m'])
+  for key in ('retained', 'disturbance_limits'):
+    for field, value in expected[key].items():
+      assert actual[key][field] == pytest.approx(value)
+    ####
+  ####
+  for key in ('concentration_regions', 'radial_checks', 'cells', 'dilution'):
+    for scaled, solved in zip(actual[key], expected[key], strict=True):
+      for field, value in solved.items():
+        if field.endswith(('_m', '_m3')):
+          assert scaled[field] == pytest.approx(value)
+        ####
+      ####
+    ####
+  ####
+  for entry in blocked:
+    assert entry['route'] == 'recompute' and entry['plot'] is None and entry['reason']
+    assert entry['plume_end_m'] is None and entry['wave_count'] is None and 'retained' not in entry
+    FullPlumeCase.model_validate_json(json.dumps(entry['config']), strict=True)
+  ####
+  assert window['route'] == 'free' and window['plume_end_m'] is None
+  assert window['retained']['path_length_m'] == pytest.approx(vacuum['retained']['path_length_m']*2**.5)
+####

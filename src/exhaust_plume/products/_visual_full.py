@@ -278,6 +278,7 @@ def export_full(
   config: Path, output_dir: Path, *, preview: bool,
   sample_xyz: tuple[float, float, float] | None = None, sample_sr_point: tuple[float, float] | None = None,
   channel: str = 'temperature', segments: int = 40, minimum_exhaust: float | None = None,
+  exit_diameter_m: float | None = None,
 ) -> tuple[Path, ...]:
   """Write native arrays, section table and visual geometry as one staged product."""
   names = ['visual_full.json', 'visual_full.csv', 'visual_full.npz', 'visual_full.glb', 'visual_full_cutaway.glb', 'visual_full.html']
@@ -289,6 +290,9 @@ def export_full(
     raise ValueError(f'Choose one of {tuple(CHANNELS)} and 8 to 512 ring segments')
   ####
   case = FullPlumeCase.model_validate_json(config.read_bytes(), strict=True)
+  if exit_diameter_m is not None:
+    case = case.with_exit_diameter(exit_diameter_m)
+  ####
   flow = solve_full_plume(case)
   requested = CONCENTRATIONS
   if minimum_exhaust is not None and minimum_exhaust not in requested:

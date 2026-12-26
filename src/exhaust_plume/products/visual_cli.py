@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from argparse import ArgumentParser, Namespace
+from math import isfinite
 from pathlib import Path
 import sys
 
@@ -33,7 +34,7 @@ def _export_zones(args: Namespace, time_s: float) -> tuple[Path, ...]:
       args.config, args.output_dir, preview=preview, sample_xyz=sample_xyz,
       sample_sr_point=None if args.sample_sr is None else tuple(args.sample_sr),
       channel=args.channel if args.channel is not None else 'temperature', segments=args.ring_segments or 40,
-      minimum_exhaust=args.minimum_exhaust,
+      minimum_exhaust=args.minimum_exhaust, exit_diameter_m=args.exit_diameter,
     )
   ####
   if args.mode == 'train':
@@ -89,6 +90,8 @@ def main(argv: list[str] | None = None) -> int:
   parser.add_argument('--output-dir', default=Path('visual-output'), type=Path)
   parser.add_argument('--maximum-section-count', type=getRangeLimitedType(int, min_val=2), default=None)
   parser.add_argument('--ring-segments', type=getRangeLimitedType(int, min_val=3), help='Tube mesh segments per ring (default 24). For --full choose 8–512 (default 40).')
+  parser.add_argument('--exit-diameter', type=float, metavar='METRES',
+                      help='With --full, resize the nozzle to this exit diameter at fixed area ratio and rerun the solver.')
   parser.add_argument('--minimum-exhaust', type=float, metavar='FRACTION',
                       help='With --full, limit both meshes to gas at or above this local exhaust mass fraction in (0, 1].')
   parser.add_argument('--channel', default=None, help='Optional preview field. For --full color GLBs by temperature (default), pressure, density, mach, speed or exhaust.')
@@ -96,6 +99,9 @@ def main(argv: list[str] | None = None) -> int:
   parser.add_argument('--no-preview', action='store_true', help='Skip the tube PNG or offline HTML preview.')
   args = parser.parse_args(argv)
 
+  if args.exit_diameter is not None and (args.mode != 'full' or not isfinite(args.exit_diameter) or args.exit_diameter <= 0):
+    parser.error('--exit-diameter requires --full and a finite positive diameter in metres')
+  ####
   if args.minimum_exhaust is not None and (args.mode != 'full' or not 0 < args.minimum_exhaust <= 1):
     parser.error('--minimum-exhaust requires --full and a mass fraction in (0, 1]')
   ####
