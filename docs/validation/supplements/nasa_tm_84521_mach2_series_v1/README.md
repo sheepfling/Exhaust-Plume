@@ -1,0 +1,94 @@
+# Mach 2 pressure comparison for the full plume
+
+[Explore pressure profiles](../../../coverage/pressure.html) ·
+[Protocol](protocol.json) · [Plot readings](observations.json) ·
+[Results](comparison.json)
+
+## What the comparison shows
+
+The [NASA TM-84521 report by Norum and Seiner](https://ntrs.nasa.gov/citations/19820025274)
+describes measurements of static pressure in air jets. These seven traces
+are from the Mach 2 contoured nozzle without a tab, on the centerline
+(y/D = 0). Only three modeled jets reach pressure decay on all three
+grids. The numerical failures remain visible. Bulk pressure adjustments
+cannot supply the missing measurements or a model score.
+
+| β | Role | PDF page | Measured interval used, x/D | Status | Scored / available | RMS of p/pₐ error |
+| ---: | --- | ---: | --- | --- | ---: | ---: |
+| 1.10 | Transfer | 27 | 0.5–20 | Axial sonic limit | 0 / 196 | — |
+| 1.34 | Challenge | 28 | 0.5–5 | Axial sonic limit | 0 / 46 | — |
+| 1.50 | Transfer | 29 | 0.5–5 | Axial sonic limit | 0 / 46 | — |
+| 1.60 | Transfer | 30 | 0.5–5 | Only 32 rings finish | 0 / 46 | — |
+| 1.72 | Transfer | 30 | 0.5–20 | Three grids finish | 164 / 196 | 0.0589 |
+| 1.85 | Challenge | 31 | 0.5–5 | Three grids finish | 10 / 46 | 0.0956 |
+| 2.00 | Development | 32 | 0.5–20 | Three grids finish | 23 / 196 | 0.4934 |
+
+At β = 1.72 the calculation misses all three measured prominent
+peaks. At 1.85 the first peak is 0.253 D late and 0.108 low in p/pₐ.
+At 2.00 the first prominent peak is at 2.914 D versus 2.883 D measured.
+Its p/pₐ is 1.634 versus 1.978. All seven comparable spacings are too
+short, by 0.27 to 1.01 D. One additional model peak appears in the
+common interval. The primary RMS can omit much of a steep trace.
+It is inappropriate to rank overall predictive quality by these three
+numbers alone. No acceptance tolerance, fitted attenuation coefficient or
+production claim follows from this screen.
+
+## Source and operator
+
+The source PDF has SHA-256
+`f326d127617fada7f86680c0b58e4a1adc921b3135e8ccf6784413b8adf7f5c4`.
+The [source audit](../../source_rights_audit_v1.md) records provenance.
+The [acquisition matrix](../../provider_validation_acquisition_matrix_v1.md)
+records report-level probe, positioning and setpoint limits. These
+plot-digitized traces lack the original probe indices and pointwise
+uncertainty. Pixel reading allowances exclude measurement uncertainty,
+line thickness, probe averaging and any bias from digitizing an abrupt
+jump. A plotted peak is a pressure feature, not a shock-front location.
+
+The [corrected development curve](../nasa_tm_84521_mach2_beta2_centerline_v1/README.md)
+was inspected first. Commit `1bb8d056` records the protocol before the
+other cases were scored. β is the square root of the fully expanded
+Mach number squared minus one. For γ = 1.4 the stagnation pressure ratio
+is [1 + 0.2 (1 + β²)] raised to 3.5. Use a dry, unheated parallel exit of
+area ratio 1.6875 at Mach 2. The 1 m diameter and 101,325 Pa ambient are
+reference scales for a dimensionless comparison. The same 289.85 K total
+and ambient temperature, coefficients, 32/64/96 grids and 64-ring reporting
+grid apply to all seven settings. A uniform launch omits the actual
+boundary layer and wall contour. No axial registration or amplitude fit
+is applied.
+
+For each new scan, render at 180 dpi and fit the 36 x ticks from −2 to
+33, checking the labeled 0 and 30 independently. Pressure ticks are
+spaced by 0.2. The retained observations include scan digests, calibration
+residuals, source column range and 1.5-pixel reading allowances. The
+digitizer takes the continuous trace's median row at each column, then
+interpolates pressures and column spans at 0.1 D. The primary score
+uses the unshifted nearest native state at those positions from 0.5 D
+to the earlier of 20 D and the end of the trace. A span over eight
+pixels excludes that sample from RMS and bias.
+
+Secondary features use a seven-column moving average for peak detection
+with a 20-column minimum spacing on scans. The original pressure value
+at each detected column is reported. New traces omit incomplete averaging
+windows at the ends. The development curve retains its existing extraction.
+Model features use native stations. Both use a prominence of 0.08, start
+peak matching at 1 D and compare peak spacings in order. Missing and
+extra peaks remain explicit. The plotted comparison samples are coarser
+than the native extrema.
+
+## Reproduce
+
+```bash
+python3 -m scripts.digitize_nasa_tm_84521_series --check
+python3 -m pytest -q tests/src/validation/test_nasa_tm_pressure.py
+```
+
+The offline check verifies the results and chart from the saved surveys.
+To repeat the image measurements, use the
+[official report](https://ntrs.nasa.gov/api/citations/19820025274/downloads/19820025274.pdf),
+Pillow and Poppler's `pdftoppm`. A different renderer can change the PNG
+digest or tick positions and requires review.
+
+```bash
+python3 -m scripts.digitize_nasa_tm_84521_series --pdf /path/to/19820025274.pdf --check
+```

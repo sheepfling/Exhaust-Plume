@@ -256,10 +256,17 @@ spacing evidence, not a measured shock-boundary map or a complete two-dimensiona
 flow field. The first digitized case is a screening comparison only; it does
 not admit the reflected MOC source, validate rocket propellant chemistry or
 Signature radiation, or qualify ray transfer or FPA. Request or locate the
-original point arrays. If they remain unavailable, digitize additional Mach-2
-centerline cases under the same protocol, predeclare disjoint operating-point
-splits and comparison operators, and retain the present curve as diagnostic
-until that review is complete.
+original point arrays and an operator-specific uncertainty estimate.
+
+#### Seven-case pressure screen · 2026-12-26
+
+The [full plume comparison](supplements/nasa_tm_84521_mach2_series_v1/README.md)
+adds six no-tab Mach 2 pressure traces. The split, operator and exclusions
+were fixed before scoring them. Only three runs reach pressure decay on
+every grid. Four are unresolved. The [plots](../coverage/pressure.html)
+show pressure errors, missing peaks and limited sample support. This
+diagnostic leaves external acceptance open. Independent width, dilution,
+trajectory and thermal measurements remain necessary.
 
 ### Screened source: NASA TN D-2327 Mach-2.22 contoured-nozzle free jet
 

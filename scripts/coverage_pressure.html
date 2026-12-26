@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Full plume pressure check · Radiant Plume</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f0f5f7;color:#142f40;font:15px/1.55 system-ui,sans-serif}
+main,header div{margin:auto;width:min(1120px,94%)}header{background:#102f40;color:white;padding:28px 0}
+header div,.row{display:flex;gap:14px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+a{color:#006c70}header a{color:#b7eee9}h1,h2,h3,p{margin:0}h1{font-size:clamp(24px,4vw,34px);letter-spacing:-.04em}
+h2{font-size:20px}h3{font-size:16px}section{background:white;padding:clamp(14px,2vw,24px);border:1px solid #cedfe5;border-radius:13px;margin:18px 0}
+p{max-width:92ch;margin-top:10px}small{font-size:13px;color:#456279}.scroll{overflow:auto}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
+td,th{text-align:right;padding:9px 10px;border-bottom:1px solid #dfebee}th{color:#435d6a}
+td:nth-child(-n+3),th:nth-child(-n+3){text-align:left}
+button,select{cursor:pointer;background:#fff;color:#075862;border-radius:6px;border:1px solid #b9d2d7;font:inherit;font-weight:650;padding:5px 12px}
+button:hover,button:focus,button[aria-pressed=true]{background:#006b6e;color:white}
+tr.current{background:#e0f5f2}.buttons{display:flex;gap:5px;flex-wrap:wrap;margin:14px 0}
+.warn{padding:11px 14px;background:#fff3dd;border-radius:7px;color:#724108}.ok{background:#e8f5f4;color:#075355}
+canvas{display:block;width:100%;height:clamp(235px,29vw,360px);margin:14px 0 0}
+#probe{background:#f3f7f9;border-radius:6px;font-variant-numeric:tabular-nums;padding:10px;font-size:14px}
+input[type=range]{width:calc(100% - 66px);margin-left:48px;accent-color:#006b6e}
+.legend{display:flex;gap:15px;flex-wrap:wrap;margin-top:10px;font-size:14px}.obs{color:#12588d}.model{color:#ad3d11}.drop{color:#596d75}
+@media(max-width:550px){td,th{padding:8px 6px}p{font-size:14px}.buttons button{padding:5px 9px}}
+</style>
+</head>
+<body>
+<header><div><h1>How well do the cells match?</h1><nav><a href="full.html">Full plumes</a> &nbsp; <a href="index.html">Coverage matrix</a></nav></div></header>
+<main>
+<section>
+<h2>Seven pressure settings on one Mach 2 nozzle</h2>
+<p>Compare centerline static pressure with the plots in <a href="https://ntrs.nasa.gov/citations/19820025274">NASA TM-84521, Appendix A</a>. The jet is unheated air in still air. The calculation uses an equivalent uniform circular exit. The nominal design setting is β ≈ 1.732. Smaller β means greater back pressure relative to the reservoir.</p>
+<p class="warn" id="summary"></p>
+<div class="scroll"><table id="all"><thead><tr><th>β</th><th>Set</th><th>Wave result</th><th>pₑ / pₐ</th><th>Last x / D</th><th>Scored / total</th><th>RMS</th><th>Bias</th><th>Measured / modeled peaks</th></tr></thead><tbody></tbody></table></div>
+<p><small>RMS and signed bias refer to p / pₐ, with residuals calculated as model minus observation. Peak counts use prominence of at least 0.08 after one exit diameter within the common interval. A dash means no comparison. A numerical limit says nothing about whether a physical shock is present.</small></p>
+</section>
+<section>
+<div class="row"><h2 id="heading">Centerline profile</h2><select id="span" aria-label="Horizontal extent"><option value="20">Whole comparison</option><option value="5">First five diameters</option></select></div>
+<div class="buttons" id="choices"></div>
+<div class="legend"><strong class="obs">● Pressure read from plot</strong><strong class="model">━ Prediction</strong><span class="drop">○ Steep trace omitted from RMS</span></div>
+<canvas id="plot" aria-label="Axis pressure versus distance from nozzle exit"></canvas>
+<input type="range" id="index" aria-label="Location along the axis" min="0" step="1" value="0">
+<div id="probe" aria-live="polite"></div>
+<p id="status" class="warn"></p>
+<div class="scroll"><table id="features"><thead><tr><th>Feature</th><th>Measured x / D</th><th>Model x / D</th><th>Measured p / pₐ</th><th>Model p / pₐ</th><th>Spacing error / D</th></tr></thead><tbody></tbody></table></div>
+<p><small>Peak locations use a seven-column smoothed trace and the native modeled stations. The plotted profiles use a 0.1 D sampling interval. Small changes near steep gradients can have a large effect on pressure. The graph starts at 0.5 D. The tables refer to the entire comparison interval.</small></p>
+</section>
+<section>
+<h2>How to interpret the evidence</h2>
+<p>The model must reach the pressure-decay condition on all three radial grids to get a score. Profiles use their original coordinates with no shift, stretch or amplitude correction. The measured traces are digitized curves. The original probe arrays were unavailable. Columns spanning more than eight vertical pixels are excluded from RMS, which leaves very few points on some curves.</p>
+<p>The development case informed the protocol. The transfer and challenge cases used the same coefficients. This comparison tests pressure and peak spacing. Plume width, turning, temperature and dilution still need separate checks.</p>
+<p><a href="../validation/supplements/nasa_tm_84521_mach2_series_v1/protocol.json">Scoring rules</a> &nbsp; <a href="../validation/supplements/nasa_tm_84521_mach2_series_v1/comparison.json">Comparison JSON</a> &nbsp; <a href="../validation/supplements/nasa_tm_84521_mach2_series_v1/observations.json">Digitized observations</a></p>
+</section>
+</main>
+<script type="application/json" id="results">/* REPORT */</script>
+<script>
+const $=id=>document.getElementById(id),runs=JSON.parse($('results').textContent).results;
+const num=(x,n=3)=>x==null?'—':x.toFixed(n),beta=r=>num(r.beta,2),avg=arr=>arr.reduce((a,b)=>a+b,0)/arr.length;
+let current,limit=0;
+function row(id,values){
+ const tr=$(id).tBodies[0].insertRow();
+ for(const body of values)tr.insertCell().textContent=body;
+ return tr;
+}
+const count=runs.filter(r=>r.score).length;
+$('summary').textContent=count+' of '+runs.length+' runs reached pressure decay on every grid. The near-matched case misses prominent peaks. At β = 2.00 every comparable peak spacing is too short. Use cell dimensions as exploratory estimates.';
+const label={'axial-sonic-limit':'Sonic limit','grid-disagreement':'Grids disagree','pressure-oscillation-decayed':'Decay on all grids'};
+for(const r of runs){
+ const score=r.score,p=r.prediction;
+ const tr=row('all',['',r.split,label[r.status],num(r.pe_over_pa),num(r.domain_over_d[1],1),(score?.n??0)+' / '+r.x_over_d.length,num(score?.rms),num(score?.bias),r.measured_features.peaks.length+' / '+(p?.features.peaks.length??'—')]);
+ for(const parent of [tr.cells[0],$('choices')]){
+  const button=document.createElement('button');button.textContent=beta(r);button.onclick=()=>select(r);parent.append(button);
+ }
+}
+function select(r){
+ current=r;
+ if(location.hash!=='#'+beta(r))history.replaceState(null,'','#'+beta(r));
+ for(const tr of $('all').tBodies[0].rows)tr.classList.toggle('current',tr.cells[0].innerText===beta(r));
+ for(const button of document.querySelectorAll('button'))button.setAttribute('aria-pressed',button.textContent===beta(r));
+ $('heading').textContent='Static pressure at β = '+beta(r);
+ const p=r.prediction, m=r.measured_features,f=p?.features;
+ const grids=r.grids.map(g=>g.rings+' rings · '+(g.reference_decay_m!=null?g.cells+' cycles':label[g.stop]||g.stop)).join('    /    ');
+ $('status').className=p?'warn ok':'warn';
+ $('status').textContent=grids+'. '+(p?'The 64-ring result is shown. '+r.excluded_steep+' sampled points excluded.':'Bulk size estimates cannot supply a resolved pressure trace.');
+ $('features').tBodies[0].replaceChildren();
+ function feature(name,a,b,err){row('features',[name,num(a?.x_over_d),num(b?.x_over_d),num(a?.p_over_pa),num(b?.p_over_pa),num(err)])}
+ for(let i=0;i<Math.max(m.peaks.length,f?.peaks.length||0);i++){
+  feature('Peak '+(i+1),m.peaks[i],f?.peaks[i],r.score?.spacing_error_over_d[i-1]);
+  if(i===0)feature('Following trough',m.next_trough,f?.next_trough);
+ }
+ fit();
+}
+function fit(){
+ limit=current.x_over_d.findLastIndex(x=>x<=Number($('span').value));
+ $('index').max=limit;$('index').value=Math.min(24,limit);plot();
+}
+function plot(){
+ const c=$('plot'),r=current,w=c.clientWidth,h=c.clientHeight,d=Math.min(window.devicePixelRatio||1,3);
+ c.width=Math.round(w*d);c.height=Math.round(h*d);
+ const g=c.getContext('2d');g.scale(d,d);g.font='12px system-ui';
+ const meas=r.measured_p_over_pa,calc=r.prediction?.p_over_pa,j=Number($('index').value);
+ const x=r.x_over_d,high=Math.max(1.25,Math.ceil(Math.max(...meas,...(calc||[]))*4)/4),low=Math.min(.75,Math.floor(Math.min(...meas,...(calc||[]))*4)/4);
+ const X=t=>48+(w-66)*(t-x[0])/(x[limit]-x[0]),Y=v=>h-46-(h-69)*(v-low)/(high-low);
+ function line(a,b,u,v,color,thick=1){g.beginPath();g.moveTo(a,b);g.lineTo(u,v);g.lineWidth=thick;g.strokeStyle=color;g.stroke()}
+ g.fillStyle='#486276';g.textAlign='right';g.fillText('p / pₐ',44,12);
+ for(let y=low;y<=high;y+=.25){line(48,Y(y),w-18,Y(y),y===1?'#688890':'#deeaee');g.fillText(num(y,2),42,Y(y)+4)}
+ g.textAlign='center';
+ for(let t=0;t<=x[limit];t+=(x[limit]>5?(w>600?2:5):1)){
+  if(t<x[0])continue;
+  line(X(t),Y(low),X(t),Y(high),'#deeaee');g.fillText(t,X(t),h-28);
+ }
+ g.fillText('Distance from exit · x / D',w/2,h-6);
+ if(calc)for(let i=1;i<=limit;i++)line(X(x[i-1]),Y(calc[i-1]),X(x[i]),Y(calc[i]),'#bf481b',2.2);
+ line(X(x[j]),Y(low),X(x[j]),Y(high),'#304958');
+ for(let i=0;i<=limit;i++){
+  g.beginPath();g.arc(X(x[i]),Y(meas[i]),i===j?5:w>580?3:2,0,Math.PI*2);g.lineWidth=1.25;
+  g.strokeStyle=r.eligible[i]?'#12588d':'#8c9ba3';g.fillStyle=r.eligible[i]?'#12588d':'white';g.fill();g.stroke();
+ }
+ $('probe').textContent=num(x[j],1)+' D   ·   Measured '+num(meas[j])+'   ·   Predicted '+num(calc?.[j])+'   ·   '+(calc?(r.eligible[j]?'Scored':'Excluded'):'Unresolved');
+}
+$('plot').onclick=e=>{$('index').value=Math.round(limit*(e.offsetX-48)/($('plot').clientWidth-66));plot()};
+$('span').onchange=fit;$('index').oninput=plot;
+function load(){select(runs.find(r=>beta(r)===location.hash.slice(1))||runs.at(-1))}
+window.addEventListener('hashchange',load);window.addEventListener('resize',plot);load();
+</script>
+</body></html>

@@ -41,3 +41,52 @@ def test_nasa_centerline_ticks_match_printed_labels_and_same_point_query():
   assert comparison['predicted_feature']['feature_residual_x_over_d'] == pytest.approx(2.10277, abs=1.e-5)
   assert not comparison['acceptance']['production_claim_allowed']
 ####
+
+
+def test_predeclared_cases_keep_original_pressure_coordinates_and_unresolved_outcomes():
+  import math
+
+  from scripts.digitize_nasa_tm_84521_series import BASE, RESULT, SOURCE as SURVEYS, _content, compare, protocol
+
+  settings = protocol()
+  groups = [set(settings[k+'_beta']) for k in ('development', 'transfer', 'challenge')]
+  assert sum(map(len, groups)) == len(set.union(*groups)) == 7
+  observations = json.loads(SURVEYS.read_bytes())
+  report = json.loads(RESULT.read_bytes())
+  assert sha256(SURVEYS.read_bytes()).hexdigest() == report['observations_sha256']
+  assert sha256((BASE / 'protocol.json').read_bytes()).hexdigest() == report['protocol_sha256']
+  assert not report['production_claim_allowed'] and not settings['production_claim_allowed']
+  assert {r['beta'] for r in observations} == set.union(*groups)
+  assert [r['pdf_page'] for r in observations] == [27, 28, 29, 30, 30, 31, 32]
+  chart = (ROOT / 'docs/coverage/pressure.html').read_text(encoding='utf-8')
+  template = (ROOT / 'scripts/coverage_pressure.html').read_text(encoding='utf-8')
+  assert chart == template.replace('/* REPORT */', _content(report))
+  for row, recorded in zip(observations, report['results'], strict=True):
+    assert row['beta'] == recorded['beta']
+    if 'axis' in row:
+      assert abs(row['axis']['x_zero_px']-row['trace_pixels_x_inclusive'][0]) < 5
+      assert 30 < row['axis']['x_pitch_px'] < 31.5 and row['axis']['p_pitch_px'] < 0.
+    ####
+    fresh = compare(row, settings)
+    assert json.loads(_content(fresh)) == recorded
+    assert recorded['x_over_d'][0] == .5 and recorded['x_over_d'][-1] == min(20., row['x_over_d'][-1])
+    assert recorded['eligible'] == [span <= 8. for x, span in zip(row['x_over_d'], row['span_px'], strict=True) if .5 <= x <= 20.]
+    assert [g['rings'] for g in recorded['grids']] == [32, 64, 96]
+    if recorded['route'] != 'train':
+      assert recorded['prediction'] is recorded['score'] is None
+      assert any(g['reference_decay_m'] is None for g in recorded['grids'])
+      continue
+    ####
+    assert all(g['reference_decay_m'] is not None for g in recorded['grids'])
+    error = [p-a for p, a, ok in zip(recorded['prediction']['p_over_pa'], recorded['measured_p_over_pa'], recorded['eligible'], strict=True) if ok]
+    assert recorded['score']['n'] == len(error)
+    assert recorded['score']['rms'] == pytest.approx(math.sqrt(sum(v*v for v in error)/len(error)), abs=1.e-8)
+  ####
+  results = {r['beta']: r for r in report['results']}
+  assert [r['beta'] for r in report['results'] if r['score']] == [1.72, 1.85, 2.]
+  assert results[1.6]['status'] == 'grid-disagreement'
+  assert results[1.72]['score']['missing_peaks'] == 3
+  assert results[1.85]['score']['n'] == 10
+  assert results[2.]['score']['n'] == 23
+  assert all(v < 0 for v in results[2.]['score']['spacing_error_over_d'])
+####
