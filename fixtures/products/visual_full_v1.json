@@ -63,6 +63,7 @@
     "development_diameters": 6.0,
     "core_radius_exponent": 1.0
   },
+  "profile": {"nodes": 32, "rim_fraction": 0.01, "local_limits": true},
   "extent": {
     "exhaust_fraction": 0.01,
     "temperature_difference_K": 10.0,

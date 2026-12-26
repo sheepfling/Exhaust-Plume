@@ -27,6 +27,7 @@ def _case(**changes):
   raw = json.loads(FIXTURE.read_bytes())
   raw['march']['rings'] = 16
   raw['verification_rings'] = []
+  raw['profile'] = None  # Retain the uniform mixed-layer controls.
   raw.update(changes)
   return FullPlumeCase.model_validate_json(json.dumps(raw))
 ####
@@ -178,7 +179,7 @@ def test_closed_oriented_colored_mesh(washed, cut):
 def test_sampled_view_encodes_the_actual_core_and_does_not_expose_markup(washed):
   preview, record = full_preview(washed), full_record(washed)
   ids = display_indices(washed, per_cell=28, tail=72)
-  p = np.frombuffer(b64decode(preview['geometry']), '<f4').reshape(-1, 11)
+  p = np.frombuffer(b64decode(preview['geometry']), '<f4').reshape(-1, 13)
   np.testing.assert_allclose(p[:, 3]*record['exit_diameter_m'], washed.sections.radius_m[ids], rtol=2.e-7)
   lo, hi, raw = preview['pressure']
   field = np.exp(lo+np.frombuffer(b64decode(raw), '<u2').astype(float)*(hi-lo)/65535).reshape(-1, preview['depth'])
@@ -253,5 +254,94 @@ def test_coordinate_bounds_enclose_disks_between_stations(washed):
     half = np.sqrt(np.maximum(0., 1.-normal**2))*interpolate(s.radius_m)[:, None]
     assert np.all(center-half >= low-1.e-9)
     assert np.all(center+half <= high+1.e-9)
+  ####
+####
+
+
+def test_mixed_rings_own_their_rims_and_exhaust_disks_contain_the_reported_mass(tmp_path):
+  from exhaust_plume.products.full_regions import exhaust_radii
+
+  case = _case(profile={'nodes': 32}, wind_mps=(0., -30., 40.))
+  flow = solve_full_plume(case)
+  s, p = flow.sections, flow.profile
+  assert p is not None
+  normal, _ = section_frame(s, case.wind_mps)
+  r90, r99, full = exhaust_radii(flow, (.9, .99, 1.)).T
+  assert np.all((0 < r90) & (r90 < r99) & (r99 < full))
+  np.testing.assert_array_equal(full, s.radius_m)
+  for fraction in ((), (0.,), (-.1,), (1.01,), (np.nan,)):
+    with pytest.raises(ValueError):
+      exhaust_radii(flow, fraction)
+    ####
+  ####
+  data = axis_and_rim(flow)
+  for i in (1, 18, len(s.arc_m)//2, len(s.arc_m)-15, len(s.arc_m)-1):
+    for k, r in enumerate(p.outer_radius_m[i]):
+      region = sample_sr(flow, float(s.arc_m[i]), r)
+      assert region.ring == k and region.region != 'core'
+      assert region.temperature_K == p.temperature_K[i, k]
+      assert sample_xyz(flow, *(s.center_m[i]+normal[i]*r)).zone_id == region.zone_id
+    ####
+    assert data['rim_temperature_K'][i] == p.temperature_K[i, -1]
+    core = flow.core.sections
+    for target, radius in ((.9, r90[i]), (.99, r99[i])):
+      gas = 0.
+      if s.core_radius_m[i] > 0:
+        walls = core.outer_radius_m[i]*s.core_scale[i]
+        section = pi*np.diff(np.minimum(walls, radius)**2, prepend=0.)
+        gas = float((section*core.density_kgpm3[i]*core.axial_velocity_mps[i]).sum())
+      ####
+      section = pi*np.diff(np.minimum(p.outer_radius_m[i], radius)**2, prepend=min(radius, s.core_radius_m[i])**2)
+      gas += float((section*p.density_kgpm3[i]*p.velocity_mps[i]*p.exhaust_fraction[i]).sum())
+      assert gas/flow.core.source.mass_flow_kgps == pytest.approx(target, abs=1.e-10)
+    ####
+  ####
+  path = tmp_path / 'radial.json'
+  path.write_text(case.model_dump_json())
+  files = export_full(path, tmp_path/'radial', preview=True, sample_sr_point=(flow.end_m, 0.))
+  summary = json.loads(files[0].read_bytes())
+  assert summary['mixing_profile'] == 'radial' and summary['limits_apply_to'] == 'all-rings'
+  assert summary['sample']['zone']['exhaust_mass_fraction'] == pytest.approx(.01)
+  assert summary['last_ring_extrema']['max_temperature_difference_K'] <= 10
+  with np.load(files[2], allow_pickle=False) as archive:
+    np.testing.assert_array_equal(archive['exhaust_90_radius_m'], r90)
+    for key, a in vars(p).items():
+      np.testing.assert_array_equal(archive['mixed_'+key], a)
+    ####
+  ####
+####
+
+
+@pytest.mark.parametrize('wind', [(0., 50., 0.), (0., -30., 40.)])
+def test_weak_jet_keeps_only_certified_sweeps_through_a_tight_turn(wind):
+  from exhaust_plume.models.plume.full_plume import SweepOverlapError
+
+  # In this pressure range the internal-shock solution leaves a slow,
+  # subsonic jet. The all-future-angle bound alone would reject both.
+  initial = FullPlumeCase.model_validate_json(FIXTURE.read_bytes(), strict=True)
+  case = initial.model_copy(update={'total_pressure_Pa': 101325.*1.1, 'ambient_pressure_Pa': 101325., 'wind_mps': wind})
+  result = solve_full_plume(case)
+  s = result.sections
+  assert result.core.route == 'subsonic' and result.end_m
+  assert .90 < result.audit.maximum_turn_radius_ratio < .95
+  assert result.audit.maximum_error < 1.e-10
+  # Use a transported normal independently of the station inverse.
+  binormal = np.cross([1., 0., 0.], np.array(wind)/50.)
+  for i in range(len(s.arc_m)-1):
+    for f in (.2, .7):
+      center = (1-f)*s.center_m[i]+f*s.center_m[i+1]
+      tangent = (1-f)*s.tangent[i]+f*s.tangent[i+1]
+      normal = np.cross(binormal, tangent)/np.linalg.norm(tangent)
+      radius = (1-f)*s.radius_m[i]+f*s.radius_m[i+1]
+      length = (1-f)*s.arc_m[i]+f*s.arc_m[i+1]
+      for sign in (-1., 1.):
+        state = sample_xyz(result, *(center+sign*.999*radius*normal))
+        assert state and state.arc_m == pytest.approx(length, abs=1.e-10)
+        assert state.radial_distance_m == pytest.approx(.999*radius, abs=1.e-10)
+      ####
+    ####
+  ####
+  with pytest.raises(SweepOverlapError, match='single-valued'):
+    solve_full_plume(case.model_copy(update={'total_pressure_Pa': 101325.*1.02}))
   ####
 ####

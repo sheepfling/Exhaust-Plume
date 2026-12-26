@@ -128,6 +128,7 @@ class AnnularTrain:
   cells: tuple[AnnularCell, ...]
   stop: AnnularStop
   exit_lip_slope: float = 0.
+  rejected_steps: int = 0
 
   @property
   def shock_train_end_x_m(self) -> float | None:
@@ -338,7 +339,7 @@ def _rhs(state: np.ndarray, s: _Section, dm: np.ndarray, pa: float, gamma: float
 # Only share dimensionless marches on exactly identical inputs. SI fields
 # and the independent flux audit are rebuilt for every physical nozzle.
 @lru_cache(maxsize=3)
-def _march(gamma: float, mach: float, ratio: float, xmax: float, lip_slope: float, **settings) -> tuple[np.ndarray, np.ndarray, list[int], AnnularStop]:
+def _march(gamma: float, mach: float, ratio: float, xmax: float, lip_slope: float, **settings) -> tuple[np.ndarray, np.ndarray, list[int], AnnularStop, int]:
   """Nondimensionalize with nozzle radius, density and speed. Integrate with SSP RK2."""
   options = AnnularSettings(**settings)
   pe = 1/(gamma*mach**2)
@@ -357,6 +358,7 @@ def _march(gamma: float, mach: float, ratio: float, xmax: float, lip_slope: floa
   moment = 0.
   departure = abs(ratio-1)
   stop = AnnularStop.STEPS
+  rejected = 0
   if impulse <= 0.:
     raise ValueError('The nozzle has no positive net axial thrust at this pressure')
   ####
@@ -369,11 +371,27 @@ def _march(gamma: float, mach: float, ratio: float, xmax: float, lip_slope: floa
       if x[-1]+step <= x[-1] or not isfinite(step):
         raise _StopMarch(AnnularStop.INVALID)
       ####
-      trial = state + step*first
-      predictor = _recover(trial, dm, pa, gamma, h0)
-      second, _ = _rhs(trial, predictor, dm, pa, gamma, options)
-      state = .5*(state + trial + step*second)
-      section = _recover(state, dm, pa, gamma, h0)
+      # A strong compression can exhaust the available annulus area
+      # within the acoustic CFL distance. Retry both RK stages from the
+      # unchanged section. Never floor pressure, area or Mach to continue.
+      for retry in range(13):
+        try:
+          trial = state + step*first
+          predictor = _recover(trial, dm, pa, gamma, h0)
+          second, _ = _rhs(trial, predictor, dm, pa, gamma, options)
+          candidate = .5*(state + trial + step*second)
+          section = _recover(candidate, dm, pa, gamma, h0)
+        except _StopMarch:
+          rejected += 1
+          if retry == 12 or x[-1]+step/2 <= x[-1]:
+            raise
+          ####
+          step *= .5
+          continue
+        ####
+        state = candidate
+        break
+      ####
       if abs(float(state[1] @ dm) - impulse) > 1.e-10*impulse:
         raise ValueError('Axial impulse failed to telescope')
       ####
@@ -420,7 +438,7 @@ def _march(gamma: float, mach: float, ratio: float, xmax: float, lip_slope: floa
   ####
   stations, data = np.asarray(x), np.asarray(history)
   stations.flags.writeable = data.flags.writeable = False
-  return stations, data, boundaries, stop
+  return stations, data, boundaries, stop, rejected
 ####
 
 
@@ -485,12 +503,12 @@ def solve_annular_train(exit_state: NozzleExitState, ambient_pressure_Pa: float,
     radii = np.linspace(0., 1., settings.rings+1)[None, 1:]
     u, v = np.ones_like(radii), np.zeros_like(radii)
     pressure = np.full_like(radii, 1/(gas.gamma*e.mach**2))
-    boundaries, stop = [0], AnnularStop.MATCHED
+    boundaries, stop, rejected = [0], AnnularStop.MATCHED, 0
   else:
     distance = settings.max_axial_distance_m
     xmax = np.inf if distance is None else distance/e.radius_m
     with np.errstate(divide='raise', invalid='raise', over='raise'):
-      x, data, boundaries, stop = _march(gas.gamma, e.mach, e.static_pressure_Pa/ambient_pressure_Pa, xmax, exit_lip_slope, **settings.model_dump())
+      x, data, boundaries, stop, rejected = _march(gas.gamma, e.mach, e.static_pressure_Pa/ambient_pressure_Pa, xmax, exit_lip_slope, **settings.model_dump())
     ####
     radii, u, v, pressure = data.transpose(1, 0, 2)
   ####
@@ -510,5 +528,5 @@ def solve_annular_train(exit_state: NozzleExitState, ambient_pressure_Pa: float,
   if stop == AnnularStop.DECAY and cells[-1].weak_count < settings.persistence_cells:
     raise ValueError('Reconstructed pressures disagree with the decay criterion')
   ####
-  return AnnularTrain(e, ambient_pressure_Pa, settings, sections, fluxes, cells, stop, exit_lip_slope)
+  return AnnularTrain(e, ambient_pressure_Pa, settings, sections, fluxes, cells, stop, exit_lip_slope, rejected)
 ####

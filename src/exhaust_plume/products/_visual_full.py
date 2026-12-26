@@ -18,7 +18,7 @@ from exhaust_plume.products._export_staging import stage_exports
 from exhaust_plume.products._full_mesh import CHANNELS, display_indices, plume_glb
 from exhaust_plume.products._visual_regions import _reject_collisions
 from exhaust_plume.products.full_regions import (
-  FullPlumeCase, PlumeFlow, axis_and_rim, dilution_points, dimensions, disturbance_limits, radial_edges, sample_sr, sample_xyz as sample_xyz_fn, solve_full_plume, state_ranges,
+  FullPlumeCase, PlumeFlow, axis_and_rim, dilution_points, dimensions, disturbance_limits, exhaust_radii, radial_edges, sample_sr, sample_xyz as sample_xyz_fn, solve_full_plume, state_ranges,
 )
 
 
@@ -42,12 +42,45 @@ def _core_knudsen(flow: PlumeFlow) -> float | None:
 ####
 
 
+def _last_extrema(flow):
+  """Worst local values at the final fully mixed station."""
+  s, p = flow.sections, flow.profile
+  if s.layer_mass_flow_kgps[-1] == 0 or s.core_radius_m[-1] > 0:
+    return None
+  ####
+  v = p.velocity_mps[-1] if p else s.layer_velocity_mps[-1:]
+  t = p.temperature_K[-1] if p else s.layer_temperature_K[-1:]
+  f = p.exhaust_fraction[-1] if p else s.layer_exhaust_fraction[-1:]
+  speed = np.linalg.norm(s.tangent[-1]*v[:, None]-flow.case.wind_mps, axis=1)
+  return {'max_temperature_difference_K': float(np.max(abs(t-flow.case.ambient_temperature_K))),
+          'max_relative_speed_mps': float(np.max(speed)), 'max_exhaust_fraction': float(np.max(f))}
+####
+
+
+def source_record(case: FullPlumeCase, src) -> dict:
+  """Record a reproducible discharge even when the sweep is inadmissible."""
+  scale = case.ambient_gas.specific_gas_constant_JpkgK*case.ambient_temperature_K/g if case.ambient_pressure_Pa else None
+  return {
+    'model_id': 'full-plume-v1', 'applicability': 'exploratory', 'production_claim_allowed': False,
+    'case_id': case.case_id, 'frame_id': case.frame_id, 'config': case.model_dump(mode='json'),
+    'source_digest_sha256': canonical_digest(case), 'family': case.family, 'area_ratio': case.geometry.area_ratio,
+    'lip_angle_deg': degrees(case.contour.exit_lip_tangent_angle_rad) if case.contour else 0.,
+    'exit': {k: v for k, v in vars(src).items() if k != 'design'},
+    'exit_diameter_m': src.diameter_m, 'design_pressure_Pa': src.design.static_pressure_Pa,
+    'ambient_knudsen': case.ambient_knudsen, 'ambient_scale_height_m': scale,
+  }
+####
+
+
 def full_record(flow: PlumeFlow) -> dict:
   """Keep physical extent, display extent and wave end independent."""
   case, core, s = flow.case, flow.core, flow.sections
   src = core.source
-  scale = case.ambient_gas.specific_gas_constant_JpkgK*case.ambient_temperature_K/g if case.ambient_pressure_Pa else None
+  inputs = source_record(case, src)
+  scale = inputs['ambient_scale_height_m']
   size = dimensions(s)
+  transport = 2*exhaust_radii(flow)
+  profile_count = flow.profile.outer_radius_m.shape[1] if flow.profile else 1
   mixed = s.layer_mass_flow_kgps[-1] > 0
   cell_claim = core.route in ('train', 'partial', 'matched', 'subsonic')
   grids = []
@@ -68,13 +101,7 @@ def full_record(flow: PlumeFlow) -> dict:
     })
   ####
   return {
-    'model_id': 'full-plume-v1', 'applicability': 'exploratory', 'production_claim_allowed': False,
-    'case_id': case.case_id, 'frame_id': case.frame_id, 'config': case.model_dump(mode='json'),
-    'source_digest_sha256': canonical_digest(case), 'family': case.family, 'area_ratio': case.geometry.area_ratio,
-    'lip_angle_deg': degrees(case.contour.exit_lip_tangent_angle_rad) if case.contour else 0.,
-    'exit': {k: v for k, v in vars(src).items() if k != 'design'},
-    'exit_diameter_m': src.diameter_m, 'design_pressure_Pa': src.design.static_pressure_Pa,
-    'ambient_knudsen': case.ambient_knudsen, 'ambient_scale_height_m': scale,
+    **inputs,
     'uniform_atmosphere_caution': bool(scale and max(size.maximum_diameter_m, size.path_length_m) > .1*scale),
     'radial_checks': grids, 'maximum_core_knudsen': _core_knudsen(flow),
     'route': core.route, 'train_status': core.stop, 'stop': flow.stop, 'extent_driver': list(flow.extent_driver),
@@ -82,7 +109,12 @@ def full_record(flow: PlumeFlow) -> dict:
     'wave_count': flow.completed_cells if cell_claim else None, 'cells': cells,
     'shock_end_m': flow.shock_end_m, 'plume_end_m': flow.end_m,
     'section_count': len(s.arc_m), 'core_section_count': int((s.core_radius_m > 0).sum()),
-    'region_count': int((s.core_radius_m > 0).sum())*case.march.rings+int((s.layer_mass_flow_kgps > 0).sum()),
+    'region_count': int((s.core_radius_m > 0).sum())*case.march.rings+profile_count*int((s.layer_mass_flow_kgps > 0).sum()),
+    'mixing_profile': 'radial' if flow.profile else 'uniform' if mixed else 'none',
+    'limits_apply_to': 'all-rings' if case.profile and case.profile.local_limits else 'section-mean',
+    'last_ring_extrema': _last_extrema(flow),
+    'exhaust_diameters': {f'{fraction}pct': {'maximum_m': float(col.max()), 'tip_m': float(col[-1])}
+                          for fraction, col in zip((90, 99), transport.T, strict=True)},
     'retained': asdict(size), 'ranges': state_ranges(flow), 'dilution': dilution_points(flow),
     'disturbance_limits': disturbance_limits(flow),
     'audit': asdict(flow.audit),
@@ -104,6 +136,7 @@ def full_record(flow: PlumeFlow) -> dict:
 def station_rows(flow: PlumeFlow):
   s = flow.sections
   points = axis_and_rim(flow)
+  transport = exhaust_radii(flow)
   cells = np.zeros(len(s.arc_m), dtype=int)
   for cell in flow.core.cells[:flow.completed_cells]:
     cells[cell.start_station:cell.end_station+1] = cell.index
@@ -115,6 +148,7 @@ def station_rows(flow: PlumeFlow):
       'x_m': s.center_m[i, 0], 'y_m': s.center_m[i, 1], 'z_m': s.center_m[i, 2],
       'tangent_x': s.tangent[i, 0], 'tangent_y': s.tangent[i, 1], 'tangent_z': s.tangent[i, 2],
       'radius_m': s.radius_m[i], 'core_radius_m': s.core_radius_m[i], 'cell': cells[i] or None,
+      'exhaust_90_radius_m': transport[i, 0], 'exhaust_99_radius_m': transport[i, 1],
       'entrained_kgps': s.entrained_kgps[i], 'total_kgps': m+s.entrained_kgps[i],
       'bulk_exhaust_fraction': m/(m+s.entrained_kgps[i]), **{key: column[i] for key, column in points.items()},
     }
@@ -126,6 +160,10 @@ def _archive(flow: PlumeFlow, path: Path):
   """Store the complete geometry and native states. No object arrays or pickle."""
   s, core = flow.sections, flow.core.sections
   arrays = dict(vars(s))
+  arrays['exhaust_90_radius_m'], arrays['exhaust_99_radius_m'] = exhaust_radii(flow).T
+  if flow.profile:
+    arrays.update({'mixed_'+key: value for key, value in vars(flow.profile).items()})
+  ####
   arrays['layer_pressure_Pa'] = np.where(s.layer_mass_flow_kgps > 0, flow.case.ambient_pressure_Pa, 0.)
   if core is not None:
     edges = radial_edges(flow)
@@ -169,6 +207,7 @@ def full_preview(flow: PlumeFlow) -> dict:
     s.tangent[ids, 0], np.linalg.norm(s.tangent[ids, 1:], axis=1),
     s.layer_exhaust_fraction[ids], s.layer_temperature_K[ids], s.layer_velocity_mps[ids],
     c.source.mass_flow_kgps/(c.source.mass_flow_kgps+s.entrained_kgps[ids]),
+    exhaust_radii(flow)[ids]/diameter,
   ))
   data = {'geometry': _binary(rows, '<f4'), 'depth': 0}
   native = c.sections

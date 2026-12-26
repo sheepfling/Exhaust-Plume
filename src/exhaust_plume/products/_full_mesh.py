@@ -49,6 +49,15 @@ def _scalars(flow: PlumeFlow, indices: np.ndarray, radial: np.ndarray, key: str)
   s, core = flow.sections, flow.core.sections
   rim = axis_and_rim(flow)['rim_'+key][indices]
   values = np.broadcast_to(rim[:, None], radial.shape).copy()
+  if flow.profile is not None and key != 'pressure_Pa':
+    p = flow.profile
+    field = getattr(p, 'velocity_mps' if key == 'speed_mps' else key)
+    for i in np.flatnonzero(s.layer_mass_flow_kgps[indices] > 0):
+      k = indices[i]
+      ring = np.searchsorted(p.outer_radius_m[k], radial[i]*s.radius_m[k])
+      values[i] = field[k, np.minimum(ring, field.shape[1]-1)]
+    ####
+  ####
   if core is None:
     return values
   ####
@@ -137,7 +146,8 @@ def plume_glb(flow: PlumeFlow, *, channel: str = 'temperature', cutaway: bool = 
     # Sample the core and layer separately. Keep the diameter mesh
     # nondegenerate where the core tapers to zero.
     inner = np.where((ratio > .02) & (ratio < .98), ratio, .8)
-    side = np.column_stack((inner*np.linspace(0., 1., 17), inner+(1-inner)*np.array([.02, .4, .8])))
+    samples = np.linspace(.025, .975, 16) if flow.profile is not None else np.array([.02, .4, .8])
+    side = np.column_stack((inner*np.linspace(0., 1., 17), inner+(1-inner)*samples))
     chord = np.column_stack((side[:, :0:-1], -side))
     a = np.column_stack((np.tile(np.cos(theta), (count, 1)), chord))
     b = np.column_stack((np.tile(np.sin(theta), (count, 1)), np.zeros_like(chord)))
@@ -169,6 +179,7 @@ def plume_glb(flow: PlumeFlow, *, channel: str = 'temperature', cutaway: bool = 
   ))
   return _binary_mesh(positions, colors, faces, {
     'case_id': flow.case.case_id, 'model': 'full-plume-v1', 'channel': key, 'range': limits,
+    'mixing_profile': 'radial' if flow.profile is not None else 'uniform' if flow.core.route != 'free' else 'none',
     'units': 'm', 'frame_id': flow.case.frame_id, 'cutaway': cutaway, 'route': flow.core.route,
     'stop': flow.stop, 'extent_estimate_m': flow.end_m, 'applicability': 'exploratory', 'production_claim_allowed': False,
   })

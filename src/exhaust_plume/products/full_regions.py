@@ -10,6 +10,7 @@ from scipy.optimize import brentq
 
 from exhaust_plume.models.plume.full_plume import PlumeFlow, PlumeSections, solve_full_plume, terminal_dilution
 from exhaust_plume.models.plume.full_source import FullPlumeCase
+from exhaust_plume.models.shock_train.annular import exit_rings
 
 
 @dataclass(frozen=True)
@@ -139,21 +140,32 @@ def radial_edges(flow: PlumeFlow) -> np.ndarray:
 ####
 
 
+_FIELDS = (
+  ('temperature_K', 'static_temperature_K'), ('pressure_Pa', 'static_pressure_Pa'),
+  ('density_kgpm3', 'density_kgpm3'), ('mach', 'mach'), ('speed_mps', 'speed'), ('exhaust_fraction', 'fraction'),
+)
+
+
+def _layer_values(flow: PlumeFlow, field: str) -> np.ndarray:
+  """Station by radial node, using a single column for the uniform closure."""
+  s, p = flow.sections, flow.profile
+  if field == 'pressure_Pa':
+    return np.full((len(s.arc_m), 1), flow.case.ambient_pressure_Pa)
+  ####
+  name = 'velocity_mps' if field == 'speed_mps' else field
+  return getattr(p, name) if p is not None else getattr(s, 'layer_'+name)[:, None]
+####
+
+
 def axis_and_rim(flow: PlumeFlow) -> dict[str, np.ndarray]:
   """Near-axis and rim values at each native section, using occupied regions only."""
   s, core = flow.sections, flow.core.sections
   values = {}
   active = np.flatnonzero(s.core_radius_m > 0)
   exposed = np.flatnonzero(s.layer_mass_flow_kgps == 0)
-  for key, layer, name in (
-    ('temperature_K', s.layer_temperature_K, 'static_temperature_K'),
-    ('pressure_Pa', np.full_like(s.arc_m, flow.case.ambient_pressure_Pa), 'static_pressure_Pa'),
-    ('density_kgpm3', s.layer_density_kgpm3, 'density_kgpm3'),
-    ('mach', s.layer_mach, 'mach'),
-    ('speed_mps', s.layer_velocity_mps, 'speed'),
-    ('exhaust_fraction', s.layer_exhaust_fraction, 'fraction'),
-  ):
-    axis, rim = layer.copy(), layer.copy()
+  for key, name in _FIELDS:
+    layer = _layer_values(flow, key)
+    axis, rim = layer[:, 0].copy(), layer[:, -1].copy()
     if core is not None:
       if name == 'fraction':
         axis[active] = 1.
@@ -177,17 +189,9 @@ def state_ranges(flow: PlumeFlow) -> dict[str, tuple[float, float]]:
   s, c = flow.sections, flow.core.sections
   count = int(np.count_nonzero(s.core_radius_m > 0))
   wet = s.layer_mass_flow_kgps > 0
-  fields = (
-    ('temperature_K', s.layer_temperature_K, 'static_temperature_K'),
-    ('pressure_Pa', np.full_like(s.arc_m, flow.case.ambient_pressure_Pa), 'static_pressure_Pa'),
-    ('density_kgpm3', s.layer_density_kgpm3, 'density_kgpm3'),
-    ('mach', s.layer_mach, 'mach'),
-    ('speed_mps', s.layer_velocity_mps, 'speed'),
-    ('exhaust_fraction', s.layer_exhaust_fraction, 'fraction'),
-  )
   result = {}
-  for key, layer, name in fields:
-    arrays = [layer[wet]] if np.any(wet) else []
+  for key, name in _FIELDS:
+    arrays = [_layer_values(flow, key)[wet]] if np.any(wet) else []
     if c is not None and count:
       if name == 'fraction':
         arrays.append(np.ones(1))
@@ -198,6 +202,62 @@ def state_ranges(flow: PlumeFlow) -> dict[str, tuple[float, float]]:
       ####
     ####
     result[key] = (min(float(a.min()) for a in arrays), max(float(a.max()) for a in arrays))
+  ####
+  return result
+####
+
+
+def exhaust_radii(flow: PlumeFlow, fractions: tuple[float, ...] = (.9, .99)) -> np.ndarray:
+  """Smallest centered disk carrying each share of the original exhaust flux.
+
+  Gas imported from the surroundings contributes to the area, but not to
+  exhaust transport. Within each native ring the flux is uniform per area.
+  The result has one row per station and one column per requested share.
+  """
+  goals = np.asarray(fractions, dtype=float)
+  if goals.ndim != 1 or not goals.size or not np.all((goals > 0) & (goals <= 1)):
+    raise ValueError('Specify finite exhaust shares in (0, 1]')
+  ####
+  s, c, p = flow.sections, flow.core, flow.profile
+  retained = s.core_scale**2
+  result = np.empty((len(retained), len(goals)))
+  if c.sections is not None:
+    area, u, _ = exit_rings(flow.case.march.rings, c.source.lip_slope)
+    dm = area*u
+    cumulative = np.r_[0., np.cumsum(dm)/dm.sum()]
+    cumulative[-1] = 1.
+  ####
+  if p is not None:
+    share = pi*np.diff(p.outer_radius_m**2, axis=1, prepend=s.core_radius_m[:, None]**2)
+    share *= p.density_kgpm3*p.velocity_mps*p.exhaust_fraction/c.source.mass_flow_kgps
+    total = retained[:, None]+np.cumsum(share, axis=1)
+  ####
+  for column, target in enumerate(goals):
+    if target == 1:
+      result[:, column] = s.radius_m
+      continue
+    ####
+    inner = np.flatnonzero(retained >= target)
+    if c.sections is not None and len(inner):
+      requested = target/retained[inner]
+      k = np.searchsorted(cumulative, requested)
+      a = c.sections.outer_radius_m[inner, k-1]**2
+      b = np.where(k > 1, c.sections.outer_radius_m[inner, k-2]**2, 0.)
+      t = (requested-cumulative[k-1])/(cumulative[k]-cumulative[k-1])
+      result[inner, column] = s.core_scale[inner]*np.sqrt(b+t*(a-b))
+    ####
+    outer = np.flatnonzero(retained < target)
+    base = s.core_radius_m[outer]**2
+    if p is None:
+      t = (target-retained[outer])/(1-retained[outer])
+      result[outer, column] = np.sqrt(base+t*(s.radius_m[outer]**2-base))
+    else:
+      k = np.minimum(np.sum(total[outer] < target, axis=1), p.outer_radius_m.shape[1]-1)
+      a = p.outer_radius_m[outer, k]**2
+      b = np.where(k > 0, p.outer_radius_m[outer, k-1]**2, base)
+      t = 1.-(total[outer, k]-target)/share[outer, k]
+      result[outer, column] = np.sqrt(b+np.clip(t, 0., 1.)*(a-b))
+    ####
   ####
   return result
 ####
@@ -247,7 +307,7 @@ def disturbance_limits(flow: PlumeFlow) -> dict:
     return max(start, float(np.interp(targets[key], q, s.arc_m)))
   ####
 
-  mach = s.layer_mach.copy()
+  mach = _layer_values(flow, 'mach')[:, 0].copy()
   if core_end and flow.core.sections is not None:
     mach[:core_end] = flow.core.sections.mach[:core_end, 0]
   ####
@@ -325,6 +385,20 @@ def _state(flow: PlumeFlow, arc_m: float, radius_m: float, tol: float) -> Region
   ####
   if s.layer_mass_flow_kgps[owner] == 0:
     owner = j
+  ####
+  if flow.profile is not None:
+    layer = flow.profile
+    edges = (1-t)*layer.outer_radius_m[i]+t*layer.outer_radius_m[j]
+    k = min(int(np.searchsorted(edges, radius_m)), len(edges)-1)
+    if k and abs(radius_m-edges[k-1]) <= max(tol, 8*ulp(radius_m)):
+      k -= 1
+    ####
+    return RegionState(
+      f'layer-{owner:05d}-{k:03d}', 'shear-layer' if boundary else 'mixed', None, owner, k,
+      float(arc_m), min(float(radius_m), float(edges[k])), float(edges[k-1]) if k else boundary, float(edges[k]),
+      float(layer.temperature_K[owner, k]), flow.case.ambient_pressure_Pa, float(layer.density_kgpm3[owner, k]),
+      float(layer.mach[owner, k]), float(layer.velocity_mps[owner, k]), 0., float(layer.exhaust_fraction[owner, k]),
+    )
   ####
   return RegionState(
     f'layer-{owner:05d}', 'shear-layer' if boundary else 'mixed', None, owner, None, float(arc_m), float(radius_m),

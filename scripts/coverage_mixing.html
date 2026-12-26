@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mixing and width checks · Radiant Plume</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f0f5f7;color:#142f40;font:15px/1.55 system-ui,sans-serif}
+main,header div{margin:auto;width:min(1100px,94%)}header{background:#102f40;color:white;padding:26px 0}
+header div,.row{display:flex;gap:12px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+a{color:#006c70}header a{color:#b7eee9}h1,h2,p{margin:0}h1{font-size:clamp(24px,4vw,32px);letter-spacing:-.04em}h2{font-size:20px}
+section{background:white;padding:clamp(14px,2vw,24px);border:1px solid #cedfe5;border-radius:13px;margin:18px 0}
+p{max-width:94ch;margin-top:10px}.sub{font-size:14px;color:#456279}.scroll{overflow:auto}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
+td,th{text-align:right;padding:8px 10px;border-bottom:1px solid #dfebee}th{color:#435d6a}
+td:first-child,th:first-child{text-align:left}th:nth-child(5),td:nth-child(5){background:#e3f3ef;font-weight:bold}
+select{cursor:pointer;background:#fff;color:#075862;border-radius:6px;border:1px solid #b9d2d7;font:inherit;font-weight:650;padding:5px 10px;max-width:100%}
+.controls{display:flex;gap:10px;flex-wrap:wrap}.legend{display:flex;gap:16px;flex-wrap:wrap;margin-top:16px;font-size:14px}
+.info{background:#e3f3ef;border-radius:7px;color:#075355;padding:12px 14px;max-width:none}
+canvas{display:block;width:100%;height:clamp(245px,30vw,360px);margin:10px 0}
+#probe{background:#f3f7f9;border-radius:6px;font-variant-numeric:tabular-nums;padding:10px;font-size:14px}
+input[type=range]{width:calc(100% - 72px);margin-left:54px;accent-color:#006b6e}
+@media(max-width:550px){td,th{padding:8px 6px}p{font-size:14px}}
+</style></head>
+<body>
+<header><div><h1>How wide is the moving jet?</h1><nav><a href="full.html">Full plumes</a> &nbsp; <a href="pressure.html">Shock pressure</a> &nbsp; <a href="index.html">Coverage</a></nav></div></header>
+<main>
+<section>
+<h2>Two pressure-matched air jets in still air</h2>
+<p>The first survey measures how fast the center moves and how far that motion extends. The second uses a different nozzle to test velocity, temperature and density. The calculations share the same entrainment law. The radial model distributes the transported mass, momentum and energy across rings.</p>
+<p class="info">The radial model has smaller RMS error in all ten comparisons here. The measurements cover part of the jet. They do not establish the distant 1% endpoint, outer edge, crosswind trajectory, pressure decay or performance with hot exhaust.</p>
+</section>
+<section>
+<div class="row"><h2 id="title">Measured and modeled profiles</h2><div class="controls">
+<select id="quantity" aria-label="Measured quantity">
+<option value="half_radius">Jet half-speed radius</option><option value="centerline">Centerline speed</option>
+<option value="profile">Radial speed · Mach 2.22</option><option value="u_mps">PIV speed · Mach 2</option>
+<option value="temperature_K">Temperature · Mach 2</option><option value="density_kgpm3">Density · Mach 2</option>
+</select><select id="station" aria-label="Survey station"></select></div></div>
+<div class="legend"><strong style="color:#182f44">● Recorded</strong><strong style="color:#006f71">━ Radial model · 32 rings</strong><strong style="color:#9c4815">┄ Uniform model</strong></div>
+<p class="sub" id="about"></p>
+<canvas id="plot" aria-label="Observation, uniform model and radial estimate at measured coordinates"></canvas>
+<input type="range" id="sample" aria-label="Survey point" min="0" value="0" step="1"><div id="probe" aria-live="polite"></div>
+<p class="sub">Select a point or use the slider. Lines join predictions at recorded locations. Outside each model’s swept outline, the observation operator uses quiescent ambient air. The full plume viewer itself has no exterior state.</p>
+</section>
+<section>
+<h2>Root mean square errors and grid checks</h2>
+<p class="sub">Each column uses the original coordinates. Rows retain different units. The last columns show the 32-ring signed bias and largest absolute error. Positive bias means the estimate is high.</p>
+<div class="scroll"><table><thead><tr><th>Survey quantity</th><th>Points</th><th>Uniform</th><th>16 rings</th><th>32 rings</th><th>64 rings</th><th>Bias</th><th>Max error</th></tr></thead><tbody id="scores"></tbody></table></div>
+<p id="support" class="sub"></p>
+</section>
+<section><h2>Evidence and interpretation</h2>
+<p><a href="https://www.grc.nasa.gov/WWW/wind/valid/axinoz/axinoz.html">Eggers · Mach 2.22</a> uses exit radius R, exit velocity Uₑ and exit density ρₑ for normalization. The half-speed radius is where axial speed falls to half its centerline value. This is different from an outer radius defined by concentration. The exit boundary layer is included in the observations.</p>
+<p><a href="https://ntrs.nasa.gov/citations/20205007269">NASA THX5 · Mach 2</a> uses exit diameter D. Mean streamwise PIV velocities come from the nearest recorded planes to the Raman stations. Temperature and density use the exact Raman stations. The launch approximates set point 2001 with an ideal uniform exit. No coefficients were fitted to either survey.</p>
+<p>Neither survey provides an accepted uncertainty model for these comparisons. Reproducing measured values more closely in this screen does not qualify the model for design.</p>
+<p><a href="../validation/supplements/full_plume_mixing_v1/protocol.json">Protocol</a> &nbsp; <a href="../validation/supplements/full_plume_mixing_v1/comparison.json">Results JSON</a> &nbsp; <a href="../full_plumes.md">Sizing guide</a></p>
+</section>
+</main>
+<script type="application/json" id="report">/* MIXING_REPORT */</script>
+<script>
+'use strict';
+const $=k=>document.getElementById(k),runs=JSON.parse($('report').textContent).runs;
+const radial=runs['radial-32'],bulk=runs.uniform,fmt=v=>Number(v.toPrecision(4)).toString();
+const labels={centerline_U_over_Ue:'Axial · U / Uₑ',r5_over_R:'Axial · r½ / R',u:'Radial · u / Uₑ','u/U':'Radial · u / U','rho*u':'Radial · ρu','rho*u*r':'Radial · ρur','rho*u^2*r':'Radial · ρu²r',u_mps:'Velocity · m/s',temperature_K:'Temperature · K',density_kgpm3:'Density · kg/m³'};
+for(const group of ['development','transfer']){
+ const s=radial[group].scores;
+ for(const [field,v] of Object.entries(s)){
+  const tr=$('scores').insertRow();
+  const nums=['uniform','radial-16','radial-32','radial-64'].map(key=>runs[key][group].scores[field].rms);
+  for(const item of [labels[field],v.points,...[...nums,v.bias,v.max_abs].map(fmt)])tr.insertCell().textContent=item;
+ }
+}
+const piv=radial.transfer.scores.u_mps,raman=radial.transfer.scores.temperature_K;
+$('support').textContent='The radial model covers '+radial.development.radial_inside+' of '+radial.development.scores.u.points+' Eggers radial observations, '+piv.inside+' of '+piv.points+' PIV points and '+raman.inside+' of '+raman.points+' temperature points. Ambient comparisons are included in the error scores.';
+let series,axis,unit,left,right;
+function setup(){
+ const k=$('quantity').value,axial=k==='centerline'||k==='half_radius',dev=axial||k==='profile';
+ const list=axial?[]:dev?radial.development.profiles:radial.transfer.profiles[k];
+ $('station').hidden=axial;
+ $('station').replaceChildren(...list.map((s,i)=>new Option(dev?fmt(s.x_over_radius)+' R':fmt(s.x_over_d)+' D',i)));
+ if(list.length)$('station').selectedIndex=dev?12:4;
+ refresh();
+}
+function refresh(){
+ const k=$('quantity').value,h=$('station').selectedIndex;
+ const axial=k==='centerline'||k==='half_radius',dev=axial||k==='profile';
+ const rows=model=>axial?model.development[k]:dev?model.development.profiles[h].u_over_ue:model.transfer.profiles[k][h].values;
+ const a=rows(radial),b=rows(bulk);
+ series=a.map(([x,m,r,inside],i)=>({x,m,r,b:b[i][2],inside}));
+ axis=axial?'Distance · x / R':dev?'Radius · r / R':k==='u_mps'?'Transverse coordinate · y / D':'Radius · r / D';
+ unit=k==='half_radius'?'r½ / R':k==='centerline'?'U / Uₑ':dev?'u / Uₑ':labels[k].split(' · ')[1];
+ $('title').textContent=dev?'Eggers · Mach 2.22':'THX5 · Mach 2';
+ $('about').textContent=(k==='half_radius'?'Distance to half centerline speed, in exit radii. ':k==='centerline'?'Centerline speed divided by exit speed. ':dev?'Local speed divided by exit speed. ':k==='u_mps'?'Axial velocity on both sides of the jet. ':'Local mean at the recorded radius. ')+series.length+' measured points.';
+ $('sample').max=series.length-1;$('sample').value=Math.floor((series.length-1)/2);
+ draw();
+}
+function draw(){
+ const c=$('plot'),w=c.clientWidth,h=c.clientHeight,d=Math.min(3,window.devicePixelRatio||1);
+ c.width=Math.round(w*d);c.height=Math.round(h*d);
+ const g=c.getContext('2d');g.scale(d,d);g.font='12px system-ui';
+ const ys=series.flatMap(s=>[s.m,s.r,s.b]),xs=series.map(s=>s.x);
+ const min=Math.min(...ys),max=Math.max(...ys),pad=Math.max((max-min)*.07,.001);
+ const low=min-pad,high=max+pad;
+ left=Math.min(0,...xs);right=Math.max(...xs);
+ const X=x=>54+(w-72)*(x-left)/(right-left),Y=y=>h-48-(h-80)*(y-low)/(high-low);
+ function line(x1,y1,x2,y2,color,weight=1){g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.lineWidth=weight;g.strokeStyle=color;g.stroke()}
+ g.fillStyle='#486276';g.textAlign='right';g.fillText(unit,53,16);
+ for(let i=0;i<=4;i++){
+  const t=min+i*(max-min)/4;line(54,Y(t),w-18,Y(t),'#e1ebf0');g.fillText(fmt(t),48,Y(t)+4);
+ }
+ g.textAlign='center';
+ const ticks=w<500?4:8;
+ for(let i=0;i<=ticks;i++){
+  const t=left+(right-left)*i/ticks;line(X(t),Y(low),X(t),Y(high),'#e1ebf0');g.fillText(Number(t.toPrecision(3)),X(t),h-29);
+ }
+ g.fillText(axis,w/2,h-7);
+ const sorted=series.slice().sort((a,b)=>a.x-b.x);
+ for(const key of ['b','r']){
+  g.setLineDash(key==='b'?[6,3]:[]);
+  for(let i=1;i<sorted.length;i++){
+   const a=sorted[i-1],b=sorted[i];
+   line(X(a.x),Y(a[key]),X(b.x),Y(b[key]),key==='r'?'#007679':'#bc551b',2.2);
+  }
+ }
+ g.setLineDash([]);
+ const s=series[+$('sample').value];line(X(s.x),Y(high),X(s.x),Y(low),'#173e50');
+ for(const t of series){
+  g.beginPath();g.arc(X(t.x),Y(t.m),t===s?5:series.length>60?1.8:3.4,0,2*Math.PI);g.fillStyle='#142f40';g.fill();
+ }
+ $('probe').textContent=axis.split(' · ')[1]+' = '+fmt(s.x)+'   ·   Measured '+fmt(s.m)+'   ·   Radial '+fmt(s.r)+'   ·   Uniform '+fmt(s.b)+(s.inside===false?'   ·   Outside radial outline':'');
+}
+$('quantity').onchange=setup;$('station').onchange=refresh;$('sample').oninput=draw;
+$('plot').onclick=e=>{
+ const x=left+(right-left)*(e.offsetX-54)/($('plot').clientWidth-72);
+ $('sample').value=series.reduce((best,s,i)=>Math.abs(s.x-x)<Math.abs(series[best].x-x)?i:best,0);draw();
+};
+window.addEventListener('resize',draw);setup();
+</script></body></html>

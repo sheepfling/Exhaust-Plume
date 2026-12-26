@@ -7,13 +7,14 @@ This integral approximation does not resolve asymmetric shock surfaces.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from math import exp, hypot, log, pi, sqrt
 
 import numpy as np
 from scipy.integrate import solve_ivp
 
 from exhaust_plume.models.plume.full_core import CoreFlow, solve_core
+from exhaust_plume.models.plume.full_profile import LayerRings, local_dilution, radial_layer
 from exhaust_plume.models.plume.full_source import Discharge, FullPlumeCase, discharge
 from exhaust_plume.models.shock_train.annular import AnnularTrain
 
@@ -77,6 +78,7 @@ class PlumeFlow:
   audit: FluxCheck
   stop: str
   extent_driver: tuple[str, ...]
+  profile: LayerRings | None = None
 
   @property
   def end_m(self) -> float | None:
@@ -108,6 +110,9 @@ def terminal_dilution(case: FullPlumeCase, source: Discharge) -> dict[str, float
   then fall. Starting at infinite dilution, find the FIRST violation as
   source fraction increases. This gives the last crossing downstream.
   """
+  if case.profile is not None and case.profile.local_limits:
+    return local_dilution(case, source)
+  ####
   cp = case.gas.specific_heat_pressure_JpkgK
   cpa = case.ambient_gas.specific_heat_pressure_JpkgK
   a = cp*(case.total_temperature_K-case.ambient_temperature_K) + .5*case.wind_speed**2
@@ -288,6 +293,50 @@ def _layers(case: FullPlumeCase, core: CoreFlow, arc, centers, dilution, scale) 
 ####
 
 
+class SweepOverlapError(ValueError):
+  """A unique normal section could not be established for this crosswind."""
+####
+
+
+def _separated_disks(s: PlumeSections, cosine: np.ndarray, sine: np.ndarray) -> bool:
+  """Tighter certificate when the linear-time bound across future turns fails.
+
+  For earlier and later centers A,B with unnormalized tangents U,V, the
+  entire earlier disk must lie behind the later plane. This requires
+  (B-A)·V > R(A) |U×V|/|U|. Bound R/|U| over the earlier chord, then use
+  convexity of the cross-product norm in either interpolation coordinate.
+  The remaining lower bound is affine on the first chord and quadratic on
+  the second. Check both endpoints of the first and all three Bernstein
+  coefficients on the second. Only the shared endpoint can be equal.
+  """
+  c, t = s.center_m, s.tangent
+  delta = np.diff(c, axis=0)
+  bound = np.maximum(s.radius_m[:-1], s.radius_m[1:])*np.sqrt(2/(1+cosine))
+
+  def dot(a, b):
+    return np.einsum('ij,ij->i', a, b)
+  ####
+
+  # Within a chord the positive parameter difference factors out.
+  if np.any(np.minimum(dot(delta, t[:-1]), dot(delta, t[1:])) <= bound*sine):
+    return False
+  ####
+  for i, limit in enumerate(bound[:-1]):
+    future = t[i+1:]
+    for k in (i, i+1):
+      d = c[i+1:]-c[k]
+      margin = limit*np.linalg.norm(np.cross(t[k], future), axis=1)
+      endpoints = dot(d, future)-margin
+      middle = dot(d[1:], future[:-1])+dot(d[:-1], future[1:])-margin[:-1]-margin[1:]
+      if np.any(endpoints[k-i:] <= 0.) or np.any(middle <= 0.):
+        return False
+      ####
+    ####
+  ####
+  return True
+####
+
+
 def _sweep_check(s: PlumeSections) -> float:
   """Certify disk separation for this planar, monotonically turning sweep.
 
@@ -310,29 +359,50 @@ def _sweep_check(s: PlumeSections) -> float:
   cosine = np.einsum('ij,ij->i', a, b)
   rate = 2*sine/(1+cosine)
   bound = rate*np.maximum.accumulate(s.radius_m)[1:]
-  if (np.any(cosine <= 0.) or np.any(np.diff(t[:, 0]) > 1.e-12)
-      or np.any(np.einsum('ij,ij->i', delta, a) <= bound)
-      or np.any(delta @ t[-1] <= bound*(b @ t[-1]))):
-    raise ValueError('Cannot certify a single-valued sweep under this crosswind')
+  if np.any(cosine <= 0.) or np.any(np.diff(t[:, 0]) > 1.e-12):
+    raise ValueError('Invalid turn in the swept plume')
+  ####
+  if (np.any(np.einsum('ij,ij->i', delta, a) <= bound)
+      or np.any(delta @ t[-1] <= bound*(b @ t[-1]))) and not _separated_disks(s, cosine, sine):
+    raise SweepOverlapError('Cannot certify a single-valued sweep under this crosswind')
   ####
   return float(np.max(rate*np.maximum(s.radius_m[1:], s.radius_m[:-1])/np.diff(s.arc_m)))
 ####
 
 
-def audit_plume(case: FullPlumeCase, core: CoreFlow, s: PlumeSections) -> FluxCheck:
+def audit_plume(case: FullPlumeCase, core: CoreFlow, s: PlumeSections, profile: LayerRings | None = None) -> FluxCheck:
   """Reintegrate SI areas and primitives, subtracting ambient imports at every disk."""
   m, j, h = core.source.mass_flow_kgps, core.source.thrust_N, core.source.energy_W
   wind = np.asarray(case.wind_mps)
   cp = case.gas.specific_heat_pressure_JpkgK
   cpa = case.ambient_gas.specific_heat_pressure_JpkgK
   ha = cpa*case.ambient_temperature_K+.5*case.wind_speed**2
-  area = pi*(s.radius_m**2-s.core_radius_m**2)
-  layer = area*s.layer_density_kgpm3*s.layer_velocity_mps
-  mass = layer.copy()
-  impulse = layer*s.layer_velocity_mps
-  tracer = layer*s.layer_exhaust_fraction
-  mixed_cp = s.layer_exhaust_fraction*cp + (1-s.layer_exhaust_fraction)*cpa
-  energy = layer*(mixed_cp*s.layer_temperature_K+.5*s.layer_velocity_mps**2)
+  if profile is None:
+    if case.profile is not None and np.any(s.layer_mass_flow_kgps > 0):
+      raise ValueError('Missing radial states for the requested mixing profile')
+    ####
+    area = pi*(s.radius_m**2-s.core_radius_m**2)
+    layer = area*s.layer_density_kgpm3*s.layer_velocity_mps
+    mass = layer.copy()
+    impulse = layer*s.layer_velocity_mps
+    tracer = layer*s.layer_exhaust_fraction
+    mixed_cp = s.layer_exhaust_fraction*cp + (1-s.layer_exhaust_fraction)*cpa
+    energy = layer*(mixed_cp*s.layer_temperature_K+.5*s.layer_velocity_mps**2)
+  else:
+    if not np.array_equal(profile.outer_radius_m[:, -1], s.radius_m):
+      raise ValueError('Mixed annuli disagree with the swept surface')
+    ####
+    area = pi*np.diff(profile.outer_radius_m**2, axis=1, prepend=s.core_radius_m[:, None]**2)
+    if (area < 0).any():
+      raise ValueError('Mixed annuli overlap')
+    ####
+    layer = area*profile.density_kgpm3*profile.velocity_mps
+    mixed_cp = profile.exhaust_fraction*cp + (1-profile.exhaust_fraction)*cpa
+    mass = layer.sum(axis=1)
+    impulse = (layer*profile.velocity_mps).sum(axis=1)
+    tracer = (layer*profile.exhaust_fraction).sum(axis=1)
+    energy = (layer*(mixed_cp*profile.temperature_K+.5*profile.velocity_mps**2)).sum(axis=1)
+  ####
   if core.sections is not None:
     near = core.sections
     n = min(len(s.arc_m), len(near.x_m))
@@ -382,6 +452,10 @@ def solve_full_plume(case: FullPlumeCase, *, reference: AnnularTrain | None = No
     stop, drivers = 'spatial-domain-limit', ()
   ####
   fields = _layers(case, core, arc, centers, dilution, scale)
-  audit = audit_plume(case, core, fields)
-  return PlumeFlow(case, core, fields, audit, stop, drivers)
+  profile = radial_layer(case, source, fields)
+  if profile is not None:
+    fields = replace(fields, radius_m=profile.outer_radius_m[:, -1])
+  ####
+  audit = audit_plume(case, core, fields, profile)
+  return PlumeFlow(case, core, fields, audit, stop, drivers, profile)
 ####

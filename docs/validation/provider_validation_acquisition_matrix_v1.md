@@ -652,6 +652,14 @@ nozzle MOC source and does not validate Signature, ray transfer, FPA, or
 rocket-plume behavior. The machine-readable decision is recorded in
 [`nasa_eggers_measurement_intake_v1.json`](nasa_eggers_measurement_intake_v1.json).
 
+#### Full-plume diagnostic — 2026-12-26
+
+The separate radial mixing model now has an [Eggers comparison](supplements/full_plume_mixing_v1/README.md).
+It keeps the measured radii, normalizations and source order. The
+pressure-matched ideal exit omits the measured boundary layer. Local
+errors and the sensitivity of half-speed radius to ring count still
+preclude an acceptance claim. The earlier MOC decision remains in force.
+
 ### Acquired support source: NASA THX5 SMC020 setpoint 2001
 
 NASA's [NTRS record](https://ntrs.nasa.gov/citations/20205007269) for
@@ -686,6 +694,14 @@ need an explicit comparison operator. The package does not validate rocket
 chemistry, Signature, ray transfer, or FPA. Keep the axisymmetric MOC lane
 research-only until a source-compatible profile, matched operating state,
 measurement operator, uncertainty, and refinement/case study are established.
+
+#### Transfer to a second nozzle — 2026-12-26
+
+The [full-plume diagnostic](supplements/full_plume_mixing_v1/README.md)
+uses the same radial model at the nine Raman surveys and nearest PIV
+planes. It retains exterior ambient samples and reports the plane offsets.
+This comparison uses nominal pressure matching. The initial profile,
+measurement uncertainty and extrapolation to the far field remain open.
 
 ### Screened source lead: NASA Mach 2 rectangular-nozzle exit survey
 
@@ -869,7 +885,7 @@ validation split. These leads do not change any blocked comparison or claim.
 | RAY `RAY-MVP-A-065` / `RAY-MVP-A-067` | EMAP UV/FTIR relative source-plus-path traces | Provider field, extinction/path model, measurement volume, and relative-calibration mapping | Generic ray helpers cannot infer a missing EMAP field or decompose a normalized source-plus-path trace into source and transmittance | Validate normalized line-of-sight shape after a provider-bound path operator. Keep source radiance and transmittance non-identifiable where the experiment does not separate them |
 | RAY `RAY-MVP-A-068` | EMAP Gardon heat-flux trace digitized from a published display | Time-dependent source state, surface pose, detector response, conjugate thermal model, and flux operator | The current ray lane has no time-dependent source or surface/detector model; the corpus trace is not per-ray source-radiance truth | Bind a surface-flux provider and Gardon response, then score the detector-space time history. Do not infer radiation from total heat transfer |
 | RAY `RAY-MVP-A-074` | ALSI band-integrated thermal/radiance table and measurement area | ALSI detector response, projected-area/image integration, source spectrum, path, and formulation case | Band integration alone cannot create the missing image geometry or source spectrum | Validate the declared band/image observable with a provider-bound detector response and projected-area operator |
-| Axisymmetric flow support | NASA THX5 SMC020/setpoint-2001 PIV field and separate Raman density/temperature profiles | Matched axisymmetric flow field, source state, and velocity/temperature/density measurement operators with uncertainty | The digest-verified loader and non-interpolating PIV/Raman selectors are available, but the data do not supply a complete nozzle-exit radial thermodynamic state and no matched model comparison exists | Bind a model output at the actual measured coordinates, define uncertainty/model-discrepancy treatment, split cases, and evaluate refinement. Keep this scoped to measured air-jet quantities; do not use it to admit rocket flow, Signature, ray, or FPA claims. See [`nasa_thx5_measurement_intake_v1.json`](nasa_thx5_measurement_intake_v1.json) |
+| Axisymmetric flow support | NASA THX5 SMC020/setpoint-2001 PIV field and separate Raman density/temperature profiles | Matched axisymmetric flow field, source state, and velocity/temperature/density measurement operators with uncertainty | The digest-verified loader and non-interpolating PIV/Raman selectors are available, but the data do not supply a complete nozzle-exit radial thermodynamic state and the [radial comparison](supplements/full_plume_mixing_v1/README.md) uses an ideal source | Define uncertainty and model discrepancy, split cases and evaluate independent refinement. Keep this scoped to measured air-jet quantities; do not use it to admit rocket flow, Signature, ray, or FPA claims. See [`nasa_thx5_measurement_intake_v1.json`](nasa_thx5_measurement_intake_v1.json) |
 | FPA boundary | Synthetic camera/optics identity, expected-electron integration, and deterministic ADC adapter | Validated upstream ray transfer, camera/optics calibration, detector response, measured counts/images, and an explicit noise/detection policy | V8 has no simultaneous visual/signature/ray/FPA truth set and the current FPA lane has no provider ID | Keep FPA downstream-only until an upstream ray provider and detector dataset close their own gates. Accept expected counts/ADC deterministically first; claim measured images/noise/detection only with external detector evidence |
 
 ## Lane policy

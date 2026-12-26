@@ -136,3 +136,23 @@ def test_reject_invalid_inputs():
     solve_annular_train(_exit().model_copy(update={'mass_flow_rate_kgps': 1.}), 15000., options)
   ####
 ####
+
+
+@pytest.mark.parametrize('mach,ratio', [(6.1, .098), (5., .04), (3.8, .1)])
+def test_strong_compression_rejects_bad_trials_without_appending_or_certifying_a_cell(mach, ratio):
+  e = _exit(mach=mach)
+  lengths = []
+  for cfl in (.55, .15):
+    run = solve_annular_train(e, e.static_pressure_Pa/ratio, AnnularSettings(radial_relaxation=.25, rings=32, cfl=cfl))
+    assert run.rejected_steps > 0 and len(run.sections.x_m) > 1
+    assert run.stop == AnnularStop.SONIC and run.shock_train_end_x_m is None
+    assert not run.cells
+    assert np.all(np.diff(run.sections.x_m) > 0) and np.all(np.diff(run.sections.outer_radius_m, axis=1) > 0)
+    s = run.sections
+    assert np.min(s.axial_velocity_mps/np.sqrt(e.gas.gamma*s.static_pressure_Pa/s.density_kgpm3)) > 1.001
+    assert np.min(s.static_pressure_Pa) > 0 and np.min(s.static_temperature_K) > 0
+    assert max(audit_annular_fluxes(s, e, e.static_pressure_Pa/ratio).max_relative_errors) < 1.e-9
+    lengths.append(s.x_m[-1])
+  ####
+  assert lengths[0] == pytest.approx(lengths[1], rel=.01)
+####

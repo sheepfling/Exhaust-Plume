@@ -250,3 +250,85 @@ def test_strong_expansion_has_no_implicit_pressure_or_cell_cutoff():
     assert coupled_decay_distance(case, g.rings, g.reference_decay_m) == pytest.approx(actual.shock_end_m, rel=2.e-9)
   ####
 ####
+
+
+@pytest.mark.parametrize('nodes', [4, 16, 32, 65])
+def test_mixed_profile_integrates_exact_exhaust_concentration_even_with_plateau(nodes):
+  from exhaust_plume.models.plume.full_profile import concentration
+  from exhaust_plume.models.plume.full_source import RadialMixing
+
+  f = np.array([.0004, .02, .5, .505, .51, .8, .96, .999, 1.])
+  species, mass = concentration(RadialMixing(nodes=nodes), f)
+  assert np.all(mass > 0) and np.all(np.diff(species, axis=1) <= 0)
+  np.testing.assert_allclose(np.sum(mass, axis=1), 1., atol=5.e-16)
+  np.testing.assert_allclose((species*mass).sum(axis=1), f, rtol=3.e-15)
+  np.testing.assert_allclose(species[:, 0], np.minimum(1., f/.505))
+  np.testing.assert_allclose(species[:-1, -1]/species[:-1, 0], .01)
+  assert np.all(species[-1] == 1.)
+####
+
+
+@pytest.mark.parametrize('ratio', [.85, 1., 1.2])
+@pytest.mark.parametrize('wind', [0., -50., 115.])
+def test_actual_mixed_rings_conserve_all_fluxes_and_close_only_after_local_dilution(ratio, wind):
+  from exhaust_plume.models.plume.full_source import RadialMixing
+
+  case = _case(ratio=ratio, wind=wind, profile=RadialMixing())
+  result = solve_full_plume(case)
+  s, p = result.sections, result.profile
+  assert p is not None and result.end_m is not None
+  assert result.audit.maximum_error < 1.e-10
+  assert np.min(np.diff(p.outer_radius_m[s.layer_mass_flow_kgps > 0], axis=1)) > 0.
+  np.testing.assert_array_equal(p.outer_radius_m[:, -1], s.radius_m)
+  # Independently integrate tracer and mixture momentum over the physical radii.
+  dm = pi*np.diff(p.outer_radius_m**2, axis=1, prepend=s.core_radius_m[:, None]**2)*p.velocity_mps*p.density_kgpm3
+  np.testing.assert_allclose(dm.sum(axis=1), s.layer_mass_flow_kgps, rtol=1.e-9, atol=1.e-11)
+  np.testing.assert_allclose((p.exhaust_fraction*dm).sum(axis=1), s.layer_exhaust_fraction*s.layer_mass_flow_kgps, rtol=1.e-9, atol=1.e-11)
+  np.testing.assert_allclose((p.velocity_mps*dm).sum(axis=1), s.layer_velocity_mps*s.layer_mass_flow_kgps, rtol=1.e-9, atol=1.e-9)
+  assert p.exhaust_fraction[-1].max() == pytest.approx(.01)
+  assert s.layer_exhaust_fraction[-1] == pytest.approx(.00505)
+  assert np.all(abs(p.temperature_K[-1]-case.ambient_temperature_K) <= 10.+1.e-8)
+  assert np.linalg.norm(s.tangent[-1]*p.velocity_mps[-1, :, None]-case.wind_mps, axis=1).max() < 20.+1.e-8
+  bulk = solve_full_plume(case.model_copy(update={'profile': None}))
+  mean = solve_full_plume(case.model_copy(update={'profile': RadialMixing(local_limits=False)}))
+  assert mean.end_m == pytest.approx(bulk.end_m)
+  assert result.end_m > mean.end_m and result.shock_end_m == mean.shock_end_m == bulk.shock_end_m
+  with pytest.raises(ValueError, match='conservation'):
+    audit_plume(case, result.core, s, replace(p, temperature_K=p.temperature_K*1.01))
+  ####
+  with pytest.raises(ValueError, match='Missing radial'):
+    audit_plume(case, result.core, s)
+  ####
+####
+
+
+def test_local_terminal_roots_cover_heating_cooling_low_wind_and_shear_reversal():
+  from exhaust_plume.models.plume.full_profile import _crossings
+
+  rng = np.random.default_rng(835)
+  for wind in (0., 1.e-8, 30., 100., 300.):
+    for _ in range(6):
+      j = 10**rng.uniform(.5, 3.15)
+      cp, cpa = rng.uniform(850., 2400., 2)
+      thermal = rng.uniform(-190., 1500.)
+      speed, tol = 10**rng.uniform(-.3, 2.5, 2)
+      rim = 10**rng.uniform(-3., -.03)
+      limits = _crossings(j, wind, cp, cpa, thermal, speed, tol, 32, rim)
+      for i, stop in enumerate(limits):
+        # Resolve velocity vectors and static heat from specific enthalpy
+        # independently of the polynomial representation used by the solver.
+        mean = np.minimum(1., np.exp(-stop)*np.r_[1.+1.e-5, 1., np.geomspace(.999999, 1.e-5, 100)])[:, None]
+        vel = np.hypot(j*mean, wind*(1-mean))
+        tx, ty = j*mean/vel, wind*(1-mean)/vel
+        f = np.geomspace(1., rim, 32)*np.minimum(1., 2*mean/(1+rim))
+        u = f*j*tx+(1-f)*wind*ty
+        diff = (f*cp*thermal+.5*(wind**2-u*u))/(f*cp+(1-f)*cpa)
+        condition = np.max(np.hypot(u*tx, u*ty-wind)/speed if i == 0 else abs(diff)/tol, axis=1)
+        assert np.all(condition[1:] <= 1.+1.e-8)
+        if stop > 0:
+          assert condition[0] > 1 and condition[1] == pytest.approx(1., abs=1.e-8)
+        ####
+      ####
+    ####
+  ####
+####

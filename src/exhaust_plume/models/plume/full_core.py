@@ -25,6 +25,7 @@ class ReferenceGrid:
   maximum_flux_error: float
   minimum_temperature_K: float
   minimum_axial_mach: float
+  rejected_steps: int
 ####
 
 
@@ -36,7 +37,7 @@ def _grid(result: AnnularTrain) -> ReferenceGrid:
   ma = s.axial_velocity_mps/np.sqrt(result.exit_state.gas.gamma*s.static_pressure_Pa/s.density_kgpm3)
   return ReferenceGrid(result.settings.rings, result.stop.value, len(result.cells), result.shock_train_end_x_m,
                        float(s.x_m[-1]), max(result.fluxes.max_relative_errors),
-                       float(np.min(s.static_temperature_K)), float(np.min(ma)))
+                       float(np.min(s.static_temperature_K)), float(np.min(ma)), result.rejected_steps)
 ####
 
 

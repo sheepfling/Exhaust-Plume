@@ -74,7 +74,14 @@ include scripts/coverage_pressure.html
 include scripts/digitize_nasa_tm_84521_centerline.py
 include tests/src/validation/test_nasa_tm_pressure.py
 recursive-include docs/validation/supplements/nasa_tm_84521_mach2_series_v1 *.md *.json
-include docs/validation/supplements/full_plume_mixing_v1/protocol.json
+include scripts/validate_mixing_profiles.py
+include scripts/coverage_mixing.html
+include tests/src/validation/test_mixing_profiles.py
+include docs/validation/nasa_eggers_mach222_validation_candidate_v1.json
+include docs/validation/nasa_thx5_mach2_2001_validation_v1.json
+include docs/validation/supplements/nasa_eggers_mach222_axisymmetric_v1.zip
+include docs/validation/supplements/nasa_thx5_smc020_2001_v1.zip
+recursive-include docs/validation/supplements/full_plume_mixing_v1 *.json *.md
 recursive-include docs/validation/supplements/nasa_tm_84521_mach2_beta2_centerline_v1 *.md *.json *.csv *.png
 include tests/src/models/shock_train/test_annular.py
 include scripts/validate_cj_uej_component.py

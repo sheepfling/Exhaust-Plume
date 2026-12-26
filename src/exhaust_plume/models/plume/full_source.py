@@ -35,6 +35,15 @@ class ExtentCriteria(_FiniteModel):
 ####
 
 
+class RadialMixing(_FiniteModel):
+  """Conservative pressure-matched layers on a finite concentration interval."""
+
+  nodes: int = Field(default=32, ge=4, le=256)
+  rim_fraction: float = Field(default=.01, ge=1.e-4, lt=1.)
+  local_limits: bool = True
+####
+
+
 class PlumeMixing(_FiniteModel):
   """Exploratory entrainment and loss of unmixed core area in a uniform stream."""
 
@@ -63,6 +72,7 @@ class FullPlumeCase(_FiniteModel):
   wind_mps: Vector3 = (0., 0., 0.)
   march: AnnularSettings
   mixing: PlumeMixing = Field(default_factory=PlumeMixing)
+  profile: RadialMixing | None = None
   extent: ExtentCriteria = Field(default_factory=ExtentCriteria)
   collision_diameter_m: float = Field(default=3.7e-10, gt=0)
   knudsen_limit: float = Field(default=.01, gt=0)

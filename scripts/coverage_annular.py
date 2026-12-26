@@ -27,7 +27,7 @@ def _statistics(case_id, result):
     case_id=case_id, rings=result.settings.rings, radial_relaxation=result.settings.radial_relaxation,
     pressure_tolerance=result.settings.pressure_tolerance, persistence_cells=result.settings.persistence_cells,
     cell_cap=result.settings.max_cells, stop=result.stop.value, cells=len(result.cells),
-    handoffs=max(0, len(result.cells)-1), stations=len(result.sections.x_m),
+    handoffs=max(0, len(result.cells)-1), stations=len(result.sections.x_m), rejected_steps=result.rejected_steps,
     last_station_x_m=float(result.sections.x_m[-1]), shock_train_end_x_m=x,
     shock_train_end_over_D=None if x is None else x/(2*e.radius_m),
     last_peak_departure=result.cells[-1].peak_departure_ratio if result.cells else None,
