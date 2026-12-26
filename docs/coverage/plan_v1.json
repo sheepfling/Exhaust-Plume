@@ -1,5 +1,5 @@
 {
-  "baseline": "60cc0c52b98d70852801c6b182fb476fede24984",
+  "baseline": "3ab0649297405ff1f3ae9b023addeef06627caf9",
   "date": "2026-12-25",
   "flow_limits": "The uniform first cell and the weak reflected terminal solve are separate references. The four-triangle wedge misses its limit at 33 samples. Both handoffs in the reflected chain carry state, but cells 2 and 3 fail the shock jump and flux audits. The downstream mixed-regime boundary remains open.",
   "axes": {

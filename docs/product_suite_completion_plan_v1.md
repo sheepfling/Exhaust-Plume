@@ -6,8 +6,8 @@ describe their respective candidates.
 
 ### 2026-12-25 — Straight and washed integral regions (WP2-R, WP3-W)
 
-The [3D viewer](coverage/washed.html) exposes 2,106 bulk regions in 58
-runs. The 27 matched nozzle exits now have paired still-air and crosswind
+The [3D viewer](coverage/washed.html) at `3ab06492` exposes 2,106 bulk
+regions in 58 runs. The 27 matched nozzle exits now have paired still-air and crosswind
 runs with 33 stations each. Four prescribed controls add 324 stations.
 See the [case inputs](coverage/washed_inputs_v1.json) and
 [station table](coverage/washed_regions_v1.csv). The shock study still
