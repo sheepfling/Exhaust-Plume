@@ -15,7 +15,7 @@ from scipy.integrate import solve_ivp
 
 from exhaust_plume.models.plume.full_core import CoreFlow, solve_core
 from exhaust_plume.models.plume.full_profile import LayerRings, local_dilution, radial_layer
-from exhaust_plume.models.plume.full_source import Discharge, FullPlumeCase, PlumeMixing, discharge
+from exhaust_plume.models.plume.full_source import BendLimitedMixing, Discharge, FullPlumeCase, discharge
 from exhaust_plume.models.shock_train.annular import AnnularTrain
 
 
@@ -70,6 +70,18 @@ class PlumeSections:
 ####
 
 
+@dataclass(frozen=True)
+class BendControl:
+  """Change in uptake per metre over the retained conditional geometry."""
+
+  minimum_bend_radii: float
+  limited_intervals: int
+  extra_path_m: float
+  last_limited_m: float | None
+  minimum_uptake_ratio: float
+####
+
+
 @dataclass(frozen=True, eq=False)
 class PlumeFlow:
   case: FullPlumeCase
@@ -79,6 +91,7 @@ class PlumeFlow:
   stop: str
   extent_driver: tuple[str, ...]
   profile: LayerRings | None = None
+  bend: BendControl | None = None
 
   @property
   def end_m(self) -> float | None:
@@ -206,6 +219,25 @@ def coupled_decay_distance(case: FullPlumeCase, rings: int, reference_end_m: flo
 ####
 
 
+def _turn_grid(grid: np.ndarray, wind: float, impulse: float, case: FullPlumeCase) -> np.ndarray:
+  """Add resolution through a rapid turn at very low dilution.
+
+  For b = imported mass / exhaust mass, tan(theta) = b W / j.
+  Resolve changes in the projection on the last tangent even at the lip,
+  where that projection can be tiny. Keep the original dilution grid.
+  """
+  margin = np.arctan2(impulse, wind*np.expm1(grid[-1]))
+  angles = margin*np.expm1(np.linspace(0., np.log(.5*pi/margin), len(grid))[1:-1])
+  extra = np.log1p(impulse/wind*np.tan(angles))
+  if case.profile:
+    extra = np.r_[extra, -log(.5*(1+case.profile.rim_fraction))]
+  ####
+  extra = extra[(extra > grid[0]+1.e-10) & (extra < grid[-1]-1.e-10)]
+  combined = np.sort(np.r_[grid, extra])
+  return combined[np.r_[np.diff(combined) > 1.e-10, True]]
+####
+
+
 def _trajectory(case: FullPlumeCase, core: CoreFlow):
   e = core.source
   D, j, w, mixing = e.diameter_m, e.impulse_mps, case.wind_speed, case.mixing
@@ -233,6 +265,9 @@ def _trajectory(case: FullPlumeCase, core: CoreFlow):
         raise ValueError('No crossflow entrainment specified where axial shear vanishes')
       ####
       grid = np.linspace(q[-1], q_stop, case.tail_stations)
+      if isinstance(mixing, BendLimitedMixing):
+        grid = _turn_grid(grid, w, j, case)
+      ####
       # Retain the actual threshold stations independent of sampling density.
       # Keep neighboring event nodes distinct from roundoff duplicates.
       for event in (*events.values(), *(-log(f) for f in (.5, .1, .05, .01))):
@@ -433,6 +468,9 @@ def audit_plume(case: FullPlumeCase, core: CoreFlow, s: PlumeSections, profile: 
 def solve_full_plume(case: FullPlumeCase, *, reference: AnnularTrain | None = None) -> PlumeFlow:
   """Solve a case and audit its actual geometry before exposing any results."""
   source = discharge(case)
+  if isinstance(case.mixing, BendLimitedMixing) and source.branch not in ('unchoked', 'internal-shock'):
+    raise ValueError('Use a bend limit only for a pressure-matched subsonic discharge')
+  ####
   core = solve_core(case, source, reference=reference)
   return _couple(case, core)
 ####
@@ -446,8 +484,35 @@ def with_crossflow(flow: PlumeFlow, coefficient: float) -> PlumeFlow:
   """
   parameters = flow.case.mixing.model_dump()
   parameters['crossflow_coefficient'] = coefficient
-  case = flow.case.model_copy(update={'mixing': PlumeMixing.model_validate(parameters)})
+  case = flow.case.model_copy(update={'mixing': type(flow.case.mixing).model_validate(parameters)})
   return _couple(case, flow.core)
+####
+
+
+def _bound_bend(fields: PlumeSections, minimum: float) -> tuple[PlumeSections, BendControl]:
+  """Reparameterize a pressure-matched trajectory by its uptake of air.
+
+  Keep the reference entrainment law in its original development coordinate.
+  At fixed dilution, the mass, tangent, ring areas and properties are then
+  unchanged. Require enough physical length between successive sections for
+  their rotation at the specified multiple of the widest upstream radius.
+  This geometric assumption is independent of the disk separation audit.
+  """
+  a, b = fields.tangent[:-1], fields.tangent[1:]
+  delta = np.diff(fields.center_m, axis=0)
+  rate = 2*np.linalg.norm(np.cross(a, b), axis=1)/(1+np.einsum('ij,ij->i', a, b))
+  ds = np.diff(fields.arc_m)
+  required = minimum*rate*np.maximum.accumulate(fields.radius_m)[1:]
+  extra = np.maximum(required-ds, 0.)
+  if not np.any(extra):
+    return fields, BendControl(minimum, 0, 0., None, 1.)
+  ####
+  arc = fields.arc_m+np.r_[0., np.cumsum(extra)]
+  offsets = np.cumsum(delta*(extra/ds)[:, None], axis=0)
+  centers = fields.center_m+np.vstack((np.zeros(3), offsets))
+  ids = np.flatnonzero(extra)
+  control = BendControl(minimum, len(ids), float(extra.sum()), float(arc[ids[-1]+1]), float(np.min(ds/(ds+extra))))
+  return replace(fields, arc_m=arc, center_m=centers), control
 ####
 
 
@@ -475,6 +540,23 @@ def _couple(case: FullPlumeCase, core: CoreFlow) -> PlumeFlow:
   if profile is not None:
     fields = replace(fields, radius_m=profile.outer_radius_m[:, -1])
   ####
+  bend = None
+  if isinstance(case.mixing, BendLimitedMixing):
+    minimum = case.mixing.minimum_bend_radii
+    reference = fields
+    fields, bend = _bound_bend(reference, minimum)
+    if limit is not None and fields.arc_m[-1] > limit:
+      # Length can only increase. Recompute the control on the retained
+      # prefix so that diagnostics never include a discarded interval.
+      k = int(np.searchsorted(fields.arc_m, limit, side='right'))
+      prefix = PlumeSections(**{name: values[:k] for name, values in vars(reference).items()})
+      fields, bend = _bound_bend(prefix, minimum)
+      if profile is not None:
+        profile = LayerRings(**{name: values[:k] for name, values in vars(profile).items()})
+      ####
+      stop, drivers = 'spatial-domain-limit', ()
+    ####
+  ####
   audit = audit_plume(case, core, fields, profile)
-  return PlumeFlow(case, core, fields, audit, stop, drivers, profile)
+  return PlumeFlow(case, core, fields, audit, stop, drivers, profile, bend)
 ####

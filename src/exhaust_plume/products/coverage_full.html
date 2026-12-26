@@ -90,7 +90,7 @@ body.turns .multi,body.expansion .multi,body.expansion #concentrations,body.expa
 <header><div class="wrap row"><div><div class="small">Radiant Plume &nbsp; / &nbsp; Exploratory sizing</div>
 <h1>Full plume dimensions</h1></div>
 <nav id="windowNav" hidden><a href="index.html">Coverage matrix</a><a href="full.html">Full plumes</a><a href="expansion_reference.html">Free-jet comparison</a><a href="expansion_v1.csv" download id="windowCsv">Density windows CSV</a></nav>
-<nav id="weakNav" hidden><a href="index.html">Coverage matrix</a><a href="full.html">Full plumes</a><a href="wind_limits_v1.csv" download>Wind sweep CSV</a></nav>
+<nav id="weakNav" hidden><a href="index.html">Coverage matrix</a><a href="full.html">Full plumes</a><a href="wind_limits_v1.csv" download id="turnCsv">Wind sweep CSV</a></nav>
 <nav class="multi"><a href="index.html">Coverage matrix</a><a href="wind_limits.html">Wind limits</a><a href="expansion.html">Thin air &amp; vacuum</a><a href="full_plumes_v1.csv" download>All cases CSV</a>
 <a href="full_sensitivity_v1.csv" download>Sensitivity CSV</a></nav></div></header>
 <main>
@@ -114,22 +114,29 @@ body.turns .multi,body.expansion .multi,body.expansion #concentrations,body.expa
 <p id="windowChange" class="sub"></p></details>
 </div>
 <div id="weakJets" hidden>
-<div class="row"><h2>How sharply can the plume turn?</h2><a id="mainSource">Return to the main atlas</a></div>
-<p class="sub">These 21 reservoir and nozzle settings turn too sharply at 50 m/s. Choose a wind speed to see where the model can still give every point one state.</p>
+<div class="row"><h2 id="turnHeading">How sharply can the plume turn?</h2><a id="mainSource">Return to the main atlas</a></div>
+<p class="sub" id="turnIntro">These 21 reservoir and nozzle settings turn too sharply at 50 m/s. Choose a wind speed to see where the model can still give every point one state.</p>
 <div id="weakControls">
 <label>Exit / throat area<select id="weakRatio"></select></label>
 <label>Reservoir / ambient<select id="weakReservoir"></select></label>
 <label>Transverse wind &nbsp; <output id="weakSpeed"></output>
 <input type="range" id="weakSlider" min="0" max="50" step="1">
-<span class="row sub"><span>0</span><span>50 m/s</span></span></label>
+<span class="row sub"><span id="firstWind">0</span><span>50 m/s</span></span></label>
 </div>
 <div class="row"><p id="speedBand"></p><button id="lastVerified"></button></div>
+<div class="row"><a id="bendLink" hidden></a><label id="bendChoice" hidden>Minimum bend / radius&nbsp; <select id="minimumBend"></select></label><button id="focusBend" hidden>Zoom to the bend</button></div>
+<details id="bendDetail" hidden><summary>How much does the bend assumption change the shape?</summary>
+<p class="sub">All dimensions below assume reduced air uptake where the unrestricted sweep turns too sharply. Change the multiple of the widest upstream radius to compare all three shapes. Upstream extent measures how far the outer rim reaches behind the exit plane. The model assumes an open jet with no surrounding wall. The smallest rate is the percentage of the original air uptake per metre in the most affected interval.</p>
+<div class="scroll"><table id="bendTable"></table></div>
+<p class="sub">Each run includes extra stations across the bend. The grid check lists the requested number of tail stations. Every run must pass a separate overlap test.</p>
+<div class="scroll"><table id="bendGrids"></table></div>
+</details>
 <details id="turnDetail"><summary>Check section overlap at this speed</summary>
 <p class="sub" id="foldEvidence"></p>
 <div class="scroll"><table id="foldChecks"></table></div>
 <p class="sub">Curvature × radius reaches one when adjacent normal sections start to fold. A local value below one still needs a global check for separated disks. These tests concern the circular sweep only. No physical wind limit is inferred.</p>
 </details>
-<details><summary>Compare the 21 wind ranges</summary>
+<details id="turnBands"><summary>Compare the 21 wind ranges</summary>
 <p class="sub">Choose a row to inspect the highest wind with unique regions. Every integer speed from 0 to 50 m/s was tested. Width, path and drift refer to the selected row’s last passing speed.</p>
 <div class="scroll"><table id="weakTable"></table></div>
 </details>
@@ -148,6 +155,7 @@ body.turns .multi,body.expansion .multi,body.expansion #concentrations,body.expa
 <div id="inputs" class="sub"></div>
 <a id="windowLink" class="sub" hidden>Compare size at six density levels for this source →</a>
 <a id="angularLink" class="sub" hidden>Compare a radial expansion with a separate edge limit →</a>
+<a id="conditionalLink" class="sub" hidden>Explore a shape with an assumed minimum bend radius →</a>
 <a id="turnLinks" class="sub" hidden>Check this nozzle at every 1 m/s from 0 to 50 m/s →</a>
 <details id="custom">
 <summary>Set your own exit diameter</summary>
@@ -362,7 +370,7 @@ function resizeCase(c,throat){
   return out;
  }
  for(const key of ['shock_end_m','plume_end_m'])if(c[key]!=null)resized[key]=c[key]*f;
- for(const key of ['retained','disturbance_limits','wind_control','decay_range','expansion','angular'])if(c[key])resized[key]=distances(c[key]);
+ for(const key of ['retained','disturbance_limits','wind_control','decay_range','expansion','angular','bend_control'])if(c[key])resized[key]=distances(c[key]);
  for(const key of ['radial_checks','cells','dilution','concentration_regions'])resized[key]=c[key].map(distances);
  resized.exhaust_diameters=Object.fromEntries(Object.entries(c.exhaust_diameters).map(([key,val])=>[key,distances(val)]));
  if(c.angular)resized.angular.edge_knudsen=c.angular.edge_knudsen/f;
@@ -496,43 +504,100 @@ function densityControls(c){
   'This tests the numerical calculation. The model omits collisions with ambient gas, phase changes and any later mixing.');
 }
 // Wind limits for the 21 sources whose full crosswind sweep fails.
-const weak=cases[0].suite==='turns',weakCases=new Map();
+const bends=cases[0].suite==='bends',weak=bends||cases[0].suite==='turns',weakCases=new Map(),bendCases=new Map();
 if(weak){
  document.body.classList.add('turns');
  document.title='Wind limits · Radiant Plume';
  document.querySelector('h1').textContent='Weak jets in crosswind';
  $('weakNav').hidden=$('weakJets').hidden=false;
+ if(bends){
+  document.title='Conditional bends · Radiant Plume';
+  document.querySelector('h1').textContent='Weak jets with a prescribed bend';
+  put('turnHeading','Size under an assumed bend radius');
+  put('turnIntro','The original sweep cannot provide a unique field on all grids. Here the plume takes in air more slowly through the turn. This gives a conditional shape for visualization. The amount of slowing is uncalibrated.');
+  $('turnCsv').href='bend_limits_v1.csv';put('turnCsv','Bend sensitivity CSV');
+  $('turnDetail').hidden=$('turnBands').hidden=$('lastVerified').hidden=true;
+  $('bendChoice').hidden=$('bendDetail').hidden=false;
+ }
  for(const c of cases){
+  if(bends){
+   if(!bendCases.has(c.turn.original_id))bendCases.set(c.turn.original_id,[]);
+   bendCases.get(c.turn.original_id).push(c);
+   if(!c.turn.default_view)continue;
+  }
   if(!weakCases.has(c.source_id))weakCases.set(c.source_id,[]);
   weakCases.get(c.source_id)[speed(c)]=c;
  }
 }
 const weakGroup=()=>weakCases.get(reference.source_id);
+const selectedBend=c=>bends?bendCases.get(c.turn.original_id).find(r=>r.bend_control.minimum_bend_radii===reference.bend_control.minimum_bend_radii):c;
+$('minimumBend').onchange=()=>display(ids.get($('minimumBend').value));
 function changeWeak(ratio,id){
- const pool=[...weakCases.values()].filter(list=>list[0].area_ratio===ratio);
+ const pool=[...weakCases.values()].filter(list=>list[50].area_ratio===ratio);
  const p=reference.config.total_pressure_Pa;
- const list=weakCases.get(id)||pool.reduce((a,b)=>Math.abs(a[0].config.total_pressure_Pa-p)<=Math.abs(b[0].config.total_pressure_Pa-p)?a:b);
- display(list[speed(reference)]);
+ const list=weakCases.get(id)||pool.reduce((a,b)=>Math.abs(a[50].config.total_pressure_Pa-p)<=Math.abs(b[50].config.total_pressure_Pa-p)?a:b);
+ display(selectedBend(list[speed(reference)]||list.find(Boolean)));
 }
 $('weakRatio').onchange=()=>changeWeak(Number($('weakRatio').value));
 $('weakReservoir').onchange=()=>changeWeak(reference.area_ratio,$('weakReservoir').value);
-$('weakSlider').oninput=()=>display(weakGroup()[$('weakSlider').valueAsNumber]);
+$('weakSlider').oninput=()=>display(selectedBend(weakGroup()[$('weakSlider').valueAsNumber]));
 $('lastVerified').onclick=()=>display(weakGroup()[reference.turn.highest_verified_wind_mps]);
+const bendHref=c=>'bend_limits.html#'+encodeURIComponent(base(c).case_id+'-bend2.0')+(c.similarity?'?throat='+c.similarity.throat_m2:'');
+function bendComparison(c){
+ const valid=!!c.bend_control,ctrl=reference.turn,scale=c.similarity?.length_factor||1;
+ const choices=bendCases.get(ctrl.original_id);
+ menu('minimumBend',choices.map(r=>[r.case_id,num(r.bend_control.minimum_bend_radii)+' ×']),reference.case_id);
+ $('bendDetail').hidden=!valid;
+ $('focusBend').hidden=!c.bend_control?.last_limited_m;
+ if(!valid)return;
+ const summary=table('bendTable',['Minimum bend / radius','Smallest rate','Upstream','Axial reach','Drift','Path','Max width']);
+ const checks=table('bendGrids',['Minimum bend / radius','Grid','Upstream','Axial reach','Path','Volume','Peak turn × radius']);
+ for(const r of choices){
+  const variant=r.turn,first=variant.grids[0],m=r.bend_control.minimum_bend_radii;
+  const tr=item(summary,['',pct(first.minimum_uptake_ratio),metres(scale*first.upstream_m),metres(scale*first.axial_m),metres(scale*first.drift_m),metres(scale*first.path_m),metres(scale*first.diameter_m)]);
+  action(tr.cells[0],num(m)+' ×',()=>display(r));
+  if(m===c.bend_control.minimum_bend_radii)tr.className='current';
+  for(const [i,v] of variant.grids.entries()){
+   const row=item(checks,[num(m),ctrl.stations[i],metres(scale*v.upstream_m),num(v.axial_m*scale,7)+' m',num(v.path_m*scale,7)+' m',num(v.volume_m3*scale**3,7)+' m³',num(v.maximum_turn_ratio,5)]);
+   if(m===c.bend_control.minimum_bend_radii&&i===0)row.className='current';
+  }
+ }
+}
+$('focusBend').onclick=()=>{
+ $('frame').value=String(current.bend_control.last_limited_m);
+ fit(.5*current.bend_control.last_limited_m);$('stage').scrollIntoView({block:'start'});
+};
 function turnControls(c){
  if(!weak){
   const offer=!single&&c.suite==='reservoir'&&ids.get(c.source_id+'-wind')?.route==='rejected';
   $('turnLinks').hidden=!offer;
+  $('conditionalLink').hidden=!(offer&&c.route==='rejected');
+  if(!$('conditionalLink').hidden)$('conditionalLink').href=bendHref(c);
   if(offer)$('turnLinks').href='wind_limits.html'+caseHash(c);
   return;
  }
  const t=reference.turn,w=speed(c),last=t.highest_verified_wind_mps;
- const lists=[...weakCases.values()],sources=lists.map(group=>group[0]);
+ const lists=[...weakCases.values()],sources=lists.map(group=>group[50]);
  menu('weakRatio',[...new Set(sources.map(r=>r.area_ratio))].map(a=>[a,num(a)+' : 1']),reference.area_ratio);
  const npr=r=>num(r.config.total_pressure_Pa/r.config.ambient_pressure_Pa)+' ×';
  menu('weakReservoir',sources.filter(r=>r.area_ratio===reference.area_ratio).map(r=>[r.source_id,npr(r)+' · '+pressure(r.config.total_pressure_Pa)]),reference.source_id);
- $('weakSlider').value=w;$('weakSlider').style.setProperty('--until',2*(last+.5)+'%');
+ const bottom=bends?last+1:0;
+ put('firstWind',bottom);$('weakSlider').min=bottom;
+ $('weakSlider').value=w;$('weakSlider').style.setProperty('--until',bends?'0%':2*(last+.5)+'%');
  put('weakSpeed',num(w)+' m/s');
- $('mainSource').href='full.html'+caseHash(atSize(weakGroup()[50]));
+ const suffix=c.similarity?'?throat='+c.similarity.throat_m2:'';
+ $('mainSource').href='full.html#'+encodeURIComponent(reference.source_id+'-wind')+suffix;
+ const link=$('bendLink');link.hidden=c.route!=='rejected'&&!bends;
+ if(bends){
+  put('speedBand','Conditional shapes from '+bottom+' to 50 m/s · last verified unrestricted wind '+last+' m/s');
+  link.href='wind_limits.html#'+encodeURIComponent(t.original_id)+suffix;
+  put('bendLink','Inspect the original sweep at '+w+' m/s →');
+  bendComparison(c);
+  return;
+ }
+ if(!link.hidden){
+  link.href=bendHref(c);put('bendLink','Explore a shape with an assumed minimum bend radius →');
+ }
  put('speedBand','Unique regions at 0–'+last+' m/s · checked in 1 m/s steps');
  put('lastVerified','View '+last+' m/s');$('lastVerified').disabled=w===last;
  const checks=table('foldChecks',['Requested stations','At exit','Peak curvature × radius','First fold · s / D','Separated disks']);
@@ -605,6 +670,10 @@ function unpack(c){
  const raw=plots[c.plot],D=c.exit_diameter_m,gas=c.config.gas,air=c.config.ambient_gas;
  const read=s=>Uint8Array.from(atob(s),ch=>ch.charCodeAt(0)).buffer;
  const coords=new Float32Array(read(raw.geometry)),counts=new Uint16Array(read(raw.concentration));
+ if(c.bend_path){
+  const pos=new Float32Array(read(c.bend_path));
+  for(let j=0;j<pos.length;j+=3)coords.set(pos.subarray(j,j+3),13*j/3);
+ }
  function decode([a,b,s]){return Float64Array.from(new Uint16Array(read(s)),v=>Math.exp(a+(b-a)*v/65535))}
  const radial=raw.radial&&new Float32Array(read(raw.radial));
  const T=raw.depth&&decode(raw.temperature),P=raw.depth&&decode(raw.pressure);
@@ -976,14 +1045,21 @@ function windComparison(c){
 }
 function numbers(){
  const c=current,d=c.retained,open=c.plume_end_m==null,bulk=c.route==='bulk',crit=config.extent;
- const title=open?(c.route==='free'?'Expansion window only':'Incomplete calculation'):bulk?'Bulk estimate · shock train unresolved':c.route==='train'?'Repeated cells and mixed plume':'Pressure-matched discharge and mixed plume';
+ const title=c.bend_control?'Conditional geometry'+(open?' · incomplete':''):open?(c.route==='free'?'Expansion window only':'Incomplete calculation'):bulk?'Bulk estimate · shock train unresolved':c.route==='train'?'Repeated cells and mixed plume':'Pressure-matched discharge and mixed plume';
  const note=open?(config.ambient_pressure_Pa===0?'Vacuum has no ambient mixing endpoint.':c.route==='free'?'The expansion stops at a display or model limit. No crosswind coupling or plume end is predicted.':'The solver stopped before establishing the endpoint.'):
   bulk?'The near field uses an approximate pressure adjustment.':'The end is defined by the selected mixing thresholds.';
  const ratio=c.design_pressure_Pa/config.ambient_pressure_Pa;
  const strong=c.route==='train'&&(ratio>=5||ratio<.5);
  const thin=c.maximum_core_knudsen!=null&&c.maximum_core_knudsen>config.knudsen_limit;
- $('status').className=(open||bulk||c.uniform_atmosphere_caution||strong||thin)?'caution':'';
+ const upstream=d.bounds_min_m[0] < -1.e-8*d.maximum_diameter_m;
+ $('status').className=(open||bulk||upstream||c.bend_control||c.uniform_atmosphere_caution||strong||thin)?'caution':'';
  $('status').replaceChildren();line($('status'),'strong',title+'. ');$('status').append(note+(c.uniform_atmosphere_caution?' Size exceeds 10% of one atmospheric scale height. A uniform atmosphere is a strong assumption here.':''));
+ if(c.bend_control){
+  const b=c.bend_control;
+  $('status').append(' Assumed minimum bend radius of '+num(b.minimum_bend_radii)+' times the widest upstream radius. '+
+   (b.limited_intervals?'Air uptake falls to '+pct(b.minimum_uptake_ratio)+' of its reference value per metre. The change adds '+metres(b.extra_path_m)+' of path.':'The constraint was inactive in the displayed section.')+
+   ' This assumption has no weak-jet calibration.');
+ }
  if(c.decay_range){
   const band=c.decay_range;
   const count=band.minimum_cells===band.maximum_cells?band.minimum_cells:band.minimum_cells+'–'+band.maximum_cells;
@@ -1002,6 +1078,7 @@ function numbers(){
    (c.stop==='ambient-pressure'?' Ambient pressure was reached before further expansion.':
     c.stop==='jet-knudsen-limit'?' Further expansion requires a kinetic model.':''));
  }
+ if(upstream)$('status').append(' The rim extends '+metres(-d.bounds_min_m[0])+' upstream of the exit plane. This open-jet shape does not include a nozzle wall or mounting surface.');
  if(c.wind_coupled)$('status').append(' Crosswind penetration is too large on average in two air-jet comparisons. Treat drift and reach as exploratory.');
  if(strong)$('status').append(' Large design pressure mismatch. A Mach disk or separated flow could invalidate the computed cells.');
  if(thin)$('status').append(' The local core Knudsen estimate exceeds the configured continuum screen.');
@@ -1211,6 +1288,7 @@ function display(c){
  }
  $('overlayLine').hidden=!still;
  const views=[['',c.plume_end_m==null?'Whole window':'Full extent']];
+ if(c.bend_control?.last_limited_m)views.push([c.bend_control.last_limited_m,'Bend only']);
  if(c.cells.length)views.push([c.cells.at(-1).end_m,'Shock train']);
  if(c.disturbance_limits.thermal_and_speed_m)views.push([c.disturbance_limits.thermal_and_speed_m,'Thermal and speed limits']);
  for(const m of c.dilution)if(m.arc_m<c.retained.path_length_m*.999999)views.push([m.arc_m,'Mean '+pct(m.exhaust_fraction)]);
@@ -1273,7 +1351,7 @@ function mesh(cut){
  });
  const extras={case_id:current.case_id,model:current.model_id,channel:key,range:current.ranges[key],cutaway:cut,
   units:'m',frame_id:current.frame_id,route:current.route,stop:current.stop,source_digest_sha256:current.source_digest_sha256,
-  similarity:current.similarity,free_profile:current.route==='free'?(current.angular?'angular':'uniform'):null,
+  bend_control:current.bend_control,similarity:current.similarity,free_profile:current.route==='free'?(current.angular?'angular':'uniform'):null,
   mixing_profile:current.mixing_profile,displayed_length_m:(view.tip||view.at(-1)).s,extent_estimate_m:current.plume_end_m,
   minimum_exhaust_fraction:region?.mass_fraction??null,concentration_region:region,
   applicability:'exploratory',sampled_preview:true,production_claim_allowed:false};
@@ -1300,7 +1378,7 @@ $('download').onclick=()=>saveFile(new Blob([JSON.stringify(config,null,2)+'\n']
 function load(){
  const [name,query]=location.hash.slice(1).split('?');
  let id=name;try{id=decodeURIComponent(name)}catch{}
- const c=ids.get(id)||ids.get('T2-A2-G2-under-wind')||ids.get('npr-round-2-w25')||ids.get('T2-A2-G2-vacuum-still-rho0.1')||ids.get('T2-sonic-G2-vacuum-still-rho0.1-angular')||cases[0];
+ const c=ids.get(id)||ids.get('T2-A2-G2-under-wind')||ids.get('npr-round-2-w25')||ids.get('npr-round64-1.02-wind-bend2.0')||ids.get('T2-A2-G2-vacuum-still-rho0.1')||ids.get('T2-sonic-G2-vacuum-still-rho0.1-angular')||cases[0];
  const throat=Number(new URLSearchParams(query).get('throat'));
  customArea=ids.has(id)&&Math.fround(throat)>0&&Number.isFinite(Math.fround(throat))?throat:null;
  sizes.clear();display(c);

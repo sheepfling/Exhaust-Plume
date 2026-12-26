@@ -24,7 +24,7 @@ def display_indices(flow: PlumeFlow, per_cell: int = 28, tail: int = 100) -> np.
   s = flow.sections
   last = len(s.arc_m)-1
   near = min(len(flow.core.x_m)-1, last)
-  if getattr(flow.case.extent, 'free_profile', '') == 'angular' and last <= 400:
+  if flow.bend or (getattr(flow.case.extent, 'free_profile', '') == 'angular' and last <= 400):
     return np.arange(last+1)
   ####
   ids = {0, last, near, int(np.argmax(s.radius_m))}
@@ -244,6 +244,7 @@ def plume_glb(flow: PlumeFlow, *, channel: str = 'temperature', cutaway: bool = 
     np.column_stack((np.full(perimeter, len(positions)-1), end+a0, end+b0)),
   ))
   return _binary_mesh(positions, colors, faces, {
+    **({'bend_control': vars(flow.bend)} if flow.bend else {}),
     'case_id': flow.case.case_id, 'model': 'full-plume-v1', 'channel': key, 'range': limits,
     'mixing_profile': 'radial' if flow.profile is not None else 'uniform' if flow.core.route != 'free' else 'none',
     'units': 'm', 'frame_id': flow.case.frame_id, 'cutaway': cutaway, 'route': flow.core.route,

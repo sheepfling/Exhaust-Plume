@@ -185,6 +185,7 @@ boundaries remain in the manuscript crosswalk and evidence register.
   - [`tests/src/providers/test_straight_visual.py`](../../tests/src/providers/test_straight_visual.py)
   - [`tests/src/radiation/test_far_field.py`](../../tests/src/radiation/test_far_field.py)
   - [`tests/src/validation/test_angular_expansion.py`](../../tests/src/validation/test_angular_expansion.py)
+  - [`tests/src/validation/test_bend_control.py`](../../tests/src/validation/test_bend_control.py)
   - [`tests/src/validation/test_coverage_matrix.py`](../../tests/src/validation/test_coverage_matrix.py)
   - [`tests/src/validation/test_crosswind_profiles.py`](../../tests/src/validation/test_crosswind_profiles.py)
   - [`tests/src/validation/test_expansion_windows.py`](../../tests/src/validation/test_expansion_windows.py)
@@ -240,6 +241,7 @@ boundaries remain in the manuscript crosswalk and evidence register.
   - [`tests/src/providers/test_straight_visual.py`](../../tests/src/providers/test_straight_visual.py)
   - [`tests/src/radiation/test_far_field.py`](../../tests/src/radiation/test_far_field.py)
   - [`tests/src/validation/test_angular_expansion.py`](../../tests/src/validation/test_angular_expansion.py)
+  - [`tests/src/validation/test_bend_control.py`](../../tests/src/validation/test_bend_control.py)
   - [`tests/src/validation/test_coverage_matrix.py`](../../tests/src/validation/test_coverage_matrix.py)
   - [`tests/src/validation/test_crosswind_profiles.py`](../../tests/src/validation/test_crosswind_profiles.py)
   - [`tests/src/validation/test_expansion_windows.py`](../../tests/src/validation/test_expansion_windows.py)
@@ -1841,6 +1843,7 @@ boundaries remain in the manuscript crosswalk and evidence register.
   Static test-import references:
   - [`tests/src/models/plume/test_full_plume.py`](../../tests/src/models/plume/test_full_plume.py)
   - [`tests/src/products/test_full_regions.py`](../../tests/src/products/test_full_regions.py)
+  - [`tests/src/validation/test_bend_control.py`](../../tests/src/validation/test_bend_control.py)
 - [`full_profile.py`](../../src/exhaust_plume/models/plume/full_profile.py)
   Summary: A finite mixed-jet profile built from fluxes, in cumulative mass coordinates.
   Path-matched test: none found (may be covered by grouped tests).
@@ -1852,6 +1855,7 @@ boundaries remain in the manuscript crosswalk and evidence register.
   Static test-import references:
   - [`tests/src/models/plume/test_full_plume.py`](../../tests/src/models/plume/test_full_plume.py)
   - [`tests/src/validation/test_angular_expansion.py`](../../tests/src/validation/test_angular_expansion.py)
+  - [`tests/src/validation/test_bend_control.py`](../../tests/src/validation/test_bend_control.py)
   - [`tests/src/validation/test_crosswind_profiles.py`](../../tests/src/validation/test_crosswind_profiles.py)
   - [`tests/src/validation/test_expansion_windows.py`](../../tests/src/validation/test_expansion_windows.py)
 - [`motor_parameters.py`](../../src/exhaust_plume/models/plume/motor_parameters.py)
@@ -2126,6 +2130,7 @@ boundaries remain in the manuscript crosswalk and evidence register.
   - [`tests/src/products/test_full_regions.py`](../../tests/src/products/test_full_regions.py)
   - [`tests/src/products/test_plume_concentration.py`](../../tests/src/products/test_plume_concentration.py)
   - [`tests/src/validation/test_angular_expansion.py`](../../tests/src/validation/test_angular_expansion.py)
+  - [`tests/src/validation/test_bend_control.py`](../../tests/src/validation/test_bend_control.py)
   - [`tests/src/validation/test_coverage_matrix.py`](../../tests/src/validation/test_coverage_matrix.py)
   - [`tests/src/validation/test_crosswind_profiles.py`](../../tests/src/validation/test_crosswind_profiles.py)
   - [`tests/src/validation/test_expansion_windows.py`](../../tests/src/validation/test_expansion_windows.py)
@@ -2235,6 +2240,7 @@ boundaries remain in the manuscript crosswalk and evidence register.
   - [`tests/src/products/test_cli_mvp.py`](../../tests/src/products/test_cli_mvp.py)
   - [`tests/src/products/test_full_regions.py`](../../tests/src/products/test_full_regions.py)
   - [`tests/src/validation/test_angular_expansion.py`](../../tests/src/validation/test_angular_expansion.py)
+  - [`tests/src/validation/test_bend_control.py`](../../tests/src/validation/test_bend_control.py)
   - [`tests/src/validation/test_coverage_matrix.py`](../../tests/src/validation/test_coverage_matrix.py)
   - [`tests/src/validation/test_expansion_windows.py`](../../tests/src/validation/test_expansion_windows.py)
 - [`washed_regions.py`](../../src/exhaust_plume/products/washed_regions.py)

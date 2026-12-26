@@ -17,7 +17,7 @@ from exhaust_plume.models.plume.full_plume import (
   PlumeFlow, SweepOverlapError, _equations, _layers, _trajectory, solve_full_plume,
 )
 from exhaust_plume.models.plume.full_profile import radial_layer
-from exhaust_plume.models.plume.full_source import Discharge, FullPlumeCase, discharge
+from exhaust_plume.models.plume.full_source import BendLimitedMixing, Discharge, FullPlumeCase, discharge
 from exhaust_plume.products._visual_full import full_preview, full_record, render_full_html, source_record
 from exhaust_plume.products.plume_concentration import concentration_regions
 from scripts.coverage_full import FIXTURE, _region_columns, _round, _source_columns, full_cases
@@ -52,6 +52,9 @@ def lip_turn(case: FullPlumeCase, source: Discharge) -> tuple[float, float]:
   z = rho_a/rho_e * (W/j)^2, then (pi*k*R/2)^2 = A*z+C^2*z^2
   for A = (pi * shear * initial_development)^2. Use the positive root.
   """
+  if isinstance(case.mixing, BendLimitedMixing):
+    raise ValueError('The lip diagnostic requires the unrestricted entrainment model')
+  ####
   if source.branch not in ('unchoked', 'internal-shock') or source.pressure_Pa != case.ambient_pressure_Pa:
     raise ValueError('This lip test requires a pressure-matched subsonic discharge')
   ####

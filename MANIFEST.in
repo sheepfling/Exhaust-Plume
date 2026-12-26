@@ -71,6 +71,8 @@ include tests/src/products/test_plume_concentration.py
 include scripts/coverage_annular.py
 include scripts/coverage_full.py
 include scripts/coverage_turns.py
+include scripts/coverage_bends.py
+include tests/src/validation/test_bend_control.py
 include scripts/coverage_expansion.py
 include scripts/validate_free_expansion.py
 include scripts/coverage_expansion_reference.html

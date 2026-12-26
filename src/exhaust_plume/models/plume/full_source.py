@@ -63,6 +63,13 @@ class PlumeMixing(_FiniteModel):
 ####
 
 
+class BendLimitedMixing(PlumeMixing):
+  """Conditional shape at a prescribed minimum bend radius in upstream plume radii."""
+
+  minimum_bend_radii: float = Field(gt=1)
+####
+
+
 class ConvergentNozzle(_FiniteModel):
   """Circular outlet at the minimum area. A diverging wall is absent."""
 
@@ -103,7 +110,7 @@ class FullPlumeCase(_FiniteModel):
   ambient_gas: CaloricallyPerfectGas = Field(default_factory=CaloricallyPerfectGas.dry_air)
   wind_mps: Vector3 = (0., 0., 0.)
   march: AnnularSettings
-  mixing: PlumeMixing = Field(default_factory=PlumeMixing)
+  mixing: BendLimitedMixing | PlumeMixing = Field(default_factory=PlumeMixing)
   profile: RadialMixing | None = None
   extent: AngularExtent | ExtentCriteria = Field(default_factory=ExtentCriteria)
   collision_diameter_m: float = Field(default=3.7e-10, gt=0)
@@ -128,6 +135,12 @@ class FullPlumeCase(_FiniteModel):
       kn = self.ambient_knudsen
       if kn is not None and kn <= self.knudsen_limit:
         raise ValueError('Use an angular expansion only for vacuum or a rarefied ambient')
+      ####
+    ####
+    if isinstance(self.mixing, BendLimitedMixing):
+      kn = self.ambient_knudsen
+      if not self.wind_speed or kn is None or kn > self.knudsen_limit:
+        raise ValueError('A bend limit requires a transverse wind in a continuum atmosphere')
       ####
     ####
     if self.gas.gamma > 2 or self.ambient_gas.gamma > 2:
@@ -210,6 +223,16 @@ class FullPlumeCase(_FiniteModel):
       return self
     ####
     spec['case_id'] += '-'+'-'.join(tags)
+    return FullPlumeCase.model_validate(spec)
+  ####
+
+  def with_bend_limit(self, minimum_bend_radii: float) -> FullPlumeCase:
+    """Explore slower entrainment when a subsonic discharge turns too sharply."""
+    spec = self.model_dump()
+    if spec['mixing'].get('minimum_bend_radii') != minimum_bend_radii:
+      spec['case_id'] += f'-bend{minimum_bend_radii}'
+    ####
+    spec['mixing']['minimum_bend_radii'] = minimum_bend_radii
     return FullPlumeCase.model_validate(spec)
   ####
 

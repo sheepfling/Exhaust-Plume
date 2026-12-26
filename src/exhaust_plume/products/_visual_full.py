@@ -149,6 +149,7 @@ def full_record(flow: PlumeFlow, *, regions=None) -> dict:
   ####
   return {
     **inputs, **_angular_record(flow),
+    **({'bend_control': asdict(flow.bend)} if flow.bend else {}),
     'uniform_atmosphere_caution': bool(scale and max(size.maximum_diameter_m, size.path_length_m) > .1*scale),
     'radial_checks': grids, 'decay_range': span, 'maximum_core_knudsen': _core_knudsen(flow),
     'route': core.route, 'train_status': core.stop, 'stop': flow.stop, 'extent_driver': list(flow.extent_driver),
@@ -173,6 +174,8 @@ def full_record(flow: PlumeFlow, *, regions=None) -> dict:
       'exhaust_fraction': float(s.layer_exhaust_fraction[-1]),
     } if mixed and not s.core_radius_m[-1] else None,
     'claim_limits': [
+      *(['Conditional bend radius. The air uptake per metre is limited by geometry and has no weak-jet calibration.']
+        if flow.bend else []),
       'Steady uniform atmosphere. Uncalibrated entrainment, core erosion and radial relaxation.',
       'Turning follows entrained momentum. Circular sections retain no azimuthal shock asymmetry.',
       'Bulk adjustments estimate dimensions only. A free expansion window does not determine the plume endpoint.',
@@ -336,6 +339,7 @@ def export_full(
   config: Path, output_dir: Path, *, preview: bool,
   sample_xyz: tuple[float, float, float] | None = None, sample_sr_point: tuple[float, float] | None = None,
   channel: str = 'temperature', segments: int = 40, minimum_exhaust: float | None = None,
+  minimum_bend_radii: float | None = None,
   exit_diameter_m: float | None = None, free_density_ratio: float | None = None, angular_expansion: bool = False,
   altitude_km: float | None = None, ambient_pressure_Pa: float | None = None,
   ambient_temperature_K: float | None = None, crosswind_mps: tuple[float, float] | None = None,
@@ -363,6 +367,9 @@ def export_full(
   ####
   if angular_expansion:
     case = case.with_angular_expansion()
+  ####
+  if minimum_bend_radii is not None:
+    case = case.with_bend_limit(minimum_bend_radii)
   ####
   flow = solve_full_plume(case)
   requested = CONCENTRATIONS
