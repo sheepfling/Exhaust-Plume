@@ -43,7 +43,7 @@ article p{margin:7px 0;color:#385467}article a{font-size:13px;margin-right:14px;
 <main>
 <nav id="tabs" aria-label="Roadmap views">
 <a href="regions.html">First cells ↗</a><a href="washed.html">Straight &amp; washed ↗</a><button data-view="matrix">Coverage matrix</button><button data-view="probes">Operating points</button>
-<button data-view="flow">First cell &amp; conservation</button><button data-view="evidence">Product evidence</button><button data-view="work">Work plan</button>
+<button data-view="flow">Shock cells &amp; conservation</button><button data-view="evidence">Product evidence</button><button data-view="work">Work plan</button>
 </nav>
 <section id="matrix">
 <div class="row"><h2>Pressure and expansion</h2><select id="metric" aria-label="Product shown in pressure table"><option value="partition">Visualization · first cell</option><option value="bulk">Visualization · integral regions</option><option value="regions">Visualization · raw regions</option><option value="visual">Visualization · tube</option><option value="signature">Signature</option><option value="fpa">Focal-plane array</option></select></div>
@@ -67,6 +67,11 @@ article p{margin:7px 0;color:#385467}article a{font-size:13px;margin-right:14px;
 <div class="row"><h2>First cell and conservation</h2><strong class="code" id="flowCount"></strong></div>
 <p class="note">These synthetic cases test the flow solvers. Each row reports the largest normalized cell residual at one source resolution. A pass also requires the applicable geometry, shock jump and transport checks. No row qualifies a product.</p>
 <div class="frame"><table id="flowTable" aria-label="First-cell and conservation checks"></table></div>
+<h3 class="subhead">Shock-train continuation and decay · WP3-T</h3>
+<p class="note" id="trainSummary"></p>
+<p class="note">The separate CJ-UEJ-001 near-sonic example uses unfitted coefficients. Pressure amplitude and mean departure must both stay within the selected tolerance for two cells. The cap is a safety limit. Distances use exit diameters. These counts are model outputs.</p>
+<div class="frame"><table id="trainTable" aria-label="Sensitivity to shock-train stopping criteria"></table></div>
+<p class="note"><a href="train_handoffs_v1.csv">Handoff audit by nozzle · CSV</a> &nbsp; <a href="train_cutoffs_v1.csv">Stopping rules · CSV</a></p>
 <h3 class="subhead">What remains open</h3><p class="note" id="limits"></p>
 </section>
 <section id="evidence" hidden>
@@ -82,7 +87,7 @@ article p{margin:7px 0;color:#385467}article a{font-size:13px;margin-right:14px;
 </main>
 <script>
 "use strict";
-const {plan,checks,flow,fields,rows,points}=/* COVERAGE_DATA */;
+const {plan,checks,flow,train,fields,rows,points}=/* COVERAGE_DATA */;
 const $=id=>document.getElementById(id);
 const escapeText=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmt=n=>n.toLocaleString("en-US");
@@ -200,6 +205,9 @@ $("download").onclick=()=>{
 };
 $("flowCount").textContent=flow.filter(r=>r.local_check==="pass").length+" of "+flow.length+" local checks pass";
 $("limits").textContent=plan.flow_limits;
+$("trainSummary").textContent=train.summary;
+$("trainTable").innerHTML=table(["Pressure tolerance","Cell cap","Cells returned","Last end / D","Stop reason"],train.cutoffs.map(r=>
+ "<tr><td>"+(100*r.pressure_tolerance).toFixed(1)+"%</td><td>"+r.max_cells+"</td><td>"+r.cells+"</td><td>"+r.last_end_over_D+"</td><td>"+escapeText(r.stop)+"</td></tr>"));
 $("flowTable").innerHTML=table(["Gate","Case","Source samples","Max residual","Limit","Local check"],flow.map(r=>
  "<tr><td>"+escapeText(r.gate)+"</td><td>"+escapeText(r.case)+"</td><td>"+r.samples+"</td><td>"+escapeText(r.max_cell_euler_residual||"—")+"</td><td>"+escapeText(r.limit)+"</td><td>"+tag(r.local_check,r.local_check==="pass"?"pass":"fail")+"</td></tr>"));
 $("checks").innerHTML=table(["Component","Local status","Evidence and limits"],checks.map(([name,status,detail])=>"<tr><td>"+escapeText(name)+"</td><td>"+tag(status,status==="passed"?"pass":"mix")+"</td><td>"+escapeText(detail)+"</td></tr>"));

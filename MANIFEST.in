@@ -61,6 +61,10 @@ include tests/src/products/test_washed_regions.py
 include scripts/coverage_matrix.py
 include scripts/coverage_probes.py
 include scripts/coverage_first_cell.py
+include scripts/coverage_train.py
+include scripts/validate_cj_uej_component.py
+include scripts/validate_shock_train_component.py
+include docs/validation/shock_train_component_validation_v1.json
 include scripts/validate_moc_primitives.py
 include scripts/validate_external_corpus_alignment.py
 include scripts/verify_validation_corpus.py

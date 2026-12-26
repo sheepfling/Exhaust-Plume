@@ -1,0 +1,6 @@
+case_id,seed_id,claim_status,pressure_tolerance,persistence_cells,max_cells,max_axial_distance_m,cells,last_end_over_D,stop,last_amplitude_ratio,last_mean_residual,last_core_mach
+CJ-UEJ-001,shock-train-engineering-seed-v1,not_accepted,0.01,2,3,0.38,3,2.20445,max-cell-limit,0.10268907,0.0342998,1.1365098
+CJ-UEJ-001,shock-train-engineering-seed-v1,not_accepted,0.005,2,128,0.38,24,9.05025,core-became-subsonic,0.010518902,0.00750912,1.0010398
+CJ-UEJ-001,shock-train-engineering-seed-v1,not_accepted,0.01,2,128,0.38,24,9.05025,core-became-subsonic,0.010518902,0.00750912,1.0010398
+CJ-UEJ-001,shock-train-engineering-seed-v1,not_accepted,0.02,2,128,0.38,15,7.67487,pressure-oscillation-decayed,0.017108549,0.010385264,1.0331307
+CJ-UEJ-001,shock-train-engineering-seed-v1,not_accepted,0.05,2,128,0.38,8,5.06846,pressure-oscillation-decayed,0.041272159,0.018680144,1.0851434

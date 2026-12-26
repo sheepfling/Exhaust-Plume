@@ -517,3 +517,49 @@ def test_swept_maps_bind_each_matched_exit_twice_without_changing_shock_evidence
     assert a.static_temperature_K == pytest.approx(b.static_temperature_K)
   ####
 ####
+
+
+def test_train_handoff_uses_the_display_disk_and_keeps_the_basic_cell_limit():
+  from math import sqrt
+
+  rows = _csv('train_handoffs_v1.csv')
+  maps = {c['point']['case_id']: c for c in _region_cases() if c['partition']}
+  assert len(rows) == len(maps) == 87
+  assert {r['case_id'] for r in rows} == set(maps)
+  for row in rows:
+    assert all(row[f'basic_cells_at_cap_{n}'] == '1' for n in (1, 3, 64))
+    assert row['train_stop'] == 'model-validity-exceeded' and row['train_cells'] == '0'
+    entry = maps[row['case_id']]
+    zones = entry['partition']['zones']
+    # Independent mass flux per unit pi using rho*u = M*sqrt(gamma*rho*p).
+    def mass(z):
+      radius = z['polygon_xr_m'][0][1]
+      return z['mach'] * sqrt(z['density_kgpm3'] * z['static_pressure_Pa']) * radius**2
+    ####
+    ratio = mass(zones[-1]) / mass(zones[0])
+    assert float(row['mass_out_in']) == pytest.approx(ratio, rel=1.e-9)
+    assert float(row['energy_out_in']) == pytest.approx(ratio, rel=1.e-9)
+    assert 0 < float(row['stagnation_pressure_out_in']) < 1
+    assert float(row['axial_thrust_out_in']) > 0
+    assert abs(ratio - 1) > .01
+  ####
+####
+
+
+def test_train_sensitivity_separates_pressure_decay_from_sonic_and_safety_stops():
+  rows = _csv('train_cutoffs_v1.csv')
+  assert [(float(r['pressure_tolerance']), int(r['max_cells']), int(r['cells']), r['stop']) for r in rows] == [
+    (.01, 3, 3, 'max-cell-limit'),
+    (.005, 128, 24, 'core-became-subsonic'),
+    (.01, 128, 24, 'core-became-subsonic'),
+    (.02, 128, 15, 'pressure-oscillation-decayed'),
+    (.05, 128, 8, 'pressure-oscillation-decayed'),
+  ]
+  assert all(r['claim_status'] == 'not_accepted' and r['persistence_cells'] == '2' for r in rows)
+  for row in rows:
+    if row['stop'] == 'pressure-oscillation-decayed':
+      tolerance = float(row['pressure_tolerance'])
+      assert max(float(row['last_amplitude_ratio']), abs(float(row['last_mean_residual']))) <= tolerance
+    ####
+  ####
+####

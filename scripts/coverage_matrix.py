@@ -205,7 +205,7 @@ def component_checks():
 ####
 
 
-def summary(plan, probes, rows, checks, flow, washed):
+def summary(plan, probes, rows, checks, flow, washed, train):
   measured = sum(r['points'] > 0 for r in rows)
   mapped = [p for p in probes if p['regions'] == 'mapped']
   overlaps = sum(p['overlapping_pairs'] > 0 for p in mapped)
@@ -276,6 +276,24 @@ def summary(plan, probes, rows, checks, flow, washed):
     *[f"| {r['gate']} | {r['case']} | {r['samples']} | {r['max_cell_euler_residual'] or '—'} | {r['limit']} | {r['local_check']} |" for r in flow],
     '',
     *wrap(plan['flow_limits'], width=96, break_on_hyphens=False),
+    '',
+    '### Shock-train continuation and decay (WP3-T)',
+    '',
+    *wrap(train['summary'], width=96, break_on_hyphens=False),
+    '',
+    '[Handoff audit by nozzle](coverage/train_handoffs_v1.csv) · [Stopping rules](coverage/train_cutoffs_v1.csv) · '
+    '[Reference case](validation/shock_train_component_validation_v1.json)',
+    '',
+    'The separate near-sonic CJ-UEJ-001 adapter uses unfitted coefficients.',
+    'The pressure test applies the same tolerance to amplitude and absolute mean departure for two consecutive cells.',
+    'Distance is measured in exit diameters. A cap truncates the calculation.',
+    '',
+    '| Pressure tolerance | Cell cap | Cells returned | Last end / D | Stop reason |',
+    '| ---: | ---: | ---: | ---: | --- |',
+    *[f"| {r['pressure_tolerance']:.1%} | {r['max_cells']} | {r['cells']} | {r['last_end_over_D']} | `{r['stop']}` |"
+      for r in train['cutoffs']],
+    '',
+    'The table tests sensitivity to the stopping rule. None of these counts is an observed cell count.',
     '',
     '### Reproduced operating points',
     '',
@@ -431,6 +449,7 @@ def build(plan, probes):
   ####
   from exhaust_plume.products._visual_washed import render_washed_html, washed_rows
   from scripts.coverage_first_cell import run_first_cell_checks
+  from scripts.coverage_train import cutoff_checks, handoff_checks, train_summary
   from scripts.coverage_washed import run_washed_checks
 
   washed = list(run_washed_checks())
@@ -462,9 +481,11 @@ def build(plan, probes):
     raise ValueError('Incomplete or unmapped integral pairs')
   ####
 
+  handoffs = list(handoff_checks(probes))
+  train = {'summary': train_summary(handoffs), 'cutoffs': list(cutoff_checks())}
   flow = run_first_cell_checks()
   checks = component_checks()
-  master = master.split(START)[0] + summary(plan, points, rows, checks, flow, washed) + master.split(END)[1]
+  master = master.split(START)[0] + summary(plan, points, rows, checks, flow, washed, train) + master.split(END)[1]
   # The offline viewer uses the same row data as the CSV, including all unrun groups.
   fields = list(rows[0])
   def encode(value):
@@ -474,7 +495,7 @@ def build(plan, probes):
   # One record per line keeps changes to the self-contained viewer reviewable.
   payload = (
     '{"plan":' + encode(plan) + ',"checks":' + encode(checks) +
-    ',"flow":' + encode(flow) + ',"fields":' + encode(fields) +
+    ',"train":' + encode(train) + ',"flow":' + encode(flow) + ',"fields":' + encode(fields) +
     ',"points":[\n' + ',\n'.join(map(encode, points)) +
     '\n],"rows":[\n' + ',\n'.join(encode(list(row.values())) for row in rows) + '\n]}'
   )
@@ -498,6 +519,8 @@ def build(plan, probes):
     COVERAGE / 'regions_partition_v1.csv': csv_text(partition_rows),
     COVERAGE / 'probes_v1.csv': csv_text(points),
     COVERAGE / 'first_cell_v1.csv': csv_text(flow),
+    COVERAGE / 'train_cutoffs_v1.csv': csv_text(train['cutoffs']),
+    COVERAGE / 'train_handoffs_v1.csv': csv_text(handoffs),
     COVERAGE / 'matrix_v1.csv': csv_text(rows),
     COVERAGE / 'index.html': template.replace('/* COVERAGE_DATA */', payload),
   }

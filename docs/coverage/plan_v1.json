@@ -1,5 +1,5 @@
 {
-  "baseline": "3ab0649297405ff1f3ae9b023addeef06627caf9",
+  "baseline": "38d16e03ae24302ddc03f92744020956c30079a3",
   "date": "2026-12-25",
   "flow_limits": "The uniform first cell and the weak reflected terminal solve are separate references. The four-triangle wedge misses its limit at 33 samples. Both handoffs in the reflected chain carry state, but cells 2 and 3 fail the shock jump and flux audits. The downstream mixed-regime boundary remains open.",
   "axes": {
@@ -41,6 +41,7 @@
   },
   "gates": {
     "WP2-R": ["Deliver simple spatial regions", "Local pass", "Verify the first-cell tiling and the separating planes of each swept tube. Check unique ownership at seams, exterior rejection and the zero-wind limit. Keep unsupported cases explicit.", "tests/src/validation/test_coverage_matrix.py"],
+    "WP3-T": ["Continue shock cells to decay", "Next", "Close mass, axial momentum and energy at the first handoff. Track cell spacing, pressure extrema, total-pressure loss and supersonic core width. Verify distinct decay, core loss, validity and truncation stops. Compare the predicted endpoint with independent measurements before extending the region product.", "scripts/coverage_train.py"],
     "WP0": ["Review the unified candidate", "Parallel", "Refresh the upstream delta, record a decision for each included path and verify the committed review against its base. Retire the stale release freeze only after qualification.", "docs/product_suite_candidate_reconciliation_v1.md"],
     "WP1": ["Secure comparable evidence", "Parallel", "Verify the corpus, alignment archive and provider assets. Record rights, hashes, case conditions, units, uncertainty, operators and disjoint calibration and holdout sets before fitting.", "docs/validation/provider_comparison_preflight_v1.json"],
     "WP3-A": ["Extend the first cell beyond uniform flow", "Partial", "The axial reference and weak terminal case pass at 9, 17 and 33 samples. Resolve characteristic intersections for nonuniform postshock flow and verify the complete perimeter, jumps and cell fluxes below 1e-7 on independent cases.", "scripts/coverage_first_cell.py"],

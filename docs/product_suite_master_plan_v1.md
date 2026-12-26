@@ -8,6 +8,8 @@
 [All operating groups](coverage/matrix_v1.csv) ·
 [Individual cases](coverage/probes_v1.csv) ·
 [First-cell and conservation checks](coverage/first_cell_v1.csv) ·
+[Shock-train handoffs](coverage/train_handoffs_v1.csv) ·
+[Decay thresholds](coverage/train_cutoffs_v1.csv) ·
 [Scope, evidence and gates](coverage/plan_v1.json)
 
 Use this matrix to select work and decide what is finished. It supersedes
@@ -39,7 +41,13 @@ Both products support Cartesian point queries in metres. The first-cell
 polygons revolve around the x axis. The integral model follows the
 actual path traced by the solver.
 
-**Next, qualify the transition to washed flow (WP3-W and WP3-P).**
+**Next, continue the shock cells until they weaken (WP3-T).** Start
+with a conservative transfer from cell 1 to cell 2. Keep the resolved
+chain checks (WP3-R) separate from the reduced model. For a proposed
+last cell, report which criterion ended the calculation, the pressure
+history and the effect of changing that criterion.
+
+**Then qualify the transition to washed flow (WP3-W and WP3-P).**
 For off-design exits, locate a pressure-matched downstream section and
 check its mass, momentum and energy flux before using it as a source.
 Compare the path and dilution against independent measurements. Until
@@ -54,7 +62,7 @@ failures remain visible below and still limit the physical claims.
 
 <!-- coverage:start -->
 
-Screening baseline `3ab06492` · 2026-12-25
+Screening baseline `38d16e03` · 2026-12-25
 
 **3,276 planning groups · 10 sampled groups · 216 operating points · 0 products externally accepted.**
 
@@ -119,6 +127,29 @@ four-triangle wedge misses its limit at 33 samples. Both handoffs in the reflect
 state, but cells 2 and 3 fail the shock jump and flux audits. The downstream mixed-regime
 boundary remains open.
 
+### Shock-train continuation and decay (WP3-T)
+
+The basic solver returns one cell at caps of 1, 3 and 64 for 87 of 87 mapped exits. Exit Mach
+ranges from 2.62 to 7.12. The experimental train seed covers Mach 1.0 to 1.2 and rejects 87 of
+these exits. Treating the display outlet as a uniform disk without entrainment gives absolute
+mass-flow errors of 1.04% to 85.61% relative to the nozzle.
+
+[Handoff audit by nozzle](coverage/train_handoffs_v1.csv) · [Stopping rules](coverage/train_cutoffs_v1.csv) · [Reference case](validation/shock_train_component_validation_v1.json)
+
+The separate near-sonic CJ-UEJ-001 adapter uses unfitted coefficients.
+The pressure test applies the same tolerance to amplitude and absolute mean departure for two consecutive cells.
+Distance is measured in exit diameters. A cap truncates the calculation.
+
+| Pressure tolerance | Cell cap | Cells returned | Last end / D | Stop reason |
+| ---: | ---: | ---: | ---: | --- |
+| 1.0% | 3 | 3 | 2.20445 | `max-cell-limit` |
+| 0.5% | 128 | 24 | 9.05025 | `core-became-subsonic` |
+| 1.0% | 128 | 24 | 9.05025 | `core-became-subsonic` |
+| 2.0% | 128 | 15 | 7.67487 | `pressure-oscillation-decayed` |
+| 5.0% | 128 | 8 | 5.06846 | `pressure-oscillation-decayed` |
+
+The table tests sensitivity to the stopping rule. None of these counts is an observed cell count.
+
 ### Reproduced operating points
 
 Each point counts once. The 15 original cases are a subset of the fixed-pressure rows.
@@ -171,6 +202,7 @@ The first visualization milestone passes locally on mapped cases. Pressure limit
 | Work | Stage | Close when |
 | --- | --- | --- |
 | **WP2-R** Deliver simple spatial regions | Local pass | Verify the first-cell tiling and the separating planes of each swept tube. Check unique ownership at seams, exterior rejection and the zero-wind limit. Keep unsupported cases explicit. |
+| **WP3-T** Continue shock cells to decay | Next | Close mass, axial momentum and energy at the first handoff. Track cell spacing, pressure extrema, total-pressure loss and supersonic core width. Verify distinct decay, core loss, validity and truncation stops. Compare the predicted endpoint with independent measurements before extending the region product. |
 | **WP0** Review the unified candidate | Parallel | Refresh the upstream delta, record a decision for each included path and verify the committed review against its base. Retire the stale release freeze only after qualification. |
 | **WP1** Secure comparable evidence | Parallel | Verify the corpus, alignment archive and provider assets. Record rights, hashes, case conditions, units, uncertainty, operators and disjoint calibration and holdout sets before fitting. |
 | **WP3-A** Extend the first cell beyond uniform flow | Partial | The axial reference and weak terminal case pass at 9, 17 and 33 samples. Resolve characteristic intersections for nonuniform postshock flow and verify the complete perimeter, jumps and cell fluxes below 1e-7 on independent cases. |
@@ -331,6 +363,52 @@ The separate gray Signature probe checks two
 directions and three wavelengths with supplied test coefficients. Neither
 output supplies the resolved ray grid required for a detector image.
 
+### What limits the shock train
+
+The [basic solver](../src/exhaust_plume/models/shock_cells/solve.py)
+requests one construction pass whenever a mismatched exit has a positive
+cell budget. The [handoff audit](../scripts/coverage_train.py) repeats
+that call at three caps. It also tests the raw first cell against the
+experimental train's declared range. The seed additionally limits total
+pressure ratio and total temperature ratio.
+
+A separate calculation screens the **clean display** for reuse as an
+inlet. Assume an axial, uniform outlet over the terminal disk, constant
+ambient pressure on the side boundary, no mixing or heat addition. For
+each section of area A, compare mass flow `ρ u A`, axial thrust
+`ρ u² A + (p − pa) A` and energy flow `ρ u A (cp T + u²/2)` with their
+nozzle values. The CSV stores outlet/inlet ratios. Unity would be a
+necessary check under these assumptions. Total pressure can decrease
+through a shock. Its decrease alone cannot establish that pressure
+oscillations have died out. The terminal pressure is one state, not a
+measure of the amplitude over a cell.
+
+The [reduced model](../src/exhaust_plume/models/shock_train/train.py)
+scales the raw first-cell shapes. Spacing varies with core diameter and
+`sqrt(M² − 1)` with corrections for the shear layer. Pressure amplitude
+`(p_max − p_min)/(2 pa)` decays by a factor of `exp(−k L / D_mid)` per
+downstream cell of length L. Mean pressure offset and total pressure
+have separate coefficients. These coefficients and mixing-layer growth
+need independent calibration. The first mean is an unweighted average
+over the original zones.
+
+Default stopping conditions include core diameter at or below 0.1% of
+the reference diameter, estimated core Mach at or below 1.001, or both
+normalized pressure measures within 1% for two consecutive cells.
+Check the next inlet as well as the last complete cell. The default
+64-cell ceiling and optional axial bound are safety limits. The sensitivity
+study uses the component example's 128-cell and 10-diameter bounds plus a
+deliberately truncated three-cell control. Keep failure, out-of-range,
+truncation, loss of coherent shocks and thermal plume extent distinct.
+
+For WP3-T compare pressure extrema, spacing and attenuation against
+separate calibration and validation cases. A starting point for slightly
+off-design jets is the [multiple-scales model of Tam, Jackson and Seiner](https://ntrs.nasa.gov/citations/19850067203),
+which includes the influence of turbulent mixing. Require measurements
+of the endpoint and their uncertainty before selecting a production
+threshold. Check whether the downstream display still gives unique
+point states after the interfaces and wave geometry change.
+
 ### Parallel solver investigations
 
 Keep the signed uniform cell and weak terminal case as regression controls
@@ -363,9 +441,9 @@ python3 -m scripts.coverage_matrix --check
 python3 -m scripts.test_lanes --check
 ```
 
-The generator owns the current coverage section, CSVs and both viewers. The
-drift check reruns the study, the [flow fixtures](../scripts/coverage_first_cell.py)
-and component checks. It also verifies the referenced files. External
+The generator owns the current coverage section, CSVs and offline viewers.
+The drift check reruns the study, the [flow fixtures](../scripts/coverage_first_cell.py),
+the [shock-train audit](../scripts/coverage_train.py) and component checks. It also verifies the referenced files. External
 acceptance requires a recorded, provider-specific comparison and review.
 Keep all external fields open until that evidence is bound to the relevant
 group and product. Never infer acceptance from counts.

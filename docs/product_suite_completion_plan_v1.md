@@ -4,6 +4,24 @@ The [coverage matrix and master roadmap](product_suite_master_plan_v1.md)
 owns current scope, status and priorities. Earlier queues in this ledger
 describe their respective candidates.
 
+### 2026-12-25 — Shock-cell continuation audit (WP3-T)
+
+At solver baseline `38d16e03`, changing the basic cell budget to 3
+or 64 still produced one cell for every mapped case. The current
+near-sonic train seed rejected all 87. The separate [outlet audit](coverage/train_handoffs_v1.csv)
+tested the clean maps as uniform axial disks with no entrainment.
+The smallest mass-flow discrepancy was 1.04%. Keep the displayed
+regions available for lookup and require a conservative handoff before
+using an outlet as a physical inlet to the next cell.
+
+The [cutoff sweep](coverage/train_cutoffs_v1.csv) reran the CJ-UEJ-001
+adapter. At 1% pressure tolerances the model reached the sonic criterion
+before cell 25. At 2% and 5% it reached the pressure criterion after
+15 and 8 cells. A cap of three stopped the run while waves were still
+strong. These counts describe sensitivity to the settings alone.
+Keep the existing calibration and solver limits in place until independent
+data establish the attenuation and endpoint.
+
 ### 2026-12-25 — Straight and washed integral regions (WP2-R, WP3-W)
 
 The [3D viewer](coverage/washed.html) at `3ab06492` exposes 2,106 bulk
