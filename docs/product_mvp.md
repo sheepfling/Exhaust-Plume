@@ -11,6 +11,18 @@ The repository's `docs/validation/PRODUCT_LANE_STATUS.md` records lane boundarie
 
 ## Visualization
 
+### Full plume dimensions and fields
+
+Pick a nozzle, atmosphere and wind in the [offline explorer](coverage/full.html).
+Use **Save input JSON** for an exact rerun of the selected operating point.
+The [sizing guide](full_plumes.md) explains the region geometry, gas properties,
+definition of the endpoint, colored meshes and [pressure comparison](coverage/pressure.html).
+The full study is a visualization workflow. It makes no radiation or detector claim.
+
+```bash
+exhaust-plume-visualize --full --config fixtures/products/visual_full_v1.json --channel temperature --sample-sr 2 0.02 --output-dir full-output
+```
+
 ### Simple spatial regions
 
 Open the [offline viewer](coverage/regions.html) locally. Click the plume

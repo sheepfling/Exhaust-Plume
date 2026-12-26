@@ -81,7 +81,7 @@ def source_gap(shape, nozzle, ambient, expansion, gas, time):
     return 'Continuum check', 'WP3-V'
   ####
   if nozzle != 'round':
-    return 'Exit profile', 'WP3-N'
+    return 'Profile qualification', 'WP3-N'
   ####
   if gas != 'perfect':
     return 'Chemistry', 'WP3-G'
@@ -90,7 +90,7 @@ def source_gap(shape, nozzle, ambient, expansion, gas, time):
     return 'Pressure limit', 'WP3-P'
   ####
   if shape == 'curved':
-    return 'Curved handoff', 'WP3-W'
+    return 'Curved flow qualification', 'WP3-W'
   ####
   if time != 'steady':
     return 'Mission binding', 'WP4-M'
@@ -205,7 +205,9 @@ def component_checks():
 ####
 
 
-def summary(plan, probes, rows, checks, flow, washed, train):
+def summary(plan, probes, rows, checks, flow, washed, train, plume):
+  from scripts.coverage_full import roadmap_section
+
   measured = sum(r['points'] > 0 for r in rows)
   mapped = [p for p in probes if p['regions'] == 'mapped']
   overlaps = sum(p['overlapping_pairs'] > 0 for p in mapped)
@@ -219,7 +221,7 @@ def summary(plan, probes, rows, checks, flow, washed, train):
     '',
     f"Screening baseline `{plan['baseline'][:8]}` · {plan['date']}",
     '',
-    f"**{len(rows):,} planning groups · {measured} sampled groups · {len(probes)} operating points · 0 products externally accepted.**",
+    f"**{len(rows):,} planning groups · {measured} original shock groups · {len(probes)} original shock points · 0 products externally accepted.**",
     '',
     'The original shock study covers steady, straight, equivalent circular nozzles with constant gamma. The integral comparisons below reuse its matched exits.',
     '',
@@ -231,7 +233,8 @@ def summary(plan, probes, rows, checks, flow, washed, train):
   ####
   lines += [
     '',
-    '### First product milestone · Spatial regions',
+    *roadmap_section(*plume),
+    '### Straight first-cell regions',
     '',
     f"**{len(clean)} straight first-cell maps · {sum(p['partition_zone_count'] for p in clean)} regions · "
     f"{empty} matched points without shock zones · {blocked} blocked points.**",
@@ -380,7 +383,7 @@ def summary(plan, probes, rows, checks, flow, washed, train):
     '',
     '### Delivery order and exit criteria',
     '',
-    'The first visualization milestone passes locally on mapped cases. Pressure limits and independent checks remain open. Signature and FPA follow independently.',
+    'Prioritize complete plume dimensions, field quality and the pressure limits of repeated cells. Signature and FPA follow independently.',
     '',
     '| Work | Stage | Close when |',
     '| --- | --- | --- |',
@@ -474,10 +477,12 @@ def build(plan, probes):
   if master.count(START) != 1 or master.count(END) != 1:
     raise ValueError('Master roadmap requires one generated block')
   ####
+  from exhaust_plume.products._visual_full import render_full_html
   from exhaust_plume.products._visual_train import render_train_html
   from exhaust_plume.products._visual_washed import render_washed_html, washed_rows
   from scripts.coverage_annular import march_summary, run_annular_study
   from scripts.coverage_first_cell import run_first_cell_checks
+  from scripts.coverage_full import FullStudy, overview
   from scripts.coverage_train import cutoff_checks, handoff_checks, train_summary
   from scripts.coverage_washed import run_washed_checks
 
@@ -511,14 +516,17 @@ def build(plan, probes):
   ####
 
   handoffs = list(handoff_checks(probes))
-  marches, cycles, controls, records, plots, refinement = run_annular_study(points, rows)
+  whole = FullStudy()
+  marches, cycles, controls, records, plots, refinement = run_annular_study(points, rows, on_profile=whole.accept)
+  full_runs, full_cases, full_plots, full_controls = whole.finish(rows)
+  plume = (full_runs, full_controls)
   train = {
     'summary': train_summary(handoffs), 'cutoffs': list(cutoff_checks()),
     'march_summary': march_summary(marches), 'controls': controls, 'runs': marches, 'refinement': refinement,
   }
   flow = run_first_cell_checks()
   checks = component_checks()
-  master = master.split(START)[0] + summary(plan, points, rows, checks, flow, washed, train) + master.split(END)[1]
+  master = master.split(START)[0] + summary(plan, points, rows, checks, flow, washed, train, plume) + master.split(END)[1]
   # The offline viewer uses the same row data as the CSV, including all unrun groups.
   fields = list(rows[0])
   def encode(value):
@@ -528,6 +536,7 @@ def build(plan, probes):
   # One record per line keeps changes to the self-contained viewer reviewable.
   payload = (
     '{"plan":' + encode(plan) + ',"checks":' + encode(checks) +
+    ',"full":' + encode(overview(*plume)) +
     ',"train":' + encode(train) + ',"flow":' + encode(flow) + ',"fields":' + encode(fields) +
     ',"points":[\n' + ',\n'.join(map(encode, points)) +
     '\n],"rows":[\n' + ',\n'.join(encode(list(row.values())) for row in rows) + '\n]}'
@@ -554,6 +563,9 @@ def build(plan, probes):
     COVERAGE / 'first_cell_v1.csv': csv_text(flow),
     COVERAGE / 'train_cutoffs_v1.csv': csv_text(train['cutoffs']),
     COVERAGE / 'train_handoffs_v1.csv': csv_text(handoffs),
+    COVERAGE / 'full.html': render_full_html(full_cases, full_plots),
+    COVERAGE / 'full_plumes_v1.csv': csv_text(full_runs),
+    COVERAGE / 'full_sensitivity_v1.csv': csv_text(full_controls),
     COVERAGE / 'train.html': render_train_html(records, plots),
     COVERAGE / 'train_march_v1.csv': csv_text(marches),
     COVERAGE / 'train_refinement_v1.csv': csv_text(refinement),

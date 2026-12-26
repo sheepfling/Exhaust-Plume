@@ -10,6 +10,11 @@ and versioned `plume.*` contracts remain stable.
 
 ## Start here
 
+- [Explore full plumes](coverage/full.html) in still air or crosswind.
+  Compare [sizes and gas properties](coverage/full_plumes_v1.csv),
+  [threshold sensitivity](coverage/full_sensitivity_v1.csv) and
+  [pressure measurements](coverage/pressure.html). The
+  [sizing guide](full_plumes.md) covers point queries and GLB export.
 - [Coverage matrix and master roadmap](product_suite_master_plan_v1.md) sets
   priorities, acceptance criteria and the next work for all three products.
 - Inspect [straight shock cells](coverage/regions.html) or

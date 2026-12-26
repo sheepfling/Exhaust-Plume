@@ -4,6 +4,34 @@ The [coverage matrix and master roadmap](product_suite_master_plan_v1.md)
 owns current scope, status and priorities. Earlier queues in this ledger
 describe their respective candidates.
 
+### 2026-12-26 — Full plume dimensions and gas states (WP2-F, WP3-T, WP3-W)
+
+Solver baseline `1aedcd93` pairs straight and washed sources in the
+[full study](coverage/full.html). Its [1,200 cases](coverage/full_plumes_v1.csv)
+occupy 88 groups, including 16 designs at 12 altitudes. All 498 repeated
+trains reach the pressure criterion on 32, 64 and 96 rings. Their counts
+vary in 320 cases. There are 56 axial matched and 34 subsonic discharges.
+The other runs comprise 390 separate bulk estimates and 222 low-density
+launch windows. A bulk estimate leaves the wave count unknown. A window
+leaves the endpoint unknown.
+
+This baseline uses a uniform mixed annulus and a single uniform state
+after core transfer. Mass, exhaust, vector momentum and total enthalpy
+close after subtracting imported ambient fluxes. The largest reported
+relative error bound is 1e-11. The [18 controls](coverage/full_sensitivity_v1.csv)
+show strong dependence on the wind coefficient and stopping definition.
+The [guide](full_plumes.md) documents the CLI, queries, geometry, raw
+fields, assumptions and warnings.
+
+Commit `1bb8d056` corrects an origin error of two exit diameters in the
+existing NASA pressure digitization and freezes the seven-setting
+protocol. At `b8c2375c`, the [pressure comparison](coverage/pressure.html)
+can score three settings. Four hit axial sonic or grid limits. The
+development case underestimates all seven comparable peak spacings.
+The [mixing protocol](validation/supplements/full_plume_mixing_v1/protocol.json)
+defines a separate test of radial state and width. No external product
+decision changes.
+
 ### 2026-12-25 — Conservative straight shock trains (WP3-T)
 
 At solver baseline `b17e5630`, the [annular march](coverage/train.html)

@@ -50,7 +50,7 @@ def _solve(case, settings):
 ####
 
 
-def run_annular_study(points, groups):
+def run_annular_study(points, groups, *, on_profile=None):
   source = TrainCase.model_validate_json(FIXTURE.read_bytes(), strict=True)
   fine = source.march
   coarse = AnnularSettings.model_validate({**fine.model_dump(), 'rings': fine.rings//2})
@@ -72,6 +72,9 @@ def run_annular_study(points, groups):
     for i, case in enumerate(family):
       small = _solve(case, coarse)
       result = _solve(case, fine)
+      if on_profile is not None:
+        on_profile(case.case_id, result)
+      ####
       group = eligible.pop(case.case_id)
       run = dict(
         _statistics(case.case_id, result), group=group, coarse_rings=coarse.rings,

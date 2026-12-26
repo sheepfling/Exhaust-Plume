@@ -12,7 +12,19 @@ identified in the [product map](docs/README.md#product-map).
   camera, detector, and digitization operators. Calibrated external acceptance
   remains open.
 
-**Explore the simple regions offline.** Click inside a
+**How big is the full plume?** Start with the [offline explorer](docs/coverage/full.html).
+Compare 1,200 steady cases across pressure, altitude, circular nozzle design
+and wind. Inspect properties inside the plume and compare shock decay,
+temperature, speed and dilution distances. The [sizing guide](docs/full_plumes.md)
+explains the conditions, limits and colored GLB exports. Results are
+exploratory. The [pressure comparison](docs/coverage/pressure.html)
+shows where the repeated-cell approximation breaks down.
+
+```bash
+exhaust-plume-visualize --full --config fixtures/products/visual_full_v1.json --output-dir full-output
+```
+
+**Explore the component studies offline.** Click inside a
 [straight first cell](docs/coverage/regions.html) to read its state, or
 rotate a [straight or washed integral plume](docs/coverage/washed.html)
 and color its regions by temperature, pressure, Mach or density.

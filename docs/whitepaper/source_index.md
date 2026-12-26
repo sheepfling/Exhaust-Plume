@@ -236,6 +236,7 @@ boundaries remain in the manuscript crosswalk and evidence register.
   - [`tests/src/providers/test_signature_table.py`](../../tests/src/providers/test_signature_table.py)
   - [`tests/src/providers/test_straight_visual.py`](../../tests/src/providers/test_straight_visual.py)
   - [`tests/src/radiation/test_far_field.py`](../../tests/src/radiation/test_far_field.py)
+  - [`tests/src/validation/test_coverage_matrix.py`](../../tests/src/validation/test_coverage_matrix.py)
   - [`tests/src/validation/test_fpa_external_comparisons.py`](../../tests/src/validation/test_fpa_external_comparisons.py)
   - [`tests/src/validation/test_fpa_operators.py`](../../tests/src/validation/test_fpa_operators.py)
   - [`tests/src/validation/test_fpa_visualization.py`](../../tests/src/validation/test_fpa_visualization.py)
@@ -2101,6 +2102,7 @@ boundaries remain in the manuscript crosswalk and evidence register.
   Path-matched test: [`tests/src/products/test_full_regions.py`](../../tests/src/products/test_full_regions.py).
   Static test-import references:
   - [`tests/src/products/test_full_regions.py`](../../tests/src/products/test_full_regions.py)
+  - [`tests/src/validation/test_coverage_matrix.py`](../../tests/src/validation/test_coverage_matrix.py)
 - [`mission_propagation.py`](../../src/exhaust_plume/products/mission_propagation.py)
   Summary: Explicit, unvalidated vertical vehicle propagation for mission products.
   Path-matched test: [`tests/src/products/test_mission_propagation.py`](../../tests/src/products/test_mission_propagation.py).

@@ -39,6 +39,7 @@ PRODUCT_GUIDE_LINKED_DOCS = (
   'docs/mvp_product_alignment.md',
   'docs/interface_contracts_v1.md',
   'docs/validity_envelope.md',
+  'docs/full_plumes.md',
   'docs/api_008a_public_symbol_inventory.md',
   'docs/product_suite_master_plan_v1.md',
   'docs/product_suite_execution_roadmap_v1.md',
@@ -88,6 +89,18 @@ ROADMAP_VERIFICATION_FILES = (
   'scripts/coverage_first_cell.py',
   'scripts/coverage_train.py',
   'scripts/coverage_annular.py',
+  'scripts/coverage_full.py',
+  'docs/coverage/full.html',
+  'docs/coverage/full_plumes_v1.csv',
+  'docs/coverage/full_sensitivity_v1.csv',
+  'scripts/digitize_nasa_tm_84521_series.py',
+  'scripts/coverage_pressure.html',
+  'docs/coverage/pressure.html',
+  'scripts/digitize_nasa_tm_84521_centerline.py',
+  'tests/src/validation/test_nasa_tm_pressure.py',
+  'docs/validation/supplements/nasa_tm_84521_mach2_series_v1/protocol.json',
+  'docs/validation/supplements/nasa_tm_84521_mach2_series_v1/observations.json',
+  'docs/validation/supplements/nasa_tm_84521_mach2_series_v1/comparison.json',
   'src/exhaust_plume/products/coverage_train.html',
   'src/exhaust_plume/products/coverage_full.html',
   'tests/src/models/plume/test_full_plume.py',
@@ -318,7 +331,7 @@ def verify_source_contract_assets(archive_path: Path) -> None:
           raise ValueError(f'empty linked product document: {name}')
         ####
       ####
-      if name == 'docs/product_suite_master_plan_v1.md':
+      if name in ('docs/product_suite_master_plan_v1.md', 'docs/full_plumes.md'):
         missing = sorted(_local_markdown_targets(name, content) - files.keys())
         if missing:
           raise ValueError(f'linked product document {name} references missing file: {missing[0]}')

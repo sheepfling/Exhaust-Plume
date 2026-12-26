@@ -1,5 +1,6 @@
 include docs/mathematical_model.tex
 include docs/product_mvp.md
+include docs/full_plumes.md
 include docs/README.md
 include docs/radiant_plume.md
 include docs/mvp_product_alignment.md
@@ -67,6 +68,14 @@ include src/exhaust_plume/products/coverage_full.html
 include tests/src/models/plume/test_full_plume.py
 include tests/src/products/test_full_regions.py
 include scripts/coverage_annular.py
+include scripts/coverage_full.py
+include scripts/digitize_nasa_tm_84521_series.py
+include scripts/coverage_pressure.html
+include scripts/digitize_nasa_tm_84521_centerline.py
+include tests/src/validation/test_nasa_tm_pressure.py
+recursive-include docs/validation/supplements/nasa_tm_84521_mach2_series_v1 *.md *.json
+include docs/validation/supplements/full_plume_mixing_v1/protocol.json
+recursive-include docs/validation/supplements/nasa_tm_84521_mach2_beta2_centerline_v1 *.md *.json *.csv *.png
 include tests/src/models/shock_train/test_annular.py
 include scripts/validate_cj_uej_component.py
 include scripts/validate_shock_train_component.py

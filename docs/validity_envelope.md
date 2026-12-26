@@ -3,6 +3,10 @@
 The [master coverage matrix](product_suite_master_plan_v1.md) retains these
 15 cases and adds independent geometry sweeps and matched-pressure tests.
 See the [case results](coverage/probes_v1.csv) for the expanded study.
+The separate [full plume study](full_plumes.md) carries the same source
+conditions into still air and crosswind, adds other nozzle and atmosphere
+cases and reports distinct outcomes for pressure decay, mixing and open
+windows. A size estimate there leaves the statuses below unchanged.
 
 The branch now includes a reproducible validity assessment for the active
 quasi-one-dimensional nozzle and low-order straight shock-cell path.
