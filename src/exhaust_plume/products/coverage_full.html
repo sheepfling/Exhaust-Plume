@@ -72,7 +72,10 @@ details{margin-top:12px}summary{color:var(--teal);font-weight:600;cursor:pointer
 nav{gap:12px;font-size:13px}.small,dt,th{font-size:11px}.segment button{font-size:13px}
 #outline{height:275px}.vals{grid-template-columns:repeat(2,1fr)}td,th{padding:8px}
 }
-body.turns .multi{display:none}
+body.turns .multi,body.expansion .multi,body.expansion #concentrations,body.expansion #regionSelector{display:none}
+#windowMenu{margin:13px 0 9px;grid-template-columns:1fr .72fr .9fr 1.4fr .72fr}
+#windowChecks,#windowPanel .sub,#windowLink{margin-top:8px}
+@media(max-width:960px){#windowMenu{grid-template-columns:repeat(2,minmax(0,1fr))}}
 #weakControls{display:grid;grid-template-columns:1fr 1.3fr 2fr;gap:18px;margin:18px 0}
 #weakControls select{display:block;width:100%;margin-top:5px}
 #weakSlider{height:15px;margin:8px 0 0;appearance:none;background:linear-gradient(to right,#89d7cb var(--until),#f6d8a7 var(--until));border-radius:6px}
@@ -86,11 +89,28 @@ body.turns .multi{display:none}
 <body>
 <header><div class="wrap row"><div><div class="small">Radiant Plume &nbsp; / &nbsp; Exploratory sizing</div>
 <h1>Full plume dimensions</h1></div>
+<nav id="windowNav" hidden><a href="index.html">Coverage matrix</a><a href="full.html">Full plumes</a><a href="expansion_v1.csv" download>Density windows CSV</a></nav>
 <nav id="weakNav" hidden><a href="index.html">Coverage matrix</a><a href="full.html">Full plumes</a><a href="wind_limits_v1.csv" download>Wind sweep CSV</a></nav>
-<nav class="multi"><a href="index.html">Coverage matrix</a><a href="wind_limits.html">Wind limits</a><a href="full_plumes_v1.csv" download>All cases CSV</a>
+<nav class="multi"><a href="index.html">Coverage matrix</a><a href="wind_limits.html">Wind limits</a><a href="expansion.html">Thin air &amp; vacuum</a><a href="full_plumes_v1.csv" download>All cases CSV</a>
 <a href="full_sensitivity_v1.csv" download>Sensitivity CSV</a></nav></div></header>
 <main>
 <section>
+<div id="windowPanel" hidden>
+<div class="row"><h2>Size at a specified density</h2><a id="windowReturn">View this source in the full atlas</a></div>
+<p class="sub">An unmixed expansion remains 100% exhaust by mass. Choose a fraction of the exit density to bound the part you want to inspect. The calculation stops sooner if the gas reaches ambient pressure. No wind coupling or plume endpoint is inferred.</p>
+<div id="windowMenu" class="filters">
+<label>Surroundings<select id="windowAmbient"></select></label>
+<label>Throat area<select id="windowArea"></select></label>
+<label>Gas γ and total T<select id="windowGas"></select></label>
+<label>Nozzle and area ratio<select id="windowDesign"></select></label>
+<label>Density left<select id="windowRatio"></select></label>
+</div>
+<div class="scroll"><table id="densityTable"></table></div>
+<p class="sub">Select a row for its geometry and gas states. Window length and diameter refer to the last retained section. Pressure can stop expansion before the requested density. Temperatures below 100 K are especially uncertain.</p>
+<details id="windowChecks"><summary>Check length and diameter at higher resolution</summary>
+<div class="scroll"><table id="windowGrids"></table></div>
+<p id="windowChange" class="sub"></p></details>
+</div>
 <div id="weakJets" hidden>
 <div class="row"><h2>How sharply can the plume turn?</h2><a id="mainSource">Return to the main atlas</a></div>
 <p class="sub">These 21 reservoir and nozzle settings turn too sharply at 50 m/s. Choose a wind speed to see where the model can still give every point one state.</p>
@@ -124,6 +144,7 @@ body.turns .multi{display:none}
 <label><span id="conditionTitle">Atmosphere</span><select id="ambient"></select></label>
 </div>
 <div id="inputs" class="sub"></div>
+<a id="windowLink" class="sub" hidden>Compare size at six density levels for this source →</a>
 <a id="turnLinks" class="sub" hidden>Check this nozzle at every 1 m/s from 0 to 50 m/s →</a>
 <details id="custom">
 <summary>Set your own exit diameter</summary>
@@ -166,7 +187,7 @@ body.turns .multi{display:none}
 <div class="row"><h2>Plume section</h2><div class="row">
 <select id="frame" aria-label="Viewing extent"></select><select id="field" aria-label="Color by gas property"></select>
 </div></div>
-<div class="row"><label>Region for outline and GLB <select id="minimum" aria-label="Minimum local exhaust concentration"></select></label></div>
+<div id="regionSelector" class="row"><label>Region for outline and GLB <select id="minimum" aria-label="Minimum local exhaust concentration"></select></label></div>
 <p class="sub" id="regionNote" hidden></p>
 <canvas id="outline" aria-label="Plume center plane at equal horizontal and vertical scales"></canvas>
 <div class="row sub"><span>Axial distance → &nbsp; · &nbsp; Downwind ↓</span>
@@ -338,7 +359,7 @@ function resizeCase(c,throat){
   return out;
  }
  for(const key of ['shock_end_m','plume_end_m'])if(c[key]!=null)resized[key]=c[key]*f;
- for(const key of ['retained','disturbance_limits','wind_control','decay_range'])if(c[key])resized[key]=distances(c[key]);
+ for(const key of ['retained','disturbance_limits','wind_control','decay_range','expansion'])if(c[key])resized[key]=distances(c[key]);
  for(const key of ['radial_checks','cells','dilution','concentration_regions'])resized[key]=c[key].map(distances);
  resized.exhaust_diameters=Object.fromEntries(Object.entries(c.exhaust_diameters).map(([key,val])=>[key,distances(val)]));
  resized.maximum_core_knudsen=c.maximum_core_knudsen==null?null:c.maximum_core_knudsen/f;
@@ -369,6 +390,82 @@ $('resizeForm').onsubmit=e=>{
  resizeTo(d>0?Math.PI/4*d*d/exactRatio(reference):NaN);
 };
 $('originalSize').onclick=()=>resizeTo(null);
+// Use density relative to the local nozzle exit for unmixed launches.
+const expansion=cases[0].suite==='expansion',windowsBySource=new Map();
+const targetRatio=c=>c.config.extent.free_density_ratio;
+const environmentKey=c=>c.height_km==null?'p'+c.config.ambient_pressure_Pa:'z'+c.height_km;
+const windowDesign=c=>variant(c)+'-'+c.area_ratio;
+const toolsForWindows=[
+ ['windowAmbient',environmentKey,c=>c.height_km!=null?num(c.height_km)+' km · '+pressure(c.config.ambient_pressure_Pa):
+   c.config.ambient_pressure_Pa?pressure(c.config.ambient_pressure_Pa)+' · '+num(c.config.ambient_temperature_K)+' K':'Vacuum'],
+ ['windowArea',area,c=>num(area(c))+' m²'],
+ ['windowGas',c=>c.config.gas.gamma,c=>labels.gas(c)],
+ ['windowDesign',windowDesign,c=>designName(c)+' · '+num(c.area_ratio)+' : 1'],
+ ['windowRatio',targetRatio,c=>pct(targetRatio(c))],
+];
+function selectWindow(changed,value){
+ let pool=cases;
+ for(const [id,get] of toolsForWindows){
+  const wanted=id===changed?value:String(get(reference));
+  const exact=pool.filter(r=>String(get(r))===wanted);
+  const use=exact.length?exact:pool.filter(r=>get(r)===get(pool[0]));
+  pool=use;
+ }
+ display(pool[0]);
+}
+if(expansion){
+ document.body.classList.add('expansion');
+ document.title='Expansion in thin air and vacuum · Radiant Plume';
+ document.querySelector('h1').textContent='Expansion in thin air and vacuum';
+ $('windowNav').hidden=$('windowPanel').hidden=false;
+ for(const c of cases){
+  if(!windowsBySource.has(c.source_id))windowsBySource.set(c.source_id,[]);
+  windowsBySource.get(c.source_id).push(c);
+ }
+ for(const [id] of toolsForWindows)$(id).onchange=()=>selectWindow(id,$(id).value);
+}
+function densityControls(c){
+ const name=reference.source_id+'-still',suffix=c.similarity?'?throat='+c.similarity.throat_m2:'';
+ if(!expansion){
+  const offer=!single&&reference.route==='free';
+  $('windowLink').hidden=!offer;
+  if(offer)$('windowLink').href='expansion.html#'+encodeURIComponent(name)+suffix;
+  return;
+ }
+ $('windowReturn').href='full.html#'+encodeURIComponent(name)+suffix;
+ let pool=cases;
+ for(const [id,get,label] of toolsForWindows){
+  const choices=[...new Map(pool.map(r=>[get(r),label(r)])).entries()];
+  if(id==='windowAmbient')choices.sort(([a],[b])=>a[0]===b[0]?Number(a.slice(1))-Number(b.slice(1)):a.localeCompare(b));
+  else if(id==='windowDesign')choices.sort(([a],[b])=>Number(a.split('-')[1])-Number(b.split('-')[1])||a.localeCompare(b));
+  else choices.sort(([a],[b])=>id==='windowRatio'?b-a:a-b);
+  menu(id,choices,get(reference));
+  pool=pool.filter(r=>get(r)===get(reference));
+ }
+ $('windowArea').closest('label').hidden=customArea!=null;
+ const list=windowsBySource.get(reference.source_id);
+ const body=table('densityTable',['Requested','Window','Diameter','Stop','Density left','Density · kg/m³','Pressure','Temperature','Mach']);
+ for(const row of list){
+  const s=atSize(row),v=s.retained,r=s.ranges;
+  const text=blocked(s)?['Rerun',...Array(7).fill('—')]:
+    [metres(v.path_length_m),metres(v.maximum_diameter_m),s.stop==='density-window'?'Density':'Pressure first',pct(row.expansion.actual_density_ratio),
+     num(r.density_kgpm3[0]),pressure(r.pressure_Pa[0]),num(r.temperature_K[0])+' K',num(r.mach[1])];
+  const tr=item(body,['',...text]);tr.classList.toggle('current',row===reference);
+  action(tr.cells[0],pct(targetRatio(row)),()=>display(row));
+ }
+ $('windowChecks').hidden=blocked(c);
+ if(blocked(c))return;
+ const ref=c.expansion,d=c.retained;
+ const grid=table('windowGrids',['Method','Length','Diameter']);
+ item(grid,['64 rings · 97 stations',metres(d.path_length_m),metres(d.maximum_diameter_m)]);
+ for(const [k,n] of [[128,193],[256,385]]){
+  item(grid,[k+' rings · '+n+' stations',metres(ref['length_'+k+'_m']),metres(ref['diameter_'+k+'_m'])]);
+ }
+ if(ref.integral_length_m!=null)item(grid,['Continuous parallel exit',metres(ref.integral_length_m),metres(ref.integral_diameter_m)]);
+ put('windowChange','Largest relative differences from 64 rings · length '+pct(ref.relative_length_change)+' · diameter '+pct(ref.relative_diameter_change)+
+  '. '+(ref.integral_length_m==null?'The inclined exit uses the two finer grids. ':'The angular integral supplies a separate check for a parallel exit. ')+
+  'This tests the numerical calculation. The model omits collisions with ambient gas, phase changes and any later mixing.');
+}
 // Wind limits for the 21 sources whose full crosswind sweep fails.
 const weak=cases[0].suite==='turns',weakCases=new Map();
 if(weak){
@@ -445,7 +542,7 @@ function choose(changed,value){
  display(pool.find(c=>speed(c)===wind)||(wind&&pool.find(c=>speed(c)))||pool[0]);
 }
 function filters(){
- if(single||weak)return;
+ if(single||weak||expansion)return;
  for(const [key,flag] of Object.entries({sweep:track(current)==='sweep',altitude:track(current)==='altitude',reservoir:track(current)==='reservoir',still:!speed(current),light:speed(current)===1,breeze:speed(current)===5,wind:speed(current)===50}))
   $(key).setAttribute('aria-pressed',flag);
  put('conditionTitle',track(current)==='reservoir'?'Reservoir / ambient':'Atmosphere');
@@ -470,7 +567,7 @@ function filters(){
 for(const k of Object.keys(spec))$(k).onchange=()=>choose(k,$(k).value);
 for(const id of ['sweep','altitude','reservoir'])$(id).onclick=()=>choose('track',id);
 for(const [id,w] of [['still',0],['light',1],['breeze',5],['wind',50]])$(id).onclick=()=>choose('wind',w);
-menu('field',fields.map(k=>[k,names[k]]),single&&fields.includes(cases[0].mesh_channel)?cases[0].mesh_channel:fields[0]);
+menu('field',fields.map(k=>[k,names[k]]),single&&fields.includes(cases[0].mesh_channel)?cases[0].mesh_channel:expansion?'density_kgpm3':fields[0]);
 
 
 // The thumbnail contains station geometries in exit diameters, plus sampled
@@ -856,6 +953,12 @@ function numbers(){
   $('status').append(' Grids stopping before pressure decay · '+stops.join(', ')+' rings. Shock count and end distance are unavailable.');
  }
  localConcentrations(c);windComparison(c);
+ if(c.route==='free'){
+  const left=c.ranges.density_kgpm3[0]/c.exit.density_kgpm3;
+  $('status').append(' Density at the last section is '+pct(left)+' of its exit value.'+
+   (c.stop==='ambient-pressure'?' Ambient pressure was reached before further expansion.':
+    c.stop==='jet-knudsen-limit'?' Further expansion requires a kinetic model.':''));
+ }
  if(c.wind_coupled)$('status').append(' Crosswind penetration is too large on average in two air-jet comparisons. Treat drift and reach as exploratory.');
  if(strong)$('status').append(' Large design pressure mismatch. A Mach disk or separated flow could invalidate the computed cells.');
  if(thin)$('status').append(' The local core Knudsen estimate exceeds the configured continuum screen.');
@@ -898,7 +1001,7 @@ function numbers(){
 
 
 function compare(){
- if(single||weak)return;
+ if(single||weak||expansion)return;
  const group=$('compare').value==='nozzles',c=current,tag=condition(c);
  const pool=cases.filter(r=>area(r)===area(reference)&&r.config.gas.gamma===config.gas.gamma&&track(r)===track(c)&&
   (group?condition(r)===tag:variant(r)===variant(c)&&r.area_ratio===c.area_ratio)).map(atSize);
@@ -983,7 +1086,7 @@ function mapCsv(){
 }
 $('mapCSV').onclick=mapCsv;
 function atlas(){
- if(single||weak||!$('atlas').open)return;
+ if(single||weak||expansion||!$('atlas').open)return;
  const [key,title,get]=planes[$('measure').selectedIndex],metric=r=>blocked(r)?null:get(r);
  const c=current,alt=track(c),washed=speed(c);
  const pool=atlasPool();
@@ -1036,7 +1139,7 @@ function atlas(){
 $('measure').onchange=atlas;$('atlas').ontoggle=atlas;
 
 function display(c){
- reference=base(c);c=atSize(reference);sizeControls(c);turnControls(c);
+ reference=base(c);c=atSize(reference);sizeControls(c);turnControls(c);densityControls(c);
  const rejected=blocked(c);
  document.body.classList.toggle('rejected',rejected);
  current=c;config=c.config;data=rejected?null:unpack(c);still=null;
@@ -1154,7 +1257,7 @@ $('download').onclick=()=>saveFile(new Blob([JSON.stringify(config,null,2)+'\n']
 function load(){
  const [name,query]=location.hash.slice(1).split('?');
  let id=name;try{id=decodeURIComponent(name)}catch{}
- const c=ids.get(id)||ids.get('T2-A2-G2-under-wind')||ids.get('npr-round-2-w25')||cases[0];
+ const c=ids.get(id)||ids.get('T2-A2-G2-under-wind')||ids.get('npr-round-2-w25')||ids.get('T2-A2-G2-vacuum-still-rho0.1')||cases[0];
  const throat=Number(new URLSearchParams(query).get('throat'));
  customArea=ids.has(id)&&Math.fround(throat)>0&&Number.isFinite(Math.fround(throat))?throat:null;
  sizes.clear();display(c);

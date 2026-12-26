@@ -71,6 +71,8 @@ include tests/src/products/test_plume_concentration.py
 include scripts/coverage_annular.py
 include scripts/coverage_full.py
 include scripts/coverage_turns.py
+include scripts/coverage_expansion.py
+include tests/src/validation/test_expansion_windows.py
 include scripts/digitize_nasa_tm_84521_series.py
 include scripts/coverage_pressure.html
 include scripts/digitize_nasa_tm_84521_centerline.py

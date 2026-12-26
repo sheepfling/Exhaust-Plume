@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from functools import lru_cache
-from math import log, pi, sqrt
+from math import ceil, exp, log, pi, sqrt
 
 import numpy as np
+from scipy.optimize import brentq
 
 from exhaust_plume.models.nozzle import NozzleExitState
 from exhaust_plume.models.plume.full_source import Discharge, FullPlumeCase, SonicExit, design_exit
@@ -102,9 +103,18 @@ def _ring_data(source: Discharge, rings: int):
 ####
 
 
-def _sections(source: Discharge, mass: np.ndarray, x: np.ndarray, p: np.ndarray, u: np.ndarray, v: np.ndarray) -> AnnularSections:
+def _sections(
+  source: Discharge, mass: np.ndarray, x: np.ndarray, p: np.ndarray, u: np.ndarray, v: np.ndarray,
+  *, isentropic_temperature: np.ndarray | None = None,
+) -> AnnularSections:
   e, gas = source.design, source.design.gas
-  temperature = e.total_temperature_K - .5*(u*u+v*v)/gas.specific_heat_pressure_JpkgK
+  if isentropic_temperature is None:
+    temperature = e.total_temperature_K - .5*(u*u+v*v)/gas.specific_heat_pressure_JpkgK
+  else:
+    # The two terms in the energy equation nearly cancel in very cold
+    # expansions. Preserve the temperature used to compute speed and Kn.
+    temperature = np.broadcast_to(isentropic_temperature[:, None], u.shape)
+  ####
   rho = p/(gas.specific_gas_constant_JpkgK*temperature)
   if np.any(temperature <= 0) or np.any(rho <= 0) or np.any(u <= 0) or np.any(np.diff(x) <= 0):
     raise ValueError('Invalid expansion state or non-forward arc')
@@ -115,7 +125,9 @@ def _sections(source: Discharge, mass: np.ndarray, x: np.ndarray, p: np.ndarray,
 ####
 
 
-def _expansion(case: FullPlumeCase, source: Discharge, density_ratio: float) -> AnnularSections:
+def _expansion(
+  case: FullPlumeCase, source: Discharge, density_ratio: float, *, stations: int = 97,
+) -> AnnularSections:
   """Isentropic diverging rings conserving section thrust at a prescribed density.
 
   This is a sizing approximation. Its radial speed profile follows the
@@ -127,7 +139,7 @@ def _expansion(case: FullPlumeCase, source: Discharge, density_ratio: float) -> 
   fraction = mass/source.mass_flow_kgps
   edges = np.linspace(0., 1., n+1)**2
   r2 = .5*(edges[1:]+edges[:-1])
-  log_rho = np.linspace(0., sqrt(-log(density_ratio)), 97)**2
+  log_rho = np.linspace(0., sqrt(-log(density_ratio)), stations)**2
   t = e.static_temperature_K*np.exp(-(gas.gamma-1)*log_rho)
   p = e.static_pressure_Pa*np.exp(-gas.gamma*log_rho)
   rho = e.density_kgpm3*np.exp(-log_rho)
@@ -167,8 +179,11 @@ def _expansion(case: FullPlumeCase, source: Discharge, density_ratio: float) -> 
   v = u*(k[:, None]*np.sqrt(r2))
   wall = np.sqrt((mass/(pi*u*rho[:, None])).sum(axis=1))
   # Integrate dR/dx = k with piecewise-linear slope, including an axial exit.
+  if np.any(np.diff(wall) <= 0) or np.any(k[1:]+k[:-1] <= 0):
+    raise ValueError('Cannot resolve distinct annuli over this density interval')
+  ####
   x = np.r_[0., np.cumsum(2*np.diff(wall)/(k[1:]+k[:-1]))]
-  return _sections(source, mass, x, np.broadcast_to(p[:, None], u.shape), u, v)
+  return _sections(source, mass, x, np.broadcast_to(p[:, None], u.shape), u, v, isentropic_temperature=t)
 ####
 
 
@@ -219,15 +234,49 @@ def _window(case: FullPlumeCase, source: Discharge, reason: str) -> CoreFlow:
   target = (case.ambient_pressure_Pa/source.pressure_Pa)**(1/case.gas.gamma)
   limit = case.extent.free_density_ratio
   stop = 'ambient-pressure' if target >= limit else 'density-window'
-  s = _expansion(case, source, max(target, limit))
-  local = case.knudsen(s.static_pressure_Pa[:, 0], s.static_temperature_K[:, 0], 2*s.outer_radius_m[:, -1])
-  crossed = np.flatnonzero(local > case.knudsen_limit)
-  if len(crossed):
-    end = int(crossed[0])
-    if end < 2:
-      raise ValueError('Exit itself requires a kinetic flow model')
+  at_exit = case.knudsen(source.pressure_Pa, source.temperature_K, source.diameter_m)
+  if at_exit >= case.knudsen_limit:
+    raise ValueError('Exit itself requires a kinetic flow model')
+  ####
+  drop = -log(max(target, limit))
+
+  def margin(y: float) -> float:
+    if y == 0.:
+      return at_exit-case.knudsen_limit
     ####
-    s = AnnularSections(**{k: v[:end] for k, v in vars(s).items()})
+    end = _expansion(case, source, exp(-y), stations=2)
+    return float(case.knudsen(end.static_pressure_Pa[-1, 0], end.static_temperature_K[-1, 0],
+                              2*end.outer_radius_m[-1, -1])-case.knudsen_limit)
+  ####
+
+  # Very small requested densities can underflow before the continuum
+  # check. Approach the target in log-density space until it is bracketed.
+  density = max(target, limit)
+  for y in range(16, ceil(drop), 16):
+    if margin(float(y)) >= 0:
+      drop = float(y)
+      density = exp(-drop)
+      break
+    ####
+  ####
+  s = _expansion(case, source, density)
+  local = case.knudsen(s.static_pressure_Pa[:, 0], s.static_temperature_K[:, 0], 2*s.outer_radius_m[:, -1])
+  crossed = np.flatnonzero(local >= case.knudsen_limit)
+  if len(crossed):
+    # Retain a complete grid ending on the first local limit. Just
+    # deleting the first failed station makes the inferred size depend
+    # on how far beyond the limit the caller tried to look.
+    j = int(crossed[0])
+    hi = drop*(j/(len(local)-1))**2
+    if j == 0 or margin(hi) < 0:
+      raise ValueError('Cannot bracket the local continuum limit at this precision')
+    ####
+    guard = brentq(margin, 0., hi, xtol=1.e-13)
+    s = _expansion(case, source, exp(-guard*(1-1.e-10)))
+    if np.max(case.knudsen(s.static_pressure_Pa[:, 0], s.static_temperature_K[:, 0],
+                           2*s.outer_radius_m[:, -1])) > case.knudsen_limit:
+      raise ValueError('Unable to retain an expansion within the local continuum limit')
+    ####
     stop = 'jet-knudsen-limit'
   ####
   return CoreFlow(source, 'free', reason, s, window_stop=stop)

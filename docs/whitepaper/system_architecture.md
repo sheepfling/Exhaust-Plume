@@ -201,12 +201,12 @@ descriptor and evaluator.
 | Spectral/ray products | Table asset, or geometry plus caller-owned optics → signature/ray DTO | Interpolation policy, gray transfer, source/transmission separation, projected-area integration | Tabulated, gray-approximate, or caller-bound spectral engineering by lane |
 | Validation and sensor/FPA | Explicit source product + measurement/operator configuration → report or expected sensor output | Named operators, residuals, refinement, provenance, uncertainty and synthetic fixtures | Operator output is not external validation without independent observations |
 
-## Source-tree module inventory (2026-12-25 working tree)
+## Source-tree module inventory (2026-12-26 working tree)
 
 This is a structural census of `src/exhaust_plume/` at the date shown, not a
 semantic audit, test-coverage metric, or release-pinned inventory. It counts
-files by package directory; the inventory contains 469 Python files and one
-YAML resource (470 files total). The role descriptions are navigational—the
+files by package directory; the inventory contains 484 Python files and one
+YAML resource (485 files total). The role descriptions are navigational—the
 subsystem table above and the implementation remain authoritative.
 
 `tests/test_whitepaper_tex_integrity.py::test_architecture_module_census_matches_current_package_tree`
@@ -222,8 +222,8 @@ file-by-file semantic review or test coverage.
 | `etc/` | 2 | Packaged runtime configuration/resources |
 | `geometry/` | 5 | Frames, support geometry, and geometric operations |
 | `log/` | 3 | Logging setup and packaged logging integration |
-| `models/` | 155 | Gas/nozzle, plume, shock, integral, and MOC model families |
-| `products/` | 31 | Product construction, transformations, and workflows |
+| `models/` | 160 | Gas/nozzle, plume, shock, integral, and MOC model families |
+| `products/` | 41 | Product construction, transformations, and workflows |
 | `providers/` | 20 | Capability implementations and provider adapters |
 | `radiation/` | 6 | Radiation and gray-transfer primitives |
 | `util/` | 21 | Shared numerical and domain utilities |
@@ -237,11 +237,11 @@ the remainder and is not a curated subsystem label.
 | Cluster | Structural group | Files |
 | --- | --- | ---: |
 | `models/` | `moc/` | 114 |
-| `models/` | `plume/` | 16 |
+| `models/` | `plume/` | 20 |
 | `models/` | `shock_cells/` | 6 |
 | `models/` | `nozzle/` | 8 |
 | `models/` | `gas/` | 4 |
-| `models/` | `shock_train/` | 4 |
+| `models/` | `shock_train/` | 5 |
 | `models/` | `integral/` | 2 |
 | `models/` | package `__init__.py` | 1 |
 | `validation/` | `moc_*.py` | 160 |

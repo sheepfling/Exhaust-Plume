@@ -4,6 +4,8 @@
 [Change one input](coverage/full_sensitivity_v1.csv) · [Pressure comparison](coverage/pressure.html) ·
 [Mixing comparison](coverage/mixing.html) · [Wind comparison](coverage/crosswind.html) ·
 [Weak jets in wind](coverage/wind_limits.html) ·
+[Thin air and vacuum](coverage/expansion.html) ·
+[Density windows](coverage/expansion_v1.csv) ·
 [Coverage matrix](coverage/index.html)
 
 ## What is the size?
@@ -166,6 +168,49 @@ determine the launch. A cone and a bell with identical areas and lip
 directions are indistinguishable in this approximation. Wall boundary
 layers, separation, individual injectors, rectangular exits, clusters,
 plugs and moving nozzles need other models.
+
+## How big is a vacuum plume?
+
+Choose how far the **density** must fall relative to the exit. The gas
+remains 100% exhaust in this model. There is no mixed tail or final
+plume length in a vacuum. Temperature, pressure and density decrease
+as each stream expands. Very low temperatures break the assumptions
+of this ideal gas model. The farthest rows show its mathematical trend.
+
+For the [same 0.339 m nozzle in vacuum](coverage/expansion.html#T2-A2-G2-vacuum-still-rho0.1),
+these are cross sections of the uniform expansion model. Width measures
+the entire section. This approximation has a sharp edge and a single
+temperature across each disk. Gas direction varies by ring.
+
+| Fraction of exit density | Distance | Width | Temperature | Pressure | Mach |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 90% | 0.125 m | 0.356 m | 197 K | 15.0 kPa | 3.91 |
+| 50% | 0.364 m | 0.476 m | 156 K | 6.57 kPa | 4.55 |
+| 10% | 0.993 m | 1.055 m | 81.7 K | 690 Pa | 6.63 |
+| 1% | 2.89 m | 3.32 m | 32.5 K | 27.5 Pa | 10.86 |
+| 0.1% | 8.40 m | 10.48 m | 13.0 K | 1.09 Pa | 17.43 |
+| 0.01% | 25.29 m | 33.11 m | 5.16 K | 0.0436 Pa | 27.76 |
+
+The [density table](coverage/expansion_v1.csv) covers 55 vacuum and
+106 thin-air sources. The paired wind cases in the main atlas share
+their still-air launch here because the model has no rarefied wind
+coupling. Of 966 requests, 890 reach the chosen density. The other 76
+reach ambient pressure first. Those rows show the actual stop and leave
+the distance to the requested density blank. Temperatures in 587 windows
+drop below 100 K. These limits apply to each window independently.
+
+To change the target, use `case.with_density_window(0.1)` or run
+
+```bash
+exhaust-plume-visualize --full --config fixtures/products/visual_full_v1.json \
+  --ambient-pressure 0 --crosswind 0 0 --free-density-ratio 0.1 \
+  --channel density --output-dir vacuum-example
+```
+
+Set the pressure and wind together. A vacuum has no ambient flow.
+The density ratio must lie strictly between zero and one. The solver
+rejects this option for a continuum ambient. Check the stop in the
+JSON before treating the tip as a density crossing.
 
 ## Where does a weak plume fold?
 
@@ -520,6 +565,35 @@ density limit is 0.0001 of the exit density. Ambient entrainment, wind
 and an eventual endpoint remain unknown. A kinetic transition, a chosen
 observable and a detection threshold would be needed for a different
 low-density extent claim.
+
+The local check uses temperature, pressure and the expanding diameter.
+If the jet is already beyond the limit at discharge the calculation is
+rejected. Otherwise a bracketed root in log density locates a crossing
+independently of the requested observation distance. Retaining only the
+last station before a crossing would shift the result when that distance
+changes. In a [NASA vacuum experiment, case 6](https://ntrs.nasa.gov/api/citations/19930015569/downloads/19930015569.pdf),
+the ideal nitrogen exit gives Kn ≈ 0.0277. This exceeds the 0.01 limit.
+The regression uses tables 2-1, 4-1 and 4-2 of CR-191112, a 20° cone,
+3.18 mm throat, 31.8 mm exit, 6,420 Pa and 700 K reservoir, 0.032 Pa
+ambient, γ = 1.4 and the example collision diameter. It tests exclusion
+of the case. We made no comparison with its pressure probes.
+
+#### Check the uniform expansion calculation
+
+The primary calculation has 64 rings and 97 stations. Repeats use
+128 and 193, then 256 and 385. For the 612 parallel-exit windows a
+second calculation integrates over the launch area analytically.
+Let k be the ratio of radial to axial velocity at the rim, b = √(1 + k²)
+and B = (2/3)(b² + b + 1)/(b + 1). For speed V, density ρ and pressure
+difference Δp relative to ambient, the integrated axial impulse per unit
+mass flow is 2V/(b + 1) + Δp B/(ρ V). Equate it to the exit value.
+The area ratio is B times the exit mass flux density divided by ρ V.
+Integrate dR/k in the square root of log density drop with 64-point
+Gauss quadrature to obtain distance.
+
+Across the 966 rows the largest relative change in length was below
+0.009% and in diameter below 0.0007%. This tests internal consistency.
+It tells us little about whether the plume is uniform across its width.
 
 ### Evidence and remaining work
 

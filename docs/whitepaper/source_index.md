@@ -185,6 +185,8 @@ boundaries remain in the manuscript crosswalk and evidence register.
   - [`tests/src/providers/test_straight_visual.py`](../../tests/src/providers/test_straight_visual.py)
   - [`tests/src/radiation/test_far_field.py`](../../tests/src/radiation/test_far_field.py)
   - [`tests/src/validation/test_coverage_matrix.py`](../../tests/src/validation/test_coverage_matrix.py)
+  - [`tests/src/validation/test_crosswind_profiles.py`](../../tests/src/validation/test_crosswind_profiles.py)
+  - [`tests/src/validation/test_expansion_windows.py`](../../tests/src/validation/test_expansion_windows.py)
   - [`tests/src/validation/test_fpa_external_comparisons.py`](../../tests/src/validation/test_fpa_external_comparisons.py)
   - [`tests/src/validation/test_fpa_visualization.py`](../../tests/src/validation/test_fpa_visualization.py)
   - [`tests/src/validation/test_lane_contracts.py`](../../tests/src/validation/test_lane_contracts.py)
@@ -237,6 +239,8 @@ boundaries remain in the manuscript crosswalk and evidence register.
   - [`tests/src/providers/test_straight_visual.py`](../../tests/src/providers/test_straight_visual.py)
   - [`tests/src/radiation/test_far_field.py`](../../tests/src/radiation/test_far_field.py)
   - [`tests/src/validation/test_coverage_matrix.py`](../../tests/src/validation/test_coverage_matrix.py)
+  - [`tests/src/validation/test_crosswind_profiles.py`](../../tests/src/validation/test_crosswind_profiles.py)
+  - [`tests/src/validation/test_expansion_windows.py`](../../tests/src/validation/test_expansion_windows.py)
   - [`tests/src/validation/test_fpa_external_comparisons.py`](../../tests/src/validation/test_fpa_external_comparisons.py)
   - [`tests/src/validation/test_fpa_operators.py`](../../tests/src/validation/test_fpa_operators.py)
   - [`tests/src/validation/test_fpa_visualization.py`](../../tests/src/validation/test_fpa_visualization.py)
@@ -1666,6 +1670,7 @@ boundaries remain in the manuscript crosswalk and evidence register.
   - [`tests/src/providers/test_shock_train_visual.py`](../../tests/src/providers/test_shock_train_visual.py)
   - [`tests/src/providers/test_straight_analytical.py`](../../tests/src/providers/test_straight_analytical.py)
   - [`tests/src/validation/test_coverage_matrix.py`](../../tests/src/validation/test_coverage_matrix.py)
+  - [`tests/src/validation/test_expansion_windows.py`](../../tests/src/validation/test_expansion_windows.py)
   - [`tests/src/validation/test_moc_reflected_boundary_characteristic_crossing.py`](../../tests/src/validation/test_moc_reflected_boundary_characteristic_crossing.py)
   - [`tests/src/validation/test_moc_reflected_boundary_ray_envelope.py`](../../tests/src/validation/test_moc_reflected_boundary_ray_envelope.py)
   - [`tests/src/validation/test_moc_reflected_centerline_characteristic_crossing.py`](../../tests/src/validation/test_moc_reflected_centerline_characteristic_crossing.py)
@@ -1751,6 +1756,7 @@ boundaries remain in the manuscript crosswalk and evidence register.
   - [`tests/src/models/moc/test_euler_source_boundary.py`](../../tests/src/models/moc/test_euler_source_boundary.py)
   - [`tests/src/models/nozzle/test_geometry.py`](../../tests/src/models/nozzle/test_geometry.py)
   - [`tests/src/models/plume/test_full_plume.py`](../../tests/src/models/plume/test_full_plume.py)
+  - [`tests/src/validation/test_expansion_windows.py`](../../tests/src/validation/test_expansion_windows.py)
 - [`quasi1d_profile.py`](../../src/exhaust_plume/models/nozzle/quasi1d_profile.py)
   Summary: Isentropic quasi-one-dimensional flow profile on a retained nozzle contour.
   Path-matched test: [`tests/src/models/nozzle/test_quasi1d_profile.py`](../../tests/src/models/nozzle/test_quasi1d_profile.py).
@@ -1840,6 +1846,7 @@ boundaries remain in the manuscript crosswalk and evidence register.
   Static test-import references:
   - [`tests/src/models/plume/test_full_plume.py`](../../tests/src/models/plume/test_full_plume.py)
   - [`tests/src/validation/test_crosswind_profiles.py`](../../tests/src/validation/test_crosswind_profiles.py)
+  - [`tests/src/validation/test_expansion_windows.py`](../../tests/src/validation/test_expansion_windows.py)
 - [`motor_parameters.py`](../../src/exhaust_plume/models/plume/motor_parameters.py)
   Summary: Legacy engine parameters with derived choked-throat and exit-flow states.
   Path-matched test: [`tests/src/models/plume/test_motor_parameters.py`](../../tests/src/models/plume/test_motor_parameters.py).
@@ -2087,6 +2094,7 @@ boundaries remain in the manuscript crosswalk and evidence register.
   Summary: Full-plume reports, sampled offline views and reproducible single-case exports.
   Path-matched test: none found (may be covered by grouped tests).
   Static test-import references:
+  - [`tests/src/models/plume/test_full_plume.py`](../../tests/src/models/plume/test_full_plume.py)
   - [`tests/src/products/test_full_regions.py`](../../tests/src/products/test_full_regions.py)
 - [`_visual_regions.py`](../../src/exhaust_plume/products/_visual_regions.py)
   Summary: Source-bound region exports for the simple straight nozzle study.
@@ -2111,6 +2119,8 @@ boundaries remain in the manuscript crosswalk and evidence register.
   - [`tests/src/products/test_full_regions.py`](../../tests/src/products/test_full_regions.py)
   - [`tests/src/products/test_plume_concentration.py`](../../tests/src/products/test_plume_concentration.py)
   - [`tests/src/validation/test_coverage_matrix.py`](../../tests/src/validation/test_coverage_matrix.py)
+  - [`tests/src/validation/test_crosswind_profiles.py`](../../tests/src/validation/test_crosswind_profiles.py)
+  - [`tests/src/validation/test_expansion_windows.py`](../../tests/src/validation/test_expansion_windows.py)
 - [`mission_propagation.py`](../../src/exhaust_plume/products/mission_propagation.py)
   Summary: Explicit, unvalidated vertical vehicle propagation for mission products.
   Path-matched test: [`tests/src/products/test_mission_propagation.py`](../../tests/src/products/test_mission_propagation.py).
@@ -2217,6 +2227,7 @@ boundaries remain in the manuscript crosswalk and evidence register.
   - [`tests/src/products/test_cli_mvp.py`](../../tests/src/products/test_cli_mvp.py)
   - [`tests/src/products/test_full_regions.py`](../../tests/src/products/test_full_regions.py)
   - [`tests/src/validation/test_coverage_matrix.py`](../../tests/src/validation/test_coverage_matrix.py)
+  - [`tests/src/validation/test_expansion_windows.py`](../../tests/src/validation/test_expansion_windows.py)
 - [`washed_regions.py`](../../src/exhaust_plume/products/washed_regions.py)
   Summary: Single-valued swept regions for the steady pressure-matched integral model.
   Path-matched test: [`tests/src/products/test_washed_regions.py`](../../tests/src/products/test_washed_regions.py).

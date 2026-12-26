@@ -27,7 +27,12 @@ Expand **Widths and volumes by local exhaust concentration** to inspect
 the 1%, 5%, 10% and 50% regions. Use `--minimum-exhaust 0.10` for meshes of
 the region containing at least 10% exhaust by mass.
 If a turn is rejected, open the [wind sweep in 1 m/s steps](coverage/wind_limits.html)
-to find a slower case with unique regions. The full study is a visualization workflow. It makes no radiation or detector claim.
+to find a slower case with unique regions.
+For [vacuum and thin air](coverage/expansion.html) use
+`--ambient-pressure 0 --crosswind 0 0 --free-density-ratio 0.1` to
+inspect an unmixed vacuum launch to one tenth of exit density or the
+local flow limit. Its length depends on the chosen threshold. The full
+study is a visualization workflow. It makes no radiation or detector claim.
 
 ```bash
 exhaust-plume-visualize --full --config fixtures/products/visual_full_v1.json --channel temperature --sample-sr 2 0.02 --output-dir full-output

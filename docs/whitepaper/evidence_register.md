@@ -6,7 +6,7 @@ It maps major subsystem and product claims to implementation, tests, current
 validation records, and artifact generators. It is an index, not a claim that
 every helper function has been audited. The architecture companion includes a
 dated structural source-tree inventory at
-[`Source-tree module inventory`](system_architecture.md#source-tree-module-inventory-2026-10-21-working-tree);
+[`Source-tree module inventory`](system_architecture.md#source-tree-module-inventory-2026-12-26-working-tree);
 file counts there are not semantic-review or test-coverage claims.
 
 ## Evidence language

@@ -221,6 +221,7 @@ TEST_LANES = (
             "tests/src/validation/test_nasa_eggers_subset.py",
             "tests/src/validation/test_mixing_profiles.py",
             "tests/src/validation/test_crosswind_profiles.py",
+            "tests/src/validation/test_expansion_windows.py",
             "tests/src/validation/test_nasa_thx5.py",
             "tests/src/validation/test_product_lane_validation.py",
             "tests/src/validation/test_pytest_junit_summary.py",

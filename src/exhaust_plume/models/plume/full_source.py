@@ -199,6 +199,27 @@ class FullPlumeCase(_FiniteModel):
     return FullPlumeCase.model_validate(spec)
   ####
 
+  def with_density_window(self, ratio: float) -> FullPlumeCase:
+    """Specify the density relative to the exit for an unmixed expansion.
+
+    The first of pressure equality, the local continuum limit and this
+    density bounds the calculation. None establishes a plume endpoint.
+    """
+    if not isfinite(ratio) or not 0. < ratio < 1.:
+      raise ValueError('Free expansion density ratio must be between zero and one, exclusive')
+    ####
+    if self.ambient_knudsen is not None and self.ambient_knudsen <= self.knudsen_limit:
+      raise ValueError('Use a density window only for vacuum or a rarefied ambient')
+    ####
+    if self.extent.free_density_ratio == ratio:
+      return self
+    ####
+    spec = self.model_dump()
+    spec['case_id'] += f'-rho{ratio}'
+    spec['extent']['free_density_ratio'] = ratio
+    return FullPlumeCase.model_validate(spec)
+  ####
+
   def with_exit_diameter(self, diameter_m: float) -> FullPlumeCase:
     """Resize the entire nozzle. Recompute the discharge and regime on the next solve.
 
