@@ -1,0 +1,47 @@
+{
+  "schema": "sonic-crosswind-transfer-v1",
+  "purpose": "Compare the existing and projected-width crosswind models before choosing a new sizing reference.",
+  "source": "Schindler, Castner and Zaman, NASA/TM-20210024918, section 2 and Figures 6 and 7",
+  "document": "https://ntrs.nasa.gov/citations/20210024918",
+  "pdf": "https://ntrs.nasa.gov/api/citations/20210024918/downloads/TM-20210024918.pdf",
+  "pdf_sha256": "3fb5f3e60441c5d410ea6653c2487db68a298e235af2932b66cff30f92c60dc8",
+  "pdf_page": 11,
+  "observations_sha256": "7d79bce4c849d8b4df5cb462ec4f856455c01a9518f0c062ae00baa2a2da1faa",
+  "selection": "Retain every Figure 6 experimental symbol. Check against Figure 7 coordinates but count once. All 45 coordinates and the discussion were inspected before this protocol. No model output for this apparatus has been generated. The 0.30 baseline and 1.00 projected width alternative have already been inspected on TP-1506. This is an independent apparatus, not a blind comparison.",
+  "reference_model": "decca8ba40b75befae251ba4577ed6789c247501",
+  "changes": "Use a circular converging outlet with area ratio exactly 1. The choked exit is Mach one. Never launch the axially supersonic solver at the sonic plane. Use the conservative bulk expansion with unresolved waves and the usual entrainment, erosion and radial profile.",
+  "crossflow_coefficients": [
+    0.3,
+    1
+  ],
+  "shear_coefficient": 0.06,
+  "development_diameters": 6,
+  "initial_development": 0.1,
+  "core_radius_exponent": 1,
+  "radial_nodes": 32,
+  "core_rings": 64,
+  "tail_stations": [
+    161,
+    1601,
+    3201
+  ],
+  "primary_stations": 1601,
+  "fully_expanded_mach": [
+    1.38,
+    1.8,
+    2.25,
+    2.88,
+    3.12,
+    3.29
+  ],
+  "wind_mach": 0.275,
+  "diameter_m": 0.000508,
+  "static_pressure_Pa": 101325,
+  "reference_temperature_K": 300,
+  "conditions": "Pressure and temperature are reference scales. Both inlet streams are unheated dry air with 300 K total temperature. Use the ideal Mach relation for wind static temperature and velocity and injector total pressure. Use reference ambient static pressure for the latter. No loss correction, tuning, shift or rescaling.",
+  "primary": "At each digitized downstream X/D, linearly interpolate the model axis in the plane of the wind. Compare its penetration Z/D to the path of peak Pitot readings. Record signed error, RMS and maximum absolute error per Mach setting and overall, at each station count. Report whether the observed location lies inside the modeled rim. Do not extrapolate.",
+  "diagnostic": "For a second proxy, intersect each native disk with the fixed X/D line in the plane of symmetry. Use the greatest local speed among occupied intersections, recording the midpoint and bounds of exact ties and excluding unresolved intersections from this secondary score. The measured data do not provide actual values of the peak speeds.",
+  "decision": "Compare both coefficients against TP-1506 and this transfer. Prefer a replacement sizing reference only if both overall trajectory RMS errors decrease, transfer RMS decreases per Mach setting, and the improvement persists under refinement. Preserve the other coefficient and report any losses in geometric coverage. No claim of calibration.",
+  "limitations": "A global axis and a maximum speed proxy can both differ from the Pitot trajectory. The plate, boundary layer, finite crossflow, orifice losses and probe response are absent. The experimental survey covers the near field only. Unknown shock structure, downstream dilution, thermal recovery and far-field drift remain open.",
+  "production_claim_allowed": false
+}
