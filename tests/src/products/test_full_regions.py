@@ -741,6 +741,37 @@ def test_aligned_exhaust_cli_retains_panel_geometry_in_json_arrays_view_and_cuta
 ####
 
 
+def test_cli_pressure_rule_changes_the_last_cell_without_relaxing_the_guards(tmp_path, capsys):
+  config, out = tmp_path/'in.json', tmp_path/'out'
+  base = _case(profile={'nodes': 16})
+  config.write_text(base.model_dump_json(), encoding='utf-8')
+  args = ['--config', str(config), '--output-dir', str(out), '--no-preview', '--ring-segments', '8']
+  for arg in ('--pressure-tolerance', '--persistence-cells'):
+    with pytest.raises(SystemExit):
+      visual_cli.main(['--washed', *args, arg, '1'])
+    ####
+  ####
+  for bad in ('--pressure-tolerance 0', '--pressure-tolerance 1', '--pressure-tolerance nan',
+              '--persistence-cells 0', '--persistence-cells 1.5'):
+    with pytest.raises(SystemExit):
+      visual_cli.main(['--full', *args, *bad.split()])
+    ####
+  ####
+  assert not out.exists()
+  capsys.readouterr()
+  assert visual_cli.main(['--full', *args, '--pressure-tolerance', '.005', '--persistence-cells', '3', '--summary']) == 0
+  assert 'every ring within 0.5% of ambient for 3 consecutive complete cycles' in capsys.readouterr().out
+  payload = json.loads((out/'visual_full.json').read_bytes())
+  new = base.with_pressure_decay(pressure_tolerance=.005, persistence_cells=3)
+  assert payload['config'] == new.model_dump(mode='json')
+  assert new.march == base.march.model_copy(update={'pressure_tolerance': .005, 'persistence_cells': 3})
+  assert payload['wave_count'] > len(solve_full_plume(base).core.cells)
+  assert new.with_pressure_decay(pressure_tolerance=.005) is new
+  assert new.with_pressure_decay(persistence_cells=2).march.pressure_tolerance == .005
+  assert config.read_text(encoding='utf-8') == base.model_dump_json()
+####
+
+
 def test_cli_fine_checks_add_high_resolution_trials_and_respect_the_full_mode(tmp_path):
   config, out = tmp_path/'in.json', tmp_path/'out'
   base = _case(profile={'nodes': 32})

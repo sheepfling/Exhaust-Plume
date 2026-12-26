@@ -36,7 +36,8 @@ def _export_zones(args: Namespace, time_s: float) -> tuple[Path, ...]:
       sample_sr_point=None if args.sample_sr is None else tuple(args.sample_sr),
       channel=args.channel if args.channel is not None else 'temperature', segments=args.ring_segments or 40,
       split_regions=bool(args.split_regions), align_exhaust=bool(args.align_exhaust), pressure_checks=bool(args.pressure_checks),
-      fine_pressure_checks=bool(args.fine_pressure_checks),
+      fine_pressure_checks=bool(args.fine_pressure_checks), pressure_tolerance=args.pressure_tolerance,
+      persistence_cells=args.persistence_cells,
       mixing_resolution=None if args.mixing_resolution is None else (args.mixing_resolution[0], args.mixing_resolution[1]),
       nozzle_family=args.nozzle_family, area_ratio=args.area_ratio, throat_area_m2=args.throat_area, lip_angle_deg=args.lip_angle,
       minimum_exhaust=args.minimum_exhaust, exit_diameter_m=args.exit_diameter, free_density_ratio=args.free_density_ratio,
@@ -137,6 +138,10 @@ def main(argv: list[str] | None = None) -> int:
                       help='With --full, place radial panel edges at the reported mass fractions including --minimum-exhaust.')
   parser.add_argument('--mixing-resolution', nargs=2, type=int, metavar=('RINGS', 'STATIONS'),
                       help='With --full and a radial mixing profile, change the mixed rings and requested tail stations.')
+  parser.add_argument('--pressure-tolerance', type=float, metavar='FRACTION',
+                      help='With --full, require the relative pressure departure in every ring to stay at or below this limit.')
+  parser.add_argument('--persistence-cells', type=int, metavar='COUNT',
+                      help='With --full, require this many consecutive complete cycles inside the pressure limit.')
   parser.add_argument('--pressure-checks', action='store_true', default=None,
                       help='With --full, add missing pressure trials at 32 to 256 rings and half the step at 192 rings.')
   parser.add_argument('--fine-pressure-checks', action='store_true', default=None,
@@ -157,7 +162,8 @@ def main(argv: list[str] | None = None) -> int:
   if args.mode != 'full':
     for key in ('nozzle_family', 'area_ratio', 'throat_area', 'lip_angle', 'altitude_km', 'ambient_pressure', 'ambient_temperature', 'crosswind', 'total_pressure', 'total_temperature',
                 'free_density_ratio', 'angular_expansion', 'minimum_bend_radii', 'sonic_start', 'split_regions', 'align_exhaust',
-                'pressure_checks', 'fine_pressure_checks', 'mixing_resolution', 'gamma', 'mixing_limits', 'summary'):
+                'pressure_checks', 'fine_pressure_checks', 'pressure_tolerance', 'persistence_cells',
+                'mixing_resolution', 'gamma', 'mixing_limits', 'summary'):
       if getattr(args, key) is not None:
         parser.error(f'--{key.replace("_", "-")} requires --full')
       ####

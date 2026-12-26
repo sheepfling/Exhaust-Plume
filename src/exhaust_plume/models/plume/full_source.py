@@ -372,6 +372,27 @@ class FullPlumeCase(_FiniteModel):
     return FullPlumeCase.model_validate(spec)
   ####
 
+  def with_pressure_decay(self, *, pressure_tolerance: float | None = None,
+                          persistence_cells: int | None = None) -> FullPlumeCase:
+    """Set the maximum ring departure and consecutive weak cycles without changing numerical limits."""
+    if pressure_tolerance is None and persistence_cells is None:
+      return self
+    ####
+    spec = self.model_dump()
+    if pressure_tolerance is not None:
+      spec['march']['pressure_tolerance'] = pressure_tolerance
+    ####
+    if persistence_cells is not None:
+      spec['march']['persistence_cells'] = persistence_cells
+    ####
+    updated = FullPlumeCase.model_validate(spec)
+    if updated.march == self.march:
+      return self
+    ####
+    tag = f'-tol{updated.march.pressure_tolerance}-cycles{updated.march.persistence_cells}'
+    return updated.model_copy(update={'case_id': self.case_id+tag})
+  ####
+
   def with_pressure_checks(self, *, fine: bool = False) -> FullPlumeCase:
     """Add missing atlas pressure trials while respecting custom grids and budgets."""
     present = {(self.march.rings, 1), *map(_pressure_key, self.verification_rings)}
