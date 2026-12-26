@@ -1,0 +1,108 @@
+{
+  "source": {
+    "authors": "L. K. Su and M. G. Mungal",
+    "title": "Simultaneous measurements of velocity and scalar fields: application in crossflowing jets and lifted jet diffusion flames",
+    "collection": "Center for Turbulence Research, Annual Research Briefs 1999, pp. 19–36",
+    "url": "https://web.stanford.edu/group/ctr/ResBriefs99/su.pdf",
+    "pdf_sha256": "05c8d4cef1c6e46e30182d0f08d0c58b75350be95360bfba90064377dd6b6343",
+    "sections": [
+      "2.1–2.2.2, pp. 21–25",
+      "Figures 4 and 5, printed page 24, PDF page 6"
+    ]
+  },
+  "purpose": "Evaluate the scalar trajectory, center-plane dilution and width separately in a low-speed transverse jet. No acceptance threshold or fitted model parameter.",
+  "separation": "The paper, plots and numerical reductions were seen when specifying this protocol. Record the observations and scoring rules before computing predictions. No changes to defaults or pressure qualification.",
+  "observed": {
+    "diameter_m": 0.00453,
+    "jet_mps": 16.9,
+    "wind_mps": 2.95,
+    "velocity_ratio": 5.7,
+    "approximate_acetone_mole_fraction": 0.1,
+    "flush_height_m": 0,
+    "projecting_height_m": 0.1,
+    "plateau_reference": "Number concentration at the exit",
+    "width_fraction_of_local_peak": 0.2,
+    "geometry": "Air pipe in an air crossflow, Reynolds number 5000. The 6.35 mm outside diameter is not the flow diameter."
+  },
+  "sources": [
+    "flush",
+    "projecting"
+  ],
+  "width_stations_rd": [
+    0.41,
+    0.5,
+    0.6,
+    0.8,
+    1,
+    1.2,
+    1.5,
+    2,
+    2.5,
+    3,
+    3.5,
+    4
+  ],
+  "levels": [
+    0.5,
+    0.2,
+    0.1
+  ],
+  "comparison": {
+    "trajectory": "All Fig. 4 marker centers. Compare penetration x at the measured drift y, both normalized by printed velocity ratio times inside diameter (rD). No origin shift, smoothing or exclusion of repeated and near-exit measurements.",
+    "concentration": "All Fig. 5a marker centers. Peak of the time-averaged tracer signal in the symmetry plane versus centerline path length s/(rD). Keep readings above unity. Compare model nozzle mass fraction times local density divided by exit density. Also report the model exhaust mass fraction separately.",
+    "width": "Fig. 5b. Sample the full-width curve at the listed positions, using the printed log axes. Keep the two partial widths for asymmetry diagnostics. Compare the full width at 20% of each local peak. Each model half is identical by construction.",
+    "lengths": "Locate the last descent through each level in the reported signal. Use the two neighboring markers as bounds and interpolate in the displayed log coordinates. Compare with the model using the same crossing rule on the native arc. Never extrapolate missing crossings.",
+    "supported_range": "Use all provided points. Flag an unsupported comparison if a modeled sweep folds or fails to reach the measurement domain. No extrapolation of the data to the 1% plume end.",
+    "metrics": "For each configuration separately, report modeled minus observed bias, RMS and peak absolute error. Concentration errors use fractions. Geometry errors use diameters. Percent length error uses the interpolated observation as reference.",
+    "model": "Use the guide shear and projected crosswind coefficients. The pressure-matched subsonic source is a uniform round disk with the specified speed. Ignore wall, pipe development, turbulence and chemistry. Both configurations use the identical model. Score only the nonreacting jet in the report.",
+    "sampling": "At native stations retain only rings with positive area. Compare maximum concentration, full width to outermost qualifying ring, and nozzle mass fraction by linear interpolation in native arc. Check the centerline state and fluxes. Resolve geometric trajectory by linear interpolation at fixed drift.",
+    "controls": "Compare the main 128 by 1281 grid with three other aligned grids. Separately vary crossflow uptake, shear, tracer density, and the convention for rD. No optimization."
+  },
+  "model": {
+    "pressure_Pa": 101325,
+    "temperature_K": 298.15,
+    "gamma_air": 1.4,
+    "air_molar_mass_kg_per_mol": 0.0289647,
+    "acetone_molar_mass_kg_per_mol": 0.0580791,
+    "acetone_cp_J_per_mol_K": 75.02,
+    "acetone_source": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C67641&Mask=1",
+    "tracer": "Fixed ideal-gas molar mixture. Use the reported approximate seeding, the NIST 298.15 K gas heat capacity and the dry-air model for the remainder. Assume equal static exit and ambient temperatures at the reference pressure.",
+    "shear": 0.06,
+    "crossflow": 1,
+    "rim_fraction": 0.01,
+    "edges": [
+      0.5,
+      0.1,
+      0.05,
+      0.01
+    ],
+    "nodes": 128,
+    "stations": 1281
+  },
+  "checks": {
+    "grids": [
+      [
+        32,
+        161
+      ],
+      [
+        64,
+        641
+      ],
+      [
+        256,
+        2561
+      ]
+    ],
+    "crossflow": [
+      0.3,
+      0.6,
+      1.5
+    ],
+    "shear": [
+      0.105
+    ],
+    "unseeded_air": true,
+    "normalize_with_actual_ratio": true
+  }
+}
