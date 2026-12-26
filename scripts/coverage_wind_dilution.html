@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Where the tracer fades in wind · Radiant Plume</title>
+<style>
+*{box-sizing:border-box}
+body{background:#eff4f6;color:#132f40;margin:0;font:15px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header{background:#102f40;color:white;padding:22px 0}
+header>div,main{width:min(1170px,94%);margin:auto}main{padding:18px 0 36px}
+h1,h2,p{margin:0}h1{font-size:clamp(23px,4vw,32px);letter-spacing:-.035em}h2{font-size:19px;letter-spacing:-.02em}
+a,button{color:#006568;font-weight:620}header a{color:#b7eee9}header nav{display:flex;gap:16px;flex-wrap:wrap}
+small,label,.sub{font-size:13px;color:#48647a}label{display:block;font-weight:600}
+.row{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px 12px}
+main,.stack,.grid{display:grid;gap:14px;min-width:0}
+.grid{grid-template-columns:1.35fr minmax(360px,1fr);align-items:start}
+section,details{border:1px solid #cedde3;background:#fff;padding:18px;border-radius:12px;min-width:0}
+p{margin-top:8px;max-width:100ch}
+select,button{border:1px solid #b3c9d4;background:white;padding:8px;border-radius:6px;font-size:14px;min-height:38px}
+select{display:block;width:100%;margin-top:5px;color:#183c50}button,summary,select{cursor:pointer}
+.filters{display:grid;grid-template-columns:1fr 1.5fr 1fr;gap:12px;align-items:end;padding-top:14px}
+.metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0 0}
+.metrics>div{background:#f0f6f7;padding:12px;border-radius:8px}.metrics strong{display:block;font-size:clamp(17px,2.1vw,26px)}
+.metrics>div:first-child{background:#fff2de;color:#8d4306}.metrics>div:nth-child(2){background:#e2f2f1;color:#046667}
+table{border-collapse:collapse;width:100%;white-space:nowrap;font-size:14px}.scroll{max-width:100%;overflow:auto;margin-top:10px}
+th,td{border-bottom:1px solid #dce6ea;font-weight:450;padding:7px 6px;text-align:right}
+th{color:#536d80}th:first-child,td:first-child{text-align:left;padding-left:0}thead th{font-size:12px;font-weight:650}
+tr:last-child td,tr:last-child th{border-bottom:none}tr.active>*{background:#e9f6f4;color:#064f53;font-weight:650}
+#legend{display:flex;gap:14px;flex-wrap:wrap;color:#475f71;font-size:13px;margin:10px 0}
+#legend span:before{content:"";display:inline-block;border:2px solid #b3530d;border-radius:50%;height:7px;width:7px;margin-right:6px}
+#legend span+span:before{border:none;background:#007477;width:20px;height:3px;vertical-align:middle;border-radius:0}
+#plot{width:100%;display:block;min-height:234px;overflow:visible}#plot circle:hover{fill:#b3530d}
+#peak{border-left:3px solid #d89030;padding-left:12px}
+#guideNote{color:#455f71;font-size:14px}summary{font-weight:650;color:#03696b}#records{max-height:330px}
+#controls{padding-top:12px}#controls button{font-size:13px}
+@media(max-width:920px){.grid{grid-template-columns:1fr}.metrics strong{font-size:22px}}
+@media(max-width:610px){.filters{grid-template-columns:1fr 1fr}.filters label:nth-child(2){grid-row:2;grid-column:1/-1}
+section,details{padding:13px}table{font-size:13px}td,th{padding:6px 4px}.metrics>div{padding:7px}
+.metrics strong{font-size:17px}.metrics small{font-size:12px}#metric{width:100%}.row label{width:100%}body{font-size:14px}}
+</style></head><body>
+<header><div class="row"><h1>Where the tracer fades in wind</h1>
+<nav><a href="sizes.html">Size guide</a><a href="crosswind.html">Wind paths</a><a href="mixing.html#dilution">Still air</a><a href="index.html">Coverage</a></nav>
+</div></header>
+<main>
+<section>
+<h2>How far does the 10% tracer signal reach?</h2>
+<p>A 4.53 mm pipe discharges air at 16.9 m/s across a 2.95 m/s airstream. A laser follows a tracer carried by the jet. The two experiments differ in how far the pipe projects from the wall. The calculation uses uniform wind for both.</p>
+<div class="filters">
+<label>Nozzle position<select id="mount"><option value="projecting">100 mm above wall</option><option value="flush">Flush with wall</option></select></label>
+<label>Calculation<select id="variant"></select></label>
+<label>Distance units<select id="units"><option value="D">Exit diameters</option><option value="mm">Millimetres</option></select></label>
+</div>
+<div class="metrics" aria-live="polite">
+<div><small>Measured path</small><strong id="observed"></strong></div>
+<div><small>Model path</small><strong id="predicted"></strong></div>
+<div><small>Length error</small><strong id="bias"></strong></div>
+</div>
+<p id="guideNote"></p>
+</section>
+<div class="grid">
+<section>
+<div class="row"><h2>Along the plume</h2>
+<label>Measured quantity<select id="metric"><option value="peak_tracer">Peak tracer signal</option><option value="width_D">Width at 20% of peak</option><option value="penetration_D">Path in the wind</option></select></label></div>
+<div id="legend"><span>Wind tunnel</span><span>Model at the same stations</span></div>
+<svg id="plot" role="img" aria-label="Wind tunnel readings and prediction"></svg>
+<p id="description" class="sub"></p>
+<div class="row" id="controls"><button id="save">Save measurements &amp; predictions CSV</button><button id="config">Save model input JSON</button></div>
+</section>
+<div class="stack">
+<section>
+<h2>Where each signal level is reached</h2>
+<div class="scroll"><table id="crossings" aria-label="Observed and modeled tracer lengths"></table></div>
+<p class="sub" id="range"></p>
+<p id="peak"></p>
+</section>
+<section>
+<h2>Errors across all readings</h2>
+<div class="scroll"><table id="scores" aria-label="Errors in the selected calculation"></table></div>
+<p class="sub">Bias is the mean prediction minus the measurement. RMS gives the root mean square error. Tracer errors are percentage points.</p>
+</section>
+</div>
+</div>
+<details id="values">
+<summary>Inspect the individual readings</summary>
+<div id="records" class="scroll"><table id="points" aria-label="All observations and model comparisons"></table></div>
+</details>
+<details>
+<summary>What the experiment can tell us</summary>
+<p>Su and Mungal measured a nonreacting jet in a wind tunnel. The center plane can miss higher concentrations to either side. A circular model cannot reproduce the wake and outer side separately. The distant 1% mixing limit and supersonic shock cells are outside this comparison.</p>
+<p>The optical estimate uses nozzle mass fraction times local density divided by exit density. The model assumes approximately 10% acetone vapour by volume, constant heat capacities and equal exit and ambient temperatures of 298.15 K. The air-only calculation treats the seeding as a passive label.</p>
+<p>Measured positions use 5.7 times the inside diameter as the length unit. One check uses the exact speed ratio. The model uses the stated speeds throughout. The range around a crossing comes from neighboring plotted points. It does not include measurement uncertainty.</p>
+<p><a href="https://web.stanford.edu/group/ctr/ResBriefs99/su.pdf#page=6">Stanford CTR, 1999, figures 4 and 5</a> · <a href="../validation/supplements/su_mungal_crosswind_v1/README.md">Data and method</a></p>
+</details>
+</main>
+<script type="application/json" id="wind-data">/* WIND_DILUTION */</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const {observations,trials}=JSON.parse($('wind-data').textContent);
+const names={guide:'Guide · 128 rings × 1,281 samples','guide-exact-ratio':'Use the exact speed ratio for distances',
+ 'grid-32':'32 rings × 161 samples','grid-64':'64 rings × 641 samples','grid-256':'256 rings × 2,561 samples',
+ 'uptake-0.3':'Wind coefficient 0.3','uptake-0.6':'Wind coefficient 0.6','uptake-1.5':'Wind coefficient 1.5',
+ 'shear-0.105':'Shear coefficient 0.105','equal-air':'Equal-density air at the exit'};
+for(const [name,t] of Object.entries(trials)){
+ const option=new Option(names[name]||name,name);
+ if(!t.positions){option.disabled=true;option.text+=' · no supported comparison'}
+ $('variant').add(option);
+}
+const num=(n,d=2)=>Number.isFinite(n)?Number(n.toFixed(d)).toLocaleString('en-US',{maximumFractionDigits:d}):'—';
+const signed=n=>n>0?'+'+num(n,1):num(n,1);
+const put=(id,text)=>$(id).textContent=text;
+function table(id,columns,values,selected=-1){
+ const el=$(id);el.replaceChildren();
+ const head=el.createTHead().insertRow();
+ for(const title of columns){const th=document.createElement('th');th.textContent=title;head.append(th)}
+ const body=el.createTBody();
+ values.forEach((row,i)=>{
+  const tr=body.insertRow();
+  if(i===selected)tr.className='active';
+  row.forEach((value,j)=>{
+   const node=document.createElement(j?'td':'th');node.textContent=value;
+   if(j===0)node.scope='row';tr.append(node)
+  })
+ })
+}
+function download(body,file,mime){
+ const url=URL.createObjectURL(new Blob([body],{type:mime})),a=document.createElement('a');
+ a.href=url;a.download=file;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000)
+}
+let sheet;
+function draw(){
+ if(!sheet)return;
+ const root=$('plot'),{points,xTitle,yTitle,tracer}=sheet;
+ const w=root.clientWidth;if(!w)return;
+ const h=Math.max(256,Math.min(360,w*.68)),l=w<360?39:50,r=w-14,b=h-46,t=36;
+ root.setAttribute('viewBox','0 0 '+w+' '+h);root.style.height=h+'px';root.replaceChildren();
+ function element(name,attrs,text){
+  const node=document.createElementNS('http://www.w3.org/2000/svg',name);
+  for(const [k,v] of Object.entries(attrs))node.setAttribute(k,v);
+  if(text!==undefined)node.textContent=text;
+  root.append(node);return node
+ }
+ function label(x,y,value,anchor='middle'){
+  element('text',{x,y,'text-anchor':anchor,fill:'#415d72','font-size':12},value)
+ }
+ const mx=Math.max(...points.map(p=>p[0]))*1.03;
+ const my=tracer?105:Math.max(...points.map(p=>Math.max(p[1],p[2])))*1.05;
+ const X=x=>l+x*(r-l)/mx,Y=y=>b-(b-t)*y/my;
+ const step=max=>{const v=max/(w<420?3.8:5.8),m=10**Math.floor(Math.log10(v));return [1,2,2.5,5,10].find(n=>n*m>=v)*m};
+ const dx=step(mx),dy=tracer?25:step(my);
+ for(let x=0;x<=mx;x+=dx){
+  element('line',{x1:X(x),x2:X(x),y1:t,y2:b,stroke:'#e5ebef'});label(X(x),b+18,num(x))
+ }
+ for(let y=0;y<=my;y+=dy){
+  element('line',{x1:l,x2:r,y1:Y(y),y2:Y(y),stroke:'#d7e2e7'});label(l-8,Y(y)+4,num(y),'end')
+ }
+ label(l,17,yTitle,'start');label((l+r)/2,h-5,xTitle);
+ if(tracer){
+  element('line',{x1:l,x2:r,y1:Y(10),y2:Y(10),stroke:'#a0773b','stroke-dasharray':'4 4'});
+  label(l+4,Y(10)-5,'10%','start')
+ }
+ const ordered=points.slice().sort((a,b)=>a[0]-b[0]);
+ element('polyline',{points:ordered.map(([x,,v])=>X(x)+','+Y(v)).join(' '),fill:'none',stroke:'#007477','stroke-linejoin':'round','stroke-width':2.4});
+ for(const [x,v,model] of points){
+  const dot=element('circle',{cx:X(x),cy:Y(v),r:w<420?2.15:2.7,fill:'white',stroke:'#b3530d','stroke-width':1.3});
+  const title=document.createElementNS(root.namespaceURI,'title');
+  title.textContent='At '+num(x,3)+' · measured '+num(v,3)+' · model '+num(model,3);dot.append(title);
+ }
+}
+function update(){
+ const id=$('variant').value,mount=$('mount').value,kind=$('metric').value,unit=$('units').value;
+ const trial=trials[id],obs=observations[mount],position=trial.positions[mount],metrics=position.metrics;
+ const scale=unit==='D'?1:4.53,rd=trial.velocity_ratio*scale;
+ const distance=x=>num(x*scale)+' '+unit;
+ const c=position.crossings.at(-1),mass=trial.exhaust_regions.find(row=>row.level===.1);
+ put('observed',distance(c.observed_D[1]));put('predicted',distance(c.predicted_D[1]));
+ put('bias',signed(c.error_percent)+'%');
+ put('guideNote','The measured 10% crossing lies between '+distance(c.observed_D[0])+' and '+distance(c.observed_D[2])+'. These are the two neighboring observations.');
+ table('crossings',['Signal','Measured','Model','Error'],position.crossings.map(q=>[
+   num(100*q.level)+'%',distance(q.observed_D[1]),distance(q.predicted_D[1]),signed(q.error_percent)+'%']),2);
+ put('range','Paths follow the jet centerline. The signal is relative to the undiluted jet.');
+ put('peak','The modeled 10% region by mass reaches '+distance(mass.end_D)+'. Optical signal also depends on gas density.');
+ const data=[
+  ['peak_tracer','Tracer','pp',100,obs.concentration_path_rd,obs.tracer_ratio,'Path','Peak signal (%)',
+   'The lines compare tracer number density at the measurement stations. The calculation can reach 10% beyond the last measurement. Readings above 100% are retained.'],
+  ['width_D','Width',unit,scale,obs.width_path_rd,obs.width_rd,'Path','Full width ('+unit+')',
+   'Both widths are measured normal to the local trajectory at one fifth of the peak signal at that station. The measured sides can differ.'],
+  ['penetration_D','Penetration',unit,scale,obs.drift_rd,obs.penetration_rd,'Drift','Axial reach ('+unit+')',
+   'At each measured drift, compare how far the jet has traveled in the direction of the nozzle axis.']
+ ];
+ table('scores',['Quantity','Count','Bias','RMS','Peak'],data.map(([k,label,u,f])=>{
+   const s=metrics[k];return [label+' ('+u+')',s.n,...[s.bias,s.rms,s.max_abs].map(x=>num(x*f))]
+ }),data.findIndex(d=>d[0]===kind));
+ const [,,u,f,x,y,independent,yTitle,description]=data.find(d=>d[0]===kind);
+ const tracer=kind==='peak_tracer';
+ const points=x.map((q,i)=>[q*rd,y[i]*(tracer?100:rd),metrics[kind].values[i]*f]);
+ sheet={points,xTitle:independent+' ('+unit+')',yTitle,tracer};
+ put('description',description);
+ const header=[independent+' ('+unit+')','Measured ('+(tracer?'%':u)+')','Model','Error'];
+ const rows=points.map(([x,m,v],i)=>[x,m,v,v-m,...(kind==='width_D'?[obs.wake_rd[i]*rd,obs.outer_rd[i]*rd]:tracer?[100*position.peak_mass_fraction[i]]:[])]);
+ if(kind==='width_D')header.push('Wake side','Outer side');
+ if(tracer)header.push('Model mass %');
+ table('points',header,rows.map(row=>row.map(x=>num(x,3))));$('records').scrollTop=0;
+ $('save').onclick=()=>{
+  const text=[['position','trial','quantity',...header],...rows.map(row=>[mount,id,kind,...row])].map(row=>row.join(',')).join('\r\n');
+  download(text+'\r\n','wind-'+kind+'-'+mount+'-'+id+'.csv','text/csv')
+ };
+ $('config').onclick=()=>download(JSON.stringify(trial.config,null,2)+'\n',trial.config.case_id+'.json','application/json');
+ draw()
+}
+for(const id of ['units','mount','variant','metric'])$(id).onchange=update;
+new ResizeObserver(draw).observe($('plot'));
+update();
+</script></body></html>
