@@ -74,7 +74,8 @@ include scripts/coverage_full.py
 include scripts/coverage_turns.py
 include scripts/coverage_sonic.py
 include tests/src/validation/test_sonic_starts.py
-include docs/validation/supplements/mercier_sonic_spacing_v1/protocol.json
+include scripts/validate_sonic_spacing.py
+recursive-include docs/validation/supplements/mercier_sonic_spacing_v1 *.md *.json *.csv
 include scripts/coverage_bends.py
 include tests/src/validation/test_bend_control.py
 include scripts/coverage_expansion.py

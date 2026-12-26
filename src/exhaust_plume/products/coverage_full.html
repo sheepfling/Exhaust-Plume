@@ -116,6 +116,13 @@ body.turns .multi,body.expansion .multi,body.expansion #concentrations,body.expa
 #windowMenu{margin:13px 0 9px;grid-template-columns:1fr .72fr .9fr 1.4fr .72fr}
 #windowChecks,#windowPanel .sub,#windowLink{margin-top:8px}
 @media(max-width:960px){#windowMenu{grid-template-columns:repeat(2,minmax(0,1fr))}}
+body.sonic .multi:not(#turnComparison){display:none}
+#sonicMenu{display:grid;grid-template-columns:1fr 1.45fr .8fr;gap:14px;margin:12px 0}
+#sonicMenu label{min-width:0}
+#sonicStart .sub,#sonicLink{margin:8px 0}
+#sonicOverview{padding:10px;border-radius:7px;background:#e7f5f3;color:#005c5d}
+#sonicOverview.caution{background:#fff2dd;color:var(--amber)}
+@media(max-width:740px){#sonicMenu{grid-template-columns:1fr 1fr;gap:10px}#sonicMenu label:nth-child(2){grid-row:2;grid-column:1/-1}}
 #weakControls{display:grid;grid-template-columns:1fr 1.3fr 2fr;gap:18px;margin:18px 0}
 #weakControls select{display:block;width:100%;margin-top:5px}
 #weakSlider{height:15px;margin:8px 0 0;appearance:none;background:linear-gradient(to right,#89d7cb var(--until),#f6d8a7 var(--until));border-radius:6px}
@@ -130,8 +137,9 @@ body.turns .multi,body.expansion .multi,body.expansion #concentrations,body.expa
 <header><div class="wrap row"><div><div class="small">Radiant Plume &nbsp; / &nbsp; Exploratory sizing</div>
 <h1>Full plume dimensions</h1></div>
 <nav id="windowNav" hidden><a href="index.html">Coverage matrix</a><a href="full.html">Full plumes</a><a href="expansion_reference.html">Free-jet comparison</a><a href="expansion_v1.csv" download id="windowCsv">Density windows CSV</a></nav>
+<nav id="sonicNav" hidden><a href="index.html">Coverage matrix</a><a href="full.html">Full plumes</a><a href="sonic_v1.csv" download>All launches CSV</a><a href="sonic_regions_v1.csv" download>Gas by region CSV</a></nav>
 <nav id="weakNav" hidden><a href="index.html">Coverage matrix</a><a href="full.html">Full plumes</a><a href="wind_limits_v1.csv" download id="turnCsv">Wind sweep CSV</a></nav>
-<nav class="multi"><a href="index.html">Coverage matrix</a><a href="wind_limits.html">Wind limits</a><a href="expansion.html">Thin air &amp; vacuum</a><a href="full_plumes_v1.csv" download>All cases CSV</a>
+<nav class="multi"><a href="index.html">Coverage matrix</a><a href="sonic.html">Sonic exits</a><a href="wind_limits.html">Wind limits</a><a href="expansion.html">Thin air &amp; vacuum</a><a href="full_plumes_v1.csv" download>All cases CSV</a>
 <a href="full_regions_v1.csv" download>All regions CSV</a><a href="full_sensitivity_v1.csv" download>Sensitivity CSV</a></nav></div></header>
 <main>
 <section>
@@ -152,6 +160,23 @@ body.turns .multi,body.expansion .multi,body.expansion #concentrations,body.expa
 <details id="windowChecks"><summary>Check length and diameter at higher resolution</summary>
 <div class="scroll"><table id="windowGrids"></table></div>
 <p id="windowChange" class="sub"></p></details>
+</div>
+<div id="sonicStart" hidden>
+<div class="row"><h2>How far do the pressure waves persist?</h2><button id="sonicPair" aria-controls="pairPanel" aria-pressed="false">Compare still air and wind</button></div>
+<p class="sub" id="sonicAbout"></p>
+<div class="filters" id="sonicMenu">
+<label>Study<select id="sonicStudy"></select></label>
+<label>Operating point<select id="sonicPoint"></select></label>
+<label>Wind<select id="sonicWind"></select></label>
+</div>
+<p class="sub" id="sonicOverview"></p>
+<div class="scroll"><table id="sonicTable"></table></div>
+<p class="sub" id="sonicNote"></p>
+<p class="sub">In the <a href="../validation/supplements/mercier_sonic_spacing_v1/README.md">early spacing comparison</a>, four of nine settings reached the measured cycle on every grid and start. Average spacing was 5.4% short on those four. The ranges measure sensitivity to the calculation.</p>
+<div class="row"><a id="sonicBack">See the original bulk estimate</a><a href="../full_plumes.md#how-does-a-mach-1-opening-start-a-pressure-train">Method and limits</a></div>
+<details id="sonicComparison"><summary>Compare operating points at the selected wind and launch</summary>
+<div class="scroll"><table id="sonicSurvey"></table></div>
+<p class="sub">Select a pressure or altitude to see its gas properties and geometry. A sonic stop means at least one ring has insufficient axial Mach number for further marching. A grid split means only some grids reached decay.</p></details>
 </div>
 <div id="weakJets" hidden>
 <div class="row"><h2 id="turnHeading">How sharply can the plume turn?</h2><a id="mainSource">Return to the main atlas</a></div>
@@ -194,6 +219,7 @@ body.turns .multi,body.expansion .multi,body.expansion #concentrations,body.expa
 <label><span id="conditionTitle">Atmosphere</span><select id="ambient"></select></label>
 </div>
 <div id="inputs" class="sub"></div>
+<a id="sonicLink" class="sub" hidden>Compare three conditional pressure trains from this Mach 1 opening →</a>
 <a id="windowLink" class="sub" hidden>Compare size at six density levels for this source →</a>
 <a id="angularLink" class="sub" hidden>Compare a radial expansion with a separate edge limit →</a>
 <a id="conditionalLink" class="sub" hidden>Explore a shape with an assumed minimum bend radius →</a>
@@ -310,6 +336,8 @@ body.turns .multi,body.expansion .multi,body.expansion #concentrations,body.expa
 <details id="radial"><summary>Resolution check</summary>
 <p class="sub">Each grid runs the same launch and entrainment model. A candidate length assumes decay on that grid alone. The atlas reports a train only when every grid reaches the pressure threshold. Agreement on stopping does not establish convergence of the cell count.</p>
 <div class="scroll"><table id="grid"></table></div>
+<div id="launchChecks" hidden><p class="sub">The sonic expansion begins at Mach 1. Handoff gives the reference distance to the first marched section. A small local rise in total pressure is a numerical defect. The last column shows the largest mass-weighted change over a complete cell.</p>
+<div class="scroll"><table id="launchGrid"></table></div></div>
 </details>
 <details id="cycleList"><summary>Pressure and dimensions of each cell</summary><div class="scroll"><table id="cells"></table></div></details>
 </section>
@@ -452,8 +480,9 @@ function resizeCase(c,throat){
   return out;
  }
  for(const key of ['shock_end_m','plume_end_m'])if(c[key]!=null)resized[key]=c[key]*f;
- for(const key of ['retained','disturbance_limits','wind_control','decay_range','expansion','angular','bend_control'])if(c[key])resized[key]=distances(c[key]);
+ for(const key of ['retained','disturbance_limits','wind_control','decay_range','expansion','angular','bend_control','sonic_control'])if(c[key])resized[key]=distances(c[key]);
  for(const key of ['radial_checks','cells','dilution','concentration_regions'])resized[key]=c[key].map(distances);
+ for(const g of resized.radial_checks)if(g.sonic)g.sonic=distances(g.sonic);
  resized.exhaust_diameters=Object.fromEntries(Object.entries(c.exhaust_diameters).map(([key,val])=>[key,distances(val)]));
  if(c.inventory)resized.inventory=c.inventory.map(p=>({...distances(p),gas_mass_kg:p.gas_mass_kg*f*square,exhaust_mass_kg:p.exhaust_mass_kg*f*square}));
  if(c.angular)resized.angular.edge_knudsen=c.angular.edge_knudsen/f;
@@ -587,6 +616,95 @@ function densityControls(c){
   'This tests the numerical calculation. The model omits collisions with ambient gas, phase changes and any later mixing.');
 }
 // Wind limits for the 21 sources whose full crosswind sweep fails.
+const isSonic=cases[0].suite==='sonic', sonicKey=r=>r.sonic_control.physical_source;
+const sonicGroup=r=>r.height_km!=null?'altitude':sonicKey(r).startsWith('npr-')?'reservoir':'ambient';
+const pressureRatio=r=>r.config.total_pressure_Pa/r.config.ambient_pressure_Pa;
+const sonicNames={reservoir:'Reservoir pressure',ambient:'Atmosphere and size',altitude:'Altitude'};
+const sonicLabel=r=>{
+ const group=sonicGroup(r),pa=pressure(r.config.ambient_pressure_Pa);
+ if(group==='reservoir')return num(pressureRatio(r))+' × ambient · '+pressure(r.config.total_pressure_Pa);
+ if(group==='altitude')return r.height_km+' km · '+pa;
+ return pa+' · '+num(area(r))+' m² throat';
+};
+const sonicLabelShort=r=>r.route==='train'?'Decay':r.train_status==='grid-disagreement'?'Grid split':
+ r.train_status==='axial-sonic-limit'?'Sonic stop':blocked(r)?'Rerun':r.train_status;
+const windName=r=>speed(r)?speed(r)+' m/s':'Still air';
+if(isSonic){
+ document.body.classList.add('sonic');
+ $('sonicStart').hidden=$('sonicNav').hidden=false;
+ document.title='Sonic exit study · Radiant Plume';
+ document.querySelector('h1').textContent='Choked converging nozzles';
+ const sets=new Set(cases.map(r=>r.sonic_control.base_id));
+ const decay=[...sets].filter(k=>cases.filter(r=>r.sonic_control.base_id===k).every(r=>r.route==='train')).length;
+ put('sonicAbout','All '+cases[0].radial_checks.length+' radial grids and three starts reach pressure decay at '+decay+' of '+sets.size+
+  ' operating points. The initial expansion is an approximation. Switch starts to see how it affects the predicted cells and the full plume.');
+}
+function sonicSelect(group,source,w){
+ const pool=cases.filter(r=>sonicGroup(r)===group&&r.sonic_control.drop===reference.sonic_control.drop);
+ const key=source||sonicKey(pool.reduce((a,b)=>Math.abs(Math.log(pressureRatio(a)/pressureRatio(reference)))<=
+  Math.abs(Math.log(pressureRatio(b)/pressureRatio(reference)))?a:b));
+ const options=pool.filter(r=>sonicKey(r)===key);
+ display(options.reduce((a,b)=>Math.abs(speed(a)-w)<=Math.abs(speed(b)-w)?a:b));
+}
+$('sonicStudy').onchange=()=>sonicSelect($('sonicStudy').value,null,speed(reference));
+$('sonicPoint').onchange=()=>sonicSelect(sonicGroup(reference),$('sonicPoint').value,speed(reference));
+$('sonicWind').onchange=()=>sonicSelect(sonicGroup(reference),sonicKey(reference),Number($('sonicWind').value));
+function sonicControls(c){
+ const suffix=c.similarity?'?throat='+c.similarity.throat_m2:'';
+ const link=$('sonicLink');
+ link.hidden=single||isSonic||weak||expansion||reference.train_status!=='sonic-exit'||blocked(c);
+ if(!link.hidden)link.href='sonic.html#'+encodeURIComponent(reference.case_id+'-sonic0.002')+suffix;
+ if(!isSonic)return;
+ const ctrl=reference.sonic_control,group=sonicGroup(reference),src=sonicKey(reference);
+ const list=cases.filter(r=>sonicGroup(r)===group&&r.sonic_control.drop===ctrl.drop);
+ const points=list.filter(r=>!speed(r)).sort((a,b)=>group==='ambient'?area(a)-area(b)||pressureRatio(a)-pressureRatio(b):pressureRatio(a)-pressureRatio(b));
+ menu('sonicStudy',Object.entries(sonicNames),group);
+ menu('sonicPoint',points.map(r=>[sonicKey(r),sonicLabel(r)]),src);
+ menu('sonicWind',list.filter(r=>sonicKey(r)===src).map(r=>[speed(r),windName(r)]),speed(reference));
+ const back=$('sonicBack');back.hidden=!ctrl.in_main;
+ back.href='full.html#'+encodeURIComponent(ctrl.base_id)+suffix;
+ const chosen=cases.filter(r=>r.sonic_control.base_id===ctrl.base_id);
+ const rows=chosen.map(atSize),all=rows.flatMap(r=>r.radial_checks||[]);
+ const ends=all.filter(g=>g.coupled_candidate_m!=null);
+ const solid=rows.every(r=>r.route==='train'),count=all.length;
+ function span(v,f=num){
+  const a=Math.min(...v),b=Math.max(...v);
+  return f(a)===f(b)?f(a):f(a)+' – '+f(b);
+ }
+ $('sonicOverview').className=solid?'sub':'sub caution';
+ put('sonicOverview',blocked(c)?c.reason:solid?'Across '+count+' calculations · '+span(ends.map(g=>g.cells))+
+  ' shock cells · pressure decay at '+span(ends.map(g=>g.coupled_candidate_m),metres)+' · mixed by '+span(rows.map(r=>r.plume_end_m),metres)+'.':
+  ends.length+' of '+count+' calculations reach pressure decay. No common cell count or decay distance. Bulk estimates use a separate pressure adjustment.');
+ const body=table('sonicTable',['Initial density loss','Wave result','Cells','Pressure end','Full path','Max width','Drift']);
+ for(const r of rows){
+  const a=r.radial_checks||[],d=r.retained;
+  const row=item(body,['',sonicLabelShort(r),r.route==='train'?span(a.map(g=>g.cells)):'—',
+   r.route==='train'?span(a.map(g=>g.coupled_candidate_m),metres):'—',metres(r.plume_end_m),metres(d?.maximum_diameter_m),metres(d?.crosswind_drift_m)]);
+  action(row.cells[0],pct(-Math.expm1(-base(r).sonic_control.drop)),()=>display(base(r)));
+  row.cells[0].firstChild.title='Log density drop '+num(base(r).sonic_control.drop);
+  if(base(r)===reference)row.className='current';
+ }
+ const original=c.sonic_control;
+ if(original)item(body,['Original','Bulk estimate','—','—',metres(original.bulk_end_m),metres(original.bulk_width_m),metres(original.bulk_drift_m)]);
+ const grid=c.radial_checks?.find(g=>g.rings===c.config.march.rings);
+ put('sonicNote',grid?'Select a row to inspect it. On '+grid.rings+' rings the supersonic calculation begins '+num(grid.sonic.interface_m*1e3)+
+  ' mm after the Mach 1 exit. The smallest axial Mach there is '+num(grid.sonic.interface_min_axial_mach,6)+
+  '. Each row spans five grids. Full dimensions use '+grid.rings+' rings.':'Save the new input and recompute before inspecting a launch.');
+ const body2=table('sonicSurvey',[group==='altitude'?'Altitude':group==='reservoir'?'Reservoir / ambient':'Atmosphere and size',
+  'Exit / ambient','Wave result','Cells','Pressure end','Full path','Max width','Peak Mach']);
+ for(const point of points){
+  const ref=list.find(r=>sonicKey(r)===sonicKey(point)&&speed(r)===speed(reference));
+  if(!ref)continue;
+  const r=atSize(ref),q=r.decay_range;
+  const tr=item(body2,['',num(ref.design_pressure_Pa/ref.config.ambient_pressure_Pa),sonicLabelShort(r),
+   q?span([q.minimum_cells,q.maximum_cells]):'—',q?span([q.earliest_m,q.latest_m],metres):'—',
+   metres(r.plume_end_m),metres(r.retained?.maximum_diameter_m),num(r.ranges?.mach[1])]);
+  const label=group==='altitude'?r.height_km+' km':group==='reservoir'?num(pressureRatio(r))+' ×':sonicLabel(ref);
+  action(tr.cells[0],label,()=>display(ref));
+  if(ref===reference)tr.className='current';
+ }
+}
+
 const bends=cases[0].suite==='bends',weak=bends||cases[0].suite==='turns',weakCases=new Map(),bendCases=new Map();
 if(weak){
  document.body.classList.add('turns');
@@ -719,7 +837,7 @@ function choose(changed,value){
  display(pool.find(c=>speed(c)===wind)||(wind&&pool.find(c=>speed(c)))||pool[0]);
 }
 function filters(){
- if(single||weak||expansion)return;
+ if(single||weak||isSonic||expansion)return;
  for(const [key,flag] of Object.entries({sweep:track(current)==='sweep',altitude:track(current)==='altitude',reservoir:track(current)==='reservoir',still:!speed(current),light:speed(current)===1,breeze:speed(current)===5,wind:speed(current)===50}))
   $(key).setAttribute('aria-pressed',flag);
  put('conditionTitle',track(current)==='reservoir'?'Reservoir / ambient':'Atmosphere');
@@ -1057,6 +1175,17 @@ function shocks(){
   const tr=item(checks,[g.rings,g.stop,g.cells,metres(g.coupled_candidate_m),metres(g.last_station_m),g.rejected_steps,num(g.minimum_axial_mach),num(g.minimum_temperature_K)+' K',num(Math.max(1e-11,g.maximum_flux_error))]);
   if(g.rings===rule.rings)tr.className='current';
  }
+ $('launchChecks').hidden=!c.radial_checks.some(g=>g.sonic);
+ if(!$('launchChecks').hidden){
+  const test=table('launchGrid',['Rings','Handoff','Minimum axial Mach at handoff','Peak local excess over inlet','Largest cycle change']);
+  for(const g of c.radial_checks){
+   const a=g.sonic;
+   const tr=item(test,[g.rings,a.interface_m!=null?num(1e3*a.interface_m)+' mm':'—',num(a.interface_min_axial_mach,6),
+    a.maximum_local_stagnation_excess===1e-11?'≤ 1e-9%':pct(a.maximum_local_stagnation_excess),
+    a.maximum_cycle_stagnation_change==null?'—':pct(a.maximum_cycle_stagnation_change)]);
+   if(g.rings===rule.rings)tr.className='current';
+  }
+ }
  const candidates=c.radial_checks.map(g=>g.coupled_candidate_m),counts=c.radial_checks.map(g=>g.cells);
  const variation=decay&&candidates.length>1?' Across '+candidates.length+' grids, '+Math.min(...counts)+' to '+Math.max(...counts)+' cells give lengths from '+metres(Math.min(...candidates))+' to '+metres(Math.max(...candidates))+'. The spread is '+pct((Math.max(...candidates)-Math.min(...candidates))/c.shock_end_m)+' of the primary length. This grid comparison cannot establish the physical error.':'';
  $('radial').open=c.train_status==='grid-disagreement';
@@ -1176,6 +1305,7 @@ function windComparison(c){
 }
 function numbers(){
  const c=current,d=c.retained,open=c.plume_end_m==null,bulk=c.route==='bulk',crit=config.extent;
+ const start=config.march.sonic_log_density_drop;
  const title=c.bend_control?'Conditional geometry'+(open?' · incomplete':''):open?(c.route==='free'?'Expansion window only':'Incomplete calculation'):bulk?'Bulk estimate · shock train unresolved':c.route==='train'?'Repeated cells and mixed plume':'Pressure-matched discharge and mixed plume';
  const note=open?(config.ambient_pressure_Pa===0?'Vacuum has no ambient mixing endpoint.':c.route==='free'?'The expansion stops at a display or model limit. No crosswind coupling or plume end is predicted.':'The solver stopped before establishing the endpoint.'):
   bulk?'The near field uses an approximate pressure adjustment.':'The end is defined by the selected mixing thresholds.';
@@ -1183,13 +1313,16 @@ function numbers(){
  const strong=c.route==='train'&&(ratio>=5||ratio<.5);
  const thin=c.maximum_core_knudsen!=null&&c.maximum_core_knudsen>config.knudsen_limit;
  const upstream=d.bounds_min_m[0] < -1.e-8*d.maximum_diameter_m;
- $('status').className=(open||bulk||upstream||c.bend_control||c.uniform_atmosphere_caution||strong||thin)?'caution':'';
+ $('status').className=(open||bulk||start||upstream||c.bend_control||c.uniform_atmosphere_caution||strong||thin)?'caution':'';
  $('status').replaceChildren();line($('status'),'strong',title+'. ');$('status').append(note+(c.uniform_atmosphere_caution?' Size exceeds 10% of one atmospheric scale height. A uniform atmosphere is a strong assumption here.':''));
  if(c.bend_control){
   const b=c.bend_control;
   $('status').append(' Assumed minimum bend radius of '+num(b.minimum_bend_radii)+' times the widest upstream radius. '+
    (b.limited_intervals?'Air uptake falls to '+pct(b.minimum_uptake_ratio)+' of its reference value per metre. The change adds '+metres(b.extra_path_m)+' of path.':'The constraint was inactive in the displayed section.')+
    ' This assumption has no weak-jet calibration.');
+ }
+ if(start){
+  $('status').append(' Conditional sonic start. An isentropic expansion with a '+pct(-Math.expm1(-start))+' density loss approximates the first interval. The shock count and spacing are unqualified.');
  }
  if(c.decay_range){
   const band=c.decay_range;
@@ -1253,7 +1386,7 @@ function numbers(){
 
 
 function compare(){
- if(single||weak||expansion)return;
+ if(single||weak||isSonic||expansion)return;
  const group=$('compare').value==='nozzles',c=current,tag=condition(c);
  const pool=cases.filter(r=>area(r)===area(reference)&&r.config.gas.gamma===config.gas.gamma&&track(r)===track(c)&&
   (group?condition(r)===tag:variant(r)===variant(c)&&r.area_ratio===c.area_ratio)).map(atSize);
@@ -1341,7 +1474,7 @@ function saveRows(rows,name){
 }
 $('mapCSV').onclick=mapCsv;
 function atlas(){
- if(single||weak||expansion||!$('atlas').open)return;
+ if(single||weak||isSonic||expansion||!$('atlas').open)return;
  const [key,title,get]=planes[$('measure').selectedIndex],metric=r=>blocked(r)?null:get(r);
  const c=current,alt=track(c),washed=speed(c);
  const pool=atlasPool();
@@ -1405,7 +1538,7 @@ function pairChange(on){
  history.replaceState(null,'',sizingHash(current));
  comparePair();
 }
-$('togglePair').onclick=()=>pairChange(!paired);
+$('togglePair').onclick=$('sonicPair').onclick=()=>pairChange(!paired);
 $('pairClose').onclick=()=>pairChange(false);
 $('pairMode').onchange=()=>pairChange(true);
 $('pairStatistic').onchange=pairProperties;
@@ -1446,6 +1579,7 @@ function pairRange(a,b,format){
 function comparePair(){
  $('pairPanel').hidden=!paired;
  $('togglePair').setAttribute('aria-pressed',String(paired));
+ $('sonicPair').setAttribute('aria-pressed',String(paired));
  if(!paired){pairCases=[];return}
  const wind=speed(current)||50,source=reference.source_id;
  const label=wind+' m/s wind';
@@ -1469,6 +1603,7 @@ function comparePair(){
  else if(a.c?.route==='bulk')note+=' The pressure adjustment is a bulk estimate. No shock spacing or count is established.';
  if(b.c?.route==='rejected')note+=' The turn is too sharp for a unique wind field. Use the wind limits or the conditional bend study.';
  if(a.c?.route==='recompute'||b.c?.route==='recompute')note+=' The changed size requires a new solver run.';
+ if(isSonic)note+=' The transonic start is approximate. The ranges below cover five grids for the selected start only.';
  if(b.part)note+=' Wind penetration is overestimated on average in two jet studies.';
  if(pairCases.some(p=>p.c?.uniform_atmosphere_caution))note+=' The full shape exceeds 10% of one atmospheric scale height.';
  if(pairCases.some(p=>p.c?.ranges?.temperature_K[0]<100))note+=' Some modeled gas falls below 100 K.';
@@ -1542,7 +1677,7 @@ function paintPair(){
 }
 
 function display(c){
- reference=base(c);c=atSize(reference);sizeControls(c);turnControls(c);densityControls(c);
+ reference=base(c);c=atSize(reference);sizeControls(c);turnControls(c);densityControls(c);sonicControls(c);
  const rejected=blocked(c);
  document.body.classList.toggle('rejected',rejected);
  current=c;config=c.config;data=rejected?null:unpack(c);still=null;
@@ -1663,7 +1798,7 @@ $('download').onclick=()=>saveFile(new Blob([JSON.stringify(config,null,2)+'\n']
 function load(){
  const [name,query]=location.hash.slice(1).split('?');
  let id=name;try{id=decodeURIComponent(name)}catch{}
- const c=ids.get(id)||ids.get('T2-A2-G2-under-wind')||ids.get('npr-round-2-w25')||ids.get('npr-round64-1.02-wind-bend2.0')||ids.get('T2-A2-G2-vacuum-still-rho0.1')||ids.get('T2-sonic-G2-vacuum-still-rho0.1-angular')||cases[0];
+ const c=ids.get(id)||ids.get('T2-A2-G2-under-wind')||ids.get('npr-sonic-3-wind-sonic0.002')||ids.get('npr-round-2-w25')||ids.get('npr-round64-1.02-wind-bend2.0')||ids.get('T2-A2-G2-vacuum-still-rho0.1')||ids.get('T2-sonic-G2-vacuum-still-rho0.1-angular')||cases[0];
  const args=new URLSearchParams(query),throat=Number(args.get('throat'));
  const cut=args.get('pair')||'';
  paired=!single&&!weak&&!expansion&&[...$('pairMode').options].some(o=>o.value===cut);

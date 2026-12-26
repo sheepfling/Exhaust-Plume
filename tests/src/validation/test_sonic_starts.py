@@ -1,5 +1,7 @@
 """Choked circular openings, their pressure controls and independent flux reconstruction."""
 
+from collections import Counter
+import csv
 from dataclasses import replace
 import json
 from math import exp, pi
@@ -7,14 +9,18 @@ from math import exp, pi
 import numpy as np
 import pytest
 
+from exhaust_plume.contracts import canonical_digest
 from exhaust_plume.models.plume.full_core import _expansion
 from exhaust_plume.models.plume.full_source import (
   ConvergentNozzle, FullPlumeCase, SonicStart, design_exit, discharge,
 )
 from exhaust_plume.models.shock_train.annular import AnnularStop, SonicExit, continue_sonic_expansion
+from exhaust_plume.products._visual_full import inventory_rows
 from exhaust_plume.products.full_regions import sample_sr, sample_xyz, solve_full_plume
 from exhaust_plume.products.visual_cli import main
-from scripts.coverage_sonic import DROPS, FIXTURE
+from scripts import validate_sonic_spacing as spacing
+from scripts.coverage_matrix import COVERAGE, csv_text
+from scripts.coverage_sonic import DROPS, FIXTURE, FULL_GRIDS, PRIMARY, sources
 
 
 def _case(ratio=1.2, wind=0., **options):
@@ -95,6 +101,10 @@ def test_sonic_state_and_entropy_guards_do_not_accept_a_discontinuous_handoff():
     with pytest.raises(ValueError, match='Inconsistent sonic expansion'):
       continue_sonic_expansion(src.design, case.ambient_pressure_Pa, case.march, replace(opening, **{key: bad}))
     ####
+  ####
+  with pytest.raises(ValueError, match='choked nozzle conditions'):
+    wrong = src.design.model_copy(update={'total_pressure_Pa': 2*src.design.total_pressure_Pa})
+    continue_sonic_expansion(wrong, case.ambient_pressure_Pa, case.march, opening)
   ####
   with pytest.raises(ValueError, match='positive, lower'):
     continue_sonic_expansion(src.design, 0., case.march, opening)
@@ -179,4 +189,123 @@ def test_cli_requires_explicit_sonic_request_and_retains_the_true_exit(tmp_path)
   ####
   assert len([r for r in record['inventory'] if r['part'] == 'cell']) == record['wave_count']
   assert (out/'visual_full_cutaway.glb').read_bytes()[:4] == b'glTF'
+####
+
+
+def test_atlas_sonic_controls_preserve_every_original_and_refine_the_pressure_sweep():
+  inputs = {}
+  original_ids = set()
+  for name, height, original, members in sources():
+    for base in members:
+      assert base.case_id not in inputs
+      inputs[base.case_id] = base
+      if original:
+        original_ids.add(base.case_id)
+      ####
+    ####
+  ####
+  source_rows = {r['case_id']: r for r in csv.DictReader((COVERAGE/'full_plumes_v1.csv').read_text().splitlines())
+                 if r['train_status'] == 'sonic-exit'}
+  assert original_ids == set(source_rows) and len(original_ids) == 78
+  assert len(inputs) == 130
+  rows = list(csv.DictReader((COVERAGE/'sonic_v1.csv').read_text().splitlines()))
+  html = (COVERAGE/'sonic.html').read_text(encoding='utf-8')
+  data = json.loads(html.split('<script id="full-data" type="application/json">')[1].split('</script>')[0])
+  assert len(rows) == len(inputs)*len(DROPS)
+  assert len(set(r['case_id'] for r in rows)) == len(rows)
+  by_base = {}
+  for r, c in zip(rows, data['cases'], strict=True):
+    ctrl = c['sonic_control']
+    k, drop = ctrl['base_id'], ctrl['drop']
+    case = inputs[k].with_sonic_start(drop)
+    assert c['case_id'] == case.case_id == r['case_id']
+    assert c['source_digest_sha256'] == canonical_digest(case) == r['source_digest_sha256']
+    assert case == FullPlumeCase.model_validate_json(json.dumps(c['config']), strict=True)
+    assert c['route'] == r['route'] and not c['production_claim_allowed']
+    assert bool(c['cells']) == (c['route'] == 'train') == (c['shock_end_m'] is not None)
+    assert len(c['inventory']) > 0 and data['plots'][c['plot']]['geometry']
+    assert [g['rings'] for g in c['radial_checks']] == list(FULL_GRIDS)
+    assert (c['route'] == 'train') == all(g['stop'] == AnnularStop.DECAY.value for g in c['radial_checks'])
+    if c['route'] == 'train':
+      assert c['cells'][-1]['weak_count'] == case.march.persistence_cells
+      assert c['cells'][-1]['end_m'] == c['shock_end_m'] < c['plume_end_m']
+    else:
+      assert c['route'] == 'bulk' and c['wave_count'] is None
+    ####
+    for g in c['radial_checks']:
+      rings, a = g['rings'], g['sonic']
+      assert g['maximum_flux_error'] <= 1.e-7
+      assert g['stop'] == r[f'stop_{rings}']
+      assert a['interface_min_axial_mach'] > 1.001 and g['minimum_axial_mach'] == pytest.approx(1.)
+      assert 0. < a['interface_m'] == float(r[f'interface_m_{rings}'])
+      assert a['maximum_local_stagnation_excess'] >= 0.
+      if g['cells']:
+        assert a['maximum_cycle_stagnation_change'] <= 1.e-7
+      ####
+    ####
+    assert ctrl['in_main'] == (k in original_ids)
+    if k in original_ids:
+      assert ctrl['bulk_end_m'] == float(source_rows[k]['plume_end_m'])
+      assert ctrl['bulk_width_m'] == float(source_rows[k]['max_diameter_m'])
+    ####
+    by_base.setdefault(k, {})[drop] = c
+  ####
+  assert all(set(variants) == set(DROPS) for variants in by_base.values())
+  assert all(len({c['train_status'] for c in variants.values()}) == 1 for variants in by_base.values())
+  complete = {k for k, v in by_base.items() if v[PRIMARY]['route'] == 'train'}
+  assert len(complete) == 22 and len(complete & original_ids) == 10
+  assert Counter(v[PRIMARY]['train_status'] for v in by_base.values()) == {
+    'pressure-oscillation-decayed': 22, 'grid-disagreement': 20, 'axial-sonic-limit': 88,
+  }
+  region_rows = [r for case in data['cases'] for r in inventory_rows(case)]
+  assert len(region_rows) == 6072 and sum(r['part'] == 'cell' for r in region_rows) == 1392
+  assert (COVERAGE/'sonic_regions_v1.csv').read_text(encoding='utf-8') == csv_text(region_rows)
+####
+
+
+def test_spacing_comparison_keeps_unmatched_and_incomplete_rows_visible(tmp_path):
+  protocol = json.loads(spacing.PROTOCOL.read_bytes())
+  result = json.loads(spacing.RESULTS.read_bytes())
+  data = spacing.PREDICTIONS.read_text(encoding='utf-8')
+  for key, value in spacing.binding(protocol, data).items():
+    assert result[key] == value
+  ####
+  assert not result['production_claim_allowed']
+  predictions = list(csv.DictReader(data.splitlines()))
+  assert len(predictions) == 10*len(DROPS)*len(FULL_GRIDS)
+  assert protocol['periods'][-1] is None and result['matched_settings'] == 9
+  for r in predictions:
+    period = r['periods']
+    expected = bool(period) and int(r['complete_cells']) >= int(period)
+    assert bool(r['coupled_period_over_D']) == bool(r['unmixed_period_over_D']) == expected
+    assert int(r['complete_cells']) <= 4
+    assert float(r['max_relative_flux_error_bound']) <= 1.e-7
+    assert r['stop'] != AnnularStop.DECAY.value
+  ####
+  assert result['scored_ratios'] == [2.27, 2.52, 2.84, 2.97]
+  assert len(result['unresolved_ratios']) == 5
+  assert result['coupled']['shorter'] == result['unmixed']['longer'] == 4
+  assert result['coupled']['inside_numerical_span'] == result['unmixed']['inside_numerical_span'] == 0
+  assert result['coupled']['mean_absolute_relative_error'] == pytest.approx(.05426, abs=.00001)
+  assert {r['complete'] for r in result['coverage']} == {4, 5, 6}
+  bad = tmp_path/'wrong.pdf'
+  bad.write_bytes(b'other source')
+  with pytest.raises(ValueError, match='archived Lyon'):
+    spacing._extract(bad, protocol)
+  ####
+####
+
+
+def test_spacing_uses_common_settings_for_both_predictions():
+  p = dict(radial_grids=[32, 64], log_density_drops=[.002], primary_grid=64, primary_drop=.002,
+           reservoir_ratios=[2., 3., 4., 5.], periods=[3, 4, 3, None])
+  runs = [dict(reservoir_ratio=k, rings=g, log_density_drop=.002,
+               coupled_period_over_D=None if k == 5 or (k == 3 and g == 32) else .9,
+               unmixed_period_over_D=None if k == 5 or (k == 3 and g == 32) else 1.2)
+          for k in p['reservoir_ratios'] for g in p['radial_grids']]
+  summary = spacing.score(p, runs, {2.: 1., 3.: 10., 4.: 1.})
+  assert summary['scored_ratios'] == [2., 4.] and summary['unresolved_ratios'] == [3.]
+  assert summary['primary_complete'] == 3
+  assert summary['coupled']['mean_error_D'] == pytest.approx(-.1)
+  assert summary['unmixed']['mean_absolute_relative_error'] == pytest.approx(.2)
 ####

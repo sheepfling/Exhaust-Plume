@@ -1,0 +1,114 @@
+{
+  "protocol_sha256": "9d650b9436c341ba9a4f67a117e962f3b0376b17c259836ede513140c54a8713",
+  "source_sha256": "7e89cdd77bd0463ec656f62fb0fb7e4c03b8bd2c1fd838e188364e63dcf466eb",
+  "predictions_sha256": "5151847dfd11ed0d1e386c549b32d298f7d1ac8e2d9407e2f787c77eb9ca0563",
+  "production_claim_allowed": false,
+  "matched_settings": 9,
+  "scored_ratios": [
+    2.27,
+    2.52,
+    2.84,
+    2.97
+  ],
+  "unresolved_ratios": [
+    2.06,
+    2.14,
+    2.22,
+    3.05,
+    3.42
+  ],
+  "primary_complete": 6,
+  "coverage": [
+    {
+      "rings": 32,
+      "log_density_drop": 0.001,
+      "complete": 6
+    },
+    {
+      "rings": 32,
+      "log_density_drop": 0.002,
+      "complete": 6
+    },
+    {
+      "rings": 32,
+      "log_density_drop": 0.004,
+      "complete": 6
+    },
+    {
+      "rings": 64,
+      "log_density_drop": 0.001,
+      "complete": 6
+    },
+    {
+      "rings": 64,
+      "log_density_drop": 0.002,
+      "complete": 6
+    },
+    {
+      "rings": 64,
+      "log_density_drop": 0.004,
+      "complete": 6
+    },
+    {
+      "rings": 96,
+      "log_density_drop": 0.001,
+      "complete": 5
+    },
+    {
+      "rings": 96,
+      "log_density_drop": 0.002,
+      "complete": 5
+    },
+    {
+      "rings": 96,
+      "log_density_drop": 0.004,
+      "complete": 5
+    },
+    {
+      "rings": 128,
+      "log_density_drop": 0.001,
+      "complete": 5
+    },
+    {
+      "rings": 128,
+      "log_density_drop": 0.002,
+      "complete": 5
+    },
+    {
+      "rings": 128,
+      "log_density_drop": 0.004,
+      "complete": 5
+    },
+    {
+      "rings": 192,
+      "log_density_drop": 0.001,
+      "complete": 5
+    },
+    {
+      "rings": 192,
+      "log_density_drop": 0.002,
+      "complete": 5
+    },
+    {
+      "rings": 192,
+      "log_density_drop": 0.004,
+      "complete": 4
+    }
+  ],
+  "coupled": {
+    "mean_error_D": -0.059447757,
+    "rms_error_D": 0.073613094,
+    "mean_absolute_relative_error": 0.054258267,
+    "shorter": 4,
+    "longer": 0,
+    "inside_numerical_span": 0
+  },
+  "unmixed": {
+    "mean_error_D": 0.027011813,
+    "rms_error_D": 0.027767898,
+    "mean_absolute_relative_error": 0.02963715,
+    "shorter": 0,
+    "longer": 4,
+    "inside_numerical_span": 0
+  }
+}

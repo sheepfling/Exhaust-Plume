@@ -192,6 +192,7 @@ boundaries remain in the manuscript crosswalk and evidence register.
   - [`tests/src/validation/test_fpa_external_comparisons.py`](../../tests/src/validation/test_fpa_external_comparisons.py)
   - [`tests/src/validation/test_fpa_visualization.py`](../../tests/src/validation/test_fpa_visualization.py)
   - [`tests/src/validation/test_lane_contracts.py`](../../tests/src/validation/test_lane_contracts.py)
+  - [`tests/src/validation/test_sonic_starts.py`](../../tests/src/validation/test_sonic_starts.py)
   - [`tests/src/validation/test_validity_matrix.py`](../../tests/src/validation/test_validity_matrix.py)
 - [`_validation.py`](../../src/exhaust_plume/contracts/_validation.py)
   Summary: Small runtime guards shared by public contract models.
@@ -248,6 +249,7 @@ boundaries remain in the manuscript crosswalk and evidence register.
   - [`tests/src/validation/test_fpa_external_comparisons.py`](../../tests/src/validation/test_fpa_external_comparisons.py)
   - [`tests/src/validation/test_fpa_operators.py`](../../tests/src/validation/test_fpa_operators.py)
   - [`tests/src/validation/test_fpa_visualization.py`](../../tests/src/validation/test_fpa_visualization.py)
+  - [`tests/src/validation/test_sonic_starts.py`](../../tests/src/validation/test_sonic_starts.py)
   - [`tests/src/validation/test_validity_matrix.py`](../../tests/src/validation/test_validity_matrix.py)
 - [`conformance_v1.py`](../../src/exhaust_plume/contracts/conformance_v1.py)
   Summary: Reusable checks for providers implementing the visual v1 capability.
@@ -2112,6 +2114,7 @@ boundaries remain in the manuscript crosswalk and evidence register.
   - [`tests/src/products/test_full_regions.py`](../../tests/src/products/test_full_regions.py)
   - [`tests/src/products/test_plume_inventory.py`](../../tests/src/products/test_plume_inventory.py)
   - [`tests/src/validation/test_coverage_matrix.py`](../../tests/src/validation/test_coverage_matrix.py)
+  - [`tests/src/validation/test_sonic_starts.py`](../../tests/src/validation/test_sonic_starts.py)
 - [`_visual_regions.py`](../../src/exhaust_plume/products/_visual_regions.py)
   Summary: Source-bound region exports for the simple straight nozzle study.
   Path-matched test: none found (may be covered by grouped tests).

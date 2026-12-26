@@ -14,7 +14,7 @@ from scipy.constants import g
 
 from exhaust_plume.contracts import canonical_digest
 from exhaust_plume.models.plume.full_plume import coupled_decay_distance
-from exhaust_plume.models.plume.full_source import AngularExtent
+from exhaust_plume.models.plume.full_source import AngularExtent, SonicStart
 from exhaust_plume.products._export_staging import stage_exports
 from exhaust_plume.products._full_mesh import CHANNELS, display_indices, plume_glb
 from exhaust_plume.products._visual_regions import _reject_collisions
@@ -184,7 +184,7 @@ def full_record(flow: PlumeFlow, *, regions=None, inventory: PlumeInventory | No
     } if mixed and not s.core_radius_m[-1] else None,
     'claim_limits': [
       *(['Conditional sonic start. A short isentropic expansion approximates the transonic region.']
-        if 'sonic_log_density_drop' in inputs['config']['march'] else []),
+        if isinstance(case.march, SonicStart) else []),
       *(['Conditional bend radius. The air uptake per metre is limited by geometry and has no weak-jet calibration.']
         if flow.bend else []),
       'Steady uniform atmosphere. Uncalibrated entrainment, core erosion and radial relaxation.',
