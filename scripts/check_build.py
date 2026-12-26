@@ -209,6 +209,7 @@ ROADMAP_VERIFICATION_FILES = (
   'tests/src/validation/test_moc_euler_entropy_characteristic_field.py',
   'tests/src/models/moc/test_first_cell_free_boundary.py',
   'docs/coverage/first_cell_v1.csv',
+  'docs/coverage/reflected_balance_v1.csv',
 )
 PRODUCT_EXAMPLE_ASSETS = (
   'visual_asset_v1.json',

@@ -71,6 +71,13 @@ article p{margin:7px 0;color:#385467}article a{font-size:13px;margin-right:14px;
 <div class="row"><h2>First cell and conservation</h2><strong class="code" id="flowCount"></strong></div>
 <p class="note">These synthetic cases test the flow solvers. Each row reports the largest normalized cell residual at one source resolution. A pass also requires the applicable geometry, shock jump and transport checks. No row qualifies a product.</p>
 <div class="frame"><table id="flowTable" aria-label="First-cell and conservation checks"></table></div>
+<details id="reflected">
+<summary>Three-cell planar test · individual balances</summary>
+<p class="note">Choose the worst polygon in each cell or the imbalance around its entire perimeter. Shared edges cancel. Values below 1e-11 are shown at that reporting floor. The five-point tangent check is independent of the original pass decision.</p>
+<label>Scale <select id="balanceScale"><option value="peak">Peak in a polygon</option><option value="net">Whole perimeter</option></select></label>
+<div class="frame"><table id="balances" aria-label="Planar balances by shock cell"></table></div>
+<p class="note"><a href="reflected_balance_v1.csv">Per-cell balances · CSV</a> &nbsp; Original jump and local polygon limits are 1e-8 and 1e-7. The additional 65-sample diagnostic is outside the twelve original checks.</p>
+</details>
 <h3 class="subhead">Shock-train continuation and decay · WP3-T</h3>
 <p class="note" id="marchResults"></p>
 <p class="note">The full plume uses seven pressure trials for divergent supersonic exits. <a href="pressure_limits.html">Inspect where a march stops</a> and <a href="pressure_limits_v1.csv">download the three finest checks</a>. A rejected trial withholds shock decay across the wind cases for that source.</p>
@@ -98,7 +105,7 @@ article p{margin:7px 0;color:#385467}article a{font-size:13px;margin-right:14px;
 </main>
 <script>
 "use strict";
-const {plan,checks,flow,train,full,fields,rows,points}=/* COVERAGE_DATA */;
+const {plan,checks,flow,train,full,fields,rows,points,balances}=/* COVERAGE_DATA */;
 const $=id=>document.getElementById(id);
 const escapeText=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmt=n=>n.toLocaleString("en-US");
@@ -238,6 +245,15 @@ $("download").onclick=()=>{
 };
 $("fullControls").innerHTML=table(["Parameter","Value","Cells","Shock end","Plume end","Reach","Drift","Width","Width ≥1%","Volume ≥1%","Endpoint driver"],full.controls.map(r=>
  "<tr><td>"+escapeText(r.changed_parameter.replaceAll("_"," "))+"</td><td>"+r.value+"</td><td>"+r.cells+"</td>"+[r.shock_end_m,r.plume_end_m,r.axial_m,r.crosswind_drift_m,r.max_diameter_m,r.max_diameter_at_least_1pct_m].map(v=>"<td>"+(v==null?"—":v.toFixed(2)+" m")+"</td>").join("")+"<td>"+r.volume_at_least_1pct_m3.toLocaleString("en-US",{maximumSignificantDigits:5})+" m³</td><td>"+escapeText(r.extent_driver)+"</td></tr>"));
+function showBalances(){
+ const mode=$("balanceScale").value,quantities=["mass","axial_momentum","transverse_momentum","energy"];
+ const error=value=>value<=1e-11?"≤1e-11":value.toExponential(2);
+ $("balances").innerHTML=table(["Samples","Cell","Shared faces","Original jump","Five-point jump","Mass","Axial momentum","Transverse momentum","Energy","Local check"],balances.map(r=>
+  "<tr><td>"+r.samples+"</td><td>"+r.cell+"</td><td>"+fmt(r.shared_faces)+"</td><td>"+error(r.peak_jump_bound)+"</td><td>"+error(r.five_point_jump_bound)+"</td>"+
+  quantities.map(k=>"<td>"+error(r[mode+"_"+k+"_bound"])+"</td>").join("")+"<td>"+tag(r.local_check?"pass":"open",r.local_check?"pass":"fail")+"</td></tr>"));
+}
+$("balanceScale").onchange=showBalances;
+showBalances();
 $("flowCount").textContent=flow.filter(r=>r.local_check==="pass").length+" of "+flow.length+" local checks pass";
 $("limits").textContent=plan.flow_limits;
 $("marchResults").textContent=train.march_summary;

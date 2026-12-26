@@ -147,6 +147,73 @@ def test_conservation_table_separates_local_gates_from_chain_and_product_approva
 ####
 
 
+def test_reflected_shock_tangent_uses_only_the_geometry_and_rejects_irregular_spacing():
+  from math import hypot
+  from scripts.coverage_first_cell import _five_point_tangent
+
+  points = tuple((20.-y+.05*y**4, y) for y in (k/8. for k in range(8, -1, -1)))
+  for i, (_, y) in enumerate(points):
+    dx = 1.-.2*y**3
+    length = hypot(dx, 1.)
+    assert _five_point_tangent(points, i) == pytest.approx((dx/length, -1./length), abs=1.e-12)
+  ####
+  with pytest.raises(ValueError, match='uniformly descending'):
+    _five_point_tangent(points[:2]+points[3:], 1)
+  ####
+  with pytest.raises(ValueError, match='Five distinct'):
+    _five_point_tangent(points[:4], 0)
+  ####
+####
+
+
+def test_reflected_perimeter_requires_cancelling_internal_fluxes_and_one_loop():
+  from exhaust_plume.models.moc import CharacteristicState
+  from scripts.coverage_first_cell import _outer_balance
+
+  def triangle(vertices, total=300000.):
+    states = [CharacteristicState(x, y, 0., 2., 1.4) for x, y in vertices]
+    return vertices, states, [total]*3
+  ####
+
+  a, b, c, d = (0., 0.), (1., 0.), (1., 1.), (0., 1.)
+  first = triangle((a, b, c))
+  for second in (triangle((a, c, d)), triangle((a, d, c))):
+    net, pairs, count = _outer_balance([first, second])
+    assert (pairs, count) == (1, 4) and max(net) < 1.e-14
+  ####
+  with pytest.raises(ValueError, match='Non-cancelling'):
+    _outer_balance([first, triangle((a, c, d), total=300100.)])
+  ####
+  with pytest.raises(ValueError, match='Disconnected'):
+    _outer_balance([first, triangle(((2., 0.), (3., 0.), (3., 1.)))])
+  ####
+####
+
+
+def test_reflected_ledger_keeps_the_original_jump_and_worst_polygon_separate():
+  rows = _csv('reflected_balance_v1.csv')
+  assert [(int(r['samples']), int(r['cell'])) for r in rows] == list(product((9, 17, 33, 65), (1, 2, 3)))
+  for r in rows:
+    assert int(r['shared_faces']) > 0 and int(r['perimeter_faces']) > 0
+    assert r['production_allowed'] == 'no'
+    if r['cell'] == '1':
+      assert r['jump_verified'] == r['local_check'] == 'True'
+      assert not r['worst_polygon'] and not r['worst_kind']
+    else:
+      assert r['jump_verified'] == r['local_check'] == 'False'
+      assert r['worst_kind'] == 'post-shock-shock-strip'
+      assert int(r['worst_polygon']) == int(r['samples'])-2
+      assert float(r['peak_jump_bound']) > 1.e-8
+      assert float(r['peak_transverse_momentum_bound']) > 1.e-7
+      assert float(r['peak_transverse_momentum_bound']) > float(r['net_transverse_momentum_bound'])
+      if int(r['samples']) >= 33:
+        assert float(r['five_point_jump_bound']) < 1.e-8
+      ####
+    ####
+  ####
+####
+
+
 def _region(zone_id, points, scale=1.0):
   from exhaust_plume.contracts import AxisymmetricZoneData
 

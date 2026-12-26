@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from math import isfinite, tan
+from collections import defaultdict
+from math import ceil, floor, fsum, hypot, isfinite, log10, tan
 
 from exhaust_plume.models.moc import (
   CharacteristicState,
@@ -86,7 +87,147 @@ def _first_cell(n):
 ####
 
 
-def _chain(n, seed):
+def _outer_balance(cells):
+  """Cancel paired faces and independently integrate the remaining physical perimeter.
+
+  Use the same shared R*T0 and endpoint scale as the per-element Euler audit.
+  A field with unmatched internal faces must fail before it can report a balance.
+  """
+  from exhaust_plume.validation.moc_euler import _flux_dot_normal, _primitive
+
+  edges = defaultdict(list)
+  for vertices, states, pressures in cells:
+    gas = [_primitive(s, p) for s, p in zip(states, pressures, strict=True)]
+    if len(gas) != len(vertices) or len(gas) < 3:
+      raise ValueError('Incomplete control polygon')
+    ####
+    area2 = fsum(x*v-y*u for (x, y), (u, v) in zip(vertices, (*vertices[1:], vertices[0]), strict=True))
+    if not area2 or not isfinite(area2):
+      raise ValueError('Degenerate control polygon')
+    ####
+    for i, a in enumerate(vertices):
+      j = (i+1) % len(vertices)
+      b = vertices[j]
+      left, right = (a, b) if area2 > 0 else (b, a)
+      normal = (right[1]-left[1], left[0]-right[0])
+      if not hypot(*normal):
+        raise ValueError('Zero-length face')
+      ####
+      pair = tuple(zip(_flux_dot_normal(gas[i], *normal), _flux_dot_normal(gas[j], *normal), strict=True))
+      integral = tuple(.5*(f+g) for f, g in pair)
+      scales = tuple(max(abs(f), abs(g)) for f, g in pair)
+      edges[tuple(sorted((a, b)))].append((left, right, integral, scales))
+    ####
+  ####
+  outer = []
+  path = {}
+  pairs = 0
+  for faces in edges.values():
+    a, b, flux_a, scale_a = faces[0]
+    if len(faces) == 2:
+      c, d, flux_b, scale_b = faces[1]
+      if (a, b) != (d, c) or any(
+        abs(f+g) > 1.e-12*max(u, v)
+        for f, g, u, v in zip(flux_a, flux_b, scale_a, scale_b, strict=True)
+      ):
+        raise ValueError('Non-cancelling shared face')
+      ####
+      pairs += 1
+    elif len(faces) == 1 and a not in path:
+      path[a] = b
+      outer.append((flux_a, scale_a))
+    else:
+      raise ValueError('Non-manifold control mesh')
+    ####
+  ####
+  if not path:
+    raise ValueError('Missing perimeter')
+  ####
+  start = node = next(iter(path))
+  while node in path:
+    node = path.pop(node)
+  ####
+  if path or node != start:
+    raise ValueError('Disconnected or open perimeter')
+  ####
+  errors = []
+  for k in range(4):
+    net = fsum(values[k] for values, _ in outer)
+    denominator = fsum(scales[k] for _, scales in outer)
+    if not isfinite(net) or not isfinite(denominator) or denominator <= 0.:
+      raise ValueError('Invalid perimeter flux scale')
+    ####
+    errors.append(abs(net)/denominator)
+  ####
+  return errors, pairs, len(outer)
+####
+
+
+def _five_point_tangent(points, i):
+  """Differentiate x(y) on the uniform shock ordinates using only the sampled geometry."""
+  first = min(len(points)-5, max(0, i-2))
+  if first < 0 or i < 0 or i >= len(points):
+    raise ValueError('Five distinct shock ordinates required')
+  ####
+  line = points[first:first+5]
+  step = (line[4][1]-line[0][1])/4.
+  if step >= 0. or any(abs(y-line[0][1]-j*step) > 1.e-9*abs(step) for j, (_, y) in enumerate(line)):
+    raise ValueError('Expected uniformly descending shock ordinates')
+  ####
+  weights = ((-25, 48, -36, 16, -3), (-3, -10, 18, -6, 1), (1, -8, 0, 8, -1),
+             (-1, 6, -18, 10, 3), (3, -16, 36, -48, 25))
+  # Use the sample itself as origin to avoid cancellation far downstream.
+  dx = fsum(w*(x-points[i][0]) for w, (x, _) in zip(weights[i-first], line, strict=True))/12.
+  length = hypot(dx, step)
+  return dx/length, step/length
+####
+
+
+def _reflected_balance(field, audit, n, number):
+  from exhaust_plume.validation.moc_euler import _shock_jump_residuals
+
+  def bound(value):
+    if not isfinite(value) or value < 0.:
+      raise ValueError('Non-finite reflected-cell balance')
+    ####
+    scale = 10.**(4-floor(log10(max(value, 1.e-11))))
+    return max(1.e-11, ceil(value*scale)/scale)
+  ####
+
+  if not audit.field_topology_verified or not audit.cell_euler_residuals_finite or len(field.shock_boundary_points_m) != n:
+    raise ValueError('Incomplete reflected field for conservation study')
+  ####
+  points = field.shock_boundary_points_m
+  jumps = []
+  for i, (s, p, t, q) in enumerate(zip(
+    field.upstream_shock_boundary_states, field.upstream_shock_boundary_total_pressure_Pa,
+    field.post_shock_boundary_states, field.post_shock_boundary_total_pressure_Pa, strict=True,
+  )):
+    jumps.append(max(_shock_jump_residuals(s, p, t, q, _five_point_tangent(points, i))))
+  ####
+  if len(jumps) != n or len(audit.cell_euler_equation_residuals) != len(field.cells):
+    raise ValueError('Unmatched shock or control-volume samples')
+  ####
+  original = max(*audit.shock_jump_mass_residuals, *audit.shock_jump_momentum_residuals, *audit.shock_jump_energy_residuals)
+  peaks = [max(values) for values in zip(*audit.cell_euler_equation_residuals, strict=True)]
+  net, pairs, exterior = _outer_balance(field.cell_state_samples())
+  worst = max(range(len(field.cells)), key=audit.cell_euler_residuals.__getitem__)
+  labels = ('mass', 'axial_momentum', 'transverse_momentum', 'energy')
+  return dict(
+    samples=n, cell=number, polygons=len(field.cells), shared_faces=pairs, perimeter_faces=exterior,
+    peak_jump_bound=bound(original), five_point_jump_bound=bound(max(jumps)),
+    **{'peak_'+name+'_bound': bound(value) for name, value in zip(labels, peaks, strict=True)},
+    **{'net_'+name+'_bound': bound(value) for name, value in zip(labels, net, strict=True)},
+    # Do not assign a significant location to floating-point noise.
+    worst_polygon=worst if max(peaks) > 1.e-11 else None,
+    worst_kind=field.cells[worst].cell_kind if max(peaks) > 1.e-11 else None,
+    jump_verified=audit.shock_jump_verified, local_check=audit.local_euler_consistency_verified,
+    production_allowed='no',
+  )
+####
+
+
+def _chain(n, seed, balances=None):
   planner = plan_first_cell_geometry_owned_research_chain(
     seed, start_x_m=0.5, end_x_m=8.0,
     reference=MocTerminalReflectionPatchAmbientClosureChainReference(
@@ -102,6 +243,14 @@ def _chain(n, seed):
     len(audits) == 3 and planner.research_audit_accepted
     and planner.handoff_links_verified and planner.cell_count == 3
   )
+  if balances is not None:
+    if not connected:
+      raise ValueError(f'Cannot publish a detached reflected field at {n} samples')
+    ####
+    for number, (field, audit) in enumerate(zip(planner.physical_fields, audits, strict=True), 1):
+      balances.append(_reflected_balance(field, audit, n, number))
+    ####
+  ####
   verified = connected and all(a.local_euler_consistency_verified for a in audits)
   worst = max(audits, key=lambda a: a.maximum_cell_euler_residual or 0.0) if connected else None
   status = 'incomplete_chain' if worst is None else worst.status.value
@@ -153,12 +302,18 @@ def _entropy(n):
 ####
 
 
-def run_first_cell_checks():
+def run_first_cell_checks(*, balances=None):
   seeds = {n: _first_cell(n) for n in (9, 17, 33)}
+  chains = [_chain(n, seed, balances) for n, (seed, _) in seeds.items()]
+  if balances is not None:
+    # Separate refinement control. The original twelve gates retain
+    # their sample counts and the same Euler and shock tolerances.
+    _chain(65, _first_cell(65)[0], balances)
+  ####
   return [
     *(row for _, row in seeds.values()),
     *(_reflected(n) for n in seeds),
     *(_entropy(n) for n in seeds),
-    *(_chain(n, seed) for n, (seed, _) in seeds.items()),
+    *chains,
   ]
 ####

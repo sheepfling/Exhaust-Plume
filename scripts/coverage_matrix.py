@@ -205,7 +205,7 @@ def component_checks():
 ####
 
 
-def summary(plan, probes, rows, checks, flow, washed, train, plume):
+def summary(plan, probes, rows, checks, flow, washed, train, plume, balances):
   from scripts.coverage_full import roadmap_section
   from scripts.coverage_sizes import size_summary
 
@@ -281,6 +281,29 @@ def summary(plan, probes, rows, checks, flow, washed, train, plume):
     *[f"| {r['gate']} | {r['case']} | {r['samples']} | {r['max_cell_euler_residual'] or '—'} | {r['limit']} | {r['local_check']} |" for r in flow],
     '',
     *wrap(plan['flow_limits'], width=96, break_on_hyphens=False),
+    '',
+    '#### Which part of the reflected chain fails?',
+    '',
+    'The [per-cell balances](coverage/reflected_balance_v1.csv) follow a separate planar test',
+    'through three cells. Each shock cell contains many small control polygons. The table',
+    'compares the largest imbalance in any polygon with that of the complete perimeter.',
+    'It uses a common total temperature and normalizes each equation by its own flux scale.',
+    'Shared faces must have opposite orientations and cancelling fluxes. The five-point',
+    'column changes only the reconstruction of the shock direction. It has no role in',
+    'the original acceptance check. Reported bounds have a floor of 1e-11.',
+    '',
+    '| Samples | Cell | Jump | Five-point jump | Peak mass | Peak axial momentum | Peak transverse momentum | Peak energy | Worst net |',
+    '| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
+    *[f"| {r['samples']} | {r['cell']} | {r['peak_jump_bound']:.3g} | {r['five_point_jump_bound']:.3g} | "
+      f"{r['peak_mass_bound']:.3g} | {r['peak_axial_momentum_bound']:.3g} | "
+      f"{r['peak_transverse_momentum_bound']:.3g} | {r['peak_energy_bound']:.3g} | "
+      f"{max(v for k, v in r.items() if k.startswith('net_')):.3g} |" for r in balances],
+    '',
+    'At 65 samples the five-point direction brings the maximum jump under 1e-8. The',
+    'largest local transverse momentum error in the two continued cells still exceeds',
+    'the 1e-7 polygon limit. It occurs beside the shock at the centerline. The 65-sample',
+    'calculation is an additional diagnostic. It leaves the count of twelve checks above',
+    'unchanged. This planar study does not qualify the circular plumes.',
     '',
     '### Shock-train continuation and decay (WP3-T)',
     '',
@@ -541,9 +564,10 @@ def build(plan, probes, *, refresh_sizes=False):
     'summary': train_summary(handoffs), 'cutoffs': list(cutoff_checks()),
     'march_summary': march_summary(marches), 'controls': controls, 'runs': marches, 'refinement': refinement,
   }
-  flow = run_first_cell_checks()
+  balances = []
+  flow = run_first_cell_checks(balances=balances)
   checks = component_checks()
-  master = master.split(START)[0] + summary(plan, points, rows, checks, flow, washed, train, plume) + master.split(END)[1]
+  master = master.split(START)[0] + summary(plan, points, rows, checks, flow, washed, train, plume, balances) + master.split(END)[1]
   # The offline viewer uses the same row data as the CSV, including all unrun groups.
   fields = list(rows[0])
   def encode(value):
@@ -555,7 +579,7 @@ def build(plan, probes, *, refresh_sizes=False):
     '{"plan":' + encode(plan) + ',"checks":' + encode(checks) +
     ',"full":' + encode(overview(full_runs, full_controls)) +
     ',"train":' + encode(train) + ',"flow":' + encode(flow) + ',"fields":' + encode(fields) +
-    ',"points":[\n' + ',\n'.join(map(encode, points)) +
+    ',"balances":' + encode(balances) + ',"points":[\n' + ',\n'.join(map(encode, points)) +
     '\n],"rows":[\n' + ',\n'.join(encode(list(row.values())) for row in rows) + '\n]}'
   )
   template = (ROOT / 'scripts/coverage_matrix.html').read_text(encoding='utf-8')
@@ -580,6 +604,7 @@ def build(plan, probes, *, refresh_sizes=False):
     COVERAGE / 'regions_partition_v1.csv': csv_text(partition_rows),
     COVERAGE / 'probes_v1.csv': csv_text(points),
     COVERAGE / 'first_cell_v1.csv': csv_text(flow),
+    COVERAGE / 'reflected_balance_v1.csv': csv_text(balances),
     COVERAGE / 'train_cutoffs_v1.csv': csv_text(train['cutoffs']),
     COVERAGE / 'train_handoffs_v1.csv': csv_text(handoffs),
     COVERAGE / 'full.html': render_full_html(full_cases, full_plots),

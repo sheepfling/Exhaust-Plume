@@ -6,6 +6,35 @@ describe their respective candidates.
 
 ## Operating envelope results
 
+### 2026-12-26 — Conserving flux between reflected cells
+
+The [per-cell audit](coverage/reflected_balance_v1.csv) separates the
+shock jump, the strongest local error and the net boundary flux for
+each of three planar cells at 9, 17, 33 and 65 samples. With a common
+total temperature, it checks mass, both momentum components and energy
+using the same normalized gas states as the independent Euler audit.
+Each shared face has a partner carrying opposite flux. This adds twelve
+diagnostic rows and no operating points to the full-plume study.
+
+At 65 samples, reconstructing direction from five shock positions
+reduces the largest relative jump from 8.23e-8 or less to 6.32e-10
+or less. In cells 2 and 3, transverse momentum in the post-shock strip
+next to the centerline still misses the 1e-7 limit by a factor of about
+2,660. The relative net mass errors are 1.06e-7 and 2.98e-7. The
+alternate directions are diagnostic only. Both continued cells remain
+open under the original audit.
+
+In the separate alternating-source test the reflected shock now turns
+inward by default. Integrating the trace from the weak end more
+accurately brings the spacing change between 17 and 33 samples from
+0.123 mm to 0.0377 mm. The change from 33 to 65 samples is 0.00247 mm.
+The 9 to 17 comparison still misses the 0.1 mm gate at 0.124 mm.
+Compensated sums also improve cancellation on the coupled Euler
+boundary. All 252 selected tests pass, including 21 earlier failures
+among the 248 shared with the previous run. The full plume uses a
+separate circular annular model. These planar tests do not establish
+its absolute spacing or decay distance.
+
 ### 2026-12-26 — Design and discharge states
 
 The [size guide](coverage/sizes.html) now compares the ideal choked

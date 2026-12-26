@@ -8,6 +8,6 @@ WP3-A,Weak reflected terminal,33,7.453e-08,1e-07,pass,converged_global_reflected
 WP3-B,Variable-entropy first wedge,9,0.009694,0.01,pass,converged_euler_ambient_first_wedge_internal_characteristic_field,no
 WP3-B,Variable-entropy first wedge,17,0.009972,0.01,pass,converged_euler_ambient_first_wedge_internal_characteristic_field,no
 WP3-B,Variable-entropy first wedge,33,0.01011,0.01,open,euler_ambient_first_wedge_entropy_characteristic_euler_residual_failure,no
-WP3-R,Three-cell reflected chain,9,0.0002933,1e-07,open,euler_audit_shock_jump_failure,no
-WP3-R,Three-cell reflected chain,17,0.000321,1e-07,open,euler_audit_shock_jump_failure,no
-WP3-R,Three-cell reflected chain,33,0.0003072,1e-07,open,euler_audit_shock_jump_failure,no
+WP3-R,Three-cell reflected chain,9,0.0002976,1e-07,open,euler_audit_shock_jump_failure,no
+WP3-R,Three-cell reflected chain,17,0.0003221,1e-07,open,euler_audit_shock_jump_failure,no
+WP3-R,Three-cell reflected chain,33,0.0003074,1e-07,open,euler_audit_shock_jump_failure,no

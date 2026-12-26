@@ -33,6 +33,7 @@
 [All operating groups](coverage/matrix_v1.csv) ·
 [Individual cases](coverage/probes_v1.csv) ·
 [First-cell and conservation checks](coverage/first_cell_v1.csv) ·
+[Reflected cell balances](coverage/reflected_balance_v1.csv) ·
 [Shock-train handoffs](coverage/train_handoffs_v1.csv) ·
 [Decay thresholds](coverage/train_cutoffs_v1.csv) ·
 [Scope, evidence and gates](coverage/plan_v1.json)
@@ -238,7 +239,7 @@ failures remain visible below and still limit the physical claims.
 
 <!-- coverage:start -->
 
-Screening baseline `f0412d1b` · 2026-12-26
+Screening baseline `bb3f42f4` · 2026-12-26
 
 **3,276 planning groups · 10 original shock groups · 216 original shock points · 0 products externally accepted.**
 
@@ -447,9 +448,9 @@ Each row gives the largest normalized cell residual. A pass also requires the ap
 | WP3-B | Variable-entropy first wedge | 9 | 0.009694 | 0.01 | pass |
 | WP3-B | Variable-entropy first wedge | 17 | 0.009972 | 0.01 | pass |
 | WP3-B | Variable-entropy first wedge | 33 | 0.01011 | 0.01 | open |
-| WP3-R | Three-cell reflected chain | 9 | 0.0002933 | 1e-07 | open |
-| WP3-R | Three-cell reflected chain | 17 | 0.000321 | 1e-07 | open |
-| WP3-R | Three-cell reflected chain | 33 | 0.0003072 | 1e-07 | open |
+| WP3-R | Three-cell reflected chain | 9 | 0.0002976 | 1e-07 | open |
+| WP3-R | Three-cell reflected chain | 17 | 0.0003221 | 1e-07 | open |
+| WP3-R | Three-cell reflected chain | 33 | 0.0003074 | 1e-07 | open |
 
 The uniform first cell and the weak reflected terminal solve are separate references. The
 four-triangle wedge misses its limit at 33 samples. Both handoffs in the reflected chain carry
@@ -457,6 +458,37 @@ state, but cells 2 and 3 fail the shock jump and flux audits. The downstream mix
 boundary remains open. The full plume combines a separate annular launch and entraining flow.
 Radial grid agreement screens the numerical stop. Pressure amplitudes, crosswind shape and
 mixing distance are unqualified.
+
+#### Which part of the reflected chain fails?
+
+The [per-cell balances](coverage/reflected_balance_v1.csv) follow a separate planar test
+through three cells. Each shock cell contains many small control polygons. The table
+compares the largest imbalance in any polygon with that of the complete perimeter.
+It uses a common total temperature and normalizes each equation by its own flux scale.
+Shared faces must have opposite orientations and cancelling fluxes. The five-point
+column changes only the reconstruction of the shock direction. It has no role in
+the original acceptance check. Reported bounds have a floor of 1e-11.
+
+| Samples | Cell | Jump | Five-point jump | Peak mass | Peak axial momentum | Peak transverse momentum | Peak energy | Worst net |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 9 | 1 | 1e-11 | 1e-11 | 1e-11 | 1e-11 | 1e-11 | 1e-11 | 1e-11 |
+| 9 | 2 | 5.26e-06 | 2.87e-07 | 0.000127 | 9.86e-05 | 0.000298 | 0.000127 | 1.84e-06 |
+| 9 | 3 | 5.26e-06 | 2.87e-07 | 0.000127 | 9.86e-05 | 0.000298 | 0.000127 | 2.03e-06 |
+| 17 | 1 | 1e-11 | 1e-11 | 1e-11 | 1e-11 | 1e-11 | 1e-11 | 1e-11 |
+| 17 | 2 | 1.32e-06 | 3.85e-08 | 0.000138 | 0.000107 | 0.000322 | 0.000138 | 5.18e-07 |
+| 17 | 3 | 1.32e-06 | 3.85e-08 | 0.000138 | 0.000107 | 0.000322 | 0.000138 | 7.09e-07 |
+| 33 | 1 | 1e-11 | 1e-11 | 1e-11 | 1e-11 | 1e-11 | 1e-11 | 1e-11 |
+| 33 | 2 | 3.29e-07 | 4.97e-09 | 0.000132 | 0.000103 | 0.000307 | 0.000132 | 1.88e-07 |
+| 33 | 3 | 3.29e-07 | 4.97e-09 | 0.000132 | 0.000103 | 0.000307 | 0.000132 | 3.8e-07 |
+| 65 | 1 | 1e-11 | 1e-11 | 1e-11 | 1e-11 | 1e-11 | 1e-11 | 1e-11 |
+| 65 | 2 | 8.22e-08 | 6.32e-10 | 0.000114 | 8.9e-05 | 0.000266 | 0.000114 | 1.06e-07 |
+| 65 | 3 | 8.22e-08 | 6.32e-10 | 0.000114 | 8.9e-05 | 0.000266 | 0.000114 | 2.98e-07 |
+
+At 65 samples the five-point direction brings the maximum jump under 1e-8. The
+largest local transverse momentum error in the two continued cells still exceeds
+the 1e-7 polygon limit. It occurs beside the shock at the centerline. The 65-sample
+calculation is an additional diagnostic. It leaves the count of twelve checks above
+unchanged. This planar study does not qualify the circular plumes.
 
 ### Shock-train continuation and decay (WP3-T)
 
@@ -581,7 +613,7 @@ Prioritize complete plume dimensions, field quality and the pressure limits of r
 | **WP3-A** Extend the first cell beyond uniform flow | Partial | The axial reference and weak terminal case pass at 9, 17 and 33 samples. Resolve characteristic intersections for nonuniform postshock flow and verify the complete perimeter, jumps and cell fluxes below 1e-7 on independent cases. |
 | **WP3-B** Conserve the variable-entropy wedge | Research | Resolve the 33-sample failure by refining the four-triangle discretization. Retain the six characteristic equations, pressure lineage and 0.01 local limit. Then verify the first forward pair and the downstream boundary. |
 | **WP3-C** Couple the global field | Next | Find a forward interface update that decreases the signed conservative residual after a fresh field solve. Verify both sides, ambient boundaries and conservative fluxes across distinct cases and meshes. |
-| **WP3-R** Conserve the reflected chain | Partial | Reconstruct the shock normals in cells 2 and 3 and close the individual mass, momentum and energy balances below 1e-7. Repeat on distinct meshes and sources, check overlap and compare held-out cell lengths. |
+| **WP3-R** Conserve the reflected chain | Partial | Check the shock normal with a five-point derivative and retain the original chord test. Correct transverse momentum at the shock near the centerline in cells 2 and 3. Close individual polygon and perimeter mass, momentum and energy balances below 1e-7. Repeat on distinct meshes and sources, check overlap and compare held-out cell lengths. |
 | **WP3-P** Map pressure transitions | Partial | Sweep ambient pressure, altitude and reservoir-to-ambient ratios from 1.02 to 100. Check unchoked, sonic, internal-shock and supersonic exits. Resolve expansion from a sonic opening. Establish separation and Mach-disk boundaries. Replace bulk estimates with resolved profiles where possible. |
 | **WP3-V** Establish low-density limits | Partial | Screen the ambient and unmixed core by mean free path. Compare uniform and angular profiles at six density levels on three grids. Preserve the limiting streamline and check the radial model against independent data beyond the sonic example. Resolve a kinetic transition and any remaining dilution before claiming plume length in rarefied gas. |
 | **WP3-N** Qualify nozzle families | Partial | Twenty-one geometry tracks at one throat and reservoir separate cone angle, area ratio and contour. Similarity rescales a design at fixed wall slopes and checks changes in continuum limits. Measure size effects, projected discharge, radial profiles, total pressure loss and off-design wall behavior. |
@@ -879,9 +911,13 @@ point states after the interfaces and wave geometry change.
 ### Parallel solver investigations
 
 Keep the signed uniform cell and weak terminal case as regression controls
-(WP3-A). Refine the 33-sample variable-entropy wedge (WP3-B). Compare the
-fitted shock tangents in the continued cells with the flux audit normals
-and close the failing jumps and balances (WP3-R). Keep the tolerances fixed.
+(WP3-A). Refine the 33-sample variable-entropy wedge (WP3-B). For WP3-R
+start with the final post-shock strip at the centerline. Check its area,
+face states and fluxes against the adjacent characteristic cells. The
+[per-cell audit](coverage/reflected_balance_v1.csv) shows why improving
+the shock direction alone leaves transverse momentum out of balance.
+Recheck both the local and perimeter balances at each refinement. Keep
+the tolerances fixed.
 
 Hold the second baseline nozzle and gas fixed between
 `geometry-2-pressure-2` (10,000 Pa, marginal geometry) and
@@ -948,9 +984,10 @@ Eleven local lanes passed together on Python 3.12 (1,146 tests). The planar
 method-of-characteristics and governance lanes remain open. The eight targeted
 planar modules moved from 90 failures on the earlier checkpoint to 200 tests
 passing in focused runs on the signed solver checkpoint. Several tests now
-separate valid reference inputs from rejected geometry. Eleven more
-reflected-flow tests now pass with the correct compression direction. The
-broader reflected-domain run remains partial. The moving-interface line
+separate valid reference inputs from rejected geometry. A later check
+of inward reflection, spacing and boundary sums passed all 252 selected
+tests, including 21 that previously failed. The broader reflected-domain
+run remains partial. The moving-interface line
 search still fails to reduce the signed conservative residual. All five
 zone tests passed on rerun. Both whitepaper checks still need a reproducible
 source and figure set. The offline package smoke test passed.
