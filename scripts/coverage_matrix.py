@@ -517,7 +517,7 @@ def build(plan, probes):
 
   handoffs = list(handoff_checks(probes))
   whole = FullStudy()
-  marches, cycles, controls, records, plots, refinement = run_annular_study(points, rows, on_profile=whole.accept)
+  marches, cycles, controls, records, plots, refinement = run_annular_study(points, rows)
   full_runs, full_cases, full_plots, full_controls = whole.finish(rows)
   plume = (full_runs, full_controls)
   train = {

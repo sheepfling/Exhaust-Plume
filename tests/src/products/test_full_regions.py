@@ -492,6 +492,7 @@ console.log(JSON.stringify([r,blocked,resizeCase(c,.02)]));
   assert actual['config']['geometry']['exit_area_m2'] == pytest.approx(expected['config']['geometry']['exit_area_m2'])
   assert actual['ambient_knudsen'] == pytest.approx(expected['ambient_knudsen'])
   assert actual['maximum_core_knudsen'] == pytest.approx(expected['maximum_core_knudsen'])
+  assert actual['decay_range'] == pytest.approx(expected['decay_range'])
   assert actual['shock_end_m'] == pytest.approx(expected['shock_end_m'])
   assert actual['plume_end_m'] == pytest.approx(expected['plume_end_m'])
   for key in ('retained', 'disturbance_limits'):
@@ -513,6 +514,33 @@ console.log(JSON.stringify([r,blocked,resizeCase(c,.02)]));
     assert entry['plume_end_m'] is None and entry['wave_count'] is None and 'retained' not in entry
     FullPlumeCase.model_validate_json(json.dumps(entry['config']), strict=True)
   ####
+  assert window['decay_range'] is None
   assert window['route'] == 'free' and window['plume_end_m'] is None
   assert window['retained']['path_length_m'] == pytest.approx(vacuum['retained']['path_length_m']*2**.5)
+####
+
+
+def test_resolution_interval_uses_each_mapped_grid_and_excludes_partial_and_unresolved_runs():
+  case = _case(verification_rings=[8, 12, 24])
+  record = full_record(solve_full_plume(case))
+  checks = record['radial_checks']
+  assert [r['rings'] for r in checks] == [8, 12, 16, 24]
+  counts = [r['cells'] for r in checks]
+  lengths = [r['coupled_candidate_m'] for r in checks]
+  assert record['decay_range'] == pytest.approx({
+    'minimum_cells': min(counts), 'maximum_cells': max(counts), 'earliest_m': min(lengths), 'latest_m': max(lengths),
+    'relative_span': (max(lengths)-min(lengths))/record['shock_end_m'],
+  })
+  for grid in checks:
+    refined = case.model_copy(update={'march': case.march.model_copy(update={'rings': grid['rings']}), 'verification_rings': ()})
+    actual = solve_full_plume(refined)
+    assert actual.shock_end_m == pytest.approx(grid['coupled_candidate_m'], rel=2.e-8)
+    assert full_record(actual)['decay_range'] is None
+  ####
+  limit = case.extent.model_copy(update={'max_arc_length_m': 1.5})
+  cropped = full_record(solve_full_plume(case.model_copy(update={'extent': limit})))
+  assert cropped['shock_end_m'] is None and cropped['decay_range'] is None
+  disputed = full_record(solve_full_plume(_case(ambient_pressure_Pa=100., verification_rings=[64])))
+  assert disputed['route'] == 'bulk' and disputed['decay_range'] is None
+  assert any(g['coupled_candidate_m'] is not None for g in disputed['radial_checks'])
 ####

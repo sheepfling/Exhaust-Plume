@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import lru_cache
 from math import log, pi, sqrt
 
 import numpy as np
 
+from exhaust_plume.models.nozzle import NozzleExitState
 from exhaust_plume.models.plume.full_source import Discharge, FullPlumeCase, SonicExit, design_exit
 from exhaust_plume.models.shock_train.annular import (
-  AnnularCell, AnnularSections, AnnularStop, AnnularTrain, exit_rings, solve_annular_train,
+  AnnularCell, AnnularSections, AnnularSettings, AnnularStop, AnnularTrain, exit_rings, solve_annular_train,
 )
 
 
@@ -38,6 +40,28 @@ def _grid(result: AnnularTrain) -> ReferenceGrid:
   return ReferenceGrid(result.settings.rings, result.stop.value, len(result.cells), result.shock_train_end_x_m,
                        float(s.x_m[-1]), max(result.fluxes.max_relative_errors),
                        float(np.min(s.static_temperature_K)), float(np.min(ma)), result.rejected_steps)
+####
+
+
+@dataclass(frozen=True)
+class _GridLaunch:
+  exit_state: NozzleExitState
+  pressure_Pa: float
+  settings: AnnularSettings
+  lip_slope: float
+####
+
+
+@lru_cache(maxsize=32)
+def _verify_grid(launch: _GridLaunch) -> ReferenceGrid:
+  """Retain only the audited summary across winds with exactly the same physical launch.
+
+  Wind and dilution affect the later mapping of the distance. The complete
+  grid march and reconstructed flux audit depend only on these frozen inputs.
+  """
+  result = solve_annular_train(launch.exit_state, launch.pressure_Pa, launch.settings,
+                               pressure_match_rtol=1.e-10, exit_lip_slope=launch.lip_slope)
+  return _grid(result)
 ####
 
 
@@ -259,7 +283,7 @@ def solve_core(case: FullPlumeCase, source: Discharge, *, reference: AnnularTrai
       if isinstance(e, SonicExit):
         raise ValueError('Reference nozzle changed to a sonic opening')
       ####
-      checks.append(_grid(solve_annular_train(e, pa, settings, pressure_match_rtol=1.e-10, exit_lip_slope=source.lip_slope)))
+      checks.append(_verify_grid(_GridLaunch(e, pa, settings, source.lip_slope)))
     ####
     grids = tuple(sorted(checks, key=lambda item: item.rings))
     stops = {item.stop for item in grids}

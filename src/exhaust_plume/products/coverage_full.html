@@ -307,7 +307,7 @@ function resizeCase(c,throat){
   return out;
  }
  for(const key of ['shock_end_m','plume_end_m'])if(c[key]!=null)resized[key]=c[key]*f;
- for(const key of ['retained','disturbance_limits','wind_control'])if(c[key])resized[key]=distances(c[key]);
+ for(const key of ['retained','disturbance_limits','wind_control','decay_range'])if(c[key])resized[key]=distances(c[key]);
  for(const key of ['radial_checks','cells','dilution','concentration_regions'])resized[key]=c[key].map(distances);
  resized.exhaust_diameters=Object.fromEntries(Object.entries(c.exhaust_diameters).map(([key,val])=>[key,distances(val)]));
  resized.maximum_core_knudsen=c.maximum_core_knudsen==null?null:c.maximum_core_knudsen/f;
@@ -677,7 +677,7 @@ function shocks(){
   if(g.rings===rule.rings)tr.className='current';
  }
  const candidates=c.radial_checks.map(g=>g.coupled_candidate_m),counts=c.radial_checks.map(g=>g.cells);
- const variation=decay&&candidates.length>1?' Across '+candidates.length+' grids, '+Math.min(...counts)+' to '+Math.max(...counts)+' cells give lengths from '+metres(Math.min(...candidates))+' to '+metres(Math.max(...candidates))+'.':'';
+ const variation=decay&&candidates.length>1?' Across '+candidates.length+' grids, '+Math.min(...counts)+' to '+Math.max(...counts)+' cells give lengths from '+metres(Math.min(...candidates))+' to '+metres(Math.max(...candidates))+'. The spread is '+pct((Math.max(...candidates)-Math.min(...candidates))/c.shock_end_m)+' of the primary length. This grid comparison cannot establish the physical error.':'';
  $('radial').open=c.train_status==='grid-disagreement';
  for(const id of ['cycle','detail','cycleList','detailNote'])$(id).hidden=!have;
  const summary={
@@ -755,6 +755,16 @@ function numbers(){
  const thin=c.maximum_core_knudsen!=null&&c.maximum_core_knudsen>config.knudsen_limit;
  $('status').className=(open||bulk||c.uniform_atmosphere_caution||strong||thin)?'caution':'';
  $('status').replaceChildren();line($('status'),'strong',title+'. ');$('status').append(note+(c.uniform_atmosphere_caution?' Size exceeds 10% of one atmospheric scale height. A uniform atmosphere is a strong assumption here.':''));
+ if(c.decay_range){
+  const band=c.decay_range;
+  const count=band.minimum_cells===band.maximum_cells?band.minimum_cells:band.minimum_cells+'–'+band.maximum_cells;
+  $('status').append(' '+config.march.rings+' rings give '+c.wave_count+' cells ending at '+metres(c.shock_end_m)+
+   '. The '+c.radial_checks.length+' grids give '+count+' cells and end distances from '+metres(band.earliest_m)+' to '+metres(band.latest_m)+'.');
+ }
+ if(c.train_status==='grid-disagreement'){
+  const stops=c.radial_checks.filter(v=>v.coupled_candidate_m==null).map(v=>v.rings);
+  $('status').append(' Grids stopping before pressure decay · '+stops.join(', ')+' rings. Shock count and end distance are unavailable.');
+ }
  localConcentrations(c);windComparison(c);
  if(c.wind_coupled)$('status').append(' Crosswind penetration is too large on average in two air-jet comparisons. Treat drift and reach as exploratory.');
  if(strong)$('status').append(' Large design pressure mismatch. A Mach disk or separated flow could invalidate the computed cells.');
@@ -847,6 +857,9 @@ const planes=[
  ['mean','1% section average · m',r=>r.plume_end_m&&r.dilution.find(v=>v.exhaust_fraction===.01)?.arc_m],
  ['cells','Complete cells',r=>r.wave_count],
  ['decay','Shock end · m',r=>r.shock_end_m],
+ ['earliest','Earliest decay on grids · m',r=>r.decay_range?.earliest_m],
+ ['latest','Latest decay on grids · m',r=>r.decay_range?.latest_m],
+ ['gridWidth','Spread of decay distances · %',r=>r.decay_range&&r.decay_range.relative_span*100],
  ['temperature','Highest temperature · K',r=>r.ranges.temperature_K[1]],
  ['minTemp','Lowest temperature · K',r=>r.ranges.temperature_K[0]],
  ['Mach','Highest Mach',r=>r.ranges.mach[1]],

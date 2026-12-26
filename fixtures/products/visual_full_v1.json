@@ -53,7 +53,7 @@
     "pressure_tolerance": 0.01,
     "persistence_cells": 2,
     "max_cells": 64,
-    "max_steps": 50000,
+    "max_steps": 75000,
     "max_axial_distance_m": null
   },
   "mixing": {
@@ -75,6 +75,6 @@
   "knudsen_limit": 0.01,
   "tail_stations": 161,
   "max_train_pressure_ratio": null,
-  "verification_rings": [32, 96],
+  "verification_rings": [32, 96, 128, 192],
   "unresolved_envelope": true
 }

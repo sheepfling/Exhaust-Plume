@@ -93,6 +93,19 @@ def full_record(flow: PlumeFlow, *, regions=None) -> dict:
     mapped = coupled_decay_distance(case, grid.rings, candidate) if candidate is not None else None
     grids.append(dict(asdict(grid), coupled_candidate_m=mapped))
   ####
+  span = None
+  if flow.shock_end_m and len(grids) > 1:
+    endpoints = [g['coupled_candidate_m'] for g in grids]
+    counts = [g['cells'] for g in grids]
+    if any(v is None or v <= 0 for v in endpoints):
+      raise ValueError('Incomplete grid comparison at the reported pressure endpoint')
+    ####
+    span = {
+      'minimum_cells': min(counts), 'maximum_cells': max(counts),
+      'earliest_m': min(endpoints), 'latest_m': max(endpoints),
+      'relative_span': (max(endpoints)-min(endpoints))/flow.shock_end_m,
+    }
+  ####
   cells = []
   for cell in core.cells[:flow.completed_cells]:
     i, j = cell.start_station, cell.end_station
@@ -107,7 +120,7 @@ def full_record(flow: PlumeFlow, *, regions=None) -> dict:
   return {
     **inputs,
     'uniform_atmosphere_caution': bool(scale and max(size.maximum_diameter_m, size.path_length_m) > .1*scale),
-    'radial_checks': grids, 'maximum_core_knudsen': _core_knudsen(flow),
+    'radial_checks': grids, 'decay_range': span, 'maximum_core_knudsen': _core_knudsen(flow),
     'route': core.route, 'train_status': core.stop, 'stop': flow.stop, 'extent_driver': list(flow.extent_driver),
     'wind_coupled': bool(case.wind_speed and core.route != 'free'),
     'wave_count': flow.completed_cells if cell_claim else None, 'cells': cells,

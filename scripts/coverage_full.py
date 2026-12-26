@@ -20,6 +20,8 @@ from exhaust_plume.products.plume_concentration import concentration_regions
 from scripts.coverage_probes import study_cases
 
 FIXTURE = Path(__file__).resolve().parents[1] / 'fixtures/products/visual_full_v1.json'
+CHECK_RINGS = (32, 96, 128, 192)
+FULL_GRIDS = (32, 64, 96, 128, 192)
 # Keep the existing three throat scales. At the common middle throat,
 # independently vary shape, exit angle and area ratio across the designs.
 SCALED = {'sonic': ('round', 1., 0.), 'cone': ('cone', 4., 15.), 'slender': ('cone', 4., 7.5),
@@ -65,7 +67,7 @@ def full_cases(march: AnnularSettings):
     case = FullPlumeCase(
       case_id=point.case_id, geometry=point.geometry, gas=point.gas, total_pressure_Pa=point.total_pressure_Pa,
       total_temperature_K=point.total_temperature_K, ambient_pressure_Pa=point.ambient_pressure_Pa,
-      ambient_temperature_K=point.ambient_temperature_K, march=march, verification_rings=(32, 96), unresolved_envelope=True,
+      ambient_temperature_K=point.ambient_temperature_K, march=march, verification_rings=CHECK_RINGS, unresolved_envelope=True,
       profile=RadialMixing(), mixing=PlumeMixing(crossflow_coefficient=1.),
     )
     yield 'original', None, case
@@ -236,12 +238,17 @@ def _row(flow, record, suite, height, name, group):
   for metric in ('max_temperature_difference_K', 'max_relative_speed_mps', 'max_exhaust_fraction'):
     row['final_'+metric] = (r['last_ring_extrema'] or {}).get(metric)
   ####
-  for grid in (32, 64, 96):
+  for key in ('minimum_cells', 'maximum_cells', 'earliest_m', 'latest_m', 'relative_span'):
+    row['decay_'+key] = (r['decay_range'] or {}).get(key)
+  ####
+  for grid in FULL_GRIDS:
     run = next((item for item in r['radial_checks'] if item['rings'] == grid), {})
     row[f'stop_{grid}'] = run.get('stop')
     row[f'rejected_steps_{grid}'] = run.get('rejected_steps')
     row[f'last_reference_{grid}_m'] = run.get('last_station_m')
     row[f'cells_{grid}'] = run.get('cells')
+    row[f'min_axial_mach_{grid}'] = run.get('minimum_axial_mach')
+    row[f'flux_error_bound_{grid}'] = run.get('maximum_flux_error')
     row[f'candidate_shock_end_{grid}_m'] = run.get('coupled_candidate_m')
   ####
   limits = r['disturbance_limits']
@@ -261,7 +268,7 @@ def _row(flow, record, suite, height, name, group):
 ####
 
 
-def _sensitivity(case, reference):
+def _sensitivity(case):
   from exhaust_plume.models.plume.full_plume import solve_full_plume
   from exhaust_plume.products.full_regions import dimensions
 
@@ -289,7 +296,10 @@ def _sensitivity(case, reference):
         settings[block][knob] = value
       ####
       c = FullPlumeCase.model_validate(settings)
-      flow = solve_full_plume(c, reference=reference if knob != 'radial_relaxation' else None)
+      flow = solve_full_plume(c)
+      if not flow.end_m:
+        raise ValueError(f'Unfinished sensitivity calculation for {knob}={value}: {flow.stop}')
+      ####
       d = dimensions(flow.sections)
       yield _round({
         'reference': case.case_id, 'changed_parameter': knob, 'value': value,
@@ -304,7 +314,7 @@ def _sensitivity(case, reference):
 
 
 class FullStudy:
-  """Consume the existing annular profiles in place and compute the other sources once."""
+  """Keep the five-grid runs for each dimensionless launch in one process."""
 
   def __init__(self, batch=None):
     self.example = FullPlumeCase.model_validate_json(FIXTURE.read_bytes(), strict=True)
@@ -314,7 +324,7 @@ class FullStudy:
     self.samples = {}
   ####
 
-  def accept(self, name, reference=None):
+  def accept(self, name):
     from exhaust_plume.products._visual_full import full_preview, full_record, source_record
     from exhaust_plume.products.full_regions import sample_sr, sample_xyz, solve_full_plume
     from scripts.coverage_matrix import group_key
@@ -333,7 +343,7 @@ class FullStudy:
                        'ambient_pressure_Pa': pa, 'regime': regime, 'exit_to_ambient_pressure_ratio': ratio})
       group = '.'.join(key)
       try:
-        flow = solve_full_plume(case, reference=reference)
+        flow = solve_full_plume(case)
       except SweepOverlapError:
         if not speed:
           raise
@@ -370,7 +380,7 @@ class FullStudy:
         if case != self.example:
           raise ValueError('Review the CLI example and its matrix input')
         ####
-        self.controls = list(_sensitivity(case, reference))
+        self.controls = list(_sensitivity(case))
       ####
       regions = concentration_regions(flow)
       record = full_record(flow, regions=regions)
@@ -531,7 +541,15 @@ def roadmap_section(runs, controls):
   compared = sum(r.get('control_plume_end_m') is not None for r in runs)
   limited = sum(r['uniform_atmosphere_caution'] for r in runs if r.get('plume_end_m') is not None)
   cold = sum(r['low_temperature_caution'] for r in runs if r.get('plume_end_m') is not None)
-  variable = sum(len({r[f'cells_{n}'] for n in (32, 64, 96)}) > 1 for r in runs if r['route'] == 'train')
+  trains = [r for r in runs if r['route'] == 'train']
+  variable = sum(r['decay_minimum_cells'] != r['decay_maximum_cells'] for r in trains)
+  newly_disputed = sum(r['route'] != 'train' and all(r.get(f'stop_{n}') == 'pressure-oscillation-decayed'
+                       for n in FULL_GRIDS[:3]) for r in runs)
+  fine_agree = sum(r['cells_128'] == r['cells_192'] for r in trains)
+  spans = sorted(r['decay_relative_span'] for r in trains)
+  widest = max(trains, key=lambda r: r['decay_relative_span'])
+  middle = .5*(spans[(len(spans)-1)//2]+spans[len(spans)//2])
+  failures = sum(any(r.get(f'stop_{n}') == 'nonphysical-state' for n in FULL_GRIDS) for r in runs)
   disputed = sum(r.get('train_status') == 'grid-disagreement' for r in runs)
   sample = [r for r in runs if r['source_id'] == 'T2-A2-G2-under']
   max_error = max(r['relative_error_bound'] for r in runs if r['route'] != 'rejected')
@@ -552,10 +570,17 @@ def roadmap_section(runs, controls):
     '| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |',
     *grid,
     '',
-    f"All three grids reach decay in the repeated-cell column. In {variable} of those runs, the count varies between 32, 64 and 96 rings. "
+    f"All five grids reach decay in the repeated-cell column. In {variable} of those runs, the count varies across 32, 64, 96, 128 and 192 rings. "
     f"In {disputed} additional runs the grids disagree about reaching decay. In {sonic} the axial sonic guard stops the march. "
     "Both groups stay in the bulk column. Failed trial steps are retried at reduced spacing and counted per grid. "
     f"The remaining {choked} bulk runs start at a choked circular opening and use a separate expansion.",
+    '',
+    f"The 128 and 192 ring checks withdraw {newly_disputed} pressure endpoints that the first three grids would have reported. "
+    f"Of {len(trains)} surviving runs, {fine_agree} agree on count between the finest two grids. "
+    f"The median spread in end distance across all five grids is {middle:.1%} of the 64-ring length. "
+    f"The largest spread is [{spans[-1]:.1%}](coverage/full.html#{widest['case_id']}). "
+    f"In {failures} runs at least one grid stops on a nonphysical state. Candidate lengths and failed grids remain in the operating data. "
+    "The observed range measures mesh sensitivity. It does not bound the physical error.",
     '',
     'Each positive-pressure case pairs still air and a 50 m/s crosswind. The sea-level reservoir study adds 1 and 5 m/s. '
     'In a rarefied atmosphere the wind row retains the straight launch only. '
@@ -596,7 +621,7 @@ def roadmap_section(runs, controls):
     '#### One fixed nozzle across altitude',
     '',
     'The same nozzle and reservoir now use the atmosphere table. Select a path length to inspect that run. '
-    'Widths are maximum outer diameters. The 64-ring count is shown only after the three grids reach pressure decay. '
+    'Widths are maximum outer diameters. The 64-ring count is shown only after all five grids reach pressure decay. '
     'Cold marks a temperature below 100 K. Scale marks dimensions above a tenth of a local scale height. '
     'Either caution can apply to just one member of the pair. Treat the large lengths as extrapolations.',
     '',
