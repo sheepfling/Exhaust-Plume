@@ -238,7 +238,7 @@ def _turn_grid(grid: np.ndarray, wind: float, impulse: float, case: FullPlumeCas
 ####
 
 
-def _trajectory(case: FullPlumeCase, core: CoreFlow):
+def _trajectory(case: FullPlumeCase, core: CoreFlow, extra_dilutions: tuple[float, ...] = ()):
   e = core.source
   D, j, w, mixing = e.diameter_m, e.impulse_mps, case.wind_speed, case.mixing
   along_reference, along_dilution = _equations(case, e)
@@ -270,7 +270,7 @@ def _trajectory(case: FullPlumeCase, core: CoreFlow):
       ####
       # Retain the actual threshold stations independent of sampling density.
       # Keep neighboring event nodes distinct from roundoff duplicates.
-      nodes = [*events.values(), *(-log(f) for f in (.5, .1, .05, .01))]
+      nodes = [*events.values(), *(-log(f) for f in (.5, .1, .05, .01)), *extra_dilutions]
       if isinstance(case.profile, AlignedMixing):
         # Once the core has transferred, the layer mean is exp(-q).
         # Retain the end of the pure plateau and both contacts of each
@@ -540,7 +540,15 @@ def _bound_bend(fields: PlumeSections, minimum: float) -> tuple[PlumeSections, B
 ####
 
 
-def _couple(case: FullPlumeCase, core: CoreFlow) -> PlumeFlow:
+def _couple(case: FullPlumeCase, core: CoreFlow, *, extra_dilutions: tuple[float, ...] = ()) -> PlumeFlow:
+  """Couple a pressure solution, optionally sampling more log mass ratios in its tail.
+
+  Additional stations never determine completion. They mark recovery
+  events lying inside the retained trajectory after core transfer.
+  """
+  if any(q < 0 or not np.isfinite(q) for q in extra_dilutions):
+    raise ValueError('Additional log mass ratios must be finite and nonnegative')
+  ####
   source = core.source
   if core.route == 'free':
     arc = core.x_m
@@ -549,7 +557,7 @@ def _couple(case: FullPlumeCase, core: CoreFlow) -> PlumeFlow:
     dilution, scale = np.zeros_like(arc), np.ones_like(arc)
     drivers = ()
   else:
-    arc, centers, dilution, scale, drivers = _trajectory(case, core)
+    arc, centers, dilution, scale, drivers = _trajectory(case, core, extra_dilutions)
   ####
   stop = 'mixed-to-thresholds' if core.has_tail else (core.window_stop or core.stop)
   limit = case.extent.max_arc_length_m

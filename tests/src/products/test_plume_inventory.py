@@ -1,6 +1,7 @@
 """Independent native ring and volume checks for the region gas summaries."""
 
 import csv
+from dataclasses import replace
 import json
 from math import pi
 from pathlib import Path
@@ -8,12 +9,13 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from exhaust_plume.models.plume.full_plume import _couple
 from exhaust_plume.products._visual_full import export_full, full_record
 from exhaust_plume.products.full_regions import (
   FullPlumeCase, _chord_bounds, dimensions, radial_edges, sample_sr, solve_full_plume, state_ranges,
 )
 from exhaust_plume.products.plume_concentration import concentration_regions
-from exhaust_plume.products.plume_inventory import spatial_inventory
+from exhaust_plume.products.plume_inventory import inventory_to_stations, spatial_inventory
 
 ROOT = Path(__file__).resolve().parents[3]
 FIXTURE = ROOT/'fixtures/products/visual_full_v1.json'
@@ -178,4 +180,54 @@ def test_disconnected_turning_rims_bound_extrema_between_samples():
   assert np.all(low >= np.asarray(left)-1.e-12) and np.all(high <= np.asarray(right)+1.e-12)
   assert np.allclose(left, low, atol=2.e-7, rtol=0.) and np.allclose(right, high, atol=2.e-7, rtol=0.)
   assert right[0] > 1.+2.*.8
+####
+
+
+@pytest.mark.parametrize('profile', ['aligned', 'uniform'])
+def test_station_inventory_reproduces_separately_cropped_cores_and_layers(profile):
+  case = _case()
+  if profile == 'aligned':
+    case = case.with_concentration_edges((.5, .1, .05, .01))
+  else:
+    case = case.model_copy(update={'profile': None})
+  ####
+  flow = solve_full_plume(case)
+  assert flow.core.route == 'train' and flow.core.sections is not None
+  n = len(flow.sections.arc_m)
+  m = int(np.flatnonzero(flow.sections.core_radius_m == 0.)[0])
+  event = .5*np.log1p(flow.sections.entrained_kgps[-1]/flow.core.source.mass_flow_kgps)
+  g = _couple(case, flow.core, extra_dilutions=(event, event))
+  q = np.log1p(g.sections.entrained_kgps/g.core.source.mass_flow_kgps)
+  assert np.count_nonzero(abs(q-event) < 1.e-10) == 1
+  assert g.end_m == pytest.approx(flow.end_m) and g.extent_driver == flow.extent_driver
+  assert g.shock_end_m == flow.shock_end_m and g.audit.maximum_error < 1.e-10
+  cuts = (n-1, 1, m//2, m, m+1, m, (m+n)//2)
+  cumulative = inventory_to_stations(flow, cuts)
+  assert list(cumulative) == sorted(set(cuts))
+
+  def prefix(group, k):
+    return replace(group, **{name: values[:k+1] for name, values in vars(group).items()})
+  ####
+
+  for k, summary in cumulative.items():
+    part = replace(flow, sections=prefix(flow.sections, k), profile=prefix(flow.profile, k) if flow.profile else None)
+    ref = spatial_inventory(part).regions[0]
+    assert ref['part'] == 'retained'
+    for field in ('volume_m3', 'gas_mass_kg', 'exhaust_mass_kg'):
+      assert summary[field] == pytest.approx(ref[field], rel=1.e-11)
+    ####
+    for name, stats in summary['fields'].items():
+      np.testing.assert_allclose(stats, ref['fields'][name], rtol=1.e-11)
+    ####
+  ####
+  for invalid in ((), (0,), (n,), (-1,), (True,), (2.5,)):
+    with pytest.raises(ValueError, match='station intervals'):
+      inventory_to_stations(flow, invalid)
+    ####
+  ####
+  for q in (-1., np.nan, np.inf):
+    with pytest.raises(ValueError, match='log mass'):
+      _couple(case, flow.core, extra_dilutions=(q,))
+    ####
+  ####
 ####

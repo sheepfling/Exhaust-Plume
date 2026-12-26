@@ -82,6 +82,15 @@ def _properties(volume, fields, mask=None) -> dict | None:
 ####
 
 
+def _core_properties(native, volume, span):
+  return _properties(volume, {
+    'temperature_K': native.static_temperature_K[span], 'pressure_Pa': native.static_pressure_Pa[span],
+    'density_kgpm3': native.density_kgpm3[span], 'mach': native.mach[span],
+    'speed_mps': np.hypot(native.axial_velocity_mps[span], native.radial_velocity_mps[span]), 'exhaust_fraction': 1.,
+  })
+####
+
+
 def _union(a, b) -> dict | None:
   """Combine disjoint subvolumes without averaging their means equally."""
   if a is None or b is None:
@@ -178,11 +187,7 @@ def spatial_inventory(flow: PlumeFlow, regions: tuple[ConcentrationRegion, ...] 
       span = slice(start, end+1)
       v = _ring_volumes(edges[span], weights[:, :, start:end])
       core_vol[span] += v
-      segment = _properties(v, {
-        'temperature_K': native.static_temperature_K[span], 'pressure_Pa': native.static_pressure_Pa[span],
-        'density_kgpm3': native.density_kgpm3[span], 'mach': native.mach[span],
-        'speed_mps': np.hypot(native.axial_velocity_mps[span], native.radial_velocity_mps[span]), 'exhaust_fraction': 1.,
-      })
+      segment = _core_properties(native, v, span)
       core = _union(core, segment)
       if segment and complete:
         # Do not count a truncated terminal interval as a completed cycle.
@@ -250,4 +255,47 @@ def spatial_inventory(flow: PlumeFlow, regions: tuple[ConcentrationRegion, ...] 
 ####
 
 
-__all__ = ('PlumeInventory', 'spatial_inventory')
+def inventory_to_stations(flow: PlumeFlow, stations: tuple[int, ...]) -> dict[int, dict]:
+  """Cumulative gas to specified station planes, integrated once per interval.
+
+  Successive regions extend a common prefix. Splitting the quadrature
+  on either side of an event plane avoids charging any of the *next*
+  half chord to the gas already present at that plane.
+  """
+  s, native = flow.sections, flow.core.sections
+  if not stations or any(isinstance(k, bool) or not isinstance(k, (int, np.integer))
+                         or k <= 0 or k >= len(s.arc_m) for k in stations):
+    raise ValueError('Choose occupied station intervals within the retained plume')
+  ####
+  layers = flow.profile.outer_radius_m if flow.profile else s.radius_m[:, None]
+  edges = np.column_stack((s.core_radius_m, layers))
+  fields = {key: _layer_values(flow, key) for key, _ in _FIELDS}
+  core = radial_edges(flow)
+  core_edges = np.column_stack((np.zeros(len(core)), core))
+  weights = _volume_weights(flow)
+  start = 0
+  total = None
+  result = {}
+  for end in sorted(set(stations)):
+    span = slice(start, end+1)
+    v = _ring_volumes(edges[span], weights[:, :, start:end])
+    segment = _properties(v, {key: values[span] for key, values in fields.items()})
+    if native is not None and start+1 < len(core):
+      last = min(end+1, len(core))
+      window = slice(start, last)
+      v = _ring_volumes(core_edges[window], weights[:, :, start:last-1])
+      core_segment = _core_properties(native, v, window)
+      segment = _union(segment, core_segment)
+    ####
+    total = _union(total, segment)
+    if total is None or not total['volume_m3'] > 0.:
+      raise ValueError('No gas volume upstream of this section')
+    ####
+    result[end] = total
+    start = end
+  ####
+  return result
+####
+
+
+__all__ = ('PlumeInventory', 'inventory_to_stations', 'spatial_inventory')
