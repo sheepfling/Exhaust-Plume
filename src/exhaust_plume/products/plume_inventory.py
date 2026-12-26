@@ -13,6 +13,7 @@ import numpy as np
 
 from exhaust_plume.products.full_regions import PlumeFlow, _FIELDS, _chord_bounds, _layer_values, dimensions, radial_edges
 from exhaust_plume.products.plume_concentration import ConcentrationRegion, _volume_weights, concentration_regions
+from exhaust_plume.products.plume_gas import region_gas
 
 
 @dataclass(frozen=True, eq=False)
@@ -140,12 +141,13 @@ def _geometry(s, outer, inner=None):
 ####
 
 
-def spatial_inventory(flow: PlumeFlow, regions: tuple[ConcentrationRegion, ...] | None = None) -> PlumeInventory:
+def spatial_inventory(flow: PlumeFlow, regions: tuple[ConcentrationRegion, ...] | None = None, *, include_gas: bool = False) -> PlumeInventory:
   """Measure all gas, core, mixing layer, cells, concentration bands and thresholds.
 
   Only rows of the same partition can be added. Thresholds are nested.
   Complete cells cover the core only, with the shared disk counted once
   as a boundary of zero volume. A single retained disk has no inventory.
+  Set include_gas to add stream and species masses and integrated energy.
   """
   if regions is None:
     regions = concentration_regions(flow)
@@ -240,6 +242,9 @@ def spatial_inventory(flow: PlumeFlow, regions: tuple[ConcentrationRegion, ...] 
     tip = [float(np.interp(row['end_m'], x, component)) for component in s.center_m.T]
     row['end_center_m'] = tuple(tip)
     row['end_drift_m'] = float(np.hypot(tip[1], tip[2]))
+    if include_gas:
+      row['gas'] = region_gas(flow.case, row)
+    ####
   ####
   return PlumeInventory(core_vol, mixed_vol, tuple(rows))
 ####

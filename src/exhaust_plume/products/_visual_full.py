@@ -23,6 +23,7 @@ from exhaust_plume.products.full_regions import (
   FullPlumeCase, PlumeFlow, axis_and_rim, dilution_points, dimensions, disturbance_limits, exhaust_radii, radial_edges, sample_sr, sample_xyz as sample_xyz_fn, solve_full_plume, state_ranges,
 )
 from exhaust_plume.products.plume_concentration import CONCENTRATIONS, concentration_regions
+from exhaust_plume.products.plume_gas import audit_gas, point_gas, stream_basis
 from exhaust_plume.products.plume_inventory import PlumeInventory, spatial_inventory
 
 
@@ -214,6 +215,11 @@ def inventory_rows(record: dict):
     for key, (low, mean, high) in part['fields'].items():
       row['min_'+key], row['volume_mean_'+key], row['max_'+key] = low, mean, high
     ####
+    if 'gas' in part:
+      for key, value in part['gas'].items():
+        row[key] = json.dumps(value, ensure_ascii=True, allow_nan=False) if isinstance(value, dict) else value
+      ####
+    ####
     yield row
   ####
 ####
@@ -253,6 +259,10 @@ def _archive(flow: PlumeFlow, path: Path, regions, inventory: PlumeInventory):
   """Store the complete geometry and native states. No object arrays or pickle."""
   s, core = flow.sections, flow.core.sections
   arrays = dict(vars(s))
+  for key, values in stream_basis(flow.case).items():
+    dtype = str if key in ('streams', 'species') else float
+    arrays['gas_'+key] = np.asarray(values, dtype=dtype)
+  ####
   arrays['layer_volume_m3'] = inventory.layer_volume_m3
   if inventory.core_volume_m3.size:
     arrays['core_volume_m3'] = inventory.core_volume_m3
@@ -439,8 +449,10 @@ def export_full(
   ####
   flow = solve_full_plume(case)
   regions = concentration_regions(flow, requested)
-  inventory = spatial_inventory(flow, regions)
+  inventory = spatial_inventory(flow, regions, include_gas=True)
   record = full_record(flow, regions=regions, inventory=inventory)
+  record['gas_basis'] = stream_basis(case)
+  record['gas_audit'] = audit_gas(flow)
   record['mesh_minimum_exhaust'] = minimum_exhaust
   query: dict[str, float] = {}
   state = None
@@ -452,7 +464,8 @@ def export_full(
     state = sample_sr(flow, *sample_sr_point)
   ####
   if query:
-    record['sample'] = {**query, 'status': 'inside' if state else 'outside', 'zone': asdict(state) if state else None}
+    record['sample'] = {**query, 'status': 'inside' if state else 'outside', 'zone': asdict(state) if state else None,
+                        'gas': point_gas(case, state) if state else None}
   ####
   mesh = len(flow.sections.arc_m) >= 2
   record['mesh_channel'] = CHANNELS[channel] if mesh else None

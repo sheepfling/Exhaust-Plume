@@ -439,6 +439,10 @@ def main() -> None:
     full = json.loads((regions_dir / 'visual_full.json').read_bytes())
     assert full['stop'] == 'mixed-to-thresholds' and full['sample']['status'] == 'inside'
     assert full['config']['profile']['concentration_edges'] == [.5, .1, .05, .01]
+    assert full['gas_audit']['occupied_states'] == full['region_count']
+    assert full['gas_basis']['streams'] == ['exhaust', 'ambient']
+    assert full['sample']['gas']['species_mass_fractions'] == {'dry-air': 1.}
+    assert full['inventory'][0]['gas']['internal_plus_kinetic_energy_J'] > 0
     assert 0 < full['shock_end_m'] < full['plume_end_m']
     assert full['disturbance_limits']['thermal_and_speed_m'] < full['plume_end_m']
     for name in ('visual_full.glb', 'visual_full_cutaway.glb', 'visual_full_parts.glb', 'visual_full_parts_cutaway.glb'):

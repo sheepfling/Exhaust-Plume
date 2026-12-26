@@ -233,6 +233,12 @@ def _boundary(fan: _Fan) -> tuple[float, str]:
       i = int(events[0])
       left = float(grid[i-1]) if i else left
       end = brentq(margin, left, float(grid[i]), xtol=1.e-19)
+      # A near-transverse edge can lose the impulse branch before the
+      # first representable downstream section. The prescribed exit disk
+      # alone has zero volume and cannot stand in for a resolved window.
+      if end <= 0.:
+        raise ValueError('No positive angular expansion window resolved at the nozzle lip')
+      ####
       tip = fan.solve(np.array([end]))
       gaps = fan.margins(tip)[0]
       if not tip.ok[0] or abs(min(gaps)) > 1.e-7:
