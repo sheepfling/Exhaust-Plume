@@ -476,3 +476,44 @@ def test_partition_does_not_repair_unrelated_defects_or_rebind_a_different_case(
     ####
   ####
 ####
+
+
+def test_swept_maps_bind_each_matched_exit_twice_without_changing_shock_evidence():
+  from exhaust_plume.products.washed_regions import WashedPartition
+  from scripts.coverage_washed import matched_case
+
+  inputs = json.loads((coverage.COVERAGE / 'washed_inputs_v1.json').read_bytes())
+  html = (coverage.COVERAGE / 'washed.html').read_text(encoding='utf-8')
+  data = json.loads(html.split('id="cases" type="application/json">', 1)[1].split('</script>', 1)[0])
+  maps = {item['case_id']: WashedPartition.model_validate(item) for item in data}
+  assert len(data) == len(maps) == 58 and maps.keys() == inputs.keys()
+  rows = _csv('washed_regions_v1.csv')
+  assert Counter(row['case_id'] for row in rows) == {k: len(v.zones) for k, v in maps.items()}
+  groups = {r['id']: r for r in _csv('matrix_v1.csv') if int(r['bulk_outputs'])}
+  assert set(groups) == {shape+'.round.lower.matched.perfect.steady' for shape in ('straight', 'curved')}
+  assert all(g['bulk'] == 'Unique' and int(g['bulk_outputs']) == 27 and int(g['bulk_zones']) == 891 for g in groups.values())
+  assert Counter(row['group'] for row in rows) == {'': 324, **dict.fromkeys(groups, 891)}
+  exits = {p['case_id'] for p in _csv('probes_v1.csv') if p['regime'] == 'matched'}
+  assert {row['exit_case_id'] for row in rows if row['group']} == exits
+  for key in exits:
+    still, wind = (maps[key+suffix] for suffix in ('-still', '-wind'))
+    assert inputs[still.case_id]['source'] == inputs[wind.case_id]['source']
+    assert len(still.zones) == len(wind.zones) == 33
+    for a, b in zip(still.zones, wind.zones, strict=True):
+      assert a.position_m[1:] == (0., 0.)
+      assert a.mass_flow_kgps == pytest.approx(b.mass_flow_kgps)
+      assert a.static_pressure_Pa == b.static_pressure_Pa
+      assert b.exhaust_mass_fraction*b.mass_flow_kgps == pytest.approx(wind.zones[0].mass_flow_kgps)
+    ####
+    assert wind.zones[-1].position_m[1] > 0.
+    assert wind.zones[-1].velocity_mps[1] == pytest.approx(25.)
+  ####
+  # Neither a failed pressure study nor an off-design exit may silently enter this lane.
+  with pytest.raises(ValueError, match='matched'):
+    matched_case(default_validity_cases()[0], crosswind_mps=50.)
+  ####
+  for a, b in zip(maps['crosswind-positive-y'].zones, maps['crosswind-negative-y'].zones, strict=True):
+    assert a.position_m == pytest.approx((b.position_m[0], -b.position_m[1], b.position_m[2]))
+    assert a.static_temperature_K == pytest.approx(b.static_temperature_K)
+  ####
+####

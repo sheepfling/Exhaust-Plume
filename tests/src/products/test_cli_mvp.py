@@ -8,15 +8,17 @@ import sys
 import pytest
 
 from exhaust_plume.contracts import AxisymmetricZoneFieldResult, canonical_digest
-from exhaust_plume.products import _visual_regions, region_partition, signature_cli, visual_cli
+from exhaust_plume.products import _visual_regions, _visual_washed, region_partition, signature_cli, visual_cli
 from exhaust_plume.products._export_staging import stage_exports
 from exhaust_plume.products.signature_cli import main as signature_main
 from exhaust_plume.products.visual_cli import main as visual_main
+from exhaust_plume.products.washed_regions import WashedCase, load_washed_partition
 from exhaust_plume.providers import ShockCellVisualConfiguration
 from exhaust_plume.validation.cli import main as validity_main
 
 ROOT = Path(__file__).resolve().parents[3]
 REGION_CONFIG = ROOT / 'fixtures/products/visual_regions_v1.json'
+WASHED_CONFIG = ROOT / 'fixtures/products/visual_washed_v1.json'
 
 
 @pytest.mark.parametrize('option,value', [
@@ -399,12 +401,29 @@ def test_visual_partition_reports_outside_without_extrapolation(tmp_path, x, r) 
 ####
 
 
+def test_visual_partition_cartesian_query_records_coordinates_and_revolved_radius(tmp_path) -> None:
+  assert visual_main([
+    '--partition', '--config', str(REGION_CONFIG), '--output-dir', str(tmp_path),
+    '--sample-xyz', '2.3', '-0.06', '0.08', '--no-preview',
+  ]) == 0
+  partition = json.loads((tmp_path / 'visual_partition.json').read_bytes())
+  record = json.loads((tmp_path / 'visual_partition_case.json').read_bytes())
+  assert record['sample'] == {
+    'x_m': 2.3, 'y_m': -0.06, 'z_m': 0.08, 'r_m': 0.1,
+    'status': 'inside', 'zone': partition['zones'][5],
+  }
+####
+
+
 @pytest.mark.parametrize('options', [
   ['--regions', '--partition'], ['--sample-xr', '0', '0'], ['--regions', '--sample-xr', '0', '0'],
   ['--partition', '--sample-xr', 'NaN', '0'], ['--partition', '--sample-xr', '0', 'inf'],
   ['--partition', '--sample-xr', '1e999', '0'], ['--partition', '--sample-xr', '0'],
   ['--partition', '--channel', 'mach'], ['--partition', '--ring-segments', '24'],
   ['--partition', '--maximum-section-count', '8'],
+  ['--sample-xyz', '0', '0', '0'], ['--regions', '--sample-xyz', '0', '0', '0'],
+  ['--partition', '--sample-xr', '0', '0', '--sample-xyz', '0', '0', '0'],
+  ['--partition', '--sample-xyz', '0', 'nan', '0'],
 ])
 def test_visual_partition_rejects_incompatible_or_nonfinite_arguments(tmp_path, options) -> None:
   with pytest.raises(SystemExit) as error:
@@ -456,6 +475,131 @@ def test_visual_partition_stages_preview_before_publication(tmp_path, monkeypatc
     visual_main(['--partition', '--config', str(REGION_CONFIG), '--output-dir', str(tmp_path)])
   ####
   assert not list(tmp_path.iterdir())
+####
+
+
+def test_visual_washed_csv_and_viewer_preserve_cartesian_states(tmp_path, monkeypatch) -> None:
+  monkeypatch.setitem(sys.modules, 'matplotlib', None)
+  case = WashedCase.model_validate_json(WASHED_CONFIG.read_bytes())
+  partition = case.solve()
+  point = partition.zones[-1].position_m
+  assert point[1] > 0
+  assert visual_main([
+    '--washed', '--config', str(WASHED_CONFIG), '--output-dir', str(tmp_path),
+    '--sample-xyz', *map(str, point),
+  ]) == 0
+  assert {p.name for p in tmp_path.iterdir()} == {
+    'visual_washed.json', 'visual_washed.csv', 'visual_washed_case.json', 'visual_washed.html',
+  }
+  data = json.loads((tmp_path / 'visual_washed.json').read_bytes())
+  assert data == partition.model_dump(mode='json')
+  record = json.loads((tmp_path / 'visual_washed_case.json').read_bytes())
+  assert record['case'] == case.model_dump(mode='json')
+  assert record['partition_digest_sha256'] == canonical_digest(partition)
+  assert record['sample'] == {
+    'x_m': point[0], 'y_m': point[1], 'z_m': point[2],
+    'status': 'inside', 'zone': data['zones'][-1],
+  }
+  html = (tmp_path / 'visual_washed.html').read_text(encoding='utf-8')
+  assert json.loads(html.split('<script id="cases" type="application/json">', 1)[1].split('</script>', 1)[0]) == [data]
+  with (tmp_path / 'visual_washed.csv').open(encoding='utf-8', newline='') as stream:
+    for row, zone in zip(csv.DictReader(stream), data['zones'], strict=True):
+      for name in ('case_id', 'model_id', 'output_frame_id', 'applicability', 'boundary_rule', 'termination', 'source_definition_digest_sha256'):
+        assert row[name] == data[name] == record[name]
+      ####
+      assert row['partition_digest_sha256'] == record['partition_digest_sha256']
+      assert [float(row[key]) for key in ('x_m', 'y_m', 'z_m')] == zone['position_m']
+      assert [float(row[key]) for key in ('vx_mps', 'vy_mps', 'vz_mps')] == zone['velocity_mps']
+      assert [float(row[key]) for key in ('ambient_vx_mps', 'ambient_vy_mps', 'ambient_vz_mps')] == zone['ambient_velocity_mps']
+      for key, value in zone.items():
+        if key not in ('position_m', 'velocity_mps', 'ambient_velocity_mps'):
+          assert row[key] == ('' if value is None else str(value))
+        ####
+      ####
+    ####
+  ####
+####
+
+
+def test_visual_washed_outside_and_no_preview(tmp_path) -> None:
+  assert visual_main([
+    '--washed', '--config', str(WASHED_CONFIG), '--output-dir', str(tmp_path),
+    '--sample-xyz', '-100', '0', '0', '--no-preview',
+  ]) == 0
+  assert not (tmp_path / 'visual_washed.html').exists()
+  record = json.loads((tmp_path / 'visual_washed_case.json').read_bytes())
+  assert record['sample'] == {'x_m': -100., 'y_m': 0., 'z_m': 0., 'status': 'outside', 'zone': None}
+####
+
+
+def test_washed_html_escapes_embedded_script_and_keeps_multiple_cases() -> None:
+  first = load_washed_partition(WASHED_CONFIG)
+  other = first.model_copy(update={'case_id': '</script><script>alert(1)</script>'})
+  html = _visual_washed.render_washed_html((first, other))
+  assert other.case_id not in html
+  payload = json.loads(html.split('<script id="cases" type="application/json">', 1)[1].split('</script>', 1)[0])
+  assert payload == [first.model_dump(mode='json'), other.model_dump(mode='json')]
+####
+
+
+@pytest.mark.parametrize('options', [
+  ['--regions'], ['--partition'], ['--time-s', '0'], ['--sample-xr', '0', '0'],
+  ['--sample-xyz', '0', '0', 'inf'], ['--sample-xyz', 'nan', '1', '2'], ['--sample-xyz', '1', '2'],
+  ['--ring-segments', '8'], ['--channel', 'mach'], ['--maximum-section-count', '16'],
+])
+def test_visual_washed_rejects_incompatible_or_nonfinite_arguments(tmp_path, options) -> None:
+  with pytest.raises(SystemExit) as error:
+    visual_main(['--washed', *options, '--config', str(WASHED_CONFIG), '--output-dir', str(tmp_path)])
+  ####
+  assert error.value.code == 2
+  assert not list(tmp_path.iterdir())
+####
+
+
+def test_visual_washed_rejects_nozzle_case_without_fallback(tmp_path) -> None:
+  with pytest.raises(SystemExit) as error:
+    visual_main(['--washed', '--config', str(REGION_CONFIG), '--output-dir', str(tmp_path)])
+  ####
+  assert error.value.code == 2
+  assert not list(tmp_path.iterdir())
+####
+
+
+def test_visual_washed_blocks_pressure_mismatch_before_export(tmp_path, capsys) -> None:
+  case = json.loads(WASHED_CONFIG.read_bytes())
+  case['ambient']['pressure_Pa'] *= 0.5
+  config = tmp_path / 'mismatch.json'
+  config.write_text(json.dumps(case), encoding='utf-8')
+  output = tmp_path / 'output'
+  with pytest.raises(SystemExit) as error:
+    visual_main(['--washed', '--config', str(config), '--output-dir', str(output)])
+  ####
+  assert error.value.code == 2
+  assert 'pressure matched' in capsys.readouterr().err
+  assert not output.exists()
+####
+
+
+def test_visual_washed_rejects_stale_preview_and_stages_before_publication(tmp_path, monkeypatch) -> None:
+  args = ['--washed', '--config', str(WASHED_CONFIG), '--output-dir', str(tmp_path)]
+  previous = tmp_path / 'visual_washed.html'
+  previous.write_text('previous', encoding='utf-8')
+  with pytest.raises(SystemExit):
+    visual_main([*args, '--no-preview'])
+  ####
+  assert list(tmp_path.iterdir()) == [previous]
+  assert previous.read_text(encoding='utf-8') == 'previous'
+
+  def fail(partitions):
+    raise OSError('preview failed')
+  ####
+
+  monkeypatch.setattr(_visual_washed, 'render_washed_html', fail)
+  unrelated = previous.rename(tmp_path / 'unrelated.html')
+  with pytest.raises(SystemExit):
+    visual_main(args)
+  ####
+  assert list(tmp_path.iterdir()) == [unrelated]
 ####
 
 

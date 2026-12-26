@@ -1,0 +1,25 @@
+{
+  "case_id": "crosswind-positive-y",
+  "frame_id": "source-xyz",
+  "source": {
+    "position_m": [0.0, 0.0, 0.0],
+    "velocity_mps": [24.0, 0.0, 0.0],
+    "mass_flow_kgps": 1.8,
+    "temperature_K": 700.0,
+    "static_pressure_Pa": 101325.0,
+    "specific_heat_JpkgK": 1160.0,
+    "gas_constant_JpkgK": 300.0,
+    "exhaust_mass_fraction": 0.85
+  },
+  "ambient": {
+    "velocity_mps": [0.0, 18.0, 0.0],
+    "pressure_Pa": 101325.0,
+    "temperature_K": 290.0,
+    "specific_heat_JpkgK": 1005.0,
+    "gas_constant_JpkgK": 287.05
+  },
+  "entrainment_kgpspm": 0.3,
+  "max_arc_length_m": 8.0,
+  "number_of_stations": 81,
+  "max_step_m": 0.025
+}

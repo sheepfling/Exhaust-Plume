@@ -205,7 +205,7 @@ def component_checks():
 ####
 
 
-def summary(plan, probes, rows, checks, flow):
+def summary(plan, probes, rows, checks, flow, washed):
   measured = sum(r['points'] > 0 for r in rows)
   mapped = [p for p in probes if p['regions'] == 'mapped']
   overlaps = sum(p['overlapping_pairs'] > 0 for p in mapped)
@@ -221,7 +221,7 @@ def summary(plan, probes, rows, checks, flow):
     '',
     f"**{len(rows):,} planning groups · {measured} sampled groups · {len(probes)} operating points · 0 products externally accepted.**",
     '',
-    'The sweep covers steady, straight, equivalent circular nozzles with constant gamma. Curved, mission and detector fixtures are separate component checks.',
+    'The original shock study covers steady, straight, equivalent circular nozzles with constant gamma. The integral comparisons below reuse its matched exits.',
     '',
     '| Product | Straight | Curved / washed | Product work |',
     '| --- | --- | --- | --- |',
@@ -233,8 +233,8 @@ def summary(plan, probes, rows, checks, flow):
     '',
     '### First product milestone · Spatial regions',
     '',
-    f"**{len(clean)} single-valued maps · {sum(p['partition_zone_count'] for p in clean)} regions · "
-    f"{empty} matched points without zones · {blocked} blocked points.**",
+    f"**{len(clean)} straight first-cell maps · {sum(p['partition_zone_count'] for p in clean)} regions · "
+    f"{empty} matched points without shock zones · {blocked} blocked points.**",
     '',
     '[Sample the maps](coverage/regions.html) · [Clean polygons](coverage/regions_partition_v1.csv) · [Raw polygons](coverage/regions_v1.csv)',
     '',
@@ -248,6 +248,22 @@ def summary(plan, probes, rows, checks, flow):
     f"{overlaps} maps have overlapping interiors. {len(gaps)} have gaps along the final compression.",
     '',
     *([f"Those gaps occupy {min(gaps):.2%} to {max(gaps):.2%} of the original axial/radial section inside the intended slipline.", ''] if gaps else []),
+    '### Pressure-matched straight and washed regions',
+    '',
+    f"**{len(washed)} integral maps · {sum(len(part.zones) for _, _, part in washed):,} bulk regions.** "
+    'The integral model uses the actual exit state from each matched nozzle. Each pair uses the same gas and entrainment.',
+    '',
+    '[Explore swept regions](coverage/washed.html) · [Station states](coverage/washed_regions_v1.csv) · [Solver inputs](coverage/washed_inputs_v1.json)',
+    '',
+    '| Shape | Matched exits | Wind along y | Regions |',
+    '| --- | ---: | ---: | ---: |',
+    *[f"| {plan['axes']['shape'][shape]} | {sum(r['bulk_outputs'] for r in rows if r['shape'] == shape)} "
+      f"| {wind} m/s | {sum(r['bulk_zones'] for r in rows if r['shape'] == shape)} |"
+      for shape, wind in (('straight', 0), ('curved', 50))],
+    '',
+    'Four prescribed-source controls cover still air, mirrored crosswind and an oblique 3D source. '
+    'They stay outside the nozzle counts. The separate integral runs leave the original shock solver outcomes intact.',
+    '',
     '### First-cell and conservation checks',
     '',
     f"**{sum(row['local_check'] == 'pass' for row in flow)} of {len(flow)} local checks pass.** "
@@ -413,11 +429,42 @@ def build(plan, probes):
   if master.count(START) != 1 or master.count(END) != 1:
     raise ValueError('Master roadmap requires one generated block')
   ####
+  from exhaust_plume.products._visual_washed import render_washed_html, washed_rows
   from scripts.coverage_first_cell import run_first_cell_checks
+  from scripts.coverage_washed import run_washed_checks
+
+  washed = list(run_washed_checks())
+  inputs = {case.case_id: case.model_dump(mode='json') for _, case, _ in washed}
+  if len(inputs) != len(washed):
+    raise ValueError('Duplicate integral case ID')
+  ####
+  # Keep the original shock-solver denominators intact. Join the paired
+  # integral runs to their actual nozzle groups in a separate set of columns.
+  matched = {p['case_id']: p for p in points if p['regime'] == 'matched'}
+  bulk = defaultdict(list)
+  stations = []
+  for nozzle, case, part in washed:
+    group = ''
+    if nozzle is not None:
+      shape = 'curved' if case.ambient.velocity_mps[1] else 'straight'
+      group = '.'.join(group_key({**matched[nozzle.case_id], 'shape': shape}))
+      bulk[group].append(part)
+    ####
+    stations.extend({
+      'exit_case_id': nozzle.case_id if nozzle is not None else '', 'group': group, **station,
+    } for station in washed_rows(part))
+  ####
+  for row in rows:
+    runs = bulk.pop(row['id'], [])
+    row.update(bulk='Unique' if runs else 'Unrun', bulk_outputs=len(runs), bulk_zones=sum(len(p.zones) for p in runs))
+  ####
+  if bulk or any(f'{key}-{suffix}' not in inputs for key in matched for suffix in ('still', 'wind')):
+    raise ValueError('Incomplete or unmapped integral pairs')
+  ####
 
   flow = run_first_cell_checks()
   checks = component_checks()
-  master = master.split(START)[0] + summary(plan, points, rows, checks, flow) + master.split(END)[1]
+  master = master.split(START)[0] + summary(plan, points, rows, checks, flow, washed) + master.split(END)[1]
   # The offline viewer uses the same row data as the CSV, including all unrun groups.
   fields = list(rows[0])
   def encode(value):
@@ -443,6 +490,9 @@ def build(plan, probes):
   region_payload = '[\n' + ',\n'.join(map(encode, region_cases)) + '\n]'
   return {
     MASTER: master,
+    COVERAGE / 'washed.html': render_washed_html([part for _, _, part in washed]),
+    COVERAGE / 'washed_inputs_v1.json': json.dumps(inputs, indent=2, allow_nan=False) + '\n',
+    COVERAGE / 'washed_regions_v1.csv': csv_text(stations),
     COVERAGE / 'regions.html': region_template.replace('/* REGION_CASES */', region_payload),
     COVERAGE / 'regions_v1.csv': csv_text(polygons),
     COVERAGE / 'regions_partition_v1.csv': csv_text(partition_rows),

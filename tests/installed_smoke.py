@@ -404,6 +404,20 @@ def main() -> None:
     ####
     page = (regions_dir / 'visual_partition.html').read_text(encoding='utf-8')
     assert 'id="sample-result"' in page and '/* REGION_CASES */' not in page
+    subprocess.run(
+      [visual_cli, '--washed', '--config', str(example_root / 'visual_washed_v1.json'),
+       '--sample-xyz', '0', '0', '0', '--output-dir', str(regions_dir)],
+      cwd=working_directory, check=True, capture_output=True, text=True,
+    )
+    washed = json.loads((regions_dir / 'visual_washed.json').read_text(encoding='utf-8'))
+    washed_record = json.loads((regions_dir / 'visual_washed_case.json').read_text(encoding='utf-8'))
+    assert washed['case_id'] == washed_record['case_id'] == 'crosswind-positive-y'
+    assert washed_record['sample']['zone'] == washed['zones'][0]
+    with (regions_dir / 'visual_washed.csv').open(encoding='utf-8', newline='') as stream:
+      assert [row['zone_id'] for row in csv.DictReader(stream)] == [zone['zone_id'] for zone in washed['zones']]
+    ####
+    washed_page = (regions_dir / 'visual_washed.html').read_text(encoding='utf-8')
+    assert washed['case_id'] in washed_page and '/* WASHED_CASES */' not in washed_page
     for command, expected in (
       ([visual_cli, '--config', str(example_root / 'visual_asset_v1.json'),
         '--channel', 'core_radius_fraction',

@@ -6,9 +6,11 @@ from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 import csv
 import json
+from math import hypot
 from pathlib import Path
 
 from exhaust_plume.contracts import (
+  ApiModel,
   ApplicabilityStatus,
   AxisymmetricZoneData,
   AxisymmetricZoneFieldRequest,
@@ -183,6 +185,16 @@ def _write_partition_csv(
 ####
 
 
+def _sample_record(zone: ApiModel | None, **coordinates: float) -> dict[str, object]:
+  """Represent point queries consistently for straight and washed plumes."""
+  return {
+    **coordinates,
+    'status': 'outside' if zone is None else 'inside',
+    'zone': None if zone is None else zone.model_dump(mode='json'),
+  }
+####
+
+
 def export_partition(
   case: NozzleValidityCase,
   output_dir: Path,
@@ -190,10 +202,14 @@ def export_partition(
   time_s: float,
   preview: bool,
   sample_xr: tuple[float, float] | None = None,
+  sample_xyz: tuple[float, float, float] | None = None,
 ) -> tuple[Path, ...]:
   """Publish a partition and its source lineage without replacing raw regions."""
   from exhaust_plume.products.region_partition import build_region_partition, write_partition_viewer
 
+  if sample_xr is not None and sample_xyz is not None:
+    raise ValueError('Provide only one point to sample')
+  ####
   assessment, state, result = _region_source(case, time_s=time_s)
   partition = build_region_partition(case, state, result)
   metadata = result.metadata
@@ -216,14 +232,12 @@ def export_partition(
     'case': case.model_dump(mode='json'),
     'assessment': assessment.model_dump(mode='json'),
   }
-  if sample_xr is not None:
+  if sample_xyz is not None:
+    x, y, z = sample_xyz
+    record['sample'] = _sample_record(partition.sample_xyz(x, y, z), x_m=x, y_m=y, z_m=z, r_m=hypot(y, z))
+  elif sample_xr is not None:
     x, r = sample_xr
-    zone = partition.sample(x, r)
-    record['sample'] = {
-      'x_m': x, 'r_m': r,
-      'status': 'outside' if zone is None else 'inside',
-      'zone': None if zone is None else zone.model_dump(mode='json'),
-    }
+    record['sample'] = _sample_record(partition.sample(x, r), x_m=x, r_m=r)
   ####
 
   with stage_exports(output_dir) as staging:

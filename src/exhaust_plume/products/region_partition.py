@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections import Counter
 from itertools import pairwise
 import json
-from math import dist, fsum, isclose, isfinite, pi, tan, ulp
+from math import dist, fsum, hypot, isclose, isfinite, pi, tan, ulp
 from pathlib import Path
 from sys import float_info
 from typing import Literal
@@ -103,6 +103,11 @@ class RegionPartition(ApiModel):
       raise ValueError('First-cell area or overlap audit failed')
     ####
     return self
+  ####
+
+  def sample_xyz(self, x_m: float, y_m: float, z_m: float) -> AxisymmetricZoneData | None:
+    """Revolve the same partition around the local positive x axis."""
+    return self.sample(x_m, hypot(y_m, z_m))
   ####
 
   def sample(self, x_m: float, r_m: float) -> AxisymmetricZoneData | None:

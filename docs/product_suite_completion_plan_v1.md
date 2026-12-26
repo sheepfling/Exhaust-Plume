@@ -4,6 +4,23 @@ The [coverage matrix and master roadmap](product_suite_master_plan_v1.md)
 owns current scope, status and priorities. Earlier queues in this ledger
 describe their respective candidates.
 
+### 2026-12-25 — Straight and washed integral regions (WP2-R, WP3-W)
+
+The [3D viewer](coverage/washed.html) exposes 2,106 bulk regions in 58
+runs. The 27 matched nozzle exits now have paired still-air and crosswind
+runs with 33 stations each. Four prescribed controls add 324 stations.
+See the [case inputs](coverage/washed_inputs_v1.json) and
+[station table](coverage/washed_regions_v1.csv). The shock study still
+reports 27 matched exits without shock polygons and 102 failures.
+
+The new adapter verifies the circular mass flux, ideal-gas state and
+separation of the entire sweep at each station. Tests cover rotated
+coordinates, uneven station spacing, midpoint ownership, flat caps,
+the straight limit and rejection of folds. The command and Python API
+support XYZ queries on both region types. The integral model uses
+prescribed mixing. A validated transition from a mismatched near field
+and an independent check of trajectory and dilution remain open.
+
 ### 2026-12-25 — Single-valued first-cell maps (WP2-R)
 
 The original solver used different intercepts on the axis for the two

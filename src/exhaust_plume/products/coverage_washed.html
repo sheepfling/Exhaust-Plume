@@ -1,0 +1,472 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Washed plume regions · Radiant Plume</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f7f8;color:#162f41;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+header{background:#112e41;color:white;border-top:5px solid #38bbac}
+.wrap,main{max-width:1320px;margin:auto;padding:22px 4%}
+h1,h2,p,dl,dd,figure{margin:0}h1{font-size:clamp(31px,4vw,46px);letter-spacing:-.04em;font-weight:620;line-height:1.2;margin:17px 0 6px}
+h2{font-size:19px;letter-spacing:-.02em}a{color:#076960;text-underline-offset:3px}header a{color:#b1efe6}header p{color:#c3d7e2}
+.row,.actions,nav{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap}.row{justify-content:space-between}
+label,small,dt,.brand{font:600 11px/1.5 ui-monospace,monospace;text-transform:uppercase;letter-spacing:.06em;color:#4b6576}
+.brand{color:#7ee4d6;letter-spacing:.14em}code{font:13px ui-monospace,monospace;overflow-wrap:anywhere}
+.controls{display:grid;grid-template-columns:1.1fr 1fr 1.3fr;gap:14px;margin-bottom:16px}
+.controls.single{grid-template-columns:1fr 1fr}
+label,select,.controls>*,figure{min-width:0}
+select,button{font:500 14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#16354a;background:white;border:1px solid #b4c8d1;border-radius:6px;padding:7px 10px;cursor:pointer}
+select{display:block;width:100%;text-overflow:ellipsis}
+.controls>label select,.step{margin-top:4px}.step{display:flex;gap:6px}.step button{font-size:19px;padding:2px 12px}
+button:hover,button[aria-pressed=true]{background:#e4f2f0;border-color:#46a195}button:disabled{opacity:.46;cursor:default}
+:focus-visible{outline:3px solid #1287c3;outline-offset:2px}canvas:focus-visible{outline-offset:-4px}
+.card{background:white;border:1px solid #c9d8dd;border-radius:10px;min-width:0;overflow:hidden}
+.pad{padding:16px 20px}.hint{color:#486273;font-size:14px}
+.identity{background:#edf4f5;border-bottom:1px solid #cfdee3}
+#name,#zone-id,#source,#frame{overflow-wrap:anywhere}
+.pill{display:inline-block;background:#daeeea;color:#055b55;border-radius:5px;padding:4px 9px;font-size:13px;font-weight:600}
+.split{display:grid;grid-template-columns:minmax(0,2.3fr) minmax(315px,1fr);gap:16px;align-items:stretch}
+.toolbar{padding:12px 18px}.toolbar .actions{gap:5px}.toolbar button{padding:5px 10px;font-size:13px}
+#plot{display:block;width:100%;height:clamp(310px,32vw,404px);cursor:grab;touch-action:none;
+  background:radial-gradient(circle at center,#eaf1f4 1px,transparent 1px) 0 0/22px 22px}
+#plot:active{cursor:grabbing}
+.legend{border-top:1px solid #e6edef;padding-top:12px}
+#ramp{height:10px;position:relative;border-radius:3px;margin:13px 0 5px}
+#marker{position:absolute;top:-5px;height:20px;width:4px;background:#153649;border:1px solid white;box-shadow:0 0 0 1px #153649;border-radius:2px;transform:translateX(-50%)}
+#range{font:12px ui-monospace,monospace;display:flex;justify-content:space-between;color:#4d6778}
+#selected-value{font-weight:650;color:#086761}
+#detail{background:#153649;color:#f8fbfd;border-color:#153649}
+#detail small{color:#95e7da}#detail h2{margin:4px 0}#detail p,dt{font-size:13px;color:#cee2eb}
+#detail dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:12px;row-gap:14px;margin-top:16px}
+#detail dl>div{border-top:1px solid #39596c;padding-top:9px}
+#detail dt{font-size:10px;letter-spacing:.045em;color:#a5c3d2}
+#detail dd{font-size:16px;overflow-wrap:anywhere;margin-top:3px}
+#detail .vector{grid-column:1/-1}#detail .vector dd{font:13px/1.5 ui-monospace,monospace}
+#detail .active dd,#detail .active dt{color:#95e7da}
+.profile{margin-top:16px}#profile{width:100%;height:172px;display:block;cursor:crosshair}
+#profile text{font:12px ui-monospace,monospace;fill:#466477}
+#notice{font-size:14px;background:#e4f4ef;color:#075c50;padding:12px 20px}
+footer{margin:18px 0;font-size:14px}footer p{margin-top:10px}
+#download{background:#086761;color:white;border-color:#086761}#download:hover{background:#10514c}
+[hidden]{display:none!important}
+@media(max-width:930px){.split{grid-template-columns:1fr}#detail dl{grid-template-columns:repeat(4,minmax(0,1fr))}#detail .vector{grid-column:span 2}}
+@media(max-width:650px){.controls,.controls.single{grid-template-columns:1fr;gap:9px}.wrap,main{padding:16px 4%}.pad,.toolbar{padding:14px}.row,nav{gap:8px 12px}.controls select{font-size:16px}#detail dl{grid-template-columns:repeat(2,minmax(0,1fr))}#detail .vector{grid-column:1/-1}#plot{height:265px}#profile text,#range{font-size:11px}}
+</style>
+<header><div class="wrap">
+<div class="row"><span class="brand">Radiant Plume &nbsp; / &nbsp; Visualization</span>
+<nav aria-label="Related views"><a href="regions.html">Straight regions ↗</a><a href="index.html">Coverage matrix ↗</a></nav></div>
+<h1>Washed plume regions</h1>
+<p>Synthetic pressure-matched flow · Circular sections along a three-dimensional path</p>
+</div></header>
+<main>
+<section class="controls" aria-label="Display controls">
+<label id="case-control">Operating case<select id="case"></select></label>
+<label>Color by<select id="quantity"></select></label>
+<div><label for="zone">Region along the path</label><div class="step">
+<button id="prev" aria-label="Previous region">‹</button><select id="zone"></select><button id="next" aria-label="Next region">›</button>
+</div></div>
+</section>
+<div class="split">
+<section class="card">
+<div class="identity pad">
+<div class="row"><h2 id="name"></h2><span class="pill" id="count"></span></div>
+<div class="row"><p class="hint" id="extent"></p><a id="pair" hidden></a></div>
+</div>
+<div class="toolbar row">
+<div class="actions" role="group" aria-label="Camera">
+<button id="reset" title="Restore the oblique view">3D</button>
+<button id="xy">XY</button><button id="xz">XZ</button><button id="yz">YZ</button>
+</div>
+<p class="hint" id="instructions">Drag or use arrow keys to rotate. Click a band to inspect it.</p>
+</div>
+<canvas id="plot" tabindex="0" role="img" aria-label="Rotatable circular plume sections" aria-describedby="instructions">Use the region menu to inspect each station.</canvas>
+<div class="legend pad">
+<div class="row"><strong id="metric"></strong><span id="selected-value"></span></div>
+<div id="ramp" aria-hidden="true"><i id="marker"></i></div>
+<div id="range"></div>
+</div>
+</section>
+<section class="card pad" id="detail" aria-live="polite" aria-atomic="true">
+<small id="zone-id"></small><h2 id="station"></h2><p id="interval"></p>
+<dl id="state"></dl>
+</section>
+</div>
+<section class="card profile">
+<div class="pad">
+<div class="row"><h2 id="profile-title"></h2><p class="hint">Select a band by distance along the centerline.</p></div>
+<svg id="profile" role="img" aria-labelledby="profile-title"></svg>
+</div>
+<p id="notice">Each region takes the bulk state of its nearest station in arc length. A midpoint belongs to the downstream region. Color shows the selected quantity and shading shows shape. The integral model resolves neither radial gradients nor shocks.</p>
+</section>
+<footer>
+<div class="row"><div class="actions"><button id="download">Download partition JSON</button><a id="inputs" href="washed_inputs_v1.json" download>All case inputs (JSON)</a></div><code id="frame"></code></div>
+<p id="source" class="hint"></p>
+<p class="hint">The sweep interpolates centers and radii between stations. Each circular section faces the interpolated flow direction. The first and last stations cap the displayed volume.</p>
+</footer>
+</main>
+<script id="cases" type="application/json">/* WASHED_CASES */</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const cases=JSON.parse($('cases').textContent);
+const single=cases.length===1;
+const fmt=(value,n=6)=>Number(value).toLocaleString('en-US',{maximumSignificantDigits:n});
+const unitValue=(v,unit)=>fmt(v)+(unit?' '+unit:'');
+const vector=v=>v.map(x=>fmt(x)).join(', ');
+const quantities=[
+  ['static_temperature_K','Temperature','K'],
+  ['static_pressure_Pa','Pressure','Pa'],
+  ['density_kgpm3','Density','kg/m³'],
+  ['mach','Mach',''],
+  ['mass_flow_kgps','Mass flow','kg/s'],
+  ['exhaust_mass_fraction','Exhaust fraction',''],
+  ['radius_m','Radius','m'],
+  ['speed','Speed','m/s'],
+  ['entrainment_kgpspm','Entrainment','kg/(s·m)'],
+  ['ambient_speed','Ambient speed','m/s'],
+];
+const vectors=[['position_m','Position','m'],['velocity_mps','Velocity','m/s'],['ambient_velocity_mps','Ambient velocity','m/s']];
+const read=(z,key)=>key==='speed'?Math.hypot(...z.velocity_mps):
+  key==='ambient_speed'?Math.hypot(...z.ambient_velocity_mps):z[key];
+const colors=[[46,54,131],[27,118,164],[23,173,176],[148,213,160],[251,210,95],[235,95,48]];
+const rgb=c=>'rgb('+c.join(',')+')';
+const mix=(a,b,t)=>a.map((x,i)=>x+t*(b[i]-x));
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const cross=([a,b,c],[x,y,z])=>[b*z-c*y,c*x-a*z,a*y-b*x];
+const mul=(a,t)=>a.map(v=>v*t);
+const add=(a,b)=>a.map((v,i)=>v+b[i]);
+const unit=v=>mul(v,1/Math.hypot(...v));
+const rad=Math.PI/180;
+let current,zones,selected,metric,values,low,high,palette,mesh,owners,profileBounds;
+let azimuth,elevation,drag,frame;
+function color(t){
+  const k=t*(colors.length-1),i=Math.min(colors.length-2,Math.floor(k));
+  return mix(colors[i],colors[i+1],k-i).map(x=>Math.round(x));
+}
+function ratio(value){return low===high ? .5 : (value-low)/(high-low)}
+function showState(){
+  const z=zones[selected];
+  $('zone').selectedIndex=selected;
+  $('prev').disabled=selected===0;
+  $('next').disabled=selected===zones.length-1;
+  $('zone-id').textContent=z.zone_id;
+  $('station').textContent='Station at '+fmt(z.arc_length_m,6)+' m';
+  $('interval').textContent='Arc interval '+fmt(z.s_min_m,6)+' – '+fmt(z.s_max_m,6)+' m';
+  $('selected-value').textContent=z.zone_id+' · '+unitValue(values[selected],metric[2]);
+  $('marker').style.left=(100*ratio(values[selected]))+'%';
+  $('state').replaceChildren();
+  for(const [key,title,unit] of [...quantities,...vectors]){
+    const row=document.createElement('div'),term=document.createElement('dt'),value=document.createElement('dd');
+    if(Array.isArray(z[key])){
+      row.className='vector';
+      term.textContent=title+' · X, Y, Z ('+unit+')';
+      value.textContent=vector(z[key]);
+    }else{
+      term.textContent=title;
+      value.textContent=unitValue(read(z,key),unit);
+      if(key===metric[0]) row.className='active';
+    }
+    row.append(term,value);
+    $('state').append(row);
+  }
+}
+function setMetric(){
+  metric=quantities.find(q=>q[0]===$('quantity').value);
+  values=zones.map(z=>read(z,metric[0]));
+  low=Math.min(...values);
+  high=Math.max(...values);
+  palette=values.map(v=>color(ratio(v)));
+  $('metric').textContent=metric[1]+(metric[2]?' ('+metric[2]+')':'');
+  $('profile-title').textContent=$('metric').textContent+' along the plume';
+  $('ramp').style.background=low===high?rgb(palette[0]):'linear-gradient(to right,'+colors.map(rgb).join(',')+')';
+  $('range').replaceChildren();
+  const labels=low===high?['Constant across regions · '+unitValue(low,metric[2])]:[low,(low+high)/2,high].map(v=>fmt(v));
+  for(const label of labels){
+    const span=document.createElement('span');
+    span.textContent=label;
+    $('range').append(span);
+  }
+  showState();
+  redraw();
+}
+// Transport the in-plane basis along the path. Both bands use exactly the
+// same midpoint ring so their shared face has neither a gap nor a twist.
+function buildMesh(){
+  const rings=[],directions=zones.map(z=>unit(z.velocity_mps));
+  let u,prior;
+  function ring(center,radius,tangent){
+    if(!prior||dot(prior,tangent)<-.999999){
+      u=unit(cross(tangent,Math.abs(tangent[2])<.9?[0,0,1]:[0,1,0]));
+    }else{
+      u=unit(add(u,mul(add(prior,tangent),-dot(u,tangent)/(1+dot(prior,tangent)))));
+    }
+    prior=tangent;
+    const v=cross(tangent,u);
+    const circle=Array.from({length:48},(_,i)=>{
+      const theta=i*Math.PI/24;
+      const normal=add(mul(u,Math.cos(theta)),mul(v,Math.sin(theta)));
+      return {point:add(center,mul(normal,radius)),normal};
+    });
+    rings.push({center,circle,tangent});
+  }
+  zones.forEach((z,i)=>{
+    if(i){
+      const a=zones[i-1],t=(z.s_min_m-a.arc_length_m)/(z.arc_length_m-a.arc_length_m);
+      ring(mix(a.position_m,z.position_m,t),a.radius_m+t*(z.radius_m-a.radius_m),
+           unit(mix(directions[i-1],directions[i],t)));
+    }
+    ring(z.position_m,z.radius_m,directions[i]);
+  });
+  return rings;
+}
+// Orthographic projection and a depth buffer for both visibility and picking.
+// Colors are constant per station. Only surface lighting varies within a band.
+function drawTube(){
+  const canvas=$('plot'),w=canvas.clientWidth,h=canvas.clientHeight;
+  const res=drag?1:2, W=w*res,H=h*res;
+  canvas.width=W;
+  canvas.height=H;
+  const ctx=canvas.getContext('2d');
+  const image=ctx.createImageData(W,H),rgba=image.data;
+  owners=new Int32Array(W*H).fill(-1);
+  const depth=new Float64Array(W*H).fill(-Infinity);
+  const a=azimuth*rad,e=elevation*rad;
+  const right=[Math.cos(a),Math.sin(a),0];
+  const up=[-Math.sin(a)*Math.sin(e),Math.cos(a)*Math.sin(e),Math.cos(e)];
+  const view=cross(right,up);
+  const project=p=>[dot(p,right),-dot(p,up),dot(p,view)];
+  let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;
+  const rings=mesh.map(r=>r.circle.map(({point,normal})=>{
+    const [x,y,z]=project(point);
+    x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);
+    return [x,y,z,.76+.24*Math.abs(dot(normal,view))+.14*dot(normal,up)];
+  }));
+  const scale=Math.min((w-56)/(x1-x0),(h-90)/(y1-y0));
+  function fit(p){
+    p[0]=res*(w/2+(p[0]-(x0+x1)/2)*scale);
+    p[1]=res*(h/2+(p[1]-(y0+y1)/2)*scale);
+    return p;
+  }
+  rings.forEach(r=>r.forEach(fit));
+  function triangle(A,B,C,zone){
+    const x=A[0],y=A[1],bx=B[0]-x,by=B[1]-y,cx=C[0]-x,cy=C[1]-y;
+    const det=bx*cy-cx*by;
+    if(det===0) return;
+    const left=Math.floor(Math.min(x,B[0],C[0])),right=Math.ceil(Math.max(x,B[0],C[0]));
+    const top=Math.floor(Math.min(y,B[1],C[1])),bottom=Math.ceil(Math.max(y,B[1],C[1]));
+    const tint=palette[zone];
+    for(let j=top;j<bottom;j++){
+      const dy=j+.5-y;
+      for(let i=left;i<right;i++){
+        const dx=i+.5-x;
+        const u=(dx*cy-dy*cx)/det,v=(dy*bx-dx*by)/det;
+        if(u<0||v<0||u+v>1) continue;
+        const t=1-u-v,k=j*W+i,z=A[2]*t+B[2]*u+C[2]*v;
+        if(z<=depth[k]) continue;
+        depth[k]=z;
+        owners[k]=zone;
+        const light=A[3]*t+B[3]*u+C[3]*v;
+        rgba[4*k]=tint[0]*light;
+        rgba[4*k+1]=tint[1]*light;
+        rgba[4*k+2]=tint[2]*light;
+        rgba[4*k+3]=255;
+      }
+    }
+  }
+  for(let j=1;j<rings.length;j++){
+    const start=rings[j-1],end=rings[j],zone=Math.floor(j/2);
+    for(let k=0;k<start.length;k++){
+      const next=(k+1)%start.length;
+      triangle(start[k],start[next],end[k],zone);
+      triangle(end[k],end[next],start[next],zone);
+    }
+  }
+  for(const index of [0,rings.length-1]){
+    const center=fit(project(mesh[index].center)),ring=rings[index];
+    center[3]=.93;
+    for(let i=0;i<ring.length;i++){
+      const b=ring[i].slice(),c=ring[(i+1)%ring.length].slice();
+      b[3]=c[3]=.93;
+      triangle(center,b,c,index?zones.length-1:0);
+    }
+  }
+  for(let k=W;k<owners.length-W;k++){
+    const id=owners[k];
+    if(id<0) continue;
+    if(id===selected&&(owners[k-res]!==id||owners[k+res]!==id||owners[k-W*res]!==id||owners[k+W*res]!==id)){
+      rgba[k*4]=11;rgba[k*4+1]=43;rgba[k*4+2]=58;
+    }else if(owners[k-1]!==id||owners[k-W]!==id){
+      for(let c=0;c<3;c++) rgba[k*4+c]*=.68;
+    }
+  }
+  ctx.putImageData(image,0,0);
+  ctx.scale(res,res);
+  ctx.font='600 11px ui-monospace,monospace';
+  ctx.textAlign='center';
+  ctx.textBaseline='middle';
+  function line(x,y,X,Y,c){
+    ctx.beginPath();
+    ctx.moveTo(x,y);ctx.lineTo(X,Y);
+    ctx.strokeStyle=c;ctx.lineWidth=1.5;ctx.stroke();
+  }
+  for(let i=0;i<3;i++){
+    const dx=right[i],dy=-up[i],c=['#a04026','#087260','#285a9b'][i];
+    line(43,40,43+dx*22,40+dy*22,c);
+    ctx.fillStyle=c;
+    if(Math.hypot(dx,dy)>.18) ctx.fillText('XYZ'[i],43+dx*31,40+dy*31);
+    else ctx.fillText('XYZ'[i],43,40);
+  }
+  const target=Math.min(100,w/4)/scale,decade=10**Math.floor(Math.log10(target));
+  const distance=decade*[5,2,1].find(v=>v*decade<=target);
+  const rightEnd=w-20,leftEnd=rightEnd-distance*scale;
+  line(leftEnd,h-15,rightEnd,h-15,'#456375');
+  for(const x of [leftEnd,rightEnd]) line(x,h-19,x,h-11,'#456375');
+  ctx.fillStyle='#314d60';
+  ctx.fillText(fmt(distance,3)+' m',(leftEnd+rightEnd)/2,h-30);
+  const source=fit(project(mesh[0].center)),outlet=fit(project(mesh[mesh.length-1].center));
+  if(Math.hypot(source[0]-outlet[0],source[1]-outlet[1])>120*res){
+    for(const [p,title] of [[source,'Inlet'],[outlet,'End']]){
+      const x=p[0]/res,y=p[1]/res;
+      ctx.fillStyle='#ffffffdc';ctx.fillRect(x-21,y-9,42,18);
+      ctx.fillStyle='#153649';ctx.fillText(title,x,y);
+    }
+  }
+}
+function drawProfile(){
+  const svg=$('profile'),w=svg.clientWidth,h=svg.clientHeight;
+  svg.setAttribute('viewBox',[0,0,w,h].join(' '));
+  const left=w<500?75:100,right=w-25,base=h-50;
+  const s0=zones[0].s_min_m,s1=zones[zones.length-1].s_max_m;
+  const x=s=>left+(right-left)*(s-s0)/(s1-s0),y=v=>base-(base-18)*ratio(v);
+  profileBounds={left,right,s0,s1};
+  let body='';
+  for(const v of low===high?[low]:[low,(low+high)/2,high]){
+    body+='<path d="M'+left+' '+y(v)+'H'+right+'" stroke="#d9e4e7"/>'+
+      '<text x="'+(left-9)+'" y="'+(y(v)+4)+'" text-anchor="end">'+fmt(v,4)+'</text>';
+  }
+  let path='';
+  zones.forEach((zone,i)=>{
+    const a=x(zone.s_min_m),b=x(zone.s_max_m);
+    path+=(i?'V'+y(values[i]):'M'+a+' '+y(values[i]))+'H'+b;
+    body+='<rect x="'+a+'" y="8" width="'+(b-a)+'" height="'+(base-8)+'" fill="'+rgb(palette[i])+'" opacity="'+(i===selected ? .52 : .15)+'"/>';
+  });
+  body+='<path d="'+path+'" fill="none" stroke="#145467" stroke-width="2"/>';
+  const s=zones[selected].arc_length_m;
+  body+='<path d="M'+x(s)+' 7V'+base+'" stroke="#112e41" stroke-dasharray="3 3"/>'+
+    '<circle cx="'+x(s)+'" cy="'+y(values[selected])+'" r="5" stroke="white" fill="#112e41" stroke-width="1.5"/>';
+  const ticks=w<510?2:5;
+  for(let i=0;i<=ticks;i++){
+    const value=s0+(s1-s0)*i/ticks;
+    body+='<text x="'+x(value)+'" y="'+(base+19)+'" text-anchor="middle">'+fmt(value,4)+'</text>';
+  }
+  svg.innerHTML=body+'<text x="'+((left+right)/2)+'" y="'+(base+43)+'" text-anchor="middle">Arc length s (m)</text>';
+}
+function redraw(){
+  if(frame) return;
+  frame=requestAnimationFrame(()=>{frame=null;drawTube();drawProfile()});
+}
+function chooseZone(index){
+  if(index<0||index>=zones.length) return;
+  selected=index;
+  showState();
+  redraw();
+}
+const views={reset:[-16,36],xy:[0,90],xz:[0,0],yz:[90,0]};
+function orient(yaw,pitch){
+  azimuth=yaw;
+  elevation=pitch;
+  for(const [id,[a,b]] of Object.entries(views)) $(id).setAttribute('aria-pressed',yaw===a&&pitch===b);
+  redraw();
+}
+for(const [id,angles] of Object.entries(views)) $(id).onclick=()=>orient(...angles);
+$('plot').onkeydown=e=>{
+  const movement={ArrowLeft:[-8,0],ArrowRight:[8,0],ArrowUp:[0,8],ArrowDown:[0,-8]}[e.key];
+  if(e.key==='Home') orient(...views.reset);
+  else if(movement) orient(azimuth+movement[0],elevation+movement[1]);
+  else return;
+  e.preventDefault();
+};
+$('plot').onpointerdown=e=>{
+  if(!e.isPrimary||e.button!==0) return;
+  $('plot').setPointerCapture(e.pointerId);
+  drag={x:e.clientX,y:e.clientY,a:azimuth,b:elevation,moved:false};
+};
+$('plot').onpointermove=e=>{
+  if(!drag||!e.isPrimary) return;
+  const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+  if(!drag.moved&&Math.hypot(dx,dy)<4) return;
+  drag.moved=true;
+  orient(drag.a+dx*.45,drag.b-dy*.45);
+};
+$('plot').onpointerup=e=>{
+  if(!drag||!e.isPrimary) return;
+  const canvas=$('plot'),rect=canvas.getBoundingClientRect();
+  if(!drag.moved&&owners){
+    const x=Math.floor((e.clientX-rect.left)*canvas.width/rect.width);
+    const y=Math.floor((e.clientY-rect.top)*canvas.height/rect.height);
+    if(x>=0&&x<canvas.width&&y>=0&&y<canvas.height) chooseZone(owners[y*canvas.width+x]);
+  }
+  drag=null;
+  redraw();
+};
+$('plot').onpointercancel=()=>{drag=null;redraw()};
+$('profile').onclick=e=>{
+  const {left,right,s0,s1}=profileBounds;
+  const x=new DOMPoint(e.clientX,e.clientY).matrixTransform($('profile').getScreenCTM().inverse()).x;
+  if(x<left||x>right) return;
+  const s=s0+(x-left)/(right-left)*(s1-s0);
+  chooseZone(zones.findIndex((z,i)=>s<z.s_max_m||i===zones.length-1));
+};
+$('quantity').onchange=setMetric;
+$('zone').onchange=()=>chooseZone($('zone').selectedIndex);
+$('prev').onclick=()=>chooseZone(selected-1);
+$('next').onclick=()=>chooseZone(selected+1);
+$('download').onclick=()=>{
+  const blob=new Blob([JSON.stringify(current,null,2)+'\n'],{type:'application/json'});
+  const link=document.createElement('a');
+  link.href=URL.createObjectURL(blob);
+  link.download=current.case_id.replace(/[^a-z0-9_.-]/gi,'_')+'-washed.json';
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+};
+function load(){
+  let id='crosswind-positive-y';
+  if(!single&&location.hash){
+    try{id=decodeURIComponent(location.hash.slice(1))}catch{id=''}
+  }
+  current=cases.find(c=>c.case_id===id)||cases[0];
+  $('case').value=current.case_id;
+  $('name').textContent=current.case_id;
+  const other=current.case_id.replace(/-(still|wind)$/,(_,suffix)=>suffix==='wind'?'-still':'-wind');
+  $('pair').hidden=single||other===current.case_id||!cases.some(c=>c.case_id===other);
+  $('pair').href='#'+encodeURIComponent(other);
+  $('pair').textContent=other.endsWith('-wind')?'View crosswind ↗':'View still air ↗';
+  zones=current.zones;
+  selected=Math.floor(zones.length/2);
+  $('count').textContent=zones.length+' regions';
+  $('extent').textContent='Arc length '+fmt(zones[0].s_min_m)+' – '+fmt(zones[zones.length-1].s_max_m)+' m · '+
+    (current.termination==='DOMAIN_LIMIT'?'Domain limit':'Equilibrium');
+  $('frame').textContent='Frame '+current.output_frame_id+' · '+current.model_id;
+  $('source').textContent='Exploratory integral model · '+current.termination+' · Source '+current.source_definition_digest_sha256;
+  $('zone').replaceChildren();
+  zones.forEach(z=>$('zone').add(new Option(z.zone_id+' · '+fmt(z.arc_length_m,6)+' m',z.zone_id)));
+  mesh=buildMesh();
+  orient(...views.reset);
+  setMetric();
+}
+for(const [key,title,unit] of quantities) $('quantity').add(new Option(title+(unit?' ('+unit+')':''),key));
+if(single){
+  document.querySelector('nav').hidden=true;
+  document.querySelector('.controls').classList.add('single');
+  $('case-control').hidden=true;
+  $('inputs').hidden=true;
+}else{
+  for(const c of cases) $('case').add(new Option(c.case_id,c.case_id));
+  $('case').onchange=()=>{location.hash=encodeURIComponent($('case').value)};
+  window.addEventListener('hashchange',load);
+}
+window.addEventListener('resize',redraw);
+load();
+</script>
+</html>

@@ -55,6 +55,61 @@ solver. The geometry is exploratory. Conservation and experimental
 validation remain separate. Matched cases, failed solves and unsupported
 configurations produce no partition.
 
+### Straight and washed integral regions
+
+Open the [3D viewer](coverage/washed.html) locally. Rotate the plume, select
+a region on the surface or profile and change the color quantity. At
+matched pressure the local static pressure follows ambient pressure.
+A single color is expected for that channel in a uniform atmosphere.
+
+```bash
+exhaust-plume-visualize --washed \
+  --config fixtures/products/visual_washed_v1.json \
+  --sample-xyz 4 1 0 --output-dir washed-output
+```
+
+The steady command writes the offline viewer `visual_washed.html`, the
+typed partition `visual_washed.json`, station rows `visual_washed.csv`
+and the input, identity and optional point result in `visual_washed_case.json`.
+Set ambient velocity to `[0, 0, 0]` to see the straight limit. To reproduce
+any study case, save its value from the [input collection](coverage/washed_inputs_v1.json)
+as a single JSON object and pass that path to `--config`.
+
+```python
+from pathlib import Path
+from exhaust_plume.products.washed_regions import WashedPartition
+
+path = Path("washed-output/visual_washed.json")
+plume = WashedPartition.model_validate_json(path.read_bytes())
+zone = plume.sample_xyz(4, 1, 0)
+if zone is not None:
+    print(zone.zone_id, zone.static_temperature_K, zone.mach)
+on_axis = plume.sample_sr(4, 0)
+```
+
+Both `--partition` and `--washed` support `--sample-xyz X Y Z` in metres.
+Both Python partitions expose `sample_xyz` and return `None` outside.
+In the straight first-cell frame the nozzle axis is +x and the radius
+is `hypot(y, z)`. Integral coordinates use the source frame. The alternative
+`sample_sr(s, r)` takes arc length and unsigned local radius.
+
+The CLI uses uniform ambient conditions, prescribed entrainment and the
+solver's 5% pressure-match tolerance. The coverage pairs start at exact
+pressure match. To use an existing ideal-gas result, including one with
+a different wind field, call `build_washed_partition(result, case_id=...,
+frame_id=...)` from the same module. The adapter retains every native station
+up to the domain limit or equilibrium. Failed solves, incomplete sweeps
+and inconsistent states are rejected.
+
+For `washed-integral-partition-v1`, interpolate the centers, radii and
+unit velocity vectors linearly in arc length. Normalize the blended
+direction to get the section normal. The two end disks cap the domain.
+The nearest station supplies the whole disk's state, with the downstream
+station owning a midpoint. Mach uses the bulk speed and the local ideal-gas
+sound speed with `gamma = cp / (cp - R)`. These are exploratory bulk
+values. The model resolves neither radial profiles nor curved shock waves.
+Changing the chosen length or mixing rate changes the picture.
+
 ### Original solver regions
 
 For the raw comparison, use the original region command.
@@ -88,8 +143,8 @@ some space, so values there depend on the selected zone.
 Matched pressure, failed solves and missing regions cause a nonzero exit.
 The command leaves existing exports untouched. These exploratory
 polygons can have gaps and overlaps. They provide no unique state in
-shared interiors or prediction of total plume length. The curved example
-currently supplies a centerline and sections.
+shared interiors or prediction of total plume length. Use the separate
+integral study above for pressure-matched swept regions.
 
 ### Sectioned tube
 

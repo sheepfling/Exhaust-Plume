@@ -22,9 +22,9 @@
   "products": {
     "visual": {
       "label": "Visualization", "gate": "WP2-R",
-      "exit": "Verify a single state per point across the bounded first cell. Compare original and derived regions separately. WP2 covers independent feature validation.",
-      "straight": ["Single-valued regions", "The derived first cell closes at one axis intercept and returns one state per point. The raw polygons remain available separately. Matched cases have tubes only.", "fixtures/products/visual_regions_v1.json", "tests/src/products/test_cli_mvp.py"],
-      "curved": ["Tube only", "The 101,325 Pa fixture uses 81 stations over 8 m and prescribed entrainment. No nozzle-resolved curved shock field.", "tests/src/providers/test_curved_visual.py", "fixtures/products/visualization_demo_cases_v1.json"]
+      "exit": "Verify one owner per point in straight first cells and pressure-matched swept regions. Keep the two studies separate. WP2 covers independent feature validation.",
+      "straight": ["Single-valued regions", "The derived first cell closes at one axis intercept and returns one state per point. The raw polygons remain available separately. Matched exits also drive a separate still-air integral study.", "fixtures/products/visual_regions_v1.json", "tests/src/products/test_cli_mvp.py"],
+      "curved": ["Swept bulk regions", "Matched exits and prescribed sources supply circular sections with one uniform state per region. The crosswind study uses prescribed entrainment. Curved shock structure remains open.", "tests/src/products/test_washed_regions.py", "fixtures/products/visual_washed_v1.json"]
     },
     "signature": {
       "label": "Signature", "gate": "WP4",
@@ -40,7 +40,7 @@
     }
   },
   "gates": {
-    "WP2-R": ["Deliver simple spatial regions", "Local pass", "For the one-cell study, verify shared edges, zero area gaps, no overlapping interiors, deterministic point ownership and exterior rejection. Compare against the raw field and keep unsupported cases explicit.", "tests/src/validation/test_coverage_matrix.py"],
+    "WP2-R": ["Deliver simple spatial regions", "Local pass", "Verify the first-cell tiling and the separating planes of each swept tube. Check unique ownership at seams, exterior rejection and the zero-wind limit. Keep unsupported cases explicit.", "tests/src/validation/test_coverage_matrix.py"],
     "WP0": ["Review the unified candidate", "Parallel", "Refresh the upstream delta, record a decision for each included path and verify the committed review against its base. Retire the stale release freeze only after qualification.", "docs/product_suite_candidate_reconciliation_v1.md"],
     "WP1": ["Secure comparable evidence", "Parallel", "Verify the corpus, alignment archive and provider assets. Record rights, hashes, case conditions, units, uncertainty, operators and disjoint calibration and holdout sets before fitting.", "docs/validation/provider_comparison_preflight_v1.json"],
     "WP3-A": ["Extend the first cell beyond uniform flow", "Partial", "The axial reference and weak terminal case pass at 9, 17 and 33 samples. Resolve characteristic intersections for nonuniform postshock flow and verify the complete perimeter, jumps and cell fluxes below 1e-7 on independent cases.", "scripts/coverage_first_cell.py"],
@@ -50,7 +50,7 @@
     "WP3-P": ["Map pressure transitions", "Next", "Locate failures between 10 kPa and 100 Pa at fixed nozzle and gas. Resolve or explicitly reject separation, high expansion and Mach disks. Sweep both sides of the matched boundary without silent fallback.", "docs/coverage/probes_v1.csv"],
     "WP3-V": ["Establish low-density limits", "Design", "Use local length and mean free path to check continuum applicability. Verify any transition to a rarefied model and test zero ambient pressure separately without dividing by zero.", "docs/validity_envelope.md"],
     "WP3-N": ["Qualify nozzle families", "Next", "Vary throat size, area ratio, contour and inlet state independently. Verify exit mass, momentum and energy flux and profile uncertainty before coupling to the plume.", "tests/src/models/nozzle/test_quasi1d_profile.py"],
-    "WP3-W": ["Connect the curved plume", "Next", "Transfer a qualified exit or near field to the washed integral model. Test the zero-crossflow limit and nonzero wind, entrainment and trajectory sweeps against matched observations.", "tests/src/providers/test_curved_visual.py"],
+    "WP3-W": ["Qualify the curved plume", "Partial", "Pressure-matched axial exits now drive still-air and crosswind pairs. Validate entrainment, trajectory and bulk states against matched observations. Qualify a downstream handoff for mismatched exits.", "scripts/coverage_washed.py"],
     "WP3-G": ["Qualify gas and temperature bounds", "Next", "Separate gamma and temperature effects. Carry species and enthalpy from the nozzle into the plume. Validate frozen mixtures separately from reaction rates and radiating populations.", "tests/src/models/gas/test_frozen_mixture.py"],
     "WP4-M": ["Traverse regimes in time", "Next", "Replay and propagate ascent separately. Cross pressure boundaries with throttle, altitude, wind, mass and burnout. Check step refinement, continuity, out-of-domain behavior and exact shared snapshots against telemetry.", "tests/src/products/test_mission_timeline.py"],
     "WP2": ["Accept visualization by feature", "Evidence", "Finish the result and view inventory and compare held-out features for each declared shape and source. Record unsupported combinations explicitly.", "docs/visualization_evaluation_plan_v1.md"],

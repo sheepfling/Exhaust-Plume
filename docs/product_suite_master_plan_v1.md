@@ -1,6 +1,7 @@
 # Radiant Plume coverage matrix and master roadmap
 
-[Open spatial regions](coverage/regions.html) ·
+[Straight first cells](coverage/regions.html) ·
+[Straight and washed integral regions](coverage/washed.html) ·
 [Clean polygons](coverage/regions_partition_v1.csv) ·
 [Raw polygons](coverage/regions_v1.csv) ·
 [Open the interactive matrix](coverage/index.html) ·
@@ -31,12 +32,19 @@ reflects the final shock at a single point on the axis. This changes the
 end station and reflected state. The raw field, tube, conservation checks
 and downstream products retain their original meaning.
 
-**Next, extend the pressure study (WP3-P).** Locate the transition from
-usable geometry to solver failure for fixed nozzle and gas inputs. Keep
-matched cases separate until a shock-free domain is defined. Extend the
-nozzle families and the curved case only when a source supplies geometry
-in a defined frame. The current curved model supplies a centerline and
-sections.
+**Pressure-matched exits have a separate region view.** In the
+[3D viewer](coverage/washed.html), pick a nozzle case, switch between
+still air and crosswind and select any band to read its bulk state.
+Both products support Cartesian point queries in metres. The first-cell
+polygons revolve around the x axis. The integral model follows the
+actual path traced by the solver.
+
+**Next, qualify the transition to washed flow (WP3-W and WP3-P).**
+For off-design exits, locate a pressure-matched downstream section and
+check its mass, momentum and energy flux before using it as a source.
+Compare the path and dilution against independent measurements. Until
+then, keep mismatched shock cells separate from swept regions and map
+the pressure limits of the first-cell solver.
 
 WP2 retains independent visualization checks. Signature and FPA follow
 with separate acceptance decisions. The first-cell and conservation
@@ -50,17 +58,17 @@ Screening baseline `60cc0c52` · 2026-12-25
 
 **3,276 planning groups · 10 sampled groups · 216 operating points · 0 products externally accepted.**
 
-The sweep covers steady, straight, equivalent circular nozzles with constant gamma. Curved, mission and detector fixtures are separate component checks.
+The original shock study covers steady, straight, equivalent circular nozzles with constant gamma. The integral comparisons below reuse its matched exits.
 
 | Product | Straight | Curved / washed | Product work |
 | --- | --- | --- | --- |
-| Visualization | Single-valued regions | Tube only | WP2-R |
+| Visualization | Single-valued regions | Swept bulk regions | WP2-R |
 | Signature | Synthetic optics | Diagnostic optics | WP4 |
 | Focal-plane array | Synthetic detector | Synthetic detector | WP5 |
 
 ### First product milestone · Spatial regions
 
-**87 single-valued maps · 711 regions · 27 matched points without zones · 102 blocked points.**
+**87 straight first-cell maps · 711 regions · 27 matched points without shock zones · 102 blocked points.**
 
 [Sample the maps](coverage/regions.html) · [Clean polygons](coverage/regions_partition_v1.csv) · [Raw polygons](coverage/regions_v1.csv)
 
@@ -71,6 +79,19 @@ The clean maps cover 51 overexpanded and 36 underexpanded cases. All stop at one
 The raw solver returned 627 polygons. 84 maps have overlapping interiors. 84 have gaps along the final compression.
 
 Those gaps occupy 6.60% to 23.03% of the original axial/radial section inside the intended slipline.
+
+### Pressure-matched straight and washed regions
+
+**58 integral maps · 2,106 bulk regions.** The integral model uses the actual exit state from each matched nozzle. Each pair uses the same gas and entrainment.
+
+[Explore swept regions](coverage/washed.html) · [Station states](coverage/washed_regions_v1.csv) · [Solver inputs](coverage/washed_inputs_v1.json)
+
+| Shape | Matched exits | Wind along y | Regions |
+| --- | ---: | ---: | ---: |
+| Straight | 27 | 0 m/s | 891 |
+| Curved / washed | 27 | 50 m/s | 891 |
+
+Four prescribed-source controls cover still air, mirrored crosswind and an oblique 3D source. They stay outside the nozzle counts. The separate integral runs leave the original shock solver outcomes intact.
 
 ### First-cell and conservation checks
 
@@ -149,7 +170,7 @@ The first visualization milestone passes locally on mapped cases. Pressure limit
 
 | Work | Stage | Close when |
 | --- | --- | --- |
-| **WP2-R** Deliver simple spatial regions | Local pass | For the one-cell study, verify shared edges, zero area gaps, no overlapping interiors, deterministic point ownership and exterior rejection. Compare against the raw field and keep unsupported cases explicit. |
+| **WP2-R** Deliver simple spatial regions | Local pass | Verify the first-cell tiling and the separating planes of each swept tube. Check unique ownership at seams, exterior rejection and the zero-wind limit. Keep unsupported cases explicit. |
 | **WP0** Review the unified candidate | Parallel | Refresh the upstream delta, record a decision for each included path and verify the committed review against its base. Retire the stale release freeze only after qualification. |
 | **WP1** Secure comparable evidence | Parallel | Verify the corpus, alignment archive and provider assets. Record rights, hashes, case conditions, units, uncertainty, operators and disjoint calibration and holdout sets before fitting. |
 | **WP3-A** Extend the first cell beyond uniform flow | Partial | The axial reference and weak terminal case pass at 9, 17 and 33 samples. Resolve characteristic intersections for nonuniform postshock flow and verify the complete perimeter, jumps and cell fluxes below 1e-7 on independent cases. |
@@ -159,7 +180,7 @@ The first visualization milestone passes locally on mapped cases. Pressure limit
 | **WP3-P** Map pressure transitions | Next | Locate failures between 10 kPa and 100 Pa at fixed nozzle and gas. Resolve or explicitly reject separation, high expansion and Mach disks. Sweep both sides of the matched boundary without silent fallback. |
 | **WP3-V** Establish low-density limits | Design | Use local length and mean free path to check continuum applicability. Verify any transition to a rarefied model and test zero ambient pressure separately without dividing by zero. |
 | **WP3-N** Qualify nozzle families | Next | Vary throat size, area ratio, contour and inlet state independently. Verify exit mass, momentum and energy flux and profile uncertainty before coupling to the plume. |
-| **WP3-W** Connect the curved plume | Next | Transfer a qualified exit or near field to the washed integral model. Test the zero-crossflow limit and nonzero wind, entrainment and trajectory sweeps against matched observations. |
+| **WP3-W** Qualify the curved plume | Partial | Pressure-matched axial exits now drive still-air and crosswind pairs. Validate entrainment, trajectory and bulk states against matched observations. Qualify a downstream handoff for mismatched exits. |
 | **WP3-G** Qualify gas and temperature bounds | Next | Separate gamma and temperature effects. Carry species and enthalpy from the nozzle into the plume. Validate frozen mixtures separately from reaction rates and radiating populations. |
 | **WP4-M** Traverse regimes in time | Next | Replay and propagate ascent separately. Cross pressure boundaries with throttle, altitude, wind, mass and burnout. Check step refinement, continuity, out-of-domain behavior and exact shared snapshots against telemetry. |
 | **WP2** Accept visualization by feature | Evidence | Finish the result and view inventory and compare held-out features for each declared shape and source. Record unsupported combinations explicitly. |
@@ -185,10 +206,18 @@ expansion, gas model and operating mode. It has separate local results and
 external decisions for all three products. Counts describe this screening
 study only. A row can contain several different throat areas or exit states.
 
-- **Unrun** means the sweep contains no case for that group. Some groups
+- **Unrun** means the indicated study has no case in that group. Some groups
   need a feasibility decision before implementation. **Blocked** means no
   downstream output passed the prerequisites. **Mixed** means some did.
-- **Unique** means the derived regions cover the declared first-cell
+- The **Integral** column records separate `bulk_outputs` and `bulk_zones`
+  for the matched exits. Select that metric to see the count for each
+  shape. A unique integral map assigns each point in the swept domain
+  one bulk state. Join [station rows](coverage/washed_regions_v1.csv)
+  to a matrix group on `group`, and to the original straight probe on
+  `exit_case_id`. Prescribed controls leave both fields empty. The links
+  use `washed.html#<case_id>` with the integral case ID. The original
+  `points`, `failures` and `visual_outputs` count shock study outcomes only.
+- **Unique** in the first-cell column means the derived regions cover the declared first-cell
   outline exactly once. `partition_outputs` counts cases and
   `partition_zones` counts individual polygons. The two
   `partitions_with_*` counts record geometric defects.
@@ -250,8 +279,26 @@ Each configuration has five fixed ambient pressures and three additional
 pressures set from its own exit pressure. The latter target Pe/Pa of 0.85,
 1 and 1.2. The absolute pressure and ratio are coupled. The study uses
 steady, straight, supersonic equivalent-area exits throughout.
-The curved demonstration starts from a prescribed source at 101,325 Pa with
-constant entrainment. It verifies a component without a nozzle handoff.
+
+For each matched exit the [integral comparison](../scripts/coverage_washed.py)
+preserves the exit radius, mass flow, axial velocity, static temperature,
+pressure, density and Mach. It uses the same caloric properties in both
+streams. The chosen domain is 40 exit radii. Constant entrainment doubles
+mass flow over that domain. The two runs differ only in ambient velocity.
+These are prescribed visualization inputs. The 33 station values verify
+the handoff and exercise the geometry, without validating the mixing
+law or predicting plume length. Four controls use 81 stations over 8 m
+at 101,325 Pa, including the original oblique demonstration.
+
+The [swept partition](../src/exhaust_plume/products/washed_regions.py)
+uses each station state unchanged across a circular disk. Neighboring
+stations share a midpoint face. The downstream region owns that face.
+Each station plane must separate all preceding disks from all following
+disks, including the linearly interpolated sections between stations.
+This conservative test can reject tightly curved paths. Inside the
+accepted sweep the plane equation has one crossing per point. The
+outer radius and flat caps bound the volume. Exterior queries return
+no state. The native provider retains its sectioned-tube capability.
 
 The region probe requests the typed axisymmetric field from the same
 snapshot as the tube. It checks the zone IDs, vertices, labels, angles,
@@ -355,7 +402,7 @@ manifest all identify one clean, exact candidate.
 
 | Product | Deliverable | Required evidence for acceptance | Current position |
 | --- | --- | --- | --- |
-| **Visualization** | Renderer-neutral views for supported plume geometry, fields, regions, slices, projections, paths, time series, and diagnostics. Every result carries units, axes, frame, masks, fidelity, and source lineage where applicable. | Matched, rights-cleared geometry or feature observations; predeclared measurement operators, uncertainty, and held-out cases. | The one-cell display returns unique states and retains raw polygons for comparison. Curved geometry remains a tube. External geometry/feature acceptance remains open. |
+| **Visualization** | Renderer-neutral views for supported plume geometry, fields, regions, slices, projections, paths, time series, and diagnostics. Every result carries units, axes, frame, masks, fidelity, and source lineage where applicable. | Matched, rights-cleared geometry or feature observations; predeclared measurement operators, uncertainty, and held-out cases. | The one-cell display returns unique states and retains raw polygons for comparison. Matched straight and washed sweeps carry one bulk state per region. External geometry/feature acceptance remains open. |
 | **Signature** | Source-bound spectral outputs queried by wavelength, direction, position, and mission time. Keep spectral radiant intensity, resolved radiance, radial radiance distributions, and band-integrated quantities distinct. | Eligible flow, chemistry, radiation, atmosphere, and ray operators compared with provider-bound spectral/angular/spatial/time observations in the same measurement space. | State replay and a bounded vertical mission propagator pass focused local checks. The propagator has no flight-data validation and is not a qualified vehicle or plume model. No physical Signature comparison is accepted. |
 | **FPA** | Compose eligible resolved radiance through camera/optics, exposure, detector, pixels, noise/full-well behavior, and digitization. Preserve separate charge, saturation, and ADC semantics. | Calibrated optics and detector metadata plus held-out measured pixel/count observations; qualify noise, saturation, masks, and digitization. | Synthetic/local operator evidence only. No calibrated FPA provider or measured image/count set is admitted. |
 
@@ -390,7 +437,7 @@ claim ceiling, and next dependency in the completion ledger.
 
 | ID | Work package | Main deliverables | Exit gate |
 | --- | --- | --- | --- |
-| **WP2-R — Simple spatial regions** | Inspect and sample one straight cell at a time. | Offline viewer, state lookup, partition and raw exports, area and boundary checks. | Every interior point has one owner, shared edges have a deterministic rule, exterior queries return no state and unsupported cases remain explicit. |
+| **WP2-R — Simple spatial regions** | Inspect straight first cells and pressure-matched swept regions. | Offline viewer, state lookup, partition and raw exports, area, sweep and boundary checks. | Every interior point has one owner, shared edges have a deterministic rule, exterior queries return no state and unsupported cases remain explicit. |
 | **WP0 — Candidate control** | Reconcile committed branch changes and dirty worktree separately; map each path to a product, contract, fidelity lane, and evidence record; settle the integration base and conflict plan. | Reviewed, dispositioned candidate inventory and small integration units. | No unexplained paths; no unmerged index; conflicts resolved in reviewed units; exact source and release scope chosen. |
 | **WP1 — Evidence and rights** | Restore exact validation archives; verify archive/member hashes, provenance, source/member rights, units, frames, uncertainty, measurement operators, and disjoint development/validation/holdout splits. Find provider-matched data for every external claim, including FPA. | Reproducible evidence manifest and product-specific comparison plan. | Every observation is admissible and comparable to a named provider in the same measurement space, or the associated claim remains explicitly unaccepted. |
 | **WP2 — Visualization** | Finish the standard result/view matrix across supported APIs; provide useful sections, slices, projections, field maps, region/feature views, trajectory/time views, and residual/uncertainty displays. Mark unsupported combinations explicitly. | Stable renderer-neutral API, examples, and provider-specific evaluation bundles. | Contract and rendering checks pass; a rights-cleared, matched, held-out geometry/feature comparison passes for every claimed lane. |

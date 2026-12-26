@@ -12,14 +12,18 @@ identified in the [product map](docs/README.md#product-map).
   camera, detector, and digitization operators. Calibrated external acceptance
   remains open.
 
-**Start with [spatial regions](docs/coverage/regions.html).** Open the HTML
-locally, choose a nozzle and pressure, then click any point in the first
-cell to inspect its state. The exploratory maps cover straight circular
-nozzles. Switch to raw polygons for comparison. See the
-[visualization guide](docs/product_mvp.md#simple-spatial-regions) for exports.
+**Explore the simple regions offline.** Click inside a
+[straight first cell](docs/coverage/regions.html) to read its state, or
+rotate a [straight or washed integral plume](docs/coverage/washed.html)
+and color its regions by temperature, pressure, Mach or density.
+The second viewer pairs 27 pressure-matched exits in still air and
+crosswind. Each integral region carries a uniform cross-sectional state.
+See the [visualization guide](docs/product_mvp.md#simple-spatial-regions)
+for point queries, exports and limits.
 
 ```bash
 exhaust-plume-visualize --partition --config fixtures/products/visual_regions_v1.json --sample-xr 2.3 0.1 --output-dir partition-output
+exhaust-plume-visualize --washed --config fixtures/products/visual_washed_v1.json --sample-xyz 4 1 0 --output-dir washed-output
 ```
 
 The [coverage matrix and master roadmap](docs/product_suite_master_plan_v1.md)

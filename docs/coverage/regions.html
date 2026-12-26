@@ -50,7 +50,7 @@ footer{margin:18px 0;font-size:14px}#field{background:#086761;color:white;border
 @media(max-width:540px){#sampler .actions{display:grid;grid-template-columns:1fr 1fr}#sample{grid-column:span 2}#sampler input{max-width:none;font-size:16px}#view-controls label{width:100%}}
 </style>
 <header><div class="wrap">
-<div class="row"><span class="brand">Radiant Plume &nbsp; / &nbsp; Visualization</span><a href="index.html">Coverage matrix ↗</a></div>
+<div class="row"><span class="brand">Radiant Plume &nbsp; / &nbsp; Visualization</span><div class="actions"><a href="washed.html">Washed regions ↗</a><a href="index.html">Coverage matrix ↗</a></div></div>
 <h1>Spatial regions</h1>
 <div class="row"><p>First cell · Straight circular nozzle · Exploratory model</p><span id="count"></span></div>
 </div></header>
@@ -69,7 +69,8 @@ footer{margin:18px 0;font-size:14px}#field{background:#086761;color:white;border
 <div class="pad" id="identity" aria-live="polite">
 <div class="row"><div class="actions"><h2 id="regime"></h2><code id="name"></code></div><span class="pill" id="status"></span></div>
 <p id="info" class="hint"></p></div>
-<div id="empty" hidden><h2 id="reason"></h2><p id="why"></p></div>
+<div id="empty" hidden><h2 id="reason"></h2><p id="why"></p>
+<p id="matched" hidden>Explore the same exit in the integral model &nbsp; <a id="still">Still air</a> · <a id="wind">Crosswind</a></p></div>
 <div id="map">
 <div class="row pad" id="view-controls">
 <label>Region geometry<select id="view"><option value="partition">Clean partition · Derived</option><option value="field">Raw solver polygons</option></select></label>
@@ -521,6 +522,7 @@ function render(){
   $('#field').textContent=clean()?'Download partition JSON':'Download raw field JSON';
   $('#config').disabled=!current;
   for(const key of ['#plot','tbody','#detail','#source','#info','#notice']) $(key).replaceChildren();
+  $('#matched').hidden=true;
   if(!current){
     selects.forEach(s=>s.disabled=true);
     selects.forEach(s=>s.selectedIndex=-1);
@@ -547,7 +549,11 @@ function render(){
   $('#info').textContent='Ambient '+fmt(p.ambient_pressure_Pa,7)+' Pa   ·   Exit '+fmt(p.exit_static_pressure_Pa,7)+' Pa   ·   Pe/Pa '+fmt(p.exit_to_ambient_pressure_ratio)+'   ·   Exit Mach '+fmt(p.exit_mach);
   if(!field){
     $('#reason').textContent=p.regions==='no zones'?'No shock regions at matched pressure':'No region field returned';
-    $('#why').textContent=p.regions==='no zones'?'The solver returns a display tube only. Its requested length gives no shock boundaries.':p.reasons||p.termination_reason;
+    $('#why').textContent=p.regions==='no zones'?'The shock solver returns a display tube only. The separate integral study prescribes a mixing length.':p.reasons||p.termination_reason;
+    if(!single&&p.regions==='no zones'){
+      $('#matched').hidden=false;
+      for(const key of ['still','wind']) $('#'+key).href='washed.html#'+encodeURIComponent(id)+'-'+key;
+    }
     return;
   }
   const zones=active(current).zones;

@@ -55,6 +55,9 @@ include docs/validation/provider_validation_acquisition_matrix_v1.md
 include scripts/__init__.py
 include scripts/coverage_matrix.html
 include src/exhaust_plume/products/coverage_regions.html
+include src/exhaust_plume/products/coverage_washed.html
+include scripts/coverage_washed.py
+include tests/src/products/test_washed_regions.py
 include scripts/coverage_matrix.py
 include scripts/coverage_probes.py
 include scripts/coverage_first_cell.py

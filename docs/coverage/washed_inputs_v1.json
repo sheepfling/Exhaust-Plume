@@ -1,0 +1,2264 @@
+{
+  "crosswind-positive-y": {
+    "case_id": "crosswind-positive-y",
+    "frame_id": "source-xyz",
+    "source": {
+      "velocity_mps": [
+        24.0,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 700.0,
+      "specific_heat_JpkgK": 1160.0,
+      "gas_constant_JpkgK": 300.0,
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mass_flow_kgps": 1.8,
+      "static_pressure_Pa": 101325.0,
+      "exhaust_mass_fraction": 0.85
+    },
+    "ambient": {
+      "velocity_mps": [
+        0.0,
+        18.0,
+        0.0
+      ],
+      "temperature_K": 290.0,
+      "specific_heat_JpkgK": 1005.0,
+      "gas_constant_JpkgK": 287.05,
+      "pressure_Pa": 101325.0
+    },
+    "entrainment_kgpspm": 0.3,
+    "max_arc_length_m": 8.0,
+    "number_of_stations": 81,
+    "max_step_m": 0.025,
+    "relative_tolerance": 1e-08,
+    "absolute_tolerance": 1e-10
+  },
+  "crosswind-negative-y": {
+    "case_id": "crosswind-negative-y",
+    "frame_id": "source-xyz",
+    "source": {
+      "velocity_mps": [
+        24.0,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 700.0,
+      "specific_heat_JpkgK": 1160.0,
+      "gas_constant_JpkgK": 300.0,
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mass_flow_kgps": 1.8,
+      "static_pressure_Pa": 101325.0,
+      "exhaust_mass_fraction": 0.85
+    },
+    "ambient": {
+      "velocity_mps": [
+        0.0,
+        -18.0,
+        0.0
+      ],
+      "temperature_K": 290.0,
+      "specific_heat_JpkgK": 1005.0,
+      "gas_constant_JpkgK": 287.05,
+      "pressure_Pa": 101325.0
+    },
+    "entrainment_kgpspm": 0.3,
+    "max_arc_length_m": 8.0,
+    "number_of_stations": 81,
+    "max_step_m": 0.025,
+    "relative_tolerance": 1e-08,
+    "absolute_tolerance": 1e-10
+  },
+  "zero-crossflow": {
+    "case_id": "zero-crossflow",
+    "frame_id": "source-xyz",
+    "source": {
+      "velocity_mps": [
+        24.0,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 700.0,
+      "specific_heat_JpkgK": 1160.0,
+      "gas_constant_JpkgK": 300.0,
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mass_flow_kgps": 1.8,
+      "static_pressure_Pa": 101325.0,
+      "exhaust_mass_fraction": 0.85
+    },
+    "ambient": {
+      "velocity_mps": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 290.0,
+      "specific_heat_JpkgK": 1005.0,
+      "gas_constant_JpkgK": 287.05,
+      "pressure_Pa": 101325.0
+    },
+    "entrainment_kgpspm": 0.3,
+    "max_arc_length_m": 8.0,
+    "number_of_stations": 81,
+    "max_step_m": 0.025,
+    "relative_tolerance": 1e-08,
+    "absolute_tolerance": 1e-10
+  },
+  "constant-ambient-curved-entrainment": {
+    "case_id": "constant-ambient-curved-entrainment",
+    "frame_id": "source-xyz",
+    "source": {
+      "velocity_mps": [
+        20.0,
+        3.0,
+        12.0
+      ],
+      "temperature_K": 700.0,
+      "specific_heat_JpkgK": 1160.0,
+      "gas_constant_JpkgK": 300.0,
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mass_flow_kgps": 1.8,
+      "static_pressure_Pa": 101325.0,
+      "exhaust_mass_fraction": 0.85
+    },
+    "ambient": {
+      "velocity_mps": [
+        6.0,
+        -2.0,
+        1.0
+      ],
+      "temperature_K": 290.0,
+      "specific_heat_JpkgK": 1005.0,
+      "gas_constant_JpkgK": 287.05,
+      "pressure_Pa": 101325.0
+    },
+    "entrainment_kgpspm": 0.3,
+    "max_arc_length_m": 8.0,
+    "number_of_stations": 81,
+    "max_step_m": 0.025,
+    "relative_tolerance": 1e-08,
+    "absolute_tolerance": 1e-10
+  },
+  "T1-A1-G1-matched-still": {
+    "case_id": "T1-A1-G1-matched-still",
+    "frame_id": "nozzle-exit-xyz",
+    "source": {
+      "velocity_mps": [
+        837.1815666990949,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 296.53349822192706,
+      "specific_heat_JpkgK": 1722.3301366463124,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mass_flow_kgps": 3.469044615933044,
+      "static_pressure_Pa": 88179.80784705719,
+      "exhaust_mass_fraction": 1.0
+    },
+    "ambient": {
+      "velocity_mps": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 300.0,
+      "specific_heat_JpkgK": 1722.3301366463124,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "pressure_Pa": 88179.80784705719
+    },
+    "entrainment_kgpspm": 2.4304955751996546,
+    "max_arc_length_m": 1.427299292922217,
+    "number_of_stations": 33,
+    "max_step_m": 0.04460310290381928,
+    "relative_tolerance": 1e-08,
+    "absolute_tolerance": 1e-10
+  },
+  "T1-A1-G1-matched-wind": {
+    "case_id": "T1-A1-G1-matched-wind",
+    "frame_id": "nozzle-exit-xyz",
+    "source": {
+      "velocity_mps": [
+        837.1815666990949,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 296.53349822192706,
+      "specific_heat_JpkgK": 1722.3301366463124,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mass_flow_kgps": 3.469044615933044,
+      "static_pressure_Pa": 88179.80784705719,
+      "exhaust_mass_fraction": 1.0
+    },
+    "ambient": {
+      "velocity_mps": [
+        0.0,
+        50.0,
+        0.0
+      ],
+      "temperature_K": 300.0,
+      "specific_heat_JpkgK": 1722.3301366463124,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "pressure_Pa": 88179.80784705719
+    },
+    "entrainment_kgpspm": 2.4304955751996546,
+    "max_arc_length_m": 1.427299292922217,
+    "number_of_stations": 33,
+    "max_step_m": 0.04460310290381928,
+    "relative_tolerance": 1e-08,
+    "absolute_tolerance": 1e-10
+  },
+  "T1-A1-G2-matched-still": {
+    "case_id": "T1-A1-G2-matched-still",
+    "frame_id": "nozzle-exit-xyz",
+    "source": {
+      "velocity_mps": [
+        1009.1811468238548,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 293.1551164644178,
+      "specific_heat_JpkgK": 1004.6925797103488,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mass_flow_kgps": 2.8956050078759734,
+      "static_pressure_Pa": 60363.27966737557,
+      "exhaust_mass_fraction": 1.0
+    },
+    "ambient": {
+      "velocity_mps": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 300.0,
+      "specific_heat_JpkgK": 1004.6925797103488,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "pressure_Pa": 60363.27966737557
+    },
+    "entrainment_kgpspm": 2.028730079412836,
+    "max_arc_length_m": 1.427299292922217,
+    "number_of_stations": 33,
+    "max_step_m": 0.04460310290381928,
+    "relative_tolerance": 1e-08,
+    "absolute_tolerance": 1e-10
+  },
+  "T1-A1-G2-matched-wind": {
+    "case_id": "T1-A1-G2-matched-wind",
+    "frame_id": "nozzle-exit-xyz",
+    "source": {
+      "velocity_mps": [
+        1009.1811468238548,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 293.1551164644178,
+      "specific_heat_JpkgK": 1004.6925797103488,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mass_flow_kgps": 2.8956050078759734,
+      "static_pressure_Pa": 60363.27966737557,
+      "exhaust_mass_fraction": 1.0
+    },
+    "ambient": {
+      "velocity_mps": [
+        0.0,
+        50.0,
+        0.0
+      ],
+      "temperature_K": 300.0,
+      "specific_heat_JpkgK": 1004.6925797103488,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "pressure_Pa": 60363.27966737557
+    },
+    "entrainment_kgpspm": 2.028730079412836,
+    "max_arc_length_m": 1.427299292922217,
+    "number_of_stations": 33,
+    "max_step_m": 0.04460310290381928,
+    "relative_tolerance": 1e-08,
+    "absolute_tolerance": 1e-10
+  },
+  "T1-A1-G3-matched-still": {
+    "case_id": "T1-A1-G3-matched-still",
+    "frame_id": "nozzle-exit-xyz",
+    "source": {
+      "velocity_mps": [
+        1309.8267277679965,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 301.07813130409244,
+      "specific_heat_JpkgK": 715.495355273468,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mass_flow_kgps": 2.2441430389975645,
+      "static_pressure_Pa": 37018.69097883387,
+      "exhaust_mass_fraction": 1.0
+    },
+    "ambient": {
+      "velocity_mps": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 300.0,
+      "specific_heat_JpkgK": 715.495355273468,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "pressure_Pa": 37018.69097883387
+    },
+    "entrainment_kgpspm": 1.5723002527402379,
+    "max_arc_length_m": 1.427299292922217,
+    "number_of_stations": 33,
+    "max_step_m": 0.04460310290381928,
+    "relative_tolerance": 1e-08,
+    "absolute_tolerance": 1e-10
+  },
+  "T1-A1-G3-matched-wind": {
+    "case_id": "T1-A1-G3-matched-wind",
+    "frame_id": "nozzle-exit-xyz",
+    "source": {
+      "velocity_mps": [
+        1309.8267277679965,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 301.07813130409244,
+      "specific_heat_JpkgK": 715.495355273468,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mass_flow_kgps": 2.2441430389975645,
+      "static_pressure_Pa": 37018.69097883387,
+      "exhaust_mass_fraction": 1.0
+    },
+    "ambient": {
+      "velocity_mps": [
+        0.0,
+        50.0,
+        0.0
+      ],
+      "temperature_K": 300.0,
+      "specific_heat_JpkgK": 715.495355273468,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "pressure_Pa": 37018.69097883387
+    },
+    "entrainment_kgpspm": 1.5723002527402379,
+    "max_arc_length_m": 1.427299292922217,
+    "number_of_stations": 33,
+    "max_step_m": 0.04460310290381928,
+    "relative_tolerance": 1e-08,
+    "absolute_tolerance": 1e-10
+  },
+  "T1-A2-G1-matched-still": {
+    "case_id": "T1-A2-G1-matched-still",
+    "frame_id": "nozzle-exit-xyz",
+    "source": {
+      "velocity_mps": [
+        934.1479650595805,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 246.67097728309858,
+      "specific_heat_JpkgK": 1722.3301366463124,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mass_flow_kgps": 3.4690446160639294,
+      "static_pressure_Pa": 29216.95211292737,
+      "exhaust_mass_fraction": 1.0
+    },
+    "ambient": {
+      "velocity_mps": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 300.0,
+      "specific_heat_JpkgK": 1722.3301366463124,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "pressure_Pa": 29216.95211292737
+    },
+    "entrainment_kgpspm": 1.6203303835275706,
+    "max_arc_length_m": 2.1409489393833256,
+    "number_of_stations": 33,
+    "max_step_m": 0.06690465435572893,
+    "relative_tolerance": 1e-08,
+    "absolute_tolerance": 1e-10
+  },
+  "T1-A2-G1-matched-wind": {
+    "case_id": "T1-A2-G1-matched-wind",
+    "frame_id": "nozzle-exit-xyz",
+    "source": {
+      "velocity_mps": [
+        934.1479650595805,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 246.67097728309858,
+      "specific_heat_JpkgK": 1722.3301366463124,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mass_flow_kgps": 3.4690446160639294,
+      "static_pressure_Pa": 29216.95211292737,
+      "exhaust_mass_fraction": 1.0
+    },
+    "ambient": {
+      "velocity_mps": [
+        0.0,
+        50.0,
+        0.0
+      ],
+      "temperature_K": 300.0,
+      "specific_heat_JpkgK": 1722.3301366463124,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "pressure_Pa": 29216.95211292737
+    },
+    "entrainment_kgpspm": 1.6203303835275706,
+    "max_arc_length_m": 2.1409489393833256,
+    "number_of_stations": 33,
+    "max_step_m": 0.06690465435572893,
+    "relative_tolerance": 1e-08,
+    "absolute_tolerance": 1e-10
+  },
+  "T1-A2-G2-matched-still": {
+    "case_id": "T1-A2-G2-matched-still",
+    "frame_id": "nozzle-exit-xyz",
+    "source": {
+      "velocity_mps": [
+        1093.1749176232415,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 205.2750937679332,
+      "specific_heat_JpkgK": 1004.6925797103488,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mass_flow_kgps": 2.895605008009731,
+      "static_pressure_Pa": 17342.37451543349,
+      "exhaust_mass_fraction": 1.0
+    },
+    "ambient": {
+      "velocity_mps": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 300.0,
+      "specific_heat_JpkgK": 1004.6925797103488,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "pressure_Pa": 17342.37451543349
+    },
+    "entrainment_kgpspm": 1.3524867196710328,
+    "max_arc_length_m": 2.1409489393833256,
+    "number_of_stations": 33,
+    "max_step_m": 0.06690465435572893,
+    "relative_tolerance": 1e-08,
+    "absolute_tolerance": 1e-10
+  },
+  "T1-A2-G2-matched-wind": {
+    "case_id": "T1-A2-G2-matched-wind",
+    "frame_id": "nozzle-exit-xyz",
+    "source": {
+      "velocity_mps": [
+        1093.1749176232415,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 205.2750937679332,
+      "specific_heat_JpkgK": 1004.6925797103488,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mass_flow_kgps": 2.895605008009731,
+      "static_pressure_Pa": 17342.37451543349,
+      "exhaust_mass_fraction": 1.0
+    },
+    "ambient": {
+      "velocity_mps": [
+        0.0,
+        50.0,
+        0.0
+      ],
+      "temperature_K": 300.0,
+      "specific_heat_JpkgK": 1004.6925797103488,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "pressure_Pa": 17342.37451543349
+    },
+    "entrainment_kgpspm": 1.3524867196710328,
+    "max_arc_length_m": 2.1409489393833256,
+    "number_of_stations": 33,
+    "max_step_m": 0.06690465435572893,
+    "relative_tolerance": 1e-08,
+    "absolute_tolerance": 1e-10
+  },
+  "T1-A2-G3-matched-still": {
+    "case_id": "T1-A2-G3-matched-still",
+    "frame_id": "nozzle-exit-xyz",
+    "source": {
+      "velocity_mps": [
+        1380.168949164666,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 168.84787287665702,
+      "specific_heat_JpkgK": 715.495355273468,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mass_flow_kgps": 2.244143038818769,
+      "static_pressure_Pa": 8756.620272868635,
+      "exhaust_mass_fraction": 1.0
+    },
+    "ambient": {
+      "velocity_mps": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 300.0,
+      "specific_heat_JpkgK": 715.495355273468,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "pressure_Pa": 8756.620272868635
+    },
+    "entrainment_kgpspm": 1.0482001684099795,
+    "max_arc_length_m": 2.1409489393833256,
+    "number_of_stations": 33,
+    "max_step_m": 0.06690465435572893,
+    "relative_tolerance": 1e-08,
+    "absolute_tolerance": 1e-10
+  },
+  "T1-A2-G3-matched-wind": {
+    "case_id": "T1-A2-G3-matched-wind",
+    "frame_id": "nozzle-exit-xyz",
+    "source": {
+      "velocity_mps": [
+        1380.168949164666,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 168.84787287665702,
+      "specific_heat_JpkgK": 715.495355273468,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mass_flow_kgps": 2.244143038818769,
+      "static_pressure_Pa": 8756.620272868635,
+      "exhaust_mass_fraction": 1.0
+    },
+    "ambient": {
+      "velocity_mps": [
+        0.0,
+        50.0,
+        0.0
+      ],
+      "temperature_K": 300.0,
+      "specific_heat_JpkgK": 715.495355273468,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "pressure_Pa": 8756.620272868635
+    },
+    "entrainment_kgpspm": 1.0482001684099795,
+    "max_arc_length_m": 2.1409489393833256,
+    "number_of_stations": 33,
+    "max_step_m": 0.06690465435572893,
+    "relative_tolerance": 1e-08,
+    "absolute_tolerance": 1e-10
+  },
+  "T1-A3-G1-matched-still": {
+    "case_id": "T1-A3-G1-matched-still",
+    "frame_id": "nozzle-exit-xyz",
+    "source": {
+      "velocity_mps": [
+        1020.7005895965656,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 197.552266131914,
+      "specific_heat_JpkgK": 1722.3301366463124,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mass_flow_kgps": 3.4690446149643357,
+      "static_pressure_Pa": 7709.366231658888,
+      "exhaust_mass_fraction": 1.0
+    },
+    "ambient": {
+      "velocity_mps": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 300.0,
+      "specific_heat_JpkgK": 1722.3301366463124,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "pressure_Pa": 7709.366231658888
+    },
+    "entrainment_kgpspm": 0.9721982298083819,
+    "max_arc_length_m": 3.568248232305542,
+    "number_of_stations": 33,
+    "max_step_m": 0.11150775725954819,
+    "relative_tolerance": 1e-08,
+    "absolute_tolerance": 1e-10
+  },
+  "T1-A3-G1-matched-wind": {
+    "case_id": "T1-A3-G1-matched-wind",
+    "frame_id": "nozzle-exit-xyz",
+    "source": {
+      "velocity_mps": [
+        1020.7005895965656,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 197.552266131914,
+      "specific_heat_JpkgK": 1722.3301366463124,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mass_flow_kgps": 3.4690446149643357,
+      "static_pressure_Pa": 7709.366231658888,
+      "exhaust_mass_fraction": 1.0
+    },
+    "ambient": {
+      "velocity_mps": [
+        0.0,
+        50.0,
+        0.0
+      ],
+      "temperature_K": 300.0,
+      "specific_heat_JpkgK": 1722.3301366463124,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "pressure_Pa": 7709.366231658888
+    },
+    "entrainment_kgpspm": 0.9721982298083819,
+    "max_arc_length_m": 3.568248232305542,
+    "number_of_stations": 33,
+    "max_step_m": 0.11150775725954819,
+    "relative_tolerance": 1e-08,
+    "absolute_tolerance": 1e-10
+  },
+  "T1-A3-G2-matched-still": {
+    "case_id": "T1-A3-G2-matched-still",
+    "frame_id": "nozzle-exit-xyz",
+    "source": {
+      "velocity_mps": [
+        1157.4066296222175,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 133.33333332686584,
+      "specific_heat_JpkgK": 1004.6925797103488,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mass_flow_kgps": 2.8956050077296247,
+      "static_pressure_Pa": 3830.1627800211245,
+      "exhaust_mass_fraction": 1.0
+    },
+    "ambient": {
+      "velocity_mps": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 300.0,
+      "specific_heat_JpkgK": 1004.6925797103488,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "pressure_Pa": 3830.1627800211245
+    },
+    "entrainment_kgpspm": 0.8114920317241202,
+    "max_arc_length_m": 3.568248232305542,
+    "number_of_stations": 33,
+    "max_step_m": 0.11150775725954819,
+    "relative_tolerance": 1e-08,
+    "absolute_tolerance": 1e-10
+  },
+  "T1-A3-G2-matched-wind": {
+    "case_id": "T1-A3-G2-matched-wind",
+    "frame_id": "nozzle-exit-xyz",
+    "source": {
+      "velocity_mps": [
+        1157.4066296222175,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 133.33333332686584,
+      "specific_heat_JpkgK": 1004.6925797103488,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mass_flow_kgps": 2.8956050077296247,
+      "static_pressure_Pa": 3830.1627800211245,
+      "exhaust_mass_fraction": 1.0
+    },
+    "ambient": {
+      "velocity_mps": [
+        0.0,
+        50.0,
+        0.0
+      ],
+      "temperature_K": 300.0,
+      "specific_heat_JpkgK": 1004.6925797103488,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "pressure_Pa": 3830.1627800211245
+    },
+    "entrainment_kgpspm": 0.8114920317241202,
+    "max_arc_length_m": 3.568248232305542,
+    "number_of_stations": 33,
+    "max_step_m": 0.11150775725954819,
+    "relative_tolerance": 1e-08,
+    "absolute_tolerance": 1e-10
+  },
+  "T1-A3-G3-matched-still": {
+    "case_id": "T1-A3-G3-matched-still",
+    "frame_id": "nozzle-exit-xyz",
+    "source": {
+      "velocity_mps": [
+        1423.7771077659188,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 83.40013135131025,
+      "specific_heat_JpkgK": 715.495355273468,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mass_flow_kgps": 2.2441430391655515,
+      "static_pressure_Pa": 1509.3863056501473,
+      "exhaust_mass_fraction": 1.0
+    },
+    "ambient": {
+      "velocity_mps": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 300.0,
+      "specific_heat_JpkgK": 715.495355273468,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "pressure_Pa": 1509.3863056501473
+    },
+    "entrainment_kgpspm": 0.6289201011431735,
+    "max_arc_length_m": 3.568248232305542,
+    "number_of_stations": 33,
+    "max_step_m": 0.11150775725954819,
+    "relative_tolerance": 1e-08,
+    "absolute_tolerance": 1e-10
+  },
+  "T1-A3-G3-matched-wind": {
+    "case_id": "T1-A3-G3-matched-wind",
+    "frame_id": "nozzle-exit-xyz",
+    "source": {
+      "velocity_mps": [
+        1423.7771077659188,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 83.40013135131025,
+      "specific_heat_JpkgK": 715.495355273468,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mass_flow_kgps": 2.2441430391655515,
+      "static_pressure_Pa": 1509.3863056501473,
+      "exhaust_mass_fraction": 1.0
+    },
+    "ambient": {
+      "velocity_mps": [
+        0.0,
+        50.0,
+        0.0
+      ],
+      "temperature_K": 300.0,
+      "specific_heat_JpkgK": 715.495355273468,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "pressure_Pa": 1509.3863056501473
+    },
+    "entrainment_kgpspm": 0.6289201011431735,
+    "max_arc_length_m": 3.568248232305542,
+    "number_of_stations": 33,
+    "max_step_m": 0.11150775725954819,
+    "relative_tolerance": 1e-08,
+    "absolute_tolerance": 1e-10
+  },
+  "T2-A1-G1-matched-still": {
+    "case_id": "T2-A1-G1-matched-still",
+    "frame_id": "nozzle-exit-xyz",
+    "source": {
+      "velocity_mps": [
+        837.1815666990949,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 296.53349822192706,
+      "specific_heat_JpkgK": 1722.3301366463124,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mass_flow_kgps": 34.69044615933044,
+      "static_pressure_Pa": 88179.80784705719,
+      "exhaust_mass_fraction": 1.0
+    },
+    "ambient": {
+      "velocity_mps": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 300.0,
+      "specific_heat_JpkgK": 1722.3301366463124,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "pressure_Pa": 88179.80784705719
+    },
+    "entrainment_kgpspm": 7.685901860591964,
+    "max_arc_length_m": 4.51351666838205,
+    "number_of_stations": 33,
+    "max_step_m": 0.14104739588693907,
+    "relative_tolerance": 1e-08,
+    "absolute_tolerance": 1e-10
+  },
+  "T2-A1-G1-matched-wind": {
+    "case_id": "T2-A1-G1-matched-wind",
+    "frame_id": "nozzle-exit-xyz",
+    "source": {
+      "velocity_mps": [
+        837.1815666990949,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 296.53349822192706,
+      "specific_heat_JpkgK": 1722.3301366463124,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mass_flow_kgps": 34.69044615933044,
+      "static_pressure_Pa": 88179.80784705719,
+      "exhaust_mass_fraction": 1.0
+    },
+    "ambient": {
+      "velocity_mps": [
+        0.0,
+        50.0,
+        0.0
+      ],
+      "temperature_K": 300.0,
+      "specific_heat_JpkgK": 1722.3301366463124,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "pressure_Pa": 88179.80784705719
+    },
+    "entrainment_kgpspm": 7.685901860591964,
+    "max_arc_length_m": 4.51351666838205,
+    "number_of_stations": 33,
+    "max_step_m": 0.14104739588693907,
+    "relative_tolerance": 1e-08,
+    "absolute_tolerance": 1e-10
+  },
+  "T2-A1-G2-matched-still": {
+    "case_id": "T2-A1-G2-matched-still",
+    "frame_id": "nozzle-exit-xyz",
+    "source": {
+      "velocity_mps": [
+        1009.1811468238548,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 293.1551164644178,
+      "specific_heat_JpkgK": 1004.6925797103488,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mass_flow_kgps": 28.956050078759738,
+      "static_pressure_Pa": 60363.27966737557,
+      "exhaust_mass_fraction": 1.0
+    },
+    "ambient": {
+      "velocity_mps": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 300.0,
+      "specific_heat_JpkgK": 1004.6925797103488,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "pressure_Pa": 60363.27966737557
+    },
+    "entrainment_kgpspm": 6.415407808638833,
+    "max_arc_length_m": 4.51351666838205,
+    "number_of_stations": 33,
+    "max_step_m": 0.14104739588693907,
+    "relative_tolerance": 1e-08,
+    "absolute_tolerance": 1e-10
+  },
+  "T2-A1-G2-matched-wind": {
+    "case_id": "T2-A1-G2-matched-wind",
+    "frame_id": "nozzle-exit-xyz",
+    "source": {
+      "velocity_mps": [
+        1009.1811468238548,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 293.1551164644178,
+      "specific_heat_JpkgK": 1004.6925797103488,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mass_flow_kgps": 28.956050078759738,
+      "static_pressure_Pa": 60363.27966737557,
+      "exhaust_mass_fraction": 1.0
+    },
+    "ambient": {
+      "velocity_mps": [
+        0.0,
+        50.0,
+        0.0
+      ],
+      "temperature_K": 300.0,
+      "specific_heat_JpkgK": 1004.6925797103488,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "pressure_Pa": 60363.27966737557
+    },
+    "entrainment_kgpspm": 6.415407808638833,
+    "max_arc_length_m": 4.51351666838205,
+    "number_of_stations": 33,
+    "max_step_m": 0.14104739588693907,
+    "relative_tolerance": 1e-08,
+    "absolute_tolerance": 1e-10
+  },
+  "T2-A1-G3-matched-still": {
+    "case_id": "T2-A1-G3-matched-still",
+    "frame_id": "nozzle-exit-xyz",
+    "source": {
+      "velocity_mps": [
+        1309.8267277679965,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 301.07813130409244,
+      "specific_heat_JpkgK": 715.495355273468,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mass_flow_kgps": 22.441430389975643,
+      "static_pressure_Pa": 37018.69097883387,
+      "exhaust_mass_fraction": 1.0
+    },
+    "ambient": {
+      "velocity_mps": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 300.0,
+      "specific_heat_JpkgK": 715.495355273468,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "pressure_Pa": 37018.69097883387
+    },
+    "entrainment_kgpspm": 4.97204996431755,
+    "max_arc_length_m": 4.51351666838205,
+    "number_of_stations": 33,
+    "max_step_m": 0.14104739588693907,
+    "relative_tolerance": 1e-08,
+    "absolute_tolerance": 1e-10
+  },
+  "T2-A1-G3-matched-wind": {
+    "case_id": "T2-A1-G3-matched-wind",
+    "frame_id": "nozzle-exit-xyz",
+    "source": {
+      "velocity_mps": [
+        1309.8267277679965,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 301.07813130409244,
+      "specific_heat_JpkgK": 715.495355273468,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mass_flow_kgps": 22.441430389975643,
+      "static_pressure_Pa": 37018.69097883387,
+      "exhaust_mass_fraction": 1.0
+    },
+    "ambient": {
+      "velocity_mps": [
+        0.0,
+        50.0,
+        0.0
+      ],
+      "temperature_K": 300.0,
+      "specific_heat_JpkgK": 715.495355273468,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "pressure_Pa": 37018.69097883387
+    },
+    "entrainment_kgpspm": 4.97204996431755,
+    "max_arc_length_m": 4.51351666838205,
+    "number_of_stations": 33,
+    "max_step_m": 0.14104739588693907,
+    "relative_tolerance": 1e-08,
+    "absolute_tolerance": 1e-10
+  },
+  "T2-A2-G1-matched-still": {
+    "case_id": "T2-A2-G1-matched-still",
+    "frame_id": "nozzle-exit-xyz",
+    "source": {
+      "velocity_mps": [
+        934.1479650595805,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 246.67097728309858,
+      "specific_heat_JpkgK": 1722.3301366463124,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mass_flow_kgps": 34.69044616063929,
+      "static_pressure_Pa": 29216.95211292737,
+      "exhaust_mass_fraction": 1.0
+    },
+    "ambient": {
+      "velocity_mps": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 300.0,
+      "specific_heat_JpkgK": 1722.3301366463124,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "pressure_Pa": 29216.95211292737
+    },
+    "entrainment_kgpspm": 5.123934573921299,
+    "max_arc_length_m": 6.770275002573075,
+    "number_of_stations": 33,
+    "max_step_m": 0.2115710938304086,
+    "relative_tolerance": 1e-08,
+    "absolute_tolerance": 1e-10
+  },
+  "T2-A2-G1-matched-wind": {
+    "case_id": "T2-A2-G1-matched-wind",
+    "frame_id": "nozzle-exit-xyz",
+    "source": {
+      "velocity_mps": [
+        934.1479650595805,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 246.67097728309858,
+      "specific_heat_JpkgK": 1722.3301366463124,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mass_flow_kgps": 34.69044616063929,
+      "static_pressure_Pa": 29216.95211292737,
+      "exhaust_mass_fraction": 1.0
+    },
+    "ambient": {
+      "velocity_mps": [
+        0.0,
+        50.0,
+        0.0
+      ],
+      "temperature_K": 300.0,
+      "specific_heat_JpkgK": 1722.3301366463124,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "pressure_Pa": 29216.95211292737
+    },
+    "entrainment_kgpspm": 5.123934573921299,
+    "max_arc_length_m": 6.770275002573075,
+    "number_of_stations": 33,
+    "max_step_m": 0.2115710938304086,
+    "relative_tolerance": 1e-08,
+    "absolute_tolerance": 1e-10
+  },
+  "T2-A2-G2-matched-still": {
+    "case_id": "T2-A2-G2-matched-still",
+    "frame_id": "nozzle-exit-xyz",
+    "source": {
+      "velocity_mps": [
+        1093.1749176232415,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 205.2750937679332,
+      "specific_heat_JpkgK": 1004.6925797103488,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mass_flow_kgps": 28.956050080097306,
+      "static_pressure_Pa": 17342.37451543349,
+      "exhaust_mass_fraction": 1.0
+    },
+    "ambient": {
+      "velocity_mps": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 300.0,
+      "specific_heat_JpkgK": 1004.6925797103488,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "pressure_Pa": 17342.37451543349
+    },
+    "entrainment_kgpspm": 4.2769385392901205,
+    "max_arc_length_m": 6.770275002573075,
+    "number_of_stations": 33,
+    "max_step_m": 0.2115710938304086,
+    "relative_tolerance": 1e-08,
+    "absolute_tolerance": 1e-10
+  },
+  "T2-A2-G2-matched-wind": {
+    "case_id": "T2-A2-G2-matched-wind",
+    "frame_id": "nozzle-exit-xyz",
+    "source": {
+      "velocity_mps": [
+        1093.1749176232415,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 205.2750937679332,
+      "specific_heat_JpkgK": 1004.6925797103488,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mass_flow_kgps": 28.956050080097306,
+      "static_pressure_Pa": 17342.37451543349,
+      "exhaust_mass_fraction": 1.0
+    },
+    "ambient": {
+      "velocity_mps": [
+        0.0,
+        50.0,
+        0.0
+      ],
+      "temperature_K": 300.0,
+      "specific_heat_JpkgK": 1004.6925797103488,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "pressure_Pa": 17342.37451543349
+    },
+    "entrainment_kgpspm": 4.2769385392901205,
+    "max_arc_length_m": 6.770275002573075,
+    "number_of_stations": 33,
+    "max_step_m": 0.2115710938304086,
+    "relative_tolerance": 1e-08,
+    "absolute_tolerance": 1e-10
+  },
+  "T2-A2-G3-matched-still": {
+    "case_id": "T2-A2-G3-matched-still",
+    "frame_id": "nozzle-exit-xyz",
+    "source": {
+      "velocity_mps": [
+        1380.168949164666,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 168.84787287665702,
+      "specific_heat_JpkgK": 715.495355273468,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mass_flow_kgps": 22.441430388187687,
+      "static_pressure_Pa": 8756.620272868635,
+      "exhaust_mass_fraction": 1.0
+    },
+    "ambient": {
+      "velocity_mps": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 300.0,
+      "specific_heat_JpkgK": 715.495355273468,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "pressure_Pa": 8756.620272868635
+    },
+    "entrainment_kgpspm": 3.3146999759476117,
+    "max_arc_length_m": 6.770275002573075,
+    "number_of_stations": 33,
+    "max_step_m": 0.2115710938304086,
+    "relative_tolerance": 1e-08,
+    "absolute_tolerance": 1e-10
+  },
+  "T2-A2-G3-matched-wind": {
+    "case_id": "T2-A2-G3-matched-wind",
+    "frame_id": "nozzle-exit-xyz",
+    "source": {
+      "velocity_mps": [
+        1380.168949164666,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 168.84787287665702,
+      "specific_heat_JpkgK": 715.495355273468,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mass_flow_kgps": 22.441430388187687,
+      "static_pressure_Pa": 8756.620272868635,
+      "exhaust_mass_fraction": 1.0
+    },
+    "ambient": {
+      "velocity_mps": [
+        0.0,
+        50.0,
+        0.0
+      ],
+      "temperature_K": 300.0,
+      "specific_heat_JpkgK": 715.495355273468,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "pressure_Pa": 8756.620272868635
+    },
+    "entrainment_kgpspm": 3.3146999759476117,
+    "max_arc_length_m": 6.770275002573075,
+    "number_of_stations": 33,
+    "max_step_m": 0.2115710938304086,
+    "relative_tolerance": 1e-08,
+    "absolute_tolerance": 1e-10
+  },
+  "T2-A3-G1-matched-still": {
+    "case_id": "T2-A3-G1-matched-still",
+    "frame_id": "nozzle-exit-xyz",
+    "source": {
+      "velocity_mps": [
+        1020.7005895965656,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 197.552266131914,
+      "specific_heat_JpkgK": 1722.3301366463124,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mass_flow_kgps": 34.69044614964336,
+      "static_pressure_Pa": 7709.366231658888,
+      "exhaust_mass_fraction": 1.0
+    },
+    "ambient": {
+      "velocity_mps": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 300.0,
+      "specific_heat_JpkgK": 1722.3301366463124,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "pressure_Pa": 7709.366231658888
+    },
+    "entrainment_kgpspm": 3.07436074337829,
+    "max_arc_length_m": 11.283791670955125,
+    "number_of_stations": 33,
+    "max_step_m": 0.35261848971734766,
+    "relative_tolerance": 1e-08,
+    "absolute_tolerance": 1e-10
+  },
+  "T2-A3-G1-matched-wind": {
+    "case_id": "T2-A3-G1-matched-wind",
+    "frame_id": "nozzle-exit-xyz",
+    "source": {
+      "velocity_mps": [
+        1020.7005895965656,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 197.552266131914,
+      "specific_heat_JpkgK": 1722.3301366463124,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mass_flow_kgps": 34.69044614964336,
+      "static_pressure_Pa": 7709.366231658888,
+      "exhaust_mass_fraction": 1.0
+    },
+    "ambient": {
+      "velocity_mps": [
+        0.0,
+        50.0,
+        0.0
+      ],
+      "temperature_K": 300.0,
+      "specific_heat_JpkgK": 1722.3301366463124,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "pressure_Pa": 7709.366231658888
+    },
+    "entrainment_kgpspm": 3.07436074337829,
+    "max_arc_length_m": 11.283791670955125,
+    "number_of_stations": 33,
+    "max_step_m": 0.35261848971734766,
+    "relative_tolerance": 1e-08,
+    "absolute_tolerance": 1e-10
+  },
+  "T2-A3-G2-matched-still": {
+    "case_id": "T2-A3-G2-matched-still",
+    "frame_id": "nozzle-exit-xyz",
+    "source": {
+      "velocity_mps": [
+        1157.4066296222175,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 133.33333332686584,
+      "specific_heat_JpkgK": 1004.6925797103488,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mass_flow_kgps": 28.95605007729625,
+      "static_pressure_Pa": 3830.1627800211245,
+      "exhaust_mass_fraction": 1.0
+    },
+    "ambient": {
+      "velocity_mps": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 300.0,
+      "specific_heat_JpkgK": 1004.6925797103488,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "pressure_Pa": 3830.1627800211245
+    },
+    "entrainment_kgpspm": 2.5661631233258353,
+    "max_arc_length_m": 11.283791670955125,
+    "number_of_stations": 33,
+    "max_step_m": 0.35261848971734766,
+    "relative_tolerance": 1e-08,
+    "absolute_tolerance": 1e-10
+  },
+  "T2-A3-G2-matched-wind": {
+    "case_id": "T2-A3-G2-matched-wind",
+    "frame_id": "nozzle-exit-xyz",
+    "source": {
+      "velocity_mps": [
+        1157.4066296222175,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 133.33333332686584,
+      "specific_heat_JpkgK": 1004.6925797103488,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mass_flow_kgps": 28.95605007729625,
+      "static_pressure_Pa": 3830.1627800211245,
+      "exhaust_mass_fraction": 1.0
+    },
+    "ambient": {
+      "velocity_mps": [
+        0.0,
+        50.0,
+        0.0
+      ],
+      "temperature_K": 300.0,
+      "specific_heat_JpkgK": 1004.6925797103488,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "pressure_Pa": 3830.1627800211245
+    },
+    "entrainment_kgpspm": 2.5661631233258353,
+    "max_arc_length_m": 11.283791670955125,
+    "number_of_stations": 33,
+    "max_step_m": 0.35261848971734766,
+    "relative_tolerance": 1e-08,
+    "absolute_tolerance": 1e-10
+  },
+  "T2-A3-G3-matched-still": {
+    "case_id": "T2-A3-G3-matched-still",
+    "frame_id": "nozzle-exit-xyz",
+    "source": {
+      "velocity_mps": [
+        1423.7771077659188,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 83.40013135131025,
+      "specific_heat_JpkgK": 715.495355273468,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mass_flow_kgps": 22.441430391655516,
+      "static_pressure_Pa": 1509.3863056501473,
+      "exhaust_mass_fraction": 1.0
+    },
+    "ambient": {
+      "velocity_mps": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 300.0,
+      "specific_heat_JpkgK": 715.495355273468,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "pressure_Pa": 1509.3863056501473
+    },
+    "entrainment_kgpspm": 1.9888199858758953,
+    "max_arc_length_m": 11.283791670955125,
+    "number_of_stations": 33,
+    "max_step_m": 0.35261848971734766,
+    "relative_tolerance": 1e-08,
+    "absolute_tolerance": 1e-10
+  },
+  "T2-A3-G3-matched-wind": {
+    "case_id": "T2-A3-G3-matched-wind",
+    "frame_id": "nozzle-exit-xyz",
+    "source": {
+      "velocity_mps": [
+        1423.7771077659188,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 83.40013135131025,
+      "specific_heat_JpkgK": 715.495355273468,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mass_flow_kgps": 22.441430391655516,
+      "static_pressure_Pa": 1509.3863056501473,
+      "exhaust_mass_fraction": 1.0
+    },
+    "ambient": {
+      "velocity_mps": [
+        0.0,
+        50.0,
+        0.0
+      ],
+      "temperature_K": 300.0,
+      "specific_heat_JpkgK": 715.495355273468,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "pressure_Pa": 1509.3863056501473
+    },
+    "entrainment_kgpspm": 1.9888199858758953,
+    "max_arc_length_m": 11.283791670955125,
+    "number_of_stations": 33,
+    "max_step_m": 0.35261848971734766,
+    "relative_tolerance": 1e-08,
+    "absolute_tolerance": 1e-10
+  },
+  "T3-A1-G1-matched-still": {
+    "case_id": "T3-A1-G1-matched-still",
+    "frame_id": "nozzle-exit-xyz",
+    "source": {
+      "velocity_mps": [
+        837.1815666990949,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 296.53349822192706,
+      "specific_heat_JpkgK": 1722.3301366463124,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mass_flow_kgps": 346.90446159330435,
+      "static_pressure_Pa": 88179.80784705719,
+      "exhaust_mass_fraction": 1.0
+    },
+    "ambient": {
+      "velocity_mps": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 300.0,
+      "specific_heat_JpkgK": 1722.3301366463124,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "pressure_Pa": 88179.80784705719
+    },
+    "entrainment_kgpspm": 24.304955751996545,
+    "max_arc_length_m": 14.272992929222168,
+    "number_of_stations": 33,
+    "max_step_m": 0.44603102903819275,
+    "relative_tolerance": 1e-08,
+    "absolute_tolerance": 1e-10
+  },
+  "T3-A1-G1-matched-wind": {
+    "case_id": "T3-A1-G1-matched-wind",
+    "frame_id": "nozzle-exit-xyz",
+    "source": {
+      "velocity_mps": [
+        837.1815666990949,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 296.53349822192706,
+      "specific_heat_JpkgK": 1722.3301366463124,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mass_flow_kgps": 346.90446159330435,
+      "static_pressure_Pa": 88179.80784705719,
+      "exhaust_mass_fraction": 1.0
+    },
+    "ambient": {
+      "velocity_mps": [
+        0.0,
+        50.0,
+        0.0
+      ],
+      "temperature_K": 300.0,
+      "specific_heat_JpkgK": 1722.3301366463124,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "pressure_Pa": 88179.80784705719
+    },
+    "entrainment_kgpspm": 24.304955751996545,
+    "max_arc_length_m": 14.272992929222168,
+    "number_of_stations": 33,
+    "max_step_m": 0.44603102903819275,
+    "relative_tolerance": 1e-08,
+    "absolute_tolerance": 1e-10
+  },
+  "T3-A1-G2-matched-still": {
+    "case_id": "T3-A1-G2-matched-still",
+    "frame_id": "nozzle-exit-xyz",
+    "source": {
+      "velocity_mps": [
+        1009.1811468238548,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 293.1551164644178,
+      "specific_heat_JpkgK": 1004.6925797103488,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mass_flow_kgps": 289.5605007875973,
+      "static_pressure_Pa": 60363.27966737557,
+      "exhaust_mass_fraction": 1.0
+    },
+    "ambient": {
+      "velocity_mps": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 300.0,
+      "specific_heat_JpkgK": 1004.6925797103488,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "pressure_Pa": 60363.27966737557
+    },
+    "entrainment_kgpspm": 20.287300794128356,
+    "max_arc_length_m": 14.272992929222168,
+    "number_of_stations": 33,
+    "max_step_m": 0.44603102903819275,
+    "relative_tolerance": 1e-08,
+    "absolute_tolerance": 1e-10
+  },
+  "T3-A1-G2-matched-wind": {
+    "case_id": "T3-A1-G2-matched-wind",
+    "frame_id": "nozzle-exit-xyz",
+    "source": {
+      "velocity_mps": [
+        1009.1811468238548,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 293.1551164644178,
+      "specific_heat_JpkgK": 1004.6925797103488,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mass_flow_kgps": 289.5605007875973,
+      "static_pressure_Pa": 60363.27966737557,
+      "exhaust_mass_fraction": 1.0
+    },
+    "ambient": {
+      "velocity_mps": [
+        0.0,
+        50.0,
+        0.0
+      ],
+      "temperature_K": 300.0,
+      "specific_heat_JpkgK": 1004.6925797103488,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "pressure_Pa": 60363.27966737557
+    },
+    "entrainment_kgpspm": 20.287300794128356,
+    "max_arc_length_m": 14.272992929222168,
+    "number_of_stations": 33,
+    "max_step_m": 0.44603102903819275,
+    "relative_tolerance": 1e-08,
+    "absolute_tolerance": 1e-10
+  },
+  "T3-A1-G3-matched-still": {
+    "case_id": "T3-A1-G3-matched-still",
+    "frame_id": "nozzle-exit-xyz",
+    "source": {
+      "velocity_mps": [
+        1309.8267277679965,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 301.07813130409244,
+      "specific_heat_JpkgK": 715.495355273468,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mass_flow_kgps": 224.4143038997564,
+      "static_pressure_Pa": 37018.69097883387,
+      "exhaust_mass_fraction": 1.0
+    },
+    "ambient": {
+      "velocity_mps": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 300.0,
+      "specific_heat_JpkgK": 715.495355273468,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "pressure_Pa": 37018.69097883387
+    },
+    "entrainment_kgpspm": 15.723002527402375,
+    "max_arc_length_m": 14.272992929222168,
+    "number_of_stations": 33,
+    "max_step_m": 0.44603102903819275,
+    "relative_tolerance": 1e-08,
+    "absolute_tolerance": 1e-10
+  },
+  "T3-A1-G3-matched-wind": {
+    "case_id": "T3-A1-G3-matched-wind",
+    "frame_id": "nozzle-exit-xyz",
+    "source": {
+      "velocity_mps": [
+        1309.8267277679965,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 301.07813130409244,
+      "specific_heat_JpkgK": 715.495355273468,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mass_flow_kgps": 224.4143038997564,
+      "static_pressure_Pa": 37018.69097883387,
+      "exhaust_mass_fraction": 1.0
+    },
+    "ambient": {
+      "velocity_mps": [
+        0.0,
+        50.0,
+        0.0
+      ],
+      "temperature_K": 300.0,
+      "specific_heat_JpkgK": 715.495355273468,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "pressure_Pa": 37018.69097883387
+    },
+    "entrainment_kgpspm": 15.723002527402375,
+    "max_arc_length_m": 14.272992929222168,
+    "number_of_stations": 33,
+    "max_step_m": 0.44603102903819275,
+    "relative_tolerance": 1e-08,
+    "absolute_tolerance": 1e-10
+  },
+  "T3-A2-G1-matched-still": {
+    "case_id": "T3-A2-G1-matched-still",
+    "frame_id": "nozzle-exit-xyz",
+    "source": {
+      "velocity_mps": [
+        934.1479650595805,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 246.67097728309858,
+      "specific_heat_JpkgK": 1722.3301366463124,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mass_flow_kgps": 346.90446160639283,
+      "static_pressure_Pa": 29216.95211292737,
+      "exhaust_mass_fraction": 1.0
+    },
+    "ambient": {
+      "velocity_mps": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 300.0,
+      "specific_heat_JpkgK": 1722.3301366463124,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "pressure_Pa": 29216.95211292737
+    },
+    "entrainment_kgpspm": 16.203303835275705,
+    "max_arc_length_m": 21.40948939383325,
+    "number_of_stations": 33,
+    "max_step_m": 0.6690465435572891,
+    "relative_tolerance": 1e-08,
+    "absolute_tolerance": 1e-10
+  },
+  "T3-A2-G1-matched-wind": {
+    "case_id": "T3-A2-G1-matched-wind",
+    "frame_id": "nozzle-exit-xyz",
+    "source": {
+      "velocity_mps": [
+        934.1479650595805,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 246.67097728309858,
+      "specific_heat_JpkgK": 1722.3301366463124,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mass_flow_kgps": 346.90446160639283,
+      "static_pressure_Pa": 29216.95211292737,
+      "exhaust_mass_fraction": 1.0
+    },
+    "ambient": {
+      "velocity_mps": [
+        0.0,
+        50.0,
+        0.0
+      ],
+      "temperature_K": 300.0,
+      "specific_heat_JpkgK": 1722.3301366463124,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "pressure_Pa": 29216.95211292737
+    },
+    "entrainment_kgpspm": 16.203303835275705,
+    "max_arc_length_m": 21.40948939383325,
+    "number_of_stations": 33,
+    "max_step_m": 0.6690465435572891,
+    "relative_tolerance": 1e-08,
+    "absolute_tolerance": 1e-10
+  },
+  "T3-A2-G2-matched-still": {
+    "case_id": "T3-A2-G2-matched-still",
+    "frame_id": "nozzle-exit-xyz",
+    "source": {
+      "velocity_mps": [
+        1093.1749176232415,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 205.2750937679332,
+      "specific_heat_JpkgK": 1004.6925797103488,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mass_flow_kgps": 289.560500800973,
+      "static_pressure_Pa": 17342.37451543349,
+      "exhaust_mass_fraction": 1.0
+    },
+    "ambient": {
+      "velocity_mps": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 300.0,
+      "specific_heat_JpkgK": 1004.6925797103488,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "pressure_Pa": 17342.37451543349
+    },
+    "entrainment_kgpspm": 13.524867196710327,
+    "max_arc_length_m": 21.40948939383325,
+    "number_of_stations": 33,
+    "max_step_m": 0.6690465435572891,
+    "relative_tolerance": 1e-08,
+    "absolute_tolerance": 1e-10
+  },
+  "T3-A2-G2-matched-wind": {
+    "case_id": "T3-A2-G2-matched-wind",
+    "frame_id": "nozzle-exit-xyz",
+    "source": {
+      "velocity_mps": [
+        1093.1749176232415,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 205.2750937679332,
+      "specific_heat_JpkgK": 1004.6925797103488,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mass_flow_kgps": 289.560500800973,
+      "static_pressure_Pa": 17342.37451543349,
+      "exhaust_mass_fraction": 1.0
+    },
+    "ambient": {
+      "velocity_mps": [
+        0.0,
+        50.0,
+        0.0
+      ],
+      "temperature_K": 300.0,
+      "specific_heat_JpkgK": 1004.6925797103488,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "pressure_Pa": 17342.37451543349
+    },
+    "entrainment_kgpspm": 13.524867196710327,
+    "max_arc_length_m": 21.40948939383325,
+    "number_of_stations": 33,
+    "max_step_m": 0.6690465435572891,
+    "relative_tolerance": 1e-08,
+    "absolute_tolerance": 1e-10
+  },
+  "T3-A2-G3-matched-still": {
+    "case_id": "T3-A2-G3-matched-still",
+    "frame_id": "nozzle-exit-xyz",
+    "source": {
+      "velocity_mps": [
+        1380.168949164666,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 168.84787287665702,
+      "specific_heat_JpkgK": 715.495355273468,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mass_flow_kgps": 224.41430388187683,
+      "static_pressure_Pa": 8756.620272868635,
+      "exhaust_mass_fraction": 1.0
+    },
+    "ambient": {
+      "velocity_mps": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 300.0,
+      "specific_heat_JpkgK": 715.495355273468,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "pressure_Pa": 8756.620272868635
+    },
+    "entrainment_kgpspm": 10.482001684099794,
+    "max_arc_length_m": 21.40948939383325,
+    "number_of_stations": 33,
+    "max_step_m": 0.6690465435572891,
+    "relative_tolerance": 1e-08,
+    "absolute_tolerance": 1e-10
+  },
+  "T3-A2-G3-matched-wind": {
+    "case_id": "T3-A2-G3-matched-wind",
+    "frame_id": "nozzle-exit-xyz",
+    "source": {
+      "velocity_mps": [
+        1380.168949164666,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 168.84787287665702,
+      "specific_heat_JpkgK": 715.495355273468,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mass_flow_kgps": 224.41430388187683,
+      "static_pressure_Pa": 8756.620272868635,
+      "exhaust_mass_fraction": 1.0
+    },
+    "ambient": {
+      "velocity_mps": [
+        0.0,
+        50.0,
+        0.0
+      ],
+      "temperature_K": 300.0,
+      "specific_heat_JpkgK": 715.495355273468,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "pressure_Pa": 8756.620272868635
+    },
+    "entrainment_kgpspm": 10.482001684099794,
+    "max_arc_length_m": 21.40948939383325,
+    "number_of_stations": 33,
+    "max_step_m": 0.6690465435572891,
+    "relative_tolerance": 1e-08,
+    "absolute_tolerance": 1e-10
+  },
+  "T3-A3-G1-matched-still": {
+    "case_id": "T3-A3-G1-matched-still",
+    "frame_id": "nozzle-exit-xyz",
+    "source": {
+      "velocity_mps": [
+        1020.7005895965656,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 197.552266131914,
+      "specific_heat_JpkgK": 1722.3301366463124,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mass_flow_kgps": 346.90446149643367,
+      "static_pressure_Pa": 7709.366231658888,
+      "exhaust_mass_fraction": 1.0
+    },
+    "ambient": {
+      "velocity_mps": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 300.0,
+      "specific_heat_JpkgK": 1722.3301366463124,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "pressure_Pa": 7709.366231658888
+    },
+    "entrainment_kgpspm": 9.72198229808382,
+    "max_arc_length_m": 35.682482323055424,
+    "number_of_stations": 33,
+    "max_step_m": 1.115077572595482,
+    "relative_tolerance": 1e-08,
+    "absolute_tolerance": 1e-10
+  },
+  "T3-A3-G1-matched-wind": {
+    "case_id": "T3-A3-G1-matched-wind",
+    "frame_id": "nozzle-exit-xyz",
+    "source": {
+      "velocity_mps": [
+        1020.7005895965656,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 197.552266131914,
+      "specific_heat_JpkgK": 1722.3301366463124,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mass_flow_kgps": 346.90446149643367,
+      "static_pressure_Pa": 7709.366231658888,
+      "exhaust_mass_fraction": 1.0
+    },
+    "ambient": {
+      "velocity_mps": [
+        0.0,
+        50.0,
+        0.0
+      ],
+      "temperature_K": 300.0,
+      "specific_heat_JpkgK": 1722.3301366463124,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "pressure_Pa": 7709.366231658888
+    },
+    "entrainment_kgpspm": 9.72198229808382,
+    "max_arc_length_m": 35.682482323055424,
+    "number_of_stations": 33,
+    "max_step_m": 1.115077572595482,
+    "relative_tolerance": 1e-08,
+    "absolute_tolerance": 1e-10
+  },
+  "T3-A3-G2-matched-still": {
+    "case_id": "T3-A3-G2-matched-still",
+    "frame_id": "nozzle-exit-xyz",
+    "source": {
+      "velocity_mps": [
+        1157.4066296222175,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 133.33333332686584,
+      "specific_heat_JpkgK": 1004.6925797103488,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mass_flow_kgps": 289.56050077296254,
+      "static_pressure_Pa": 3830.1627800211245,
+      "exhaust_mass_fraction": 1.0
+    },
+    "ambient": {
+      "velocity_mps": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 300.0,
+      "specific_heat_JpkgK": 1004.6925797103488,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "pressure_Pa": 3830.1627800211245
+    },
+    "entrainment_kgpspm": 8.114920317241204,
+    "max_arc_length_m": 35.682482323055424,
+    "number_of_stations": 33,
+    "max_step_m": 1.115077572595482,
+    "relative_tolerance": 1e-08,
+    "absolute_tolerance": 1e-10
+  },
+  "T3-A3-G2-matched-wind": {
+    "case_id": "T3-A3-G2-matched-wind",
+    "frame_id": "nozzle-exit-xyz",
+    "source": {
+      "velocity_mps": [
+        1157.4066296222175,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 133.33333332686584,
+      "specific_heat_JpkgK": 1004.6925797103488,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mass_flow_kgps": 289.56050077296254,
+      "static_pressure_Pa": 3830.1627800211245,
+      "exhaust_mass_fraction": 1.0
+    },
+    "ambient": {
+      "velocity_mps": [
+        0.0,
+        50.0,
+        0.0
+      ],
+      "temperature_K": 300.0,
+      "specific_heat_JpkgK": 1004.6925797103488,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "pressure_Pa": 3830.1627800211245
+    },
+    "entrainment_kgpspm": 8.114920317241204,
+    "max_arc_length_m": 35.682482323055424,
+    "number_of_stations": 33,
+    "max_step_m": 1.115077572595482,
+    "relative_tolerance": 1e-08,
+    "absolute_tolerance": 1e-10
+  },
+  "T3-A3-G3-matched-still": {
+    "case_id": "T3-A3-G3-matched-still",
+    "frame_id": "nozzle-exit-xyz",
+    "source": {
+      "velocity_mps": [
+        1423.7771077659188,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 83.40013135131025,
+      "specific_heat_JpkgK": 715.495355273468,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mass_flow_kgps": 224.41430391655518,
+      "static_pressure_Pa": 1509.3863056501473,
+      "exhaust_mass_fraction": 1.0
+    },
+    "ambient": {
+      "velocity_mps": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 300.0,
+      "specific_heat_JpkgK": 715.495355273468,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "pressure_Pa": 1509.3863056501473
+    },
+    "entrainment_kgpspm": 6.289201011431735,
+    "max_arc_length_m": 35.682482323055424,
+    "number_of_stations": 33,
+    "max_step_m": 1.115077572595482,
+    "relative_tolerance": 1e-08,
+    "absolute_tolerance": 1e-10
+  },
+  "T3-A3-G3-matched-wind": {
+    "case_id": "T3-A3-G3-matched-wind",
+    "frame_id": "nozzle-exit-xyz",
+    "source": {
+      "velocity_mps": [
+        1423.7771077659188,
+        0.0,
+        0.0
+      ],
+      "temperature_K": 83.40013135131025,
+      "specific_heat_JpkgK": 715.495355273468,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mass_flow_kgps": 224.41430391655518,
+      "static_pressure_Pa": 1509.3863056501473,
+      "exhaust_mass_fraction": 1.0
+    },
+    "ambient": {
+      "velocity_mps": [
+        0.0,
+        50.0,
+        0.0
+      ],
+      "temperature_K": 300.0,
+      "specific_heat_JpkgK": 715.495355273468,
+      "gas_constant_JpkgK": 287.05502277438535,
+      "pressure_Pa": 1509.3863056501473
+    },
+    "entrainment_kgpspm": 6.289201011431735,
+    "max_arc_length_m": 35.682482323055424,
+    "number_of_stations": 33,
+    "max_step_m": 1.115077572595482,
+    "relative_tolerance": 1e-08,
+    "absolute_tolerance": 1e-10
+  }
+}
