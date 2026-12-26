@@ -31,6 +31,10 @@ definition of the endpoint, colored meshes and [pressure comparison](coverage/pr
 Expand **Widths and volumes by local exhaust concentration** to inspect
 the 1%, 5%, 10% and 50% regions. Use `--minimum-exhaust 0.10` for meshes of
 the region containing at least 10% exhaust by mass.
+The [choked-opening study](coverage/sonic.html) keeps three conditional
+launches separate from the bulk estimates. Use
+[`--sonic-start 0.002`](full_plumes.md#how-does-a-mach-1-opening-start-a-pressure-train)
+for an underexpanded converging outlet in a continuum atmosphere.
 If a turn is rejected, open the [wind sweep in 1 m/s steps](coverage/wind_limits.html)
 to find a slower case with unique regions.
 For [vacuum and thin air](coverage/expansion.html) use

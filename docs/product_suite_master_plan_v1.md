@@ -3,6 +3,9 @@
 [Full plume explorer](coverage/full.html) ·
 [Plume dimensions and gas properties](coverage/full_plumes_v1.csv) ·
 [Gas by region](coverage/full_regions_v1.csv) ·
+[Sonic exit comparison](coverage/sonic.html) ·
+[Conditional train data](coverage/sonic_v1.csv) ·
+[Gas in sonic cases](coverage/sonic_regions_v1.csv) ·
 [Pressure comparison](coverage/pressure.html) ·
 [Velocity, temperature and width](coverage/mixing.html) ·
 [Turning in wind](coverage/crosswind.html) ·
@@ -129,6 +132,17 @@ claiming core loss. Calibrate attenuation with independent pressure
 profiles and test on held-out cases. Keep the separate reflected shock
 jump checks (WP3-R) open.
 
+**Start at a choked opening (WP3-T).** The
+[conditional pressure calculation](coverage/sonic.html) covers all 78
+sonic-exit controls plus 52 new pressure and wind settings. The original
+estimates retain their status. At 22 of these 130 settings, seven straight
+and 15 swept, all three starts on all five grids give 20–22 cycles.
+At 20 the grids disagree and at 88 they all encounter the sonic guard.
+The [early spacing comparison](validation/supplements/mercier_sonic_spacing_v1/README.md)
+gives a common prediction at four of nine experimental settings, short
+by 5.43% on average. Verify the transonic region and the assumed core
+shrinkage before promoting this option.
+
 **Qualify turning and dilution (WP3-W and WP3-P).** The full model
 entrains ambient gas from the lip and explicitly transfers core fluxes
 into a common pressure-matched layer. Test these approximations against
@@ -179,10 +193,14 @@ These data informed development. Check a separate experiment and test
 the angular support before extending the claim. The two models and
 their [limitations](full_plumes.md#radial-expansion) remain visible.
 
-Across the main study and the wind sweep, **2,858 distinct settings**
+Across the main study and the wind sweep, 2,858 distinct settings
 give 1,914 modeled mixing endpoints, 267 launch windows and 677
-settings without verified geometry. These are sampled combinations.
-The endpoint count includes 820 estimates with unresolved shocks.
+settings without verified geometry. The sonic study adds 52 settings
+with mixing endpoints. The combined **2,910 distinct settings** give
+**1,966 modeled mixing endpoints**. Of these, 872 use bulk adjustment
+under the original rule. A separate conditional launch supplies candidate
+pressure trains for 22 of those 872. Repeated grids, launch assumptions,
+bend alternatives and density windows add no new operating settings.
 
 WP2 retains independent visualization checks. Signature and FPA follow
 with separate acceptance decisions. The first-cell and conservation
@@ -192,7 +210,7 @@ failures remain visible below and still limit the physical claims.
 
 <!-- coverage:start -->
 
-Screening baseline `5c4117e5` · 2026-12-26
+Screening baseline `50a81e42` · 2026-12-26
 
 **3,276 planning groups · 10 original shock groups · 216 original shock points · 0 products externally accepted.**
 
@@ -480,7 +498,7 @@ Prioritize complete plume dimensions, field quality and the pressure limits of r
 | --- | --- | --- |
 | **WP2-F** Size the full plume and map each state | Partial | The explorer covers still air and transverse wind, nine exit-area ratios from 1 to 64 and four circular families. Resize a design by exit diameter or recompute at custom atmosphere, wind and reservoir conditions. Compare the outer rim, exhaust transport widths and the volumes above 1%, 5%, 10% and 50% local exhaust. Overlay the same nozzle in still air and wind. Inspect dimensions, gas and exhaust masses and property ranges for each core, layer, pressure cycle and concentration band. Check resolution at each concentration. Qualify size, temperature, density, Mach, pressure and dilution against independent cases. Close the grid-sensitive and low-density gaps or document exclusions by case. |
 | **WP2-R** Deliver simple spatial regions | Local pass | Verify the first-cell tiling and the separating planes of each swept tube. Check unique ownership at seams, exterior rejection and the zero-wind limit. Keep unsupported cases explicit. |
-| **WP3-T** Continue shock cells to decay | Partial | Full plume runs compare 32, 64, 96, 128 and 192 rings. Each successful handoff carries the section fluxes. Withhold decay if any grid stops early. Resolve grid-sensitive counts and sonic stops. Seven settings on five grids expose pressure and spacing errors. Check loss and spacing on additional profiles. |
+| **WP3-T** Continue shock cells to decay | Partial | Full plume runs compare 32, 64, 96, 128 and 192 rings. Each successful handoff carries the section fluxes. Withhold decay if any grid stops early. A separate Mach 1 entry reaches decay on all three starts and five grids for 22 of 130 settings. Four of nine measured settings permit common spacing checks. All four periods are short. Resolve the sonic guard and check core shrinkage, spacing and loss before qualifying decay. |
 | **WP0** Review the unified candidate | Parallel | Refresh the upstream delta, record a decision for each included path and verify the committed review against its base. Retire the stale release freeze only after qualification. |
 | **WP1** Secure comparable evidence | Parallel | Verify the corpus, alignment archive and provider assets. Record rights, hashes, case conditions, units, uncertainty, operators and disjoint calibration and holdout sets before fitting. |
 | **WP3-A** Extend the first cell beyond uniform flow | Partial | The axial reference and weak terminal case pass at 9, 17 and 33 samples. Resolve characteristic intersections for nonuniform postshock flow and verify the complete perimeter, jumps and cell fluxes below 1e-7 on independent cases. |

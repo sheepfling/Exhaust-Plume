@@ -16,6 +16,8 @@ and versioned `plume.*` contracts remain stable.
   [gas by region and cell](coverage/full_regions_v1.csv),
   [threshold sensitivity](coverage/full_sensitivity_v1.csv),
   [pressure measurements](coverage/pressure.html),
+  [sonic exits](coverage/sonic.html),
+  [early cell spacing](validation/supplements/mercier_sonic_spacing_v1/README.md),
   [velocity, width and temperature measurements](coverage/mixing.html) and
   [observed trajectories](coverage/crosswind.html). Check the
   [wind limits for weak jets](coverage/wind_limits.html) and compare

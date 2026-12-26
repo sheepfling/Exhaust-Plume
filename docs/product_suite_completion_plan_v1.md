@@ -4,6 +4,20 @@ The [coverage matrix and master roadmap](product_suite_master_plan_v1.md)
 owns current scope, status and priorities. Earlier queues in this ledger
 describe their respective candidates.
 
+### 2026-12-26 — Choked openings and early spacing
+
+The [sonic comparison](coverage/sonic.html) retains the 78 bulk controls
+and adds 52 reservoir and wind combinations. It compares three short
+isentropic starts on five grids. Of the 130 operating points, 22 reach
+pressure decay at every start and resolution, 20 split and 88 reach
+the axial sonic guard on every grid. The [region table](coverage/sonic_regions_v1.csv)
+reports 6,072 rows, including 1,392 cycles. Inspect the small local
+total-pressure gains even when cycle averages fall. Four of nine matched
+[experimental conditions](validation/supplements/mercier_sonic_spacing_v1/README.md)
+reach the measured cycle in all runs. The mean absolute relative spacing
+error is 5.43% for those four. The conditional launch remains separate
+from the 1,871 main settings.
+
 ### 2026-12-26 — Size and gas properties by region
 
 Use the [paired explorer](coverage/full.html#T2-A2-G2-under-wind?pair=10)

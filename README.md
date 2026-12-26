@@ -21,6 +21,10 @@ width carrying 90% of exhaust flow and the distances to pressure decay,
 temperature recovery and local dilution. Select a minimum local exhaust
 fraction to measure its volume or export only that region. Set a custom
 exit diameter and save a comparison across the selected conditions.
+For [choked converging nozzles](docs/coverage/sonic.html), compare three
+short initial expansions with the original bulk adjustment. The
+[spacing test](docs/validation/supplements/mercier_sonic_spacing_v1/README.md)
+shows where the pressure cells are too short.
 The [weak-jet explorer](docs/coverage/wind_limits.html) checks sharp bends
 from 0 to 50 m/s. Where the sections fold, [compare conditional shapes](docs/coverage/bend_limits.html)
 with three assumed minimum bend radii. In [thin air and vacuum](docs/coverage/expansion.html),

@@ -3,6 +3,7 @@
 [Explore plumes](coverage/full.html) ·
 [Overlay still air and wind](coverage/full.html#T2-A2-G2-under-wind?pair=10) ·
 [Gas by region](coverage/full_regions_v1.csv) · [Dimensions and gas ranges](coverage/full_plumes_v1.csv) ·
+[Sonic exits](coverage/sonic.html) · [Conditional trains](coverage/sonic_v1.csv) ·
 [Change one input](coverage/full_sensitivity_v1.csv) · [Pressure comparison](coverage/pressure.html) ·
 [Mixing comparison](coverage/mixing.html) · [Wind comparison](coverage/crosswind.html) ·
 [Weak jets in wind](coverage/wind_limits.html) · [Conditional bends](coverage/bend_limits.html) ·
@@ -224,6 +225,73 @@ determine the launch. A cone and a bell with identical areas and lip
 directions are indistinguishable in this approximation. Wall boundary
 layers, separation, individual injectors, rectangular exits, clusters,
 plugs and moving nozzles need other models.
+
+## How does a Mach 1 opening start a pressure train?
+
+The model of a converging nozzle has a uniform sonic exit when choked.
+At Mach 1 the axial pressure equations cannot be marched directly. The
+main atlas uses a separate bulk adjustment for 78 of these cases. The
+[sonic study](coverage/sonic.html) compares the original estimate with
+a small initial expansion and a conditional pressure calculation.
+
+| Distinct operating points | All grids reach decay | Grids disagree | Sonic stop on every grid |
+| --- | ---: | ---: | ---: |
+| 78 from the original atlas | 10 | 0 | 68 |
+| 52 additional pressure and wind combinations | 12 | 20 | 20 |
+| **130 total** | **22** | **20** | **88** |
+
+The new points add 13 reservoir ratios from 2.2 to 4.8 in steps of 0.2,
+skipping the existing 3.0. Each has still air and winds of 1, 5 and 50 m/s.
+Three expansion settings give [390 fields](coverage/sonic_v1.csv) and
+[6,072 region records](coverage/sonic_regions_v1.csv). Seven straight
+and 15 wind cases reach decay at all three settings and all five wave
+resolutions. These count once each. All results remain exploratory.
+The occurrence of a sonic stop does not establish the absence of shocks.
+
+[Compare the 3:1 pressure case](coverage/sonic.html#npr-sonic-3-wind-sonic0.002?pair=all)
+with an exit diameter of 0.1128 m, reservoir temperature of 800 K and
+ambient air at 101,325 Pa and 300 K. The model gives 20–21 cycles.
+In still air the pressure end spans 1.416–1.456 m. With a 50 m/s wind
+it spans 1.065–1.091 m. The two full paths are 70.23 m and 35.63 m
+and their maximum widths are 25.82 m and 4.339 m. In wind the tip center
+is 6.86 m downstream and 33.61 m downwind. The wave model changes the
+core. Final dilution follows the same entrainment relation in the bulk
+control, so matching endpoint dimensions do not validate the cells.
+
+**How to reproduce it.** Select a bulk case marked as a choked opening
+in the [main atlas](coverage/full.html#npr-sonic-3-wind) and save its
+input JSON. In the CLI add `--sonic-start 0.002` to the full-plume
+command. In Python use `case.with_sonic_start(.002)`. Saving an input
+directly from the sonic study already includes the selected option.
+
+```sh
+exhaust-plume-visualize --full --config npr-sonic-3-wind.json \
+  --sonic-start 0.002 --channel pressure --output-dir sonic-example
+```
+
+The parameter is the drop in log density. The comparison uses 0.001,
+0.002 and 0.004, about 0.10%, 0.20% and 0.40% loss of density. It retains
+the Mach 1 disk and eight expanding sections. The assumed isentropic
+radial profile conserves nozzle mass, net thrust including the pressure
+term and total enthalpy. Each ring keeps its mass coordinate. The last
+section supplies the supersonic march. Its reconstructed radii and
+states must agree at the shared station. Any axial distance and step
+limits include the entrance interval. The first cycle starts at the
+nozzle and includes its pressure departure.
+
+This approximation leaves the transonic details unresolved. In
+**Resolution check** inspect the handoff and total-pressure diagnostics.
+Mass-weighted total pressure fell across every completed reference cycle.
+The largest spurious rise on any one ring above inlet total pressure
+was 0.0013% among trains reaching decay and 0.033% across all attempts.
+Relative section flux errors were bounded by 1e-11 in this sweep.
+
+The [independent spacing comparison](validation/supplements/mercier_sonic_spacing_v1/README.md)
+matches nine experimental settings. Four reached the measured third
+or fourth cycle on all numerical settings. Their mixed-plume spacing
+was short by 5.43% on average. The other five have no common comparison.
+The observations lie outside the numerical span for each of the four.
+Keep the initial expansion optional and the main bulk controls intact.
 
 ## How big is a vacuum plume?
 
@@ -631,6 +699,8 @@ between exit and ambient pressures times the actual exit area. The axial
 supersonic march is singular at Mach 1. For a sonic outlet the model
 can start mixing at matched pressure, give a bulk approximation for
 underexpansion, or retain just the unmixed expansion in a strict run.
+The [conditional launch](#how-does-a-mach-1-opening-start-a-pressure-train)
+is a separate option.
 
 The [core calculation](../src/exhaust_plume/models/plume/full_core.py)
 runs a conservative annular march. Adjacent cells share the entire
