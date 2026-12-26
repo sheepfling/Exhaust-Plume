@@ -1,0 +1,326 @@
+"""Single-valued spatial regions and dimensions for a steady circular plume."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from math import isfinite, pi, ulp
+
+import numpy as np
+from scipy.optimize import brentq
+
+from exhaust_plume.models.plume.full_plume import PlumeFlow, PlumeSections, solve_full_plume, terminal_dilution
+from exhaust_plume.models.plume.full_source import FullPlumeCase
+
+
+@dataclass(frozen=True)
+class RegionState:
+  """The owner of one point in the continuously swept geometry, in SI units."""
+
+  zone_id: str
+  region: str
+  cell: int | None
+  station: int
+  ring: int | None
+  arc_m: float
+  radial_distance_m: float
+  inner_radius_m: float
+  outer_radius_m: float
+  temperature_K: float
+  pressure_Pa: float
+  density_kgpm3: float
+  mach: float
+  streamwise_velocity_mps: float
+  radial_velocity_mps: float
+  exhaust_mass_fraction: float
+####
+
+
+@dataclass(frozen=True)
+class Dimensions:
+  """Geometric measures of the retained part, whether complete or truncated."""
+
+  path_length_m: float
+  axial_reach_m: float
+  crosswind_drift_m: float
+  tip_center_m: tuple[float, float, float]
+  maximum_diameter_m: float
+  widest_at_m: float
+  tip_diameter_m: float
+  volume_m3: float
+####
+
+
+def dimensions(s: PlumeSections) -> Dimensions:
+  """Integrate actual swept volume using four-point Gauss quadrature.
+
+  Tangent rotation drops out of the cross-section integral by symmetry.
+  The remaining integrand is pi R² times the center increment projected
+  on the interpolated disk normal, including the turn within each chord.
+  """
+  dc = np.diff(s.center_m, axis=0)
+  volume = 0.
+  for t, weight in ((.0694318442029737, .173927422568727), (.330009478207572, .326072577431273),
+                    (.669990521792428, .326072577431273), (.930568155797026, .173927422568727)):
+    r = (1-t)*s.radius_m[:-1]+t*s.radius_m[1:]
+    normal = (1-t)*s.tangent[:-1]+t*s.tangent[1:]
+    normal /= np.linalg.norm(normal, axis=1)[:, None]
+    volume += weight*float((r*r) @ np.einsum('ij,ij->i', dc, normal))
+  ####
+  i = int(np.argmax(s.radius_m))
+  x, y, z = (float(v) for v in s.center_m[-1])
+  return Dimensions(float(s.arc_m[-1]), x, float(np.hypot(y, z)), (x, y, z), 2*float(s.radius_m[i]),
+                    float(s.arc_m[i]), 2*float(s.radius_m[-1]), pi*volume)
+####
+
+
+def section_frame(s: PlumeSections, wind: tuple[float, float, float]) -> tuple[np.ndarray, np.ndarray]:
+  """Planar transport frame with a fixed binormal, including the straight limit."""
+  w = np.linalg.norm(wind)
+  lateral = np.asarray(wind)/w if w else np.array((0., 1., 0.))
+  binormal = np.cross(np.array((1., 0., 0.)), lateral)
+  return np.cross(binormal, s.tangent), binormal
+####
+
+
+def radial_edges(flow: PlumeFlow) -> np.ndarray:
+  """Core ring boundaries for retained stations. A vanished core has zero area."""
+  native = flow.core.sections
+  if native is None:
+    return np.empty((0, 0))
+  ####
+  n = min(len(flow.sections.arc_m), len(native.x_m))
+  return native.outer_radius_m[:n]*flow.sections.core_scale[:n, None]
+####
+
+
+def axis_and_rim(flow: PlumeFlow) -> dict[str, np.ndarray]:
+  """Near-axis and rim values at each native section, using occupied regions only."""
+  s, core = flow.sections, flow.core.sections
+  values = {}
+  active = np.flatnonzero(s.core_radius_m > 0)
+  exposed = np.flatnonzero(s.layer_mass_flow_kgps == 0)
+  for key, layer, name in (
+    ('temperature_K', s.layer_temperature_K, 'static_temperature_K'),
+    ('pressure_Pa', np.full_like(s.arc_m, flow.case.ambient_pressure_Pa), 'static_pressure_Pa'),
+    ('density_kgpm3', s.layer_density_kgpm3, 'density_kgpm3'),
+    ('mach', s.layer_mach, 'mach'),
+    ('speed_mps', s.layer_velocity_mps, 'speed'),
+    ('exhaust_fraction', s.layer_exhaust_fraction, 'fraction'),
+  ):
+    axis, rim = layer.copy(), layer.copy()
+    if core is not None:
+      if name == 'fraction':
+        axis[active] = 1.
+        rim[exposed] = 1.
+      elif name == 'speed':
+        axis[active] = np.hypot(core.axial_velocity_mps[active, 0], core.radial_velocity_mps[active, 0])
+        rim[exposed] = np.hypot(core.axial_velocity_mps[exposed, -1], core.radial_velocity_mps[exposed, -1])
+      else:
+        axis[active] = getattr(core, name)[active, 0]
+        rim[exposed] = getattr(core, name)[exposed, -1]
+      ####
+    ####
+    values['axis_'+key], values['rim_'+key] = axis, rim
+  ####
+  return values
+####
+
+
+def state_ranges(flow: PlumeFlow) -> dict[str, tuple[float, float]]:
+  """Ranges over all occupied rings and mixed layers, excluding empty placeholders."""
+  s, c = flow.sections, flow.core.sections
+  count = int(np.count_nonzero(s.core_radius_m > 0))
+  wet = s.layer_mass_flow_kgps > 0
+  fields = (
+    ('temperature_K', s.layer_temperature_K, 'static_temperature_K'),
+    ('pressure_Pa', np.full_like(s.arc_m, flow.case.ambient_pressure_Pa), 'static_pressure_Pa'),
+    ('density_kgpm3', s.layer_density_kgpm3, 'density_kgpm3'),
+    ('mach', s.layer_mach, 'mach'),
+    ('speed_mps', s.layer_velocity_mps, 'speed'),
+    ('exhaust_fraction', s.layer_exhaust_fraction, 'fraction'),
+  )
+  result = {}
+  for key, layer, name in fields:
+    arrays = [layer[wet]] if np.any(wet) else []
+    if c is not None and count:
+      if name == 'fraction':
+        arrays.append(np.ones(1))
+      elif name == 'speed':
+        arrays.append(np.hypot(c.axial_velocity_mps[:count], c.radial_velocity_mps[:count]))
+      else:
+        arrays.append(getattr(c, name)[:count])
+      ####
+    ####
+    result[key] = (min(float(a.min()) for a in arrays), max(float(a.max()) for a in arrays))
+  ####
+  return result
+####
+
+
+def dilution_points(flow: PlumeFlow) -> list[dict]:
+  """Report whole-section tracer crossings, with geometry interpolated in log dilution."""
+  s = flow.sections
+  q = np.log1p(s.entrained_kgps/flow.core.source.mass_flow_kgps)
+  result = []
+  for f in (.5, .1, .05, .01):
+    target = -np.log(f)
+    if target > q[-1]+1.e-12:
+      continue
+    ####
+    def at(values):
+      return float(np.interp(target, q, values))
+    ####
+    result.append({
+      'exhaust_fraction': f, 'arc_m': at(s.arc_m), 'diameter_m': 2*at(s.radius_m),
+      'center_m': [at(v) for v in s.center_m.T],
+    })
+  ####
+  return result
+####
+
+
+def disturbance_limits(flow: PlumeFlow) -> dict:
+  """Separate the core, final centerline sonic transition and mixing thresholds.
+
+  Temperature and speed limits require transfer of the entire pure core.
+  These are the last crossings of the mixed-section state. The last Mach
+  transition is bracketed by native stations in the nozzle frame.
+  """
+  s = flow.sections
+  limits = dict.fromkeys(('core_transfer_m', 'temperature_m', 'relative_speed_m', 'thermal_and_speed_m',
+                          'exhaust_m', 'last_supersonic_bracket_m'))
+  if flow.end_m is None:
+    return limits
+  ####
+  core_end = int(np.flatnonzero(s.core_radius_m == 0.)[0])
+  start = float(s.arc_m[core_end])
+  q = np.log1p(s.entrained_kgps/flow.core.source.mass_flow_kgps)
+  targets = terminal_dilution(flow.case, flow.core.source)
+
+  def event(key):
+    return max(start, float(np.interp(targets[key], q, s.arc_m)))
+  ####
+
+  mach = s.layer_mach.copy()
+  if core_end and flow.core.sections is not None:
+    mach[:core_end] = flow.core.sections.mach[:core_end, 0]
+  ####
+  sup = np.flatnonzero(mach > 1.)
+  bracket = None
+  if not len(sup):
+    bracket = (0., 0.)
+  elif sup[-1]+1 < len(mach):
+    bracket = (float(s.arc_m[sup[-1]]), float(s.arc_m[sup[-1]+1]))
+  ####
+  return {
+    'core_transfer_m': start, 'temperature_m': event('temperature'), 'relative_speed_m': event('relative-speed'),
+    'thermal_and_speed_m': max(event('temperature'), event('relative-speed')),
+    'exhaust_m': event('exhaust'), 'last_supersonic_bracket_m': bracket,
+  }
+####
+
+
+def _station(s: PlumeSections, arc: float):
+  i = max(0, int(np.searchsorted(s.arc_m, arc, side='right'))-1)
+  j = min(i+1, len(s.arc_m)-1)
+  t = (arc-s.arc_m[i])/(s.arc_m[j]-s.arc_m[i]) if j > i else 0.
+  owner = j if arc >= .5*(s.arc_m[i]+s.arc_m[j]) else i
+  return i, j, t, owner
+####
+
+
+def sample_sr(flow: PlumeFlow, arc_m: float, radius_m: float) -> RegionState | None:
+  """Continuous linearly interpolated boundaries and nearest occupied station state."""
+  if not isfinite(arc_m) or not isfinite(radius_m):
+    raise ValueError('Arc and radius must be finite')
+  ####
+  if arc_m < 0 or radius_m < 0 or arc_m > flow.sections.arc_m[-1]:
+    return None
+  ####
+  return _state(flow, arc_m, radius_m, 0.)
+####
+
+
+def _state(flow: PlumeFlow, arc_m: float, radius_m: float, tol: float) -> RegionState | None:
+  s, core = flow.sections, flow.core.sections
+  i, j, t, owner = _station(s, arc_m)
+  # Interpolating arc and then recovering the fraction loses precision
+  # when the last core radius is tiny compared with its arc coordinate.
+  if i != j and 0 < t < 1:
+    gradient = max(abs(s.radius_m[j]-s.radius_m[i]), abs(s.core_radius_m[j]-s.core_radius_m[i]))/(s.arc_m[j]-s.arc_m[i])
+    tol += max(tol, 4*ulp(arc_m))*gradient
+  ####
+  rim = float((1-t)*s.radius_m[i]+t*s.radius_m[j])
+  boundary = float((1-t)*s.core_radius_m[i]+t*s.core_radius_m[j])
+  if radius_m > rim+max(tol, 8*ulp(rim)):
+    return None
+  ####
+  radius_m = min(rim, radius_m)
+  if core is not None and boundary > 0 and radius_m <= boundary+max(tol, 8*ulp(boundary)):
+    if s.core_radius_m[owner] == 0.:
+      owner = i
+    ####
+    edges = (1-t)*s.core_scale[i]*core.outer_radius_m[i] + t*s.core_scale[j]*core.outer_radius_m[j]
+    # Reconstruction in XYZ can lose a few ulps of the center coordinate.
+    # At a shared ring wall choose the inner region, including at the rim.
+    k = min(int(np.searchsorted(edges, radius_m)), len(edges)-1)
+    if k and abs(radius_m-edges[k-1]) <= max(tol, 8*ulp(radius_m)):
+      k -= 1
+    ####
+    radius_m = min(radius_m, float(edges[k]))
+    cell = next((c.index for c in reversed(flow.core.cells[:flow.completed_cells])
+                 if s.arc_m[c.start_station] <= arc_m <= s.arc_m[c.end_station]), None)
+    return RegionState(
+      f'core-{owner:05d}-{k:03d}', 'core', cell, owner, k, float(arc_m), float(radius_m),
+      float(edges[k-1]) if k else 0., float(edges[k]), float(core.static_temperature_K[owner, k]),
+      float(core.static_pressure_Pa[owner, k]), float(core.density_kgpm3[owner, k]), float(core.mach[owner, k]),
+      float(core.axial_velocity_mps[owner, k]), float(core.radial_velocity_mps[owner, k]), 1.,
+    )
+  ####
+  if s.layer_mass_flow_kgps[owner] == 0:
+    owner = j
+  ####
+  return RegionState(
+    f'layer-{owner:05d}', 'shear-layer' if boundary else 'mixed', None, owner, None, float(arc_m), float(radius_m),
+    boundary, rim, float(s.layer_temperature_K[owner]), flow.case.ambient_pressure_Pa, float(s.layer_density_kgpm3[owner]),
+    float(s.layer_mach[owner]), float(s.layer_velocity_mps[owner]), 0., float(s.layer_exhaust_fraction[owner]),
+  )
+####
+
+
+def sample_xyz(flow: PlumeFlow, x_m: float, y_m: float, z_m: float) -> RegionState | None:
+  """Invert the swept disks in nozzle coordinates, including their flat end caps."""
+  point = np.asarray([x_m, y_m, z_m], dtype=float)
+  if not np.isfinite(point).all():
+    raise ValueError('Coordinates must be finite')
+  ####
+  s = flow.sections
+  offsets = point-s.center_m
+  signs = np.einsum('ij,ij->i', offsets, s.tangent)
+  tol = 16*ulp(max(float(np.max(np.abs(point))), float(s.radius_m[0])))
+  for k in np.flatnonzero(abs(signs) <= tol):
+    r = float(np.linalg.norm(offsets[k]))
+    if r <= s.radius_m[k]+tol:
+      return _state(flow, float(s.arc_m[k]), r, tol)
+    ####
+  ####
+  # Each plane equation is quadratic before normalizing the tangent.
+  # Its derivative at an in-disk root must be negative by the sweep test.
+  for k in np.flatnonzero((signs[:-1] > 0) & (signs[1:] < 0)):
+    def plane(t):
+      return float(((1-t)*offsets[k]+t*offsets[k+1]) @ ((1-t)*s.tangent[k]+t*s.tangent[k+1]))
+    ####
+    t = .5 if abs(plane(.5)) <= tol else brentq(plane, 0., 1., xtol=ulp(0.))
+    r = float(np.linalg.norm((1-t)*offsets[k]+t*offsets[k+1]))
+    rim = float((1-t)*s.radius_m[k]+t*s.radius_m[k+1])
+    if r <= rim+tol:
+      arc = float((1-t)*s.arc_m[k]+t*s.arc_m[k+1])
+      return _state(flow, arc, r, tol)
+    ####
+  ####
+  return None
+####
+
+
+__all__ = ('FullPlumeCase', 'PlumeFlow', 'RegionState', 'Dimensions', 'solve_full_plume', 'sample_sr', 'sample_xyz',
+           'dimensions', 'disturbance_limits', 'axis_and_rim', 'dilution_points', 'radial_edges', 'state_ranges', 'section_frame')

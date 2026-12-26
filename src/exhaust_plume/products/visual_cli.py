@@ -8,6 +8,7 @@ import sys
 
 from exhaust_plume.contracts.errors import ProviderError
 from exhaust_plume.products._export_staging import stage_exports
+from exhaust_plume.products._visual_full import export_full
 from exhaust_plume.products._visual_regions import export_partition, export_regions
 from exhaust_plume.products._visual_train import export_train
 from exhaust_plume.products._visual_washed import export_washed
@@ -27,6 +28,13 @@ from exhaust_plume.validation.envelope import NozzleValidityCase
 def _export_zones(args: Namespace, time_s: float) -> tuple[Path, ...]:
   preview = not args.no_preview
   sample_xyz = None if args.sample_xyz is None else tuple(args.sample_xyz)
+  if args.mode == 'full':
+    return export_full(
+      args.config, args.output_dir, preview=preview, sample_xyz=sample_xyz,
+      sample_sr_point=None if args.sample_sr is None else tuple(args.sample_sr),
+      channel=args.channel if args.channel is not None else 'temperature', segments=args.ring_segments or 40,
+    )
+  ####
   if args.mode == 'train':
     return export_train(
       args.config, args.output_dir, preview=preview, sample_xyz=sample_xyz,
@@ -56,8 +64,10 @@ def _export_zones(args: Namespace, time_s: float) -> tuple[Path, ...]:
 
 
 def main(argv: list[str] | None = None) -> int:
-  parser = ArgumentParser(description='Export a straight sectioned tube, raw plume regions, a straight partition, a shock train or a washed plume.')
+  parser = ArgumentParser(description='Export a straight sectioned tube, raw plume regions, a straight partition, a shock train, a washed plume or full plume regions.')
   mode = parser.add_mutually_exclusive_group()
+  mode.add_argument('--full', dest='mode', action='store_const', const='full',
+                    help='Full straight or washed regions, dilution extent, SI fields and colored GLB solid and cutaway.')
   mode.add_argument('--regions', dest='mode', action='store_const', const='regions',
                     help='Solve one nozzle case and export axial/radial regions as JSON, CSV and offline HTML.')
   mode.add_argument('--partition', dest='mode', action='store_const', const='partition',
@@ -67,32 +77,40 @@ def main(argv: list[str] | None = None) -> int:
   mode.add_argument('--washed', dest='mode', action='store_const', const='washed',
                     help='Export a steady washed plume as JSON, CSV and offline HTML.')
   sample = parser.add_mutually_exclusive_group()
+  sample.add_argument('--sample-sr', nargs=2, type=getRangeLimitedType(float), metavar=('S', 'R'),
+                      help='With --full, query arc length S and radius R in metres.')
   sample.add_argument('--sample-xr', nargs=2, type=getRangeLimitedType(float), metavar=('X', 'R'),
                       help='With --partition or --train, record the zone state or outside status at axial X and radius R in metres in the case JSON.')
   sample.add_argument('--sample-xyz', nargs=3, type=getRangeLimitedType(float), metavar=('X', 'Y', 'Z'),
-                      help='With --partition, --train or --washed, record the zone state or outside status at the given Cartesian point in metres in the case JSON.')
+                      help='With --partition, --train, --full or --washed, record the zone state or outside status at the given Cartesian point in metres in the case JSON.')
   parser.add_argument('--config', required=True, type=Path,
-                      help='JSON straight visual definition, NozzleValidityCase (--regions or --partition), train case (--train) or washed plume case (--washed).')
+                      help='JSON straight visual definition, NozzleValidityCase (--regions or --partition), train case (--train) washed case (--washed) or full plume case (--full).')
   parser.add_argument('--output-dir', default=Path('visual-output'), type=Path)
   parser.add_argument('--maximum-section-count', type=getRangeLimitedType(int, min_val=2), default=None)
-  parser.add_argument('--ring-segments', type=getRangeLimitedType(int, min_val=3), help='Tube mesh segments per ring (default 24).')
-  parser.add_argument('--channel', default=None, help='Optional section channel used for preview coloring.')
-  parser.add_argument('--time-s', type=getRangeLimitedType(float), help='Snapshot time in seconds (default 0, unavailable with --washed or --train).')
+  parser.add_argument('--ring-segments', type=getRangeLimitedType(int, min_val=3), help='Tube mesh segments per ring (default 24). For --full choose 8–512 (default 40).')
+  parser.add_argument('--channel', default=None, help='Optional preview field. For --full color GLBs by temperature (default), pressure, density, mach, speed or exhaust.')
+  parser.add_argument('--time-s', type=getRangeLimitedType(float), help='Snapshot time in seconds (default 0, unavailable with --washed, --train or --full).')
   parser.add_argument('--no-preview', action='store_true', help='Skip the tube PNG or offline HTML preview.')
   args = parser.parse_args(argv)
 
+  if args.sample_sr is not None and args.mode != 'full':
+    parser.error('--sample-sr requires --full')
+  ####
   if args.sample_xr is not None and args.mode not in ('partition', 'train'):
     parser.error('--sample-xr requires --partition or --train')
   ####
-  if args.sample_xyz is not None and args.mode not in ('partition', 'washed', 'train'):
-    parser.error('--sample-xyz requires --partition or --washed or --train')
+  if args.sample_xyz is not None and args.mode not in ('partition', 'washed', 'train', 'full'):
+    parser.error('--sample-xyz requires --partition or --washed or --train or --full')
   ####
-  if args.mode in ('washed', 'train') and args.time_s is not None:
+  if args.mode in ('washed', 'train', 'full') and args.time_s is not None:
     parser.error(f'--{args.mode} uses a steady case and does not support --time-s')
   ####
   time_s = 0.0 if args.time_s is None else args.time_s
   if args.mode is not None:
-    if any(value is not None for value in (args.maximum_section_count, args.ring_segments, args.channel)):
+    if args.mode == 'full' and args.maximum_section_count is not None:
+      parser.error('--maximum-section-count is a tube option and cannot be used with --full')
+    ####
+    if args.mode != 'full' and any(value is not None for value in (args.maximum_section_count, args.ring_segments, args.channel)):
       parser.error(f'--maximum-section-count, --ring-segments and --channel are tube options and cannot be used with --{args.mode}')
     ####
     try:

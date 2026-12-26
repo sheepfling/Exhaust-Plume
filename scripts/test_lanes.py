@@ -107,7 +107,7 @@ TEST_LANES = (
         lane_id="washed-integral-v1",
         purpose="Curved, washed, entraining integral plume behavior.",
         claim_boundary="Curved visual/engineering flow evidence only; no automatic ray-transfer or signature promotion.",
-        patterns=("tests/src/models/plume/test_curved_*.py",),
+        patterns=("tests/src/models/plume/test_curved_*.py", "tests/src/models/plume/test_full_plume.py"),
     ),
     TestLane(
         lane_id="planar-moc-primitives-v1",
@@ -151,6 +151,7 @@ TEST_LANES = (
             "tests/src/products/test_spatial_capability_gallery.py",
             "tests/src/products/test_visual_mvp.py",
             "tests/src/products/test_washed_regions.py",
+            "tests/src/products/test_full_regions.py",
             "tests/src/products/test_visualization_gallery.py",
             "tests/src/products/test_workflow_v1_gallery.py",
             "tests/src/providers/test_prescribed_visual.py",

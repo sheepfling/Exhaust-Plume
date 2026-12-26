@@ -1,0 +1,369 @@
+"""Section-conservative steady plume in a uniform transverse stream.
+
+The mixed plume transports entrained momentum and total enthalpy. Its
+shrinking pure core uses local circular sections from the near-field solve.
+This integral approximation does not resolve asymmetric shock surfaces.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from math import exp, hypot, log, pi, sqrt
+
+import numpy as np
+from scipy.integrate import solve_ivp
+
+from exhaust_plume.models.plume.full_core import CoreFlow, solve_core
+from exhaust_plume.models.plume.full_source import Discharge, FullPlumeCase, discharge
+from exhaust_plume.models.shock_train.annular import AnnularTrain
+
+
+@dataclass(frozen=True)
+class FluxCheck:
+  """Maximum section error relative to the respective source flux."""
+
+  mass: float
+  momentum: float
+  energy: float
+  exhaust: float
+  maximum_turn_radius_ratio: float
+
+  @property
+  def maximum_error(self) -> float:
+    return max(self.mass, self.momentum, self.energy, self.exhaust)
+  ####
+####
+
+
+@dataclass(frozen=True, eq=False)
+class PlumeSections:
+  """Outer and core geometries plus properties of the mixed layer.
+
+  The layer extends from core_radius_m to radius_m. An empty layer has
+  zero mass and no thermodynamic interpretation. The other rings belong
+  to CoreFlow, scaled in radius by core_scale at the same station index.
+  """
+
+  arc_m: np.ndarray
+  center_m: np.ndarray
+  tangent: np.ndarray
+  radius_m: np.ndarray
+  core_radius_m: np.ndarray
+  core_scale: np.ndarray
+  entrained_kgps: np.ndarray
+  layer_mass_flow_kgps: np.ndarray
+  layer_exhaust_fraction: np.ndarray
+  layer_temperature_K: np.ndarray
+  layer_density_kgpm3: np.ndarray
+  layer_velocity_mps: np.ndarray
+  layer_mach: np.ndarray
+
+  def __post_init__(self):
+    for values in vars(self).values():
+      if not np.all(np.isfinite(values)):
+        raise ValueError('Nonfinite plume field')
+      ####
+      values.flags.writeable = False
+    ####
+  ####
+####
+
+
+@dataclass(frozen=True, eq=False)
+class PlumeFlow:
+  case: FullPlumeCase
+  core: CoreFlow
+  sections: PlumeSections
+  audit: FluxCheck
+  stop: str
+  extent_driver: tuple[str, ...]
+
+  @property
+  def end_m(self) -> float | None:
+    return float(self.sections.arc_m[-1]) if self.stop == 'mixed-to-thresholds' else None
+  ####
+
+  @property
+  def completed_cells(self) -> int:
+    return sum(c.end_station < len(self.sections.arc_m) for c in self.core.cells)
+  ####
+
+  @property
+  def shock_end_m(self) -> float | None:
+    if self.core.route in ('matched', 'subsonic'):
+      return 0.
+    ####
+    if self.core.route == 'train' and self.completed_cells == len(self.core.cells):
+      return float(self.sections.arc_m[self.core.cells[-1].end_station])
+    ####
+    return None
+  ####
+####
+
+
+def terminal_dilution(case: FullPlumeCase, source: Discharge) -> dict[str, float]:
+  """Required log(total / source mass) to stay within each bulk threshold.
+
+  Static temperature can first rise as kinetic energy thermalizes and
+  then fall. Starting at infinite dilution, find the FIRST violation as
+  source fraction increases. This gives the last crossing downstream.
+  """
+  cp = case.gas.specific_heat_pressure_JpkgK
+  cpa = case.ambient_gas.specific_heat_pressure_JpkgK
+  a = cp*(case.total_temperature_K-case.ambient_temperature_K) + .5*case.wind_speed**2
+  b = .5*(source.impulse_mps**2+case.wind_speed**2)
+  thermal_fraction = 1.
+  tol = case.extent.temperature_difference_K
+  # T - Ta = f(a - b f) / (cpa + f(cp-cpa)), f = source / total.
+  for bound in (-tol, tol):
+    u = a - bound*(cp-cpa)
+    disc = u*u-4*b*bound*cpa
+    if disc > 0:
+      # Stable quadratic roots. Exact tangencies never leave the band.
+      h = .5*(u + (sqrt(disc) if u >= 0 else -sqrt(disc)))
+      thermal_fraction = min([thermal_fraction] + [r for r in (h/b, bound*cpa/h) if r > 0])
+    ####
+  ####
+  return {
+    'exhaust': -log(case.extent.exhaust_fraction),
+    'relative-speed': max(0., log(sqrt(2*b)/case.extent.relative_speed_mps)),
+    'temperature': -log(thermal_fraction),
+  }
+####
+
+
+def _trajectory(case: FullPlumeCase, core: CoreFlow):
+  """Integrate in reference-core distance, then in log dilution to the final event.
+
+  All coordinates here use exit diameters. The entrainment law is evaluated
+  on the pressure-matched equivalent of the whole section. Its effective
+  radius is used for entrainment only, never substituted for a physical rim.
+  """
+  e = core.source
+  D, m, j = e.diameter_m, e.mass_flow_kgps, e.impulse_mps
+  pa, ta, w = case.ambient_pressure_Pa, case.ambient_temperature_K, case.wind_speed
+  re, ra = case.gas.specific_gas_constant_JpkgK, case.ambient_gas.specific_gas_constant_JpkgK
+  cp, cpa = case.gas.specific_heat_pressure_JpkgK, case.ambient_gas.specific_heat_pressure_JpkgK
+  h0, ha = e.energy_W/m, cpa*ta+.5*w*w
+  rho_a = pa/(ra*ta)
+  mixing = case.mixing
+  outer_ref = sqrt(m*re*(h0-.5*j*j)/(cp*pi*pa*j))
+  development = mixing.development_diameters*2*outer_ref/D
+
+  def rates(s: float, q: float):
+    f = exp(-q)
+    vx, vy = f*j, (1-f)*w
+    speed = hypot(vx, vy)
+    temp = (f*h0 + (1-f)*ha - .5*speed*speed)/(f*cp+(1-f)*cpa)
+    rho = pa/((f*re+(1-f)*ra)*temp)
+    radius = sqrt(m/(pi*f*speed*rho))
+    factor = 1-(1-mixing.initial_development)*exp(-s/development)
+    shear = pi*mixing.shear_coefficient*factor*sqrt(rho*rho_a)*abs(speed-w*vy/speed)
+    normal = mixing.crossflow_coefficient*rho_a*w*vx/speed
+    # The root-sum-square closure is shared with the integral kernel.
+    dq = 2*radius*hypot(shear, normal)*D*f/m
+    if dq <= 0:
+      raise ValueError('Zero entrainment before the requested mixing threshold')
+    ####
+    return dq, vx/speed, vy/speed
+  ####
+
+  def along_reference(x, z):
+    dq, dx, dy = rates(z[0], z[3])
+    contraction = exp(-mixing.core_radius_exponent*z[3])
+    return np.array((1., dx, dy, dq))*contraction
+  ####
+
+  def along_dilution(q, z):
+    dq, dx, dy = rates(z[0], q)
+    return np.array((1., dx, dy))/dq
+  ####
+
+  def integrate(rhs, grid, initial):
+    sol = solve_ivp(rhs, (grid[0], grid[-1]), initial, t_eval=grid, method='DOP853', rtol=2.e-10, atol=1.e-12)
+    if not sol.success or len(sol.t) != len(grid):
+      raise ValueError('Failed to integrate plume entrainment and centerline')
+    ####
+    return np.asarray(sol.y)
+  ####
+
+  ref = core.x_m/D
+  near = integrate(along_reference, ref, np.zeros(4)) if len(ref) > 1 else np.zeros((4, 1))
+  s, x, y, q = near
+  scale = np.exp(-mixing.core_radius_exponent*q)
+  if core.fade_start_m is not None:
+    # Dissolve the residual core over the confirmed weak cycles, or the
+    # explicitly approximate pressure-recovery interval for a bulk case.
+    z = np.clip((core.x_m-core.fade_start_m)/(core.x_m[-1]-core.fade_start_m), 0., 1.)
+    scale *= (1-z)**2*(1+2*z)
+  elif core.sections is None:
+    scale[:] = 0.
+  ####
+  drivers = ()
+  if core.has_tail:
+    events = terminal_dilution(case, e)
+    events['core-transfer'] = float(q[-1])
+    q_stop = max(events.values())
+    drivers = tuple(key for key, value in events.items() if abs(value-q_stop) <= 1.e-10)
+    if q_stop-q[-1] > 1.e-10:
+      if w and not mixing.crossflow_coefficient and q[-1] < log(1+(j/w)**2) <= q_stop:
+        raise ValueError('No crossflow entrainment specified where axial shear vanishes')
+      ####
+      grid = np.linspace(q[-1], q_stop, case.tail_stations)
+      # Retain the actual threshold stations independent of sampling density.
+      # Keep neighboring event nodes distinct from roundoff duplicates.
+      for event in (*events.values(), *(-log(f) for f in (.5, .1, .05, .01))):
+        if q[-1]+1.e-10 < event < q_stop-1.e-10 and np.min(abs(grid-event)) > 1.e-10:
+          grid = np.insert(grid, np.searchsorted(grid, event), event)
+        ####
+      ####
+      tail = integrate(along_dilution, grid, near[:3, -1])
+      s, x, y = np.concatenate((near[:3], tail[:, 1:]), axis=1)
+      q = np.r_[q, grid[1:]]
+      scale = np.r_[scale, np.zeros(len(grid)-1)]
+    ####
+  ####
+  direction = np.asarray(case.wind_mps)/w if w else np.array((0., 1., 0.))
+  centers = (x[:, None]*np.array((1., 0., 0.)) + y[:, None]*direction)*D
+  return s*D, centers, np.expm1(q), scale, drivers
+####
+
+
+def _layers(case: FullPlumeCase, core: CoreFlow, arc, centers, dilution, scale) -> PlumeSections:
+  """Divide the conserved flux between the pure core and pressure-matched annulus."""
+  source = core.source
+  m, j, w = source.mass_flow_kgps, source.impulse_mps, case.wind_speed
+  pa, ta = case.ambient_pressure_Pa, case.ambient_temperature_K
+  released = (1-scale)*(1+scale)
+  layer = released+dilution
+  normal_momentum = np.hypot(j, dilution*w)
+  tangent = dilution[:, None]*np.asarray(case.wind_mps)
+  tangent[:, 0] = j
+  tangent /= normal_momentum[:, None]
+  core_radius = np.zeros_like(arc)
+  if core.sections is not None:
+    rim = core.sections.outer_radius_m[:len(arc), -1]
+    core_radius[:len(rim)] = scale[:len(rim)]*rim
+  ####
+  radius = core_radius.copy()
+  fraction, velocity, temperature, rho, mach = np.zeros((5, len(arc)))
+  wet = layer > 0
+  if wet.any():
+    # The first term is (|P|-F)/m written without cancellation for thin layers.
+    transfer = (dilution*w)**2/(normal_momentum+j)
+    u = (transfer[wet]+released[wet]*j)/layer[wet]
+    f = released[wet]/layer[wet]
+    cpa = case.ambient_gas.specific_heat_pressure_JpkgK
+    cp = f*case.gas.specific_heat_pressure_JpkgK + (1-f)*cpa
+    r = f*case.gas.specific_gas_constant_JpkgK + (1-f)*case.ambient_gas.specific_gas_constant_JpkgK
+    h = f*source.energy_W/m + (1-f)*(cpa*ta+.5*w*w)
+    t = (h-.5*u*u)/cp
+    if np.any(t <= 0) or np.any(u <= 0) or pa <= 0:
+      raise ValueError('Invalid mixed layer temperature, velocity or pressure')
+    ####
+    density = pa/(r*t)
+    radius[wet] = np.sqrt(core_radius[wet]**2 + layer[wet]*m/(pi*density*u))
+    fraction[wet], velocity[wet], temperature[wet], rho[wet] = f, u, t, density
+    mach[wet] = u/np.sqrt(cp/(cp-r)*r*t)
+  ####
+  return PlumeSections(arc, centers, tangent, radius, core_radius, scale, dilution*m, layer*m, fraction, temperature, rho, velocity, mach)
+####
+
+
+def _sweep_check(s: PlumeSections) -> float:
+  """Certify disk separation for this planar, monotonically turning sweep.
+
+  With linearly blended unit tangents before normalization, angle rate
+  per interval is bounded by sin(turn)/cos²(turn/2). For every future
+  tangent, forward motion must exceed rotation of all previous radii.
+  It suffices to test the two rays bounding the cone of future tangents.
+  This makes an all-disks check linear in the number of annular stations.
+  """
+  if np.any(np.diff(s.arc_m) <= 0) or np.any(s.radius_m <= 0) or np.any(s.radius_m < s.core_radius_m):
+    raise ValueError('Invalid arc or radius in the swept plume')
+  ####
+  if len(s.arc_m) == 1:
+    return 0.
+  ####
+  t = s.tangent
+  a, b = t[:-1], t[1:]
+  delta = np.diff(s.center_m, axis=0)
+  sine = np.linalg.norm(np.cross(a, b), axis=1)
+  cosine = np.einsum('ij,ij->i', a, b)
+  rate = 2*sine/(1+cosine)
+  bound = rate*np.maximum.accumulate(s.radius_m)[1:]
+  if (np.any(cosine <= 0.) or np.any(np.diff(t[:, 0]) > 1.e-12)
+      or np.any(np.einsum('ij,ij->i', delta, a) <= bound)
+      or np.any(delta @ t[-1] <= bound*(b @ t[-1]))):
+    raise ValueError('Cannot certify a single-valued sweep under this crosswind')
+  ####
+  return float(np.max(rate*np.maximum(s.radius_m[1:], s.radius_m[:-1])/np.diff(s.arc_m)))
+####
+
+
+def audit_plume(case: FullPlumeCase, core: CoreFlow, s: PlumeSections) -> FluxCheck:
+  """Reintegrate SI areas and primitives, subtracting ambient imports at every disk."""
+  m, j, h = core.source.mass_flow_kgps, core.source.thrust_N, core.source.energy_W
+  wind = np.asarray(case.wind_mps)
+  cp = case.gas.specific_heat_pressure_JpkgK
+  cpa = case.ambient_gas.specific_heat_pressure_JpkgK
+  ha = cpa*case.ambient_temperature_K+.5*case.wind_speed**2
+  area = pi*(s.radius_m**2-s.core_radius_m**2)
+  layer = area*s.layer_density_kgpm3*s.layer_velocity_mps
+  mass = layer.copy()
+  impulse = layer*s.layer_velocity_mps
+  tracer = layer*s.layer_exhaust_fraction
+  mixed_cp = s.layer_exhaust_fraction*cp + (1-s.layer_exhaust_fraction)*cpa
+  energy = layer*(mixed_cp*s.layer_temperature_K+.5*s.layer_velocity_mps**2)
+  if core.sections is not None:
+    near = core.sections
+    n = min(len(s.arc_m), len(near.x_m))
+    r = near.outer_radius_m[:n]*s.core_scale[:n, None]
+    ring = pi*np.diff(r*r, axis=1, prepend=0.)
+    u, v = near.axial_velocity_mps[:n], near.radial_velocity_mps[:n]
+    gas = near.density_kgpm3[:n]*u*ring
+    mass[:n] += gas.sum(axis=1)
+    tracer[:n] += gas.sum(axis=1)
+    impulse[:n] += (gas*u+(near.static_pressure_Pa[:n]-case.ambient_pressure_Pa)*ring).sum(axis=1)
+    energy[:n] += (gas*(cp*near.static_temperature_K[:n]+.5*(u*u+v*v))).sum(axis=1)
+  ####
+  vector = impulse[:, None]*s.tangent-s.entrained_kgps[:, None]*wind
+  vector[:, 0] -= j
+  result = FluxCheck(
+    float(np.max(abs(mass-s.entrained_kgps-m))/m),
+    float(np.max(np.linalg.norm(vector, axis=1))/j),
+    float(np.max(abs(energy-s.entrained_kgps*ha-h))/h),
+    float(np.max(abs(tracer-m))/m), _sweep_check(s),
+  )
+  if not np.all(np.isfinite(tuple(vars(result).values()))) or result.maximum_error > 1.e-7:
+    raise ValueError(f'Full-plume section conservation failed ({result})')
+  ####
+  return result
+####
+
+
+def solve_full_plume(case: FullPlumeCase, *, reference: AnnularTrain | None = None) -> PlumeFlow:
+  """Solve a case and audit its actual geometry before exposing any results."""
+  source = discharge(case)
+  core = solve_core(case, source, reference=reference)
+  if core.route == 'free':
+    arc = core.x_m
+    centers = np.zeros((len(arc), 3))
+    centers[:, 0] = arc
+    dilution, scale = np.zeros_like(arc), np.ones_like(arc)
+    drivers = ()
+  else:
+    arc, centers, dilution, scale, drivers = _trajectory(case, core)
+  ####
+  stop = 'mixed-to-thresholds' if core.has_tail else (core.window_stop or core.stop)
+  limit = case.extent.max_arc_length_m
+  if limit is not None and limit < arc[-1]:
+    # Retain only whole native sections. A drawing limit cannot certify decay.
+    k = int(np.searchsorted(arc, limit, side='right'))
+    arc, centers, dilution, scale = arc[:k], centers[:k], dilution[:k], scale[:k]
+    stop, drivers = 'spatial-domain-limit', ()
+  ####
+  fields = _layers(case, core, arc, centers, dilution, scale)
+  audit = audit_plume(case, core, fields)
+  return PlumeFlow(case, core, fields, audit, stop, drivers)
+####

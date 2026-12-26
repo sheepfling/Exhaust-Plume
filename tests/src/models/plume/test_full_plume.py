@@ -1,0 +1,222 @@
+"""Conservation, limiting solutions and regime changes of the complete extent model."""
+
+from dataclasses import replace
+from math import pi, sqrt, tan, radians
+
+import numpy as np
+import pytest
+
+from exhaust_plume.models.gas import CaloricallyPerfectGas
+from exhaust_plume.models.nozzle import AxisymmetricNozzleContour, NozzleGeometry, ThroatConfiguration, calc_mass_flow_rate
+from exhaust_plume.models.plume.curved_plume import (
+  AmbientState, CurvedPlumeOptions, CurvedPlumeSource, DevelopingShearForcedEntrainment, UniformAmbientField, solveCurvedPlume,
+)
+from exhaust_plume.models.plume.full_plume import audit_plume, solve_full_plume, terminal_dilution
+from exhaust_plume.models.plume.full_source import ExtentCriteria, FullPlumeCase, PlumeMixing, design_exit, discharge
+from exhaust_plume.models.shock_train.annular import AnnularSettings, solve_annular_train
+
+
+def _case(*, ratio=1.2, wind=40., family='round', area=.01, ar=9., **opts):
+  geom = NozzleGeometry(throat=ThroatConfiguration(area_m2=area), exit_area_m2=area*ar)
+  contour = None
+  if family != 'round':
+    a, b = geom.throat.equivalent_radius_m, geom.exit_radius_m
+    length = (b-a)/tan(radians(12.))
+    middle = .5 if family == 'cone' else .68
+    contour = AxisymmetricNozzleContour(geometry_id='profile', x_stations_m=(0., .5*length, length), wall_radii_m=(a, a+(b-a)*middle, b))
+  ####
+  values = dict(case_id='ideal', geometry=geom, family=family, contour=contour, gas=CaloricallyPerfectGas.dry_air(),
+                total_temperature_K=800., total_pressure_Pa=2026500., ambient_temperature_K=300.,
+                wind_mps=(0., wind, 0.), march=AnnularSettings(radial_relaxation=.25, rings=16))
+  values.update(opts)
+  if 'ambient_pressure_Pa' not in values:
+    values['ambient_pressure_Pa'] = design_exit(FullPlumeCase(**values, ambient_pressure_Pa=1.)).static_pressure_Pa/ratio
+  ####
+  return FullPlumeCase.model_validate(values)
+####
+
+
+@pytest.mark.parametrize('ratio', [.85, 1.0, 1.2])
+def test_straight_limit_exact_mass_growth_and_independent_last_threshold(ratio):
+  case = _case(wind=0., ratio=ratio, mixing=PlumeMixing(initial_development=1.))
+  result = solve_full_plume(case)
+  e, s = result.core.source, result.sections
+  rho_a = case.ambient_pressure_Pa/(case.ambient_gas.specific_gas_constant_JpkgK*case.ambient_temperature_K)
+  # In still air radius and speed cancel out of the entrainment derivative.
+  derivative = 2*case.mixing.shear_coefficient*sqrt(pi*rho_a*e.thrust_N)
+  np.testing.assert_allclose(s.entrained_kgps, derivative*s.arc_m, rtol=2.e-9, atol=1.e-10)
+  np.testing.assert_allclose(s.arc_m, s.center_m[:, 0], rtol=1.e-12)
+  assert not np.any(s.center_m[:, 1:])
+  assert result.stop == 'mixed-to-thresholds'
+  assert result.end_m == pytest.approx((1/case.extent.exhaust_fraction-1)*e.mass_flow_kgps/derivative, rel=2.e-9)
+  if ratio == 1.:
+    assert result.shock_end_m == 0. and not result.core.cells
+  else:
+    ref = solve_annular_train(e.design, case.ambient_pressure_Pa, case.march)
+    assert result.completed_cells == len(ref.cells) > 1
+    assert 0 < result.shock_end_m < ref.shock_train_end_x_m < result.end_m
+    assert result.core.cells[-1].weak_count == 2
+    assert s.core_radius_m[result.core.cells[-1].end_station] == 0.
+    # For exponent one the exact phase integral is x = s + E s²/(2 m).
+    distance = result.shock_end_m
+    assert distance+.5*derivative*distance**2/e.mass_flow_kgps == pytest.approx(ref.shock_train_end_x_m, rel=2.e-8)
+  ####
+####
+
+
+@pytest.mark.parametrize('wind', [0., 50.])
+def test_pressure_matched_model_reproduces_independent_arc_length_integrator(wind):
+  case = _case(wind=wind, ratio=1.)
+  result = solve_full_plume(case)
+  e, s = result.core.source, result.sections
+  mix, g, a = case.mixing, case.gas, case.ambient_gas
+  reference = solveCurvedPlume(
+    source=CurvedPlumeSource(
+      position_m=np.zeros(3), velocity_mps=np.array([e.speed_mps, 0., 0.]), mass_flow_kgps=e.mass_flow_kgps,
+      temperature_K=e.temperature_K, static_pressure_Pa=e.pressure_Pa,
+      specific_heat_JpkgK=g.specific_heat_pressure_JpkgK, gas_constant_JpkgK=g.specific_gas_constant_JpkgK,
+    ),
+    ambient_field=UniformAmbientField(AmbientState.fromIdealGas(
+      pressure_Pa=case.ambient_pressure_Pa, temperature_K=case.ambient_temperature_K, velocity_mps=case.wind_mps,
+      specific_heat_JpkgK=a.specific_heat_pressure_JpkgK, gas_constant_JpkgK=a.specific_gas_constant_JpkgK,
+    )),
+    entrainment_model=DevelopingShearForcedEntrainment(
+      shear_coefficient=mix.shear_coefficient, forced_coefficient=mix.crossflow_coefficient,
+      initial_development_fraction=mix.initial_development, development_length_m=mix.development_diameters*e.diameter_m,
+    ),
+    options=CurvedPlumeOptions(max_arc_length_m=result.end_m, number_of_stations=7, relative_tolerance=1.e-10, absolute_tolerance=1.e-11),
+  )
+  final = reference.stations[-1]
+  np.testing.assert_allclose(s.center_m[-1], final.position_m, rtol=1.e-8, atol=1.e-10)
+  assert s.layer_temperature_K[-1] == pytest.approx(final.temperature_K, rel=1.e-8)
+  assert s.radius_m[-1] == pytest.approx(final.radius_m, rel=1.e-8)
+  assert s.layer_exhaust_fraction[-1] == pytest.approx(final.exhaust_mass_fraction, rel=1.e-8)
+####
+
+
+def test_vector_flux_entrainment_and_provenance_survive_core_to_layer_transfer():
+  case = _case(wind=60.)
+  result = solve_full_plume(case)
+  s, core, src = result.sections, result.core.sections, result.core.source
+  assert result.audit.maximum_error < 1.e-11
+  assert np.all(np.diff(s.center_m[:, 0]) > 0) and np.all(np.diff(s.center_m[:, 1]) > 0)
+  assert s.center_m[result.core.cells[0].end_station, 1] > 0
+  # Rebuild flux on individual disks from independent area and velocity histories.
+  for k in (0, 1, *[cell.end_station for cell in result.core.cells], len(s.arc_m)-1):
+    tracer = s.layer_mass_flow_kgps[k]*s.layer_exhaust_fraction[k]
+    force = s.layer_mass_flow_kgps[k]*s.layer_velocity_mps[k]
+    if k < len(core.x_m):
+      area = pi*np.diff((s.core_scale[k]*core.outer_radius_m[k])**2, prepend=0.)
+      m = area*core.density_kgpm3[k]*core.axial_velocity_mps[k]
+      tracer += m.sum()
+      force += (m*core.axial_velocity_mps[k]+area*(core.static_pressure_Pa[k]-case.ambient_pressure_Pa)).sum()
+    ####
+    assert tracer == pytest.approx(src.mass_flow_kgps, rel=1.e-11)
+    target = [src.thrust_N, s.entrained_kgps[k]*case.wind_speed, 0.]
+    np.testing.assert_allclose(force*s.tangent[k], target, rtol=1.e-10, atol=1.e-10)
+  ####
+  with pytest.raises(ValueError, match='conservation'):
+    audit_plume(case, result.core, replace(s, layer_temperature_K=s.layer_temperature_K*1.05))
+  ####
+  with pytest.raises(ValueError, match='conservation'):
+    audit_plume(case, result.core, replace(s, layer_exhaust_fraction=s.layer_exhaust_fraction*.9))
+  ####
+  with pytest.raises(ValueError):
+    s.arc_m[0] = 1.
+  ####
+####
+
+
+@pytest.mark.parametrize('family', ['cone', 'bell', 'wide'])
+def test_projected_exit_obeys_choked_flow_and_resolves_radial_angles(family):
+  case = _case(family=family)
+  e, gas = design_exit(case), case.gas
+  mass = calc_mass_flow_rate(area_m2=.01, mach=1., total_pressure_Pa=case.total_pressure_Pa, total_temperature_K=case.total_temperature_K,
+                             gamma=gas.gamma, specific_gas_constant_JpkgK=gas.specific_gas_constant_JpkgK)
+  assert e.mass_flow_rate_kgps == pytest.approx(mass, rel=1.e-8)
+  profile = solve_annular_train(e, case.ambient_pressure_Pa, case.march, exit_lip_slope=case.lip_slope)
+  s = profile.sections
+  assert np.all(np.diff(s.radial_velocity_mps[0]) > 0) and np.all(np.diff(s.axial_velocity_mps[0]) < 0)
+  np.testing.assert_allclose(np.hypot(s.axial_velocity_mps[0], s.radial_velocity_mps[0]), e.velocity_mps, rtol=1.e-11)
+  assert profile.fluxes.mass_flow_kgps[0] == pytest.approx(mass, rel=1.e-8)
+  assert max(profile.fluxes.max_relative_errors) < 1.e-11
+  assert e.mach < design_exit(_case()).mach
+  with pytest.raises(ValueError, match='profile'):
+    solve_annular_train(e, case.ambient_pressure_Pa, case.march)
+  ####
+####
+
+
+def test_normal_shock_transition_preserves_exit_flux_and_unchoked_limit():
+  ref = discharge(_case())
+  pa = ref.normal_shock_pressure_Pa
+  sup = discharge(_case(ambient_pressure_Pa=pa*(1-1.e-10)))
+  sub = discharge(_case(ambient_pressure_Pa=pa))
+  assert sup.branch == 'supersonic' and sub.branch == 'internal-shock'
+  assert sub.mach < 1. < sup.mach
+  assert sub.thrust_N == pytest.approx(sup.thrust_N, rel=1.e-9)
+  assert sub.energy_W == pytest.approx(sup.energy_W, rel=1.e-9)
+  assert sub.mass_flow_kgps == sup.mass_flow_kgps
+  low = discharge(_case(ambient_pressure_Pa=2026499.))
+  assert low.branch == 'unchoked' and 0 < low.mass_flow_kgps < sup.mass_flow_kgps
+  assert solve_full_plume(_case(ambient_pressure_Pa=pa)).shock_end_m == 0.
+####
+
+
+@pytest.mark.parametrize('ratio', [.04, 25., 500.])
+def test_unresolved_pressure_adjustment_is_explicit_and_keeps_no_wave_claim(ratio):
+  case = _case(ratio=ratio, ar=25., unresolved_envelope=True)
+  result = solve_full_plume(case)
+  assert result.core.route == 'bulk'
+  assert result.end_m and result.shock_end_m is None and not result.completed_cells
+  assert result.audit.maximum_error < 1.e-10
+  assert result.sections.radius_m[0] == pytest.approx(case.geometry.exit_radius_m)
+  strict = solve_full_plume(case.model_copy(update={'unresolved_envelope': False}))
+  assert strict.end_m is None and strict.shock_end_m is None
+  assert strict.core.route in ('free', 'partial')
+####
+
+
+def test_vacuum_size_is_only_a_density_window_and_rarefaction_disables_wash():
+  vacuum = solve_full_plume(_case(ambient_pressure_Pa=0., wind=0.))
+  assert vacuum.end_m is None and vacuum.shock_end_m is None
+  assert vacuum.stop == 'density-window' and vacuum.core.stop == 'vacuum'
+  s = vacuum.core.sections
+  assert np.all(np.diff(s.outer_radius_m[:, -1]) > 0)
+  assert np.all(np.diff(s.density_kgpm3[:, 0]) < 0)
+  assert s.density_kgpm3[-1, 0]/s.density_kgpm3[0, 0] == pytest.approx(vacuum.case.extent.free_density_ratio, rel=1.e-9)
+  assert vacuum.audit.maximum_error < 1.e-10
+  thin = solve_full_plume(_case(ambient_pressure_Pa=.01, wind=50.))
+  assert thin.core.stop == 'ambient-knudsen-limit' and thin.end_m is None
+  assert not np.any(thin.sections.entrained_kgps) and not np.any(thin.sections.center_m[:, 1:])
+  with pytest.raises(ValueError, match='vacuum'):
+    _case(ambient_pressure_Pa=0., wind=50.)
+  ####
+####
+
+
+def test_study_limits_only_truncate_and_last_temperature_crossing_is_used():
+  stop = solve_full_plume(_case(march=AnnularSettings(radial_relaxation=.25, max_cells=2), unresolved_envelope=True))
+  assert stop.stop == 'max-cell-limit' and stop.end_m is None and stop.shock_end_m is None
+  assert stop.completed_cells == 2
+  cut = solve_full_plume(_case(extent=ExtentCriteria(max_arc_length_m=.25)))
+  assert cut.stop == 'spatial-domain-limit' and cut.sections.arc_m[-1] <= .25
+  assert cut.shock_end_m is None and cut.end_m is None
+  limited = _case(extent=ExtentCriteria(temperature_difference_K=2., exhaust_fraction=.5, relative_speed_mps=2500.))
+  result = solve_full_plume(limited)
+  t = result.sections.layer_temperature_K
+  assert result.extent_driver == ('temperature',)
+  assert max(t) > 320 and t[-1] == pytest.approx(302., abs=1.e-8)
+  assert abs(t[-2]-limited.ambient_temperature_K) > 2.
+  assert terminal_dilution(limited, result.core.source)['temperature'] > 0
+####
+
+
+def test_reflection_and_similarity_of_the_entire_sweep():
+  a = solve_full_plume(_case(wind=50.))
+  b = solve_full_plume(_case(wind=-50., area=.04))
+  ratio = np.array([2., -2., 2.])
+  np.testing.assert_allclose(a.sections.center_m*ratio, b.sections.center_m, rtol=1.e-8)
+  np.testing.assert_allclose(a.sections.radius_m*2, b.sections.radius_m, rtol=1.e-8)
+  np.testing.assert_allclose(a.sections.layer_temperature_K, b.sections.layer_temperature_K, rtol=1.e-8)
+####

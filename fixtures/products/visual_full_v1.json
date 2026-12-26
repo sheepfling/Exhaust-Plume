@@ -1,0 +1,78 @@
+{
+  "case_id": "T2-A2-G2-under-wind",
+  "frame_id": "nozzle-exit-xyz",
+  "geometry": {
+    "geometry_id": "T2-A2",
+    "family": "circular-quasi-1d",
+    "throat": {
+      "area_m2": 0.01,
+      "shape": "circular",
+      "profile_id": "medium-throat-area-ratio-9-throat"
+    },
+    "exit_area_m2": 0.09,
+    "exit_shape": "circular",
+    "exit_profile_id": "ideal-circular-uniform-exit"
+  },
+  "family": "round",
+  "contour": null,
+  "gas": {
+    "gamma": 1.4,
+    "molar_mass_kg_per_mol": 0.0289647,
+    "species_mass_fractions": [
+      {
+        "species": "dry-air",
+        "mass_fraction": 1.0
+      }
+    ],
+    "model_kind": "calorically-perfect"
+  },
+  "total_pressure_Pa": 2026500.0,
+  "total_temperature_K": 800.0,
+  "ambient_pressure_Pa": 14451.978762861243,
+  "ambient_temperature_K": 300.0,
+  "ambient_gas": {
+    "gamma": 1.4,
+    "molar_mass_kg_per_mol": 0.0289647,
+    "species_mass_fractions": [
+      {
+        "species": "dry-air",
+        "mass_fraction": 1.0
+      }
+    ],
+    "model_kind": "calorically-perfect"
+  },
+  "wind_mps": [
+    0.0,
+    50.0,
+    0.0
+  ],
+  "march": {
+    "radial_relaxation": 0.25,
+    "rings": 64,
+    "cfl": 0.55,
+    "pressure_tolerance": 0.01,
+    "persistence_cells": 2,
+    "max_cells": 64,
+    "max_steps": 50000,
+    "max_axial_distance_m": null
+  },
+  "mixing": {
+    "shear_coefficient": 0.06,
+    "crossflow_coefficient": 0.3,
+    "initial_development": 0.1,
+    "development_diameters": 6.0,
+    "core_radius_exponent": 1.0
+  },
+  "extent": {
+    "exhaust_fraction": 0.01,
+    "temperature_difference_K": 10.0,
+    "relative_speed_mps": 20.0,
+    "free_density_ratio": 0.0001,
+    "max_arc_length_m": null
+  },
+  "collision_diameter_m": 3.7e-10,
+  "knudsen_limit": 0.01,
+  "tail_stations": 161,
+  "max_train_pressure_ratio": 4.0,
+  "unresolved_envelope": true
+}

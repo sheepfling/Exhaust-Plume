@@ -1,0 +1,232 @@
+"""Inputs, projected circular exits and ambient screening for the plume extent study."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from math import acos, hypot, isclose, isfinite, pi, sqrt
+from typing import Literal
+
+import numpy as np
+from pydantic import ConfigDict, Field, model_validator
+from scipy.constants import Boltzmann
+
+from exhaust_plume.contracts.common_v1 import ApiModel, Vector3
+from exhaust_plume.models.gas import CaloricallyPerfectGas
+from exhaust_plume.models.nozzle import (
+  AxisymmetricNozzleContour, MachBranch, NozzleExitInput, NozzleExitState, NozzleGeometry, NozzleStateSourceKind,
+  calc_mass_flow_rate, derive_nozzle_exit_from_geometry, derive_uniform_nozzle_exit, solve_mach_from_area_ratio,
+)
+from exhaust_plume.models.shock_train.annular import AnnularSettings, exit_momentum_speed, exit_rings
+
+
+class _FiniteModel(ApiModel):
+  model_config = ConfigDict(allow_inf_nan=False, strict=True)
+####
+
+
+class ExtentCriteria(_FiniteModel):
+  """Operational thresholds for a steady plume. The vacuum density window is separate."""
+
+  exhaust_fraction: float = Field(default=.01, gt=0, lt=1)
+  temperature_difference_K: float = Field(default=10., gt=0)
+  relative_speed_mps: float = Field(default=20., gt=0)
+  free_density_ratio: float = Field(default=1.e-4, gt=0, lt=1)
+  max_arc_length_m: float | None = Field(default=None, gt=0)
+####
+
+
+class PlumeMixing(_FiniteModel):
+  """Exploratory entrainment and loss of unmixed core area in a uniform stream."""
+
+  shear_coefficient: float = Field(default=.06, gt=0)
+  crossflow_coefficient: float = Field(default=.3, ge=0)
+  initial_development: float = Field(default=.1, gt=0, le=1)
+  development_diameters: float = Field(default=6., gt=0)
+  core_radius_exponent: float = Field(default=1., gt=0, le=2)
+####
+
+
+class FullPlumeCase(_FiniteModel):
+  """Steady circular nozzle, optional explicit wall contour, and uniform atmosphere."""
+
+  case_id: str = Field(min_length=1)
+  frame_id: str = Field(default='nozzle-exit-xyz', min_length=1)
+  geometry: NozzleGeometry
+  family: Literal['round', 'cone', 'bell', 'wide'] = 'round'
+  contour: AxisymmetricNozzleContour | None = None
+  gas: CaloricallyPerfectGas
+  total_pressure_Pa: float = Field(gt=0)
+  total_temperature_K: float = Field(gt=0)
+  ambient_pressure_Pa: float = Field(ge=0)
+  ambient_temperature_K: float = Field(gt=0)
+  ambient_gas: CaloricallyPerfectGas = Field(default_factory=CaloricallyPerfectGas.dry_air)
+  wind_mps: Vector3 = (0., 0., 0.)
+  march: AnnularSettings
+  mixing: PlumeMixing = Field(default_factory=PlumeMixing)
+  extent: ExtentCriteria = Field(default_factory=ExtentCriteria)
+  collision_diameter_m: float = Field(default=3.7e-10, gt=0)
+  knudsen_limit: float = Field(default=.01, gt=0)
+  tail_stations: int = Field(default=161, ge=8, le=10000)
+  max_train_pressure_ratio: float = Field(default=4., gt=1)
+  unresolved_envelope: bool = False
+
+  @model_validator(mode='after')
+  def validate_inputs(self) -> FullPlumeCase:
+    if self.ambient_pressure_Pa >= self.total_pressure_Pa:
+      raise ValueError('Positive discharge requires a total pressure above ambient')
+    ####
+    if self.wind_mps[0] != 0:
+      raise ValueError('The extent study accepts still air or a transverse wind in the nozzle frame')
+    ####
+    if self.ambient_pressure_Pa == 0 and self.wind_speed:
+      raise ValueError('A vacuum has no ambient mass to provide a crosswind')
+    ####
+    if self.gas.gamma > 2 or self.ambient_gas.gamma > 2:
+      raise ValueError('The extent study requires 1 < gamma <= 2')
+    ####
+    contour = self.contour
+    if (contour is None) != (self.family == 'round'):
+      raise ValueError('Supply a divergent contour for the cone, bell and wide families only')
+    ####
+    if contour:
+      if not (isclose(contour.throat_radius_m, self.geometry.throat.equivalent_radius_m, rel_tol=1.e-9)
+              and isclose(contour.exit_radius_m, self.geometry.exit_radius_m, rel_tol=1.e-9)):
+        raise ValueError('Contour and nozzle radii disagree')
+      ####
+      slopes = np.diff(contour.wall_radii_m)/np.diff(contour.x_stations_m)
+      if self.family == 'cone' and not np.allclose(slopes, slopes[0], rtol=1.e-9, atol=0):
+        raise ValueError('Conical wall slope must be constant')
+      ####
+      if self.family in ('bell', 'wide') and (len(slopes) < 2 or slopes[-1] >= slopes[0]):
+        raise ValueError('Bell and wide study contours require a reduced slope toward the lip')
+      ####
+    ####
+    return self
+  ####
+
+  @property
+  def wind_speed(self) -> float:
+    return hypot(*self.wind_mps)
+  ####
+
+  @property
+  def lip_slope(self) -> float:
+    c = self.contour
+    return c.sample(c.exit_station_m).wall_slope_dr_dx if c else 0.
+  ####
+
+  @property
+  def ambient_knudsen(self) -> float | None:
+    if self.ambient_pressure_Pa == 0:
+      return None
+    ####
+    return self.knudsen(self.ambient_pressure_Pa, self.ambient_temperature_K, 2*self.geometry.exit_radius_m)
+  ####
+
+  def knudsen(self, pressure_Pa, temperature_K, length_m):
+    """Hard-sphere screening estimate with a supplied effective collision diameter."""
+    return Boltzmann*temperature_K/(sqrt(2)*pi*self.collision_diameter_m**2*pressure_Pa*length_m)
+  ####
+####
+
+
+@dataclass(frozen=True)
+class Discharge:
+  """Actual modeled exit and the ideal supersonic design point used for screening."""
+
+  design: NozzleExitState
+  branch: str
+  pressure_Pa: float
+  temperature_K: float
+  density_kgpm3: float
+  mach: float
+  speed_mps: float
+  mass_flow_kgps: float
+  thrust_N: float
+  energy_W: float
+  lip_slope: float
+  normal_shock_pressure_Pa: float
+
+  @property
+  def impulse_mps(self) -> float:
+    return self.thrust_N/self.mass_flow_kgps
+  ####
+
+  @property
+  def diameter_m(self) -> float:
+    return 2*self.design.radius_m
+  ####
+####
+
+
+def design_exit(case: FullPlumeCase) -> NozzleExitState:
+  """Preserve the sonic throat mass flux under an assumed divergent lip profile."""
+  g, geom = case.gas, case.geometry
+  if not case.lip_slope:
+    return derive_nozzle_exit_from_geometry(
+      geom, total_pressure_Pa=case.total_pressure_Pa, total_temperature_K=case.total_temperature_K, gas=g,
+    )
+  ####
+  area, axial, _ = exit_rings(case.march.rings, case.lip_slope)
+  projected = min(1., float(area @ axial))
+  mach = solve_mach_from_area_ratio(geom.area_ratio*projected, g.gamma)
+  if mach*min(axial) <= 1.001:
+    raise ValueError('Projected exit is outside the axially supersonic launch range')
+  ####
+  mass = calc_mass_flow_rate(area_m2=geom.throat.area_m2, mach=1., total_pressure_Pa=case.total_pressure_Pa,
+                             total_temperature_K=case.total_temperature_K, gamma=g.gamma,
+                             specific_gas_constant_JpkgK=g.specific_gas_constant_JpkgK)
+  equivalent = derive_uniform_nozzle_exit(NozzleExitInput(
+    mach=mach, total_pressure_Pa=case.total_pressure_Pa, total_temperature_K=case.total_temperature_K,
+    exit_radius_m=geom.exit_radius_m, flow_angle_rad=acos(projected), mass_flow_rate_kg_per_s=mass,
+  ), g)
+  return equivalent.model_copy(update={'source_kind': NozzleStateSourceKind.PROFILED_EXIT})
+####
+
+
+def discharge(case: FullPlumeCase) -> Discharge:
+  """Use back pressure to distinguish external waves, an internal shock and unchoked flow.
+
+  The normal-shock-at-exit test uses a uniform axial nozzle of the actual
+  area ratio. An internal shock fixes the choked mass flow, with an axial,
+  pressure-matched subsonic exit from continuity and adiabatic energy.
+  """
+  e = design_exit(case)
+  gas, pa = case.gas, case.ambient_pressure_Pa
+  gamma, cp, gas_r = gas.gamma, gas.specific_heat_pressure_JpkgK, gas.specific_gas_constant_JpkgK
+  t0, p0 = case.total_temperature_K, case.total_pressure_Pa
+  ar = case.geometry.area_ratio
+  axial_mach = solve_mach_from_area_ratio(ar, gamma)
+  jump = 1. + 2*gamma/(gamma+1)*(axial_mach**2-1)
+  shock_pressure = gas.static_pressure_from_total(axial_mach, p0)*jump
+  mass = e.mass_flow_rate_kgps
+  if pa < shock_pressure:
+    speed = exit_momentum_speed(e, case.march.rings, case.lip_slope)
+    thrust = mass*speed+(e.static_pressure_Pa-pa)*e.area_m2
+    if not isfinite(thrust) or thrust <= 0:
+      raise ValueError('No positive axial impulse for the selected discharge')
+    ####
+    return Discharge(e, 'supersonic', e.static_pressure_Pa, e.static_temperature_K, e.density_kgpm3, e.mach, e.velocity_mps,
+                     mass, thrust, mass*cp*t0, case.lip_slope, shock_pressure)
+  ####
+
+  low_mach = solve_mach_from_area_ratio(ar, gamma, MachBranch.SUBSONIC)
+  if pa <= gas.static_pressure_from_total(low_mach, p0):
+    branch = 'internal-shock'
+    k = mass*gas_r/(pa*e.area_m2)
+    speed = 2*k*t0/(1+sqrt(1+2*k*k*t0/cp))
+    temperature = t0-.5*speed**2/cp
+    mach = speed/gas.sound_speed_mps(temperature)
+  else:
+    branch = 'unchoked'
+    mach = sqrt(2*np.expm1(np.log(p0/pa)*(gamma-1)/gamma)/(gamma-1))
+    temperature = gas.static_temperature_from_total(mach, t0)
+    speed = gas.velocity_mps(mach, temperature)
+    mass = pa*speed*e.area_m2/(gas_r*temperature)
+  ####
+  rho = gas.density_from_pressure_temperature(pa, temperature)
+  if mach >= 1 or not isclose(rho*speed*e.area_m2, mass, rel_tol=1.e-8):
+    raise ValueError('Inconsistent subsonic discharge')
+  ####
+  return Discharge(e, branch, pa, temperature, rho, mach, speed, mass, mass*speed, mass*cp*t0, 0., shock_pressure)
+####

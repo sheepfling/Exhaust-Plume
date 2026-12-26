@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import Enum
 from functools import lru_cache
-from math import hypot, isclose, isfinite, pi
+from math import acos, hypot, isclose, isfinite, pi
 
 import numpy as np
 from pydantic import ConfigDict, Field
@@ -127,6 +127,7 @@ class AnnularTrain:
   fluxes: AnnularFluxes
   cells: tuple[AnnularCell, ...]
   stop: AnnularStop
+  exit_lip_slope: float = 0.
 
   @property
   def shock_train_end_x_m(self) -> float | None:
@@ -172,7 +173,34 @@ def _areas(s: AnnularSections) -> np.ndarray:
 ####
 
 
-def audit_annular_fluxes(s: AnnularSections, exit_state: NozzleExitState, ambient_pressure_Pa: float) -> AnnularFluxes:
+def exit_rings(rings: int, lip_slope: float) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+  """Area weights and unit-speed components for dr/dx = lip_slope * r/R.
+
+  Sample at each annulus's midpoint in squared radius. The projected area
+  and flux checks use the same quadrature as the physical launch.
+  """
+  if not isfinite(lip_slope) or lip_slope < 0:
+    raise ValueError('Require a finite, nonnegative exit lip slope')
+  ####
+  edges = np.linspace(0., 1., rings+1)**2
+  slope = lip_slope*np.sqrt(.5*(edges[1:]+edges[:-1]))
+  axial = 1/np.sqrt(1+slope*slope)
+  return np.diff(edges), axial, slope*axial
+####
+
+
+def exit_momentum_speed(e: NozzleExitState, rings: int, lip_slope: float) -> float:
+  """Return the mass-weighted axial speed, including nonuniform discharge angle."""
+  if lip_slope == 0:
+    return e.axial_velocity_mps
+  ####
+  area, axial, _ = exit_rings(rings, lip_slope)
+  return e.velocity_mps*float(area @ (axial*axial))/float(area @ axial)
+####
+
+
+def audit_annular_fluxes(s: AnnularSections, exit_state: NozzleExitState, ambient_pressure_Pa: float,
+                         *, exit_lip_slope: float = 0.) -> AnnularFluxes:
   """Reintegrate dimensional primitives and actual ring areas against the nozzle.
 
   The ambient pressure on the moving outer contact accounts for its axial
@@ -189,8 +217,9 @@ def audit_annular_fluxes(s: AnnularSections, exit_state: NozzleExitState, ambien
   power = mass*(cp*s.static_temperature_K + .5*(u*u + v*v))
   values = tuple(np.sum(field, axis=1) for field in (mass, thrust, power))
   m = exit_state.mass_flow_rate_kgps
+  speed = exit_momentum_speed(exit_state, area.shape[1], exit_lip_slope)
   reference = (
-    m, m*exit_state.axial_velocity_mps + (exit_state.static_pressure_Pa-ambient_pressure_Pa)*exit_state.area_m2,
+    m, m*speed + (exit_state.static_pressure_Pa-ambient_pressure_Pa)*exit_state.area_m2,
     m*cp*exit_state.total_temperature_K,
   )
   errors = []
@@ -309,20 +338,22 @@ def _rhs(state: np.ndarray, s: _Section, dm: np.ndarray, pa: float, gamma: float
 # Only share dimensionless marches on exactly identical inputs. SI fields
 # and the independent flux audit are rebuilt for every physical nozzle.
 @lru_cache(maxsize=2)
-def _march(gamma: float, mach: float, ratio: float, xmax: float, **settings) -> tuple[np.ndarray, np.ndarray, list[int], AnnularStop]:
+def _march(gamma: float, mach: float, ratio: float, xmax: float, lip_slope: float, **settings) -> tuple[np.ndarray, np.ndarray, list[int], AnnularStop]:
   """Nondimensionalize with nozzle radius, density and speed. Integrate with SSP RK2."""
   options = AnnularSettings(**settings)
   pe = 1/(gamma*mach**2)
   pa = pe/ratio
   h0 = .5 + 1/((gamma-1)*mach**2)
-  dm = np.diff(np.linspace(0., 1., options.rings+1)**2)
-  impulse = 1 + pe - pa
-  state = np.array([np.ones_like(dm), np.full_like(dm, impulse), np.zeros_like(dm)])
+  area, u0, v0 = exit_rings(options.rings, lip_slope)
+  # dm is in units of rho_e V_e A_e, not the projected mass flow.
+  dm = area*u0
+  impulse = (float(dm @ u0) if lip_slope else 1.) + pe - pa
+  state = np.array([1/u0, u0 + (pe-pa)/u0 if lip_slope else np.full_like(dm, impulse), v0])
   x = [0.]
   history = []
   boundaries = [0]
   count = 0
-  phase = 1 if pe > pa else -1
+  phase = 1 if pe > pa or lip_slope else -1
   moment = 0.
   departure = abs(ratio-1)
   stop = AnnularStop.STEPS
@@ -421,26 +452,35 @@ def _cells(s: AnnularSections, fluxes: AnnularFluxes, boundaries: list[int],
 
 
 def solve_annular_train(exit_state: NozzleExitState, ambient_pressure_Pa: float, settings: AnnularSettings,
-                        *, pressure_match_rtol: float = 1.e-4) -> AnnularTrain:
-  """Resolve the full train, including its first cell, from a uniform axial nozzle."""
+                        *, pressure_match_rtol: float = 1.e-4, exit_lip_slope: float = 0.) -> AnnularTrain:
+  """March an axial exit or an explicitly specified linear discharge slope.
+
+  For a profiled exit, flow_angle_rad is the angle with cosine equal to
+  the area-mean axial speed fraction. It is not the lip angle.
+  """
   e = exit_state
   gas = e.gas
   if not isfinite(pressure_match_rtol) or pressure_match_rtol <= 0:
     raise ValueError('Pressure match tolerance must be positive and finite')
   ####
   regime = classify_expansion_regime(e, ambient_pressure_Pa, pressure_match_rtol=pressure_match_rtol)
-  if regime == ExpansionRegime.INVALID_EXIT_STATE or e.flow_angle_rad != 0:
-    raise ValueError('Require a uniform axial exit and positive finite ambient pressure')
+  area, axial, _ = exit_rings(settings.rings, exit_lip_slope)
+  projection = min(1., float(area @ axial)) if exit_lip_slope else 1.
+  if regime == ExpansionRegime.INVALID_EXIT_STATE or not isclose(e.flow_angle_rad, acos(projection), abs_tol=1.e-12):
+    raise ValueError('Require a consistent discharge profile and positive finite ambient pressure')
+  ####
+  if e.mach * float(axial.min()) <= 1.001:
+    raise ValueError('No axially supersonic initial section')
   ####
   if not all(isclose(a, b, rel_tol=1.e-9) for a, b in (
-    (e.axial_velocity_mps, e.velocity_mps), (e.mass_flow_rate_kgps, e.density_kgpm3*e.axial_velocity_mps*e.area_m2),
+    (e.axial_velocity_mps, e.velocity_mps*projection), (e.mass_flow_rate_kgps, e.density_kgpm3*e.axial_velocity_mps*e.area_m2),
     (e.static_temperature_K, gas.static_temperature_from_total(e.mach, e.total_temperature_K)),
     (e.density_kgpm3, gas.density_from_pressure_temperature(e.static_pressure_Pa, e.static_temperature_K)),
     (e.total_pressure_Pa, gas.total_pressure_from_static(e.mach, e.static_pressure_Pa)),
   )):
     raise ValueError('Inconsistent nozzle state or mass flow')
   ####
-  if regime == ExpansionRegime.MATCHED:
+  if regime == ExpansionRegime.MATCHED and not exit_lip_slope:
     x = np.zeros(1)
     radii = np.linspace(0., 1., settings.rings+1)[None, 1:]
     u, v = np.ones_like(radii), np.zeros_like(radii)
@@ -450,18 +490,19 @@ def solve_annular_train(exit_state: NozzleExitState, ambient_pressure_Pa: float,
     distance = settings.max_axial_distance_m
     xmax = np.inf if distance is None else distance/e.radius_m
     with np.errstate(divide='raise', invalid='raise', over='raise'):
-      x, data, boundaries, stop = _march(gas.gamma, e.mach, e.static_pressure_Pa/ambient_pressure_Pa, xmax, **settings.model_dump())
+      x, data, boundaries, stop = _march(gas.gamma, e.mach, e.static_pressure_Pa/ambient_pressure_Pa, xmax, exit_lip_slope, **settings.model_dump())
     ####
     radii, u, v, pressure = data.transpose(1, 0, 2)
   ####
-  u = u*e.axial_velocity_mps
-  v = v*e.axial_velocity_mps
-  p = pressure*(e.density_kgpm3*e.axial_velocity_mps**2)
+  scale = e.velocity_mps if exit_lip_slope else e.axial_velocity_mps
+  u = u*scale
+  v = v*scale
+  p = pressure*(e.density_kgpm3*scale**2)
   temperature = e.total_temperature_K - .5*(u*u+v*v)/gas.specific_heat_pressure_JpkgK
   rho = p/(gas.specific_gas_constant_JpkgK*temperature)
   mach = np.hypot(u, v)/np.sqrt(gas.gamma*p/rho)
   sections = AnnularSections(x*e.radius_m, radii*e.radius_m, p, temperature, rho, u, v, mach)
-  fluxes = audit_annular_fluxes(sections, e, ambient_pressure_Pa)
+  fluxes = audit_annular_fluxes(sections, e, ambient_pressure_Pa, exit_lip_slope=exit_lip_slope)
   if max(fluxes.max_relative_errors) > 1.e-7:
     raise ValueError('Conservation audit failed on the reconstructed annular flow')
   ####
@@ -469,5 +510,5 @@ def solve_annular_train(exit_state: NozzleExitState, ambient_pressure_Pa: float,
   if stop == AnnularStop.DECAY and cells[-1].weak_count < settings.persistence_cells:
     raise ValueError('Reconstructed pressures disagree with the decay criterion')
   ####
-  return AnnularTrain(e, ambient_pressure_Pa, settings, sections, fluxes, cells, stop)
+  return AnnularTrain(e, ambient_pressure_Pa, settings, sections, fluxes, cells, stop, exit_lip_slope)
 ####

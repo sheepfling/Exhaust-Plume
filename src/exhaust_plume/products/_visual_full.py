@@ -1,0 +1,229 @@
+"""Full-plume reports, sampled offline views and reproducible single-case exports."""
+
+from __future__ import annotations
+
+from base64 import b64encode
+import csv
+from dataclasses import asdict
+import json
+from math import degrees
+from pathlib import Path
+
+import numpy as np
+from scipy.constants import g
+
+from exhaust_plume.contracts import canonical_digest
+from exhaust_plume.products._export_staging import stage_exports
+from exhaust_plume.products._full_mesh import CHANNELS, display_indices, plume_glb
+from exhaust_plume.products._visual_regions import _reject_collisions
+from exhaust_plume.products.full_regions import (
+  FullPlumeCase, PlumeFlow, axis_and_rim, dilution_points, dimensions, disturbance_limits, radial_edges, sample_sr, sample_xyz as sample_xyz_fn, solve_full_plume, state_ranges,
+)
+
+
+def full_record(flow: PlumeFlow) -> dict:
+  """Keep physical extent, display extent and wave end independent."""
+  case, core, s = flow.case, flow.core, flow.sections
+  src = core.source
+  scale = case.ambient_gas.specific_gas_constant_JpkgK*case.ambient_temperature_K/g if case.ambient_pressure_Pa else None
+  size = dimensions(s)
+  mixed = s.layer_mass_flow_kgps[-1] > 0
+  cell_claim = core.route in ('train', 'partial', 'matched', 'subsonic')
+  cells = []
+  for cell in core.cells[:flow.completed_cells]:
+    i, j = cell.start_station, cell.end_station
+    cells.append({
+      'index': cell.index, 'start_station': i, 'end_station': j, 'start_m': float(s.arc_m[i]), 'end_m': float(s.arc_m[j]),
+      'reference_length_m': cell.length_m, 'core_inlet_diameter_m': float(2*s.core_radius_m[i]),
+      'outer_diameter_m': float(2*s.radius_m[j]), 'min_pressure_Pa': cell.minimum_pressure_Pa,
+      'max_pressure_Pa': cell.maximum_pressure_Pa, 'peak_departure': cell.peak_departure_ratio,
+      'weak_count': cell.weak_count,
+    })
+  ####
+  return {
+    'model_id': 'full-plume-v1', 'applicability': 'exploratory', 'production_claim_allowed': False,
+    'case_id': case.case_id, 'frame_id': case.frame_id, 'config': case.model_dump(mode='json'),
+    'source_digest_sha256': canonical_digest(case), 'family': case.family, 'area_ratio': case.geometry.area_ratio,
+    'lip_angle_deg': degrees(case.contour.exit_lip_tangent_angle_rad) if case.contour else 0.,
+    'exit': {k: v for k, v in vars(src).items() if k != 'design'},
+    'exit_diameter_m': src.diameter_m, 'design_pressure_Pa': src.design.static_pressure_Pa,
+    'ambient_knudsen': case.ambient_knudsen, 'ambient_scale_height_m': scale,
+    'uniform_atmosphere_caution': bool(scale and max(size.maximum_diameter_m, size.path_length_m) > .1*scale),
+    'route': core.route, 'train_status': core.stop, 'stop': flow.stop, 'extent_driver': list(flow.extent_driver),
+    'wind_coupled': bool(case.wind_speed and core.route != 'free'),
+    'wave_count': flow.completed_cells if cell_claim else None, 'cells': cells,
+    'shock_end_m': flow.shock_end_m, 'plume_end_m': flow.end_m,
+    'section_count': len(s.arc_m), 'core_section_count': int((s.core_radius_m > 0).sum()),
+    'region_count': int((s.core_radius_m > 0).sum())*case.march.rings+int((s.layer_mass_flow_kgps > 0).sum()),
+    'retained': asdict(size), 'ranges': state_ranges(flow), 'dilution': dilution_points(flow),
+    'disturbance_limits': disturbance_limits(flow),
+    'audit': asdict(flow.audit),
+    'last_mixed_section': {
+      'temperature_K': float(s.layer_temperature_K[-1]), 'pressure_Pa': case.ambient_pressure_Pa,
+      'density_kgpm3': float(s.layer_density_kgpm3[-1]), 'mach': float(s.layer_mach[-1]),
+      'relative_speed_mps': float(np.linalg.norm(s.tangent[-1]*s.layer_velocity_mps[-1]-case.wind_mps)),
+      'exhaust_fraction': float(s.layer_exhaust_fraction[-1]),
+    } if mixed and not s.core_radius_m[-1] else None,
+    'claim_limits': [
+      'Steady uniform atmosphere. Uncalibrated entrainment, core erosion and radial relaxation.',
+      'Turning follows entrained momentum. Circular sections retain no azimuthal shock asymmetry.',
+      'Bulk adjustments estimate dimensions only. A free expansion window does not determine the plume endpoint.',
+    ],
+  }
+####
+
+
+def station_rows(flow: PlumeFlow):
+  s = flow.sections
+  points = axis_and_rim(flow)
+  cells = np.zeros(len(s.arc_m), dtype=int)
+  for cell in flow.core.cells[:flow.completed_cells]:
+    cells[cell.start_station:cell.end_station+1] = cell.index
+  ####
+  m = flow.core.source.mass_flow_kgps
+  for i, arc in enumerate(s.arc_m):
+    yield {
+      'case_id': flow.case.case_id, 'route': flow.core.route, 'stop': flow.stop, 'station': i, 'arc_m': arc,
+      'x_m': s.center_m[i, 0], 'y_m': s.center_m[i, 1], 'z_m': s.center_m[i, 2],
+      'tangent_x': s.tangent[i, 0], 'tangent_y': s.tangent[i, 1], 'tangent_z': s.tangent[i, 2],
+      'radius_m': s.radius_m[i], 'core_radius_m': s.core_radius_m[i], 'cell': cells[i] or None,
+      'entrained_kgps': s.entrained_kgps[i], 'total_kgps': m+s.entrained_kgps[i],
+      'bulk_exhaust_fraction': m/(m+s.entrained_kgps[i]), **{key: column[i] for key, column in points.items()},
+    }
+  ####
+####
+
+
+def _archive(flow: PlumeFlow, path: Path):
+  """Store the complete geometry and native states. No object arrays or pickle."""
+  s, core = flow.sections, flow.core.sections
+  arrays = dict(vars(s))
+  arrays['layer_pressure_Pa'] = np.where(s.layer_mass_flow_kgps > 0, flow.case.ambient_pressure_Pa, 0.)
+  if core is not None:
+    edges = radial_edges(flow)
+    arrays['core_outer_radius_m'] = edges
+    arrays['reference_distance_m'] = core.x_m[:len(edges)]
+    for field, values in vars(core).items():
+      if field not in ('x_m', 'outer_radius_m'):
+        arrays['core_'+field] = values[:len(edges)]
+      ####
+    ####
+  ####
+  np.savez_compressed(path, **arrays)
+####
+
+
+def _binary(a, dtype):
+  return b64encode(np.ascontiguousarray(a, dtype=dtype).tobytes()).decode('ascii')
+####
+
+
+def _encode_positive(values):
+  """Log spacing preserves the low end of an expansion spanning many decades."""
+  f = np.log(values)
+  lo, hi = float(f.min()), float(f.max())
+  samples = np.rint(65535*(f-lo)/(hi-lo)) if hi-lo > 1.e-10 else np.zeros_like(f)
+  return [float(f'{lo:.9g}'), float(f'{hi:.9g}'), _binary(samples, '<u2')]
+####
+
+
+def full_preview(flow: PlumeFlow) -> dict:
+  """Sample the sweep and unmixed gas for display. All dimensions use the native grid."""
+  s, c = flow.sections, flow.core
+  diameter = c.source.diameter_m
+  ids = display_indices(flow, per_cell=28, tail=72)
+  # In local planar coordinates per exit diameter, so scaled nozzles can
+  # share one display buffer. Fields of the mixed annulus remain in SI.
+  a = s.center_m[ids]
+  rows = np.column_stack((
+    s.arc_m[ids]/diameter, a[:, 0]/diameter, np.linalg.norm(a[:, 1:], axis=1)/diameter,
+    s.radius_m[ids]/diameter, s.core_radius_m[ids]/diameter,
+    s.tangent[ids, 0], np.linalg.norm(s.tangent[ids, 1:], axis=1),
+    s.layer_exhaust_fraction[ids], s.layer_temperature_K[ids], s.layer_velocity_mps[ids],
+    c.source.mass_flow_kgps/(c.source.mass_flow_kgps+s.entrained_kgps[ids]),
+  ))
+  data = {'geometry': _binary(rows, '<f4'), 'depth': 0}
+  native = c.sections
+  selected = ids[s.core_radius_m[ids] > 0]
+  if native is not None and len(selected):
+    n = min(16, flow.case.march.rings) if c.cells else 1
+    coords = np.linspace(0., 1., n)
+    indices = np.array([np.searchsorted(native.outer_radius_m[k], coords*native.outer_radius_m[k, -1]) for k in selected])
+    mask = (selected[:, None], indices)
+    data.update(depth=n, temperature=_encode_positive(native.static_temperature_K[mask]), pressure=_encode_positive(native.static_pressure_Pa[mask]))
+  ####
+  return data
+####
+
+
+def render_full_html(records, plots) -> str:
+  marker = '/* FULL_PLUMES */'
+  template = Path(__file__).with_name('coverage_full.html').read_text(encoding='utf-8')
+  if template.count(marker) != 1:
+    raise ValueError('Expected one full-plume data marker')
+  ####
+  def encode(items):
+    return ',\n'.join(json.dumps(item, separators=(',', ':'), allow_nan=False) for item in items)
+  ####
+
+  data = '{"cases":[\n' + encode(records) + '\n],"plots":[\n' + encode(plots) + '\n]}'
+  return template.replace(marker, data.replace('<', r'\u003c'))
+####
+
+
+def export_full(
+  config: Path, output_dir: Path, *, preview: bool,
+  sample_xyz: tuple[float, float, float] | None = None, sample_sr_point: tuple[float, float] | None = None,
+  channel: str = 'temperature', segments: int = 40,
+) -> tuple[Path, ...]:
+  """Write native arrays, section table and visual geometry as one staged product."""
+  names = ['visual_full.json', 'visual_full.csv', 'visual_full.npz', 'visual_full.glb', 'visual_full_cutaway.glb', 'visual_full.html']
+  _reject_collisions(output_dir, *map(Path, names))
+  if sample_xyz is not None and sample_sr_point is not None:
+    raise ValueError('Choose a Cartesian or arc/radius point')
+  ####
+  if channel not in CHANNELS or not 8 <= segments <= 512:
+    raise ValueError(f'Choose one of {tuple(CHANNELS)} and 8 to 512 ring segments')
+  ####
+  case = FullPlumeCase.model_validate_json(config.read_bytes(), strict=True)
+  flow = solve_full_plume(case)
+  record = full_record(flow)
+  query: dict[str, float] = {}
+  state = None
+  if sample_xyz is not None:
+    query = dict(x_m=sample_xyz[0], y_m=sample_xyz[1], z_m=sample_xyz[2])
+    state = sample_xyz_fn(flow, *sample_xyz)
+  elif sample_sr_point is not None:
+    query = dict(arc_m=sample_sr_point[0], radius_m=sample_sr_point[1])
+    state = sample_sr(flow, *sample_sr_point)
+  ####
+  if query:
+    record['sample'] = {**query, 'status': 'inside' if state else 'outside', 'zone': asdict(state) if state else None}
+  ####
+  mesh = len(flow.sections.arc_m) >= 2
+  record['mesh_channel'] = CHANNELS[channel] if mesh else None
+  with stage_exports(output_dir) as staging:
+    data, table, profiles, glb, cut, html = (staging / name for name in names)
+    paths = [data, table, profiles]
+    data.write_text(json.dumps(record, indent=2, allow_nan=False)+'\n', encoding='utf-8')
+    rows = station_rows(flow)
+    first = next(rows)
+    with table.open('w', encoding='utf-8', newline='') as stream:
+      writer = csv.DictWriter(stream, fieldnames=tuple(first), lineterminator='\n')
+      writer.writeheader()
+      writer.writerow(first)
+      writer.writerows(rows)
+    ####
+    _archive(flow, profiles)
+    if mesh:
+      glb.write_bytes(plume_glb(flow, channel=channel, segments=segments))
+      cut.write_bytes(plume_glb(flow, channel=channel, segments=segments, cutaway=True))
+      paths.extend((glb, cut))
+    ####
+    if preview:
+      html.write_text(render_full_html([dict(record, plot=0)], [full_preview(flow)]), encoding='utf-8')
+      paths.append(html)
+    ####
+  ####
+  return tuple(output_dir / p.name for p in paths)
+####

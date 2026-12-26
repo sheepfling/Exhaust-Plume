@@ -431,6 +431,22 @@ def main() -> None:
     ####
     train_page = (regions_dir / 'visual_train.html').read_text(encoding='utf-8')
     assert train['case_id'] in train_page and '/* TRAIN_DATA */' not in train_page
+    subprocess.run(
+      [visual_cli, '--full', '--config', str(example_root / 'visual_full_v1.json'),
+       '--sample-sr', '2', '.02', '--output-dir', str(regions_dir)],
+      cwd=working_directory, check=True, capture_output=True, text=True,
+    )
+    full = json.loads((regions_dir / 'visual_full.json').read_bytes())
+    assert full['stop'] == 'mixed-to-thresholds' and full['sample']['status'] == 'inside'
+    assert 0 < full['shock_end_m'] < full['plume_end_m']
+    assert full['disturbance_limits']['thermal_and_speed_m'] < full['plume_end_m']
+    for name in ('visual_full.glb', 'visual_full_cutaway.glb'):
+      assert (regions_dir / name).read_bytes()[:4] == b'glTF'
+    ####
+    assert (regions_dir / 'visual_full.npz').stat().st_size > 0
+    assert (regions_dir / 'visual_full.csv').stat().st_size > 0
+    full_page = (regions_dir / 'visual_full.html').read_text(encoding='utf-8')
+    assert full['case_id'] in full_page and '/* FULL_PLUMES */' not in full_page
     for command, expected in (
       ([visual_cli, '--config', str(example_root / 'visual_asset_v1.json'),
         '--channel', 'core_radius_fraction',

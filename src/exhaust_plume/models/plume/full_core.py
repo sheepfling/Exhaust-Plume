@@ -1,0 +1,224 @@
+"""Near-field selection for the full-plume study, with explicit limits on cell claims."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from math import log, pi, sqrt
+
+import numpy as np
+
+from exhaust_plume.models.plume.full_source import Discharge, FullPlumeCase
+from exhaust_plume.models.shock_train.annular import (
+  AnnularCell, AnnularSections, AnnularStop, AnnularTrain, exit_rings, solve_annular_train,
+)
+
+
+@dataclass(frozen=True, eq=False)
+class CoreFlow:
+  """The reference pure-gas flow, before mixing and transport by crossflow.
+
+  A resolved pressure train, a separate bulk approximation and a finite
+  expansion window carry different provenance. No approximation fills a
+  failed wave solution in place.
+  """
+
+  source: Discharge
+  route: str
+  stop: str
+  sections: AnnularSections | None
+  cells: tuple[AnnularCell, ...] = ()
+  fade_start_m: float | None = None
+  window_stop: str | None = None
+
+  @property
+  def x_m(self) -> np.ndarray:
+    return self.sections.x_m if self.sections is not None else np.zeros(1)
+  ####
+
+  @property
+  def has_tail(self) -> bool:
+    return self.route in ('matched', 'subsonic', 'train', 'bulk')
+  ####
+####
+
+
+def _ring_data(source: Discharge, rings: int):
+  area, u, v = exit_rings(rings, source.lip_slope)
+  mass = area*u
+  return source.mass_flow_kgps*mass/mass.sum(), u*source.speed_mps, v*source.speed_mps
+####
+
+
+def _sections(source: Discharge, mass: np.ndarray, x: np.ndarray, p: np.ndarray, u: np.ndarray, v: np.ndarray) -> AnnularSections:
+  e, gas = source.design, source.design.gas
+  temperature = e.total_temperature_K - .5*(u*u+v*v)/gas.specific_heat_pressure_JpkgK
+  rho = p/(gas.specific_gas_constant_JpkgK*temperature)
+  if np.any(temperature <= 0) or np.any(rho <= 0) or np.any(u <= 0) or np.any(np.diff(x) <= 0):
+    raise ValueError('Invalid expansion state or non-forward arc')
+  ####
+  radius = np.sqrt(np.cumsum(mass/(rho*u*pi), axis=1))
+  mach = np.hypot(u, v)/np.sqrt(gas.gamma*p/rho)
+  return AnnularSections(x, radius, p, temperature, rho, u, v, mach)
+####
+
+
+def _expansion(case: FullPlumeCase, source: Discharge, density_ratio: float) -> AnnularSections:
+  """Isentropic diverging rings conserving section thrust at a prescribed density.
+
+  This is a sizing approximation. Its radial speed profile follows the
+  initial normalized radius. The wall slope follows the outer streamline.
+  """
+  e, gas = source.design, case.gas
+  n = case.march.rings
+  mass, _, _ = _ring_data(source, n)
+  fraction = mass/source.mass_flow_kgps
+  edges = np.linspace(0., 1., n+1)**2
+  r2 = .5*(edges[1:]+edges[:-1])
+  log_rho = np.linspace(0., sqrt(-log(density_ratio)), 97)**2
+  t = e.static_temperature_K*np.exp(-(gas.gamma-1)*log_rho)
+  p = e.static_pressure_Pa*np.exp(-gas.gamma*log_rho)
+  rho = e.density_kgpm3*np.exp(-log_rho)
+  speed = np.sqrt(2*gas.specific_heat_pressure_JpkgK*(e.total_temperature_K-t))
+  offset = (p-case.ambient_pressure_Pa)/rho
+
+  def axial(slope):
+    return speed[:, None]/np.sqrt(1+slope[:, None]**2*r2)
+  ####
+
+  def residual(slope):
+    u = axial(slope)
+    return ((u+offset[:, None]/u)*fraction).sum(axis=1)-source.impulse_mps
+  ####
+
+  lo = np.zeros_like(t)
+  hi = np.full_like(t, max(.1, 1.05*source.lip_slope))
+  for _ in range(8):
+    larger = residual(hi) > 0
+    if not np.any(larger):
+      break
+    ####
+    hi[larger] *= 1.6
+  ####
+  if np.any(residual(hi) > 0) or np.min(residual(lo)) < -1.e-9*source.impulse_mps:
+    raise ValueError('No forward impulse-conserving expansion profile')
+  ####
+  for _ in range(48):
+    mid = (hi+lo)/2
+    increase = residual(mid) > 0
+    lo = np.where(increase, mid, lo)
+    hi = np.where(increase, hi, mid)
+  ####
+  k = .5*(hi+lo)
+  k[0] = source.lip_slope
+  u = axial(k)
+  v = u*(k[:, None]*np.sqrt(r2))
+  wall = np.sqrt((mass/(pi*u*rho[:, None])).sum(axis=1))
+  # Integrate dR/dx = k with piecewise-linear slope, including an axial exit.
+  x = np.r_[0., np.cumsum(2*np.diff(wall)/(k[1:]+k[:-1]))]
+  return _sections(source, mass, x, np.broadcast_to(p[:, None], u.shape), u, v)
+####
+
+
+def _bulk(case: FullPlumeCase, source: Discharge) -> tuple[AnnularSections, float]:
+  """Independent bulk sizing when individual shocks cannot be represented.
+
+  Relax the specific axial thrust and radial speed of each ring into one
+  pressure-matched section. This closes the integral balances, with no
+  claim about the location of a Mach disk, separation or shock count.
+  """
+  e, pa = source.design, case.ambient_pressure_Pa
+  mass, u, v = _ring_data(source, case.march.rings)
+  expansion = None
+  p0 = source.pressure_Pa
+  if p0 > pa:
+    expansion = _expansion(case, source, (pa/p0)**(1/case.gas.gamma))
+    u, v = expansion.axial_velocity_mps[-1], expansion.radial_velocity_mps[-1]
+    p0 = pa
+    length = 2*float(expansion.outer_radius_m[-1, -1])
+    start = float(expansion.x_m[-1])
+  else:
+    length = e.radius_m*sqrt(e.mach**2-1)
+    start = 0.
+  ####
+  z = np.linspace(0., 1., 49)
+  x = start+length*z
+  # Both end slopes vanish for the pressure and specific impulse blend.
+  f = (z*z*(3-2*z))[:, None]
+  initial = u + (p0-pa)/(e.density_kgpm3*u)
+  j = (1-f)*initial + f*source.impulse_mps
+  p = (1-f)*p0 + f*pa
+  v = (1-f)*v
+  beta = (1-pa/p)*(case.gas.gamma-1)/case.gas.gamma
+  h = source.energy_W/source.mass_flow_kgps-.5*v*v
+  u = (j+np.sqrt(j*j-4*(1-.5*beta)*beta*h))/(2-beta)
+  end = _sections(source, mass, x, np.broadcast_to(p, u.shape), u, v)
+  if expansion is None:
+    return end, 0.
+  ####
+  return AnnularSections(**{key: np.concatenate((value, getattr(end, key)[1:])) for key, value in vars(expansion).items()}), start
+####
+
+
+def _window(case: FullPlumeCase, source: Discharge, reason: str) -> CoreFlow:
+  if source.pressure_Pa <= case.ambient_pressure_Pa or source.branch != 'supersonic':
+    raise ValueError('A rarefied discharge without free expansion requires a kinetic model')
+  ####
+  target = (case.ambient_pressure_Pa/source.pressure_Pa)**(1/case.gas.gamma)
+  limit = case.extent.free_density_ratio
+  stop = 'ambient-pressure' if target >= limit else 'density-window'
+  s = _expansion(case, source, max(target, limit))
+  local = case.knudsen(s.static_pressure_Pa[:, 0], s.static_temperature_K[:, 0], 2*s.outer_radius_m[:, -1])
+  crossed = np.flatnonzero(local > case.knudsen_limit)
+  if len(crossed):
+    end = int(crossed[0])
+    if end < 2:
+      raise ValueError('Exit itself requires a kinetic flow model')
+    ####
+    s = AnnularSections(**{k: v[:end] for k, v in vars(s).items()})
+    stop = 'jet-knudsen-limit'
+  ####
+  return CoreFlow(source, 'free', reason, s, window_stop=stop)
+####
+
+
+def solve_core(case: FullPlumeCase, source: Discharge, *, reference: AnnularTrain | None = None) -> CoreFlow:
+  """Select the near field before solving both still and washed trajectories."""
+  pa = case.ambient_pressure_Pa
+  kn = case.ambient_knudsen
+  if kn is None or kn > case.knudsen_limit:
+    return _window(case, source, 'vacuum' if kn is None else 'ambient-knudsen-limit')
+  ####
+  if source.branch != 'supersonic':
+    return CoreFlow(source, 'subsonic', source.branch, None)
+  ####
+  ratio = source.pressure_Pa/pa
+  if abs(ratio-1.) <= 1.e-10 and not source.lip_slope:
+    return CoreFlow(source, 'matched', AnnularStop.MATCHED.value, None)
+  ####
+  if ratio > case.max_train_pressure_ratio:
+    reason = 'outside-train-pressure-range'
+    if not case.unresolved_envelope:
+      return _window(case, source, reason)
+    ####
+  else:
+    if reference is not None:
+      if (reference.exit_state != source.design or reference.settings != case.march or reference.ambient_pressure_Pa != pa
+          or reference.exit_lip_slope != source.lip_slope):
+        raise ValueError('Mismatched reference train and nozzle')
+      ####
+      result = reference
+    else:
+      result = solve_annular_train(source.design, pa, case.march, pressure_match_rtol=1.e-10, exit_lip_slope=source.lip_slope)
+    ####
+    reason = result.stop.value
+    if result.stop == AnnularStop.DECAY:
+      fade = result.cells[-case.march.persistence_cells].start_x_m
+      return CoreFlow(source, 'train', reason, result.sections, result.cells, fade)
+    ####
+    if not case.unresolved_envelope or result.stop not in (AnnularStop.SONIC, AnnularStop.INVALID):
+      return CoreFlow(source, 'partial', reason, result.sections, result.cells)
+    ####
+  ####
+  sections, fade = _bulk(case, source)
+  return CoreFlow(source, 'bulk', reason, sections, fade_start_m=fade)
+####
