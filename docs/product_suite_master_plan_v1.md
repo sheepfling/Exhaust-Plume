@@ -33,6 +33,9 @@ nozzle comparison to map one quantity across all sampled combinations.
 Read path length, axial reach, drift, widest section and outer bounds.
 Check the diameters transporting 90% and 99% of the exhaust mass flow.
 Compare the 1% section average with the last ring to reach 1%.
+Use **Widths and volumes by local exhaust concentration** for the regions
+at or above 1%, 5%, 10% and 50% exhaust by mass. The concentration
+selector controls the highlighted outline and both mesh downloads.
 For a washed plume, expand **Wind sensitivity** to see how two
 assumptions about air entering the plume change its dimensions.
 Follow pressure, temperature, density, Mach, speed and exhaust mass fraction
@@ -111,7 +114,7 @@ failures remain visible below and still limit the physical claims.
 
 <!-- coverage:start -->
 
-Screening baseline `3249948f` · 2026-12-26
+Screening baseline `eafde81a` · 2026-12-26
 
 **3,276 planning groups · 10 original shock groups · 216 original shock points · 0 products externally accepted.**
 
@@ -169,6 +172,19 @@ The example uses a 0.01 m² throat, an area ratio of 9, γ = 1.4 and a 2.0265 MP
 reservoir. The ambient is 14.45 kPa at 300 K. Distances to thresholds follow the curved or
 straight axis.
 
+#### Size at a specified concentration
+
+These widths and volumes include only the rings containing at least the stated percentage of
+exhaust by mass. Distance is the last occupied position along the path. The single broad rim
+also includes more dilute gas.
+
+| Minimum local exhaust | Still path | Still width | Still volume | 50 m/s path | Wind width | Wind volume |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 50% | 9.31 m | 0.61 m | 1.22 m³ | 8.46 m | 0.61 m | 1.02 m³ |
+| 10% | 37.10 m | 3.14 m | 155.29 m³ | 18.09 m | 3.12 m | 63.85 m³ |
+| 5% | 74.43 m | 6.04 m | 1,148.37 m³ | 28.83 m | 5.54 m | 323.14 m³ |
+| 1% | 368.45 m | 29.25 m | 132,321.40 m³ | 156.98 m | 15.28 m | 16,906.73 m³ |
+
 The [wind-tunnel comparisons](coverage/crosswind.html) support using the projected width for
 crosswind entrainment. The axis still penetrates too far on average. In 885 paired runs the
 explorer also shows the earlier 0.30 coefficient. For this example the earlier assumption gives
@@ -200,7 +216,7 @@ large lengths as extrapolations.
 
 At every retained section the relative mass, exhaust, net momentum and total enthalpy errors are
 bounded by 1e-11 after subtracting ambient imports. This checks the equations and
-implementation. The 26 control runs vary wind, entrainment, core erosion, decay and endpoint
+implementation. The 29 control runs vary wind, entrainment, core erosion, decay and endpoint
 thresholds. The [pressure comparison](coverage/pressure.html) finds errors in peak positions and
 amplitudes. The [mixing comparison](coverage/mixing.html) shows smaller errors on both still-air
 surveys with radial states. The [turning comparison](coverage/crosswind.html#sonic) places 15 of
@@ -377,7 +393,7 @@ Prioritize complete plume dimensions, field quality and the pressure limits of r
 
 | Work | Stage | Close when |
 | --- | --- | --- |
-| **WP2-F** Size the full plume and map each state | Partial | The explorer covers still air and transverse wind, nine exit-area ratios from 1 to 64 and four circular families. Report the full rim, exhaust transport widths and local mixing limits. Qualify size, temperature, density, Mach, pressure and dilution against independent cases. Close the grid-sensitive and low-density gaps or document exclusions by case. |
+| **WP2-F** Size the full plume and map each state | Partial | The explorer covers still air and transverse wind, nine exit-area ratios from 1 to 64 and four circular families. Compare the outer rim, exhaust transport widths and the actual volumes above 1%, 5%, 10% and 50% local exhaust. Check resolution at each concentration. Qualify size, temperature, density, Mach, pressure and dilution against independent cases. Close the grid-sensitive and low-density gaps or document exclusions by case. |
 | **WP2-R** Deliver simple spatial regions | Local pass | Verify the first-cell tiling and the separating planes of each swept tube. Check unique ownership at seams, exterior rejection and the zero-wind limit. Keep unsupported cases explicit. |
 | **WP3-T** Continue shock cells to decay | Partial | Full plume runs compare 32, 64 and 96 rings and withhold decay if any grid stops early. Retries retain positive states at the sonic limit. Resolve grid-sensitive counts and sonic stops. Seven pressure cases expose errors in peak placement and attenuation. Check loss and spacing on additional profiles. |
 | **WP0** Review the unified candidate | Parallel | Refresh the upstream delta, record a decision for each included path and verify the committed review against its base. Retire the stale release freeze only after qualification. |

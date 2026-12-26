@@ -47,6 +47,35 @@ is 4.54. The last section is 0.505% exhaust by mass on average when the
 most concentrated ring reaches 1%. Requiring 0.5% in every ring extends
 the path to 409.8 m.
 
+### How much space contains appreciable exhaust?
+
+Choose a minimum **local** mass fraction in **Region for outline and GLB**.
+The shaded exterior remains available for point inspection. The colored
+outline and downloaded meshes show gas at or above the selected level.
+These concentrations define nested volumes. Their sum would count
+the inner gas more than once. A 10% region means that at least one tenth
+of the gas mass at each included point originated in the nozzle.
+
+| Minimum local exhaust | Still length | Still max width | Still volume | Wind length | Wind max width | Wind volume |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 50% | 9.31 m | 0.61 m | 1.22 m³ | 8.46 m | 0.61 m | 1.02 m³ |
+| 10% | 37.1 m | 3.14 m | 155 m³ | 18.1 m | 3.12 m | 63.8 m³ |
+| 5% | 74.4 m | 6.04 m | 1,148 m³ | 28.8 m | 5.54 m | 323 m³ |
+| 1% | 368.5 m | 29.25 m | 132,321 m³ | 157.0 m | 15.28 m | 16,907 m³ |
+
+For the wind example, the maximum diameter carrying **90% of the exhaust
+flow** is 24.6 m. The maximum diameter of the region containing **at least
+1% exhaust locally** is 15.3 m. Those maxima can occur at different
+locations. The first integrates exhaust flux from the axis outwards.
+The second selects a set of gas states by local composition.
+
+With 128 mixed rings and 1,281 requested tail stations in place of 32
+and 161, the 1% widths were 27.87 m and 14.90 m. The respective volumes
+were 131,374 and 16,722 m³. The profile resolution affects the largest
+width more than the integrated volume in this example. The
+[sensitivity table](coverage/full_sensitivity_v1.csv) varies these settings
+one at a time.
+
 **Wind is a major uncertainty.** In this example the earlier transverse
 coefficient of 0.30 gives a 491.2 m path. The updated choice of 1.00 gives
 157.0 m. Both reach the same dilution and almost identical final width.
@@ -143,6 +172,13 @@ exhaust-plume-visualize --full \
   --sample-sr 2 0.02 --channel temperature --output-dir full-output
 ```
 
+To save the part containing at least 10% exhaust, add
+`--minimum-exhaust 0.10`. This option accepts fractions in (0, 1]. It
+limits the two GLB meshes and the initial preview selection. The JSON,
+station table and arrays keep the entire retained plume, including the
+four standard concentration levels plus any requested custom level.
+The point query also uses the full plume.
+
 Use `--sample-xyz x y z` for nozzle coordinates or `--sample-sr s r`
 for path distance and radius in metres. Choose a fresh output directory.
 With the CLI installed, the command produces the following files.
@@ -166,6 +202,7 @@ can blur a discontinuity. Use native data for quantitative work.
 
 ```python
 from pathlib import Path
+from exhaust_plume.products.plume_concentration import concentration_regions
 from exhaust_plume.products.full_regions import (
     FullPlumeCase, dimensions, sample_sr, sample_xyz, solve_full_plume,
 )
@@ -178,6 +215,8 @@ print(flow.core.route, flow.stop, flow.shock_end_m, flow.end_m)
 print(dimensions(flow.sections))
 print(sample_sr(flow, 2.0, 0.02))
 print(sample_xyz(flow, 2.0, 0.02, 0.0))
+region, = concentration_regions(flow, (0.10,))
+print(region.summary(), region.radius_at(2.0))
 ```
 
 Stations are ordered by distance along the centerline. In the NPZ,
@@ -193,6 +232,32 @@ gives the equivalent bulk quantities per station. Use
 `exhaust_90_radius_m` and `exhaust_99_radius_m` for exhaust transport.
 The edge at each share is calculated from cumulative exhaust flow,
 interpolating in area inside a constant-state ring.
+
+For the [concentration regions](../src/exhaust_plume/products/plume_concentration.py),
+`concentration_fractions` specifies the columns in
+`concentration_radius_m` at native stations. Within each chord interpolate
+linearly from the initial radius to `concentration_upstream_mid_radius_m`
+on the first half, then from `concentration_downstream_mid_radius_m`
+to the final radius on the second half. Each midpoint array has one fewer
+row than the station array. At the shared midplane use the downstream
+value. Zero means an empty slice. For each occupied slice the region
+extends from the axis through the indicated radius. The CSV reports
+station values. Use the NPZ for the steps between stations.
+
+A ring belongs to a region at equality, with a 32-ulp allowance on the
+mass fraction for threshold roundoff. The last position and largest
+diameter include one-sided limits. The region volume integrates the
+circular area times center displacement projected on the local normal,
+using four Gauss points per half chord. The contribution of the turning
+plane cancels over each centered disk. By construction the volume only
+covers the retained segment. In a vacuum the entire unmixed launch
+window passes all concentration tests, with no implied mixing endpoint.
+
+The GLBs join neighboring disks and smooth radius steps over 4% of the
+station spacing. They use a flat cap at an abrupt terminal step and a
+single vertex at a vanishing core. The metadata give the represented
+length and the native volume separately. Polygonal cross sections slightly
+underestimate area. Use the native arrays for volume and ownership.
 
 Point queries interpolate the swept geometry. State comes from the
 nearer occupied station, with a downstream tie. A shared radial edge

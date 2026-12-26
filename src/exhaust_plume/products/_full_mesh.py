@@ -9,6 +9,7 @@ from struct import pack
 import numpy as np
 
 from exhaust_plume.products.full_regions import PlumeFlow, axis_and_rim, section_frame, state_ranges
+from exhaust_plume.products.plume_concentration import ConcentrationRegion, concentration_regions
 
 CHANNELS = {
   'temperature': 'temperature_K', 'pressure': 'pressure_Pa', 'density': 'density_kgpm3',
@@ -44,7 +45,7 @@ def display_indices(flow: PlumeFlow, per_cell: int = 28, tail: int = 100) -> np.
 ####
 
 
-def _scalars(flow: PlumeFlow, indices: np.ndarray, radial: np.ndarray, key: str) -> np.ndarray:
+def _scalars(flow: PlumeFlow, indices: np.ndarray, radial: np.ndarray, key: str, outer_radius_m: np.ndarray) -> np.ndarray:
   """Native ring values at a matrix of local radial fractions."""
   s, core = flow.sections, flow.core.sections
   rim = axis_and_rim(flow)['rim_'+key][indices]
@@ -54,7 +55,7 @@ def _scalars(flow: PlumeFlow, indices: np.ndarray, radial: np.ndarray, key: str)
     field = getattr(p, 'velocity_mps' if key == 'speed_mps' else key)
     for i in np.flatnonzero(s.layer_mass_flow_kgps[indices] > 0):
       k = indices[i]
-      ring = np.searchsorted(p.outer_radius_m[k], radial[i]*s.radius_m[k])
+      ring = np.searchsorted(p.outer_radius_m[k], radial[i]*outer_radius_m[k])
       values[i] = field[k, np.minimum(ring, field.shape[1]-1)]
     ####
   ####
@@ -63,7 +64,7 @@ def _scalars(flow: PlumeFlow, indices: np.ndarray, radial: np.ndarray, key: str)
   ####
   for i in np.flatnonzero(s.core_radius_m[indices] > 0):
     k = indices[i]
-    r = radial[i]*s.radius_m[k]
+    r = radial[i]*outer_radius_m[k]
     mask = r <= s.core_radius_m[k]
     rings = np.searchsorted(s.core_scale[k]*core.outer_radius_m[k], r[mask])
     if key == 'speed_mps':
@@ -126,7 +127,50 @@ def _binary_mesh(positions, colors, triangles, metadata):
 ####
 
 
-def plume_glb(flow: PlumeFlow, *, channel: str = 'temperature', cutaway: bool = False, segments: int = 40) -> bytes:
+def _concentration_geometry(flow: PlumeFlow, ids, region: ConcentrationRegion, binormal):
+  """Loft the selected region, retaining the two sides of each stepped edge.
+
+  Narrow transitions to 4% of the chord so a cutaway has no zero-area
+  triangles in its diametral plane. A terminal step gets a flat cap at
+  the actual midplane. The native arrays preserve the precise steps.
+  """
+  s, radius = flow.sections, region.radius_m
+  occupied = np.flatnonzero(radius > 0.)
+  if not len(occupied) or not np.array_equal(occupied, np.arange(occupied[-1]+1)):
+    raise ValueError('A single mesh requires a connected concentration region starting at the exit')
+  ####
+  # In a taper the last disks may be far below float32 position precision.
+  # Retain the last resolvable one and report the sampled length separately.
+  scale = np.maximum(np.abs(s.center_m).max(axis=1), s.radius_m[0])
+  resolved = radius > 512*np.finfo(np.float32).eps*scale
+  keep = np.flatnonzero(resolved)
+  if not len(keep) or not np.array_equal(keep, np.arange(keep[-1]+1)):
+    raise ValueError('The concentration mesh is disconnected at float32 precision')
+  ####
+  left, right = region.upstream_mid_radius_m, region.downstream_mid_radius_m
+  jumps = np.flatnonzero(left != right)
+  ids = np.unique(np.r_[ids, jumps, jumps+1, np.argmax(radius), keep[-1]])
+  ids = ids[resolved[ids]]
+  internal = jumps[resolved[jumps] & resolved[jumps+1]]
+  last = jumps[resolved[jumps] & (right[jumps] == 0.) & (radius[jumps+1] == 0.)]
+  index = np.r_[ids, internal+.48, internal+.52, last+.5]
+  owners = np.r_[ids, internal, internal+1, last]
+  rims = np.r_[radius[ids], .04*radius[internal]+.96*left[internal],
+               .04*radius[internal+1]+.96*right[internal], left[last]]
+  order = np.argsort(index)
+  a = index[order].astype(int)
+  b = np.minimum(a+1, len(radius)-1)
+  t = (index[order]-a)[:, None]
+  centers = (1-t)*s.center_m[a]+t*s.center_m[b]
+  tangent = (1-t)*s.tangent[a]+t*s.tangent[b]
+  tangent /= np.linalg.norm(tangent, axis=1)[:, None]
+  arc = (1-t[:, 0])*s.arc_m[a]+t[:, 0]*s.arc_m[b]
+  return owners[order], centers, np.cross(binormal, tangent), rims[order, None], arc
+####
+
+
+def plume_glb(flow: PlumeFlow, *, channel: str = 'temperature', cutaway: bool = False, segments: int = 40,
+              minimum_exhaust: float | None = None) -> bytes:
   """Build one closed swept solid or its closed negative-binormal half."""
   if channel not in CHANNELS or not 8 <= segments <= 512:
     raise ValueError(f'Choose one of {tuple(CHANNELS)} and 8 to 512 ring segments')
@@ -134,15 +178,23 @@ def plume_glb(flow: PlumeFlow, *, channel: str = 'temperature', cutaway: bool = 
   key = CHANNELS[channel]
   s = flow.sections
   ids = display_indices(flow)
+  normal, binormal = section_frame(s, flow.case.wind_mps)
+  region = None
+  if minimum_exhaust is None:
+    radius_m = s.radius_m
+    centers, axes, r, arc = s.center_m[ids], normal[ids], radius_m[ids, None], s.arc_m[ids]
+  else:
+    region, = concentration_regions(flow, (minimum_exhaust,))
+    radius_m = region.radius_m
+    ids, centers, axes, r, arc = _concentration_geometry(flow, ids, region, binormal)
+  ####
   if len(ids) < 2:
     raise ValueError('Need at least two sections to export a 3D plume')
   ####
-  normal, binormal = section_frame(s, flow.case.wind_mps)
-  r = s.radius_m[ids, None]
   count = len(ids)
   if cutaway:
     theta = np.linspace(pi, 2*pi, segments//2+1)
-    ratio = s.core_radius_m[ids, None]/r
+    ratio = s.core_radius_m[ids, None]/radius_m[ids, None]
     # Sample the core and layer separately. Keep the diameter mesh
     # nondegenerate where the core tapers to zero.
     inner = np.where((ratio > .02) & (ratio < .98), ratio, .8)
@@ -156,15 +208,26 @@ def plume_glb(flow: PlumeFlow, *, channel: str = 'temperature', cutaway: bool = 
     a, b = np.tile(np.cos(theta), (count, 1)), np.tile(np.sin(theta), (count, 1))
   ####
   perimeter = a.shape[1]
-  pos = (s.center_m[ids, None, :] + (a*r)[:, :, None]*normal[ids, None, :] + (b*r)[:, :, None]*binormal)
+  pos = (centers[:, None, :] + (a*r)[:, :, None]*axes[:, None, :] + (b*r)[:, :, None]*binormal)
   cap_offset = .4 if cutaway else 0.
-  caps = s.center_m[[0, -1]]-cap_offset*s.radius_m[[0, -1], None]*binormal
+  ends = ids[[0, -1]]
+  caps = centers[[0, -1]]-cap_offset*r[[0, -1]]*binormal
+  displayed_length_m = float(arc[-1])
+  if region is not None and region.last_arc_m > displayed_length_m:
+    # A continuously vanishing core ends in a single apex. A ring of
+    # coincident vertices there would give degenerate triangles.
+    tip = int(np.searchsorted(s.arc_m, region.last_arc_m))
+    if s.arc_m[tip] == region.last_arc_m and radius_m[tip] == 0.:
+      caps[-1] = s.center_m[tip]
+      displayed_length_m = region.last_arc_m
+    ####
+  ####
   positions = np.vstack((pos.reshape((-1, 3)), caps))
   # Use exactly one at the rim despite trigonometric roundoff.
   radius = np.hypot(a, b)
   radius[:, :len(theta)] = 1.
-  values = _scalars(flow, ids, radius, key)
-  cap_values = _scalars(flow, ids[[0, -1]], np.full((2, 1), cap_offset), key)
+  values = _scalars(flow, ids, radius, key, radius_m)
+  cap_values = _scalars(flow, ends, np.full((2, 1), cap_offset), key, radius_m)
   limits = state_ranges(flow)[key]
   colors = _colors(np.r_[values.ravel(), cap_values.ravel()], key, limits, flow.case.ambient_pressure_Pa)
   start = np.arange((count-1)*perimeter)
@@ -181,6 +244,8 @@ def plume_glb(flow: PlumeFlow, *, channel: str = 'temperature', cutaway: bool = 
     'case_id': flow.case.case_id, 'model': 'full-plume-v1', 'channel': key, 'range': limits,
     'mixing_profile': 'radial' if flow.profile is not None else 'uniform' if flow.core.route != 'free' else 'none',
     'units': 'm', 'frame_id': flow.case.frame_id, 'cutaway': cutaway, 'route': flow.core.route,
+    'sampled_preview': True, 'displayed_length_m': displayed_length_m,
+    'minimum_exhaust_fraction': minimum_exhaust, 'concentration_region': region.summary() if region else None,
     'stop': flow.stop, 'extent_estimate_m': flow.end_m, 'applicability': 'exploratory', 'production_claim_allowed': False,
   })
 ####

@@ -17,6 +17,9 @@ Pick a nozzle, atmosphere and wind in the [offline explorer](coverage/full.html)
 Use **Save input JSON** for an exact rerun of the selected operating point.
 The [sizing guide](full_plumes.md) explains the region geometry, gas properties,
 definition of the endpoint, colored meshes and [pressure comparison](coverage/pressure.html).
+Expand **Widths and volumes by local exhaust concentration** to inspect
+the 1%, 5%, 10% and 50% regions. Use `--minimum-exhaust 0.10` for meshes of
+the region containing at least 10% exhaust by mass.
 The full study is a visualization workflow. It makes no radiation or detector claim.
 
 ```bash

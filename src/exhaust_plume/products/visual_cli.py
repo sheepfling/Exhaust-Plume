@@ -33,6 +33,7 @@ def _export_zones(args: Namespace, time_s: float) -> tuple[Path, ...]:
       args.config, args.output_dir, preview=preview, sample_xyz=sample_xyz,
       sample_sr_point=None if args.sample_sr is None else tuple(args.sample_sr),
       channel=args.channel if args.channel is not None else 'temperature', segments=args.ring_segments or 40,
+      minimum_exhaust=args.minimum_exhaust,
     )
   ####
   if args.mode == 'train':
@@ -88,11 +89,16 @@ def main(argv: list[str] | None = None) -> int:
   parser.add_argument('--output-dir', default=Path('visual-output'), type=Path)
   parser.add_argument('--maximum-section-count', type=getRangeLimitedType(int, min_val=2), default=None)
   parser.add_argument('--ring-segments', type=getRangeLimitedType(int, min_val=3), help='Tube mesh segments per ring (default 24). For --full choose 8–512 (default 40).')
+  parser.add_argument('--minimum-exhaust', type=float, metavar='FRACTION',
+                      help='With --full, limit both meshes to gas at or above this local exhaust mass fraction in (0, 1].')
   parser.add_argument('--channel', default=None, help='Optional preview field. For --full color GLBs by temperature (default), pressure, density, mach, speed or exhaust.')
   parser.add_argument('--time-s', type=getRangeLimitedType(float), help='Snapshot time in seconds (default 0, unavailable with --washed, --train or --full).')
   parser.add_argument('--no-preview', action='store_true', help='Skip the tube PNG or offline HTML preview.')
   args = parser.parse_args(argv)
 
+  if args.minimum_exhaust is not None and (args.mode != 'full' or not 0 < args.minimum_exhaust <= 1):
+    parser.error('--minimum-exhaust requires --full and a mass fraction in (0, 1]')
+  ####
   if args.sample_sr is not None and args.mode != 'full':
     parser.error('--sample-sr requires --full')
   ####

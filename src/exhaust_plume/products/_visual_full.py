@@ -20,6 +20,7 @@ from exhaust_plume.products._visual_regions import _reject_collisions
 from exhaust_plume.products.full_regions import (
   FullPlumeCase, PlumeFlow, axis_and_rim, dilution_points, dimensions, disturbance_limits, exhaust_radii, radial_edges, sample_sr, sample_xyz as sample_xyz_fn, solve_full_plume, state_ranges,
 )
+from exhaust_plume.products.plume_concentration import CONCENTRATIONS, concentration_regions
 
 
 def _core_knudsen(flow: PlumeFlow) -> float | None:
@@ -72,7 +73,7 @@ def source_record(case: FullPlumeCase, src) -> dict:
 ####
 
 
-def full_record(flow: PlumeFlow) -> dict:
+def full_record(flow: PlumeFlow, *, regions=None) -> dict:
   """Keep physical extent, display extent and wave end independent."""
   case, core, s = flow.case, flow.core, flow.sections
   src = core.source
@@ -80,6 +81,9 @@ def full_record(flow: PlumeFlow) -> dict:
   scale = inputs['ambient_scale_height_m']
   size = dimensions(s)
   transport = 2*exhaust_radii(flow)
+  if regions is None:
+    regions = concentration_regions(flow)
+  ####
   profile_count = flow.profile.outer_radius_m.shape[1] if flow.profile else 1
   mixed = s.layer_mass_flow_kgps[-1] > 0
   cell_claim = core.route in ('train', 'partial', 'matched', 'subsonic')
@@ -115,6 +119,7 @@ def full_record(flow: PlumeFlow) -> dict:
     'last_ring_extrema': _last_extrema(flow),
     'exhaust_diameters': {f'{fraction}pct': {'maximum_m': float(col.max()), 'tip_m': float(col[-1])}
                           for fraction, col in zip((90, 99), transport.T, strict=True)},
+    'concentration_regions': [region.summary() for region in regions],
     'retained': asdict(size), 'ranges': state_ranges(flow), 'dilution': dilution_points(flow),
     'disturbance_limits': disturbance_limits(flow),
     'audit': asdict(flow.audit),
@@ -133,7 +138,10 @@ def full_record(flow: PlumeFlow) -> dict:
 ####
 
 
-def station_rows(flow: PlumeFlow):
+def station_rows(flow: PlumeFlow, *, regions=None):
+  if regions is None:
+    regions = concentration_regions(flow)
+  ####
   s = flow.sections
   points = axis_and_rim(flow)
   transport = exhaust_radii(flow)
@@ -149,6 +157,8 @@ def station_rows(flow: PlumeFlow):
       'tangent_x': s.tangent[i, 0], 'tangent_y': s.tangent[i, 1], 'tangent_z': s.tangent[i, 2],
       'radius_m': s.radius_m[i], 'core_radius_m': s.core_radius_m[i], 'cell': cells[i] or None,
       'exhaust_90_radius_m': transport[i, 0], 'exhaust_99_radius_m': transport[i, 1],
+      **{(f'radius_at_least_{100*r.mass_fraction:g}pct_m' if r.mass_fraction in CONCENTRATIONS else 'custom_concentration_radius_m'):
+         r.radius_m[i] for r in regions},
       'entrained_kgps': s.entrained_kgps[i], 'total_kgps': m+s.entrained_kgps[i],
       'bulk_exhaust_fraction': m/(m+s.entrained_kgps[i]), **{key: column[i] for key, column in points.items()},
     }
@@ -156,10 +166,14 @@ def station_rows(flow: PlumeFlow):
 ####
 
 
-def _archive(flow: PlumeFlow, path: Path):
+def _archive(flow: PlumeFlow, path: Path, regions):
   """Store the complete geometry and native states. No object arrays or pickle."""
   s, core = flow.sections, flow.core.sections
   arrays = dict(vars(s))
+  arrays['concentration_fractions'] = np.array([r.mass_fraction for r in regions])
+  for key in ('radius_m', 'upstream_mid_radius_m', 'downstream_mid_radius_m'):
+    arrays['concentration_'+key] = np.column_stack([getattr(r, key) for r in regions])
+  ####
   arrays['exhaust_90_radius_m'], arrays['exhaust_99_radius_m'] = exhaust_radii(flow).T
   if flow.profile:
     arrays.update({'mixed_'+key: value for key, value in vars(flow.profile).items()})
@@ -193,11 +207,33 @@ def _encode_positive(values):
 ####
 
 
-def full_preview(flow: PlumeFlow) -> dict:
+def _concentration_samples(flow, regions):
+  """Keep both stations at each changing concentration edge in the display."""
+  ids = display_indices(flow, per_cell=28, tail=72)
+  changed = np.unique(np.concatenate([
+    np.flatnonzero(region.upstream_mid_radius_m != region.downstream_mid_radius_m) for region in regions
+  ]))
+  widest = [int(np.argmax(region.radius_m)) for region in regions]
+  ends = np.searchsorted(flow.sections.arc_m, [region.last_arc_m for region in regions])
+  ids = np.unique(np.r_[ids, changed, changed+1, widest, ends, np.maximum(0, ends-1)])
+  # Recording the included ring counts avoids decisions at near-equality
+  # from quantized preview fields. The full arrays retain all disk radii.
+  s = flow.sections
+  edges = flow.profile.outer_radius_m[ids] if flow.profile else s.radius_m[ids, None]
+  counts = np.column_stack([np.sum(edges <= r.radius_m[ids, None], axis=1) for r in regions])
+  counts[s.layer_mass_flow_kgps[ids] == 0] = 0
+  return ids, counts
+####
+
+
+def full_preview(flow: PlumeFlow, *, regions=None) -> dict:
   """Sample the sweep and unmixed gas for display. All dimensions use the native grid."""
   s, c = flow.sections, flow.core
   diameter = c.source.diameter_m
-  ids = display_indices(flow, per_cell=28, tail=72)
+  if regions is None:
+    regions = concentration_regions(flow)
+  ####
+  ids, counts = _concentration_samples(flow, regions)
   # In local planar coordinates per exit diameter, so scaled nozzles can
   # share one display buffer. Fields of the mixed annulus remain in SI.
   a = s.center_m[ids]
@@ -209,7 +245,7 @@ def full_preview(flow: PlumeFlow) -> dict:
     c.source.mass_flow_kgps/(c.source.mass_flow_kgps+s.entrained_kgps[ids]),
     exhaust_radii(flow)[ids]/diameter,
   ))
-  data = {'geometry': _binary(rows, '<f4'), 'depth': 0}
+  data = {'geometry': _binary(rows, '<f4'), 'depth': 0, 'concentration': _binary(counts, '<u2')}
   native = c.sections
   selected = ids[s.core_radius_m[ids] > 0]
   if native is not None and len(selected):
@@ -241,7 +277,7 @@ def render_full_html(records, plots) -> str:
 def export_full(
   config: Path, output_dir: Path, *, preview: bool,
   sample_xyz: tuple[float, float, float] | None = None, sample_sr_point: tuple[float, float] | None = None,
-  channel: str = 'temperature', segments: int = 40,
+  channel: str = 'temperature', segments: int = 40, minimum_exhaust: float | None = None,
 ) -> tuple[Path, ...]:
   """Write native arrays, section table and visual geometry as one staged product."""
   names = ['visual_full.json', 'visual_full.csv', 'visual_full.npz', 'visual_full.glb', 'visual_full_cutaway.glb', 'visual_full.html']
@@ -254,7 +290,13 @@ def export_full(
   ####
   case = FullPlumeCase.model_validate_json(config.read_bytes(), strict=True)
   flow = solve_full_plume(case)
-  record = full_record(flow)
+  requested = CONCENTRATIONS
+  if minimum_exhaust is not None and minimum_exhaust not in requested:
+    requested = (*requested, minimum_exhaust)
+  ####
+  regions = concentration_regions(flow, requested)
+  record = full_record(flow, regions=regions)
+  record['mesh_minimum_exhaust'] = minimum_exhaust
   query: dict[str, float] = {}
   state = None
   if sample_xyz is not None:
@@ -273,7 +315,7 @@ def export_full(
     data, table, profiles, glb, cut, html = (staging / name for name in names)
     paths = [data, table, profiles]
     data.write_text(json.dumps(record, indent=2, allow_nan=False)+'\n', encoding='utf-8')
-    rows = station_rows(flow)
+    rows = station_rows(flow, regions=regions)
     first = next(rows)
     with table.open('w', encoding='utf-8', newline='') as stream:
       writer = csv.DictWriter(stream, fieldnames=tuple(first), lineterminator='\n')
@@ -281,14 +323,14 @@ def export_full(
       writer.writerow(first)
       writer.writerows(rows)
     ####
-    _archive(flow, profiles)
+    _archive(flow, profiles, regions)
     if mesh:
-      glb.write_bytes(plume_glb(flow, channel=channel, segments=segments))
-      cut.write_bytes(plume_glb(flow, channel=channel, segments=segments, cutaway=True))
+      glb.write_bytes(plume_glb(flow, channel=channel, minimum_exhaust=minimum_exhaust, segments=segments))
+      cut.write_bytes(plume_glb(flow, channel=channel, minimum_exhaust=minimum_exhaust, segments=segments, cutaway=True))
       paths.extend((glb, cut))
     ####
     if preview:
-      html.write_text(render_full_html([dict(record, plot=0)], [full_preview(flow)]), encoding='utf-8')
+      html.write_text(render_full_html([dict(record, plot=0)], [full_preview(flow, regions=regions)]), encoding='utf-8')
       paths.append(html)
     ####
   ####

@@ -1,5 +1,5 @@
 {
-  "baseline": "3249948f037f3ee3e1bb426a90fb3722831df5f0",
+  "baseline": "eafde81a3b3be1242ee9bc339d724715b6563667",
   "date": "2026-12-26",
   "flow_limits": "The uniform first cell and the weak reflected terminal solve are separate references. The four-triangle wedge misses its limit at 33 samples. Both handoffs in the reflected chain carry state, but cells 2 and 3 fail the shock jump and flux audits. The downstream mixed-regime boundary remains open. The full plume combines a separate annular launch and entraining flow. Radial grid agreement screens the numerical stop. Pressure amplitudes, crosswind shape and mixing distance are unqualified.",
   "axes": {
@@ -40,7 +40,7 @@
     }
   },
   "gates": {
-    "WP2-F": ["Size the full plume and map each state", "Partial", "The explorer covers still air and transverse wind, nine exit-area ratios from 1 to 64 and four circular families. Report the full rim, exhaust transport widths and local mixing limits. Qualify size, temperature, density, Mach, pressure and dilution against independent cases. Close the grid-sensitive and low-density gaps or document exclusions by case.", "scripts/coverage_full.py"],
+    "WP2-F": ["Size the full plume and map each state", "Partial", "The explorer covers still air and transverse wind, nine exit-area ratios from 1 to 64 and four circular families. Compare the outer rim, exhaust transport widths and the actual volumes above 1%, 5%, 10% and 50% local exhaust. Check resolution at each concentration. Qualify size, temperature, density, Mach, pressure and dilution against independent cases. Close the grid-sensitive and low-density gaps or document exclusions by case.", "scripts/coverage_full.py"],
     "WP2-R": ["Deliver simple spatial regions", "Local pass", "Verify the first-cell tiling and the separating planes of each swept tube. Check unique ownership at seams, exterior rejection and the zero-wind limit. Keep unsupported cases explicit.", "tests/src/validation/test_coverage_matrix.py"],
     "WP3-T": ["Continue shock cells to decay", "Partial", "Full plume runs compare 32, 64 and 96 rings and withhold decay if any grid stops early. Retries retain positive states at the sonic limit. Resolve grid-sensitive counts and sonic stops. Seven pressure cases expose errors in peak placement and attenuation. Check loss and spacing on additional profiles.", "src/exhaust_plume/models/plume/full_core.py"],
     "WP0": ["Review the unified candidate", "Parallel", "Refresh the upstream delta, record a decision for each included path and verify the committed review against its base. Retire the stale release freeze only after qualification.", "docs/product_suite_candidate_reconciliation_v1.md"],

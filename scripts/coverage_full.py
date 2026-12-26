@@ -16,6 +16,7 @@ from exhaust_plume.models.plume.full_plume import SweepOverlapError, with_crossf
 from exhaust_plume.models.plume.full_source import ConvergentNozzle, FullPlumeCase, PlumeMixing, RadialMixing, design_exit, discharge
 from exhaust_plume.models.shock_train import AnnularSettings
 from exhaust_plume.util.atmosphere.pdas_atmosphere_interpolator import calculateAtmosphereStateFromGeopotentialAltitude
+from exhaust_plume.products.plume_concentration import concentration_regions
 from scripts.coverage_probes import study_cases
 
 FIXTURE = Path(__file__).resolve().parents[1] / 'fixtures/products/visual_full_v1.json'
@@ -189,6 +190,20 @@ def _wind_control(flow):
 ####
 
 
+def _region_columns(regions):
+  out = {}
+  for r in regions:
+    label = f"at_least_{100*r['mass_fraction']:g}pct"
+    out[f'max_diameter_{label}_m'] = r['maximum_diameter_m']
+    out[f'widest_{label}_at_m'] = r['widest_at_m']
+    out[f'last_retained_{label}_m'] = r['last_arc_m']
+    out[f'volume_{label}_m3'] = r['volume_m3']
+    out[f'{label}_touches_last_section'] = r['touches_last_section']
+  ####
+  return out
+####
+
+
 def _row(flow, record, suite, height, name, group):
   c, r, e = flow.case, record, flow.core.source
   d = r['retained']
@@ -213,6 +228,7 @@ def _row(flow, record, suite, height, name, group):
   row['maximum_core_knudsen'] = r['maximum_core_knudsen']
   row['mixing_profile'] = r['mixing_profile']
   row['threshold_scope'] = r['limits_apply_to'] if flow.end_m else None
+  row.update(_region_columns(r['concentration_regions']))
   for share, item in r['exhaust_diameters'].items():
     row[f'max_diameter_carrying_{share}_m'] = item['maximum_m']
     row[f'tip_diameter_carrying_{share}_m'] = item['tip_m']
@@ -258,12 +274,14 @@ def _sensitivity(case, reference):
     ('temperature_difference_K', (2., 5.)),
     ('relative_speed_mps', (5., 10.)),
     ('radial_relaxation', (.125, .5)),
-    ('nodes', (16, 64)), ('rim_fraction', (.005, .02)), ('local_limits', (False,)), ('profile', ('uniform',)),
+    ('nodes', (16, 64, 128)), ('tail_stations', (641, 1281)), ('rim_fraction', (.005, .02)), ('local_limits', (False,)), ('profile', ('uniform',)),
   ):
     for value in values:
       settings = case.model_dump()
       if knob == 'wind_mps':
         settings[knob] = (0., value, 0.)
+      elif knob == 'tail_stations':
+        settings[knob] = value
       elif knob == 'profile':
         settings['profile'] = None
       else:
@@ -278,7 +296,7 @@ def _sensitivity(case, reference):
         'crosswind_mps': c.wind_speed, 'cells': flow.completed_cells, 'shock_end_m': flow.shock_end_m,
         'stop': flow.stop, 'extent_driver': '+'.join(flow.extent_driver), 'plume_end_m': flow.end_m,
         'axial_m': d.axial_reach_m, 'crosswind_drift_m': d.crosswind_drift_m, 'max_diameter_m': d.maximum_diameter_m,
-        'volume_m3': d.volume_m3, 'production_allowed': 'no',
+        'volume_m3': d.volume_m3, **_region_columns([r.summary() for r in concentration_regions(flow)]), 'production_allowed': 'no',
       })
     ####
   ####
@@ -354,7 +372,8 @@ class FullStudy:
         ####
         self.controls = list(_sensitivity(case, reference))
       ####
-      record = full_record(flow)
+      regions = concentration_regions(flow)
+      record = full_record(flow, regions=regions)
       record['wind_control'] = _wind_control(flow)
       if flow.end_m:
         limits = record['last_ring_extrema']
@@ -370,8 +389,8 @@ class FullStudy:
       self.rows.append(_row(flow, record, suite, height, name, group))
       # The actual SI paths and balances above are checked separately. Share
       # samples only when the *dimensionless* display bytes agree exactly.
-      plot = full_preview(flow)
-      signature = (plot['geometry'], str(plot.get('pressure')), str(plot.get('temperature')))
+      plot = full_preview(flow, regions=regions)
+      signature = (plot['geometry'], plot['concentration'], str(plot.get('pressure')), str(plot.get('temperature')))
       if signature not in self.samples:
         self.samples[signature] = len(self.plots)
         self.plots.append(plot)
@@ -557,6 +576,17 @@ def roadmap_section(runs, controls):
     '',
     'The example uses a 0.01 m² throat, an area ratio of 9, γ = 1.4 and a 2.0265 MPa, 800 K reservoir. '
     'The ambient is 14.45 kPa at 300 K. Distances to thresholds follow the curved or straight axis.',
+    '',
+    '#### Size at a specified concentration',
+    '',
+    'These widths and volumes include only the rings containing at least the stated percentage of exhaust by mass. '
+    'Distance is the last occupied position along the path. The single broad rim also includes more dilute gas.',
+    '',
+    '| Minimum local exhaust | Still path | Still width | Still volume | 50 m/s path | Wind width | Wind volume |',
+    '| ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
+    *[f"| {q}% | " + ' | '.join(
+        f"{r[f'last_retained_at_least_{q}pct_m']:.2f} m | {r[f'max_diameter_at_least_{q}pct_m']:.2f} m "
+        f"| {r[f'volume_at_least_{q}pct_m3']:,.2f} m³" for r in sample) + ' |' for q in (50, 10, 5, 1)],
     '',
     f"The [wind-tunnel comparisons](coverage/crosswind.html) support using the projected width for crosswind entrainment. "
     f"The axis still penetrates too far on average. In {compared} paired runs the explorer also shows the earlier 0.30 coefficient. "

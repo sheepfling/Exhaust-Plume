@@ -4,6 +4,17 @@ The [coverage matrix and master roadmap](product_suite_master_plan_v1.md)
 owns current scope, status and priorities. Earlier queues in this ledger
 describe their respective candidates.
 
+### 2026-12-26 — Local concentration volumes and meshes
+
+The [full study](coverage/full.html) measures nested regions for 1%,
+5%, 10% and 50% exhaust by mass. The analytical geometry in `eafde81a`
+uses the same downstream midpoint and ring boundaries as point queries.
+All retained regions have native volumes and widths. A launch window
+stays open even if every retained ring meets the selected concentration.
+The CLI also accepts a custom mass fraction for full and cutaway GLBs.
+The [sizing guide](full_plumes.md) compares the two example plumes and
+reports sensitivity to ring count and station spacing.
+
 ### 2026-12-26 — Choked openings and wind trajectory checks
 
 Solver `3249948f` adds round converging outlets and separates a sonic

@@ -234,8 +234,8 @@ $("download").onclick=()=>{
  const csv=[keys,...selected.map(r=>keys.map(k=>r[k]))].map(row=>row.map(quote).join(",")).join("\r\n");
  const link=document.createElement("a");link.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));link.download=view+"-selection.csv";link.click();setTimeout(()=>URL.revokeObjectURL(link.href),5000);
 };
-$("fullControls").innerHTML=table(["Parameter","Value","Cells","Shock end","Plume end","Reach","Drift","Width","Endpoint driver"],full.controls.map(r=>
- "<tr><td>"+escapeText(r.changed_parameter.replaceAll("_"," "))+"</td><td>"+r.value+"</td><td>"+r.cells+"</td>"+[r.shock_end_m,r.plume_end_m,r.axial_m,r.crosswind_drift_m,r.max_diameter_m].map(v=>"<td>"+(v==null?"—":v.toFixed(2)+" m")+"</td>").join("")+"<td>"+escapeText(r.extent_driver)+"</td></tr>"));
+$("fullControls").innerHTML=table(["Parameter","Value","Cells","Shock end","Plume end","Reach","Drift","Width","Width ≥1%","Volume ≥1%","Endpoint driver"],full.controls.map(r=>
+ "<tr><td>"+escapeText(r.changed_parameter.replaceAll("_"," "))+"</td><td>"+r.value+"</td><td>"+r.cells+"</td>"+[r.shock_end_m,r.plume_end_m,r.axial_m,r.crosswind_drift_m,r.max_diameter_m,r.max_diameter_at_least_1pct_m].map(v=>"<td>"+(v==null?"—":v.toFixed(2)+" m")+"</td>").join("")+"<td>"+r.volume_at_least_1pct_m3.toLocaleString("en-US",{maximumSignificantDigits:5})+" m³</td><td>"+escapeText(r.extent_driver)+"</td></tr>"));
 $("flowCount").textContent=flow.filter(r=>r.local_check==="pass").length+" of "+flow.length+" local checks pass";
 $("limits").textContent=plan.flow_limits;
 $("marchResults").textContent=train.march_summary;

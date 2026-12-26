@@ -794,7 +794,18 @@ def test_full_viewer_contains_reproducible_inputs_for_every_csv_entry():
       assert entry['plot'] is None and 'retained' not in entry and not entry['cells']
       continue
     ####
-    assert data['plots'][entry['plot']]['geometry']
+    plot = data['plots'][entry['plot']]
+    assert plot['geometry'] and plot['concentration']
+    regions = entry['concentration_regions']
+    assert [r['mass_fraction'] for r in regions] == [.5, .1, .05, .01]
+    for region in regions:
+      label = f"at_least_{100*region['mass_fraction']:g}pct"
+      assert region['maximum_diameter_m'] == float(row[f'max_diameter_{label}_m'])
+      assert region['volume_m3'] == float(row[f'volume_{label}_m3'])
+      assert region['last_arc_m'] == float(row[f'last_retained_{label}_m'])
+      assert region['widest_at_m'] == float(row[f'widest_{label}_at_m'])
+      assert region['touches_last_section'] == (row[f'{label}_touches_last_section'] == 'True')
+    ####
     assert bool(entry['wind_control']) == bool(row['control_stop'])
     for key, value in (entry['wind_control'] or {}).items():
       if isinstance(value, (int, float)):
@@ -818,7 +829,12 @@ def test_full_viewer_contains_reproducible_inputs_for_every_csv_entry():
 
 def test_full_sensitivity_keeps_core_and_mixing_stops_distinct():
   controls = _csv('full_sensitivity_v1.csv')
-  assert len(controls) == 26 and all(r['production_allowed'] == 'no' for r in controls)
+  assert len(controls) == 29 and all(r['production_allowed'] == 'no' for r in controls)
+  assert [int(r['value']) for r in controls if r['changed_parameter'] == 'nodes'] == [16, 64, 128]
+  assert [int(r['value']) for r in controls if r['changed_parameter'] == 'tail_stations'] == [641, 1281]
+  for control in controls:
+    assert 0 < float(control['volume_at_least_1pct_m3']) <= float(control['volume_m3'])
+  ####
   mix = [r for r in controls if r['changed_parameter'] == 'crossflow_coefficient']
   assert [float(r['value']) for r in mix] == [.15, .3, .6, 1.5]
   assert float(mix[0]['plume_end_m']) > 3*float(mix[2]['plume_end_m'])
@@ -856,5 +872,29 @@ def test_wind_controls_cover_every_coupled_endpoint_and_preserve_earlier_referen
   reference = next(r for r in _csv('full_sensitivity_v1.csv') if r['changed_parameter'] == 'crossflow_coefficient' and float(r['value']) == .3)
   for key in ('shock_end_m', 'plume_end_m', 'axial_m', 'crosswind_drift_m', 'max_diameter_m', 'volume_m3'):
     assert example['control_'+key] == reference[key]
+  ####
+####
+
+
+def test_local_exhaust_regions_nest_and_stay_inside_each_retained_plume():
+  for row in _csv('full_plumes_v1.csv'):
+    if row['route'] == 'rejected':
+      assert not any(v for k, v in row.items() if 'at_least_' in k)
+      continue
+    ####
+    for prefix, unit, outer in [('volume', 'm3', 'volume_m3'), ('max_diameter', 'm', 'max_diameter_m'),
+                                ('last_retained', 'm', 'retained_length_m')]:
+      series = [float(row[f'{prefix}_at_least_{q}pct_{unit}']) for q in (50, 10, 5, 1)]
+      assert series == sorted(series) and 0 < series[0] <= series[-1] <= float(row[outer])
+      if row['route'] == 'free':
+        assert set(series) == {float(row[outer])}
+      ####
+    ####
+    for q in (50, 10, 5, 1):
+      assert 0 <= float(row[f'widest_at_least_{q}pct_at_m']) <= float(row[f'last_retained_at_least_{q}pct_m'])
+    ####
+    if row['plume_end_m']:
+      assert float(row['last_retained_at_least_1pct_m']) == float(row['exhaust_m'])
+    ####
   ####
 ####

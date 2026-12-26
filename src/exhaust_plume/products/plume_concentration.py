@@ -159,4 +159,3 @@ def concentration_regions(flow: PlumeFlow, fractions: tuple[float, ...] = CONCEN
 
 
 __all__ = ('CONCENTRATIONS', 'ConcentrationRegion', 'concentration_regions')
-####

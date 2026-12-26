@@ -178,7 +178,18 @@ def test_closed_oriented_colored_mesh(washed, cut):
 
 def test_sampled_view_encodes_the_actual_core_and_does_not_expose_markup(washed):
   preview, record = full_preview(washed), full_record(washed)
-  ids = display_indices(washed, per_cell=28, tail=72)
+  from exhaust_plume.products._visual_full import _concentration_samples
+  from exhaust_plume.products.plume_concentration import concentration_regions
+
+  regions = concentration_regions(washed)
+  ids, counts = _concentration_samples(washed, regions)
+  assert set(display_indices(washed, per_cell=28, tail=72)) <= set(ids)
+  packed = np.frombuffer(b64decode(preview['concentration']), '<u2').reshape(-1, len(regions))
+  np.testing.assert_array_equal(packed, counts)
+  for i, region in enumerate(regions):
+    s = washed.sections
+    np.testing.assert_array_equal(np.where(counts[:, i], s.radius_m[ids], s.core_radius_m[ids]), region.radius_m[ids])
+  ####
   p = np.frombuffer(b64decode(preview['geometry']), '<f4').reshape(-1, 13)
   np.testing.assert_allclose(p[:, 3]*record['exit_diameter_m'], washed.sections.radius_m[ids], rtol=2.e-7)
   lo, hi, raw = preview['pressure']
@@ -346,5 +357,72 @@ def test_weak_jet_keeps_only_certified_sweeps_through_a_tight_turn(wind):
   ####
   with pytest.raises(SweepOverlapError, match='single-valued'):
     solve_full_plume(case.model_copy(update={'total_pressure_Pa': 101325.*1.02}))
+  ####
+####
+
+
+@pytest.mark.parametrize('threshold', [.01, .05, .10, .5, 1.])
+@pytest.mark.parametrize('cut', [False, True])
+def test_mesh_of_one_concentration_is_closed_and_matches_the_measured_volume(threshold, cut):
+  from exhaust_plume.products.plume_concentration import concentration_regions
+
+  flow = solve_full_plume(_case(profile={'nodes': 32}, wind_mps=(0., -30., 40.)))
+  extras, points, rgb, faces = _unpack_mesh(plume_glb(flow, channel='exhaust', cutaway=cut, minimum_exhaust=threshold))
+  region, = concentration_regions(flow, (threshold,))
+  assert extras['minimum_exhaust_fraction'] == threshold
+  assert extras['concentration_region'] == region.summary()
+  assert extras['displayed_length_m'] == pytest.approx(region.last_arc_m)
+  assert extras['extent_estimate_m'] == flow.end_m
+  assert np.all(np.isfinite(points)) and np.all((0. <= rgb) & (rgb <= 1.))
+  edges = np.vstack((faces[:, :2], faces[:, 1:], faces[:, [2, 0]])).astype(np.int64)
+  directed = len(points)*edges[:, 0]+edges[:, 1]
+  reverse = len(points)*edges[:, 1]+edges[:, 0]
+  assert len(np.unique(directed)) == len(directed)
+  np.testing.assert_array_equal(np.sort(directed), np.sort(reverse))
+  a, b, c = points[faces].astype(float).transpose(1, 0, 2)
+  normals = np.cross(b-a, c-a)
+  assert np.all(np.linalg.norm(normals, axis=1) > 0.)
+  volume = (a*normals).sum()/6
+  assert volume == pytest.approx(region.volume_m3*(.5 if cut else 1.), rel=.006)
+####
+
+
+def test_minimum_exhaust_option_retains_whole_gas_field_and_exact_concentration_steps(tmp_path):
+  config, out = tmp_path/'input.json', tmp_path/'output'
+  case = _case(profile={'nodes': 32})
+  config.write_text(case.model_dump_json(), encoding='utf-8')
+  args = ['--full', '--config', str(config), '--output-dir', str(out)]
+  for bad in ('0', '-.01', '2', 'nan', 'inf'):
+    with pytest.raises(SystemExit):
+      visual_cli.main([*args, '--minimum-exhaust', bad])
+    ####
+  ####
+  with pytest.raises(SystemExit):
+    visual_cli.main(['--train', *args[1:], '--minimum-exhaust', '.1'])
+  ####
+  assert visual_cli.main([*args, '--minimum-exhaust', '.075']) == 0
+  data = json.loads((out/'visual_full.json').read_bytes())
+  assert data['mesh_minimum_exhaust'] == .075
+  assert [r['mass_fraction'] for r in data['concentration_regions']] == [.5, .1, .05, .01, .075]
+  selected = data['concentration_regions'][-1]
+  assert 0 < selected['last_arc_m'] < data['plume_end_m']
+  for name in ('visual_full.glb', 'visual_full_cutaway.glb'):
+    extra, *_ = _unpack_mesh((out/name).read_bytes())
+    assert extra['concentration_region'] == selected
+  ####
+  with (out/'visual_full.csv').open(newline='') as stream:
+    rows = list(csv.DictReader(stream))
+  ####
+  with np.load(out/'visual_full.npz', allow_pickle=False) as arrays:
+    assert arrays['arc_m'][-1] == data['plume_end_m']
+    np.testing.assert_allclose(arrays['concentration_fractions'], [.5, .1, .05, .01, .075])
+    radii = arrays['concentration_radius_m']
+    assert radii.shape == (len(rows), 5)
+    assert np.all(radii <= arrays['radius_m'][:, None])
+    np.testing.assert_array_equal(radii[:, 1], [float(row['radius_at_least_10pct_m']) for row in rows])
+    np.testing.assert_array_equal(radii[:, -1], [float(row['custom_concentration_radius_m']) for row in rows])
+    assert radii[-1, -1] == 0 and radii[-1, 3] > 0
+    a, b = arrays['concentration_upstream_mid_radius_m'], arrays['concentration_downstream_mid_radius_m']
+    assert a.shape == b.shape == (len(rows)-1, 5) and np.any(a != b)
   ####
 ####
