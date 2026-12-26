@@ -1,0 +1,41 @@
+{
+  "schema": "full-plume-crosswind-screen-v1",
+  "source": "Fearn and Weston, NASA TP-1506 (1979), Table II, printed page 114",
+  "document": "https://ntrs.nasa.gov/citations/19790024329",
+  "pdf": "https://ntrs.nasa.gov/api/citations/19790024329/downloads/19790024329.pdf",
+  "pdf_sha256": "d69857c6bde49bd2e157cd2ff67cc0ea2e698081ad02eb4eb8bd8b87795bc4d8",
+  "pdf_page": 116,
+  "observations_sha256": "5dbf6fb11f965b3c1b378bd4b98c1cc59521e4f298c8adabba4ee372e8465a57",
+  "model_revision": "decca8ba40b75befae251ba4577ed6789c247501",
+  "selection": "Manually transcribed both perpendicular panels in full, left then right. Headers and all 16 data rows inspected before scoring. Nominal effective velocity ratios 4 and 8. Keep near and starred observations, cold and hot entries, and repeats. Keep the rake positions separate.",
+  "inputs": "Use Table II nominal R = Mjet/Mwind, the rounded wind speed on each row and equal static pressure. For hot and cold jets use the Table II footnote temperature ratios, with separate variation to unity. Use reference air temperature and pressure to dimensionalize. A slightly convergent-divergent geometry is an input device to generate the unchoked state. Assert the resulting speed, temperature and Mach.",
+  "temperature_ratios": {
+    "normal": 1,
+    "near": 1,
+    "excluded-fit": 1,
+    "cold": 0.9,
+    "hot": 1.2
+  },
+  "diameter_m": 0.1016,
+  "ambient_K": 300,
+  "ambient_Pa": 101325,
+  "area_ratio": 1.0001,
+  "coefficients": {
+    "shear_coefficient": 0.06,
+    "crossflow_coefficient": 0.3,
+    "development_diameters": 6,
+    "initial_development": 0.1
+  },
+  "rings": 32,
+  "stations": [
+    161,
+    1601,
+    3201
+  ],
+  "reference_stations": 1601,
+  "geometry": "NASA X is downwind and Z is penetration. Map to nozzle y and x respectively. Intersect the model axis with the plane through the measured centerline location normal to the reported direction (cos phi_c, sin phi_c). Signed displacement along (-sin phi_c, cos phi_c) is positive for excess penetration. Also compare penetration Z/D at measured X/D. Do not align or rescale the paths.",
+  "state": "At the plane crossing, compare tangent angle to phi_c, and model center speed projected onto the reported direction divided by wind speed to Uc/Uinf. Use the same nearest occupied station state as the product. Retain the unprojected value and indicate whether the measured location falls inside any modeled section.",
+  "scores": "Report RMS, mean signed and largest absolute errors for each channel, for all observations and each ratio. Compare near versus other rows as diagnostics. Repeat at all station counts and with every temperature ratio set to unity. Test sensitivity at transverse coefficients 0.15 and 0.6 as in the plume controls. No fit or acceptance thresholds.",
+  "limits": "Hot/cold footnotes and nominal ratios are approximate. Flat plate, near-wall wind, vortex pair, shear asymmetry and nonuniform exit profiles are omitted. These axes are different proxies. This screen cannot qualify a sonic or supersonic jet, shock train, long-tail dilution, temperature or total plume size.",
+  "production_claim_allowed": false
+}
