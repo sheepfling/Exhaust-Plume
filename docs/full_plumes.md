@@ -234,6 +234,43 @@ resizes the nozzle and runs the solver. In Python use
 `solve_full_plume(case.with_exit_diameter(0.25))`. Fixed distance
 cutoffs in the input remain in metres.
 
+## Run a new operating point
+
+Use **Save input JSON** to choose a nozzle and reference settings. With
+the package installed, replace the example input below with that file.
+The command recomputes the discharge, pressure waves, wind coupling and
+gas states, even at conditions between the samples in the tables.
+
+```bash
+exhaust-plume-visualize --full \
+  --config fixtures/products/visual_full_v1.json \
+  --exit-diameter 0.25 --altitude-km 12.5 --crosswind -15 20 \
+  --minimum-exhaust 0.10 --channel mach --output-dir altitude-output
+```
+
+This example uses 25 m/s of wind directed toward negative y and
+positive z. With the reference reservoir and area ratio, the computed
+tip is (40.89, −34.64, 46.19) m. The centerline is 77.68 m long.
+The pressure train ends between 4.48 and 4.98 m on the five grids
+after 9–11 cycles. The GLB contains the 10% region, 13.95 m long and
+at most 1.86 m wide. The station table and arrays still cover 77.68 m.
+
+| Option | Meaning |
+| --- | --- |
+| `--altitude-km 12.5` | Use uniform dry air from the atmosphere table at a geopotential altitude from 0 to 84.852 km. |
+| `--ambient-pressure 20000 --ambient-temperature 245` | Set pressure in Pa and temperature in K directly. Either can be changed alone. This preserves the ambient gas in the file. |
+| `--crosswind -15 20` | Set signed y and z components in m/s. Use `--crosswind 0 0` for still air. |
+| `--total-pressure 1800000 --total-temperature 900` | Set reservoir total pressure in Pa and total temperature in K. Either can be changed alone. |
+
+Choose altitude or explicit ambient conditions. The reservoir pressure
+must exceed ambient. For a vacuum use `--ambient-pressure 0 --crosswind 0 0`.
+Unchanged inputs retain their values in the file. The result records the
+effective configuration and its digest. In Python use
+`case.with_conditions(altitude_km=12.5, crosswind_mps=(-15., 20.))`
+before calling `solve_full_plume`. The two wind components are transverse
+to the nozzle axis. Each calculation assumes one uniform atmosphere
+throughout the plume.
+
 ## Get colored geometry and native gas states
 
 Open [the explorer](coverage/full.html) locally. Expand **Compare all

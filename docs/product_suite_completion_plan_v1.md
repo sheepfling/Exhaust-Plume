@@ -4,6 +4,18 @@ The [coverage matrix and master roadmap](product_suite_master_plan_v1.md)
 owns current scope, status and priorities. Earlier queues in this ledger
 describe their respective candidates.
 
+### 2026-12-26 — New operating points between sampled conditions
+
+The [full export](full_plumes.md#run-a-new-operating-point) now takes
+direct ambient and reservoir inputs, or a geopotential altitude for
+dry air, and signed transverse wind components. Changing any input
+recomputes the source, flow regime, grid checks, geometry and gas states.
+At 12.5 km, the 0.25 m reference nozzle with transverse wind (−15, 20)
+m/s has a 77.68 m modeled path. The 10% concentration volume is 18.91 m³.
+This individual calculation is a reproducible example outside the counted
+study. Tests also cover changes to the discharge branch, rejection of
+wind in vacuum, preservation of the input and matching output coordinates.
+
 ### 2026-12-26 — Weak jets in wind and shock decay on finer grids
 
 The [weak-jet viewer](coverage/wind_limits.html) and its

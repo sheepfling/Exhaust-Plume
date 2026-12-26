@@ -146,6 +146,59 @@ class FullPlumeCase(_FiniteModel):
     return self
   ####
 
+  def with_conditions(
+    self, *, altitude_km: float | None = None, ambient_pressure_Pa: float | None = None,
+    ambient_temperature_K: float | None = None, crosswind_mps: tuple[float, float] | None = None,
+    total_pressure_Pa: float | None = None, total_temperature_K: float | None = None,
+  ) -> FullPlumeCase:
+    """Change one operating point, preserving geometry and all numerical settings.
+
+    Altitude selects a uniform dry-air state from the project atmosphere
+    table. Direct pressure or temperature changes preserve the ambient gas.
+    Wind components are signed along the nozzle-frame y and z axes.
+    """
+    spec = self.model_dump()
+    tags = []
+    if altitude_km is not None:
+      from exhaust_plume.util.atmosphere.pdas_atmosphere_interpolator import (
+        calculateAtmosphereStateFromGeopotentialAltitude,
+      )
+
+      if ambient_pressure_Pa is not None or ambient_temperature_K is not None:
+        raise ValueError('Choose geopotential altitude or explicit ambient conditions')
+      ####
+      if not isfinite(altitude_km):
+        raise ValueError('Geopotential altitude must be finite')
+      ####
+      at = calculateAtmosphereStateFromGeopotentialAltitude(float(altitude_km*1000.))
+      if not at.is_valid:
+        raise ValueError('Geopotential altitude is outside the 0 to 84.852 km atmosphere table')
+      ####
+      spec.update(ambient_pressure_Pa=at.pressure_Pa, ambient_temperature_K=at.temperature_K,
+                  ambient_gas=CaloricallyPerfectGas.dry_air())
+      tags.append(f'h{altitude_km}km')
+    ####
+    for name, value, label in (
+      ('ambient_pressure_Pa', ambient_pressure_Pa, 'pa'), ('ambient_temperature_K', ambient_temperature_K, 'Ta'),
+      ('total_pressure_Pa', total_pressure_Pa, 'p0'), ('total_temperature_K', total_temperature_K, 'T0'),
+    ):
+      if value is not None:
+        spec[name] = value
+        tags.append(f'{label}{value}')
+      ####
+    ####
+    if crosswind_mps is not None:
+      y, z = crosswind_mps
+      spec['wind_mps'] = (0., y, z)
+      tags.append(f'wy{y}-wz{z}')
+    ####
+    if not tags:
+      return self
+    ####
+    spec['case_id'] += '-'+'-'.join(tags)
+    return FullPlumeCase.model_validate(spec)
+  ####
+
   def with_exit_diameter(self, diameter_m: float) -> FullPlumeCase:
     """Resize the entire nozzle. Recompute the discharge and regime on the next solve.
 

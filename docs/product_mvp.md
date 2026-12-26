@@ -18,12 +18,15 @@ Use **Save input JSON** for a solver run at the selected operating point.
 **Set your own exit diameter** rescales the viewer at fixed area ratio
 when flow limits permit. The CLI option `--exit-diameter 0.25` resizes
 the input to a 0.25 m exit and recomputes the flow from the nozzle.
+Add `--altitude-km 12.5 --crosswind -15 20` to
+[run a new operating point](full_plumes.md#run-a-new-operating-point) with
+25 m/s of transverse wind.
 The [sizing guide](full_plumes.md) explains the region geometry, gas properties,
 definition of the endpoint, colored meshes and [pressure comparison](coverage/pressure.html).
 Expand **Widths and volumes by local exhaust concentration** to inspect
 the 1%, 5%, 10% and 50% regions. Use `--minimum-exhaust 0.10` for meshes of
 the region containing at least 10% exhaust by mass.
-If a turn is rejected, open the [1 m/s wind sweep](coverage/wind_limits.html)
+If a turn is rejected, open the [wind sweep in 1 m/s steps](coverage/wind_limits.html)
 to find a slower case with unique regions. The full study is a visualization workflow. It makes no radiation or detector claim.
 
 ```bash

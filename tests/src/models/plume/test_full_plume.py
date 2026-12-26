@@ -472,3 +472,38 @@ def test_resize_recomputes_ambient_regime_and_preserves_distance_limits():
     ####
   ####
 ####
+
+
+def test_new_operating_point_selects_uniform_conditions_and_recomputes_discharge():
+  source = _case(family='bell', unresolved_envelope=True)
+  assert source.with_conditions() is source
+  air = source.with_conditions(altitude_km=12.5, crosswind_mps=(-3., 4.))
+  assert (air.geometry, air.contour, air.march) == (source.geometry, source.contour, source.march)
+  assert source.ambient_temperature_K == 300. and source.wind_mps == (0., 40., 0.)
+  assert air.ambient_temperature_K == 216.65
+  assert air.ambient_pressure_Pa == pytest.approx(17864.84859)
+  assert air.wind_mps == (0., -3., 4.) and air.wind_speed == 5.
+  assert source.with_conditions(altitude_km=84.852).ambient_pressure_Pa == pytest.approx(.37338364)
+  assert source.with_conditions(altitude_km=0.).ambient_pressure_Pa == 101325.
+  assert air.ambient_gas == CaloricallyPerfectGas.dry_air()
+  cold = air.with_conditions(ambient_temperature_K=205.)
+  assert cold.ambient_pressure_Pa == air.ambient_pressure_Pa
+  assert cold.ambient_temperature_K == 205. and cold.wind_mps == air.wind_mps
+  low = _case().with_conditions(
+    ambient_pressure_Pa=100000., total_pressure_Pa=125000., total_temperature_K=710., crosswind_mps=(0., 0.),
+  )
+  assert low.total_temperature_K == 710. and low.total_pressure_Pa == 125000.
+  assert discharge(low).branch == 'internal-shock'
+  assert solve_full_plume(low).core.route == 'subsonic'
+  assert air.with_conditions(ambient_pressure_Pa=0., crosswind_mps=(0., 0.)).ambient_knudsen is None
+  for invalid in (
+    dict(altitude_km=-.01), dict(altitude_km=84.853), dict(altitude_km=float('nan')),
+    dict(altitude_km=0., ambient_pressure_Pa=0.), dict(altitude_km=0., ambient_temperature_K=300.),
+    dict(crosswind_mps=(float('inf'), 1.)), dict(ambient_pressure_Pa=0.), dict(total_temperature_K=0.),
+    dict(ambient_pressure_Pa=10000., total_pressure_Pa=10000.),
+  ):
+    with pytest.raises(ValueError):
+      source.with_conditions(**invalid)
+    ####
+  ####
+####

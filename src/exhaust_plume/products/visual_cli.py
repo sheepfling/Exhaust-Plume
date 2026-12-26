@@ -35,6 +35,10 @@ def _export_zones(args: Namespace, time_s: float) -> tuple[Path, ...]:
       sample_sr_point=None if args.sample_sr is None else tuple(args.sample_sr),
       channel=args.channel if args.channel is not None else 'temperature', segments=args.ring_segments or 40,
       minimum_exhaust=args.minimum_exhaust, exit_diameter_m=args.exit_diameter,
+      altitude_km=args.altitude_km, ambient_pressure_Pa=args.ambient_pressure,
+      ambient_temperature_K=args.ambient_temperature, total_pressure_Pa=args.total_pressure,
+      total_temperature_K=args.total_temperature,
+      crosswind_mps=None if args.crosswind is None else (args.crosswind[0], args.crosswind[1]),
     )
   ####
   if args.mode == 'train':
@@ -92,6 +96,18 @@ def main(argv: list[str] | None = None) -> int:
   parser.add_argument('--ring-segments', type=getRangeLimitedType(int, min_val=3), help='Tube mesh segments per ring (default 24). For --full choose 8–512 (default 40).')
   parser.add_argument('--exit-diameter', type=float, metavar='METRES',
                       help='With --full, resize the nozzle to this exit diameter at fixed area ratio and rerun the solver.')
+  parser.add_argument('--altitude-km', type=float, metavar='KM',
+                      help='With --full, use uniform dry air at this geopotential altitude (0 to 84.852 km).')
+  parser.add_argument('--ambient-pressure', type=float, metavar='PA',
+                      help='With --full, set uniform ambient pressure in Pa (zero for vacuum).')
+  parser.add_argument('--ambient-temperature', type=float, metavar='K',
+                      help='With --full, set uniform ambient temperature in K.')
+  parser.add_argument('--crosswind', nargs=2, type=float, metavar=('Y', 'Z'),
+                      help='With --full, set signed transverse wind components in m/s. Use 0 0 for still air.')
+  parser.add_argument('--total-pressure', type=float, metavar='PA',
+                      help='With --full, set reservoir total pressure in Pa.')
+  parser.add_argument('--total-temperature', type=float, metavar='K',
+                      help='With --full, set reservoir total temperature in K.')
   parser.add_argument('--minimum-exhaust', type=float, metavar='FRACTION',
                       help='With --full, limit both meshes to gas at or above this local exhaust mass fraction in (0, 1].')
   parser.add_argument('--channel', default=None, help='Optional preview field. For --full color GLBs by temperature (default), pressure, density, mach, speed or exhaust.')
@@ -99,6 +115,13 @@ def main(argv: list[str] | None = None) -> int:
   parser.add_argument('--no-preview', action='store_true', help='Skip the tube PNG or offline HTML preview.')
   args = parser.parse_args(argv)
 
+  if args.mode != 'full':
+    for key in ('altitude_km', 'ambient_pressure', 'ambient_temperature', 'crosswind', 'total_pressure', 'total_temperature'):
+      if getattr(args, key) is not None:
+        parser.error(f'--{key.replace("_", "-")} requires --full')
+      ####
+    ####
+  ####
   if args.exit_diameter is not None and (args.mode != 'full' or not isfinite(args.exit_diameter) or args.exit_diameter <= 0):
     parser.error('--exit-diameter requires --full and a finite positive diameter in metres')
   ####

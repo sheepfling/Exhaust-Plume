@@ -20,7 +20,10 @@ temperature recovery and local dilution. Select a minimum local exhaust
 fraction to measure its volume or export only that region. Set a custom
 exit diameter and save a comparison across the selected conditions.
 The [weak-jet explorer](docs/coverage/wind_limits.html) checks sharp bends
-from 0 to 50 m/s. The [sizing guide](docs/full_plumes.md) explains the conditions, limits and colored GLB exports. Results are
+from 0 to 50 m/s. The [sizing guide](docs/full_plumes.md) explains
+the conditions, limits and colored GLB exports. To
+[run a new operating point](docs/full_plumes.md#run-a-new-operating-point),
+add `--altitude-km 12.5 --crosswind -15 20` to the command below. Results are
 exploratory. The [pressure comparison](docs/coverage/pressure.html)
 shows where the repeated-cell approximation breaks down. The
 [mixing comparison](docs/coverage/mixing.html) checks profiles of axial

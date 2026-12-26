@@ -544,3 +544,48 @@ def test_resolution_interval_uses_each_mapped_grid_and_excludes_partial_and_unre
   assert disputed['route'] == 'bulk' and disputed['decay_range'] is None
   assert any(g['coupled_candidate_m'] is not None for g in disputed['radial_checks'])
 ####
+
+
+def test_cli_new_operating_conditions_recompute_all_outputs_and_preserve_the_input(tmp_path):
+  case = _case()
+  src = tmp_path/'nozzle.json'
+  src.write_text(case.model_dump_json(), encoding='utf-8')
+  common = ['--config', str(src), '--output-dir', str(tmp_path/'changed')]
+  for key, value in (
+    ('--altitude-km', '12.5'), ('--ambient-pressure', '8000'), ('--ambient-temperature', '300'),
+    ('--crosswind', '0 0'), ('--total-pressure', '300000'), ('--total-temperature', '1000'),
+  ):
+    with pytest.raises(SystemExit):
+      visual_cli.main(['--washed', *common, key, *value.split()])
+    ####
+  ####
+  for invalid in (
+    '--altitude-km 10 --ambient-pressure 0', '--altitude-km 100', '--crosswind nan 5',
+    '--ambient-pressure 0', '--total-pressure 100', '--ambient-temperature -1',
+  ):
+    with pytest.raises(SystemExit):
+      visual_cli.main(['--full', *common, *invalid.split()])
+    ####
+  ####
+  assert not (tmp_path/'changed').exists()
+  assert visual_cli.main(['--full', *common, '--altitude-km', '12.5', '--crosswind', '-15', '20',
+                          '--total-temperature', '900', '--exit-diameter', '.23', '--ring-segments', '8']) == 0
+  record = json.loads((tmp_path/'changed'/'visual_full.json').read_text())
+  direct = full_record(solve_full_plume(case.with_exit_diameter(.23).with_conditions(
+    altitude_km=12.5, crosswind_mps=(-15., 20.), total_temperature_K=900.,
+  )))
+  for k in ('config', 'source_digest_sha256', 'retained', 'concentration_regions', 'ranges', 'route'):
+    assert record[k] == json.loads(json.dumps(direct[k], allow_nan=False))
+  ####
+  with np.load(tmp_path/'changed'/'visual_full.npz') as arrays:
+    tip = arrays['center_m'][-1]
+    assert tip[1] < 0 < tip[2] and tip[1]/tip[2] == pytest.approx(-.75)
+  ####
+  assert visual_cli.main(['--full', '--config', str(src), '--output-dir', str(tmp_path/'vacuum'),
+                          '--ambient-pressure', '0', '--ambient-temperature', '230', '--crosswind', '0', '0',
+                          '--total-pressure', '1800000', '--ring-segments', '8', '--no-preview']) == 0
+  window = json.loads((tmp_path/'vacuum'/'visual_full.json').read_text())
+  assert window['route'] == 'free' and window['plume_end_m'] is None
+  assert window['config']['total_pressure_Pa'] == 1800000. and window['config']['ambient_temperature_K'] == 230.
+  assert src.read_text() == case.model_dump_json()
+####

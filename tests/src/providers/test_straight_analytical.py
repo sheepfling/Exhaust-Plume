@@ -101,7 +101,8 @@ def test_documented_analytical_example_runs() -> None:
 
   guide = Path(__file__).resolve().parents[3] / 'docs' / 'product_mvp.md'
   text = guide.read_text(encoding='utf-8')
-  example = text.split('```python\n', 1)[1].split('```', 1)[0]
+  tube = text.split('### Sectioned tube\n', 1)[1].split('\n## ', 1)[0]
+  example = tube.split('```python\n', 1)[1].split('```', 1)[0]
   namespace: dict[str, object] = {}
   exec(compile(example, str(guide), 'exec'), namespace)
   result = namespace['result']

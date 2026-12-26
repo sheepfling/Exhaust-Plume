@@ -292,6 +292,9 @@ def export_full(
   sample_xyz: tuple[float, float, float] | None = None, sample_sr_point: tuple[float, float] | None = None,
   channel: str = 'temperature', segments: int = 40, minimum_exhaust: float | None = None,
   exit_diameter_m: float | None = None,
+  altitude_km: float | None = None, ambient_pressure_Pa: float | None = None,
+  ambient_temperature_K: float | None = None, crosswind_mps: tuple[float, float] | None = None,
+  total_pressure_Pa: float | None = None, total_temperature_K: float | None = None,
 ) -> tuple[Path, ...]:
   """Write native arrays, section table and visual geometry as one staged product."""
   names = ['visual_full.json', 'visual_full.csv', 'visual_full.npz', 'visual_full.glb', 'visual_full_cutaway.glb', 'visual_full.html']
@@ -306,6 +309,10 @@ def export_full(
   if exit_diameter_m is not None:
     case = case.with_exit_diameter(exit_diameter_m)
   ####
+  case = case.with_conditions(
+    altitude_km=altitude_km, ambient_pressure_Pa=ambient_pressure_Pa, ambient_temperature_K=ambient_temperature_K,
+    crosswind_mps=crosswind_mps, total_pressure_Pa=total_pressure_Pa, total_temperature_K=total_temperature_K,
+  )
   flow = solve_full_plume(case)
   requested = CONCENTRATIONS
   if minimum_exhaust is not None and minimum_exhaust not in requested:
