@@ -7,6 +7,8 @@
 [Turning in wind](coverage/crosswind.html) ·
 [Weak jets in wind](coverage/wind_limits.html) ·
 [Wind limits and fold locations](coverage/wind_limits_v1.csv) ·
+[Conditional bends](coverage/bend_limits.html) ·
+[Bend sensitivity](coverage/bend_limits_v1.csv) ·
 [Thin air and vacuum](coverage/expansion.html) ·
 [Density windows](coverage/expansion_v1.csv) ·
 [Radial variation](coverage/angular.html) ·
@@ -137,6 +139,17 @@ shows how to find a nearby usable field. The supplement repeats 84
 settings in the main table and adds 335 usable fields in 987 new
 settings. A rejected turn supplies no dimensions or mesh.
 
+**For a conditional drawing**, open the [minimum bend study](coverage/bend_limits.html).
+Each of the 677 withheld settings has three alternative shapes that
+limit local air uptake. All pass the geometry and balance checks on
+three grids. The two-radius setting keeps the rim downstream of the
+exit plane within the bounds tolerance. The other two can extend
+upstream. See the [size sensitivity](coverage/bend_limits_v1.csv)
+and [assumptions](full_plumes.md#can-i-still-draw-the-weak-jet).
+These scenarios add no independent operating points or unrestricted
+fields. Measure the near-exit velocity and shape at low momentum ratios
+before using the results for prediction.
+
 **Choose a density in [thin air or vacuum](coverage/expansion.html) (WP3-V).**
 The 267 launch windows reduce to 161 sources when uncoupled wind
 partners are counted once. At six density levels, 890 requests reach
@@ -173,7 +186,7 @@ failures remain visible below and still limit the physical claims.
 
 <!-- coverage:start -->
 
-Screening baseline `f3bed353` · 2026-12-26
+Screening baseline `f6d88576` · 2026-12-26
 
 **3,276 planning groups · 10 original shock groups · 216 original shock points · 0 products externally accepted.**
 
@@ -471,7 +484,7 @@ Prioritize complete plume dimensions, field quality and the pressure limits of r
 | **WP3-P** Map pressure transitions | Partial | Sweep ambient pressure, altitude and reservoir-to-ambient ratios from 1.02 to 100. Check unchoked, sonic, internal-shock and supersonic exits. Resolve expansion from a sonic opening. Establish separation and Mach-disk boundaries. Replace bulk estimates with resolved profiles where possible. |
 | **WP3-V** Establish low-density limits | Partial | Screen the ambient and unmixed core by mean free path. Compare uniform and angular profiles at six density levels on three grids. Preserve the limiting streamline and check the radial model against independent data beyond the sonic example. Resolve a kinetic transition and any remaining dilution before claiming plume length in rarefied gas. |
 | **WP3-N** Qualify nozzle families | Partial | Twenty-one geometry tracks at one throat and reservoir separate cone angle, area ratio and contour. Similarity rescales a design at fixed wall slopes and checks changes in continuum limits. Measure size effects, projected discharge, radial profiles, total pressure loss and off-design wall behavior. |
-| **WP3-W** Qualify the curved plume | Partial | Two crosswind surveys favor full projected width but show excess penetration. Check the 21 weak discharges at 1 m/s intervals on three grids. Withhold folded and grid-sensitive sweeps. Resolve penetration and sharp bends, then test spreading, dilution and azimuthal shock distortion across wind and density ratios. Keep the earlier coefficient as a sensitivity control. |
+| **WP3-W** Qualify the curved plume | Partial | Two crosswind surveys favor full projected width but show excess penetration. Check the 21 weak discharges at 1 m/s intervals on three grids. Withhold folded and grid-sensitive sweeps. Keep the 677 conditional shapes at each of three assumed bend radii separate. Test air uptake, wall interference, penetration, dilution and shock asymmetry against measurements. Keep the earlier coefficient as a sensitivity control. |
 | **WP3-G** Qualify gas and temperature bounds | Next | Separate gamma and temperature effects. Carry species and enthalpy from the nozzle into the plume. Validate frozen mixtures separately from reaction rates and radiating populations. |
 | **WP4-M** Traverse regimes in time | Next | Replay and propagate ascent separately. Cross pressure boundaries with throttle, altitude, wind, mass and burnout. Check step refinement, continuity, out-of-domain behavior and exact shared snapshots against telemetry. |
 | **WP2** Accept visualization by feature | Evidence | Finish the result and view inventory and compare held-out features for each declared shape and source. Record unsupported combinations explicitly. |
@@ -784,6 +797,7 @@ failure intervals. The quick-look solver cannot qualify the physical source.
 python3 -m scripts.coverage_matrix
 python3 -m scripts.coverage_matrix --check
 python3 -m scripts.coverage_turns --check
+python3 -m scripts.coverage_bends --check
 python3 -m scripts.coverage_expansion --check
 python3 -m scripts.coverage_angular --check
 python3 -m scripts.validate_free_expansion --check
@@ -795,7 +809,8 @@ python3 -m scripts.test_lanes --check
 ```
 
 The matrix generator owns the current coverage section, CSVs and study viewers.
-Run `python3 -m scripts.coverage_turns` to regenerate the weak-jet sweep.
+Run `python3 -m scripts.coverage_turns` to regenerate the weak-jet sweep,
+then `python3 -m scripts.coverage_bends` to recompute conditional shapes.
 Run `python3 -m scripts.coverage_expansion` for the uniform density windows,
 `python3 -m scripts.coverage_angular` for the alternative radial profiles
 and `python3 -m scripts.validate_free_expansion` for the sonic comparison.

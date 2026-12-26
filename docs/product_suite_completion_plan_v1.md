@@ -4,6 +4,31 @@ The [coverage matrix and master roadmap](product_suite_master_plan_v1.md)
 owns current scope, status and priorities. Earlier queues in this ledger
 describe their respective candidates.
 
+### 2026-12-26 — Sensitivity of sharp turns to assumed bend radius
+
+The [original wind survey](coverage/wind_limits.html) withholds 677
+geometries, including the 25 rejections in the main sweep. Retain
+these classifications. The [conditional survey](coverage/bend_limits.html)
+uses the same 677 inputs, with three explicit minimum bend radii and
+161, 641 and 1,281 requested stations. The first 1.25-radius trial on
+the uniform dilution grid changed the axial reach of the weakest
+50 m/s case by about 0.6% under refinement. Adding stations in turning
+angle and bounding the bend using the largest upstream radius brought
+the maximum axial change below 0.16% across all settings and controls.
+The [table](coverage/bend_limits_v1.csv) reports the length, reach,
+width, drift, volume, upstream extent, limiting air uptake and turn
+ratio on each grid. All 6,093 runs passed the independent disk and flux
+checks. Each retained field has one state per point.
+
+At 1.05, 1.25 and 2 radii the number of shapes extending upstream was
+677, 80 and 0 respectively, on all three grids. This motivated opening
+the viewer at 2 radii. The difference in axial reach across these
+assumptions is as large as 19.7% of the 1.25-radius value. Differences
+in overall path are below 0.08% of that reference. The minimum local
+air uptake is 0.32% of the unconstrained value. The control changes the
+physical entrainment per metre and needs its own experimental check.
+Actual asymmetry, wall interference and attachment remain open.
+
 ### 2026-12-26 — Angular expansion and the sonic free-jet comparison
 
 The new [radial calculation](coverage/angular.html) keeps the earlier

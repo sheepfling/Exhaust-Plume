@@ -20,7 +20,8 @@ temperature recovery and local dilution. Select a minimum local exhaust
 fraction to measure its volume or export only that region. Set a custom
 exit diameter and save a comparison across the selected conditions.
 The [weak-jet explorer](docs/coverage/wind_limits.html) checks sharp bends
-from 0 to 50 m/s. In [thin air and vacuum](docs/coverage/expansion.html),
+from 0 to 50 m/s. Where the sections fold, [compare conditional shapes](docs/coverage/bend_limits.html)
+with three assumed minimum bend radii. In [thin air and vacuum](docs/coverage/expansion.html),
 compare expansion at six fractions of exit density. Use the
 [radial version](docs/coverage/angular.html) to inspect gas properties
 from the axis to the rim and the [sonic comparison](docs/coverage/expansion_reference.html)

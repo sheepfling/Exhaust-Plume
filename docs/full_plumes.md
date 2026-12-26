@@ -3,7 +3,7 @@
 [Explore plumes](coverage/full.html) · [Dimensions and gas ranges](coverage/full_plumes_v1.csv) ·
 [Change one input](coverage/full_sensitivity_v1.csv) · [Pressure comparison](coverage/pressure.html) ·
 [Mixing comparison](coverage/mixing.html) · [Wind comparison](coverage/crosswind.html) ·
-[Weak jets in wind](coverage/wind_limits.html) ·
+[Weak jets in wind](coverage/wind_limits.html) · [Conditional bends](coverage/bend_limits.html) ·
 [Thin air and vacuum](coverage/expansion.html) ·
 [Density windows](coverage/expansion_v1.csv) ·
 [Radial expansion](coverage/angular.html) ·
@@ -308,6 +308,51 @@ shear coefficient α and crosswind coefficient C. The positive root
 at κR = 1 gives the reported exit limit. It cannot rule out a fold
 farther downstream. The viewer also requires the separate global disk
 check at every tested station count.
+
+### Can I still draw the weak jet?
+
+Open [conditional bends](coverage/bend_limits.html) from a rejected
+wind case. Select a minimum bend radius of 1.05, 1.25 or 2 times the
+largest plume radius so far. Choose **Zoom to the bend** to see what
+this changes near the nozzle. The rest of the plume can be hundreds
+of metres long, even when most of the turning occurs in the first metre.
+The [sensitivity table](coverage/bend_limits_v1.csv) includes all three
+assumptions and station counts. The original sweep still has no field.
+
+Each shape assumes that air enters the jet more slowly through sharp
+turns. The air mass, vector momentum, energy, local gas states and ring
+areas at a given dilution are unchanged. Only the lengths and centers
+between successive disks change. In the reference development coordinate
+let Δs be one interval and θ its change in direction. For a minimum
+multiple k of the largest radius R encountered through that interval,
+use the larger of Δs and 2kR tan(θ/2). The angle factor bounds rotation
+of the interpolated disk normal. Scale the center displacement by the
+same ratio as the length, then accumulate all displacements. Extra
+stations resolve rapid initial turns. Independent checks still enforce
+global disk separation and section conservation. A spatial limit is
+applied to the resulting physical arc.
+
+The model has no enclosing nozzle wall or mounting plate. The outer
+rim can extend upstream of the exit plane despite unique regions.
+Out of 677 settings this happens for 677 at 1.05 radii, 80 at 1.25
+and none at 2, with identical counts at each grid. We therefore open
+the viewer at **2 radii**. That choice can reduce the local air uptake
+per metre to 0.32% of the reference rate. The [weakest example](coverage/bend_limits.html#npr-round64-1.02-wind-bend2.0)
+illustrates why the control is a geometric assumption. There is no
+calibration for the new entrainment rate. Do not infer a physical
+clearance, wall attachment or safe distance from this geometry.
+
+To run a separate conditional case, save the original wind input
+and use `--minimum-bend-radii` with `--full`, or use
+`case.with_bend_limit(2.)`. This option requires a pressure-matched
+subsonic outlet in a continuum crosswind. For example, with a
+9:1 area ratio and a reservoir pressure of 1.02 times ambient, run
+
+```bash
+exhaust-plume-visualize --full --config fixtures/products/visual_full_v1.json \
+  --ambient-pressure 101325 --total-pressure 103351.5 --crosswind 50 0 \
+  --minimum-bend-radii 2 --channel exhaust --output-dir weak-jet
+```
 
 ## Use a different exit diameter
 
