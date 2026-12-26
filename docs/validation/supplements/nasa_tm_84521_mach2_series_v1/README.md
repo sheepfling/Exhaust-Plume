@@ -95,6 +95,27 @@ Use the original sampling and masks for every mesh. Report the direction
 of change at fixed β from 64 to 192 rings. Do not pool samples across
 β or choose a grid by its experimental error.
 
+### Results of the extension
+
+The [pressure viewer](../../../coverage/pressure.html) lets you change
+the grid used for the profile, cursor and peak table. The original check
+is also selectable. The new calculations use the procedure recorded in
+`328d95ed`. D denotes exit diameter.
+
+| β | Cycles, 64 → 192 rings | Pressure end / D, 64 → 192 | RMS, 64 → 192 | Change in detected peaks |
+| ---: | ---: | ---: | ---: | --- |
+| 1.72 | 9 → 11 | 12.77 → 14.48 | 0.0589 → 0.0591 | Three missed → one missed |
+| 1.85 | 15 → 16 | 19.30 → 20.06 | 0.0956 → 0.0884 | Both peaks retained |
+| 2.00 | 18 → 17 | 24.01 → 23.24 | 0.4934 → 0.4900 | One extra → three extra |
+
+The other four settings still fail the all-grid criterion. At β = 2.00
+all seven pairings on the finest mesh have short spacing, by 0.19 to
+1.26 D. At 192 rings a weak peak appears at 1.57 D, before the larger
+one near 2.9 D. The ordering rule counts it. Even the identity of the
+first prominent peak can depend on resolution. The small change in RMS
+does not resolve the spacing error, especially with just 23 included
+positions out of 196.
+
 ## Reproduce
 
 ```bash

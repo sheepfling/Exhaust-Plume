@@ -182,6 +182,7 @@ def screen_case(beta, settings):
     total_pressure_Pa=pressure, total_temperature_K=settings['temperature_scale_K'],
     ambient_pressure_Pa=pa, ambient_temperature_K=settings['temperature_scale_K'],
     march=AnnularSettings(rings=grid, radial_relaxation=settings['radial_relaxation'],
+                          max_steps=settings.get('max_steps', 50000),
                           pressure_tolerance=settings['pressure_tolerance'], persistence_cells=settings['persistence_cells']),
     verification_rings=tuple(k for k in settings['radial_grids'] if k != grid), unresolved_envelope=True,
     mixing=PlumeMixing(shear_coefficient=settings['shear_coefficient'], initial_development=settings['initial_development'],
@@ -259,6 +260,32 @@ def compare(observation, settings):
 ####
 
 
+def refinement(observation, settings):
+  """Compare all five meshes on the original coordinates and sampling mask.
+
+  The three-grid comparison is kept separate. A failed refinement blocks
+  scores on every grid here, even if an individual grid reports decay.
+  """
+  fine = dict(settings, radial_grids=[32, 64, 96, 128, 192], max_steps=75000)
+  primary = compare(observation, fine)
+  grids = []
+  for check in primary['grids']:
+    n = check['rings']
+    row = dict(check, prediction=None, score=None)
+    if primary['route'] == 'train':
+      solved = primary if n == fine['primary_grid'] else compare(observation, dict(fine, primary_grid=n, radial_grids=[n]))
+      if (solved['eligible'] != primary['eligible'] or solved['x_over_d'] != primary['x_over_d']
+          or solved['route'] != 'train' or next(g for g in solved['grids'] if g['rings'] == n) != check):
+        raise ValueError('Inconsistent pressure comparison between resolutions')
+      ####
+      row.update(prediction=solved['prediction'], score=solved['score'])
+    ####
+    grids.append(row)
+  ####
+  return {'beta': primary['beta'], 'status': primary['status'], 'max_steps': fine['max_steps'], 'grids': grids}
+####
+
+
 def _rounded(data):
   if isinstance(data, dict):
     return {k: _rounded(v) for k, v in data.items()}
@@ -298,11 +325,13 @@ def main():
   if args.pdf:
     _save(SOURCE, _content(extract(args.pdf, settings)), args.check)
   ####
-  results = [compare(row, settings) for row in json.loads(SOURCE.read_bytes())]
+  observations = json.loads(SOURCE.read_bytes())
+  results = [compare(row, settings) for row in observations]
+  refined = [refinement(row, settings) for row in observations]
   report = {
     'protocol_sha256': sha256((BASE / 'protocol.json').read_bytes()).hexdigest(),
     'observations_sha256': sha256(SOURCE.read_bytes()).hexdigest(),
-    'production_claim_allowed': False, 'results': results,
+    'production_claim_allowed': False, 'results': results, 'refinement': refined,
   }
   _save(RESULT, _content(report), args.check)
   template = Path(__file__).with_name('coverage_pressure.html').read_text(encoding='utf-8')

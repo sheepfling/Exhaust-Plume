@@ -90,3 +90,38 @@ def test_predeclared_cases_keep_original_pressure_coordinates_and_unresolved_out
   assert results[2.]['score']['n'] == 23
   assert all(v < 0 for v in results[2.]['score']['spacing_error_over_d'])
 ####
+
+
+def test_pressure_mesh_extension_scores_every_grid_or_none_with_the_original_observation_mask():
+  import math
+
+  from scripts.digitize_nasa_tm_84521_series import RESULT, SOURCE as SURVEYS, _content, protocol, refinement
+
+  settings = protocol()
+  observations = json.loads(SURVEYS.read_bytes())
+  report = json.loads(RESULT.read_bytes())
+  for obs, original, extended in zip(observations, report['results'], report['refinement'], strict=True):
+    assert extended['beta'] == obs['beta'] == original['beta']
+    assert extended['max_steps'] == 75000
+    assert json.loads(_content(refinement(obs, settings))) == extended
+    grids = extended['grids']
+    assert [g['rings'] for g in grids] == [32, 64, 96, 128, 192]
+    passed = all(g['reference_decay_m'] is not None for g in grids)
+    assert passed == (extended['status'] == 'pressure-oscillation-decayed')
+    if not passed:
+      assert all(g['score'] is None and g['prediction'] is None for g in grids)
+      continue
+    ####
+    assert grids[1]['score'] == original['score']
+    assert grids[1]['prediction'] == original['prediction']
+    measured = original['measured_p_over_pa']
+    for g in grids:
+      s, p = g['score'], g['prediction']
+      assert p['complete_cells'] == g['cells'] and p['shock_end_over_d'] > 0
+      residuals = [a-b for a, b, ok in zip(p['p_over_pa'], measured, original['eligible'], strict=True) if ok]
+      assert s['n'] == len(residuals) and s['n'] == original['score']['n']
+      assert s['rms'] == pytest.approx(math.sqrt(sum(r*r for r in residuals)/len(residuals)), abs=1.e-8)
+      assert s['bias'] == pytest.approx(sum(residuals)/len(residuals), abs=1.e-8)
+    ####
+  ####
+####

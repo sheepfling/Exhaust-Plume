@@ -32,12 +32,15 @@ input[type=range]{width:calc(100% - 66px);margin-left:48px;accent-color:#006b6e}
 <h2>Seven pressure settings on one Mach 2 nozzle</h2>
 <p>Compare centerline static pressure with the plots in <a href="https://ntrs.nasa.gov/citations/19820025274">NASA TM-84521, Appendix A</a>. The jet is unheated air in still air. The calculation uses an equivalent uniform circular exit. The nominal design setting is β ≈ 1.732. Smaller β means greater back pressure relative to the reservoir.</p>
 <p class="warn" id="summary"></p>
+<h2>Original comparison · 64 rings checked at 32 and 96</h2>
 <div class="scroll"><table id="all"><thead><tr><th>β</th><th>Set</th><th>Wave result</th><th>pₑ / pₐ</th><th>Last x / D</th><th>Scored / total</th><th>RMS</th><th>Bias</th><th>Measured / modeled peaks</th></tr></thead><tbody></tbody></table></div>
 <p><small>RMS and signed bias refer to p / pₐ, with residuals calculated as model minus observation. Peak counts use prominence of at least 0.08 after one exit diameter within the common interval. A dash means no comparison. A numerical limit says nothing about whether a physical shock is present.</small></p>
 </section>
 <section>
 <div class="row"><h2 id="heading">Centerline profile</h2><select id="span" aria-label="Horizontal extent"><option value="20">Whole comparison</option><option value="5">First five diameters</option></select></div>
 <div class="buttons" id="choices"></div>
+<div class="row"><label for="resolution">Mesh for plot and peak table</label>
+<select id="resolution"><option value="64">64 rings · five grids</option><option value="32">32 rings · five grids</option><option value="96">96 rings · five grids</option><option value="128">128 rings · five grids</option><option value="192">192 rings · five grids</option><option value="original">64 rings · original check</option></select></div>
 <div class="legend"><strong class="obs">● Pressure read from plot</strong><strong class="model">━ Prediction</strong><span class="drop">○ Steep trace omitted from RMS</span></div>
 <canvas id="plot" aria-label="Axis pressure versus distance from nozzle exit"></canvas>
 <input type="range" id="index" aria-label="Location along the axis" min="0" step="1" value="0">
@@ -47,15 +50,22 @@ input[type=range]{width:calc(100% - 66px);margin-left:48px;accent-color:#006b6e}
 <p><small>Peak locations use a seven-column smoothed trace and the native modeled stations. The plotted profiles use a 0.1 D sampling interval. Small changes near steep gradients can have a large effect on pressure. The graph starts at 0.5 D. The tables refer to the entire comparison interval.</small></p>
 </section>
 <section>
+<h2>Resolution check · five grids</h2>
+<p id="fineSummary" class="warn"></p>
+<div class="scroll"><table id="fineTable"><thead><tr><th>Rings</th><th>Stop</th><th>Completed cycles</th><th>Decay / D</th><th>RMS</th><th>Bias</th><th>Missed peaks</th><th>Extra peaks</th><th>Mean spacing error / D</th></tr></thead><tbody></tbody></table></div>
+<p><small>All rows use the same measurement locations and omissions. Decay follows the plume after the core contracts. Spacing errors use only paired peaks in order. A missing prediction has no score. Agreement between meshes alone cannot establish accuracy.</small></p>
+</section>
+<section>
 <h2>How to interpret the evidence</h2>
-<p>The model must reach the pressure-decay condition on all three radial grids to get a score. Profiles use their original coordinates with no shift, stretch or amplitude correction. The measured traces are digitized curves. The original probe arrays were unavailable. Columns spanning more than eight vertical pixels are excluded from RMS, which leaves very few points on some curves.</p>
+<p>The original check requires pressure decay on all three grids. The added check requires it on all five, including 128 and 192 rings. A single stopped grid withholds every score in the added check. Profiles use their original coordinates with no shift, stretch or amplitude correction. The measured traces are digitized curves. The original probe arrays were unavailable. Columns spanning more than eight vertical pixels are excluded from RMS, which leaves very few points on some curves.</p>
 <p>The development case informed the protocol. The transfer and challenge cases used the same coefficients. This comparison tests pressure and peak spacing. Plume width, turning, temperature and dilution still need separate checks.</p>
 <p><a href="../validation/supplements/nasa_tm_84521_mach2_series_v1/protocol.json">Scoring rules</a> &nbsp; <a href="../validation/supplements/nasa_tm_84521_mach2_series_v1/comparison.json">Comparison JSON</a> &nbsp; <a href="../validation/supplements/nasa_tm_84521_mach2_series_v1/observations.json">Digitized observations</a></p>
 </section>
 </main>
 <script type="application/json" id="results">/* REPORT */</script>
 <script>
-const $=id=>document.getElementById(id),runs=JSON.parse($('results').textContent).results;
+const $=id=>document.getElementById(id),report=JSON.parse($('results').textContent),runs=report.results;
+const refined=new Map(report.refinement.map(q=>[q.beta,q]));
 const num=(x,n=3)=>x==null?'—':x.toFixed(n),beta=r=>num(r.beta,2),avg=arr=>arr.reduce((a,b)=>a+b,0)/arr.length;
 let current,limit=0;
 function row(id,values){
@@ -64,7 +74,7 @@ function row(id,values){
  return tr;
 }
 const count=runs.filter(r=>r.score).length;
-$('summary').textContent=count+' of '+runs.length+' runs reached pressure decay on every grid. The near-matched case misses prominent peaks. At β = 2.00 every comparable peak spacing is too short. Use cell dimensions as exploratory estimates.';
+$('summary').textContent=count+' of '+runs.length+' settings pass the original three-grid check and '+report.refinement.filter(q=>q.grids.every(g=>g.score)).length+' pass the five-grid check. The near-matched case misses prominent peaks. At β = 2.00 every comparable peak spacing is too short. Use cell dimensions as exploratory estimates.';
 const label={'axial-sonic-limit':'Sonic limit','grid-disagreement':'Grids disagree','pressure-oscillation-decayed':'Decay on all grids'};
 for(const r of runs){
  const score=r.score,p=r.prediction;
@@ -73,8 +83,20 @@ for(const r of runs){
   const button=document.createElement('button');button.textContent=beta(r);button.onclick=()=>select(r);parent.append(button);
  }
 }
-function select(r){
+function select(source){
+ const extended=refined.get(source.beta),choice=$('resolution').value;
+ const fine=extended.grids.find(g=>String(g.rings)===choice);
+ const r=fine?{...source,grids:extended.grids,score:fine.score,prediction:fine.prediction}:source;
  current=r;
+ $('fineTable').tBodies[0].replaceChildren();
+ for(const g of extended.grids){
+  const s=g.score,errors=s?.spacing_error_over_d;
+  const tr=row('fineTable',[g.rings,g.stop==='pressure-oscillation-decayed'?'Decay':label[g.stop]||g.stop,g.cells,num(g.prediction?.shock_end_over_d),num(s?.rms,4),num(s?.bias,4),s?.missing_peaks??'—',s?.extra_peaks??'—',num(errors?.length?avg(errors):null)]);
+  if(fine===g)tr.className='current';
+ }
+ const a=extended.grids.find(g=>g.rings===64),b=extended.grids.at(-1);
+ $('fineSummary').className=a.score?'warn ok':'warn';
+ $('fineSummary').textContent='At β = '+beta(r)+(a.score?' the RMS error changes from '+num(a.score.rms,4)+' at 64 rings to '+num(b.score.rms,4)+' at 192. Pressure decay moves from '+num(a.prediction.shock_end_over_d,2)+' to '+num(b.prediction.shock_end_over_d,2)+' exit diameters.':' at least one grid stops before pressure decay. Scores and decay distances are withheld for all five grids.');
  if(location.hash!=='#'+beta(r))history.replaceState(null,'','#'+beta(r));
  for(const tr of $('all').tBodies[0].rows)tr.classList.toggle('current',tr.cells[0].innerText===beta(r));
  for(const button of document.querySelectorAll('button'))button.setAttribute('aria-pressed',button.textContent===beta(r));
@@ -82,7 +104,7 @@ function select(r){
  const p=r.prediction, m=r.measured_features,f=p?.features;
  const grids=r.grids.map(g=>g.rings+' rings · '+(g.reference_decay_m!=null?g.cells+' cycles':label[g.stop]||g.stop)).join('    /    ');
  $('status').className=p?'warn ok':'warn';
- $('status').textContent=grids+'. '+(p?'The 64-ring result is shown. '+r.excluded_steep+' sampled points excluded.':'Bulk size estimates cannot supply a resolved pressure trace.');
+ $('status').textContent=grids+'. '+(p?'The '+(fine?.rings??64)+'-ring result is shown. '+r.excluded_steep+' sampled points excluded.':'Bulk size estimates cannot supply a resolved pressure trace.');
  $('features').tBodies[0].replaceChildren();
  function feature(name,a,b,err){row('features',[name,num(a?.x_over_d),num(b?.x_over_d),num(a?.p_over_pa),num(b?.p_over_pa),num(err)])}
  for(let i=0;i<Math.max(m.peaks.length,f?.peaks.length||0);i++){
@@ -120,6 +142,7 @@ function plot(){
  $('probe').textContent=num(x[j],1)+' D   ·   Measured '+num(meas[j])+'   ·   Predicted '+num(calc?.[j])+'   ·   '+(calc?(r.eligible[j]?'Scored':'Excluded'):'Unresolved');
 }
 $('plot').onclick=e=>{$('index').value=Math.round(limit*(e.offsetX-48)/($('plot').clientWidth-66));plot()};
+$('resolution').onchange=()=>select(runs.find(r=>r.beta===current.beta));
 $('span').onchange=fit;$('index').oninput=plot;
 function load(){select(runs.find(r=>beta(r)===location.hash.slice(1))||runs.at(-1))}
 window.addEventListener('hashchange',load);window.addEventListener('resize',plot);load();
