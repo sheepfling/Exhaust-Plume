@@ -7,6 +7,8 @@
 [Turning in wind](coverage/crosswind.html) ·
 [Weak jets in wind](coverage/wind_limits.html) ·
 [Wind limits and fold locations](coverage/wind_limits_v1.csv) ·
+[Thin air and vacuum](coverage/expansion.html) ·
+[Density windows](coverage/expansion_v1.csv) ·
 [Sizing guide](full_plumes.md) ·
 [Straight first cells](coverage/regions.html) ·
 [Shock trains](coverage/train.html) ·
@@ -132,6 +134,22 @@ shows how to find a nearby usable field. The supplement repeats 84
 settings in the main table and adds 335 usable fields in 987 new
 settings. A rejected turn supplies no dimensions or mesh.
 
+**Choose a density in [thin air or vacuum](coverage/expansion.html) (WP3-V).**
+The 267 launch windows reduce to 161 sources when uncoupled wind
+partners are counted once. At six density levels, 890 requests reach
+the chosen density and 76 reach ambient pressure first. A separate
+angular integral checks 612 of the section sizes. At the
+[0.339 m vacuum exit](coverage/expansion.html#T2-A2-G2-vacuum-still-rho0.1)
+the uniform calculation gives a 1.055 m diameter at 0.993 m downstream
+when density falls to 10% of the exit value. Gas remains unmixed.
+Keep the [limits on this estimate](full_plumes.md#how-big-is-a-vacuum-plume)
+with any dimension. The six views of a source add no operating points.
+
+Across the main study and the wind sweep, **2,858 distinct settings**
+give 1,914 modeled mixing endpoints, 267 launch windows and 677
+settings without verified geometry. These are sampled combinations.
+The endpoint count includes 820 estimates with unresolved shocks.
+
 WP2 retains independent visualization checks. Signature and FPA follow
 with separate acceptance decisions. The first-cell and conservation
 failures remain visible below and still limit the physical claims.
@@ -140,7 +158,7 @@ failures remain visible below and still limit the physical claims.
 
 <!-- coverage:start -->
 
-Screening baseline `5d595787` · 2026-12-26
+Screening baseline `e7293e35` · 2026-12-26
 
 **3,276 planning groups · 10 original shock groups · 216 original shock points · 0 products externally accepted.**
 
@@ -436,7 +454,7 @@ Prioritize complete plume dimensions, field quality and the pressure limits of r
 | **WP3-C** Couple the global field | Next | Find a forward interface update that decreases the signed conservative residual after a fresh field solve. Verify both sides, ambient boundaries and conservative fluxes across distinct cases and meshes. |
 | **WP3-R** Conserve the reflected chain | Partial | Reconstruct the shock normals in cells 2 and 3 and close the individual mass, momentum and energy balances below 1e-7. Repeat on distinct meshes and sources, check overlap and compare held-out cell lengths. |
 | **WP3-P** Map pressure transitions | Partial | Sweep ambient pressure, altitude and reservoir-to-ambient ratios from 1.02 to 100. Check unchoked, sonic, internal-shock and supersonic exits. Resolve expansion from a sonic opening. Establish separation and Mach-disk boundaries. Replace bulk estimates with resolved profiles where possible. |
-| **WP3-V** Establish low-density limits | Partial | Screen the ambient and unmixed core by mean free path. Test the vacuum density window independently. Resolve a kinetic transition and any remaining dilution before claiming plume length in rarefied gas. |
+| **WP3-V** Establish low-density limits | Partial | Screen the ambient and unmixed core by mean free path. Compare retained lengths, widths and states at six density levels on three grids. Check radial variation against free-jet data. Resolve a kinetic transition and any remaining dilution before claiming plume length in rarefied gas. |
 | **WP3-N** Qualify nozzle families | Partial | Twenty-one geometry tracks at one throat and reservoir separate cone angle, area ratio and contour. Similarity rescales a design at fixed wall slopes and checks changes in continuum limits. Measure size effects, projected discharge, radial profiles, total pressure loss and off-design wall behavior. |
 | **WP3-W** Qualify the curved plume | Partial | Two crosswind surveys favor full projected width but show excess penetration. Check the 21 weak discharges at 1 m/s intervals on three grids. Withhold folded and grid-sensitive sweeps. Resolve penetration and sharp bends, then test spreading, dilution and azimuthal shock distortion across wind and density ratios. Keep the earlier coefficient as a sensitivity control. |
 | **WP3-G** Qualify gas and temperature bounds | Next | Separate gamma and temperature effects. Carry species and enthalpy from the nozzle into the plume. Validate frozen mixtures separately from reaction rates and radiating populations. |
@@ -751,6 +769,7 @@ failure intervals. The quick-look solver cannot qualify the physical source.
 python3 -m scripts.coverage_matrix
 python3 -m scripts.coverage_matrix --check
 python3 -m scripts.coverage_turns --check
+python3 -m scripts.coverage_expansion --check
 python3 -m scripts.digitize_nasa_tm_84521_series --check
 python3 -m scripts.validate_mixing_profiles --check
 python3 -m scripts.validate_sonic_crosswind --check
@@ -760,6 +779,7 @@ python3 -m scripts.test_lanes --check
 
 The matrix generator owns the current coverage section, CSVs and study viewers.
 Run `python3 -m scripts.coverage_turns` to regenerate the weak-jet sweep.
+Run `python3 -m scripts.coverage_expansion` for the six density windows.
 The pressure, mixing and wind comparisons have their own generators and protocols.
 Generate the sonic transfer before the joint wind viewer.
 The drift check reruns the study, the [flow fixtures](../scripts/coverage_first_cell.py),

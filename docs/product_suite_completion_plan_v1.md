@@ -4,6 +4,20 @@ The [coverage matrix and master roadmap](product_suite_master_plan_v1.md)
 owns current scope, status and priorities. Earlier queues in this ledger
 describe their respective candidates.
 
+### 2026-12-26 — Sizing unmixed launches
+
+The [density study](coverage/expansion.html) compares 55 vacuum and
+106 thin-air launches at 90%, 50%, 10%, 1%, 0.1% and 0.01% of exit
+density. In 76 of 966 requests the gas reaches ambient pressure before
+the requested density. The retained length stays separate from the
+distance to the target. All 966 are pure exhaust without wind coupling,
+a shock endpoint or a mixing endpoint. Temperatures in 587 runs fall
+below 100 K. A local Knudsen limit stops expansion independently of a
+more distant density request. The 64, 128 and 256 ring checks, plus
+612 parallel-exit integrals, bound numerical differences to 0.009%
+in length and 0.0007% in diameter. Radial uniformity needs an external
+check. See the [sizing method](full_plumes.md#low-ambient-density).
+
 ### 2026-12-26 — Five-grid coverage and endpoint revisions
 
 The [updated atlas](coverage/full.html) retains all 1,871 operating
