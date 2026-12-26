@@ -1,4 +1,9 @@
-"""Fidelity-isolated reduced-order coherent shock-train lane."""
+"""Separate annular and scaled shock-train models."""
+
+from exhaust_plume.models.shock_train.annular import (
+  AnnularCell, AnnularFluxes, AnnularPoint, AnnularSections, AnnularSettings, AnnularStop, AnnularTrain,
+  audit_annular_fluxes, solve_annular_train,
+)
 
 from exhaust_plume.models.shock_train.contracts import (
   SHOCK_TRAIN_CALIBRATION_PARAMETER_NAMES,
@@ -20,6 +25,15 @@ from exhaust_plume.models.shock_train.sensitivity import (
 )
 
 __all__ = (
+  'AnnularCell',
+  'AnnularFluxes',
+  'AnnularPoint',
+  'AnnularSections',
+  'AnnularSettings',
+  'AnnularStop',
+  'AnnularTrain',
+  'audit_annular_fluxes',
+  'solve_annular_train',
   'GeometryFidelity',
   'CalibrationValidationSplitStatus',
   'SHOCK_TRAIN_CALIBRATION_PARAMETER_NAMES',

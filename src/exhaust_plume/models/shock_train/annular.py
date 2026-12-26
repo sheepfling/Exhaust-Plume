@@ -1,0 +1,473 @@
+"""Exploratory supersonic, axisymmetric shock trains in streamtube mass coordinates.
+
+One finite-volume march from a circular exit. A cell boundary is a recorded
+section of that march, never a new uniform nozzle or a copy of a polygon.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from enum import Enum
+from functools import lru_cache
+from math import hypot, isclose, isfinite, pi
+
+import numpy as np
+from pydantic import ConfigDict, Field
+
+from exhaust_plume.contracts.common_v1 import ApiModel
+from exhaust_plume.models.nozzle import NozzleExitState
+from exhaust_plume.models.shock_cells import ExpansionRegime, classify_expansion_regime
+
+
+class AnnularSettings(ApiModel):
+  """Relaxation per radial acoustic transit is an explicit, uncalibrated input."""
+
+  model_config = ConfigDict(allow_inf_nan=False, strict=True)
+  radial_relaxation: float = Field(ge=0)
+  rings: int = Field(default=32, ge=8)
+  cfl: float = Field(default=.55, gt=0, le=.6)
+  pressure_tolerance: float = Field(default=.01, gt=0, lt=1)
+  persistence_cells: int = Field(default=2, ge=1)
+  max_cells: int = Field(default=64, ge=1)
+  max_steps: int = Field(default=50000, ge=1)
+  max_axial_distance_m: float | None = Field(default=None, gt=0)
+####
+
+
+class AnnularStop(str, Enum):
+  DECAY = 'pressure-oscillation-decayed'
+  MATCHED = 'no-pressure-mismatch'
+  SONIC = 'axial-sonic-limit'
+  DOMAIN = 'spatial-domain-limit'
+  CELLS = 'max-cell-limit'
+  STEPS = 'step-limit'
+  INVALID = 'nonphysical-state'
+####
+
+
+@dataclass(frozen=True)
+class AnnularCell:
+  """One complete radial oscillation. Shared indices identify identical states."""
+
+  index: int
+  start_station: int
+  end_station: int
+  start_x_m: float
+  end_x_m: float
+  length_m: float
+  minimum_pressure_Pa: float
+  maximum_pressure_Pa: float
+  mean_pressure_Pa: float
+  pressure_oscillation_ratio: float
+  mean_pressure_residual: float
+  peak_departure_ratio: float
+  minimum_axial_mach: float
+  outlet_supersonic_diameter_m: float
+  inlet_total_pressure_Pa: float
+  outlet_total_pressure_Pa: float
+  outlet_mass_flow_kgps: float
+  outlet_axial_thrust_N: float
+  outlet_energy_flow_W: float
+  weak_count: int
+####
+
+
+@dataclass(frozen=True)
+class AnnularPoint:
+  station_index: int
+  ring_index: int
+  cell_index: int | None
+  static_pressure_Pa: float
+  static_temperature_K: float
+  density_kgpm3: float
+  axial_velocity_mps: float
+  radial_velocity_mps: float
+  mach: float
+####
+
+
+@dataclass(frozen=True, eq=False)
+class AnnularSections:
+  """SI arrays indexed by [station, ring], ordered from axis to free surface."""
+
+  x_m: np.ndarray
+  outer_radius_m: np.ndarray
+  static_pressure_Pa: np.ndarray
+  static_temperature_K: np.ndarray
+  density_kgpm3: np.ndarray
+  axial_velocity_mps: np.ndarray
+  radial_velocity_mps: np.ndarray
+  mach: np.ndarray
+
+  def __post_init__(self):
+    for values in vars(self).values():
+      values.flags.writeable = False
+    ####
+  ####
+####
+
+
+@dataclass(frozen=True, eq=False)
+class AnnularFluxes:
+  """Integrated mass, net axial momentum and total enthalpy flux at every disk."""
+
+  mass_flow_kgps: np.ndarray
+  axial_thrust_N: np.ndarray
+  energy_flow_W: np.ndarray
+  max_relative_errors: tuple[float, float, float]
+####
+
+
+@dataclass(frozen=True, eq=False)
+class AnnularTrain:
+  exit_state: NozzleExitState
+  ambient_pressure_Pa: float
+  settings: AnnularSettings
+  sections: AnnularSections
+  fluxes: AnnularFluxes
+  cells: tuple[AnnularCell, ...]
+  stop: AnnularStop
+
+  @property
+  def shock_train_end_x_m(self) -> float | None:
+    if self.stop == AnnularStop.MATCHED:
+      return 0.
+    ####
+    return self.cells[-1].end_x_m if self.stop == AnnularStop.DECAY else None
+  ####
+
+  def sample(self, x_m: float, r_m: float) -> AnnularPoint | None:
+    """Nearest axial station, downstream on ties. The inner ring owns its outer wall."""
+    if not isfinite(x_m) or not isfinite(r_m):
+      raise ValueError('Point coordinates must be finite')
+    ####
+    s = self.sections
+    if r_m < 0 or x_m < 0 or x_m > s.x_m[-1]:
+      return None
+    ####
+    i = int(np.searchsorted(s.x_m, x_m))
+    if i and x_m < (s.x_m[i-1] + s.x_m[i])/2:
+      i -= 1
+    ####
+    j = int(np.searchsorted(s.outer_radius_m[i], r_m))
+    if j == self.settings.rings:
+      return None
+    ####
+    cell = next((c.index for c in reversed(self.cells) if c.start_x_m <= x_m <= c.end_x_m), None)
+    return AnnularPoint(
+      i, j, cell, float(s.static_pressure_Pa[i, j]), float(s.static_temperature_K[i, j]),
+      float(s.density_kgpm3[i, j]), float(s.axial_velocity_mps[i, j]),
+      float(s.radial_velocity_mps[i, j]), float(s.mach[i, j]),
+    )
+  ####
+
+  def sample_xyz(self, x_m: float, y_m: float, z_m: float) -> AnnularPoint | None:
+    return self.sample(x_m, hypot(y_m, z_m))
+  ####
+####
+
+
+def _areas(s: AnnularSections) -> np.ndarray:
+  return pi * np.diff(s.outer_radius_m**2, axis=1, prepend=0.)
+####
+
+
+def audit_annular_fluxes(s: AnnularSections, exit_state: NozzleExitState, ambient_pressure_Pa: float) -> AnnularFluxes:
+  """Reintegrate dimensional primitives and actual ring areas against the nozzle.
+
+  The ambient pressure on the moving outer contact accounts for its axial
+  force. Radial kinetic energy is required even at a nominal wave extremum.
+  """
+  area = _areas(s)
+  if np.any(area <= 0) or np.any(np.diff(s.x_m) <= 0):
+    raise ValueError('Non-forward station or crossed streamtubes')
+  ####
+  u, v = s.axial_velocity_mps, s.radial_velocity_mps
+  cp = exit_state.gas.specific_heat_pressure_JpkgK
+  mass = s.density_kgpm3 * u * area
+  thrust = mass*u + (s.static_pressure_Pa-ambient_pressure_Pa)*area
+  power = mass*(cp*s.static_temperature_K + .5*(u*u + v*v))
+  values = tuple(np.sum(field, axis=1) for field in (mass, thrust, power))
+  m = exit_state.mass_flow_rate_kgps
+  reference = (
+    m, m*exit_state.axial_velocity_mps + (exit_state.static_pressure_Pa-ambient_pressure_Pa)*exit_state.area_m2,
+    m*cp*exit_state.total_temperature_K,
+  )
+  errors = []
+  for measured, expected in zip(values, reference, strict=True):
+    if not isfinite(expected) or expected <= 0 or not np.all(np.isfinite(measured)):
+      raise ValueError('Invalid reference or reconstructed section flux')
+    ####
+    errors.append(float(np.max(abs(measured/expected - 1))))
+    measured.flags.writeable = False
+  ####
+  return AnnularFluxes(values[0], values[1], values[2], (errors[0], errors[1], errors[2]))
+####
+
+
+class _StopMarch(Exception):
+  def __init__(self, reason: AnnularStop):
+    self.reason = reason
+  ####
+####
+
+
+@dataclass(frozen=True)
+class _Section:
+  radius: np.ndarray
+  u: np.ndarray
+  v: np.ndarray
+  pressure: np.ndarray
+  beta: np.ndarray
+  slope: np.ndarray
+####
+
+
+def _recover(state: np.ndarray, dm: np.ndarray, pa: float, gamma: float, h0: float) -> _Section:
+  """Invert specific section fluxes using the positive, axially supersonic branch."""
+  area, impulse, v = state
+  q = (gamma-1)/gamma
+  k = impulse + pa*area
+  disc = k*k - 4*(1-q/2)*q*(h0-.5*v*v)
+  if np.min(area) <= 0 or np.min(k) <= 0 or np.max(v*v) >= 2*h0:
+    raise _StopMarch(AnnularStop.INVALID)
+  ####
+  if np.min(disc) <= 0:
+    raise _StopMarch(AnnularStop.SONIC)
+  ####
+  u = (k + np.sqrt(disc))/(2-q)
+  p = (k-u)/area
+  if np.min(p) <= 0 or not np.isfinite(p).all():
+    raise _StopMarch(AnnularStop.INVALID)
+  ####
+  slope = v/u
+  axial_mach2 = u/(gamma*p*area)
+  if np.min(axial_mach2) <= 1.001**2:
+    raise _StopMarch(AnnularStop.SONIC)
+  ####
+  return _Section(np.sqrt(np.cumsum(dm*area)), u, v, p, np.sqrt(axial_mach2*(1+slope*slope)-1), slope)
+####
+
+
+def _faces(s: _Section, impedance: np.ndarray, pa: float) -> tuple[np.ndarray, np.ndarray]:
+  """Limited linear reconstruction and acoustic interface pressure and slope."""
+  f = np.array((s.pressure, s.slope))
+  delta = np.diff(f)
+  left, right = delta[:, :-1], delta[:, 1:]
+  change = np.zeros_like(f)
+  # Generalized minmod, with even pressure and odd slope at the axis.
+  center = .5*(left + right)
+  change[:, 1:-1] = .5*np.where(
+    left*right > 0, np.sign(center)*np.minimum(abs(center), 1.5*np.minimum(abs(left), abs(right))), 0.,
+  )
+  change[1, 0] = .5*delta[1, 0]
+  dp = pa-s.pressure[-1]
+  if delta[0, -1]*dp > 0:
+    change[0, -1] = .5*np.sign(dp)*min(abs(delta[0, -1]), 2*abs(dp))
+  ####
+  pl, sl = (f+change)[:, :-1]
+  pr, sr = (f-change)[:, 1:]
+  zl, zr = impedance[:-1], impedance[1:]
+  pressure, slope = np.empty_like(f)
+  pressure[:-1] = (zr*pl + zl*pr + zr*zl*(sl-sr))/(zl+zr)
+  slope[:-1] = (zl*sl + zr*sr + pl-pr)/(zl+zr)
+  pressure[-1] = pa
+  slope[-1] = s.slope[-1] - dp/impedance[-1]
+  if np.min(pressure) <= 0:
+    raise _StopMarch(AnnularStop.INVALID)
+  ####
+  return pressure, slope
+####
+
+
+def _rhs(state: np.ndarray, s: _Section, dm: np.ndarray, pa: float, gamma: float,
+         options: AnnularSettings) -> tuple[np.ndarray, float]:
+  """March in x at fixed mass fraction. Each internal face flux cancels exactly."""
+  a, r = state[0], s.radius
+  p, slope = _faces(s, s.u/(a*s.beta), pa)
+  # Face 0 at the axis has zero circumference. At the slipline p=pa, so
+  # the sum of impulse flux differences is zero even as the area changes.
+  d_area = 2*r*slope
+  d_impulse = d_area*(p-pa)
+  d_v = 2*r*(s.pressure-p)
+  d_area[1:] -= d_area[:-1].copy()
+  d_impulse[1:] -= d_impulse[:-1].copy()
+  d_v[1:] -= 2*r[:-1]*(s.pressure[1:]-p[:-1])
+  dt = options.cfl*float(np.min(dm*a/(2*r)*(s.beta-abs(s.slope))/(1+s.slope**2)))
+  if options.radial_relaxation:
+    # Relax transverse motion into heat at fixed total enthalpy. This
+    # source contributes neither axial force nor mass across the contact.
+    rate = options.radial_relaxation*np.sqrt(gamma*s.pressure*a/s.u)/r[-1]
+    d_v -= rate*dm*s.v
+    dt = min(dt, options.cfl/float(np.max(rate)))
+  ####
+  return np.array([d_area, d_impulse, d_v])/dm, dt
+####
+
+
+# The study changes throat area at fixed Mach, gamma and pressure ratio.
+# Only share dimensionless marches on exactly identical inputs. SI fields
+# and the independent flux audit are rebuilt for every physical nozzle.
+@lru_cache(maxsize=2)
+def _march(gamma: float, mach: float, ratio: float, xmax: float, **settings) -> tuple[np.ndarray, np.ndarray, list[int], AnnularStop]:
+  """Nondimensionalize with nozzle radius, density and speed. Integrate with SSP RK2."""
+  options = AnnularSettings(**settings)
+  pe = 1/(gamma*mach**2)
+  pa = pe/ratio
+  h0 = .5 + 1/((gamma-1)*mach**2)
+  dm = np.diff(np.linspace(0., 1., options.rings+1)**2)
+  impulse = 1 + pe - pa
+  state = np.array([np.ones_like(dm), np.full_like(dm, impulse), np.zeros_like(dm)])
+  x = [0.]
+  history = []
+  boundaries = [0]
+  count = 0
+  phase = 1 if pe > pa else -1
+  moment = 0.
+  departure = abs(ratio-1)
+  stop = AnnularStop.STEPS
+  if impulse <= 0.:
+    raise ValueError('The nozzle has no positive net axial thrust at this pressure')
+  ####
+  try:
+    section = _recover(state, dm, pa, gamma, h0)
+    history.append((section.radius, section.u, section.v, section.pressure))
+    for _ in range(options.max_steps):
+      first, step = _rhs(state, section, dm, pa, gamma, options)
+      step = min(step, xmax-x[-1])
+      if x[-1]+step <= x[-1] or not isfinite(step):
+        raise _StopMarch(AnnularStop.INVALID)
+      ####
+      trial = state + step*first
+      predictor = _recover(trial, dm, pa, gamma, h0)
+      second, _ = _rhs(trial, predictor, dm, pa, gamma, options)
+      state = .5*(state + trial + step*second)
+      section = _recover(state, dm, pa, gamma, h0)
+      if abs(float(state[1] @ dm) - impulse) > 1.e-10*impulse:
+        raise ValueError('Axial impulse failed to telescope')
+      ####
+      x.append(min(xmax, x[-1]+step))
+      history.append((section.radius, section.u, section.v, section.pressure))
+      # Start at an extremum. A full cell returns to that sense of
+      # motion after a reversal. No prescribed wavelength or copied state.
+      previous = moment
+      moment = phase*float((section.v * section.radius) @ dm)
+      peak = float(np.max(abs(section.pressure/pa-1)))
+      departure = max(departure, peak)
+      if previous < 0 <= moment:
+        # Verify the just-completed section before continuing. Recover
+        # density from pressure and available enthalpy, without using a.
+        area = np.diff(section.radius**2, prepend=0.)
+        thermal = h0 - .5*(section.u**2 + section.v**2)
+        mass = gamma/(gamma-1)*section.pressure*section.u*area/thermal
+        force = mass @ section.u + (section.pressure-pa) @ area
+        if np.max(abs(mass/dm - 1)) > 1.e-7 or abs(force/impulse - 1) > 1.e-7:
+          raise ValueError('Interface flux mismatch before cell handoff')
+        ####
+        boundaries.append(len(x)-1)
+        count = count+1 if departure <= options.pressure_tolerance else 0
+        departure = peak
+        if count >= options.persistence_cells:
+          stop = AnnularStop.DECAY
+          break
+        ####
+        if len(boundaries)-1 >= options.max_cells:
+          stop = AnnularStop.CELLS
+          break
+        ####
+      ####
+      if x[-1] >= xmax:
+        stop = AnnularStop.DOMAIN
+        break
+      ####
+    ####
+  except _StopMarch as exc:
+    if not history:
+      raise ValueError('No axially supersonic initial section') from exc
+    ####
+    stop = exc.reason
+  ####
+  stations, data = np.asarray(x), np.asarray(history)
+  stations.flags.writeable = data.flags.writeable = False
+  return stations, data, boundaries, stop
+####
+
+
+def _cells(s: AnnularSections, fluxes: AnnularFluxes, boundaries: list[int],
+           gamma: float, pa: float, tol: float) -> tuple[AnnularCell, ...]:
+  area = _areas(s)
+  p = s.static_pressure_Pa
+  area_mean = (area*p).sum(axis=1)/area.sum(axis=1)
+  mass = s.density_kgpm3 * s.axial_velocity_mps * area
+  p0 = p*(1 + .5*(gamma-1)*s.mach**2)**(gamma/(gamma-1))
+  total = (mass*p0).sum(axis=1)/mass.sum(axis=1)
+  axial_mach = s.axial_velocity_mps/np.sqrt(gamma*p/s.density_kgpm3)
+  cells = []
+  count = 0
+  for i, (a, b) in enumerate(zip(boundaries, boundaries[1:]), 1):
+    x0, x1 = float(s.x_m[a]), float(s.x_m[b])
+    lo, hi = float(p[a:b+1].min()), float(p[a:b+1].max())
+    departure = max(abs(lo/pa-1), abs(hi/pa-1))
+    mean = .5*float(np.diff(s.x_m[a:b+1]) @ (area_mean[a:b]+area_mean[a+1:b+1]))/(x1-x0)
+    count = count+1 if departure <= tol else 0
+    cells.append(AnnularCell(
+      i, a, b, x0, x1, x1-x0, lo, hi, mean, .5*(hi-lo)/pa, (mean-pa)/pa, departure,
+      float(axial_mach[a:b+1].min()), float(2*s.outer_radius_m[b, -1]), float(total[a]), float(total[b]),
+      float(fluxes.mass_flow_kgps[b]), float(fluxes.axial_thrust_N[b]), float(fluxes.energy_flow_W[b]), count,
+    ))
+  ####
+  return tuple(cells)
+####
+
+
+def solve_annular_train(exit_state: NozzleExitState, ambient_pressure_Pa: float, settings: AnnularSettings,
+                        *, pressure_match_rtol: float = 1.e-4) -> AnnularTrain:
+  """Resolve the full train, including its first cell, from a uniform axial nozzle."""
+  e = exit_state
+  gas = e.gas
+  if not isfinite(pressure_match_rtol) or pressure_match_rtol <= 0:
+    raise ValueError('Pressure match tolerance must be positive and finite')
+  ####
+  regime = classify_expansion_regime(e, ambient_pressure_Pa, pressure_match_rtol=pressure_match_rtol)
+  if regime == ExpansionRegime.INVALID_EXIT_STATE or e.flow_angle_rad != 0:
+    raise ValueError('Require a uniform axial exit and positive finite ambient pressure')
+  ####
+  if not all(isclose(a, b, rel_tol=1.e-9) for a, b in (
+    (e.axial_velocity_mps, e.velocity_mps), (e.mass_flow_rate_kgps, e.density_kgpm3*e.axial_velocity_mps*e.area_m2),
+    (e.static_temperature_K, gas.static_temperature_from_total(e.mach, e.total_temperature_K)),
+    (e.density_kgpm3, gas.density_from_pressure_temperature(e.static_pressure_Pa, e.static_temperature_K)),
+    (e.total_pressure_Pa, gas.total_pressure_from_static(e.mach, e.static_pressure_Pa)),
+  )):
+    raise ValueError('Inconsistent nozzle state or mass flow')
+  ####
+  if regime == ExpansionRegime.MATCHED:
+    x = np.zeros(1)
+    radii = np.linspace(0., 1., settings.rings+1)[None, 1:]
+    u, v = np.ones_like(radii), np.zeros_like(radii)
+    pressure = np.full_like(radii, 1/(gas.gamma*e.mach**2))
+    boundaries, stop = [0], AnnularStop.MATCHED
+  else:
+    distance = settings.max_axial_distance_m
+    xmax = np.inf if distance is None else distance/e.radius_m
+    with np.errstate(divide='raise', invalid='raise', over='raise'):
+      x, data, boundaries, stop = _march(gas.gamma, e.mach, e.static_pressure_Pa/ambient_pressure_Pa, xmax, **settings.model_dump())
+    ####
+    radii, u, v, pressure = data.transpose(1, 0, 2)
+  ####
+  u = u*e.axial_velocity_mps
+  v = v*e.axial_velocity_mps
+  p = pressure*(e.density_kgpm3*e.axial_velocity_mps**2)
+  temperature = e.total_temperature_K - .5*(u*u+v*v)/gas.specific_heat_pressure_JpkgK
+  rho = p/(gas.specific_gas_constant_JpkgK*temperature)
+  mach = np.hypot(u, v)/np.sqrt(gas.gamma*p/rho)
+  sections = AnnularSections(x*e.radius_m, radii*e.radius_m, p, temperature, rho, u, v, mach)
+  fluxes = audit_annular_fluxes(sections, e, ambient_pressure_Pa)
+  if max(fluxes.max_relative_errors) > 1.e-7:
+    raise ValueError('Conservation audit failed on the reconstructed annular flow')
+  ####
+  cells = _cells(sections, fluxes, boundaries, gas.gamma, ambient_pressure_Pa, settings.pressure_tolerance)
+  if stop == AnnularStop.DECAY and cells[-1].weak_count < settings.persistence_cells:
+    raise ValueError('Reconstructed pressures disagree with the decay criterion')
+  ####
+  return AnnularTrain(e, ambient_pressure_Pa, settings, sections, fluxes, cells, stop)
+####

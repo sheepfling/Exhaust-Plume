@@ -418,6 +418,19 @@ def main() -> None:
     ####
     washed_page = (regions_dir / 'visual_washed.html').read_text(encoding='utf-8')
     assert washed['case_id'] in washed_page and '/* WASHED_CASES */' not in washed_page
+    subprocess.run(
+      [visual_cli, '--train', '--config', str(example_root / 'visual_train_v1.json'),
+       '--sample-xr', '2.3', '0.1', '--output-dir', str(regions_dir)],
+      cwd=working_directory, check=True, capture_output=True, text=True,
+    )
+    train = json.loads((regions_dir / 'visual_train.json').read_bytes())
+    assert train['stop'] == 'pressure-oscillation-decayed' and train['sample']['zone']['cell_index'] == 2
+    assert (regions_dir / 'visual_train.npz').stat().st_size > 0
+    with (regions_dir / 'visual_train.csv').open(encoding='utf-8', newline='') as stream:
+      assert len(list(csv.DictReader(stream))) == len(train['cells'])
+    ####
+    train_page = (regions_dir / 'visual_train.html').read_text(encoding='utf-8')
+    assert train['case_id'] in train_page and '/* TRAIN_DATA */' not in train_page
     for command, expected in (
       ([visual_cli, '--config', str(example_root / 'visual_asset_v1.json'),
         '--channel', 'core_radius_fraction',

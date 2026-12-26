@@ -62,6 +62,8 @@ include scripts/coverage_matrix.py
 include scripts/coverage_probes.py
 include scripts/coverage_first_cell.py
 include scripts/coverage_train.py
+include src/exhaust_plume/products/coverage_train.html
+include tests/src/models/shock_train/test_annular.py
 include scripts/validate_cj_uej_component.py
 include scripts/validate_shock_train_component.py
 include docs/validation/shock_train_component_validation_v1.json

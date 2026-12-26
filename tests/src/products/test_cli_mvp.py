@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import csv
 import json
+import math
 from pathlib import Path
 import sys
 
@@ -636,4 +637,82 @@ def test_validity_cli_writes_pressure_matrix_outputs(tmp_path: Path) -> None:
   assert validity_main(['--output-dir', str(output_dir)]) == 0
   assert (output_dir / 'validity_report.json').is_file()
   assert (output_dir / 'validity_report.csv').is_file()
+####
+
+
+def test_train_cli_uses_actual_profiles_for_samples_and_cell_fluxes(tmp_path) -> None:
+  import numpy as np
+
+  settings = json.loads((ROOT / 'fixtures/products/visual_train_v1.json').read_bytes())
+  settings['march'].update(rings=16, max_cells=2)
+  config = tmp_path / 'train.json'
+  config.write_text(json.dumps(settings), encoding='utf-8')
+  destination = tmp_path / 'output'
+  args = ['--train', '--config', str(config), '--output-dir', str(destination)]
+  assert visual_main([*args, '--sample-xyz', '2.3', '.06', '.08']) == 0
+  record = json.loads((destination / 'visual_train.json').read_bytes())
+  assert record['stop'] == 'max-cell-limit' and not record['production_claim_allowed']
+  assert record['shock_train_end_x_m'] is record['supersonic_core_end_x_m'] is record['thermal_plume_end_x_m'] is None
+  assert record['output_frame_id'] == 'straight-axisymmetric-xr'
+  point = record['sample']
+  zone = point['zone']
+  assert point['status'] == 'inside' and point['r_m'] == .1 and zone['cell_index'] == 2
+  with (destination / 'visual_train.csv').open(encoding='utf-8', newline='') as stream:
+    table = list(csv.DictReader(stream))
+  ####
+  assert len(table) == len(record['cells']) == 2
+  assert table[0]['end_station'] == table[1]['start_station']
+  with np.load(destination / 'visual_train.npz', allow_pickle=False) as profiles:
+    assert profiles['outer_radius_m'].shape == (record['station_count'], 16)
+    for name in ('density_kgpm3', 'static_pressure_Pa', 'static_temperature_K', 'mach', 'axial_velocity_mps', 'radial_velocity_mps'):
+      assert profiles[name][zone['station_index'], zone['ring_index']] == zone[name]
+    ####
+    for row in table:
+      for name in ('mass_flow_kgps', 'axial_thrust_N', 'energy_flow_W'):
+        assert profiles[name][int(row['end_station'])] == float(row['outlet_'+name])
+      ####
+    ####
+    assert max(profiles['max_relative_errors']) < 1.e-12
+  ####
+  html = (destination / 'visual_train.html').read_text(encoding='utf-8')
+  assert '/* TRAIN_DATA */' not in html
+  data = json.loads(html.split('id="train-data">')[1].split('</script>')[0])
+  assert data['cases'] == [dict(record, plot=0)]
+  assert len(data['plots']) == 1
+  lo, hi, _ = data['plots'][0]['pressure']
+  assert 0 < 1 + .01*math.sinh(lo) < 1 < 1 + .01*math.sinh(hi)
+  with pytest.raises(SystemExit):
+    visual_main([*args, '--no-preview'])
+  ####
+  assert (destination / 'visual_train.html').read_text(encoding='utf-8') == html
+####
+
+
+def test_train_cli_keeps_partial_prefix_and_rejects_unusable_input(tmp_path) -> None:
+  from exhaust_plume.products._visual_train import render_train_html
+
+  html = render_train_html([{'case_id': '</script><em>unsafe'}], [])
+  assert '</script><em>' not in html
+  settings = json.loads((ROOT / 'fixtures/products/visual_train_v1.json').read_bytes())
+  settings['march'].update(max_steps=2)
+  config = tmp_path / 'train.json'
+  config.write_text(json.dumps(settings), encoding='utf-8')
+  destination = tmp_path / 'output'
+  assert visual_main(['--train', '--config', str(config), '--output-dir', str(destination),
+                      '--sample-xr', '1', '0', '--no-preview']) == 0
+  assert not (destination / 'visual_train.html').exists()
+  record = json.loads((destination / 'visual_train.json').read_bytes())
+  assert record['stop'] == 'step-limit' and record['cells'] == [] and record['station_count'] == 3
+  assert record['sample']['status'] == 'outside' and record['sample']['zone'] is None
+  for opts in (['--time-s', '0'], ['--washed'], ['--channel', 'mach'], ['--sample-xr', '0', 'nan']):
+    with pytest.raises(SystemExit):
+      visual_main(['--train', '--config', str(config), '--output-dir', str(tmp_path / 'bad'), *opts])
+    ####
+  ####
+  settings['first_cell']['ambient_pressure_Pa'] = record['exit_state']['static_pressure_Pa']
+  config.write_text(json.dumps(settings), encoding='utf-8')
+  with pytest.raises(SystemExit):
+    visual_main(['--train', '--config', str(config), '--output-dir', str(tmp_path / 'bad')])
+  ####
+  assert not (tmp_path / 'bad').exists()
 ####
