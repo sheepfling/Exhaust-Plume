@@ -67,6 +67,7 @@ include src/exhaust_plume/products/coverage_train.html
 include src/exhaust_plume/products/coverage_full.html
 include tests/src/models/plume/test_full_plume.py
 include tests/src/products/test_full_regions.py
+include tests/src/products/test_plume_concentration.py
 include scripts/coverage_annular.py
 include scripts/coverage_full.py
 include scripts/digitize_nasa_tm_84521_series.py
