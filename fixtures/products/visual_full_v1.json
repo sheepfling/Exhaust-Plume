@@ -73,6 +73,7 @@
   "collision_diameter_m": 3.7e-10,
   "knudsen_limit": 0.01,
   "tail_stations": 161,
-  "max_train_pressure_ratio": 4.0,
+  "max_train_pressure_ratio": null,
+  "verification_rings": [32, 96],
   "unresolved_envelope": true
 }

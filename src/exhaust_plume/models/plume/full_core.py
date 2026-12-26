@@ -7,10 +7,37 @@ from math import log, pi, sqrt
 
 import numpy as np
 
-from exhaust_plume.models.plume.full_source import Discharge, FullPlumeCase
+from exhaust_plume.models.plume.full_source import Discharge, FullPlumeCase, design_exit
 from exhaust_plume.models.shock_train.annular import (
   AnnularCell, AnnularSections, AnnularStop, AnnularTrain, exit_rings, solve_annular_train,
 )
+
+
+@dataclass(frozen=True)
+class ReferenceGrid:
+  """Evidence for a single unmixed reference march at the actual nozzle pressure."""
+
+  rings: int
+  stop: str
+  cells: int
+  reference_decay_m: float | None
+  last_station_m: float
+  maximum_flux_error: float
+  minimum_temperature_K: float
+  minimum_axial_mach: float
+####
+
+
+def _grid(result: AnnularTrain) -> ReferenceGrid:
+  s = result.sections
+  if any(c.outlet_total_pressure_Pa > c.inlet_total_pressure_Pa*(1+1.e-7) for c in result.cells):
+    raise ValueError('Mass-weighted total pressure gain across a reference cycle')
+  ####
+  ma = s.axial_velocity_mps/np.sqrt(result.exit_state.gas.gamma*s.static_pressure_Pa/s.density_kgpm3)
+  return ReferenceGrid(result.settings.rings, result.stop.value, len(result.cells), result.shock_train_end_x_m,
+                       float(s.x_m[-1]), max(result.fluxes.max_relative_errors),
+                       float(np.min(s.static_temperature_K)), float(np.min(ma)))
+####
 
 
 @dataclass(frozen=True, eq=False)
@@ -29,6 +56,7 @@ class CoreFlow:
   cells: tuple[AnnularCell, ...] = ()
   fade_start_m: float | None = None
   window_stop: str | None = None
+  grids: tuple[ReferenceGrid, ...] = ()
 
   @property
   def x_m(self) -> np.ndarray:
@@ -195,7 +223,8 @@ def solve_core(case: FullPlumeCase, source: Discharge, *, reference: AnnularTrai
   if abs(ratio-1.) <= 1.e-10 and not source.lip_slope:
     return CoreFlow(source, 'matched', AnnularStop.MATCHED.value, None)
   ####
-  if ratio > case.max_train_pressure_ratio:
+  grids = ()
+  if case.max_train_pressure_ratio is not None and ratio > case.max_train_pressure_ratio:
     reason = 'outside-train-pressure-range'
     if not case.unresolved_envelope:
       return _window(case, source, reason)
@@ -210,15 +239,28 @@ def solve_core(case: FullPlumeCase, source: Discharge, *, reference: AnnularTrai
     else:
       result = solve_annular_train(source.design, pa, case.march, pressure_match_rtol=1.e-10, exit_lip_slope=source.lip_slope)
     ####
-    reason = result.stop.value
-    if result.stop == AnnularStop.DECAY:
-      fade = result.cells[-case.march.persistence_cells].start_x_m
-      return CoreFlow(source, 'train', reason, result.sections, result.cells, fade)
+    checks = [_grid(result)]
+    for rings in case.verification_rings:
+      settings = case.march.model_copy(update={'rings': rings})
+      e = design_exit(case.model_copy(update={'march': settings}))
+      checks.append(_grid(solve_annular_train(e, pa, settings, pressure_match_rtol=1.e-10, exit_lip_slope=source.lip_slope)))
     ####
-    if not case.unresolved_envelope or result.stop not in (AnnularStop.SONIC, AnnularStop.INVALID):
-      return CoreFlow(source, 'partial', reason, result.sections, result.cells)
+    grids = tuple(sorted(checks, key=lambda item: item.rings))
+    stops = {item.stop for item in grids}
+    reason = result.stop.value
+    if stops == {AnnularStop.DECAY.value}:
+      fade = result.cells[-case.march.persistence_cells].start_x_m
+      return CoreFlow(source, 'train', reason, result.sections, result.cells, fade, grids=grids)
+    ####
+    if AnnularStop.DECAY.value in stops:
+      reason = 'grid-disagreement'
+    ####
+    # A budget or distance limit is always a truncated calculation. A
+    # sonic or failed march can only feed a separately labeled estimate.
+    if not case.unresolved_envelope or stops - {AnnularStop.SONIC.value, AnnularStop.INVALID.value, AnnularStop.DECAY.value}:
+      return CoreFlow(source, 'partial', reason, result.sections, result.cells, grids=grids)
     ####
   ####
   sections, fade = _bulk(case, source)
-  return CoreFlow(source, 'bulk', reason, sections, fade_start_m=fade)
+  return CoreFlow(source, 'bulk', reason, sections, fade_start_m=fade, grids=grids)
 ####

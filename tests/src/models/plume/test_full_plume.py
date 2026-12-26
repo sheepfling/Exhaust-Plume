@@ -165,7 +165,7 @@ def test_normal_shock_transition_preserves_exit_flux_and_unchoked_limit():
 
 @pytest.mark.parametrize('ratio', [.04, 25., 500.])
 def test_unresolved_pressure_adjustment_is_explicit_and_keeps_no_wave_claim(ratio):
-  case = _case(ratio=ratio, ar=25., unresolved_envelope=True)
+  case = _case(ratio=ratio, ar=25., unresolved_envelope=True, max_train_pressure_ratio=4.)
   result = solve_full_plume(case)
   assert result.core.route == 'bulk'
   assert result.end_m and result.shock_end_m is None and not result.completed_cells
@@ -219,4 +219,34 @@ def test_reflection_and_similarity_of_the_entire_sweep():
   np.testing.assert_allclose(a.sections.center_m*ratio, b.sections.center_m, rtol=1.e-8)
   np.testing.assert_allclose(a.sections.radius_m*2, b.sections.radius_m, rtol=1.e-8)
   np.testing.assert_allclose(a.sections.layer_temperature_K, b.sections.layer_temperature_K, rtol=1.e-8)
+####
+
+
+def test_refinement_disagreement_withholds_a_cell_claim_and_preserves_each_stop():
+  case = _case(ratio=173.42, verification_rings=(64,), unresolved_envelope=True)
+  result = solve_full_plume(case)
+  assert [(g.rings, g.stop) for g in result.core.grids] == [(16, 'pressure-oscillation-decayed'), (64, 'axial-sonic-limit')]
+  assert result.core.stop == 'grid-disagreement' and result.core.route == 'bulk'
+  assert result.end_m and result.shock_end_m is None and not result.core.cells
+  strict = solve_full_plume(case.model_copy(update={'unresolved_envelope': False}))
+  assert strict.core.route == 'partial' and strict.end_m is None and strict.shock_end_m is None
+  assert strict.core.grids == result.core.grids
+  with pytest.raises(ValueError, match='distinct'):
+    _case(verification_rings=(16, 64))
+  ####
+####
+
+
+def test_strong_expansion_has_no_implicit_pressure_or_cell_cutoff():
+  from exhaust_plume.models.plume.full_plume import coupled_decay_distance
+
+  case = _case(ratio=6., ar=4., verification_rings=(8, 32))
+  result = solve_full_plume(case)
+  assert result.core.route == 'train' and result.shock_end_m is not None
+  assert len(result.core.grids) == 3 and len({g.cells for g in result.core.grids}) > 1
+  for g in result.core.grids:
+    assert g.reference_decay_m > 0 and g.maximum_flux_error < 1.e-9
+    actual = solve_full_plume(_case(ratio=6., ar=4., march=case.march.model_copy(update={'rings': g.rings})))
+    assert coupled_decay_distance(case, g.rings, g.reference_decay_m) == pytest.approx(actual.shock_end_m, rel=2.e-9)
+  ####
 ####

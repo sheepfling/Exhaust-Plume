@@ -337,7 +337,7 @@ def _rhs(state: np.ndarray, s: _Section, dm: np.ndarray, pa: float, gamma: float
 # The study changes throat area at fixed Mach, gamma and pressure ratio.
 # Only share dimensionless marches on exactly identical inputs. SI fields
 # and the independent flux audit are rebuilt for every physical nozzle.
-@lru_cache(maxsize=2)
+@lru_cache(maxsize=3)
 def _march(gamma: float, mach: float, ratio: float, xmax: float, lip_slope: float, **settings) -> tuple[np.ndarray, np.ndarray, list[int], AnnularStop]:
   """Nondimensionalize with nozzle radius, density and speed. Integrate with SSP RK2."""
   options = AnnularSettings(**settings)

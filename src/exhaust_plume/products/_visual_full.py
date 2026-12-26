@@ -13,12 +13,33 @@ import numpy as np
 from scipy.constants import g
 
 from exhaust_plume.contracts import canonical_digest
+from exhaust_plume.models.plume.full_plume import coupled_decay_distance
 from exhaust_plume.products._export_staging import stage_exports
 from exhaust_plume.products._full_mesh import CHANNELS, display_indices, plume_glb
 from exhaust_plume.products._visual_regions import _reject_collisions
 from exhaust_plume.products.full_regions import (
   FullPlumeCase, PlumeFlow, axis_and_rim, dilution_points, dimensions, disturbance_limits, radial_edges, sample_sr, sample_xyz as sample_xyz_fn, solve_full_plume, state_ranges,
 )
+
+
+def _core_knudsen(flow: PlumeFlow) -> float | None:
+  """Largest local hard-sphere estimate before the imposed final transfer.
+
+  Use the actual unmixed diameter and each ring's gas state. Exclude
+  the prescribed taper, where the diameter tends to zero by design.
+  """
+  core, s = flow.core, flow.sections
+  if core.sections is None:
+    return None
+  ####
+  count = min(len(s.arc_m), len(core.x_m))
+  if core.fade_start_m is not None:
+    count = min(count, int(np.searchsorted(core.x_m, core.fade_start_m, side='right')))
+  ####
+  kn = flow.case.knudsen(core.sections.static_pressure_Pa[:count], core.sections.static_temperature_K[:count],
+                         2*s.core_radius_m[:count, None])
+  return float(np.max(kn))
+####
 
 
 def full_record(flow: PlumeFlow) -> dict:
@@ -29,6 +50,12 @@ def full_record(flow: PlumeFlow) -> dict:
   size = dimensions(s)
   mixed = s.layer_mass_flow_kgps[-1] > 0
   cell_claim = core.route in ('train', 'partial', 'matched', 'subsonic')
+  grids = []
+  for grid in core.grids:
+    candidate = grid.reference_decay_m
+    mapped = coupled_decay_distance(case, grid.rings, candidate) if candidate is not None else None
+    grids.append(dict(asdict(grid), coupled_candidate_m=mapped))
+  ####
   cells = []
   for cell in core.cells[:flow.completed_cells]:
     i, j = cell.start_station, cell.end_station
@@ -49,6 +76,7 @@ def full_record(flow: PlumeFlow) -> dict:
     'exit_diameter_m': src.diameter_m, 'design_pressure_Pa': src.design.static_pressure_Pa,
     'ambient_knudsen': case.ambient_knudsen, 'ambient_scale_height_m': scale,
     'uniform_atmosphere_caution': bool(scale and max(size.maximum_diameter_m, size.path_length_m) > .1*scale),
+    'radial_checks': grids, 'maximum_core_knudsen': _core_knudsen(flow),
     'route': core.route, 'train_status': core.stop, 'stop': flow.stop, 'extent_driver': list(flow.extent_driver),
     'wind_coupled': bool(case.wind_speed and core.route != 'free'),
     'wave_count': flow.completed_cells if cell_claim else None, 'cells': cells,

@@ -67,7 +67,8 @@ class FullPlumeCase(_FiniteModel):
   collision_diameter_m: float = Field(default=3.7e-10, gt=0)
   knudsen_limit: float = Field(default=.01, gt=0)
   tail_stations: int = Field(default=161, ge=8, le=10000)
-  max_train_pressure_ratio: float = Field(default=4., gt=1)
+  max_train_pressure_ratio: float | None = Field(default=None, gt=1)
+  verification_rings: tuple[int, ...] = ()
   unresolved_envelope: bool = False
 
   @model_validator(mode='after')
@@ -83,6 +84,10 @@ class FullPlumeCase(_FiniteModel):
     ####
     if self.gas.gamma > 2 or self.ambient_gas.gamma > 2:
       raise ValueError('The extent study requires 1 < gamma <= 2')
+    ####
+    grids = (*self.verification_rings, self.march.rings)
+    if min(grids) < 8 or len(set(grids)) != len(grids):
+      raise ValueError('Use distinct radial grids with at least eight rings each')
     ####
     contour = self.contour
     if (contour is None) != (self.family == 'round'):

@@ -47,6 +47,52 @@ class Dimensions:
   widest_at_m: float
   tip_diameter_m: float
   volume_m3: float
+  bounds_min_m: tuple[float, float, float]
+  bounds_max_m: tuple[float, float, float]
+####
+
+
+def _bounds(s: PlumeSections):
+  """Enclose all swept disks, including extrema between sampled stations.
+
+  Projection of the unit disk onto each axis is monotone along a
+  monotonically turning planar chord. The larger endpoint factor times
+  the linearly interpolated radius bounds this whole interval. Bisect
+  wherever this bound might noticeably exceed sampled support.
+  """
+  def projection(n):
+    return np.sqrt(np.stack((n[:, 1]**2+n[:, 2]**2, n[:, 0]**2+n[:, 2]**2,
+                             n[:, 0]**2+n[:, 1]**2), axis=1))/np.linalg.norm(n, axis=1)[:, None]
+  ####
+
+  radius = s.radius_m[:, None]
+  extent = radius*projection(s.tangent)
+  low, high = (s.center_m-extent).min(axis=0), (s.center_m+extent).max(axis=0)
+  out_low, out_high = low.copy(), high.copy()
+  tol = 1.e-8*float(radius.max())
+  samples = np.column_stack((s.center_m, radius, s.tangent))
+  a, b = samples[:-1], samples[1:]
+  while len(a):
+    factor = np.maximum(projection(a[:, 4:]), projection(b[:, 4:]))
+    lower = np.minimum(a[:, :3]-factor*a[:, 3:4], b[:, :3]-factor*b[:, 3:4])
+    upper = np.maximum(a[:, :3]+factor*a[:, 3:4], b[:, :3]+factor*b[:, 3:4])
+    refine = ((lower < low-tol) | (upper > high+tol)).any(axis=1)
+    if np.any(~refine):
+      out_low = np.minimum(out_low, lower[~refine].min(axis=0))
+      out_high = np.maximum(out_high, upper[~refine].max(axis=0))
+    ####
+    if not refine.any():
+      break
+    ####
+    a, b = a[refine], b[refine]
+    mid = .5*(a+b)
+    extent = mid[:, 3:4]*projection(mid[:, 4:])
+    low = np.minimum(low, (mid[:, :3]-extent).min(axis=0))
+    high = np.maximum(high, (mid[:, :3]+extent).max(axis=0))
+    a, b = np.vstack((a, mid)), np.vstack((mid, b))
+  ####
+  return ((float(out_low[0]), float(out_low[1]), float(out_low[2])),
+          (float(out_high[0]), float(out_high[1]), float(out_high[2])))
 ####
 
 
@@ -69,7 +115,7 @@ def dimensions(s: PlumeSections) -> Dimensions:
   i = int(np.argmax(s.radius_m))
   x, y, z = (float(v) for v in s.center_m[-1])
   return Dimensions(float(s.arc_m[-1]), x, float(np.hypot(y, z)), (x, y, z), 2*float(s.radius_m[i]),
-                    float(s.arc_m[i]), 2*float(s.radius_m[-1]), pi*volume)
+                    float(s.arc_m[i]), 2*float(s.radius_m[-1]), pi*volume, *_bounds(s))
 ####
 
 

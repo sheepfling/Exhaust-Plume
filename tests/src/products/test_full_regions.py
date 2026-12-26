@@ -26,6 +26,7 @@ FIXTURE = Path(__file__).resolve().parents[3] / 'fixtures/products/visual_full_v
 def _case(**changes):
   raw = json.loads(FIXTURE.read_bytes())
   raw['march']['rings'] = 16
+  raw['verification_rings'] = []
   raw.update(changes)
   return FullPlumeCase.model_validate_json(json.dumps(raw))
 ####
@@ -232,4 +233,25 @@ def test_empty_mesh_stops_and_no_wind_expansion_mesh_channels(tmp_path):
   summary = json.loads(paths[0].read_bytes())
   assert summary['sample']['status'] == 'outside' and summary['mesh_channel'] is None
   assert summary['retained']['volume_m3'] == 0. and summary['plume_end_m'] is None
+####
+
+
+def test_coordinate_bounds_enclose_disks_between_stations(washed):
+  s = washed.sections
+  size = dimensions(s)
+  low, high = np.array(size.bounds_min_m), np.array(size.bounds_max_m)
+  # The tip's oblique end cap extends beyond the last center coordinate.
+  assert high[0] > size.axial_reach_m
+  assert low[1] < size.tip_center_m[1] < 0 < size.tip_center_m[2] < high[2]
+  for t in np.linspace(0., 1., 41):
+    def interpolate(a):
+      return (1-t)*a[:-1]+t*a[1:]
+    ####
+    center = interpolate(s.center_m)
+    normal = interpolate(s.tangent)
+    normal /= np.linalg.norm(normal, axis=1)[:, None]
+    half = np.sqrt(np.maximum(0., 1.-normal**2))*interpolate(s.radius_m)[:, None]
+    assert np.all(center-half >= low-1.e-9)
+    assert np.all(center+half <= high+1.e-9)
+  ####
 ####

@@ -132,14 +132,13 @@ def terminal_dilution(case: FullPlumeCase, source: Discharge) -> dict[str, float
 ####
 
 
-def _trajectory(case: FullPlumeCase, core: CoreFlow):
+def _equations(case: FullPlumeCase, e: Discharge):
   """Integrate in reference-core distance, then in log dilution to the final event.
 
   All coordinates here use exit diameters. The entrainment law is evaluated
   on the pressure-matched equivalent of the whole section. Its effective
   radius is used for entrainment only, never substituted for a physical rim.
   """
-  e = core.source
   D, m, j = e.diameter_m, e.mass_flow_kgps, e.impulse_mps
   pa, ta, w = case.ambient_pressure_Pa, case.ambient_temperature_K, case.wind_speed
   re, ra = case.gas.specific_gas_constant_JpkgK, case.ambient_gas.specific_gas_constant_JpkgK
@@ -179,16 +178,35 @@ def _trajectory(case: FullPlumeCase, core: CoreFlow):
     return np.array((1., dx, dy))/dq
   ####
 
-  def integrate(rhs, grid, initial):
-    sol = solve_ivp(rhs, (grid[0], grid[-1]), initial, t_eval=grid, method='DOP853', rtol=2.e-10, atol=1.e-12)
-    if not sol.success or len(sol.t) != len(grid):
-      raise ValueError('Failed to integrate plume entrainment and centerline')
-    ####
-    return np.asarray(sol.y)
-  ####
+  return along_reference, along_dilution
+####
 
+
+def _integrate(rhs, grid, initial):
+  sol = solve_ivp(rhs, (grid[0], grid[-1]), initial, t_eval=grid, method='DOP853', rtol=2.e-10, atol=1.e-12)
+  if not sol.success or len(sol.t) != len(grid):
+    raise ValueError('Failed to integrate plume entrainment and centerline')
+  ####
+  return np.asarray(sol.y)
+####
+
+
+def coupled_decay_distance(case: FullPlumeCase, rings: int, reference_end_m: float) -> float:
+  """Transform one grid's reference endpoint with that grid's projected discharge."""
+  adjusted = case.model_copy(update={'march': case.march.model_copy(update={'rings': rings})})
+  e = discharge(adjusted)
+  rhs, _ = _equations(adjusted, e)
+  path = _integrate(rhs, np.array((0., reference_end_m/e.diameter_m)), np.zeros(4))
+  return float(path[0, -1]*e.diameter_m)
+####
+
+
+def _trajectory(case: FullPlumeCase, core: CoreFlow):
+  e = core.source
+  D, j, w, mixing = e.diameter_m, e.impulse_mps, case.wind_speed, case.mixing
+  along_reference, along_dilution = _equations(case, e)
   ref = core.x_m/D
-  near = integrate(along_reference, ref, np.zeros(4)) if len(ref) > 1 else np.zeros((4, 1))
+  near = _integrate(along_reference, ref, np.zeros(4)) if len(ref) > 1 else np.zeros((4, 1))
   s, x, y, q = near
   scale = np.exp(-mixing.core_radius_exponent*q)
   if core.fade_start_m is not None:
@@ -217,7 +235,7 @@ def _trajectory(case: FullPlumeCase, core: CoreFlow):
           grid = np.insert(grid, np.searchsorted(grid, event), event)
         ####
       ####
-      tail = integrate(along_dilution, grid, near[:3, -1])
+      tail = _integrate(along_dilution, grid, near[:3, -1])
       s, x, y = np.concatenate((near[:3], tail[:, 1:]), axis=1)
       q = np.r_[q, grid[1:]]
       scale = np.r_[scale, np.zeros(len(grid)-1)]
