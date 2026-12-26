@@ -58,7 +58,7 @@
   },
   "mixing": {
     "shear_coefficient": 0.06,
-    "crossflow_coefficient": 0.3,
+    "crossflow_coefficient": 1.0,
     "initial_development": 0.1,
     "development_diameters": 6.0,
     "core_radius_exponent": 1.0

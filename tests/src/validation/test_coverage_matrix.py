@@ -641,8 +641,8 @@ def test_full_operating_points_pair_still_and_wind_across_geometry_and_altitude(
 
   runs = _csv('full_plumes_v1.csv')
   by_id = {r['case_id']: r for r in runs}
-  assert len(runs) == len(by_id) == 1652
-  assert Counter(r['suite'] for r in runs) == {'original': 432, 'contour': 400, 'altitude': 480, 'reservoir': 288, 'vacuum': 52}
+  assert len(runs) == len(by_id) == 1871
+  assert Counter(r['suite'] for r in runs) == {'original': 432, 'contour': 448, 'altitude': 504, 'reservoir': 432, 'vacuum': 55}
   original = {c.case_id for _, c in study_cases()}
   assert {r['source_id'] for r in runs if r['suite'] == 'original'} == original
   groups = {r['id']: r for r in _csv('matrix_v1.csv') if int(r['full_attempts'])}
@@ -658,18 +658,20 @@ def test_full_operating_points_pair_still_and_wind_across_geometry_and_altitude(
   assert {(float(r['throat_m2']), float(r['reservoir_K']), float(r['gamma'])) for r in alt} == {(.01, 800., 1.4)}
   for h in ALTITUDES_KM:
     at = [r for r in alt if int(r['geopotential_altitude_km']) == h and r['shape'] == 'straight']
-    assert len({(r['nozzle'], r['area_ratio'], r['lip_angle_deg']) for r in at}) == 20
-    assert len({float(r['area_ratio']) for r in at}) == 8
+    assert len({(r['nozzle'], r['area_ratio'], r['lip_angle_deg']) for r in at}) == 21
+    assert len({float(r['area_ratio']) for r in at}) == 9
     assert {4., 9., 25., 64.} <= {float(r['area_ratio']) for r in at}
-    assert {1.36, 1.63, 2., 2.22} == {float(r['design_mach']) for r in at if float(r['area_ratio']) < 4.}
+    assert {1., 1.36, 1.63, 2., 2.22} == {float(r['design_mach']) for r in at if float(r['area_ratio']) < 4.}
     assert len({(r['ambient_Pa'], r['ambient_K']) for r in at}) == 1
   ####
   power = [r for r in runs if r['suite'] == 'reservoir']
   assert {float(r['reservoir_to_ambient_ratio']) for r in power} == set(PRESSURE_RATIOS)
   assert {float(r['ambient_Pa']) for r in power} == {101325.}
   assert {float(r['ambient_K']) for r in power} == {300.}
-  assert {r['discharge'] for r in power} == {'unchoked', 'internal-shock', 'supersonic'}
-  assert len({r['source_id'] for r in runs}) == 804
+  assert {r['discharge'] for r in power} == {'unchoked', 'internal-shock', 'supersonic', 'sonic'}
+  assert len({r['source_id'] for r in runs}) == 855
+  assert Counter(float(r['crosswind_mps']) for r in power if r['route'] == 'rejected') == {5.: 4, 50.: 21}
+  assert Counter(float(r['crosswind_mps']) for r in power) == {0.: 108, 1.: 108, 5.: 108, 50.: 108}
   for row in runs:
     still = by_id[row['source_id']+'-still']
     assert float(still['crosswind_mps']) == float(still['crosswind_drift_m']) == 0.
@@ -681,9 +683,15 @@ def test_full_operating_points_pair_still_and_wind_across_geometry_and_altitude(
     wind = by_id[row['source_id']+'-wind']
     assert float(wind['crosswind_mps']) == 50.
     if row['suite'] == 'reservoir':
+      light = by_id[row['source_id']+'-light']
       breeze = by_id[row['source_id']+'-breeze']
-      assert float(breeze['crosswind_mps']) == 5.
-      assert breeze['route'] == still['route'] and float(breeze['crosswind_drift_m']) > 0.
+      assert float(light['crosswind_mps']) == 1. and float(breeze['crosswind_mps']) == 5.
+      assert light['route'] == still['route'] and float(light['crosswind_drift_m']) > 0.
+      if breeze['route'] == 'rejected':
+        assert float(breeze['area_ratio']) == 64. and wind['route'] == 'rejected'
+      else:
+        assert breeze['route'] == still['route'] and float(breeze['crosswind_drift_m']) > 0.
+      ####
     ####
     for key in ('exit_mass_flow_kgps', 'exit_temperature_K', 'net_thrust_N', 'ambient_Pa', 'ambient_K', 'discharge'):
       assert row[key] == still[key]
@@ -706,12 +714,14 @@ def test_full_operating_points_pair_still_and_wind_across_geometry_and_altitude(
 def test_full_endpoints_require_mixing_and_wave_claims_require_every_grid():
   runs = _csv('full_plumes_v1.csv')
   assert Counter(r['route'] for r in runs) == {
-    'train': 554, 'matched': 64, 'subsonic': 165, 'bulk': 606, 'free': 250, 'rejected': 13,
+    'train': 566, 'matched': 70, 'subsonic': 223, 'bulk': 720, 'free': 267, 'rejected': 25,
   }
   grids = (32, 64, 96)
-  assert sum(r['train_status'] == 'grid-disagreement' for r in runs) == 178
-  assert sum(r['train_status'] == 'axial-sonic-limit' for r in runs) == 428
-  assert sum(len({r[f'cells_{n}'] for n in grids}) > 1 for r in runs if r['route'] == 'train') == 359
+  assert sum(r['train_status'] == 'grid-disagreement' for r in runs) == 182
+  assert sum(r['train_status'] == 'axial-sonic-limit' for r in runs) == 460
+  assert sum(r['train_status'] == 'sonic-exit' for r in runs) == 78
+  assert sum(bool(r['plume_end_m']) for r in runs) == 1579
+  assert sum(len({r[f'cells_{n}'] for n in grids}) > 1 for r in runs if r['route'] == 'train') == 368
   for r in runs:
     assert r['production_allowed'] == 'no'
     if r['route'] == 'rejected':
@@ -719,6 +729,13 @@ def test_full_endpoints_require_mixing_and_wave_claims_require_every_grid():
       assert not any(r[k] for k in ('complete_cells', 'retained_length_m', 'plume_end_m', 'shock_end_m',
                                     'min_temperature_K', 'relative_error_bound', 'axial_m', 'volume_m3'))
       continue
+    ####
+    if float(r['area_ratio']) == 1.:
+      assert float(r['design_mach']) == 1. and r['discharge'] in ('unchoked', 'sonic')
+      assert r['route'] != 'train' and not r['stop_64']
+      if r['route'] == 'bulk':
+        assert r['train_status'] == 'sonic-exit' and float(r['exit_mach']) == 1.
+      ####
     ####
     for fraction in ('90pct', '99pct'):
       width = float(r['max_diameter_carrying_'+fraction+'_m'])
@@ -778,6 +795,14 @@ def test_full_viewer_contains_reproducible_inputs_for_every_csv_entry():
       continue
     ####
     assert data['plots'][entry['plot']]['geometry']
+    assert bool(entry['wind_control']) == bool(row['control_stop'])
+    for key, value in (entry['wind_control'] or {}).items():
+      if isinstance(value, (int, float)):
+        assert float(row['control_'+key]) == value
+      else:
+        assert row['control_'+key] == (value or '')
+      ####
+    ####
     if entry['cells']:
       assert len(entry['cells']) == entry['wave_count']
       assert entry['cells'][-1]['end_m'] == entry['shock_end_m']
@@ -793,11 +818,43 @@ def test_full_viewer_contains_reproducible_inputs_for_every_csv_entry():
 
 def test_full_sensitivity_keeps_core_and_mixing_stops_distinct():
   controls = _csv('full_sensitivity_v1.csv')
-  assert len(controls) == 24 and all(r['production_allowed'] == 'no' for r in controls)
+  assert len(controls) == 26 and all(r['production_allowed'] == 'no' for r in controls)
   mix = [r for r in controls if r['changed_parameter'] == 'crossflow_coefficient']
-  assert len(mix) == 2 and float(mix[0]['plume_end_m']) > 3*float(mix[1]['plume_end_m'])
+  assert [float(r['value']) for r in mix] == [.15, .3, .6, 1.5]
+  assert float(mix[0]['plume_end_m']) > 3*float(mix[2]['plume_end_m'])
+  assert float(mix[1]['plume_end_m']) == pytest.approx(491.1732)
   traces = [r for r in controls if r['changed_parameter'] == 'radial_relaxation']
   assert [r['cells'] for r in traces] == ['26', '9']
   assert traces[0]['plume_end_m'] == traces[1]['plume_end_m']
   assert {'exhaust', 'relative-speed', 'temperature'} == {r['extent_driver'] for r in controls}
+####
+
+
+def test_wind_controls_cover_every_coupled_endpoint_and_preserve_earlier_reference():
+  runs = _csv('full_plumes_v1.csv')
+  assert sum(bool(r['control_stop']) for r in runs) == 885
+  for row in runs:
+    assert float(row['crossflow_coefficient']) == 1.
+    if not (row['wind_coupled'] == 'True' and row['plume_end_m']):
+      assert all(not v for k, v in row.items() if k.startswith('control_'))
+      continue
+    ####
+    assert float(row['control_coefficient']) == .3
+    assert row['control_stop'] == 'mixed-to-thresholds'
+    assert float(row['control_relative_error_bound']) <= 1.e-7
+    for quantity in ('axial_m', 'crosswind_drift_m', 'max_diameter_m', 'volume_m3'):
+      assert float(row['control_'+quantity]) > 0.
+    ####
+    assert float(row['control_plume_end_m']) > float(row['plume_end_m'])
+    if row['route'] == 'train':
+      assert float(row['control_shock_end_m']) > float(row['shock_end_m'])
+    ####
+  ####
+  example = next(r for r in runs if r['case_id'] == 'T2-A2-G2-under-wind')
+  assert float(example['plume_end_m']) == pytest.approx(156.97934)
+  assert float(example['control_plume_end_m']) == pytest.approx(491.1732)
+  reference = next(r for r in _csv('full_sensitivity_v1.csv') if r['changed_parameter'] == 'crossflow_coefficient' and float(r['value']) == .3)
+  for key in ('shock_end_m', 'plume_end_m', 'axial_m', 'crosswind_drift_m', 'max_diameter_m', 'volume_m3'):
+    assert example['control_'+key] == reference[key]
+  ####
 ####

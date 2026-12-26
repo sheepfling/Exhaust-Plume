@@ -2,7 +2,8 @@
 
 [Explore plumes](coverage/full.html) · [Dimensions and gas ranges](coverage/full_plumes_v1.csv) ·
 [Change one input](coverage/full_sensitivity_v1.csv) · [Pressure comparison](coverage/pressure.html) ·
-[Mixing comparison](coverage/mixing.html) · [Coverage matrix](coverage/index.html)
+[Mixing comparison](coverage/mixing.html) · [Wind comparison](coverage/crosswind.html) ·
+[Coverage matrix](coverage/index.html)
 
 ## What is the size?
 
@@ -24,15 +25,15 @@ define visibility, safety, detectability or an abrupt physical boundary.
 
 | Distance or size | [Still air](coverage/full.html#T2-A2-G2-under-still) | [50 m/s transverse wind](coverage/full.html#T2-A2-G2-under-wind) |
 | --- | ---: | ---: |
-| Pressure decay at 64 rings | 9.31 m | 9.24 m |
-| Whole-section exhaust fraction of 10% | 18.7 m | 17.8 m |
-| Whole-section exhaust fraction of 5% | 37.3 m | 33.9 m |
-| Every ring within 10 K of ambient | 179.7 m | 189.0 m |
-| Every ring within 20 m/s of the surrounding air | 203.1 m | 108.1 m |
-| Whole-section exhaust fraction of 1% | 186.1 m | 194.8 m |
-| **Full path to all three limits** | **368.5 m** | **491.2 m** |
-| Axial reach of tip center | 368.5 m | 135.5 m |
-| Drift of tip center | 0 m | 451.5 m |
+| Pressure decay at 64 rings | 9.31 m | 8.46 m |
+| Whole-section exhaust fraction of 10% | 18.7 m | 11.9 m |
+| Whole-section exhaust fraction of 5% | 37.3 m | 18.2 m |
+| Every ring within 10 K of ambient | 179.7 m | 66.1 m |
+| Every ring within 20 m/s of the surrounding air | 203.1 m | 41.6 m |
+| Whole-section exhaust fraction of 1% | 186.1 m | 67.9 m |
+| **Full path to all three limits** | **368.5 m** | **157.0 m** |
+| Axial reach of tip center | 368.5 m | 49.2 m |
+| Drift of tip center | 0 m | 138.4 m |
 | Maximum diameter carrying 90% of the exhaust | 68.2 m | 24.6 m |
 | Maximum diameter carrying 99% of the exhaust | 96.1 m | 28.2 m |
 | Maximum outer diameter | 136.0 m | 29.6 m |
@@ -40,14 +41,19 @@ define visibility, safety, detectability or an abrupt physical boundary.
 This example has a 0.339 m circular exit, 0.01 m² throat, area ratio 9,
 reservoir at 2.0265 MPa and 800 K, and dry air at 14.45 kPa and 300 K.
 Both primary runs count 14 cycles. The 96-ring grid counts 15. The
-crosswind case extends to x = 150.2 m and y = 453.2 m when the rim is
+crosswind case extends to x = 63.9 m and y = 140.0 m when the rim is
 included. Its regions span 156.2–404.8 K and 6.66–20.83 kPa. Peak Mach
 is 4.54. The last section is 0.505% exhaust by mass on average when the
 most concentrated ring reaches 1%. Requiring 0.5% in every ring extends
-the path to 1.33 km. Changing the crossflow coefficient alone from
-0.15 to 0.6 changes the 1% prediction from 928 to 256 m. The
-[sensitivity runs](coverage/full_sensitivity_v1.csv) are a set of model
-variations, with no probabilities attached.
+the path to 409.8 m.
+
+**Wind is a major uncertainty.** In this example the earlier transverse
+coefficient of 0.30 gives a 491.2 m path. The updated choice of 1.00 gives
+157.0 m. Both reach the same dilution and almost identical final width.
+The assumed rate of air intake changes where this happens. In the
+[sensitivity runs](coverage/full_sensitivity_v1.csv), coefficients of
+0.15, 0.60 and 1.50 give paths of 928, 256 and 106 m. These comparisons
+measure sensitivity to assumptions. They supply no probabilities.
 
 **Use these as exploratory estimates.** The cold-air pressure comparison
 misses some peaks and misplaces others. The path, entrainment, dilution,
@@ -63,10 +69,16 @@ screening aids and cannot establish validity below either limit.
 | --- | --- | --- |
 | Repeated cells | Pressure and gas state in concentric core rings, the mixed layer and the tail | Every tested grid reached pressure decay. Counts and locations can vary by grid. |
 | Matched or subsonic | A pressure-matched discharge and mixing region | The assumed exit generates no external pressure train. A matched inclined exit can still generate waves. |
-| Bulk estimate | Approximate pressure adjustment and downstream mixing | At least one wave calculation stopped early. Cell count and shock end are unknown. |
+| Bulk estimate | Approximate pressure adjustment and downstream mixing | The exit is sonic or a wave calculation stopped early. Cell count and shock end are unknown. |
 | Expansion window | Unmixed rings over the retained distance | Ambient coupling is unsupported. Length, width and volume refer to this window alone. |
 | Rejected turn | Input and nozzle discharge only | The sections may overlap under strong crossflow. No plume size, field or mesh is offered. |
 | Truncated calculation | Retained part of a strict solve or a user-limited run | The requested endpoint has not been established. Check the stop reason and separate cell history. |
+
+Of 1,871 attempts, 566 reach pressure decay on all three grids. Another
+293 start with a matched or subsonic discharge, and 720 supply a bulk
+estimate only. Together these give 1,579 modeled endpoints. There are
+267 launch windows and 25 rejected sweeps. In 368 of the 566 decayed
+runs the number of cycles changes with grid resolution.
 
 The [operating table](coverage/full_plumes_v1.csv) includes every run,
 including failures of the pressure calculation. Blank distances and cell
@@ -90,12 +102,14 @@ shows an altitude track for a fixed nozzle and reservoir.
   0.01 m², total pressure 2.0265 MPa, total temperature 800 K and γ = 1.4.
   Four more parallel designs have area ratios 1.094, 1.275, 1.6875 and
   2.041, selected for Mach 1.36, 1.63, 2 and 2.22 in ideal expansion.
+  A circular converging outlet with area ratio 1 completes the 21 designs.
 - The [reservoir sweep](coverage/full.html#npr-roundM200-8-wind) uses
-  all eight parallel designs in air at 101,325 Pa and 300 K. The total
+  all nine round designs in air at 101,325 Pa and 300 K. The total
   pressure is 1.02, 1.1, 1.25, 1.5, 2, 3, 5, 8, 12, 30, 60 or 100 times
-  ambient. Wind inputs are 0, 5 and 50 m/s. This sweep includes weak
-  unchoked discharges. Thirteen slow internal-shock exits fail the sweep
-  check in the strongest wind. The 5 m/s cases remain separate.
+  ambient. Wind inputs are 0, 1, 5 and 50 m/s. This sweep includes weak
+  unchoked discharges. For slow internal-shock exits the sweep check
+  rejects 21 turns at 50 m/s and four at 5 m/s. The 1 m/s field is
+  available for all 108 reservoir inputs.
 - The broader pressure sweep also uses 0.001 and 0.1 m² throats. The
   original parallel exits cross three area ratios and three paired gas
   settings (γ and total temperature). Contour coverage is narrower at
@@ -116,7 +130,11 @@ The light and dark colors show the range for the current map. The links
 retain the throat, gas and wind settings. Select **Shock train**
 to zoom, click the pressure strip to inspect a cell, or use the sliders
 to probe the section. Compare other nozzles or atmospheres in the table.
-Use **Save input JSON** and substitute its path in this command. The
+In the 885 coupled wind cases expand **Wind sensitivity** to compare
+dimensions with the previous coefficient. The CSV stores those results in
+the `control_*` columns. **Save alternate input JSON** reproduces the
+alternative with the CLI. Use **Save input JSON** for the selected run.
+Substitute the file path in this command. The
 [example](../fixtures/products/visual_full_v1.json) is the wind case above.
 
 ```bash
@@ -204,6 +222,14 @@ unchoked exit uses the isentropic subsonic relation. For the underlying
 relations see NASA's [isentropic flow](https://www.grc.nasa.gov/www/k-12/airplane/isentrop.html)
 and [normal shock](https://www.grc.nasa.gov/www/k-12/airplane/normal.html) summaries.
 
+A converging outlet uses `geometry.family = "circular-convergent"` and
+the throat as the exit. Above the critical back pressure the exit is
+subsonic. At or below it the exit is sonic. Thrust includes the difference
+between exit and ambient pressures times the actual exit area. The axial
+supersonic march is singular at Mach 1. For a sonic outlet the model
+can start mixing at matched pressure, give a bulk approximation for
+underexpansion, or retain just the unmixed expansion in a strict run.
+
 The [core calculation](../src/exhaust_plume/models/plume/full_core.py)
 runs a conservative annular march. Adjacent cells share the entire
 profile. Radial motion reverses and returns to its original sense to
@@ -268,8 +294,11 @@ Entrainment uses a pressure-matched equivalent radius and density for the
 whole section. The shear and transverse contributions combine by root sum
 of squares. The shear coefficient is 0.06 and grows from 10% of its final
 value over a six-equivalent-diameter exponential scale. The transverse
-coefficient is 0.30. The model assumes circular profiles and no azimuthal
-shock distortion. Temperature can rise before it falls as kinetic energy
+mass intake per metre is the coefficient times the equivalent diameter,
+ambient density and magnitude of the wind component normal to the axis.
+The atlas and example explicitly use a coefficient of 1.00. A case
+that omits this setting keeps the earlier API default of 0.30. The
+model assumes circular profiles and no azimuthal shock distortion. Temperature can rise before it falls as kinetic energy
 becomes heat. The endpoint uses the final crossing of either thermal limit,
 the velocity threshold, the exhaust threshold and complete core transfer.
 
@@ -284,7 +313,7 @@ accuracy, correct shock topology or realistic spreading rates.
 A hard-sphere mean free path divided by exit diameter screens the ambient.
 The example collision diameter is 3.7 × 10⁻¹⁰ m and the chosen Knudsen
 limit is 0.01. Vacuum or an ambient above that limit gives an unmixed
-expansion window for a supersonic expanding source. The first relevant
+expansion window for a sonic or supersonic expanding source. The first relevant
 pressure, density or local continuum limit bounds the window. The default
 density limit is 0.0001 of the exit density. Ambient entrainment, wind
 and an eventual endpoint remain unknown. A kinetic transition, a chosen
@@ -306,6 +335,15 @@ The [mixing screen](coverage/mixing.html) compares both profiles with
 The radial solution reduces the root mean square error in all ten channels.
 In THX5 the speed error drops from 111.3 to 30.6 m/s and the temperature
 error from 23.4 to 12.1 K. Large local errors remain. Neither experiment
-tests curved plumes, the remote 1% limit or the low-density window. The
-[roadmap](product_suite_master_plan_v1.md) tracks the outstanding
-numerical, experimental and operating-range work.
+tests curved plumes, the remote 1% limit or the low-density window.
+
+The [two wind comparisons](coverage/crosswind.html) cover 61 readings.
+With the projected width the position error in the measurement plane
+fell from 7.73 to 2.16 diameters RMS on [16 subsonic cases](validation/supplements/nasa_tp_1506_crosswind_v1/README.md).
+On the [separate sonic experiment](validation/supplements/nasa_tm_20210024918_trajectory_v1/README.md)
+penetration error fell from 26.07 to 10.66 diameters RMS. The axis still
+penetrates too far on average. Fifteen measured locations lie outside
+the estimated rim. The comparisons favor one entrainment assumption
+over another. They do not establish absolute accuracy or verify the
+distant mixing thresholds. The [roadmap](product_suite_master_plan_v1.md)
+tracks the outstanding numerical, experimental and operating-range work.

@@ -4,6 +4,7 @@
 [Plume dimensions and gas properties](coverage/full_plumes_v1.csv) ·
 [Pressure comparison](coverage/pressure.html) ·
 [Velocity, temperature and width](coverage/mixing.html) ·
+[Turning in wind](coverage/crosswind.html) ·
 [Sizing guide](full_plumes.md) ·
 [Straight first cells](coverage/regions.html) ·
 [Shock trains](coverage/train.html) ·
@@ -32,6 +33,8 @@ nozzle comparison to map one quantity across all sampled combinations.
 Read path length, axial reach, drift, widest section and outer bounds.
 Check the diameters transporting 90% and 99% of the exhaust mass flow.
 Compare the 1% section average with the last ring to reach 1%.
+For a washed plume, expand **Wind sensitivity** to see how two
+assumptions about air entering the plume change its dimensions.
 Follow pressure, temperature, density, Mach, speed and exhaust mass fraction
 from the exit through each resolved cell. Compare distances to pressure
 decay, thermal recovery, speed recovery and dilution. Choose a threshold
@@ -49,10 +52,12 @@ ratios lose axial supersonic flow, which fail numerically and which are
 sensitive to grid refinement. The [seven pressure comparisons](coverage/pressure.html)
 show that meeting the decay criterion still leaves errors in spacing and
 amplitude. [Two still-air comparisons](coverage/mixing.html) favor the
-radial mixing profile. Width still changes with refinement. Test the
-curved path, spreading rate and distant concentration against measured
-jets. Keep rarefied sections open until the change
-of flow model and the observation limit can be justified.
+radial mixing profile. Width still changes with refinement.
+[Two crosswind comparisons](coverage/crosswind.html) favor the full
+projected width for entrainment. Resolve the remaining penetration
+bias, then test spreading rate and distant concentration against measured
+jets. Keep rarefied sections open until the change of flow model and
+the observation limit can be justified.
 
 ### Separate component views
 
@@ -106,7 +111,7 @@ failures remain visible below and still limit the physical claims.
 
 <!-- coverage:start -->
 
-Screening baseline `decca8ba` · 2026-12-26
+Screening baseline `3249948f` · 2026-12-26
 
 **3,276 planning groups · 10 original shock groups · 216 original shock points · 0 products externally accepted.**
 
@@ -122,15 +127,15 @@ The original shock study covers steady, straight, equivalent circular nozzles wi
 
 [Compare nozzles and atmospheres](coverage/full.html) · [Operating data](coverage/full_plumes_v1.csv) · [Sensitivity](coverage/full_sensitivity_v1.csv) · [Methods and limits](full_plumes.md)
 
-**1,652 runs in 94 planning groups.** 554 reach pressure decay after repeated cells. 64 have
-matched axial exits. Of the 165 usable subsonic exits, 24 are unchoked and 141 follow a modeled
-internal shock. 606 have a separate bulk estimate with unresolved shocks. 250 only show a launch
-window. 13 turns fail the unique-section check.
+**1,871 runs in 94 planning groups.** 566 reach pressure decay after repeated cells. 70 have
+matched axial exits. Of the 223 usable subsonic exits, 54 are unchoked and 169 follow a modeled
+internal shock. 720 have a separate bulk estimate with unresolved shocks. 267 only show a launch
+window. 25 turns fail the unique-section check.
 
 | Nozzle | Requested shape | Runs | Repeated cells | No external cells | Bulk estimate | Open window | Rejected |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Round exit | straight | 480 | 139 | 86 | 163 | 92 | 0 |
-| Round exit | curved | 544 | 151 | 121 | 199 | 60 | 13 |
+| Round exit | straight | 531 | 139 | 96 | 194 | 102 | 0 |
+| Round exit | curved | 712 | 163 | 175 | 282 | 67 | 25 |
 | Conical | straight | 204 | 75 | 6 | 87 | 36 | 0 |
 | Conical | curved | 192 | 75 | 6 | 87 | 24 | 0 |
 | Short bell | straight | 81 | 36 | 0 | 29 | 16 | 0 |
@@ -138,30 +143,37 @@ window. 13 turns fail the unique-section check.
 | Wide bell | straight | 39 | 21 | 5 | 6 | 7 | 0 |
 | Wide bell | curved | 36 | 21 | 5 | 6 | 4 | 0 |
 
-All three grids reach decay in the repeated-cell column. In 359 of those runs, the count varies
-between 32, 64 and 96 rings. In 178 additional runs the grids disagree about reaching decay. In
-428 the axial sonic guard stops the march. Both groups stay in the bulk column. Failed trial
-steps are retried at reduced spacing and counted per grid.
+All three grids reach decay in the repeated-cell column. In 368 of those runs, the count varies
+between 32, 64 and 96 rings. In 182 additional runs the grids disagree about reaching decay. In
+460 the axial sonic guard stops the march. Both groups stay in the bulk column. Failed trial
+steps are retried at reduced spacing and counted per grid. The remaining 78 bulk runs start at a
+choked circular opening and use a separate expansion.
 
 Each positive-pressure case pairs still air and a 50 m/s crosswind. The sea-level reservoir
-study adds 5 m/s. In a rarefied atmosphere the wind row retains the straight launch only. A
-vacuum has no wind partner. A window reports its retained length and width without a plume
+study adds 1 and 5 m/s. In a rarefied atmosphere the wind row retains the straight launch only.
+A vacuum has no wind partner. A window reports its retained length and width without a plume
 endpoint.
 
-**1,389 modeled endpoints** include the bulk estimates. After core transfer every mixed ring
+**1,579 modeled endpoints** include the bulk estimates. After core transfer every mixed ring
 must meet all three limits of 1% exhaust by mass, 10 K absolute temperature difference and 20
-m/s speed relative to ambient. 566 of these estimates exceed a tenth of one atmospheric scale
-height in length or diameter. Of the runs with endpoints, 549 have ideal-gas temperatures below
+m/s speed relative to ambient. 418 of these estimates exceed a tenth of one atmospheric scale
+height in length or diameter. Of the runs with endpoints, 568 have ideal-gas temperatures below
 100 K. These warnings can overlap. The model omits stratification and phase changes.
 
 | Example | Cells | Shock end | Thermal and speed limits | Mean 1% | Full path | Axial reach | Drift | Max 90% flow width | Max outer width |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | [straight](coverage/full.html#T2-A2-G2-under-still) | 14 | 9.31 m | 203.08 m | 186.11 m | 368.45 m | 368.45 m | 0.00 m | 68.15 m | 135.99 m |
-| [curved](coverage/full.html#T2-A2-G2-under-wind) | 14 | 9.24 m | 188.96 m | 194.83 m | 491.17 m | 135.51 m | 451.54 m | 24.60 m | 29.60 m |
+| [curved](coverage/full.html#T2-A2-G2-under-wind) | 14 | 8.46 m | 66.12 m | 67.89 m | 156.98 m | 49.16 m | 138.39 m | 24.60 m | 29.60 m |
 
 The example uses a 0.01 m² throat, an area ratio of 9, γ = 1.4 and a 2.0265 MPa, 800 K
 reservoir. The ambient is 14.45 kPa at 300 K. Distances to thresholds follow the curved or
 straight axis.
+
+The [wind-tunnel comparisons](coverage/crosswind.html) support using the projected width for
+crosswind entrainment. The axis still penetrates too far on average. In 885 paired runs the
+explorer also shows the earlier 0.30 coefficient. For this example the earlier assumption gives
+491.2 m of path instead of 157.0 m. The difference measures model sensitivity, with no
+statistical confidence level.
 
 #### One fixed nozzle across altitude
 
@@ -173,25 +185,26 @@ large lengths as extrapolations.
 
 | km | Pa | K | Cells | Still path | Still width | 50 m/s path | Wind width | Drift | Caution |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| 0 | 101325 | 288.1 | Bulk | [157.4 m](coverage/full.html#alt-round-00km-still) | 57.9 m | [234.6 m](coverage/full.html#alt-round-00km-wind) | 11.0 m | 221.1 m | — |
-| 5 | 54019.9 | 255.7 | Bulk | [187.0 m](coverage/full.html#alt-round-05km-still) | 68.9 m | [260.4 m](coverage/full.html#alt-round-05km-wind) | 14.2 m | 242.1 m | — |
-| 10 | 26436.3 | 223.2 | 17 | [239.4 m](coverage/full.html#alt-round-10km-still) | 88.3 m | [321.6 m](coverage/full.html#alt-round-10km-wind) | 18.9 m | 296.6 m | — |
-| 15 | 12044.6 | 216.7 | 16 | [342.1 m](coverage/full.html#alt-round-15km-still) | 126.3 m | [452.2 m](coverage/full.html#alt-round-15km-wind) | 27.6 m | 415.3 m | — |
-| 20 | 5474.89 | 216.7 | 19 | [502.6 m](coverage/full.html#alt-round-20km-still) | 185.6 m | [659.8 m](coverage/full.html#alt-round-20km-wind) | 41.0 m | 604.9 m | cold, scale |
-| 25 | 2511.02 | 221.7 | 20 | [747.4 m](coverage/full.html#alt-round-25km-still) | 276.1 m | [978.7 m](coverage/full.html#alt-round-25km-wind) | 61.2 m | 896.5 m | cold, scale |
-| 30 | 1171.87 | 226.7 | 20 | [1.10 km](coverage/full.html#alt-round-30km-still) | 407.9 m | [1.44 km](coverage/full.html#alt-round-30km-wind) | 90.5 m | 1.32 km | cold, scale |
-| 40 | 277.522 | 251.1 | Bulk | [2.38 km](coverage/full.html#alt-round-40km-still) | 880.8 m | [3.12 km](coverage/full.html#alt-round-40km-wind) | 195.6 m | 2.86 km | cold, scale |
-| 50 | 75.9448 | 270.6 | Bulk | [4.73 km](coverage/full.html#alt-round-50km-still) | 1.75 km | [6.20 km](coverage/full.html#alt-round-50km-wind) | 388.1 m | 5.68 km | cold, scale |
-| 60 | 20.3143 | 245.4 | Bulk | [8.71 km](coverage/full.html#alt-round-60km-still) | 3.22 km | [11.40 km](coverage/full.html#alt-round-60km-wind) | 715.1 m | 10.44 km | cold, scale |
-| 70 | 4.63422 | 217.4 | Bulk | [17.17 km](coverage/full.html#alt-round-70km-still) | 6.34 km | [22.42 km](coverage/full.html#alt-round-70km-wind) | 1.41 km | 20.52 km | cold, scale |
+| 0 | 101325 | 288.1 | Bulk | [157.4 m](coverage/full.html#alt-round-00km-still) | 57.9 m | [73.2 m](coverage/full.html#alt-round-00km-wind) | 11.0 m | 67.2 m | — |
+| 5 | 54019.9 | 255.7 | Bulk | [187.0 m](coverage/full.html#alt-round-05km-still) | 68.9 m | [82.2 m](coverage/full.html#alt-round-05km-wind) | 14.2 m | 73.9 m | — |
+| 10 | 26436.3 | 223.2 | 17 | [239.4 m](coverage/full.html#alt-round-10km-still) | 88.3 m | [102.2 m](coverage/full.html#alt-round-10km-wind) | 18.9 m | 90.7 m | — |
+| 15 | 12044.6 | 216.7 | 16 | [342.1 m](coverage/full.html#alt-round-15km-still) | 126.3 m | [144.2 m](coverage/full.html#alt-round-15km-wind) | 27.6 m | 127.2 m | — |
+| 20 | 5474.89 | 216.7 | 19 | [502.6 m](coverage/full.html#alt-round-20km-still) | 185.6 m | [210.8 m](coverage/full.html#alt-round-20km-wind) | 41.0 m | 185.4 m | cold |
+| 25 | 2511.02 | 221.7 | 20 | [747.4 m](coverage/full.html#alt-round-25km-still) | 276.1 m | [313.0 m](coverage/full.html#alt-round-25km-wind) | 61.2 m | 274.9 m | cold, scale |
+| 30 | 1171.87 | 226.7 | 20 | [1.10 km](coverage/full.html#alt-round-30km-still) | 407.9 m | [462.2 m](coverage/full.html#alt-round-30km-wind) | 90.5 m | 405.7 m | cold, scale |
+| 40 | 277.522 | 251.1 | Bulk | [2.38 km](coverage/full.html#alt-round-40km-still) | 880.8 m | [1.00 km](coverage/full.html#alt-round-40km-wind) | 195.6 m | 877.0 m | cold, scale |
+| 50 | 75.9448 | 270.6 | Bulk | [4.73 km](coverage/full.html#alt-round-50km-still) | 1.75 km | [1.99 km](coverage/full.html#alt-round-50km-wind) | 388.1 m | 1.74 km | cold, scale |
+| 60 | 20.3143 | 245.4 | Bulk | [8.71 km](coverage/full.html#alt-round-60km-still) | 3.22 km | [3.65 km](coverage/full.html#alt-round-60km-wind) | 715.1 m | 3.20 km | cold, scale |
+| 70 | 4.63422 | 217.4 | Bulk | [17.17 km](coverage/full.html#alt-round-70km-still) | 6.34 km | [7.17 km](coverage/full.html#alt-round-70km-wind) | 1.41 km | 6.29 km | cold, scale |
 | 80 | 0.886279 | 196.7 | Window | [—](coverage/full.html#alt-round-80km-still) | — | [—](coverage/full.html#alt-round-80km-wind) | — | — | cold |
 
 At every retained section the relative mass, exhaust, net momentum and total enthalpy errors are
 bounded by 1e-11 after subtracting ambient imports. This checks the equations and
-implementation. The 24 control runs vary wind, entrainment, core erosion, decay and endpoint
+implementation. The 26 control runs vary wind, entrainment, core erosion, decay and endpoint
 thresholds. The [pressure comparison](coverage/pressure.html) finds errors in peak positions and
 amplitudes. The [mixing comparison](coverage/mixing.html) shows smaller errors on both still-air
-surveys with radial states. Crosswind trajectories, plume widths and distant dilution still need
+surveys with radial states. The [turning comparison](coverage/crosswind.html#sonic) places 15 of
+45 measured sonic-jet locations outside the rim. Plume widths and distant dilution need
 independent measurements.
 
 ### Straight first-cell regions
@@ -364,7 +377,7 @@ Prioritize complete plume dimensions, field quality and the pressure limits of r
 
 | Work | Stage | Close when |
 | --- | --- | --- |
-| **WP2-F** Size the full plume and map each state | Partial | The explorer covers still air and transverse wind, eight exit-area ratios and four circular families. Report the full rim, exhaust transport widths and local mixing limits. Qualify size, temperature, density, Mach, pressure and dilution against independent cases. Close the grid-sensitive and low-density gaps or document exclusions by case. |
+| **WP2-F** Size the full plume and map each state | Partial | The explorer covers still air and transverse wind, nine exit-area ratios from 1 to 64 and four circular families. Report the full rim, exhaust transport widths and local mixing limits. Qualify size, temperature, density, Mach, pressure and dilution against independent cases. Close the grid-sensitive and low-density gaps or document exclusions by case. |
 | **WP2-R** Deliver simple spatial regions | Local pass | Verify the first-cell tiling and the separating planes of each swept tube. Check unique ownership at seams, exterior rejection and the zero-wind limit. Keep unsupported cases explicit. |
 | **WP3-T** Continue shock cells to decay | Partial | Full plume runs compare 32, 64 and 96 rings and withhold decay if any grid stops early. Retries retain positive states at the sonic limit. Resolve grid-sensitive counts and sonic stops. Seven pressure cases expose errors in peak placement and attenuation. Check loss and spacing on additional profiles. |
 | **WP0** Review the unified candidate | Parallel | Refresh the upstream delta, record a decision for each included path and verify the committed review against its base. Retire the stale release freeze only after qualification. |
@@ -373,10 +386,10 @@ Prioritize complete plume dimensions, field quality and the pressure limits of r
 | **WP3-B** Conserve the variable-entropy wedge | Research | Resolve the 33-sample failure by refining the four-triangle discretization. Retain the six characteristic equations, pressure lineage and 0.01 local limit. Then verify the first forward pair and the downstream boundary. |
 | **WP3-C** Couple the global field | Next | Find a forward interface update that decreases the signed conservative residual after a fresh field solve. Verify both sides, ambient boundaries and conservative fluxes across distinct cases and meshes. |
 | **WP3-R** Conserve the reflected chain | Partial | Reconstruct the shock normals in cells 2 and 3 and close the individual mass, momentum and energy balances below 1e-7. Repeat on distinct meshes and sources, check overlap and compare held-out cell lengths. |
-| **WP3-P** Map pressure transitions | Partial | Sweep ambient pressure, altitude and reservoir-to-ambient ratios from 1.02 to 100. Distinguish unchoked flow, internal shocks and external waves. Establish separation and Mach-disk boundaries. Replace bulk estimates with resolved profiles where possible. |
+| **WP3-P** Map pressure transitions | Partial | Sweep ambient pressure, altitude and reservoir-to-ambient ratios from 1.02 to 100. Check unchoked, sonic, internal-shock and supersonic exits. Resolve expansion from a sonic opening. Establish separation and Mach-disk boundaries. Replace bulk estimates with resolved profiles where possible. |
 | **WP3-V** Establish low-density limits | Partial | Screen the ambient and unmixed core by mean free path. Test the vacuum density window independently. Resolve a kinetic transition and any remaining dilution before claiming plume length in rarefied gas. |
-| **WP3-N** Qualify nozzle families | Partial | Twenty geometry tracks at one throat and reservoir separate cone angle, area ratio and contour. Verify the projected discharge, radial profiles, total pressure loss and off-design wall behavior. |
-| **WP3-W** Qualify the curved plume | Partial | Verify turning, spreading and dilution across wind and density ratios. Replace the overlapping circular sections of weak, sharply deflected jets. Check azimuthal shock distortion. Two still-air surveys test the radial profile only. |
+| **WP3-N** Qualify nozzle families | Partial | Twenty-one geometry tracks at one throat and reservoir separate cone angle, area ratio and contour. Verify the projected discharge, radial profiles, total pressure loss and off-design wall behavior. |
+| **WP3-W** Qualify the curved plume | Partial | Two crosswind surveys favor full projected width but show excess penetration. Resolve turning errors and sharp bends, then test spreading, dilution and azimuthal shock distortion across wind and density ratios. Keep the earlier coefficient as a sensitivity control. |
 | **WP3-G** Qualify gas and temperature bounds | Next | Separate gamma and temperature effects. Carry species and enthalpy from the nozzle into the plume. Validate frozen mixtures separately from reaction rates and radiating populations. |
 | **WP4-M** Traverse regimes in time | Next | Replay and propagate ascent separately. Cross pressure boundaries with throttle, altitude, wind, mass and burnout. Check step refinement, continuity, out-of-domain behavior and exact shared snapshots against telemetry. |
 | **WP2** Accept visualization by feature | Evidence | Finish the result and view inventory and compare held-out features for each declared shape and source. Record unsupported combinations explicitly. |
@@ -473,20 +486,22 @@ the release scope explicitly for every family and product before WP6.
 
 ### What was actually run
 
-The [full sizing study](../scripts/coverage_full.py) has 804 sources.
-It augments the 216 original conditions with 200 geometry variations,
-52 vacuum launches, 96 reservoir cases and 240 altitude cases. Each of 20
+The [full sizing study](../scripts/coverage_full.py) has 855 sources.
+It augments the 216 original conditions with 224 geometry variations,
+55 vacuum launches, 108 reservoir cases and 252 altitude cases. Each of 21
 nozzles has a track through 12 geopotential altitudes from sea level
 to 80 km at one throat area, reservoir state and gas composition.
 Ambient pressure and temperature vary together on those tracks.
 Positive-pressure sources each have still and 50 m/s transverse inputs.
-The reservoir sweep adds 5 m/s crosswind to all eight parallel nozzles
+The reservoir sweep adds 1 and 5 m/s crosswind to all nine round nozzles
 at 12 reservoir pressure ratios. Each rejected turn remains in the
 matrix with its nozzle state and no dimensions. When the ambient
 continuum screen fails, the pair retains the same straight, unmixed
 source window. The [sensitivity study](coverage/full_sensitivity_v1.csv)
-varies one parameter at a time for a reference nozzle. See the
-[pressure screen](coverage/pressure.html) for a separate cold-air survey.
+varies one parameter at a time for a reference nozzle. The 885 coupled
+wind cases include a second estimate for the earlier crossflow coefficient.
+The [pressure screen](coverage/pressure.html) and the
+[trajectory screen](coverage/crosswind.html) identify systematic errors.
 
 #### Original component studies
 
@@ -688,11 +703,14 @@ python3 -m scripts.coverage_matrix
 python3 -m scripts.coverage_matrix --check
 python3 -m scripts.digitize_nasa_tm_84521_series --check
 python3 -m scripts.validate_mixing_profiles --check
+python3 -m scripts.validate_sonic_crosswind --check
+python3 -m scripts.validate_crosswind --check
 python3 -m scripts.test_lanes --check
 ```
 
 The matrix generator owns the current coverage section, CSVs and study viewers.
-The pressure and mixing comparisons each have their own generator and frozen protocol.
+The pressure, mixing and wind comparisons have their own generators and protocols.
+Generate the sonic transfer before the joint wind viewer.
 The drift check reruns the study, the [flow fixtures](../scripts/coverage_first_cell.py),
 the [shock-train audit](../scripts/coverage_train.py), the
 [annular sweeps](../scripts/coverage_annular.py), full sizing and component checks.

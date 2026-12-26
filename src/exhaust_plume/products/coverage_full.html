@@ -76,7 +76,7 @@ nav{gap:12px;font-size:13px}.small,dt,th{font-size:11px}.segment button{font-siz
 <section>
 <div class="row multi">
 <div class="segment"><button id="sweep">Atmosphere</button><button id="altitude">Altitude</button><button id="reservoir">Reservoir</button></div>
-<div class="segment"><button id="still">Still air</button><button id="breeze" hidden>5 m/s</button><button id="wind">50 m/s crosswind</button></div>
+<div class="segment"><button id="still">Still air</button><button id="light" hidden>1 m/s</button><button id="breeze" hidden>5 m/s</button><button id="wind">50 m/s crosswind</button></div>
 </div>
 <div class="filters multi">
 <label>Nozzle<select id="family"></select></label>
@@ -97,6 +97,11 @@ nav{gap:12px;font-size:13px}.small,dt,th{font-size:11px}.segment button{font-siz
 <p id="thresholds" class="sub"></p>
 <dl id="spans" class="grid vals"></dl>
 <p id="spanNote" class="sub"></p>
+<details id="turnComparison" class="multi" hidden><summary id="turnTitle">Wind sensitivity</summary>
+<p class="sub">Only the fraction of air entrained across the projected width changes. Both runs start from the same nozzle and reference core. The two results show model sensitivity. No confidence bounds are available.</p>
+<div class="scroll"><table id="turns"></table></div>
+<div class="row"><a href="crosswind.html">Compare with two wind-tunnel studies</a><button id="control">Save alternate input JSON</button></div>
+</details>
 <details><summary>Outer bounds in nozzle coordinates</summary>
 <dl class="vals grid" id="bounds"></dl>
 <span class="sub">These limits include the entire rim. Axial reach and drift above locate the center of the final section. The nozzle center is the origin, with discharge along +x.</span>
@@ -162,7 +167,7 @@ nav{gap:12px;font-size:13px}.small,dt,th{font-size:11px}.segment button{font-siz
 <p class="sub" id="check"></p>
 </section>
 <footer>Steady, circular sections in a uniform atmosphere. Radial relaxation, entrainment and core erosion have not been calibrated.
-All dimensions and properties are exploratory estimates. <span class="multi"><a href="../full_plumes.md">Methods and limits</a> · <a href="pressure.html">Measured pressure</a> · <a href="mixing.html">Measured velocity and temperature</a></span></footer>
+All dimensions and properties are exploratory estimates. <span class="multi"><a href="../full_plumes.md">Methods and limits</a> · <a href="pressure.html">Measured pressure</a> · <a href="mixing.html">Measured velocity and temperature</a> · <a href="crosswind.html">Measured trajectories</a></span></footer>
 </main>
 <script id="full-data" type="application/json">/* FULL_PLUMES */</script>
 <script>
@@ -172,6 +177,7 @@ const $=id=>document.getElementById(id), put=(id,s)=>$(id).textContent=s;
 const ids=new Map(cases.map(x=>[x.case_id,x])),single=cases.length===1;
 const families={round:'Round exit',cone:'15° cone',slender:'7.5° cone',bell:'Short bell',wide:'Wide bell'};
 const variant=c=>c.family==='cone'&&c.lip_angle_deg<10?'slender':c.family;
+const designName=c=>c.area_ratio===1?'Converging exit':families[variant(c)];
 const names={temperature_K:'Temperature',pressure_Pa:'Pressure',mach:'Mach',density_kgpm3:'Density',speed_mps:'Speed',exhaust_fraction:'Exhaust by mass'};
 const units={temperature_K:' K',pressure_Pa:' Pa',mach:'',density_kgpm3:' kg/m³',speed_mps:' m/s',exhaust_fraction:'%'};
 const fields=Object.keys(names),gasR=gas=>8.31446261815324/gas.molar_mass_kg_per_mol;
@@ -239,11 +245,11 @@ function choose(changed,value){
 }
 function filters(){
  if(single)return;
- for(const [key,flag] of Object.entries({sweep:track(current)==='sweep',altitude:track(current)==='altitude',reservoir:track(current)==='reservoir',still:!speed(current),breeze:speed(current)===5,wind:speed(current)===50}))
+ for(const [key,flag] of Object.entries({sweep:track(current)==='sweep',altitude:track(current)==='altitude',reservoir:track(current)==='reservoir',still:!speed(current),light:speed(current)===1,breeze:speed(current)===5,wind:speed(current)===50}))
   $(key).setAttribute('aria-pressed',flag);
  put('conditionTitle',track(current)==='reservoir'?'Reservoir / ambient':'Atmosphere');
  $('wind').disabled=!config.ambient_pressure_Pa;
- $('breeze').hidden=track(current)!=='reservoir';
+ $('light').hidden=$('breeze').hidden=track(current)!=='reservoir';
  $('wind').textContent=$('breeze').hidden?'50 m/s crosswind':'50 m/s';
  $('compare').options[0].text=track(current)==='reservoir'?'Other reservoir pressures':'Other atmospheres';
  $('still').textContent=config.ambient_pressure_Pa?'Still air':'No atmosphere';
@@ -258,7 +264,7 @@ function filters(){
 }
 for(const k of Object.keys(spec))$(k).onchange=()=>choose(k,$(k).value);
 for(const id of ['sweep','altitude','reservoir'])$(id).onclick=()=>choose('track',id);
-for(const [id,w] of [['still',0],['breeze',5],['wind',50]])$(id).onclick=()=>choose('wind',w);
+for(const [id,w] of [['still',0],['light',1],['breeze',5],['wind',50]])$(id).onclick=()=>choose('wind',w);
 menu('field',fields.map(k=>[k,names[k]]),fields[0]);
 
 
@@ -509,7 +515,7 @@ function shocks(){
  const summary={
   matched:'The modeled axial exit is pressure matched. Mixing starts immediately.',
   subsonic:'The modeled '+(c.exit.branch==='internal-shock'?'internal nozzle shock gives a':'unchoked exit gives a')+' subsonic, pressure-matched discharge.',
-  bulk:'Cell count and decay distance are unresolved. The section uses a separate pressure adjustment to estimate the bulk flow. Reason · '+c.train_status+'.',
+  bulk:c.train_status==='sonic-exit'?'The converging outlet is choked. Its Mach 1 exit requires a separate expansion. This approximation gives no shock count or decay distance.':'Cell count and decay distance are unresolved. The section uses a separate pressure adjustment to estimate the bulk flow. Reason · '+c.train_status+'.',
   free:'No shock length or mixing endpoint is inferred from the expansion window.',
   partial:'Only complete cycles within the retained segment are shown. The train remains unresolved.'
  };
@@ -534,6 +540,17 @@ function sourceNumbers(c){
  put('method','Exit-to-throat area ratio '+num(c.area_ratio)+', γ '+num(config.gas.gamma)+', reservoir '+num(config.total_temperature_K)+' K. '+(c.route==='free'?'Expansion uses ideal gas rings and a density or pressure window.':'Shear coefficient '+num(m.shear_coefficient)+', crossflow coefficient '+num(m.crossflow_coefficient)+', erosion exponent '+num(m.core_radius_exponent)+'. Turning follows entrained momentum. The model does not predict azimuthal shock distortion.')+(c.cells.length?' The reference core uses '+config.march.rings+' rings and radial relaxation '+num(config.march.radial_relaxation)+'.':''));
  if(c.mixing_profile==='radial')$('method').append(' The mixed flow has '+config.profile.nodes+' radial states, with local momentum and temperature calculated from the transported exhaust fraction.');
 }
+function windComparison(c){
+ const alt=c.wind_control;
+ $('turnComparison').hidden=!alt;
+ if(!alt)return;
+ const d=c.retained,ratio=alt.plume_end_m/c.plume_end_m;
+ put('turnTitle','Wind sensitivity · '+(alt.plume_end_m?'alternate path '+metres(alt.plume_end_m)+' ('+num(ratio,3)+' ×)':'alternate sweep rejected'));
+ const body=table('turns',['Run','Coefficient','Shock end','Path','Axial reach','Drift','Max width','Volume']);
+ const tr=item(body,['Atlas',num(config.mixing.crossflow_coefficient),metres(c.shock_end_m),metres(c.plume_end_m),metres(d.axial_reach_m),metres(d.crosswind_drift_m),metres(d.maximum_diameter_m),num(d.volume_m3)+' m³']);
+ tr.className='current';
+ item(body,['Earlier',num(alt.coefficient),metres(alt.shock_end_m),metres(alt.plume_end_m),metres(alt.axial_m),metres(alt.crosswind_drift_m),metres(alt.max_diameter_m),alt.volume_m3?num(alt.volume_m3)+' m³':'—']);
+}
 function numbers(){
  const c=current,d=c.retained,open=c.plume_end_m==null,bulk=c.route==='bulk',crit=config.extent;
  const title=open?(c.route==='free'?'Expansion window only':'Incomplete calculation'):bulk?'Bulk estimate · shock train unresolved':c.route==='train'?'Repeated cells and mixed plume':'Pressure-matched discharge and mixed plume';
@@ -544,6 +561,8 @@ function numbers(){
  const thin=c.maximum_core_knudsen!=null&&c.maximum_core_knudsen>config.knudsen_limit;
  $('status').className=(open||bulk||c.uniform_atmosphere_caution||strong||thin)?'caution':'';
  $('status').replaceChildren();line($('status'),'strong',title+'. ');$('status').append(note+(c.uniform_atmosphere_caution?' Size exceeds 10% of one atmospheric scale height. A uniform atmosphere is a strong assumption here.':''));
+ windComparison(c);
+ if(c.wind_coupled)$('status').append(' Crosswind penetration is too large on average in two air-jet comparisons. Treat drift and reach as exploratory.');
  if(strong)$('status').append(' Large design pressure mismatch. A Mach disk or separated flow could invalidate the computed cells.');
  if(thin)$('status').append(' The local core Knudsen estimate exceeds the configured continuum screen.');
  if(c.ranges.temperature_K[0]<100)$('status').append(' Ideal-gas temperatures fall below 100 K. Phase changes are omitted.');
@@ -560,11 +579,11 @@ function numbers(){
  put('thresholds',(open?'All dimensions describe the retained segment only. Stop · '+c.stop+'.':ends)+' Widest at '+metres(d.widest_at_m)+'. Swept volume '+num(d.volume_m3)+' m³.');
  const ambient=config.ambient_pressure_Pa?pressure(config.ambient_pressure_Pa)+' and '+num(config.ambient_temperature_K)+' K':'Vacuum';
  const wind=speed(c)?num(speed(c))+' m/s crosswind'+(c.wind_coupled?'':' (uncoupled)'):(config.ambient_pressure_Pa?'Still air':'No wind');
- put('inputs',(c.family==='cone'?'Cone':families[c.family])+' · Ø '+metres(c.exit_diameter_m)+' exit · '+num(c.lip_angle_deg)+'° lip · '+pressure(config.total_pressure_Pa)+' reservoir · '+ambient+' · '+wind+(track(c)==='altitude'?' · '+c.height_km+' km geopotential altitude':''));
+ put('inputs',designName(c)+' · Ø '+metres(c.exit_diameter_m)+' exit · '+num(c.lip_angle_deg)+'° lip · '+pressure(config.total_pressure_Pa)+' reservoir · '+ambient+' · '+wind+(track(c)==='altitude'?' · '+c.height_km+' km geopotential altitude':''));
  $('limits').hidden=open;
  if(!open){
   const l=c.disturbance_limits,b=l.last_supersonic_bracket_m;
-  values('events',[['Last sonic transition',b?(b[1]===0?'Subsonic exit':metres(b[0])+' – '+metres(b[1])):'Unresolved'],['Within '+num(crit.temperature_difference_K)+' K',metres(l.temperature_m)],['Within '+num(crit.relative_speed_mps)+' m/s',metres(l.relative_speed_m)],[(local?'Peak at ':'Mean at ')+pct(crit.exhaust_fraction)+' exhaust',metres(l.exhaust_m)]]);
+  values('events',[['Last sonic transition',b?(b[1]===0?'No supersonic core':metres(b[0])+' – '+metres(b[1])):'Unresolved'],['Within '+num(crit.temperature_difference_K)+' K',metres(l.temperature_m)],['Within '+num(crit.relative_speed_mps)+' m/s',metres(l.relative_speed_m)],[(local?'Peak at ':'Mean at ')+pct(crit.exhaust_fraction)+' exhaust',metres(l.exhaust_m)]]);
   put('eventNote','Distances follow the centerline. The sonic interval brackets the last sampled drop through Mach 1 in the nozzle frame. Temperature, speed relative to the air and dilution limits apply after the core has mixed at '+metres(l.core_transfer_m)+'.');
  }
  const body=table('marks',['Exhaust','Path','Axial','Drift','Width']);
@@ -605,7 +624,7 @@ function compare(){
   const tr=item(body,['',pressure(power?r.config.total_pressure_Pa:r.config.ambient_pressure_Pa),r.route==='subsonic'?r.exit.branch:label[r.route],r.wave_count??'—','',e?metres(r.retained.maximum_diameter_m):'—','',w?.plume_end_m?metres(w.retained.maximum_diameter_m):'—',w?.plume_end_m?metres(w.retained.crosswind_drift_m):'—']);
   if(r.source_id===c.source_id)tr.className='current';
   const k=condition(r),conditionText={over:'Overexpanded',under:'Underexpanded',matched:'Matched',vacuum:'Vacuum'}[k]||k;
-  link(tr.cells[0],target,group?families[variant(r)]+' · '+num(r.area_ratio):conditionText);
+  link(tr.cells[0],target,group?designName(r)+' · '+num(r.area_ratio):conditionText);
   for(const [column,obj] of [[4,r],[6,w]]){
    const td=tr.cells[column];
    if(obj?.route==='rejected')link(td,obj,'Rejected');
@@ -644,7 +663,7 @@ function atlas(){
  const pool=cases.filter(r=>track(r)===alt&&area(r)===area(c)&&r.config.gas.gamma===c.config.gas.gamma&&
   (speed(r)===washed||condition(r)==='vacuum'));
  const tags=alt!=='sweep'?[...new Set(pool.map(condition))].sort((a,b)=>parseFloat(a)-parseFloat(b)):ordering;
- const design=r=>families[variant(r)]+' · '+num(r.area_ratio);
+ const design=r=>designName(r)+' · '+num(r.area_ratio);
  const by=new Map();
  const entries=pool.slice().sort((a,b)=>a.area_ratio-b.area_ratio||variant(a).localeCompare(variant(b)));
  for(const r of entries){
@@ -701,8 +720,8 @@ function display(c){
  if(rejected){
   filters();compare();atlas();
   $('status').className='caution';
-  put('status','Sweep rejected. The weak discharge turns too sharply for a unique set of circular regions. No plume dimensions or gas field are available at this wind speed. Select 5 m/s or still air for another calculation.');
-  put('inputs',families[variant(c)]+' · Ø '+metres(c.exit_diameter_m)+' exit · '+pressure(config.total_pressure_Pa)+' reservoir · '+pressure(config.ambient_pressure_Pa)+' ambient · '+num(speed(c))+' m/s crosswind');
+  put('status','Sweep rejected. The weak discharge turns too sharply for a unique set of circular regions. No plume dimensions or gas field are available at this wind speed. Select 1 m/s or still air for another calculation.');
+  put('inputs',designName(c)+' · Ø '+metres(c.exit_diameter_m)+' exit · '+pressure(config.total_pressure_Pa)+' reservoir · '+pressure(config.ambient_pressure_Pa)+' ambient · '+num(speed(c))+' m/s crosswind');
   sourceNumbers(c);
   put('check','Only the nozzle discharge is reported. Spatial ownership could not be established.');
   return;
@@ -784,6 +803,10 @@ function mesh(cut){
 for(const id of ['surface','cutaway'])$(id).onclick=()=>{
  const mode=$('frame').selectedIndex;
  saveFile(mesh(id==='cutaway'),current.case_id+'-'+$('field').value+(mode?'-segment'+mode:'')+'-'+id+'.glb');
+};
+$('control').onclick=()=>{
+ const alt={...config,case_id:current.case_id+'-control',mixing:{...config.mixing,crossflow_coefficient:current.wind_control.coefficient}};
+ saveFile(new Blob([JSON.stringify(alt,null,2)+'\n'],{type:'application/json'}),alt.case_id+'.json');
 };
 $('download').onclick=()=>saveFile(new Blob([JSON.stringify(config,null,2)+'\n'],{type:'application/json'}),current.case_id+'.json');
 function load(){

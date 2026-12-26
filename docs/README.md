@@ -13,8 +13,9 @@ and versioned `plume.*` contracts remain stable.
 - [Explore full plumes](coverage/full.html) in still air or crosswind.
   Compare [sizes and gas properties](coverage/full_plumes_v1.csv),
   [threshold sensitivity](coverage/full_sensitivity_v1.csv),
-  [pressure measurements](coverage/pressure.html) and
-  [velocity, width and temperature measurements](coverage/mixing.html). The
+  [pressure measurements](coverage/pressure.html),
+  [velocity, width and temperature measurements](coverage/mixing.html) and
+  [observed trajectories](coverage/crosswind.html). The
   [sizing guide](full_plumes.md) covers point queries and GLB export.
 - [Coverage matrix and master roadmap](product_suite_master_plan_v1.md) sets
   priorities, acceptance criteria and the next work for all three products.

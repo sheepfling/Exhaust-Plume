@@ -4,6 +4,33 @@ The [coverage matrix and master roadmap](product_suite_master_plan_v1.md)
 owns current scope, status and priorities. Earlier queues in this ledger
 describe their respective candidates.
 
+### 2026-12-26 — Choked openings and wind trajectory checks
+
+Solver `3249948f` adds round converging outlets and separates a sonic
+exit from a supersonic discharge. The [explorer](coverage/full.html)
+covers 21 designs at 12 altitudes and uses nine round area ratios at
+12 reservoir settings. Still air and 50 m/s wind are paired for every
+nonvacuum source. The reservoir test also covers 1 and 5 m/s.
+
+There are 1,871 attempts from 855 sources in 94 groups. All three radial
+grids reach decay on 566 attempts. In 368 of them the count varies.
+There are 70 axial matches, 223 subsonic discharges and 720 estimates
+with unresolved waves. The latter include 460 axial sonic stops, 182
+grid disagreements and 78 choked openings with external expansion.
+The 267 launch windows carry no endpoint. Twenty-one 50 m/s and four
+5 m/s turns failed the unique-region test. The 1 m/s inputs all passed.
+
+The [wind comparison](coverage/crosswind.html) uses
+[16 reported center locations](validation/supplements/nasa_tp_1506_crosswind_v1/README.md)
+and a separate [45-point transfer](validation/supplements/nasa_tm_20210024918_trajectory_v1/README.md).
+The projected width of the equivalent jet gives lower trajectory errors
+for both when compared with the earlier 0.30 coefficient. The model
+still overpredicts penetration in both experiments. All 885 coupled
+wind endpoints also have a calculation using the earlier coefficient.
+The new reference applies to the atlas and example. Existing cases that
+omit the coefficient retain 0.30. Distant dilution and shock structure
+in a crosswind remain unqualified.
+
 ### 2026-12-26 — Radial sizing across atmospheric and discharge conditions
 
 Solver `decca8ba` uses 32 mixed rings, local thresholds and 90% and 99%

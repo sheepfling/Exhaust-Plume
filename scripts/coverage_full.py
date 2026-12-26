@@ -12,8 +12,8 @@ from typing import Any
 
 from exhaust_plume.models.nozzle import AxisymmetricNozzleContour, NozzleGeometry
 from exhaust_plume.models.nozzle.area_mach import calc_area_mach_ratio
-from exhaust_plume.models.plume.full_plume import SweepOverlapError
-from exhaust_plume.models.plume.full_source import FullPlumeCase, RadialMixing, design_exit, discharge
+from exhaust_plume.models.plume.full_plume import SweepOverlapError, with_crossflow
+from exhaust_plume.models.plume.full_source import ConvergentNozzle, FullPlumeCase, PlumeMixing, RadialMixing, design_exit, discharge
 from exhaust_plume.models.shock_train import AnnularSettings
 from exhaust_plume.util.atmosphere.pdas_atmosphere_interpolator import calculateAtmosphereStateFromGeopotentialAltitude
 from scripts.coverage_probes import study_cases
@@ -21,7 +21,7 @@ from scripts.coverage_probes import study_cases
 FIXTURE = Path(__file__).resolve().parents[1] / 'fixtures/products/visual_full_v1.json'
 # Keep the existing three throat scales. At the common middle throat,
 # independently vary shape, exit angle and area ratio across the designs.
-SCALED = {'cone': ('cone', 4., 15.), 'slender': ('cone', 4., 7.5),
+SCALED = {'sonic': ('round', 1., 0.), 'cone': ('cone', 4., 15.), 'slender': ('cone', 4., 7.5),
           'bell': ('bell', 9., 15.), 'wide': ('wide', 64., 15.)}
 OTHER = {'round64': ('round', 64., 0.), 'bell4': ('bell', 4., 15.), 'bell25': ('bell', 25., 15.)}
 for _ratio in (9, 25, 64):
@@ -38,6 +38,9 @@ PRESSURE_RATIOS = (1.02, 1.1, 1.25, 1.5, 2., 3., 5., 8., 12., 30., 60., 100.)
 
 def _contour(family, throat, name, ratio, angle):
   throat = throat.model_copy(update={'profile_id': name+'-throat'})
+  if ratio == 1. and family == 'round':
+    return ConvergentNozzle(family='circular-convergent', geometry_id=name, throat=throat), None
+  ####
   geometry = NozzleGeometry(geometry_id=name, throat=throat, exit_area_m2=throat.area_m2*ratio)
   if family == 'round':
     return geometry, None
@@ -62,7 +65,7 @@ def full_cases(march: AnnularSettings):
       case_id=point.case_id, geometry=point.geometry, gas=point.gas, total_pressure_Pa=point.total_pressure_Pa,
       total_temperature_K=point.total_temperature_K, ambient_pressure_Pa=point.ambient_pressure_Pa,
       ambient_temperature_K=point.ambient_temperature_K, march=march, verification_rings=(32, 96), unresolved_envelope=True,
-      profile=RadialMixing(),
+      profile=RadialMixing(), mixing=PlumeMixing(crossflow_coefficient=1.),
     )
     yield 'original', None, case
     if suite == 'ratio' and case.case_id.endswith('-matched'):
@@ -149,6 +152,7 @@ def _source_columns(c, r, e, suite, height, name, group):
     'design_mach': e.design.mach,
     'geopotential_altitude_km': height, 'ambient_Pa': c.ambient_pressure_Pa, 'ambient_K': c.ambient_temperature_K,
     'crosswind_mps': c.wind_speed, 'wind_coupled': r['wind_coupled'], 'ambient_knudsen': c.ambient_knudsen,
+    'crossflow_coefficient': c.mixing.crossflow_coefficient,
     'design_pressure_Pa': e.design.static_pressure_Pa,
     'discharge': e.branch, 'exit_pressure_Pa': e.pressure_Pa, 'exit_temperature_K': e.temperature_K,
     'exit_mach': e.mach, 'exit_density_kgpm3': e.density_kgpm3, 'exit_mass_flow_kgps': e.mass_flow_kgps,
@@ -156,6 +160,31 @@ def _source_columns(c, r, e, suite, height, name, group):
     'net_thrust_N': e.thrust_N, 'exit_energy_W': e.energy_W, 'route': r['route'],
     'extent_status': r['stop'], 'stations': r['section_count'], 'regions': r['region_count'],
     'production_allowed': 'no',
+  }
+####
+
+
+def _wind_control(flow):
+  """Retain the previous forced-entrainment assumption beside each coupled endpoint."""
+  from exhaust_plume.products.full_regions import dimensions
+
+  if not (flow.end_m and flow.case.wind_speed):
+    return None
+  ####
+  coefficient = .3
+  try:
+    control = with_crossflow(flow, coefficient)
+  except SweepOverlapError:
+    return {'coefficient': coefficient, 'stop': 'unresolved-sweep'}
+  ####
+  if control.end_m is None:
+    raise ValueError('Incomplete entrainment control for '+flow.case.case_id)
+  ####
+  d = dimensions(control.sections)
+  return {
+    'coefficient': coefficient, 'stop': control.stop, 'plume_end_m': control.end_m, 'shock_end_m': control.shock_end_m,
+    'axial_m': d.axial_reach_m, 'crosswind_drift_m': d.crosswind_drift_m, 'max_diameter_m': d.maximum_diameter_m,
+    'volume_m3': d.volume_m3, 'relative_error_bound': max(1.e-11, control.audit.maximum_error),
   }
 ####
 
@@ -173,6 +202,10 @@ def _row(flow, record, suite, height, name, group):
     'max_diameter_m': d['maximum_diameter_m'], 'volume_m3': d['volume_m3'],
     'relative_error_bound': max(1.e-11, flow.audit.maximum_error), 'max_curvature_radius': flow.audit.maximum_turn_radius_ratio,
   }
+  for field in ('coefficient', 'stop', 'plume_end_m', 'shock_end_m', 'axial_m', 'crosswind_drift_m',
+                'max_diameter_m', 'volume_m3', 'relative_error_bound'):
+    row['control_'+field] = (r['wind_control'] or {}).get(field)
+  ####
   for i, axis in enumerate('xyz'):
     row[f'{axis}_min_m'] = d['bounds_min_m'][i]
     row[f'{axis}_max_m'] = d['bounds_max_m'][i]
@@ -219,7 +252,7 @@ def _sensitivity(case, reference):
   for knob, values in (
     ('wind_mps', (0., 25., 50., 100.)),
     ('shear_coefficient', (.04, .08)),
-    ('crossflow_coefficient', (.15, .6)),
+    ('crossflow_coefficient', (.15, .3, .6, 1.5)),
     ('core_radius_exponent', (.5, 1.5)),
     ('exhaust_fraction', (.005, .02)),
     ('temperature_difference_K', (2., 5.)),
@@ -273,10 +306,10 @@ class FullStudy:
     pa = base.ambient_pressure_Pa
     ratio = e.static_pressure_Pa/pa if pa else None
     regime = 'matched' if ratio is not None and abs(ratio-1)<1.e-10 else 'underexpanded' if ratio is None or ratio > 1 else 'overexpanded'
-    winds = (0., 5., 50.) if suite == 'reservoir' else (0., 50.) if pa else (0.,)
+    winds = (0., 1., 5., 50.) if suite == 'reservoir' else (0., 50.) if pa else (0.,)
     for speed in winds:
       shape = 'curved' if speed else 'straight'
-      suffix = {0.: 'still', 5.: 'breeze', 50.: 'wind'}[speed]
+      suffix = {0.: 'still', 1.: 'light', 5.: 'breeze', 50.: 'wind'}[speed]
       case = base.model_copy(update={'case_id': name+'-'+suffix, 'wind_mps': (0., speed, 0.)})
       key = group_key({'shape': shape, 'nozzle': case.family, 'gas': 'perfect', 'time': 'steady',
                        'ambient_pressure_Pa': pa, 'regime': regime, 'exit_to_ambient_pressure_ratio': ratio})
@@ -322,6 +355,7 @@ class FullStudy:
         self.controls = list(_sensitivity(case, reference))
       ####
       record = full_record(flow)
+      record['wind_control'] = _wind_control(flow)
       if flow.end_m:
         limits = record['last_ring_extrema']
         if (limits is None or limits['max_relative_speed_mps'] > case.extent.relative_speed_mps+1.e-8
@@ -473,7 +507,9 @@ def roadmap_section(runs, controls):
   n = len(runs)
   unchoked = sum(r['route'] == 'subsonic' and r['discharge'] == 'unchoked' for r in runs)
   sonic = sum(r.get('train_status') == 'axial-sonic-limit' for r in runs)
+  choked = sum(r.get('train_status') == 'sonic-exit' for r in runs)
   closed = sum(r.get('plume_end_m') is not None for r in runs)
+  compared = sum(r.get('control_plume_end_m') is not None for r in runs)
   limited = sum(r['uniform_atmosphere_caution'] for r in runs if r.get('plume_end_m') is not None)
   cold = sum(r['low_temperature_caution'] for r in runs if r.get('plume_end_m') is not None)
   variable = sum(len({r[f'cells_{n}'] for n in (32, 64, 96)}) > 1 for r in runs if r['route'] == 'train')
@@ -499,9 +535,10 @@ def roadmap_section(runs, controls):
     '',
     f"All three grids reach decay in the repeated-cell column. In {variable} of those runs, the count varies between 32, 64 and 96 rings. "
     f"In {disputed} additional runs the grids disagree about reaching decay. In {sonic} the axial sonic guard stops the march. "
-    "Both groups stay in the bulk column. Failed trial steps are retried at reduced spacing and counted per grid.",
+    "Both groups stay in the bulk column. Failed trial steps are retried at reduced spacing and counted per grid. "
+    f"The remaining {choked} bulk runs start at a choked circular opening and use a separate expansion.",
     '',
-    'Each positive-pressure case pairs still air and a 50 m/s crosswind. The sea-level reservoir study adds 5 m/s. '
+    'Each positive-pressure case pairs still air and a 50 m/s crosswind. The sea-level reservoir study adds 1 and 5 m/s. '
     'In a rarefied atmosphere the wind row retains the straight launch only. '
     'A vacuum has no wind partner. A window reports its retained length and width without a plume endpoint.',
     '',
@@ -521,6 +558,11 @@ def roadmap_section(runs, controls):
     'The example uses a 0.01 m² throat, an area ratio of 9, γ = 1.4 and a 2.0265 MPa, 800 K reservoir. '
     'The ambient is 14.45 kPa at 300 K. Distances to thresholds follow the curved or straight axis.',
     '',
+    f"The [wind-tunnel comparisons](coverage/crosswind.html) support using the projected width for crosswind entrainment. "
+    f"The axis still penetrates too far on average. In {compared} paired runs the explorer also shows the earlier 0.30 coefficient. "
+    f"For this example the earlier assumption gives {sample[1]['control_plume_end_m']:.1f} m of path instead of {sample[1]['plume_end_m']:.1f} m. "
+    "The difference measures model sensitivity, with no statistical confidence level.",
+    '',
     '#### One fixed nozzle across altitude',
     '',
     'The same nozzle and reservoir now use the atmosphere table. Select a path length to inspect that run. '
@@ -537,7 +579,8 @@ def roadmap_section(runs, controls):
     f"The {len(controls)} control runs vary wind, entrainment, core erosion, decay and endpoint thresholds. "
     'The [pressure comparison](coverage/pressure.html) finds errors in peak positions and amplitudes. '
     'The [mixing comparison](coverage/mixing.html) shows smaller errors on both still-air surveys with radial states. '
-    'Crosswind trajectories, plume widths and distant dilution still need independent measurements.',
+    'The [turning comparison](coverage/crosswind.html#sonic) places 15 of 45 measured sonic-jet locations outside the rim. '
+    'Plume widths and distant dilution need independent measurements.',
     '',
   ]
   return [fill(line, width=96, break_on_hyphens=False, break_long_words=False) if len(line) > 190 and not line.startswith(('|', '[')) else line for line in lines]
