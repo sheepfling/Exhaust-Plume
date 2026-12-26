@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sonic free-jet comparison · Radiant Plume</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f0f5f7;color:#142f40;font:15px/1.55 system-ui,sans-serif}
+main,header>div{margin:auto;width:min(1120px,94%)}header{background:#102f40;color:white;padding:24px 0}
+.row{display:flex;gap:12px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+nav{display:flex;gap:16px;flex-wrap:wrap}a{color:#006c70;font-weight:600}header a{color:#b7eee9}
+h1,h2,p,dl,dd{margin:0}h1{font-size:clamp(24px,4vw,32px);letter-spacing:-.04em}h2{font-size:20px;letter-spacing:-.025em}
+section{background:white;padding:clamp(14px,2vw,24px);border:1px solid #cedfe5;border-radius:13px;margin:18px 0}
+p{max-width:102ch;margin-top:10px}.sub,dt{font-size:14px;color:#456279}.scroll{overflow:auto}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums;margin-top:12px}
+th,td{padding:9px 10px;border-bottom:1px solid #d9e5e9;text-align:right;white-space:nowrap}
+th{color:#456279;font-size:12px;background:#f2f7f8}td:first-child,th:first-child{text-align:left}
+select,button{font:inherit;font-size:14px;border-radius:6px;border:1px solid #bccfd7;padding:8px 10px;background:white;color:#006969;cursor:pointer;font-weight:610}
+button[aria-pressed=true]{background:#006b70;color:white}button:hover{border-color:#006b70}
+select{color:#102f40;max-width:100%}.buttons{display:flex;gap:6px;flex-wrap:wrap}
+summary{color:#006c70;cursor:pointer;font-weight:600;margin-top:12px}
+.badge{font-size:11px;font-weight:750;letter-spacing:.12em;color:#93e0df}
+.legend{display:flex;flex-wrap:wrap;gap:18px;margin:17px 0 0;font-size:14px;font-weight:650}
+.legend span:before{content:"";display:inline-block;width:18px;vertical-align:middle;margin-right:6px;border-top:3px solid currentColor}
+.legend span:first-child:before{width:8px;height:8px;border:2px solid;border-radius:50%}
+.legend span:last-child:before{border-top-style:dashed}
+figure{margin:0}figcaption{font-weight:650;color:#41586a;font-size:14px;margin:12px 0 0}
+svg{display:block;width:100%;font:12px system-ui,sans-serif;overflow:visible}
+#scores td:last-child{color:#006e71;font-weight:650}
+.note{background:#fff3df;padding:14px;border-radius:9px;color:#834717;max-width:none}
+</style></head><body>
+<header><div><div class="badge">RADIANT PLUME &nbsp; / &nbsp; DEVELOPMENT COMPARISON</div>
+<div class="row"><h1>Sonic free jet in vacuum</h1><nav>
+<a href="index.html">Coverage</a>
+<a href="angular.html#T2-sonic-G2-vacuum-still-angular">Radial model</a>
+<a href="expansion.html#T2-sonic-G2-vacuum-still">Uniform model</a>
+<a href="expansion_reference_v1.csv" download>All samples CSV</a></nav></div>
+</div></header>
+<main>
+<section>
+<div class="row"><h2>How much does the shape of a section matter?</h2>
+<label>Grid <select id="rings" aria-label="Radial and axial grid">
+<option value="64">64 rings · 97 stations</option>
+<option value="128">128 rings · 193 stations</option>
+<option value="256">256 rings · 385 stations</option>
+</select></label></div>
+<p>At the same distance from a sonic circular outlet, the uniform calculation spreads the dense gas over too much area.
+Allowing the rings to expand at different angles brings the predicted widths closer to a published fit and recovers part of the measured radial variation.</p>
+<div class="scroll"><table id="scores"></table></div>
+<p class="sub">Values are root-mean-square relative errors, with every location counted once. Both models use the same nozzle diameter D and γ = 1.4. The table separates measurements from formulas fitted to a characteristics calculation.</p>
+<p class="note">The radial model was developed after examining these comparisons. They show where it improves and where it still misses the data. Independent qualification remains open.</p>
+</section>
+<section>
+<div class="row"><h2>Width and centerline properties</h2>
+<label>Quantity <select id="which">
+<option value="half_density_width_D">Half-density width / D</option>
+<option value="density_ratio">Centerline density / sonic density</option>
+<option value="mach">Centerline Mach</option>
+</select></label></div>
+<p id="explain"></p>
+<div class="legend"><span>Characteristics fit</span><span style="color:#007778">Radial model</span><span style="color:#b94a21">Uniform model</span></div>
+<figure><figcaption id="caption"></figcaption><svg id="axial" role="img" aria-labelledby="caption"></svg></figure>
+<p class="sub">Seven stations downstream of six orifice diameters. Use the nominal diameter and the published origin correction. The reference assumes a slightly supersonic starting plane. The density follows from an isentropic conversion of Mach.</p>
+<details><summary>Values by station</summary><div class="scroll"><table id="axialTable"></table></div></details>
+</section>
+<section>
+<div class="row"><h2>Mach number across a section</h2>
+<label>Distance from exit <select id="at" aria-label="Distance from exit"></select></label></div>
+<p id="change"></p>
+<div class="legend"><span>Probe data</span><span style="color:#007778">Radial model</span><span style="color:#b94a21">Uniform model</span></div>
+<figure><figcaption id="rCaption">Mach number</figcaption><svg id="profile" role="img" aria-labelledby="rCaption"></svg></figure>
+<p class="sub">The 40 symbols in Figure 4 were read from four probe surveys. Bars span a shift of eight pixels in reading a marker. They only describe digitization sensitivity. Reynolds number, chamber conditions and the exact launch profile differ from the model.</p>
+<details><summary>Values by radius</summary><div class="scroll"><table id="radialTable"></table></div></details>
+</section>
+<section><h2>How to read this check</h2>
+<p>Use these comparisons for the sonic, parallel, unmixed launch only. Pressure, temperature and the transition to rarefied flow can limit the available length. The three nozzle sizes in the download repeat one dimensionless test. All calculations end at one ten-thousandth of exit density on the axis.</p>
+<p>See the <a href="https://ntrs.nasa.gov/api/citations/19660017917/downloads/19660017917.pdf">Ashkenas and Sherman study</a>,
+<a href="../validation/supplements/ashkenas_sherman_free_expansion_v1/README.md">method and source notes</a>,
+<a href="../validation/supplements/ashkenas_sherman_free_expansion_v1/observations.csv" download>digitized points</a>
+and <a href="../full_plumes.md">sizing guide</a>.</p></section></main>
+<script id="reference-data" type="application/json">/* FREE_REFERENCE */</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),ref=JSON.parse($('reference-data').textContent);
+const fmt=(n,d=4)=>n==null?'—':n===0?'0':Number(n.toPrecision(d)).toString();
+const percent=n=>fmt(n*100,3)+'%';
+const label={half_density_width_D:'Width at half the centerline density',density_ratio:'Relative centerline density',mach:'Centerline Mach',radial_mach:'Radial Mach profiles'};
+const expl={
+ half_density_width_D:'Measure the diameter of gas at or above half the centerline density in each section. In the uniform calculation every ring qualifies. A radial profile concentrates denser gas near the axis.',
+ density_ratio:'Each value compares the local centerline density to the density at the sonic outlet. Density falls as the stream accelerates and widens.',
+ mach:'Both calculations predict higher centerline Mach than the reference at all seven locations.'
+};
+for(const p of ref.uniform.profiles)$('at').add(new Option(fmt(p.x_D)+' D',String(p.x_D)));
+function table(id,heads,rows){
+ $(id).innerHTML='<thead><tr>'+heads.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+
+  rows.map(r=>'<tr>'+r.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody>';
+}
+function graph(id,rows,radial){
+ const el=$(id),width=Math.max(290,Math.round(el.getBoundingClientRect().width)),left=width<540?65:82;
+ const h=width<540?260:310,bottom=h-52,right=width-22;
+ const ys=rows.flatMap(d=>[d.a,d.u,d.m,d.low??d.m,d.high??d.m]);
+ const ymin=Math.min(...ys),ymax=Math.max(...ys),pad=(ymax-ymin)*.09;
+ const low=Math.max(0,ymin-pad),high=ymax+pad;
+ const X=x=>left+(x-rows[0].x)*(right-left)/(rows.at(-1).x-rows[0].x);
+ const Y=y=>bottom-(y-low)*(bottom-14)/(high-low);
+ let s='<g fill="#446074">';
+ for(let i=0;i<=4;i++){
+  const t=low+(high-low)*i/4,y=Y(t);
+  s+='<path d="M'+left+' '+y+'H'+right+'" stroke="#dae6e9"/><text text-anchor="end" x="'+(left-8)+'" y="'+(y+4)+'">'+fmt(t,3)+'</text>';
+ }
+ for(let i=0;i<rows.length;i++){
+  const d=rows[i];
+  if(width<520&&i%2&&i!==rows.length-1||width<520&&i===rows.length-2&&rows.length%2===0)continue;
+  s+='<text text-anchor="middle" x="'+X(d.x)+'" y="'+(bottom+19)+'">'+fmt(d.x,3)+'</text>';
+ }
+ s+='<text text-anchor="middle" x="'+((left+right)/2)+'" y="'+(h-5)+'">'+(radial?'Radius / D':'Distance from exit / D')+'</text></g>';
+ for(const [k,col,dash] of [['u','#b94a21','7 4'],['a','#007778','none']]){
+  s+='<polyline fill="none" stroke="'+col+'" stroke-dasharray="'+dash+'" stroke-width="2.7" points="'+rows.map(d=>X(d.x)+','+Y(d[k])).join(' ')+'"/>';
+ }
+ for(const d of rows){
+  const x=X(d.x);
+  if(radial)s+='<path stroke="#102f40" stroke-width="1.25" d="M'+x+' '+Y(d.low)+'V'+Y(d.high)+'"/>';
+  s+='<circle cx="'+x+'" cy="'+Y(d.m)+'" r="4" stroke="#102f40" stroke-width="2" fill="white"><title>'+fmt(d.x)+' D · reference '+fmt(d.m)+' · radial '+fmt(d.a)+' · uniform '+fmt(d.u)+'</title></circle>';
+ }
+ el.setAttribute('viewBox','0 0 '+width+' '+h);el.innerHTML=s;
+ table(radial?'radialTable':'axialTable',[radial?'r / D':'x / D',radial?'Probe':'Fit','Uniform','Radial','Radial error'],
+  rows.map(d=>[fmt(d.x),fmt(d.m),fmt(d.u),fmt(d.a),percent(d.a/d.m-1)]));
+}
+function draw(){
+ const n=Number($('rings').value),x=Number($('at').value),metric=$('which').value;
+ const select=k=>ref[k].checks.find(v=>v.case_id===ref[k].primary&&v.rings===n).metrics;
+ const u=select('uniform'),a=select('angular');
+ table('scores',['Quantity','Reference','Points','Uniform error','Radial error'],Object.keys(label).map(k=>
+  [label[k],k==='radial_mach'?'Figure 4':'Fit',u[k].count,percent(u[k].rms),percent(a[k].rms)]));
+ function series(k){
+  const group=ref.rows.filter(r=>r.rings===n&&r.metric===k&&(k!=='radial_mach'||r.x_D===x));
+  const main=group.filter(r=>r.model==='uniform'),alt=group.filter(r=>r.model==='angular');
+  return main.map((d,i)=>({x:d.r_D??d.x_D,m:d.reference_value,u:d.predicted,a:alt[i].predicted,low:d.read_min,high:d.read_max}));
+ }
+ $('explain').textContent=expl[metric];
+ $('caption').textContent=$('which').selectedOptions[0].text;
+ graph('axial',series(metric),false);
+ const p=series('radial_mach'),base=p[0],end=p.at(-1);
+ $('change').textContent='From the axis to '+fmt(end.x,3)+' D in radius, the observed Mach number rises by '+fmt(end.m-base.m,3)+
+  '. The radial calculation gives a rise of '+fmt(end.a-base.a,3)+'. The uniform model has no radial change.';
+ graph('profile',p,true);
+}
+for(const id of ['which','rings','at'])$(id).onchange=draw;
+window.addEventListener('resize',draw);draw();
+</script></body></html>

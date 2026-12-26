@@ -10,7 +10,8 @@ import numpy as np
 from scipy.optimize import brentq
 
 from exhaust_plume.models.nozzle import NozzleExitState
-from exhaust_plume.models.plume.full_source import Discharge, FullPlumeCase, SonicExit, design_exit
+from exhaust_plume.models.plume.full_expansion import AngularEdge, angular_expansion
+from exhaust_plume.models.plume.full_source import AngularExtent, Discharge, FullPlumeCase, SonicExit, design_exit
 from exhaust_plume.models.shock_train.annular import (
   AnnularCell, AnnularSections, AnnularSettings, AnnularStop, AnnularTrain, exit_rings, solve_annular_train,
 )
@@ -83,6 +84,7 @@ class CoreFlow:
   fade_start_m: float | None = None
   window_stop: str | None = None
   grids: tuple[ReferenceGrid, ...] = ()
+  angular_edge: AngularEdge | None = None
 
   @property
   def x_m(self) -> np.ndarray:
@@ -230,6 +232,10 @@ def _bulk(case: FullPlumeCase, source: Discharge) -> tuple[AnnularSections, floa
 def _window(case: FullPlumeCase, source: Discharge, reason: str) -> CoreFlow:
   if source.pressure_Pa <= case.ambient_pressure_Pa or source.branch not in ('supersonic', 'sonic'):
     raise ValueError('A rarefied discharge without free expansion requires a kinetic model')
+  ####
+  if isinstance(case.extent, AngularExtent):
+    sections, stop, edge = angular_expansion(case, source, case.extent.stations)
+    return CoreFlow(source, 'free', reason, sections, window_stop=stop, angular_edge=edge)
   ####
   target = (case.ambient_pressure_Pa/source.pressure_Pa)**(1/case.gas.gamma)
   limit = case.extent.free_density_ratio

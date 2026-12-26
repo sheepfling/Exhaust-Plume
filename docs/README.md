@@ -17,7 +17,9 @@ and versioned `plume.*` contracts remain stable.
   [velocity, width and temperature measurements](coverage/mixing.html) and
   [observed trajectories](coverage/crosswind.html). Check the
   [wind limits for weak jets](coverage/wind_limits.html) and compare
-  [expansion in thin air and vacuum](coverage/expansion.html). The
+  [expansion in thin air and vacuum](coverage/expansion.html),
+  [radial expansion](coverage/angular.html) and the
+  [sonic free-jet reference](coverage/expansion_reference.html). The
   [sizing guide](full_plumes.md) covers point queries and GLB export.
 - [Coverage matrix and master roadmap](product_suite_master_plan_v1.md) sets
   priorities, acceptance criteria and the next work for all three products.

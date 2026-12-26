@@ -24,6 +24,9 @@ def display_indices(flow: PlumeFlow, per_cell: int = 28, tail: int = 100) -> np.
   s = flow.sections
   last = len(s.arc_m)-1
   near = min(len(flow.core.x_m)-1, last)
+  if getattr(flow.case.extent, 'free_profile', '') == 'angular' and last <= 400:
+    return np.arange(last+1)
+  ####
   ids = {0, last, near, int(np.argmax(s.radius_m))}
 
   def span(i, j, count):
@@ -246,6 +249,7 @@ def plume_glb(flow: PlumeFlow, *, channel: str = 'temperature', cutaway: bool = 
     'units': 'm', 'frame_id': flow.case.frame_id, 'cutaway': cutaway, 'route': flow.core.route,
     'sampled_preview': True, 'displayed_length_m': displayed_length_m,
     'minimum_exhaust_fraction': minimum_exhaust, 'concentration_region': region.summary() if region else None,
+    'free_profile': getattr(flow.case.extent, 'free_profile', 'uniform') if flow.core.route == 'free' else None,
     'stop': flow.stop, 'extent_estimate_m': flow.end_m, 'applicability': 'exploratory', 'production_claim_allowed': False,
   })
 ####

@@ -21,7 +21,10 @@ fraction to measure its volume or export only that region. Set a custom
 exit diameter and save a comparison across the selected conditions.
 The [weak-jet explorer](docs/coverage/wind_limits.html) checks sharp bends
 from 0 to 50 m/s. In [thin air and vacuum](docs/coverage/expansion.html),
-compare expansion at six fractions of exit density. The [sizing guide](docs/full_plumes.md) explains
+compare expansion at six fractions of exit density. Use the
+[radial version](docs/coverage/angular.html) to inspect gas properties
+from the axis to the rim and the [sonic comparison](docs/coverage/expansion_reference.html)
+to see where the estimates differ from reference profiles. The [sizing guide](docs/full_plumes.md) explains
 the conditions, limits and colored GLB exports. To
 [run a new operating point](docs/full_plumes.md#run-a-new-operating-point),
 add `--altitude-km 12.5 --crosswind -15 20` to the command below. Results are

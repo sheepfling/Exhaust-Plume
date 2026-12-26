@@ -6,6 +6,8 @@
 [Weak jets in wind](coverage/wind_limits.html) ·
 [Thin air and vacuum](coverage/expansion.html) ·
 [Density windows](coverage/expansion_v1.csv) ·
+[Radial expansion](coverage/angular.html) ·
+[Sonic free-jet comparison](coverage/expansion_reference.html) ·
 [Coverage matrix](coverage/index.html)
 
 ## What is the size?
@@ -211,6 +213,60 @@ Set the pressure and wind together. A vacuum has no ambient flow.
 The density ratio must lie strictly between zero and one. The solver
 rejects this option for a continuum ambient. Check the stop in the
 JSON before treating the tip as a density crossing.
+
+### Radial expansion
+
+Use the [radial viewer](coverage/angular.html#T2-A2-G2-vacuum-still-rho0.5-angular)
+to compare the center, outer rings and the limiting streamline. Change
+between the two window models at the same nozzle and density. The
+radial version is experimental. It uses the **axis** for the requested
+density and the **entire section** for the pressure and rarefaction
+limits. No new operating conditions are counted.
+
+For the same 0.339 m exit as above, 50% density on the axis occurs at
+0.462 m. The diameter at half that section's centerline density is
+0.419 m. A 0.645 m disk carries 90% of exhaust mass flow and the outer
+diameter is 1.727 m. The last quantity includes a tenuous fringe.
+Requesting 10% instead reaches the edge Knudsen limit at 1.047 m
+while 15.46% of the exit density remains on the axis. There is no
+supported 10% distance in that calculation. The uniform and radial
+models can disagree strongly even when both conserve flux.
+
+In the [sonic example](coverage/angular.html#T2-sonic-G2-vacuum-still-rho0.1-angular)
+the exit is 0.113 m in diameter. At 10% density on the axis the distance
+is 0.145 m and the full width is 1.226 m. Only 0.192 m is above half
+the local centerline density. The 90% and 99% transport widths are
+0.585 m and 1.063 m. The axis is at 265 K and the last ring at 31 K.
+Such low ideal temperatures are a serious limitation.
+
+| Radial stop | Thin air | Vacuum | Total |
+| --- | ---: | ---: | ---: |
+| Requested density on the axis | 123 | 136 | 259 |
+| Ambient pressure reached | 393 | 0 | 393 |
+| Local Knudsen limit | 120 | 194 | 314 |
+
+These are **966 requests** at the same 161 launches and six ratios.
+The [results table](coverage/angular_v1.csv) gives the earliest stop,
+the condition at the edge, the centerline properties and the outermost
+ring state. In 192 requests the available window is shorter than 1% of
+the exit diameter. Those tiny lengths show where the model loses the
+rim almost immediately. They cannot be used as estimates of total
+plume length. Temperatures in 902 windows fall below 100 K.
+
+Use `case.with_angular_expansion()` in Python or run
+
+```bash
+exhaust-plume-visualize --full --config fixtures/products/visual_full_v1.json \
+  --ambient-pressure 0 --crosswind 0 0 --angular-expansion \
+  --free-density-ratio 0.5 --channel density --output-dir radial-vacuum
+```
+
+The viewer retains all 64 ring boundaries. Click the plume or move
+the sliders to inspect the state. The CLI saves double-precision
+coordinates, pressure, temperature, Mach, density and velocity in the
+NPZ file. The additional `edge_guard_*` columns in the NPZ and CSV
+screen the continuum assumption at the rim. A finite annulus owns
+the state there. The limiting streamline adds no gas or second owner.
 
 ## Where does a weak plume fold?
 
@@ -594,6 +650,48 @@ Gauss quadrature to obtain distance.
 Across the 966 rows the largest relative change in length was below
 0.009% and in diameter below 0.0007%. This tests internal consistency.
 It tells us little about whether the plume is uniform across its width.
+
+#### Angular assumption and edge check
+
+Write z for squared launch radius in exit-radius units and use the
+ideal-gas terminal speed V∞ from stagnation enthalpy. Assume that
+mass per unit solid angle varies as cos(θ) raised to the power a−1.
+Bound the forward cone by the turning angle of a planar Prandtl–Meyer
+expansion from the lip. When the fan would turn through 90°, use its
+first downstream axial sonic point. This is a prescribed angular
+limit for an axisymmetric approximation. A real jet can flow beyond
+it. Choose a so that terminal mean axial velocity equals the absolute
+nozzle impulse divided by mass flow. Integrate the cosine over each
+ring's mass interval.
+
+A trial ring wall has squared radius z(1 + 2Lt) + t² tan²(θ), with
+L the lip slope and t a dimensionless expansion parameter. At the exit
+the wall slopes agree with the launch. Far away the surfaces approach
+the selected angles. Normal area and mass conservation set the local
+isentropic Mach number. Solve for the forward rate dt/dx so that the
+sum of axial momentum and pressure thrust, relative to ambient, equals
+nozzle thrust. Integrate dx/dt to obtain distance. This closes one
+section balance and approximates radial spreading. It does not solve
+the full radial momentum equation or the kinetic transition.
+
+Use a launch mesh concentrated near the rim. Also evaluate the
+derivative of squared radius with respect to mass at the edge of the
+continuous angular distribution. That independent limit avoids tying
+the pressure and Knudsen stops to the mass carried by the outermost
+ring. In 2,898 calculations at 64, 128 and 256 rings, all three grids
+agree on the stop for every request. The largest relative differences
+from the 64-ring length and outer diameter are under 0.85% and 0.18%
+respectively. Widths measured at a density threshold depend on which
+rings qualify. The choice of the limiting angle can dominate the
+outer dimensions even with a fine mesh.
+
+The [sonic comparison](coverage/expansion_reference.html) separates
+a characteristics fit from 40 measured probe locations. The angular
+model reduced half-density width error on the fit and radial Mach
+error on the measurements. It was developed after seeing these data.
+See the [source, protocol and numerical results](validation/supplements/ashkenas_sherman_free_expansion_v1/README.md).
+Check other nozzles and pressure ratios independently before treating
+a width as a physical prediction.
 
 ### Evidence and remaining work
 

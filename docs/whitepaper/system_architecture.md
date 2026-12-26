@@ -205,8 +205,8 @@ descriptor and evaluator.
 
 This is a structural census of `src/exhaust_plume/` at the date shown, not a
 semantic audit, test-coverage metric, or release-pinned inventory. It counts
-files by package directory; the inventory contains 484 Python files and one
-YAML resource (485 files total). The role descriptions are navigational—the
+files by package directory; the inventory contains 485 Python files and one
+YAML resource (486 files total). The role descriptions are navigational—the
 subsystem table above and the implementation remain authoritative.
 
 `tests/test_whitepaper_tex_integrity.py::test_architecture_module_census_matches_current_package_tree`
@@ -222,7 +222,7 @@ file-by-file semantic review or test coverage.
 | `etc/` | 2 | Packaged runtime configuration/resources |
 | `geometry/` | 5 | Frames, support geometry, and geometric operations |
 | `log/` | 3 | Logging setup and packaged logging integration |
-| `models/` | 160 | Gas/nozzle, plume, shock, integral, and MOC model families |
+| `models/` | 161 | Gas/nozzle, plume, shock, integral, and MOC model families |
 | `products/` | 41 | Product construction, transformations, and workflows |
 | `providers/` | 20 | Capability implementations and provider adapters |
 | `radiation/` | 6 | Radiation and gray-transfer primitives |
@@ -237,7 +237,7 @@ the remainder and is not a curated subsystem label.
 | Cluster | Structural group | Files |
 | --- | --- | ---: |
 | `models/` | `moc/` | 114 |
-| `models/` | `plume/` | 20 |
+| `models/` | `plume/` | 21 |
 | `models/` | `shock_cells/` | 6 |
 | `models/` | `nozzle/` | 8 |
 | `models/` | `gas/` | 4 |

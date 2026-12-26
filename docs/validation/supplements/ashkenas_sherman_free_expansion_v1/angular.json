@@ -1,0 +1,355 @@
+{
+  "primary": "T2-sonic-G2-vacuum-still-angular",
+  "protocol_sha256": "26f587502b3662037f708c92f5a34831c5dbeec26d74f39f739533ec6a476768",
+  "marker_sha256": "f1029e1d60bf237f875bd1d5d691fc590d6049f38cfe02732817141adb1ad4ce",
+  "checks": [
+    {
+      "case_id": "T2-sonic-G2-vacuum-still-angular",
+      "rings": 64,
+      "metrics": {
+        "density_ratio": {
+          "count": 7,
+          "outside": 0,
+          "bias": -0.11632664,
+          "rms": 0.11642477,
+          "largest": 0.12459145
+        },
+        "half_density_width_D": {
+          "count": 7,
+          "outside": 0,
+          "bias": 0.079959445,
+          "rms": 0.08537161,
+          "largest": 0.10277537
+        },
+        "mach": {
+          "count": 7,
+          "outside": 0,
+          "bias": 0.026746121,
+          "rms": 0.026756862,
+          "largest": 0.028128376
+        },
+        "radial_mach": {
+          "count": 40,
+          "outside": 0,
+          "bias": 0.0069210956,
+          "rms": 0.043478237,
+          "largest": 0.16906008
+        }
+      }
+    },
+    {
+      "case_id": "T2-sonic-G2-vacuum-still-angular",
+      "rings": 128,
+      "metrics": {
+        "density_ratio": {
+          "count": 7,
+          "outside": 0,
+          "bias": -0.11694806,
+          "rms": 0.11704917,
+          "largest": 0.12573044
+        },
+        "half_density_width_D": {
+          "count": 7,
+          "outside": 0,
+          "bias": 0.065841161,
+          "rms": 0.065884673,
+          "largest": 0.070253704
+        },
+        "mach": {
+          "count": 7,
+          "outside": 0,
+          "bias": 0.026671224,
+          "rms": 0.026682279,
+          "largest": 0.028087547
+        },
+        "radial_mach": {
+          "count": 40,
+          "outside": 0,
+          "bias": 0.0070002646,
+          "rms": 0.042961564,
+          "largest": 0.16393877
+        }
+      }
+    },
+    {
+      "case_id": "T2-sonic-G2-vacuum-still-angular",
+      "rings": 256,
+      "metrics": {
+        "density_ratio": {
+          "count": 7,
+          "outside": 0,
+          "bias": -0.11704739,
+          "rms": 0.11714701,
+          "largest": 0.12564837
+        },
+        "half_density_width_D": {
+          "count": 7,
+          "outside": 0,
+          "bias": 0.070445313,
+          "rms": 0.071087366,
+          "largest": 0.086417266
+        },
+        "mach": {
+          "count": 7,
+          "outside": 0,
+          "bias": 0.026649585,
+          "rms": 0.026660608,
+          "largest": 0.028059377
+        },
+        "radial_mach": {
+          "count": 40,
+          "outside": 0,
+          "bias": 0.0067850362,
+          "rms": 0.04331253,
+          "largest": 0.16664244
+        }
+      }
+    },
+    {
+      "case_id": "T1-sonic-G2-vacuum-still-angular",
+      "rings": 64,
+      "metrics": {
+        "density_ratio": {
+          "count": 7,
+          "outside": 0,
+          "bias": -0.11632664,
+          "rms": 0.11642477,
+          "largest": 0.12459145
+        },
+        "half_density_width_D": {
+          "count": 7,
+          "outside": 0,
+          "bias": 0.079959445,
+          "rms": 0.08537161,
+          "largest": 0.10277537
+        },
+        "mach": {
+          "count": 7,
+          "outside": 0,
+          "bias": 0.026746121,
+          "rms": 0.026756862,
+          "largest": 0.028128376
+        },
+        "radial_mach": {
+          "count": 40,
+          "outside": 0,
+          "bias": 0.0069210956,
+          "rms": 0.043478237,
+          "largest": 0.16906008
+        }
+      }
+    },
+    {
+      "case_id": "T1-sonic-G2-vacuum-still-angular",
+      "rings": 128,
+      "metrics": {
+        "density_ratio": {
+          "count": 7,
+          "outside": 0,
+          "bias": -0.11694806,
+          "rms": 0.11704917,
+          "largest": 0.12573044
+        },
+        "half_density_width_D": {
+          "count": 7,
+          "outside": 0,
+          "bias": 0.065841161,
+          "rms": 0.065884673,
+          "largest": 0.070253704
+        },
+        "mach": {
+          "count": 7,
+          "outside": 0,
+          "bias": 0.026671224,
+          "rms": 0.026682279,
+          "largest": 0.028087547
+        },
+        "radial_mach": {
+          "count": 40,
+          "outside": 0,
+          "bias": 0.0070002646,
+          "rms": 0.042961564,
+          "largest": 0.16393877
+        }
+      }
+    },
+    {
+      "case_id": "T1-sonic-G2-vacuum-still-angular",
+      "rings": 256,
+      "metrics": {
+        "density_ratio": {
+          "count": 7,
+          "outside": 0,
+          "bias": -0.11704739,
+          "rms": 0.11714701,
+          "largest": 0.12564837
+        },
+        "half_density_width_D": {
+          "count": 7,
+          "outside": 0,
+          "bias": 0.070445313,
+          "rms": 0.071087366,
+          "largest": 0.086417266
+        },
+        "mach": {
+          "count": 7,
+          "outside": 0,
+          "bias": 0.026649585,
+          "rms": 0.026660608,
+          "largest": 0.028059377
+        },
+        "radial_mach": {
+          "count": 40,
+          "outside": 0,
+          "bias": 0.0067850362,
+          "rms": 0.04331253,
+          "largest": 0.16664244
+        }
+      }
+    },
+    {
+      "case_id": "T3-sonic-G2-vacuum-still-angular",
+      "rings": 64,
+      "metrics": {
+        "density_ratio": {
+          "count": 7,
+          "outside": 0,
+          "bias": -0.11632664,
+          "rms": 0.11642477,
+          "largest": 0.12459145
+        },
+        "half_density_width_D": {
+          "count": 7,
+          "outside": 0,
+          "bias": 0.079959445,
+          "rms": 0.08537161,
+          "largest": 0.10277537
+        },
+        "mach": {
+          "count": 7,
+          "outside": 0,
+          "bias": 0.026746121,
+          "rms": 0.026756862,
+          "largest": 0.028128376
+        },
+        "radial_mach": {
+          "count": 40,
+          "outside": 0,
+          "bias": 0.0069210956,
+          "rms": 0.043478237,
+          "largest": 0.16906008
+        }
+      }
+    },
+    {
+      "case_id": "T3-sonic-G2-vacuum-still-angular",
+      "rings": 128,
+      "metrics": {
+        "density_ratio": {
+          "count": 7,
+          "outside": 0,
+          "bias": -0.11694806,
+          "rms": 0.11704917,
+          "largest": 0.12573044
+        },
+        "half_density_width_D": {
+          "count": 7,
+          "outside": 0,
+          "bias": 0.065841161,
+          "rms": 0.065884673,
+          "largest": 0.070253704
+        },
+        "mach": {
+          "count": 7,
+          "outside": 0,
+          "bias": 0.026671224,
+          "rms": 0.026682279,
+          "largest": 0.028087547
+        },
+        "radial_mach": {
+          "count": 40,
+          "outside": 0,
+          "bias": 0.0070002646,
+          "rms": 0.042961564,
+          "largest": 0.16393877
+        }
+      }
+    },
+    {
+      "case_id": "T3-sonic-G2-vacuum-still-angular",
+      "rings": 256,
+      "metrics": {
+        "density_ratio": {
+          "count": 7,
+          "outside": 0,
+          "bias": -0.11704739,
+          "rms": 0.11714701,
+          "largest": 0.12564837
+        },
+        "half_density_width_D": {
+          "count": 7,
+          "outside": 0,
+          "bias": 0.070445313,
+          "rms": 0.071087366,
+          "largest": 0.086417266
+        },
+        "mach": {
+          "count": 7,
+          "outside": 0,
+          "bias": 0.026649585,
+          "rms": 0.026660608,
+          "largest": 0.028059377
+        },
+        "radial_mach": {
+          "count": 40,
+          "outside": 0,
+          "bias": 0.0067850362,
+          "rms": 0.04331253,
+          "largest": 0.16664244
+        }
+      }
+    }
+  ],
+  "profiles": [
+    {
+      "x_D": 1.35,
+      "count": 10,
+      "outside": 0,
+      "last_r_D": 1.3512007,
+      "observed_change": 2.4888409,
+      "calculated_change": 1.4167683,
+      "minimum_change": 2.3873951,
+      "maximum_change": 2.5900407
+    },
+    {
+      "x_D": 4.06,
+      "count": 10,
+      "outside": 0,
+      "last_r_D": 1.3508776,
+      "observed_change": 0.40354609,
+      "calculated_change": 0.31381997,
+      "minimum_change": 0.30134768,
+      "maximum_change": 0.50547442
+    },
+    {
+      "x_D": 8.37,
+      "count": 10,
+      "outside": 0,
+      "last_r_D": 1.9863152,
+      "observed_change": 0.25672344,
+      "calculated_change": 0.18494027,
+      "minimum_change": 0.15108835,
+      "maximum_change": 0.35937519
+    },
+    {
+      "x_D": 13.48,
+      "count": 10,
+      "outside": 0,
+      "last_r_D": 2.9991897,
+      "observed_change": 0.23219894,
+      "calculated_change": 0.17165111,
+      "minimum_change": 0.1397417,
+      "maximum_change": 0.32403507
+    }
+  ]
+}

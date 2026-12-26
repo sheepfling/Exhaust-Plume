@@ -14,6 +14,7 @@ from scipy.constants import g
 
 from exhaust_plume.contracts import canonical_digest
 from exhaust_plume.models.plume.full_plume import coupled_decay_distance
+from exhaust_plume.models.plume.full_source import AngularExtent
 from exhaust_plume.products._export_staging import stage_exports
 from exhaust_plume.products._full_mesh import CHANNELS, display_indices, plume_glb
 from exhaust_plume.products._visual_regions import _reject_collisions
@@ -39,6 +40,9 @@ def _core_knudsen(flow: PlumeFlow) -> float | None:
   ####
   kn = flow.case.knudsen(core.sections.static_pressure_Pa[:count], core.sections.static_temperature_K[:count],
                          2*s.core_radius_m[:count, None])
+  if core.angular_edge is not None:
+    return max(float(np.max(kn)), float(np.max(core.angular_edge.knudsen[:count])))
+  ####
   return float(np.max(kn))
 ####
 
@@ -70,6 +74,32 @@ def source_record(case: FullPlumeCase, src) -> dict:
     'exit_diameter_m': src.diameter_m, 'design_pressure_Pa': src.design.static_pressure_Pa,
     'ambient_knudsen': case.ambient_knudsen, 'ambient_scale_height_m': scale,
   }
+####
+
+
+def _angular_record(flow: PlumeFlow) -> dict:
+  """Keep axis and rim properties separate from global extrema."""
+  if not isinstance(flow.case.extent, AngularExtent):
+    return {}
+  ####
+  s, edge = flow.core.sections, flow.core.angular_edge
+  if s is None or edge is None:
+    raise ValueError('Angular launch missing annuli or edge screen')
+  ####
+  tip = len(flow.sections.arc_m)-1
+  density = s.density_kgpm3[tip]
+  included = density >= .5*density[0]
+  if np.any(np.diff(included.astype(int)) > 0):
+    raise ValueError('Disconnected half-density region')
+  ####
+  return {'angular': {
+    'edge_pressure_Pa': float(edge.pressure_Pa[tip]), 'edge_temperature_K': float(edge.temperature_K[tip]),
+    'edge_knudsen': float(edge.knudsen[tip]), 'axis_density_ratio': float(density[0]/flow.core.source.density_kgpm3),
+    'half_density_width_m': 2*float(s.outer_radius_m[tip, included.sum()-1]),
+    **{place+'_'+key: float(getattr(s, key)[tip, k])
+       for place, k in (('axis', 0), ('rim', -1))
+       for key in ('density_kgpm3', 'static_pressure_Pa', 'static_temperature_K', 'mach')},
+  }}
 ####
 
 
@@ -118,7 +148,7 @@ def full_record(flow: PlumeFlow, *, regions=None) -> dict:
     })
   ####
   return {
-    **inputs,
+    **inputs, **_angular_record(flow),
     'uniform_atmosphere_caution': bool(scale and max(size.maximum_diameter_m, size.path_length_m) > .1*scale),
     'radial_checks': grids, 'decay_range': span, 'maximum_core_knudsen': _core_knudsen(flow),
     'route': core.route, 'train_status': core.stop, 'stop': flow.stop, 'extent_driver': list(flow.extent_driver),
@@ -166,6 +196,8 @@ def station_rows(flow: PlumeFlow, *, regions=None):
   for i, arc in enumerate(s.arc_m):
     yield {
       'case_id': flow.case.case_id, 'route': flow.core.route, 'stop': flow.stop, 'station': i, 'arc_m': arc,
+      **({'edge_guard_'+key: column[i] for key, column in vars(flow.core.angular_edge).items()}
+         if flow.core.angular_edge is not None else {}),
       'x_m': s.center_m[i, 0], 'y_m': s.center_m[i, 1], 'z_m': s.center_m[i, 2],
       'tangent_x': s.tangent[i, 0], 'tangent_y': s.tangent[i, 1], 'tangent_z': s.tangent[i, 2],
       'radius_m': s.radius_m[i], 'core_radius_m': s.core_radius_m[i], 'cell': cells[i] or None,
@@ -190,6 +222,9 @@ def _archive(flow: PlumeFlow, path: Path, regions):
   arrays['exhaust_90_radius_m'], arrays['exhaust_99_radius_m'] = exhaust_radii(flow).T
   if flow.profile:
     arrays.update({'mixed_'+key: value for key, value in vars(flow.profile).items()})
+  ####
+  if flow.core.angular_edge is not None:
+    arrays.update({'edge_guard_'+key: column[:len(s.arc_m)] for key, column in vars(flow.core.angular_edge).items()})
   ####
   arrays['layer_pressure_Pa'] = np.where(s.layer_mass_flow_kgps > 0, flow.case.ambient_pressure_Pa, 0.)
   if core is not None:
@@ -262,6 +297,16 @@ def full_preview(flow: PlumeFlow, *, regions=None) -> dict:
   native = c.sections
   selected = ids[s.core_radius_m[ids] > 0]
   if native is not None and len(selected):
+    if isinstance(flow.case.extent, AngularExtent):
+      # Preserve all the irregular radial boundaries, even at the lip.
+      # Encoding radii as a fraction of each section avoids
+      # assigning the outermost gas to most of the profile.
+      edges = native.outer_radius_m[selected]
+      data.update(depth=edges.shape[1], radial=_binary(edges/edges[:, -1:], '<f4'),
+                  temperature=_encode_positive(native.static_temperature_K[selected]),
+                  pressure=_encode_positive(native.static_pressure_Pa[selected]))
+      return data
+    ####
     n = min(16, flow.case.march.rings) if c.cells else 1
     coords = np.linspace(0., 1., n)
     indices = np.array([np.searchsorted(native.outer_radius_m[k], coords*native.outer_radius_m[k, -1]) for k in selected])
@@ -291,7 +336,7 @@ def export_full(
   config: Path, output_dir: Path, *, preview: bool,
   sample_xyz: tuple[float, float, float] | None = None, sample_sr_point: tuple[float, float] | None = None,
   channel: str = 'temperature', segments: int = 40, minimum_exhaust: float | None = None,
-  exit_diameter_m: float | None = None, free_density_ratio: float | None = None,
+  exit_diameter_m: float | None = None, free_density_ratio: float | None = None, angular_expansion: bool = False,
   altitude_km: float | None = None, ambient_pressure_Pa: float | None = None,
   ambient_temperature_K: float | None = None, crosswind_mps: tuple[float, float] | None = None,
   total_pressure_Pa: float | None = None, total_temperature_K: float | None = None,
@@ -315,6 +360,9 @@ def export_full(
   )
   if free_density_ratio is not None:
     case = case.with_density_window(free_density_ratio)
+  ####
+  if angular_expansion:
+    case = case.with_angular_expansion()
   ####
   flow = solve_full_plume(case)
   requested = CONCENTRATIONS

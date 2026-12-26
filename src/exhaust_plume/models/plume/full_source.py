@@ -35,6 +35,14 @@ class ExtentCriteria(_FiniteModel):
 ####
 
 
+class AngularExtent(ExtentCriteria):
+  """Experimental radial variation for a vacuum or rarefied launch."""
+
+  free_profile: Literal['angular']
+  stations: int = Field(default=97, ge=9, le=4097)
+####
+
+
 class RadialMixing(_FiniteModel):
   """Conservative pressure-matched layers on a finite concentration interval."""
 
@@ -97,7 +105,7 @@ class FullPlumeCase(_FiniteModel):
   march: AnnularSettings
   mixing: PlumeMixing = Field(default_factory=PlumeMixing)
   profile: RadialMixing | None = None
-  extent: ExtentCriteria = Field(default_factory=ExtentCriteria)
+  extent: AngularExtent | ExtentCriteria = Field(default_factory=ExtentCriteria)
   collision_diameter_m: float = Field(default=3.7e-10, gt=0)
   knudsen_limit: float = Field(default=.01, gt=0)
   tail_stations: int = Field(default=161, ge=8, le=10000)
@@ -115,6 +123,12 @@ class FullPlumeCase(_FiniteModel):
     ####
     if self.ambient_pressure_Pa == 0 and self.wind_speed:
       raise ValueError('A vacuum has no ambient mass to provide a crosswind')
+    ####
+    if isinstance(self.extent, AngularExtent):
+      kn = self.ambient_knudsen
+      if kn is not None and kn <= self.knudsen_limit:
+        raise ValueError('Use an angular expansion only for vacuum or a rarefied ambient')
+      ####
     ####
     if self.gas.gamma > 2 or self.ambient_gas.gamma > 2:
       raise ValueError('The extent study requires 1 < gamma <= 2')
@@ -196,6 +210,16 @@ class FullPlumeCase(_FiniteModel):
       return self
     ####
     spec['case_id'] += '-'+'-'.join(tags)
+    return FullPlumeCase.model_validate(spec)
+  ####
+
+  def with_angular_expansion(self, *, stations: int = 97) -> FullPlumeCase:
+    """Use a radial profile in an unmixed launch and bound density on the axis."""
+    spec = self.model_dump()
+    if not isinstance(self.extent, AngularExtent):
+      spec['case_id'] += '-angular'
+    ####
+    spec['extent'].update(free_profile='angular', stations=stations)
     return FullPlumeCase.model_validate(spec)
   ####
 
@@ -326,6 +350,19 @@ class Discharge:
 ####
 
 
+def angular_rings(rings: int, lip: float):
+  """Resolve the rapidly thinning outside of a free fan in launch area."""
+  s = np.linspace(0., 1., rings+1)
+  z = 1-(1-s*s)**4
+  if np.min(np.diff(z)) <= 0:
+    raise ValueError('Angular rings exceed the available exit-area precision')
+  ####
+  slope = lip*np.sqrt(.5*(z[1:]+z[:-1]))
+  axial = 1/np.sqrt(1+slope*slope)
+  return z, axial, slope*axial
+####
+
+
 def design_exit(case: FullPlumeCase) -> NozzleExitState | SonicExit:
   """Preserve the sonic throat mass flux under an assumed divergent lip profile."""
   g, geom = case.gas, case.geometry
@@ -342,9 +379,18 @@ def design_exit(case: FullPlumeCase) -> NozzleExitState | SonicExit:
       geom, total_pressure_Pa=case.total_pressure_Pa, total_temperature_K=case.total_temperature_K, gas=g,
     )
   ####
-  area, axial, _ = exit_rings(case.march.rings, case.lip_slope)
+  if isinstance(case.extent, AngularExtent):
+    z, axial, _ = angular_rings(case.march.rings, case.lip_slope)
+    area = np.diff(z)
+  else:
+    area, axial, _ = exit_rings(case.march.rings, case.lip_slope)
+  ####
   projected = min(1., float(area @ axial))
-  mach = solve_mach_from_area_ratio(geom.area_ratio*projected, g.gamma)
+  if isinstance(case.extent, AngularExtent):
+    mach = solve_mach_from_area_ratio(geom.area_ratio*projected, g.gamma, rtol=1.e-13, atol=1.e-14)
+  else:
+    mach = solve_mach_from_area_ratio(geom.area_ratio*projected, g.gamma)
+  ####
   if mach*min(axial) <= 1.001:
     raise ValueError('Projected exit is outside the axially supersonic launch range')
   ####
@@ -385,7 +431,13 @@ def discharge(case: FullPlumeCase) -> Discharge:
     jump = 1. + 2*gamma/(gamma+1)*(axial_mach**2-1)
     shock_pressure = gas.static_pressure_from_total(axial_mach, p0)*jump
     if pa < shock_pressure:
-      speed = exit_momentum_speed(e, case.march.rings, case.lip_slope)
+      if case.lip_slope and isinstance(case.extent, AngularExtent):
+        z, axial, _ = angular_rings(case.march.rings, case.lip_slope)
+        ring_mass = np.diff(z)*axial
+        speed = e.velocity_mps*float(ring_mass@axial)/float(ring_mass.sum())
+      else:
+        speed = exit_momentum_speed(e, case.march.rings, case.lip_slope)
+      ####
       thrust = mass*speed+(e.static_pressure_Pa-pa)*e.area_m2
       if not isfinite(thrust) or thrust <= 0:
         raise ValueError('No positive axial impulse for the selected discharge')

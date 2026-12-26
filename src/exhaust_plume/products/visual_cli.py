@@ -35,6 +35,7 @@ def _export_zones(args: Namespace, time_s: float) -> tuple[Path, ...]:
       sample_sr_point=None if args.sample_sr is None else tuple(args.sample_sr),
       channel=args.channel if args.channel is not None else 'temperature', segments=args.ring_segments or 40,
       minimum_exhaust=args.minimum_exhaust, exit_diameter_m=args.exit_diameter, free_density_ratio=args.free_density_ratio,
+      angular_expansion=bool(args.angular_expansion),
       altitude_km=args.altitude_km, ambient_pressure_Pa=args.ambient_pressure,
       ambient_temperature_K=args.ambient_temperature, total_pressure_Pa=args.total_pressure,
       total_temperature_K=args.total_temperature,
@@ -110,6 +111,8 @@ def main(argv: list[str] | None = None) -> int:
                       help='With --full, set reservoir total temperature in K.')
   parser.add_argument('--free-density-ratio', type=float, metavar='RATIO',
                       help='With --full in a rarefied ambient or vacuum, stop the expansion at this fraction of exit density or an earlier model limit.')
+  parser.add_argument('--angular-expansion', action='store_true', default=None,
+                      help='With --full in thin air or vacuum, vary properties radially and apply the density target on the axis.')
   parser.add_argument('--minimum-exhaust', type=float, metavar='FRACTION',
                       help='With --full, limit both meshes to gas at or above this local exhaust mass fraction in (0, 1].')
   parser.add_argument('--channel', default=None, help='Optional preview field. For --full color GLBs by temperature (default), pressure, density, mach, speed or exhaust.')
@@ -119,7 +122,7 @@ def main(argv: list[str] | None = None) -> int:
 
   if args.mode != 'full':
     for key in ('altitude_km', 'ambient_pressure', 'ambient_temperature', 'crosswind', 'total_pressure', 'total_temperature',
-                'free_density_ratio'):
+                'free_density_ratio', 'angular_expansion'):
       if getattr(args, key) is not None:
         parser.error(f'--{key.replace("_", "-")} requires --full')
       ####

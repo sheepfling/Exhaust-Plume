@@ -31,7 +31,9 @@ to find a slower case with unique regions.
 For [vacuum and thin air](coverage/expansion.html) use
 `--ambient-pressure 0 --crosswind 0 0 --free-density-ratio 0.1` to
 inspect an unmixed vacuum launch to one tenth of exit density or the
-local flow limit. Its length depends on the chosen threshold. The full
+local flow limit. Its length depends on the chosen threshold. Add
+`--angular-expansion` for [radial variation](coverage/angular.html) and
+an independent pressure and rarefaction check at the rim. The full
 study is a visualization workflow. It makes no radiation or detector claim.
 
 ```bash

@@ -222,8 +222,16 @@ def exhaust_radii(flow: PlumeFlow, fractions: tuple[float, ...] = (.9, .99)) -> 
   retained = s.core_scale**2
   result = np.empty((len(retained), len(goals)))
   if c.sections is not None:
-    area, u, _ = exit_rings(flow.case.march.rings, c.source.lip_slope)
-    dm = area*u
+    if c.angular_edge is None:
+      area, u, _ = exit_rings(flow.case.march.rings, c.source.lip_slope)
+      dm = area*u
+    else:
+      # These annuli cluster near the outside of the nozzle. Each
+      # carries its own inlet mass through the full expansion.
+      core = c.sections
+      area = np.diff(core.outer_radius_m[0]**2, prepend=0.)
+      dm = area*core.axial_velocity_mps[0]*core.density_kgpm3[0]
+    ####
     cumulative = np.r_[0., np.cumsum(dm)/dm.sum()]
     cumulative[-1] = 1.
   ####
