@@ -1,0 +1,73 @@
+{
+  "reference": "H. Ashkenas and F. S. Sherman, Structure and utilization of supersonic free jets in low density wind tunnels",
+  "url": "https://ntrs.nasa.gov/api/citations/19660017917/downloads/19660017917.pdf",
+  "sha256": "95ead6f25287e7664382754007cd8dc00c3afe23276a500ca71e1585a72c4317",
+  "purpose": "Exploratory dimensionless comparison of a sonic circular launch against a characteristics fit and separate radial measurements. Do not fit a diameter, translate the origin or change the plume prediction.",
+  "input": "Nominal circular diameter D, gamma 1.4, sonic plane, zero ambient pressure, 2.0265 MPa and 800 K, retain to 0.0001 of exit density",
+  "primary": "T2-sonic-G2-vacuum-still",
+  "scale_controls": [
+    "T1-sonic-G2-vacuum-still",
+    "T3-sonic-G2-vacuum-still"
+  ],
+  "resolutions": [
+    [
+      64,
+      97
+    ],
+    [
+      128,
+      193
+    ],
+    [
+      256,
+      385
+    ]
+  ],
+  "sampling": "Interpolate Mach, density and radius linearly between native stations in x/D at each test location. Record outside points without extrapolation. The uniform section has a sharp rim. The radius of its density superlevel set is its outer radius for any threshold between zero and the peak. Check the public nearest-station Mach independently.",
+  "theory": {
+    "source": "Equations 1 and 4, pages 3 and 5, and Table 1. Use the ideal characteristics fit without the optional third term. Its launch Mach differs slightly from one.",
+    "axial_x_over_D": [
+      7,
+      8,
+      10,
+      12,
+      16,
+      20,
+      24
+    ],
+    "x_over_D_min_exclusive": 6,
+    "x0_over_D": 0.4,
+    "A": 3.65,
+    "phi_radians": 1.662,
+    "center_mach": "B-3/B with B = A*(x/D-x0/D)^0.4",
+    "density_scale": "Convert reference Mach to rho/rho* isentropically at gamma 1.4, where * denotes the sonic state",
+    "radial": "Solve cos(theta)^2 cos(pi theta/(2 phi))^2 = 0.5 on the forward hemisphere and use r/D = (x/D-x0/D) tan(theta). Compare diameters at half centerline density."
+  },
+  "experiment": {
+    "source": "Figure 4, PDF page 24, all four symbol series, all visible markers including the axes. Use ordinate Mach directly. Keep the drawn theory curves out. Treat the inferred Mach distributions as a separate shape check. The chamber, Reynolds number, gas preparation and exit conditions are not matched.",
+    "extraction": "Render page at 400 dpi. Read symbol centers in a crop with top left (1060, 2020) pixels. Use the two axis ends and local ticks to compensate scan skew. Use ±8 px on the two axes for a reading sensitivity check. This does not estimate experimental uncertainty.",
+    "rows": [
+      {
+        "x_over_D": 1.35,
+        "shape": "circle",
+        "count": 10
+      },
+      {
+        "x_over_D": 4.06,
+        "shape": "triangle",
+        "count": 10
+      },
+      {
+        "x_over_D": 8.37,
+        "shape": "inverted triangle",
+        "count": 10
+      },
+      {
+        "x_over_D": 13.48,
+        "shape": "square",
+        "count": 10
+      }
+    ]
+  },
+  "scoring": "Record model/reference - 1 per comparable pair. Report mean signed error and RMS of relative errors on the primary grid separately for Mach, density and width. Report the radial measurements separately and count outside points and compare radial changes relative to the axis. No weighting, acceptance test, tuning, extrapolation to rarefied flow or independent count of rescaled solutions."
+}
