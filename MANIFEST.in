@@ -68,6 +68,7 @@ include src/exhaust_plume/products/coverage_full.html
 include tests/src/models/plume/test_full_plume.py
 include tests/src/products/test_full_regions.py
 include tests/src/products/test_plume_concentration.py
+include tests/src/products/test_plume_inventory.py
 include scripts/coverage_annular.py
 include scripts/coverage_full.py
 include scripts/coverage_turns.py

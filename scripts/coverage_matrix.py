@@ -477,7 +477,7 @@ def build(plan, probes):
   if master.count(START) != 1 or master.count(END) != 1:
     raise ValueError('Master roadmap requires one generated block')
   ####
-  from exhaust_plume.products._visual_full import render_full_html
+  from exhaust_plume.products._visual_full import inventory_rows, render_full_html
   from exhaust_plume.products._visual_train import render_train_html
   from exhaust_plume.products._visual_washed import render_washed_html, washed_rows
   from scripts.coverage_annular import march_summary, run_annular_study
@@ -565,6 +565,7 @@ def build(plan, probes):
     COVERAGE / 'train_handoffs_v1.csv': csv_text(handoffs),
     COVERAGE / 'full.html': render_full_html(full_cases, full_plots),
     COVERAGE / 'full_plumes_v1.csv': csv_text(full_runs),
+    COVERAGE / 'full_regions_v1.csv': csv_text([row for r in full_cases for row in inventory_rows(r)]),
     COVERAGE / 'full_sensitivity_v1.csv': csv_text(full_controls),
     COVERAGE / 'train.html': render_train_html(records, plots),
     COVERAGE / 'train_march_v1.csv': csv_text(marches),

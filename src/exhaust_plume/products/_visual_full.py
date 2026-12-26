@@ -22,6 +22,7 @@ from exhaust_plume.products.full_regions import (
   FullPlumeCase, PlumeFlow, axis_and_rim, dilution_points, dimensions, disturbance_limits, exhaust_radii, radial_edges, sample_sr, sample_xyz as sample_xyz_fn, solve_full_plume, state_ranges,
 )
 from exhaust_plume.products.plume_concentration import CONCENTRATIONS, concentration_regions
+from exhaust_plume.products.plume_inventory import PlumeInventory, spatial_inventory
 
 
 def _core_knudsen(flow: PlumeFlow) -> float | None:
@@ -103,7 +104,7 @@ def _angular_record(flow: PlumeFlow) -> dict:
 ####
 
 
-def full_record(flow: PlumeFlow, *, regions=None) -> dict:
+def full_record(flow: PlumeFlow, *, regions=None, inventory: PlumeInventory | None = None) -> dict:
   """Keep physical extent, display extent and wave end independent."""
   case, core, s = flow.case, flow.core, flow.sections
   src = core.source
@@ -113,6 +114,9 @@ def full_record(flow: PlumeFlow, *, regions=None) -> dict:
   transport = 2*exhaust_radii(flow)
   if regions is None:
     regions = concentration_regions(flow)
+  ####
+  if inventory is None:
+    inventory = spatial_inventory(flow, regions)
   ####
   profile_count = flow.profile.outer_radius_m.shape[1] if flow.profile else 1
   mixed = s.layer_mass_flow_kgps[-1] > 0
@@ -164,6 +168,7 @@ def full_record(flow: PlumeFlow, *, regions=None) -> dict:
     'exhaust_diameters': {f'{fraction}pct': {'maximum_m': float(col.max()), 'tip_m': float(col[-1])}
                           for fraction, col in zip((90, 99), transport.T, strict=True)},
     'concentration_regions': [region.summary() for region in regions],
+    'inventory': list(inventory.regions),
     'retained': asdict(size), 'ranges': state_ranges(flow), 'dilution': dilution_points(flow),
     'disturbance_limits': disturbance_limits(flow),
     'audit': asdict(flow.audit),
@@ -181,6 +186,26 @@ def full_record(flow: PlumeFlow, *, regions=None) -> dict:
       'Bulk adjustments estimate dimensions only. A free expansion window does not determine the plume endpoint.',
     ],
   }
+####
+
+
+def inventory_rows(record: dict):
+  """One line per occupied spatial subset. Cell values refer to the unmixed core."""
+  for part in record.get('inventory', ()):
+    x, y, z = part['end_center_m']
+    row = {
+      'case_id': record['case_id'], 'source_digest_sha256': record['source_digest_sha256'],
+      'route': record['route'], 'stop': record['stop'], 'minimum_bend_radii': record.get('bend_control', {}).get('minimum_bend_radii'),
+      'part': part['part'], 'cell': part.get('cell'), 'at_least': part.get('minimum'), 'below': part.get('below'),
+      'start_m': part['start_m'], 'end_m': part['end_m'], 'end_x_m': x, 'end_y_m': y, 'end_z_m': z,
+      'end_drift_m': part['end_drift_m'], 'maximum_diameter_m': part['maximum_diameter_m'],
+      'volume_m3': part['volume_m3'], 'gas_mass_kg': part['gas_mass_kg'], 'exhaust_mass_kg': part['exhaust_mass_kg'],
+    }
+    for key, (low, mean, high) in part['fields'].items():
+      row['min_'+key], row['volume_mean_'+key], row['max_'+key] = low, mean, high
+    ####
+    yield row
+  ####
 ####
 
 
@@ -214,10 +239,14 @@ def station_rows(flow: PlumeFlow, *, regions=None):
 ####
 
 
-def _archive(flow: PlumeFlow, path: Path, regions):
+def _archive(flow: PlumeFlow, path: Path, regions, inventory: PlumeInventory):
   """Store the complete geometry and native states. No object arrays or pickle."""
   s, core = flow.sections, flow.core.sections
   arrays = dict(vars(s))
+  arrays['layer_volume_m3'] = inventory.layer_volume_m3
+  if inventory.core_volume_m3.size:
+    arrays['core_volume_m3'] = inventory.core_volume_m3
+  ####
   arrays['concentration_fractions'] = np.array([r.mass_fraction for r in regions])
   for key in ('radius_m', 'upstream_mid_radius_m', 'downstream_mid_radius_m'):
     arrays['concentration_'+key] = np.column_stack([getattr(r, key) for r in regions])
@@ -346,7 +375,8 @@ def export_full(
   total_pressure_Pa: float | None = None, total_temperature_K: float | None = None,
 ) -> tuple[Path, ...]:
   """Write native arrays, section table and visual geometry as one staged product."""
-  names = ['visual_full.json', 'visual_full.csv', 'visual_full.npz', 'visual_full.glb', 'visual_full_cutaway.glb', 'visual_full.html']
+  names = ['visual_full.json', 'visual_full.csv', 'visual_full.npz', 'visual_full.glb', 'visual_full_cutaway.glb', 'visual_full.html',
+           'visual_full_regions.csv']
   _reject_collisions(output_dir, *map(Path, names))
   if sample_xyz is not None and sample_sr_point is not None:
     raise ValueError('Choose a Cartesian or arc/radius point')
@@ -377,7 +407,8 @@ def export_full(
     requested = (*requested, minimum_exhaust)
   ####
   regions = concentration_regions(flow, requested)
-  record = full_record(flow, regions=regions)
+  inventory = spatial_inventory(flow, regions)
+  record = full_record(flow, regions=regions, inventory=inventory)
   record['mesh_minimum_exhaust'] = minimum_exhaust
   query: dict[str, float] = {}
   state = None
@@ -394,7 +425,7 @@ def export_full(
   mesh = len(flow.sections.arc_m) >= 2
   record['mesh_channel'] = CHANNELS[channel] if mesh else None
   with stage_exports(output_dir) as staging:
-    data, table, profiles, glb, cut, html = (staging / name for name in names)
+    data, table, profiles, glb, cut, html, spatial = (staging / name for name in names)
     paths = [data, table, profiles]
     data.write_text(json.dumps(record, indent=2, allow_nan=False)+'\n', encoding='utf-8')
     rows = station_rows(flow, regions=regions)
@@ -405,7 +436,16 @@ def export_full(
       writer.writerow(first)
       writer.writerows(rows)
     ####
-    _archive(flow, profiles, regions)
+    _archive(flow, profiles, regions, inventory)
+    if inventory.regions:
+      summaries = list(inventory_rows(record))
+      with spatial.open('w', encoding='utf-8', newline='') as stream:
+        writer = csv.DictWriter(stream, fieldnames=tuple(summaries[0]), lineterminator='\n')
+        writer.writeheader()
+        writer.writerows(summaries)
+      ####
+      paths.append(spatial)
+    ####
     if mesh:
       glb.write_bytes(plume_glb(flow, channel=channel, minimum_exhaust=minimum_exhaust, segments=segments))
       cut.write_bytes(plume_glb(flow, channel=channel, minimum_exhaust=minimum_exhaust, segments=segments, cutaway=True))

@@ -557,6 +557,7 @@ def roadmap_section(runs, controls):
     '### First goal · Full plume dimensions and local gas properties',
     '',
     '[Compare nozzles and atmospheres](coverage/full.html) · [Operating data](coverage/full_plumes_v1.csv) · '
+    '[Compare still air and wind](coverage/full.html#T2-A2-G2-under-wind?pair=10) · [Gas by region](coverage/full_regions_v1.csv) · '
     '[Sensitivity](coverage/full_sensitivity_v1.csv) · [Methods and limits](full_plumes.md)',
     '',
     f"**{n:,} runs in {len({r['group'] for r in runs})} planning groups.** "

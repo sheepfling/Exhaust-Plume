@@ -445,6 +445,8 @@ def main() -> None:
     ####
     assert (regions_dir / 'visual_full.npz').stat().st_size > 0
     assert (regions_dir / 'visual_full.csv').stat().st_size > 0
+    assert (regions_dir / 'visual_full_regions.csv').stat().st_size > 0
+    assert full['inventory'][0]['part'] == 'retained' and full['inventory'][0]['exhaust_mass_kg'] > 0
     full_page = (regions_dir / 'visual_full.html').read_text(encoding='utf-8')
     assert full['case_id'] in full_page and '/* FULL_PLUMES */' not in full_page
     for command, expected in (

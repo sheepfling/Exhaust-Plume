@@ -811,10 +811,15 @@ def test_full_viewer_contains_reproducible_inputs_for_every_csv_entry():
   from exhaust_plume.contracts import canonical_digest
   from exhaust_plume.products.full_regions import FullPlumeCase
 
+  from exhaust_plume.products._visual_full import inventory_rows
+
   html = (coverage.COVERAGE / 'full.html').read_text(encoding='utf-8')
   data = json.loads(html.split('<script id="full-data" type="application/json">')[1].split('</script>')[0])
   rows = {r['case_id']: r for r in _csv('full_plumes_v1.csv')}
   assert len(data['cases']) == len(rows)
+  exported = [part for entry in data['cases'] for part in inventory_rows(entry)]
+  assert coverage.csv_text(exported) == (coverage.COVERAGE / 'full_regions_v1.csv').read_text(encoding='utf-8')
+  assert sum(part['part'] == 'retained' for part in exported) == 1846
   for entry in data['cases']:
     case = FullPlumeCase.model_validate_json(json.dumps(entry['config']), strict=True)
     row = rows.pop(case.case_id)
@@ -825,6 +830,7 @@ def test_full_viewer_contains_reproducible_inputs_for_every_csv_entry():
     assert case.march.max_steps == 75000
     if row['route'] == 'rejected':
       assert entry['plot'] is None and 'retained' not in entry and not entry['cells']
+      assert 'inventory' not in entry
       continue
     ####
     assert bool(entry['decay_range']) == (row['route'] == 'train')
@@ -834,8 +840,30 @@ def test_full_viewer_contains_reproducible_inputs_for_every_csv_entry():
     plot = data['plots'][entry['plot']]
     assert plot['geometry'] and plot['concentration']
     regions = entry['concentration_regions']
+    parts = entry['inventory']
+    total = parts[0]
+    assert total['part'] == 'retained'
+    assert total['volume_m3'] == entry['retained']['volume_m3']
+    assert [p['cell'] for p in parts if p['part'] == 'cell'] == [c['index'] for c in entry['cells']]
+    for category in (('band',), ('core', 'layer')):
+      subset = [p for p in parts if p['part'] in category]
+      for key in ('volume_m3', 'gas_mass_kg', 'exhaust_mass_kg'):
+        assert sum(p[key] for p in subset) == pytest.approx(total[key], rel=2.e-7)
+      ####
+    ####
+    for part in parts:
+      assert 0. < part['exhaust_mass_kg'] <= part['gas_mass_kg']
+      assert 0. <= part['start_m'] < part['end_m'] <= total['end_m']
+      assert len(part['fields']) == 6
+      assert all(lo <= mean <= hi for lo, mean, hi in part['fields'].values())
+    ####
+    minimum = {p['minimum']: p for p in parts if p['part'] == 'minimum'}
     assert [r['mass_fraction'] for r in regions] == [.5, .1, .05, .01]
     for region in regions:
+      part = minimum[region['mass_fraction']]
+      assert part['volume_m3'] == pytest.approx(region['volume_m3'], rel=2.e-7)
+      assert part['end_m'] == region['last_arc_m']
+      assert part['maximum_diameter_m'] == region['maximum_diameter_m']
       label = f"at_least_{100*region['mass_fraction']:g}pct"
       assert region['maximum_diameter_m'] == float(row[f'max_diameter_{label}_m'])
       assert region['volume_m3'] == float(row[f'volume_{label}_m3'])
