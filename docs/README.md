@@ -15,7 +15,8 @@ and versioned `plume.*` contracts remain stable.
   [threshold sensitivity](coverage/full_sensitivity_v1.csv),
   [pressure measurements](coverage/pressure.html),
   [velocity, width and temperature measurements](coverage/mixing.html) and
-  [observed trajectories](coverage/crosswind.html). The
+  [observed trajectories](coverage/crosswind.html). Check the
+  [wind limits for weak jets](coverage/wind_limits.html). The
   [sizing guide](full_plumes.md) covers point queries and GLB export.
 - [Coverage matrix and master roadmap](product_suite_master_plan_v1.md) sets
   priorities, acceptance criteria and the next work for all three products.

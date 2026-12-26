@@ -4,6 +4,29 @@ The [coverage matrix and master roadmap](product_suite_master_plan_v1.md)
 owns current scope, status and priorities. Earlier queues in this ledger
 describe their respective candidates.
 
+### 2026-12-26 — Weak jets in wind and shock decay on finer grids
+
+The [weak-jet viewer](coverage/wind_limits.html) and its
+[table](coverage/wind_limits_v1.csv) cover 21 combinations of geometry
+and reservoir pressure at integer speeds from 0 to 50 m/s. Three station
+counts give 3,213 solves. Of 1,071 settings, 394 have unique regions at
+all three resolutions. 587 fold at the lip and 89 downstream. The
+[28 m/s case](coverage/wind_limits.html#npr-round-1.25-w28) passes the
+global separation check only at 1,281 stations. All 677 rejected settings
+withhold regions, meshes and end distances. Of the 394 usable fields,
+335 are additional to the main atlas. Tests check agreement on all 84
+shared settings and ownership near the rim at 27 m/s. These are geometric
+limits of the swept disk approximation. Crosswind penetration bias remains.
+
+Solver `2a2b90ba` and comparison `e76880b6` extend the decay checks
+to 128 and 192 rings. The [pressure study](coverage/pressure.html)
+retains the original seven measured curves and 64-ring primary grid.
+At β = 2.00 the normalized pressure RMS error changes from 0.4934 at
+64 rings to 0.4900 at 192. All seven corresponding peak spacings remain
+short. At 30 km the area-ratio-9 altitude example reaches the axial sonic
+guard on both finer grids. The full study withholds its pressure endpoint.
+A pressure criterion met on five grids is still a numerical result.
+
 ### 2026-12-26 — Nozzle diameter and flow limits
 
 The [explorer](coverage/full.html) uses geometric similarity for a custom

@@ -3,6 +3,7 @@
 [Explore plumes](coverage/full.html) · [Dimensions and gas ranges](coverage/full_plumes_v1.csv) ·
 [Change one input](coverage/full_sensitivity_v1.csv) · [Pressure comparison](coverage/pressure.html) ·
 [Mixing comparison](coverage/mixing.html) · [Wind comparison](coverage/crosswind.html) ·
+[Weak jets in wind](coverage/wind_limits.html) ·
 [Coverage matrix](coverage/index.html)
 
 ## What is the size?
@@ -150,6 +151,47 @@ determine the launch. A cone and a bell with identical areas and lip
 directions are indistinguishable in this approximation. Wall boundary
 layers, separation, individual injectors, rectangular exits, clusters,
 plugs and moving nozzles need other models.
+
+## Where does a weak plume fold?
+
+Use the [wind explorer](coverage/wind_limits.html) or the
+[wind sweep table](coverage/wind_limits_v1.csv) when a slow discharge
+turns too sharply to produce unique regions. The 21 affected pressure
+and nozzle settings have an internal-shock estimate and a subsonic exit.
+Select a speed with the slider or jump to the highest verified speed.
+At a rejected point, only the inputs, discharge and turn diagnostic
+are available.
+
+For example, [area ratio 9 at 1.25 times ambient pressure](coverage/wind_limits.html#npr-round-1.25-w27)
+gives a unique plume through 27 m/s. At 28 m/s only the densest station
+grid certifies the turn. At 29 m/s the sections fold downstream and at
+50 m/s they fold at the exit. These are **limits of circular geometry**
+in this model. The real jet can have a different cross section.
+
+Each source was solved at every integer wind speed from 0 to 50 m/s
+with 161, 641 and 1,281 requested tail stations. Additional stations
+mark threshold crossings. Of 1,071 attempts, 394 give a field on all
+three grids. There are 587 folds at the exit, 89 farther along the jet
+and one grid-sensitive turn. Speeds are individual samples. The
+highest passing speed does not establish an exact continuous limit.
+The study repeats 84 cases from the main atlas. Its other 987 runs
+add 335 usable fields. The main numbers exclude this supplement.
+
+The [calculation](../scripts/coverage_turns.py) checks both the local
+bend and the separation of the entire sweep. For centerline curvature κ
+and inward offset r in a normal disk, the local volume factor is
+1 − κr. The shape starts to fold when κR reaches unity at its rim R.
+With b the entrained mass divided by source mass and j the thrust per
+unit source flow, the tangent angle is arctan(bW/j), where W is wind
+speed. Its derivative gives κ = jW (db/ds) / (j² + b²W²). Each sampled
+station uses the derivative from the trajectory equations.
+
+At a pressure-matched subsonic exit, define z = (ρₐ/ρₑ)(W/j)².
+Then (πκR/2)² = (παf₀)² z + C² z², using initial development f₀,
+shear coefficient α and crosswind coefficient C. The positive root
+at κR = 1 gives the reported exit limit. It cannot rule out a fold
+farther downstream. The viewer also requires the separate global disk
+check at every tested station count.
 
 ## Use a different exit diameter
 

@@ -72,15 +72,46 @@ details{margin-top:12px}summary{color:var(--teal);font-weight:600;cursor:pointer
 nav{gap:12px;font-size:13px}.small,dt,th{font-size:11px}.segment button{font-size:13px}
 #outline{height:275px}.vals{grid-template-columns:repeat(2,1fr)}td,th{padding:8px}
 }
+body.turns .multi{display:none}
+#weakControls{display:grid;grid-template-columns:1fr 1.3fr 2fr;gap:18px;margin:18px 0}
+#weakControls select{display:block;width:100%;margin-top:5px}
+#weakSlider{height:15px;margin:8px 0 0;appearance:none;background:linear-gradient(to right,#89d7cb var(--until),#f6d8a7 var(--until));border-radius:6px}
+#weakSlider::-webkit-slider-thumb{appearance:none;width:13px;height:23px;border:1px solid white;border-radius:4px;background:#123345}
+#weakSlider::-moz-range-thumb{width:13px;height:23px;border:1px solid white;border-radius:4px;background:#123345}
+#speedBand{font-weight:610;font-size:15px}
+#turnDetail .sub,#weakJets .sub,#turnLinks{margin-top:8px}
+@media(max-width:740px){#weakControls{grid-template-columns:1fr 1fr;gap:12px}#weakControls label:last-child{grid-column:1/-1}}
 </style>
 </head>
 <body>
 <header><div class="wrap row"><div><div class="small">Radiant Plume &nbsp; / &nbsp; Exploratory sizing</div>
 <h1>Full plume dimensions</h1></div>
-<nav class="multi"><a href="index.html">Coverage matrix</a><a href="full_plumes_v1.csv" download>All cases CSV</a>
+<nav id="weakNav" hidden><a href="index.html">Coverage matrix</a><a href="full.html">Full plumes</a><a href="wind_limits_v1.csv" download>Wind sweep CSV</a></nav>
+<nav class="multi"><a href="index.html">Coverage matrix</a><a href="wind_limits.html">Wind limits</a><a href="full_plumes_v1.csv" download>All cases CSV</a>
 <a href="full_sensitivity_v1.csv" download>Sensitivity CSV</a></nav></div></header>
 <main>
 <section>
+<div id="weakJets" hidden>
+<div class="row"><h2>How sharply can the plume turn?</h2><a id="mainSource">Return to the main atlas</a></div>
+<p class="sub">These 21 reservoir and nozzle settings turn too sharply at 50 m/s. Choose a wind speed to see where the model can still give every point one state.</p>
+<div id="weakControls">
+<label>Exit / throat area<select id="weakRatio"></select></label>
+<label>Reservoir / ambient<select id="weakReservoir"></select></label>
+<label>Transverse wind &nbsp; <output id="weakSpeed"></output>
+<input type="range" id="weakSlider" min="0" max="50" step="1">
+<span class="row sub"><span>0</span><span>50 m/s</span></span></label>
+</div>
+<div class="row"><p id="speedBand"></p><button id="lastVerified"></button></div>
+<details id="turnDetail"><summary>Check section overlap at this speed</summary>
+<p class="sub" id="foldEvidence"></p>
+<div class="scroll"><table id="foldChecks"></table></div>
+<p class="sub">Curvature × radius reaches one when adjacent normal sections start to fold. A local value below one still needs a global check for separated disks. These tests concern the circular sweep only. No physical wind limit is inferred.</p>
+</details>
+<details><summary>Compare the 21 wind ranges</summary>
+<p class="sub">Choose a row to inspect the highest wind with unique regions. Every integer speed from 0 to 50 m/s was tested. Width, path and drift refer to the selected row’s last passing speed.</p>
+<div class="scroll"><table id="weakTable"></table></div>
+</details>
+</div>
 <div class="row multi">
 <div class="segment"><button id="sweep">Atmosphere</button><button id="altitude">Altitude</button><button id="reservoir">Reservoir</button></div>
 <div class="segment"><button id="still">Still air</button><button id="light" hidden>1 m/s</button><button id="breeze" hidden>5 m/s</button><button id="wind">50 m/s crosswind</button></div>
@@ -93,6 +124,7 @@ nav{gap:12px;font-size:13px}.small,dt,th{font-size:11px}.segment button{font-siz
 <label><span id="conditionTitle">Atmosphere</span><select id="ambient"></select></label>
 </div>
 <div id="inputs" class="sub"></div>
+<a id="turnLinks" class="sub" hidden>Check this nozzle at every 1 m/s from 0 to 50 m/s →</a>
 <details id="custom">
 <summary>Set your own exit diameter</summary>
 <form id="resizeForm">
@@ -262,7 +294,6 @@ const caseHash=c=>'#'+encodeURIComponent(base(c).case_id)+(c.similarity?'?throat
 const exactRatio=c=>(c.config.geometry.exit_area_m2??area(c))/area(c);
 function sizeLimit(c,f){
  const cfg=c.config,limit=cfg.knudsen_limit,kn=c.ambient_knudsen;
- if(c.route==='rejected')return '';
  if(cfg.march.max_axial_distance_m!=null||cfg.extent.max_arc_length_m!=null)
   return 'An absolute distance limit is set in the input.';
  if(c.route==='partial'||c.stop==='jet-knudsen-limit')return 'The retained calculation stops at a solver or local flow limit.';
@@ -288,7 +319,7 @@ function resizeCase(c,throat){
  for(const key of ['mass_flow_kgps','thrust_N','energy_W'])exit[key]*=square;
  const resized={...c,similarity:origin,source_digest_sha256:undefined,case_id:input.case_id,config:input,exit,exit_diameter_m:diameter,
   ambient_knudsen:c.ambient_knudsen==null?null:c.ambient_knudsen/f};
- if(c.route==='rejected')return resized;
+ if(c.route==='rejected'&&!why)return resized;
  if(why){
   // Keep the discharge and requested input. No stale field, count or endpoint.
   return {case_id:input.case_id,config:input,similarity:origin,source_id:c.source_id,family:c.family,area_ratio:c.area_ratio,
@@ -338,6 +369,65 @@ $('resizeForm').onsubmit=e=>{
  resizeTo(d>0?Math.PI/4*d*d/exactRatio(reference):NaN);
 };
 $('originalSize').onclick=()=>resizeTo(null);
+// Wind limits for the 21 sources whose full crosswind sweep fails.
+const weak=cases[0].suite==='turns',weakCases=new Map();
+if(weak){
+ document.body.classList.add('turns');
+ document.title='Wind limits · Radiant Plume';
+ document.querySelector('h1').textContent='Weak jets in crosswind';
+ $('weakNav').hidden=$('weakJets').hidden=false;
+ for(const c of cases){
+  if(!weakCases.has(c.source_id))weakCases.set(c.source_id,[]);
+  weakCases.get(c.source_id)[speed(c)]=c;
+ }
+}
+const weakGroup=()=>weakCases.get(reference.source_id);
+function changeWeak(ratio,id){
+ const pool=[...weakCases.values()].filter(list=>list[0].area_ratio===ratio);
+ const p=reference.config.total_pressure_Pa;
+ const list=weakCases.get(id)||pool.reduce((a,b)=>Math.abs(a[0].config.total_pressure_Pa-p)<=Math.abs(b[0].config.total_pressure_Pa-p)?a:b);
+ display(list[speed(reference)]);
+}
+$('weakRatio').onchange=()=>changeWeak(Number($('weakRatio').value));
+$('weakReservoir').onchange=()=>changeWeak(reference.area_ratio,$('weakReservoir').value);
+$('weakSlider').oninput=()=>display(weakGroup()[$('weakSlider').valueAsNumber]);
+$('lastVerified').onclick=()=>display(weakGroup()[reference.turn.highest_verified_wind_mps]);
+function turnControls(c){
+ if(!weak){
+  const offer=!single&&c.suite==='reservoir'&&ids.get(c.source_id+'-wind')?.route==='rejected';
+  $('turnLinks').hidden=!offer;
+  if(offer)$('turnLinks').href='wind_limits.html'+caseHash(c);
+  return;
+ }
+ const t=reference.turn,w=speed(c),last=t.highest_verified_wind_mps;
+ const lists=[...weakCases.values()],sources=lists.map(group=>group[0]);
+ menu('weakRatio',[...new Set(sources.map(r=>r.area_ratio))].map(a=>[a,num(a)+' : 1']),reference.area_ratio);
+ const npr=r=>num(r.config.total_pressure_Pa/r.config.ambient_pressure_Pa)+' ×';
+ menu('weakReservoir',sources.filter(r=>r.area_ratio===reference.area_ratio).map(r=>[r.source_id,npr(r)+' · '+pressure(r.config.total_pressure_Pa)]),reference.source_id);
+ $('weakSlider').value=w;$('weakSlider').style.setProperty('--until',2*(last+.5)+'%');
+ put('weakSpeed',num(w)+' m/s');
+ $('mainSource').href='full.html'+caseHash(atSize(weakGroup()[50]));
+ put('speedBand','Unique regions at 0–'+last+' m/s · checked in 1 m/s steps');
+ put('lastVerified','View '+last+' m/s');$('lastVerified').disabled=w===last;
+ const checks=table('foldChecks',['Requested stations','At exit','Peak curvature × radius','First fold · s / D','Separated disks']);
+ for(const q of t.checks)item(checks,[q.stations_requested,num(q.lip_ratio,5),num(q.largest_ratio,5),num(q.first_fold_over_d),q.separated?'Yes':'Unconfirmed']);
+ put('foldEvidence','At the exit alone, the model reaches the fold condition at '+num(t.checks[0].lip_limit_mps)+' m/s. A larger section downstream can fold sooner. Distance s is measured along the path in exit diameters D.');
+ const body=table('weakTable',['Area ratio','Reservoir / ambient','Last unique speed','Path','Max width','Drift','Exit speed']);
+ for(const list of lists){
+  const u=list[0].turn.highest_verified_wind_mps,r=atSize(list[u]),d=r.retained;
+  const tr=item(body,[num(r.area_ratio),npr(r),'',metres(r.plume_end_m),metres(d?.maximum_diameter_m),metres(d?.crosswind_drift_m),num(r.exit.speed_mps)+' m/s']);
+  const cell=tr.cells[2];cell.className='bar';cell.style.setProperty('--value',u*2+'%');
+  action(cell,u+' m/s',()=>display(r));
+  if(r.source_id===reference.source_id)tr.className='current';
+ }
+}
+function rejectedMessage(){
+ if(!weak)return 'Sweep rejected. The weak discharge turns too sharply for a unique set of circular regions. No plume dimensions or gas field are available at this wind speed. Select 1 m/s or still air for another calculation.';
+ const t=reference.turn;
+ const why={'lip-fold':'The sweep folds at the exit.','downstream-fold':'The exit is clear but the sections fold downstream.',
+  'grid-sensitive':'The separation test changes with station spacing.','uncertified':'Global separation could not be confirmed.'};
+ return why[t.status]+' No plume field or dimensions are shown. Try '+t.highest_verified_wind_mps+' m/s, the highest wind that passed at all three station counts.';
+}
 function choose(changed,value){
  if(changed==='throat'){customArea=null;sizes.clear()}
  const alt=changed==='track'?value:track(current),wind=changed==='wind'?value:speed(current);
@@ -355,7 +445,7 @@ function choose(changed,value){
  display(pool.find(c=>speed(c)===wind)||(wind&&pool.find(c=>speed(c)))||pool[0]);
 }
 function filters(){
- if(single)return;
+ if(single||weak)return;
  for(const [key,flag] of Object.entries({sweep:track(current)==='sweep',altitude:track(current)==='altitude',reservoir:track(current)==='reservoir',still:!speed(current),light:speed(current)===1,breeze:speed(current)===5,wind:speed(current)===50}))
   $(key).setAttribute('aria-pressed',flag);
  put('conditionTitle',track(current)==='reservoir'?'Reservoir / ambient':'Atmosphere');
@@ -808,7 +898,7 @@ function numbers(){
 
 
 function compare(){
- if(single)return;
+ if(single||weak)return;
  const group=$('compare').value==='nozzles',c=current,tag=condition(c);
  const pool=cases.filter(r=>area(r)===area(reference)&&r.config.gas.gamma===config.gas.gamma&&track(r)===track(c)&&
   (group?condition(r)===tag:variant(r)===variant(c)&&r.area_ratio===c.area_ratio)).map(atSize);
@@ -893,7 +983,7 @@ function mapCsv(){
 }
 $('mapCSV').onclick=mapCsv;
 function atlas(){
- if(single||!$('atlas').open)return;
+ if(single||weak||!$('atlas').open)return;
  const [key,title,get]=planes[$('measure').selectedIndex],metric=r=>blocked(r)?null:get(r);
  const c=current,alt=track(c),washed=speed(c);
  const pool=atlasPool();
@@ -946,7 +1036,7 @@ function atlas(){
 $('measure').onchange=atlas;$('atlas').ontoggle=atlas;
 
 function display(c){
- reference=base(c);c=atSize(reference);sizeControls(c);
+ reference=base(c);c=atSize(reference);sizeControls(c);turnControls(c);
  const rejected=blocked(c);
  document.body.classList.toggle('rejected',rejected);
  current=c;config=c.config;data=rejected?null:unpack(c);still=null;
@@ -967,7 +1057,7 @@ function display(c){
    put('inputs',designName(c)+' · Ø '+metres(c.exit_diameter_m)+' exit · '+pressure(config.total_pressure_Pa)+' reservoir · '+pressure(config.ambient_pressure_Pa)+' ambient · '+num(speed(c))+' m/s crosswind');
    sourceNumbers(c);put('check','No field or conservation check at the new size.');return;
   }
-  put('status','Sweep rejected. The weak discharge turns too sharply for a unique set of circular regions. No plume dimensions or gas field are available at this wind speed. Select 1 m/s or still air for another calculation.');
+  put('status',rejectedMessage());
   put('inputs',designName(c)+' · Ø '+metres(c.exit_diameter_m)+' exit · '+pressure(config.total_pressure_Pa)+' reservoir · '+pressure(config.ambient_pressure_Pa)+' ambient · '+num(speed(c))+' m/s crosswind');
   sourceNumbers(c);
   put('check','Only the nozzle discharge is reported. Spatial ownership could not be established.');
@@ -1064,7 +1154,7 @@ $('download').onclick=()=>saveFile(new Blob([JSON.stringify(config,null,2)+'\n']
 function load(){
  const [name,query]=location.hash.slice(1).split('?');
  let id=name;try{id=decodeURIComponent(name)}catch{}
- const c=ids.get(id)||ids.get('T2-A2-G2-under-wind')||cases[0];
+ const c=ids.get(id)||ids.get('T2-A2-G2-under-wind')||ids.get('npr-round-2-w25')||cases[0];
  const throat=Number(new URLSearchParams(query).get('throat'));
  customArea=ids.has(id)&&Math.fround(throat)>0&&Number.isFinite(Math.fround(throat))?throat:null;
  sizes.clear();display(c);

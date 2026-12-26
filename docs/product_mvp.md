@@ -23,7 +23,8 @@ definition of the endpoint, colored meshes and [pressure comparison](coverage/pr
 Expand **Widths and volumes by local exhaust concentration** to inspect
 the 1%, 5%, 10% and 50% regions. Use `--minimum-exhaust 0.10` for meshes of
 the region containing at least 10% exhaust by mass.
-The full study is a visualization workflow. It makes no radiation or detector claim.
+If a turn is rejected, open the [1 m/s wind sweep](coverage/wind_limits.html)
+to find a slower case with unique regions. The full study is a visualization workflow. It makes no radiation or detector claim.
 
 ```bash
 exhaust-plume-visualize --full --config fixtures/products/visual_full_v1.json --channel temperature --sample-sr 2 0.02 --output-dir full-output

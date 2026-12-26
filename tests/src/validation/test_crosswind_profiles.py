@@ -115,3 +115,98 @@ def test_crossflow_selection_improves_both_experiments_at_every_resolution(repor
     assert current['scores']['axis_D']['bias'] > 9.
   ####
 ####
+
+
+def test_weak_jet_wind_study_keeps_failed_geometry_out_of_every_export():
+  from collections import Counter
+  import csv
+
+  from exhaust_plume.contracts import canonical_digest
+  from scripts.coverage_turns import ANCHORS, COVERAGE, RESOLUTIONS
+
+  html = (COVERAGE/'wind_limits.html').read_text(encoding='utf-8')
+  data = json.loads(html.split('<script id="full-data" type="application/json">')[1].split('</script>')[0])
+  with (COVERAGE/'wind_limits_v1.csv').open(encoding='utf-8', newline='') as stream:
+    rows = {r['case_id']: r for r in csv.DictReader(stream)}
+  ####
+  with (COVERAGE/'full_plumes_v1.csv').open(encoding='utf-8', newline='') as stream:
+    main = {r['case_id']: r for r in csv.DictReader(stream)}
+  ####
+  assert len(rows) == len(data['cases']) == 1071
+  assert len(data['plots']) == 394
+  assert Counter(r['turn_result'] for r in rows.values()) == {
+    'unique': 394, 'lip-fold': 587, 'downstream-fold': 89, 'grid-sensitive': 1,
+  }
+  assert set(rows).intersection(main) == {key for key, r in rows.items() if r['in_main_study'] == 'True'}
+  assert len(set(rows).intersection(main)) == 84
+  assert {k for k, r in main.items() if r['route'] == 'rejected'} == {
+    k for k in rows if k in main and rows[k]['route'] == 'rejected'
+  }
+  for rec in data['cases']:
+    row = rows.pop(rec['case_id'])
+    case = FullPlumeCase.model_validate_json(json.dumps(rec['config']), strict=True)
+    assert canonical_digest(case) == row['source_digest_sha256'] == rec['source_digest_sha256']
+    assert not rec['production_claim_allowed']
+    speed = float(row['crosswind_mps'])
+    assert speed.is_integer()
+    checks = rec['turn']['checks']
+    assert [c['stations_requested'] for c in checks] == list(RESOLUTIONS)
+    assert row['turn_result'] == rec['turn']['status']
+    verified = all(c['separated'] and c['largest_ratio'] < 1 for c in checks)
+    assert verified == (speed <= int(row['highest_verified_wind_mps']))
+    if speed in ANCHORS:
+      other = main[rec['case_id']]
+      for k in ('route', 'exit_mass_flow_kgps', 'plume_end_m', 'max_diameter_m', 'volume_m3', 'crosswind_drift_m'):
+        assert other[k] == row[k]
+      ####
+    ####
+    if verified:
+      assert row['turn_result'] == 'unique'
+      assert float(row['relative_error_bound']) <= 1.e-7
+      assert data['plots'][rec['plot']]['geometry']
+      assert rec['plume_end_m'] > 0 and rec['wave_count'] == 0
+    else:
+      assert rec['route'] == 'rejected' and rec['plot'] is None
+      assert rec['plume_end_m'] is None and rec['wave_count'] is None
+      assert 'retained' not in rec and 'ranges' not in rec
+      assert all(not row[k] for k in ('plume_end_m', 'max_diameter_m', 'volume_m3', 'max_temperature_K'))
+    ####
+  ####
+  assert not rows
+####
+
+
+def test_local_fold_diagnostic_does_not_replace_the_disk_certificate():
+  from exhaust_plume.products.full_regions import sample_sr, sample_xyz, section_frame
+  from scripts.coverage_turns import RESOLUTIONS, inspect_turn, turn_status, weak_sources, wind_case
+
+  sources = {r.case_id: r for r in weak_sources()}
+  assert len(sources) == 21
+  base = sources['npr-round-1.25']
+  for speed, result in ((27, 'unique'), (28, 'grid-sensitive'), (29, 'downstream-fold'), (50, 'lip-fold')):
+    pairs = [inspect_turn(wind_case(base, speed, n)) for n in RESOLUTIONS]
+    checks = [p[0] for p in pairs]
+    assert turn_status(checks) == result
+    assert all((c.lip_ratio > 1) == (speed > c.lip_limit_mps) for c in checks)
+    if speed == 28:
+      assert all(c.first_fold_over_d is None for c in checks)
+      assert [c.separated for c in checks] == [False, False, True]
+    elif speed == 27:
+      assert all(c.usable for c in checks)
+    else:
+      assert all(c.first_fold_over_d is not None and c.largest_ratio >= 1. for c in checks)
+      assert all(flow is None for _, flow in pairs)
+    ####
+  ####
+  check, flow = inspect_turn(wind_case(base, 27))
+  assert check.usable and check.largest_ratio > .95 and flow is not None
+  s = flow.sections
+  normal, _ = section_frame(s, flow.case.wind_mps)
+  for k in range(len(s.arc_m)):
+    for sign in (-1., 1.):
+      p = s.center_m[k]+sign*.99*s.radius_m[k]*normal[k]
+      a, b = sample_xyz(flow, *p), sample_sr(flow, s.arc_m[k], .99*s.radius_m[k])
+      assert a is not None and b is not None and a.zone_id == b.zone_id
+    ####
+  ####
+####
