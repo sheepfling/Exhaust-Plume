@@ -4,10 +4,35 @@ The [coverage matrix and master roadmap](product_suite_master_plan_v1.md)
 owns current scope, status and priorities. Earlier queues in this ledger
 describe their respective candidates.
 
+### 2026-12-26 — Radial sizing across atmospheric and discharge conditions
+
+Solver `decca8ba` uses 32 mixed rings, local thresholds and 90% and 99%
+exhaust transport diameters in the [sizing study](coverage/full.html).
+The 1,652 attempts span 804 sources and 94 groups. The pressure and
+altitude studies now include short expansion ratios. Twelve reservoir
+pressure ratios give an additional still, 5 and 50 m/s comparison.
+Thirteen of the 50 m/s turns cannot provide a unique swept field. They
+retain only the input and discharge. A tighter separating-plane check
+recovers four other sharply curved jets. Users can inspect all attempts
+in the [operating table](coverage/full_plumes_v1.csv).
+
+The solver rejects invalid trial states and retries at smaller steps.
+All 26 distinct launches that previously produced a nonphysical first
+step reach the axial sonic guard at both tested step sizes. This still
+leaves 428 sonic stops and 178 grid disagreements in the full study.
+Of the 554 runs reaching pressure decay, 359 have different counts on
+the three grids. The 64-ring count is conditional on the model and mesh.
+
+The [still-air comparison](coverage/mixing.html) uses `b8c2375c`'s
+[protocol](validation/supplements/full_plume_mixing_v1/protocol.json).
+All ten errors decrease with radial gas states, but half-speed radius
+changes nonmonotonically on refinement. This work does not qualify
+curved plumes. The `0.30` transverse coefficient needs further testing.
+
 ### 2026-12-26 — Full plume dimensions and gas states (WP2-F, WP3-T, WP3-W)
 
 Solver baseline `1aedcd93` pairs straight and washed sources in the
-[full study](coverage/full.html). Its [1,200 cases](coverage/full_plumes_v1.csv)
+[full study](coverage/full.html). Its earlier 1,200 cases
 occupy 88 groups, including 16 designs at 12 altitudes. All 498 repeated
 trains reach the pressure criterion on 32, 64 and 96 rings. Their counts
 vary in 320 cases. There are 56 axial matched and 34 subsonic discharges.
@@ -18,7 +43,7 @@ leaves the endpoint unknown.
 This baseline uses a uniform mixed annulus and a single uniform state
 after core transfer. Mass, exhaust, vector momentum and total enthalpy
 close after subtracting imported ambient fluxes. The largest reported
-relative error bound is 1e-11. The [18 controls](coverage/full_sensitivity_v1.csv)
+relative error bound is 1e-11. The earlier 18 controls
 show strong dependence on the wind coefficient and stopping definition.
 The [guide](full_plumes.md) documents the CLI, queries, geometry, raw
 fields, assumptions and warnings.

@@ -2,7 +2,7 @@
 
 [Explore plumes](coverage/full.html) · [Dimensions and gas ranges](coverage/full_plumes_v1.csv) ·
 [Change one input](coverage/full_sensitivity_v1.csv) · [Pressure comparison](coverage/pressure.html) ·
-[Coverage matrix](coverage/index.html)
+[Mixing comparison](coverage/mixing.html) · [Coverage matrix](coverage/index.html)
 
 ## What is the size?
 
@@ -11,32 +11,41 @@ Pick a nozzle and an atmosphere, then switch between still air and crosswind.
 **drift** locate its last center relative to the exit. **Width** is a
 diameter measured perpendicular to the path. Expand **Outer bounds** for
 the box that contains the whole swept shape, including the tilted rims.
+The dotted line encloses 90% of the original exhaust mass flow. Compare
+its diameter, the 99% diameter and the full outer diameter to see how
+much of the shape comes from dilute gas near the edge.
 
 Pressure waves can fade while fast, hot or diluted exhaust extends far
 downstream. Decide which effect matters before using a dimension. The
-default sizing endpoint requires a fully mixed section containing at most
-1% exhaust by mass, within 10 K of ambient temperature and 20 m/s of
-ambient velocity. These are adjustable modeling choices. They do not
+atlas and example end after the pure core has disappeared, when **every
+ring** stays at or below 1% exhaust by mass, within 10 K of ambient
+temperature and 20 m/s of ambient velocity. These are adjustable modeling choices. They do not
 define visibility, safety, detectability or an abrupt physical boundary.
 
 | Distance or size | [Still air](coverage/full.html#T2-A2-G2-under-still) | [50 m/s transverse wind](coverage/full.html#T2-A2-G2-under-wind) |
 | --- | ---: | ---: |
 | Pressure decay at 64 rings | 9.31 m | 9.24 m |
 | Whole-section exhaust fraction of 10% | 18.7 m | 17.8 m |
-| Within 10 K of ambient | 90.8 m | 82.9 m |
-| Within 20 m/s of the surrounding air | 102.6 m | 94.8 m |
+| Whole-section exhaust fraction of 5% | 37.3 m | 33.9 m |
+| Every ring within 10 K of ambient | 179.7 m | 189.0 m |
+| Every ring within 20 m/s of the surrounding air | 203.1 m | 108.1 m |
 | Whole-section exhaust fraction of 1% | 186.1 m | 194.8 m |
-| Axial reach of tip center | 186.1 m | 91.1 m |
-| Drift of tip center | 0 m | 158.7 m |
-| Maximum diameter | 45.0 m | 21.0 m |
+| **Full path to all three limits** | **368.5 m** | **491.2 m** |
+| Axial reach of tip center | 368.5 m | 135.5 m |
+| Drift of tip center | 0 m | 451.5 m |
+| Maximum diameter carrying 90% of the exhaust | 68.2 m | 24.6 m |
+| Maximum diameter carrying 99% of the exhaust | 96.1 m | 28.2 m |
+| Maximum outer diameter | 136.0 m | 29.6 m |
 
 This example has a 0.339 m circular exit, 0.01 m² throat, area ratio 9,
 reservoir at 2.0265 MPa and 800 K, and dry air at 14.45 kPa and 300 K.
 Both primary runs count 14 cycles. The 96-ring grid counts 15. The
-crosswind case extends to x = 101.3 m and y = 161.0 m when the rim is
-included. At 5% exhaust its centerline length is only 33.9 m. Requiring
-0.5% extends it to 498 m. Changing the crossflow coefficient alone from
-0.15 to 0.6 changes the 1% prediction from 339 to 107 m. The
+crosswind case extends to x = 150.2 m and y = 453.2 m when the rim is
+included. Its regions span 156.2–404.8 K and 6.66–20.83 kPa. Peak Mach
+is 4.54. The last section is 0.505% exhaust by mass on average when the
+most concentrated ring reaches 1%. Requiring 0.5% in every ring extends
+the path to 1.33 km. Changing the crossflow coefficient alone from
+0.15 to 0.6 changes the 1% prediction from 928 to 256 m. The
 [sensitivity runs](coverage/full_sensitivity_v1.csv) are a set of model
 variations, with no probabilities attached.
 
@@ -56,6 +65,7 @@ screening aids and cannot establish validity below either limit.
 | Matched or subsonic | A pressure-matched discharge and mixing region | The assumed exit generates no external pressure train. A matched inclined exit can still generate waves. |
 | Bulk estimate | Approximate pressure adjustment and downstream mixing | At least one wave calculation stopped early. Cell count and shock end are unknown. |
 | Expansion window | Unmixed rings over the retained distance | Ambient coupling is unsupported. Length, width and volume refer to this window alone. |
+| Rejected turn | Input and nozzle discharge only | The sections may overlap under strong crossflow. No plume size, field or mesh is offered. |
 | Truncated calculation | Retained part of a strict solve or a user-limited run | The requested endpoint has not been established. Check the stop reason and separate cell history. |
 
 The [operating table](coverage/full_plumes_v1.csv) includes every run,
@@ -65,7 +75,8 @@ selected discharge model produces no external cells. The temperature,
 pressure, Mach, density, speed and mass fraction ranges include occupied
 regions only. Each positive-pressure source has a matching wind input.
 In a rarefied ambient the wind is recorded as uncoupled. Vacuum has only
-one entry for each source.
+one entry for each source. The [master table](product_suite_master_plan_v1.md#one-fixed-nozzle-across-altitude)
+shows an altitude track for a fixed nozzle and reservoir.
 
 - The pressure sweep uses 101,325, 10,000, 100, 1 and 0.01 Pa at 300 K,
   three design exit-to-ambient ratios (0.85, 1, 1.2), and exact vacuum.
@@ -73,10 +84,18 @@ one entry for each source.
 - The altitude sweep uses the project atmosphere table at 0, 5, 10, 15,
   20, 25, 30, 40, 50, 60, 70 and 80 km geopotential altitude. Pressure
   and temperature vary between runs. Each run holds them uniform.
-- The 16 designs on the altitude track cross exit-to-throat area ratios
+- Sixteen designs on the altitude track cross exit-to-throat area ratios
   4, 9, 25 and 64 with a parallel exit, 7.5° and 15° cones, and a bell.
   The 64:1 bell uses a separate high-expansion contour. Throat area is
   0.01 m², total pressure 2.0265 MPa, total temperature 800 K and γ = 1.4.
+  Four more parallel designs have area ratios 1.094, 1.275, 1.6875 and
+  2.041, selected for Mach 1.36, 1.63, 2 and 2.22 in ideal expansion.
+- The [reservoir sweep](coverage/full.html#npr-roundM200-8-wind) uses
+  all eight parallel designs in air at 101,325 Pa and 300 K. The total
+  pressure is 1.02, 1.1, 1.25, 1.5, 2, 3, 5, 8, 12, 30, 60 or 100 times
+  ambient. Wind inputs are 0, 5 and 50 m/s. This sweep includes weak
+  unchoked discharges. Thirteen slow internal-shock exits fail the sweep
+  check in the strongest wind. The 5 m/s cases remain separate.
 - The broader pressure sweep also uses 0.001 and 0.1 m² throats. The
   original parallel exits cross three area ratios and three paired gas
   settings (γ and total temperature). Contour coverage is narrower at
@@ -91,7 +110,10 @@ plugs and moving nozzles need other models.
 
 ## Get colored geometry and native gas states
 
-Open [the explorer](coverage/full.html) locally. Select **Shock train**
+Open [the explorer](coverage/full.html) locally. Expand **Compare all
+nozzles and atmospheres** to map a size or property, then select a case.
+The light and dark colors show the range for the current map. The links
+retain the throat, gas and wind settings. Select **Shock train**
 to zoom, click the pressure strip to inspect a cell, or use the sliders
 to probe the section. Compare other nozzles or atmospheres in the table.
 Use **Save input JSON** and substitute its path in this command. The
@@ -110,7 +132,7 @@ With the CLI installed, the command produces the following files.
 | File | Contents |
 | --- | --- |
 | `visual_full.json` | Inputs and digest, discharge, limits, cycle and grid evidence, native extrema, flux checks, requested point and dimensions |
-| `visual_full.csv` | One row per native station with center, tangent, radii and axis and rim states |
+| `visual_full.csv` | Native stations with center, tangent, radii, 90% and 99% exhaust radii and axis and rim states |
 | `visual_full.npz` | Native sections and rings in SI units, readable with NumPy and `allow_pickle=False` |
 | `visual_full.glb` | Closed outer surface with vertex colors |
 | `visual_full_cutaway.glb` | Closed half plume exposing the center and rings |
@@ -147,14 +169,23 @@ whose outer edges are in `core_outer_radius_m`. The core arrays can
 end before the station table. A positive `layer_mass_flow_kgps`
 indicates a layer from the core edge to the outer rim. An empty
 layer has no thermodynamic state. The `core_*` gas fields use station
-and ring indices, and `layer_*` fields use station indices.
+and ring indices. The `mixed_*` fields give local states and outer radii
+by station and mixed-ring index. Pressure there is ambient. `layer_*`
+gives the equivalent bulk quantities per station. Use
+`exhaust_90_radius_m` and `exhaust_99_radius_m` for exhaust transport.
+The edge at each share is calculated from cumulative exhaust flow,
+interpolating in area inside a constant-state ring.
 
 Point queries interpolate the swept geometry. State comes from the
 nearer occupied station, with a downstream tie. A shared radial edge
 belongs to the inner ring, the external rim is closed and an exterior
 point returns `None`. The axis and end caps are included. Shared cell
 stations are stored once. Cartesian inversion uses the separating
-section planes and rejects intersecting sweeps. The last sampled drop
+section planes. A linear bound first checks every turn. If that bound
+is inconclusive, a second check bounds each pair of interpolated disks
+using the coefficients of a quadratic in the later chord coordinate.
+A failed certificate stops the solve before any geometry is exported.
+The last sampled drop
 below Mach 1 on the centerline is bracketed by native stations in the
 nozzle frame. The 20 m/s comparison uses the ambient frame.
 
@@ -182,7 +213,9 @@ ambient pressure for two consecutive cycles. The default case uses
 0.25 per acoustic transit is prescribed. The cycle count emerges from
 the march and depends on this parameter, numerical diffusion and grid
 resolution. The 64-cell cap, 50,000-step cap, axial sonic guard and
-loss of a physical state never certify dissipation.
+loss of a physical state never certify dissipation. Invalid trial updates
+are retried with a shorter step up to 12 times. The retained mass,
+impulse, energy and cell history change only on acceptance.
 
 The explorer explicitly enables `unresolved_envelope`. When a grid
 hits a sonic or nonphysical state this permits a separate bulk estimate.
@@ -209,8 +242,27 @@ by (1 + b) raised to the negative erosion exponent, normally 1. Wave
 distances contract with this factor. A smooth taper transfers the remaining
 core over the final weak cycles or the bulk recovery. Squared radius scaling
 sets the pure-core flux fraction. The pressure-matched layer carries the
-remaining exhaust, imported gas, momentum and total enthalpy. After the
-core disappears the entire section has one uniform mixed state.
+remaining exhaust, imported gas, momentum and total enthalpy.
+
+The [radial profile](../src/exhaust_plume/models/plume/full_profile.py)
+uses cumulative mixed-layer mass as the radial coordinate. If the layer
+mean exhaust fraction is μ and the edge-to-peak ratio is ε, the peak is
+min(1, 2μ/(1 + ε)). A central plateau at unity, when needed, precedes
+a linear decline to ε times the peak. The example uses ε = 0.01 and
+32 concentration levels. Trapezoidal mass weights include the plateau.
+At each level the projection of incoming momentum on the tangent sets
+the speed, with a common multiplier enforcing the layer momentum while
+the pure core turns. Local enthalpy gives the temperature after kinetic
+energy is subtracted. Pressure and composition give density. Mass flow
+divided by density and normal speed determines ring area.
+
+Use `profile.local_limits: false` in the JSON input to stop on equivalent
+bulk values. Set `profile` to `null` or omit it to use one uniform layer.
+These choices give a different meaning to the reported endpoint. The
+radial version finds final crossings of the speed and temperature bands
+from polynomial roots on both sides of the plateau transition. It checks
+the native rings after complete core transfer. Thresholds are independent
+of the number of stations used to draw the tail.
 
 Entrainment uses a pressure-matched equivalent radius and density for the
 whole section. The shear and transverse contributions combine by root sum
@@ -247,6 +299,13 @@ Three reach pressure decay on all grids. At β = 2 the first prominent
 pressure maximum lies near its measured position, but its amplitude is
 low and all seven comparable peak spacings are too short. The
 [protocol and results](validation/supplements/nasa_tm_84521_mach2_series_v1/README.md)
-record exactly which observations were scored. The
+record exactly which observations were scored.
+
+The [mixing screen](coverage/mixing.html) compares both profiles with
+[Eggers and THX5 surveys](validation/supplements/full_plume_mixing_v1/README.md).
+The radial solution reduces the root mean square error in all ten channels.
+In THX5 the speed error drops from 111.3 to 30.6 m/s and the temperature
+error from 23.4 to 12.1 K. Large local errors remain. Neither experiment
+tests curved plumes, the remote 1% limit or the low-density window. The
 [roadmap](product_suite_master_plan_v1.md) tracks the outstanding
 numerical, experimental and operating-range work.

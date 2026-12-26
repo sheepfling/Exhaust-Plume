@@ -13,12 +13,15 @@ identified in the [product map](docs/README.md#product-map).
   remains open.
 
 **How big is the full plume?** Start with the [offline explorer](docs/coverage/full.html).
-Compare 1,200 steady cases across pressure, altitude, circular nozzle design
-and wind. Inspect properties inside the plume and compare shock decay,
-temperature, speed and dilution distances. The [sizing guide](docs/full_plumes.md)
+Compare 1,652 steady cases across ambient and reservoir pressures, altitude,
+circular nozzle design and wind. Inspect gas states inside the plume, the
+width carrying 90% of exhaust flow and the distances to pressure decay,
+temperature recovery and local dilution. The [sizing guide](docs/full_plumes.md)
 explains the conditions, limits and colored GLB exports. Results are
 exploratory. The [pressure comparison](docs/coverage/pressure.html)
-shows where the repeated-cell approximation breaks down.
+shows where the repeated-cell approximation breaks down. The
+[mixing comparison](docs/coverage/mixing.html) checks profiles of axial
+velocity, temperature, density and jet width against two still-air surveys.
 
 ```bash
 exhaust-plume-visualize --full --config fixtures/products/visual_full_v1.json --output-dir full-output

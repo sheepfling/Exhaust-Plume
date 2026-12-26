@@ -12,8 +12,9 @@ and versioned `plume.*` contracts remain stable.
 
 - [Explore full plumes](coverage/full.html) in still air or crosswind.
   Compare [sizes and gas properties](coverage/full_plumes_v1.csv),
-  [threshold sensitivity](coverage/full_sensitivity_v1.csv) and
-  [pressure measurements](coverage/pressure.html). The
+  [threshold sensitivity](coverage/full_sensitivity_v1.csv),
+  [pressure measurements](coverage/pressure.html) and
+  [velocity, width and temperature measurements](coverage/mixing.html). The
   [sizing guide](full_plumes.md) covers point queries and GLB export.
 - [Coverage matrix and master roadmap](product_suite_master_plan_v1.md) sets
   priorities, acceptance criteria and the next work for all three products.
@@ -30,7 +31,6 @@ and versioned `plume.*` contracts remain stable.
   records the December integration and outstanding checks.
 - [Technical packet archive](product_suite_execution_roadmap_v1.md) preserves
   earlier implementation details and solver investigations.
-
 - [Visualization survey](visualization_survey_v1.md) — plume products and the views they support.
 - [Visualization demo backlog](visualization_demo_backlog_v1.md) — demo build and walkthrough.
 - [Radiant Plume capability family](radiant_plume.md) — branding, scope, the product and capability map, naming policy, and maturity boundaries.

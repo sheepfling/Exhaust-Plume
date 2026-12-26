@@ -65,9 +65,9 @@ article p{margin:7px 0;color:#385467}article a{font-size:13px;margin-right:14px;
 </section>
 <section id="flow" hidden>
 <h2>Full plume size and sensitivity · WP2-F</h2>
-<p class="note">T2-A2-G2-under, with one change per run. The baseline has 50 m/s wind, 0.06 shear and 0.3 crossflow entrainment, core exponent 1, radial relaxation 0.25, and limits of 1% exhaust, 10 K and 20 m/s. Length follows the centerline. All widths are maximum diameters.</p>
+<p class="note">T2-A2-G2-under, with one change per run. The baseline has 32 mixed rings, 50 m/s wind, 0.06 shear and 0.3 crossflow entrainment, core exponent 1, radial relaxation 0.25, and local limits of 1% exhaust, 10 K and 20 m/s. Length follows the centerline. All widths are maximum diameters.</p>
 <div class="frame"><table id="fullControls" aria-label="Full plume sensitivity"></table></div>
-<p class="note"><a href="full.html">Explore dimensions ↗</a> &nbsp; <a href="full_plumes_v1.csv">Dimensions and gas ranges · CSV</a> &nbsp; <a href="full_sensitivity_v1.csv">Sensitivity · CSV</a> &nbsp; <a href="pressure.html">Pressure measurements ↗</a></p>
+<p class="note"><a href="full.html">Explore dimensions ↗</a> &nbsp; <a href="full_plumes_v1.csv">Dimensions and gas ranges · CSV</a> &nbsp; <a href="full_sensitivity_v1.csv">Sensitivity · CSV</a> &nbsp; <a href="pressure.html">Pressure measurements ↗</a> &nbsp; <a href="mixing.html">Velocity and temperature ↗</a></p>
 <div class="row"><h2>First cell and conservation</h2><strong class="code" id="flowCount"></strong></div>
 <p class="note">These synthetic cases test the flow solvers. Each row reports the largest normalized cell residual at one source resolution. A pass also requires the applicable geometry, shock jump and transport checks. No row qualifies a product.</p>
 <div class="frame"><table id="flowTable" aria-label="First-cell and conservation checks"></table></div>
@@ -112,7 +112,7 @@ const unique=field=>Object.fromEntries([...new Set(points.map(p=>p[field]))].sor
 const probeFilters={suite:{baseline:"Original 15",crossed:"Crossed inputs",ratio:"Target ratios"},throat_area_m2:unique("throat_area_m2"),area_ratio:unique("area_ratio"),
 profile:Object.fromEntries(points.map(p=>[p.gamma,p.gamma+" / "+p.total_temperature_K])),pressure:{fixed:"Fixed only",...Object.fromEntries(points.filter(p=>p.suite==="baseline").map(p=>[p.ambient_pressure_Pa,p.ambient_pressure_Pa+" Pa"]))},
 expansion:axes.expansion,regions:unique("regions"),partition:unique("partition"),solver_status:unique("solver_status"),signature:unique("signature")};
-const matrixFilters={...axes,sample:{full:"Full plume study",complete:"Full endpoint",estimate:"Bulk estimate",window:"Expansion window",sampled:"Shock study",march:"Train study",bulk:"Integral study",unrun:"Unrun",failed:"Any numerical failure"}};
+const matrixFilters={...axes,sample:{full:"Full plume study",complete:"Full endpoint",estimate:"Bulk estimate",window:"Expansion window",rejected:"Rejected turn",sampled:"Shock study",march:"Train study",bulk:"Integral study",unrun:"Unrun",failed:"Any numerical failure"}};
 const filters={matrix:{},probes:{}};
 let view="matrix", page=0, selected=[], pointGroup="";
 const size=15;
@@ -139,7 +139,7 @@ function productStatus(r,k){
 function same(row,filter){return Object.entries(filter).every(([k,v])=>{
  if(!v)return true;
  if(k==="sample"){
-  const field={sampled:"points",failed:"failures",march:"march_attempts",bulk:"bulk_outputs",full:"full_attempts",complete:"full_outputs",estimate:"full_bulk",window:"full_windows"}[v];
+  const field={sampled:"points",failed:"failures",march:"march_attempts",bulk:"bulk_outputs",full:"full_attempts",complete:"full_outputs",estimate:"full_bulk",window:"full_windows",rejected:"full_rejected"}[v];
   return field?row[field]>0:!row.points&&!row.bulk_outputs&&!row.full_attempts;
  }
  if(k==="pressure")return row.suite!=="ratio"&&(v==="fixed"||row.ambient_pressure_Pa===v);
@@ -151,7 +151,7 @@ function heat(){
  const f={...filters.matrix};delete f.ambient;delete f.expansion;delete f.sample;
  const scope=groups.filter(r=>same(r,f)),k=$("metric").value;
  $("fullSummary").hidden=k!=="full";
- $("fullSummary").innerHTML='<a href="full.html">Full plume explorer</a> · '+num(scope,"full_attempts")+' runs · '+num(scope,"full_outputs")+' train or no-wave endpoints · '+num(scope,"full_bulk")+' bulk estimates · '+num(scope,"full_windows")+' windows without a plume end. <a href="full_plumes_v1.csv">All results CSV</a>';
+ $("fullSummary").innerHTML='<a href="full.html">Full plume explorer</a> · '+num(scope,"full_attempts")+' runs · '+num(scope,"full_outputs")+' train or no-wave endpoints · '+num(scope,"full_bulk")+' bulk estimates · '+num(scope,"full_windows")+' windows without a plume end · '+num(scope,"full_rejected")+' rejected turns. <a href="full_plumes_v1.csv">All results CSV</a>';
  const summary=$("regionSummary");
  summary.hidden=k!=="regions"&&k!=="partition";
  summary.textContent=k==="partition"
@@ -168,11 +168,11 @@ function heat(){
   if(!members.length)return "<td>—</td>";
   const total=num(members,k==="full"?"full_attempts":k==="bulk"?"bulk_outputs":k==="march"?"march_attempts":"points"),out=num(members,k+"_outputs");
   const style=!total||k==="fpa"?"idle":k==="full"&&out<total?"mix":!out?"fail":out===total?"pass":"mix";
-  const text=k==="full"&&total?(out+" / "+total+(num(members,"full_bulk")?" · "+num(members,"full_bulk")+" bulk":"")+(num(members,"full_windows")?" · "+num(members,"full_windows")+" open":"")):total?(k==="fpa"?"No rays":k==="bulk"?out+" maps":out+" / "+total):k==="march"&&num(members,"points")?(e==="matched"?"No waves":"Blocked"):"Unrun";
+  const text=k==="full"&&total?(out+" / "+total+(num(members,"full_bulk")?" · "+num(members,"full_bulk")+" bulk":"")+(num(members,"full_windows")?" · "+num(members,"full_windows")+" open":"")+(num(members,"full_rejected")?" · "+num(members,"full_rejected")+" rejected":"")):total?(k==="fpa"?"No rays":k==="bulk"?out+" maps":out+" / "+total):k==="march"&&num(members,"points")?(e==="matched"?"No waves":"Blocked"):"Unrun";
   return '<td><button data-band="'+a+'" data-regime="'+e+'" class="'+style+'" aria-label="'+escapeText(label+" "+axes.expansion[e]+" "+text)+'">'+text+'</button></td>';
  }).join("")+"</tr>");
  $("heat").innerHTML=table(head,body);
- $("interpret").textContent=({full:"The numerator counts mixing endpoints after pressure decay on every grid or after a matched or subsonic exit. Bulk estimates leave the shocks unresolved. Windows have no plume end. Select a group to compare cases. The ratio uses design pressure before any internal shock.",march:"The fraction counts pressure-decay stops among eligible straight annular marches. No waves marks a matched exit. A blocked source lacks a clean first cell. Open an operating point for its pressure history.",bulk:"Each matched exit drives one straight integral run and one washed run. Select a group to open its swept regions. The four prescribed controls are separate.",partition:"The derived first cell assigns one state per point. Select a group, then an operating point to sample the map or compare the original polygons.",regions:"A map requires actual source polygons. Matched tubes supply none. Select an operating point to inspect its regions.",visual:"Matched tubes use the requested display length. Cases with shock zones stopped at the one-cell limit.",signature:"Synthetic gray profiles supply the optical properties. Matched tubes have no shock zones for this bridge.",fpa:"This sweep supplies no resolved ray grids. Detector fixtures are listed under Product evidence."})[k]+" Pe/Pa uses exit pressure divided by ambient pressure. The 0.5 and 5 splits organize tests only. They cannot identify separation or a Mach disk.";
+ $("interpret").textContent=({full:"The numerator counts mixing endpoints after pressure decay on every grid or after a matched or subsonic exit. Bulk estimates leave the shocks unresolved. Windows have no plume end. Rejected turns have no spatial field. Select a group to compare cases. The ratio uses design pressure before any internal shock.",march:"The fraction counts pressure-decay stops among eligible straight annular marches. No waves marks a matched exit. A blocked source lacks a clean first cell. Open an operating point for its pressure history.",bulk:"Each matched exit drives one straight integral run and one washed run. Select a group to open its swept regions. The four prescribed controls are separate.",partition:"The derived first cell assigns one state per point. Select a group, then an operating point to sample the map or compare the original polygons.",regions:"A map requires actual source polygons. Matched tubes supply none. Select an operating point to inspect its regions.",visual:"Matched tubes use the requested display length. Cases with shock zones stopped at the one-cell limit.",signature:"Synthetic gray profiles supply the optical properties. Matched tubes have no shock zones for this bridge.",fpa:"This sweep supplies no resolved ray grids. Detector fixtures are listed under Product evidence."})[k]+" Pe/Pa uses exit pressure divided by ambient pressure. The 0.5 and 5 splits organize tests only. They cannot identify separation or a Mach disk.";
 }
 function configure(){
  const opts=view==="matrix"?matrixFilters:probeFilters;
