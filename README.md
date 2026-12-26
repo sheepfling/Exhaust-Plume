@@ -17,8 +17,9 @@ Compare 1,871 steady cases across ambient and reservoir pressures, altitude,
 circular nozzle design and wind. Inspect gas states inside the plume, the
 width carrying 90% of exhaust flow and the distances to pressure decay,
 temperature recovery and local dilution. Select a minimum local exhaust
-fraction to measure its volume or export only that region. The
-[sizing guide](docs/full_plumes.md)
+fraction to measure its volume or export only that region. Set a custom
+exit diameter and save a comparison across the selected conditions.
+The [sizing guide](docs/full_plumes.md)
 explains the conditions, limits and colored GLB exports. Results are
 exploratory. The [pressure comparison](docs/coverage/pressure.html)
 shows where the repeated-cell approximation breaks down. The

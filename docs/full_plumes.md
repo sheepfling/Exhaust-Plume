@@ -151,6 +151,47 @@ directions are indistinguishable in this approximation. Wall boundary
 layers, separation, individual injectors, rectangular exits, clusters,
 plugs and moving nozzles need other models.
 
+## Use a different exit diameter
+
+Select a nozzle and choose **Set your own exit diameter**. Enter the new
+exit diameter in metres and apply it. The viewer resizes the throat and
+wall at fixed area ratio. It holds that **throat area** as you change
+conditions or switch designs. The exit diameter changes if the selected
+area ratio changes. **Reset size** returns to the sampled geometry.
+
+Expand **Compare all nozzles and atmospheres** and use **Save map CSV**
+to save all quantities for the displayed design set, including the custom
+scale. The calculation column separates solver runs from similarity
+estimates. A window has a retained size and a blank full length. A
+rejected turn or a case marked **Rerun** has no field. The CSV links
+at the top of the page always refer to the original study.
+
+At fixed area ratio, wall slopes, gas, reservoir, atmosphere and wind,
+the ideal model marches in nozzle radii or diameters. For a factor
+λ in exit diameter, lengths multiply by λ, volumes by λ³, and mass flow,
+thrust and energy flow by λ². Pressure, temperature, density, speed,
+Mach, mass fractions and cell counts transfer at the same normalized
+position. Knudsen numbers divide by λ. The code rechecks the atmospheric
+scale height warning. The similarity estimate assumes unchanged mixing
+coefficients and discharge physics, including any omissions in the
+original model. It provides no additional validation or sampled cases.
+
+For example, the 50 m/s case above at an exit diameter of **0.25 m**
+has a throat area of 0.005454 m². A fresh solve gives 14 cycles ending
+at 6.25 m, a path of 115.93 m, and a maximum width of 21.86 m. The
+10% region ends at 13.36 m. The corresponding browser estimate agrees
+within 1 mm for these lengths.
+
+The viewer withholds rescaled geometry if the ambient crosses the
+continuum screen, the local core approaches that limit, the earlier
+window ended on local Knudsen number, or an absolute distance limit or
+partial solution prevents transfer. **Save input JSON** still gives
+the resized nozzle. Use that file with the command below for a fresh
+calculation. From an original JSON file, `--exit-diameter 0.25` also
+resizes the nozzle and runs the solver. In Python use
+`solve_full_plume(case.with_exit_diameter(0.25))`. Fixed distance
+cutoffs in the input remain in metres.
+
 ## Get colored geometry and native gas states
 
 Open [the explorer](coverage/full.html) locally. Expand **Compare all

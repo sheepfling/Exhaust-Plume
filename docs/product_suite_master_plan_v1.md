@@ -30,6 +30,11 @@ holds experiment results, including failed attempts.
 Use the [full plume explorer](coverage/full.html) to select a nozzle,
 pressure, altitude or reservoir setting and wind speed. Expand the
 nozzle comparison to map one quantity across all sampled combinations.
+Set a custom exit diameter to compare the same design at another size.
+Use **Save map CSV** to save the current comparison. The
+[scaling limits](full_plumes.md#use-a-different-exit-diameter) explain
+when a new solver run is required. Only original solver runs count
+toward the coverage totals below.
 Read path length, axial reach, drift, widest section and outer bounds.
 Check the diameters transporting 90% and 99% of the exhaust mass flow.
 Compare the 1% section average with the last ring to reach 1%.
@@ -114,7 +119,7 @@ failures remain visible below and still limit the physical claims.
 
 <!-- coverage:start -->
 
-Screening baseline `eafde81a` · 2026-12-26
+Screening baseline `85045238` · 2026-12-26
 
 **3,276 planning groups · 10 original shock groups · 216 original shock points · 0 products externally accepted.**
 
@@ -393,7 +398,7 @@ Prioritize complete plume dimensions, field quality and the pressure limits of r
 
 | Work | Stage | Close when |
 | --- | --- | --- |
-| **WP2-F** Size the full plume and map each state | Partial | The explorer covers still air and transverse wind, nine exit-area ratios from 1 to 64 and four circular families. Compare the outer rim, exhaust transport widths and the actual volumes above 1%, 5%, 10% and 50% local exhaust. Check resolution at each concentration. Qualify size, temperature, density, Mach, pressure and dilution against independent cases. Close the grid-sensitive and low-density gaps or document exclusions by case. |
+| **WP2-F** Size the full plume and map each state | Partial | The explorer covers still air and transverse wind, nine exit-area ratios from 1 to 64 and four circular families. Resize a design by exit diameter where flow limits allow. Compare the outer rim, exhaust transport widths and the volumes above 1%, 5%, 10% and 50% local exhaust. Check resolution at each concentration. Qualify size, temperature, density, Mach, pressure and dilution against independent cases. Close the grid-sensitive and low-density gaps or document exclusions by case. |
 | **WP2-R** Deliver simple spatial regions | Local pass | Verify the first-cell tiling and the separating planes of each swept tube. Check unique ownership at seams, exterior rejection and the zero-wind limit. Keep unsupported cases explicit. |
 | **WP3-T** Continue shock cells to decay | Partial | Full plume runs compare 32, 64 and 96 rings and withhold decay if any grid stops early. Retries retain positive states at the sonic limit. Resolve grid-sensitive counts and sonic stops. Seven pressure cases expose errors in peak placement and attenuation. Check loss and spacing on additional profiles. |
 | **WP0** Review the unified candidate | Parallel | Refresh the upstream delta, record a decision for each included path and verify the committed review against its base. Retire the stale release freeze only after qualification. |
@@ -404,7 +409,7 @@ Prioritize complete plume dimensions, field quality and the pressure limits of r
 | **WP3-R** Conserve the reflected chain | Partial | Reconstruct the shock normals in cells 2 and 3 and close the individual mass, momentum and energy balances below 1e-7. Repeat on distinct meshes and sources, check overlap and compare held-out cell lengths. |
 | **WP3-P** Map pressure transitions | Partial | Sweep ambient pressure, altitude and reservoir-to-ambient ratios from 1.02 to 100. Check unchoked, sonic, internal-shock and supersonic exits. Resolve expansion from a sonic opening. Establish separation and Mach-disk boundaries. Replace bulk estimates with resolved profiles where possible. |
 | **WP3-V** Establish low-density limits | Partial | Screen the ambient and unmixed core by mean free path. Test the vacuum density window independently. Resolve a kinetic transition and any remaining dilution before claiming plume length in rarefied gas. |
-| **WP3-N** Qualify nozzle families | Partial | Twenty-one geometry tracks at one throat and reservoir separate cone angle, area ratio and contour. Verify the projected discharge, radial profiles, total pressure loss and off-design wall behavior. |
+| **WP3-N** Qualify nozzle families | Partial | Twenty-one geometry tracks at one throat and reservoir separate cone angle, area ratio and contour. Similarity rescales a design at fixed wall slopes and checks changes in continuum limits. Measure size effects, projected discharge, radial profiles, total pressure loss and off-design wall behavior. |
 | **WP3-W** Qualify the curved plume | Partial | Two crosswind surveys favor full projected width but show excess penetration. Resolve turning errors and sharp bends, then test spreading, dilution and azimuthal shock distortion across wind and density ratios. Keep the earlier coefficient as a sensitivity control. |
 | **WP3-G** Qualify gas and temperature bounds | Next | Separate gamma and temperature effects. Carry species and enthalpy from the nozzle into the plume. Validate frozen mixtures separately from reaction rates and radiating populations. |
 | **WP4-M** Traverse regimes in time | Next | Replay and propagate ascent separately. Cross pressure boundaries with throttle, altitude, wind, mass and burnout. Check step refinement, continuity, out-of-domain behavior and exact shared snapshots against telemetry. |

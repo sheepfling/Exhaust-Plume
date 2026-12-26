@@ -14,7 +14,10 @@ The repository's `docs/validation/PRODUCT_LANE_STATUS.md` records lane boundarie
 ### Full plume dimensions and fields
 
 Pick a nozzle, atmosphere and wind in the [offline explorer](coverage/full.html).
-Use **Save input JSON** for an exact rerun of the selected operating point.
+Use **Save input JSON** for a solver run at the selected operating point.
+**Set your own exit diameter** rescales the viewer at fixed area ratio
+when flow limits permit. The CLI option `--exit-diameter 0.25` resizes
+the input to a 0.25 m exit and recomputes the flow from the nozzle.
 The [sizing guide](full_plumes.md) explains the region geometry, gas properties,
 definition of the endpoint, colored meshes and [pressure comparison](coverage/pressure.html).
 Expand **Widths and volumes by local exhaust concentration** to inspect

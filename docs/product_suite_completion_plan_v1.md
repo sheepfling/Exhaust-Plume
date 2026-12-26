@@ -4,6 +4,19 @@ The [coverage matrix and master roadmap](product_suite_master_plan_v1.md)
 owns current scope, status and priorities. Earlier queues in this ledger
 describe their respective candidates.
 
+### 2026-12-26 — Nozzle diameter and flow limits
+
+The [explorer](coverage/full.html) uses geometric similarity for a custom
+throat area derived from exit diameter. Solver `85045238` also accepts
+`--exit-diameter` for a fresh computation. The browser was exercised on
+all 1,871 sources and wind combinations at 0.003 m². It withheld geometry
+for 25 rejected turns and 60 changes of flow limits. A 0.25 m round exit
+gave a 115.93 m path and a 13.36 m region at 10% minimum local exhaust
+in a new solve of the reference wind case. A 2 m bell at 1 Pa crossed
+the ambient screen and required a new solve. These tests address the
+numerical transformation only. Geometric rescaling adds no independent
+observations and does not establish physical similarity for real nozzles.
+
 ### 2026-12-26 — Local concentration volumes and meshes
 
 The [full study](coverage/full.html) measures nested regions for 1%,
