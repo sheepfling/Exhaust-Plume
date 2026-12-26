@@ -88,6 +88,11 @@ include tests/src/validation/test_pressure_limits.py
 include tests/src/validation/test_coverage_resolution.py
 include tests/src/validation/test_sonic_starts.py
 include scripts/validate_sonic_spacing.py
+include scripts/digitize_nasa_tm_84521_nozzles.py
+include scripts/validate_core_shrinkage.py
+include scripts/coverage_shrinkage.html
+include tests/src/validation/test_core_shrinkage.py
+recursive-include docs/validation/supplements/core_shrinkage_v1 *.md *.json *.csv
 recursive-include docs/validation/supplements/mercier_sonic_spacing_v1 *.md *.json *.csv
 include scripts/coverage_bends.py
 include tests/src/validation/test_bend_control.py

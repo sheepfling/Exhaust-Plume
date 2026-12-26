@@ -1845,6 +1845,7 @@ boundaries remain in the manuscript crosswalk and evidence register.
   Summary: Near-field selection for the full-plume study, with explicit limits on cell claims.
   Path-matched test: none found (may be covered by grouped tests).
   Static test-import references:
+  - [`tests/src/models/plume/test_full_plume.py`](../../tests/src/models/plume/test_full_plume.py)
   - [`tests/src/validation/test_sonic_starts.py`](../../tests/src/validation/test_sonic_starts.py)
 - [`full_expansion.py`](../../src/exhaust_plume/models/plume/full_expansion.py)
   Summary: A conservative angular model for unmixed circular expansion windows.

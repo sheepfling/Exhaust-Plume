@@ -65,7 +65,8 @@ def _extract(path: Path, p: dict) -> dict[float, float]:
 ####
 
 
-def _run(job):
+def _solve(job):
+  """Return the launched case and reference endpoint for alternate core mappings."""
   p, ratio, periods, grid, drop = job
   diameter = p['diameter_m']
   march = SonicStart(
@@ -95,12 +96,18 @@ def _run(job):
     'max_relative_flux_error_bound': max(evidence.maximum_flux_error, 1.e-11),
     'maximum_local_stagnation_excess': max(evidence.sonic.maximum_local_stagnation_excess, 1.e-11),
   }
+  end = None
   if periods is not None and len(core.cells) >= periods:
     end = core.cells[periods-1].end_x_m
     values['unmixed_period_over_D'] = end/(periods*diameter)
     values['coupled_period_over_D'] = coupled_decay_distance(case, grid, end)/(periods*diameter)
   ####
-  return _round(values)
+  return case, end, values
+####
+
+
+def _run(job):
+  return _round(_solve(job)[2])
 ####
 
 

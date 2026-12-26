@@ -6,6 +6,22 @@ describe their respective candidates.
 
 ## Operating envelope results
 
+### 2026-12-26 — Core contraction and pressure spacing
+
+The [contraction test](validation/supplements/core_shrinkage_v1/README.md)
+follows the [protocol](validation/supplements/core_shrinkage_v1/protocol.json)
+in `f5d65674`. Adding thirteen nozzle surveys gives twenty pressure
+traces. Of 224 trials, 128 reach decay and 96 reach the sonic limit.
+Eight settings reach decay on all grids and starts. The filter retains
+239 columns from seven settings. Halving the exponent improves two
+of seven filtered comparisons. It raises the all-column RMS pressure
+error on the five added qualifying settings from 0.2413 to 0.2692 in
+units of ambient pressure. The independent early-spacing comparison
+improves from 5.43% to 2.42% mean absolute relative error on four
+of nine sonic settings. Keep the exponent at one and the decay
+distance provisional. [Inspect the pressure traces](coverage/shrinkage.html)
+or [compare the example plume volumes](validation/supplements/core_shrinkage_v1/geometry.csv).
+
 ### 2026-12-26 — Length of the 10% region against straight gas jets
 
 The [comparison](validation/supplements/dowling_round_jets_v1/README.md)

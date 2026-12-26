@@ -78,7 +78,7 @@ def _extrema(x, p, prominence, *, smooth=False):
 ####
 
 
-def _trace(image, panel, settings):
+def _trace(image, panel, settings, *, spans=None):
   from PIL import Image
 
   from scripts.digitize_nasa_tm_84521_centerline import _centers
@@ -88,7 +88,8 @@ def _trace(image, panel, settings):
   if a.shape != (1970, 1525):
     raise ValueError(f'Unexpected scan size {a.shape}')
   ####
-  xt = _centers((a[bottom-22:bottom-3, :] < 100).sum(axis=0), 12, x+14, 1390)
+  right = 1390 if spans is None else x+1130
+  xt = _centers((a[bottom-22:bottom-3, :] < 100).sum(axis=0), 12, x+14, right)
   yt = _centers((a[:, x-8:x+25] < 100).sum(axis=1), 14, top-14, bottom+10)
   sx, ix, rx = _fit(xt, np.arange(-2., 34.))
   sy, iy, ry = _fit(yt, np.linspace(high, low, 1+round((high-low)/.2)))
@@ -100,14 +101,25 @@ def _trace(image, panel, settings):
   ids, _ = ndimage.label(roi, structure=np.ones((3, 3), dtype=np.uint8))
   candidates = [(k, bounds[1]) for k, bounds in enumerate(ndimage.find_objects(ids), start=1)
                 if bounds[1].stop-bounds[1].start > 50]
-  if len(candidates) != 1:
-    raise ValueError(f'Expected one continuous pressure trace for beta {beta}')
+  if spans is None:
+    if len(candidates) != 1:
+      raise ValueError(f'Expected one continuous pressure trace for beta {beta}')
+    ####
+  elif sorted((s.start+left, s.stop+left-1) for _, s in candidates) != list(spans):
+    raise ValueError(f'Unexpected scanned components on page {page} at beta {beta}')
   ####
-  component, columns = candidates[0]
-  pixels = np.arange(columns.start, columns.stop)
-  rows = [np.flatnonzero(ids[:, col] == component)+top-10 for col in pixels]
+  # One additional panel has a small vertical break in a steep segment.
+  # Its two components overlap in x. Never interpolate across an empty column.
+  start = min(s.start for _, s in candidates)
+  stop = max(s.stop for _, s in candidates)
+  pixels = np.arange(start, stop)
+  selected = np.isin(ids[:, start:stop], [k for k, _ in candidates])
+  if not np.all(selected.any(axis=0)):
+    raise ValueError('Missing pressure trace column')
+  ####
+  rows = [np.flatnonzero(mask)+top-10 for mask in selected.T]
   distance = (pixels+left-ix)/sx
-  if distance[0] > .1 or distance[-1] < 4.85:
+  if (spans is None and (distance[0] > .1 or distance[-1] < 4.85)) or distance[0] > .5 or distance[-1] <= .5:
     raise ValueError('Incomplete pressure trace')
   ####
   pressure = (np.array([np.median(r) for r in rows])-iy)/sy

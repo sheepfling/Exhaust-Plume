@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How quickly does the unmixed core shrink? · Radiant Plume</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f1f4f7;color:#122f42;font:15px/1.52 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header{background:#102d40;color:white}header a{color:#bdf4ec}
+main,header>div{width:min(1110px,94%);margin:auto}
+header>div{padding:15px 0}main{padding-bottom:40px}
+a{color:#076d6b;text-underline-offset:.2em}
+nav,.flex,.keys,.buttons{display:flex;flex-wrap:wrap;align-items:center;gap:8px 17px}
+.flex{justify-content:space-between}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(25px,4vw,36px);line-height:1.2;letter-spacing:-.04em}
+h2{font-size:21px;line-height:1.3;letter-spacing:-.025em}h3{font-size:16px;margin-top:20px}
+h1+*,h2+*,p+p,.pad,.keys{margin-top:10px}p{max-width:92ch}
+.intro{padding:24px 0 6px}
+section{border:1px solid #d8e2ea;border-radius:14px;background:white;padding:clamp(13px,2.3vw,26px);margin-top:14px}
+.note,.sub{color:#435f70;font-size:14px}.note,.warn,.ok{border-radius:8px;padding:11px 13px;max-width:none}
+.note{background:#eef4f6}.warn{background:#fff3df;color:#7e4808}.ok{background:#e3f6f2;color:#085951}
+button,select{color:#174153;cursor:pointer;background:white;max-width:100%;font:inherit;border:1px solid #a9c2ce;border-radius:7px;padding:7px 11px}
+button:hover,button[aria-pressed=true]{background:#056b6e;color:white}
+button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid #dd9416;outline-offset:3px}
+label{display:flex;flex-wrap:wrap;align-items:center;font-weight:600;gap:6px}
+select{font-weight:500}
+.frame{overflow:auto;max-width:100%;margin-top:9px}
+table{width:100%;border-spacing:0;white-space:nowrap;font-size:14px}
+td,th{padding:9px 11px;border-bottom:1px solid #e0e9ee;text-align:right}
+th{color:#435e6e;background:#f5f8fa;font-weight:650}
+th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:#f5f8fa}
+tr.chosen td{background:#ddf2ef}td button{padding:4px 9px}
+details{margin-top:16px}summary{cursor:pointer;color:#075e64;font-weight:650}
+#readout{margin:8px 0 13px;font-size:15px}
+canvas{width:100%;height:clamp(250px,28vw,335px);display:block;touch-action:pan-y;cursor:crosshair}
+input[type=range]{accent-color:#086c70;width:calc(100% - 45px);margin-left:38px}
+.observed{color:#24486a}.base{color:#007372}.alternate{color:#bd4e17}
+.keys{gap:6px 20px;font-size:14px;font-weight:600}
+.metrics{display:grid;gap:10px;grid-template-columns:repeat(4,1fr);margin:17px 0 12px}
+.metrics div{padding:10px 14px;background:#eff5f7;border-radius:8px}
+dt{color:#45606e;font-size:13px}dd{margin:0;font-size:clamp(18px,2.5vw,25px);font-weight:640;letter-spacing:-.03em}
+footer{padding:20px 0}
+@media(max-width:680px){body{font-size:14px}.metrics{grid-template-columns:repeat(2,1fr)}.metrics div{padding:8px}
+td,th{padding:7px 9px;font-size:13px}h2{font-size:19px}.intro{padding-top:16px}.flex label{width:100%}.buttons{gap:9px}#readout{font-size:13px}}
+</style>
+</head>
+<body>
+<header><div class="flex"><b>Radiant Plume &nbsp; / &nbsp; Pressure cells</b>
+<nav><a href="sizes.html">Size guide</a><a href="full.html">Full plumes</a><a href="pressure.html">Mach 2 checks</a><a href="index.html">Matrix</a></nav>
+</div></header>
+<main>
+<div class="intro">
+<h1>How quickly does the unmixed core shrink?</h1>
+<p>The inner core carries pressure waves while the surrounding layer takes in air. A smaller exponent keeps the core wider, which can move the same pressure peaks farther apart. Compare the geometry, then test the pressure curves and spacing against measurements.</p>
+</div>
+<section id="geometry">
+<div class="flex"><h2>Same nozzle, different core contraction</h2><label>Compare k = 1 with <select id="exponent">
+<option value="0.5">k = 0.5 · candidate</option><option value="0.25">k = 0.25 · sensitivity</option><option value="1.5">k = 1.5 · sensitivity</option></select></label></div>
+<p>For each section let <i>f</i> be the exhaust fraction of its total mass flow. Before the final taper the radius multiplier is <i>f</i><sup>k</sup>. The fraction of nozzle mass flow still in the core is <i>f</i><sup>2k</sup>. This comparison holds the entrainment law and the reference pressure calculation fixed. The default remains k = 1.</p>
+<p id="geomSummary" class="ok"></p>
+<div class="frame"><table><thead><tr><th>Wind</th><th>k</th><th>Cells</th><th>Decay (m)</th><th>Core (m³)</th><th>Core (kg)</th><th>10% path (m)</th><th>10% width (m)</th><th>10% (m³)</th><th>Full path (m)</th></tr></thead><tbody id="example"></tbody></table></div>
+<p class="sub pad">The <a href="full.html#T2-A2-G2-under-wind?pair=10">0.339 m exit</a> has area ratio 9 and exit pressure 1.2 times the ambient 14.45 kPa. The reservoir is at 800 K and 2.0265 MPa. The 10% region contains at least 10% exhaust by mass locally. The full path ends when every ring satisfies the temperature, relative speed and dilution criteria.</p>
+<p class="sub">The 64-ring pressure calculation is checked at six other settings. The mixed layer uses 128 rings and 1,281 tail stations. <a href="../validation/supplements/core_shrinkage_v1/geometry.csv">Download all eight cases</a> with gas mass and volume means.</p>
+</section>
+<section id="tests">
+<h2>Pressure in twenty laboratory jets</h2>
+<p>Compare the centerline traces in <a href="https://ntrs.nasa.gov/citations/19820025274">NASA TM-84521, Appendix A</a>. Each nozzle has a set of back pressures. The first thirteen surveys extend the original seven Mach 2 cases. All twenty come from one facility.</p>
+<dl class="metrics" id="metrics"></dl>
+<p class="warn" id="verdict"></p>
+<div class="flex pad"><label>Survey <select id="survey"></select></label><div class="buttons"><button id="previous">← Previous</button><button id="next">Next →</button></div></div>
+<h3 id="chartTitle"></h3>
+<p class="sub" id="meta"></p>
+<div class="keys"><span class="observed">● Measured</span><span class="base" id="baseKey">━ k = 1</span><span class="alternate" id="altKey"></span><span class="sub">○ Omitted from filtered RMS</span></div>
+<canvas id="plot" role="img" aria-label="Centerline pressure divided by ambient pressure against distance in exit diameters"></canvas>
+<input id="cursor" type="range" min="0" value="0" aria-label="Measured position along the axis">
+<output class="note" style="display:block" id="readout" for="cursor"></output>
+<p id="gate"></p>
+<div id="matched">
+<div class="frame"><table><thead><tr><th>k</th><th>RMS</th><th>All points</th><th>First peak (D)</th><th>Error (D)</th><th>Missed / extra</th><th>Spacing RMS (D)</th><th>Decay (D)</th></tr></thead><tbody id="selected"></tbody></table></div>
+<p id="intervals" class="sub pad"></p><p id="variation" class="sub"></p>
+</div>
+<details><summary>Individual pressure trials and physical limits</summary>
+<p class="sub">D is exit diameter. A half step uses CFL 0.275. All other trials use 0.55. Last D is the end of the reference march, before coupling. Weak counts consecutive complete cycles within 1% of ambient pressure on every ring. The Mach minimum includes the throat of each Mach 1 opening. A small flux error alone cannot establish pressure decay.</p>
+<div class="frame"><table><thead><tr><th>Rings</th><th>Start Δ</th><th>Stop</th><th>Cells</th><th>Weak</th><th>Last D</th><th>Min axial M</th><th>Min K</th><th>Flux error ≤</th></tr></thead><tbody id="trials"></tbody></table></div>
+</details>
+</section>
+<section>
+<div class="flex"><h2>Which settings improve?</h2><label>Metric <select id="metric"><option value="rms">Filtered pressure RMS</option><option value="all_rms">All pressure samples</option><option value="spacing_rms_D">Peak spacing RMS in D</option></select></label></div>
+<p class="sub pad">Select a row to inspect it above. The last column compares both exponents on identical pressure trials, including the alternative starts for the converging exit. Trial counts measure sensitivity to the calculation. The independent comparisons are the surveys.</p>
+<div class="frame"><table><thead><tr><th>Design / β</th><th>Exit / air</th><th>Decay trials</th><th>Kept / all</th><th>k = 1</th><th id="tableAlt">Alternative</th><th>Lower / paired trials</th></tr></thead><tbody id="list"></tbody></table></div>
+<h3>Across the resolved pressure surveys</h3>
+<div class="frame"><table><thead><tr><th>Surveys</th><th>k</th><th>Scored</th><th>RMS</th><th>All points</th><th>First peak RMS (D)</th><th>Intervals</th><th>Spacing RMS (D)</th><th>Missed / extra</th></tr></thead><tbody id="aggregate"></tbody></table></div>
+<p class="sub pad">Pressure errors use p / pₐ. Each survey has equal weight in the root mean square. Missing scores stay blank. Spacing errors compare consecutive peaks in order, taking the common intervals across all four exponents. The primary calculation uses 64 rings and a 0.002 log density drop for sonic starts.</p>
+<details><summary>Measurement and scoring rules</summary>
+<p>β is the square root of the fully expanded Mach number squared minus one. Use a parallel exit for the two divergent designs and a conditional supersonic start for the converging nozzle. The geometries approximate the experimental discharge. The original report provides the pressure curves. These comparisons do not establish a full mixing length.</p>
+<p>Start at 0.5 D and sample every 0.1 D through 20 D or the last observed point. Exclude columns taller than eight pixels from the primary score. Also report all samples without masking. Do not shift curves or normalize amplitudes. The first counted maximum is at or beyond 1 D, with prominence at least 0.08. Apply the seven-column moving average only to locate measured peaks. A peak between sampled points may be absent from the drawn lines.</p>
+<p>Pressure decay must be present on 32, 64, 96, 128, 192 and 256 rings and on the half-step 192-ring trial. At Mach 1 repeat all seven for log density drops of 0.001, 0.002 and 0.004. No partial group receives a pressure score. The last two cycles passing a numerical tolerance are a model endpoint. The surveys do not directly measure it.</p>
+</details>
+</section>
+<section id="sonic">
+<h2>Independent check of early periods at a sonic exit</h2>
+<p><a href="https://doi.org/10.1017/jfm.2017.336">Mercier, Castelain and Bailly</a> report mean spacing over three or four early cycles. Nine of ten settings have matching labels. Require the measured number of cycles for every start and grid in each set. This test stops after four cycles and cannot certify decay.</p>
+<p class="note pad" id="early"></p>
+<div class="frame"><table><thead><tr><th>Trials</th><th>k</th><th>Matched and complete</th><th>Mean error (D)</th><th>RMS (D)</th><th>Mean |relative error|</th><th>Short / long</th><th>Within grid span</th></tr></thead><tbody id="spacing"></tbody></table></div>
+<p class="sub pad">A negative error means a shorter modeled period. The numerical span compares the minimum and maximum model predictions with the measured mean. The original test uses five grids and three starts. The extended test adds the half step and 256 rings at each start.</p>
+</section>
+<section>
+<h2>What to use for sizing</h2>
+<p>Keep k = 1 as the working assumption. Slower contraction improves some early spacings and worsens the pressure curves on most of the new surveys. The grid checks establish numerical consistency for an assumed contraction rate. Neither rate gives a verified distance to the last shock.</p>
+<p class="sub pad"><a href="../validation/supplements/core_shrinkage_v1/README.md">Read the evidence and limitations</a> · <a href="pressure_limits.html">See where propagation stops</a></p>
+</section>
+<footer>
+<nav><a href="../validation/supplements/core_shrinkage_v1/protocol.json">Protocol</a><a href="../validation/supplements/core_shrinkage_v1/pressure_trials.csv">Pressure trials</a><a href="../validation/supplements/core_shrinkage_v1/pressure_scores.csv">Pressure scores</a><a href="../validation/supplements/core_shrinkage_v1/spacing_predictions.csv">Period predictions</a><a href="../validation/supplements/core_shrinkage_v1/comparison.json">Comparison JSON</a><a href="mixing.html#dilution">Mixing length checks</a></nav>
+</footer>
+</main>
+<script>
+'use strict';
+const data=/* REPORT */;
+const $=id=>document.getElementById(id),none='—';
+const number=(x,n=3)=>x==null?none:x.toFixed(n);
+const signed=(x,n=3)=>x==null?none:(x>0?'+':'')+number(x,n);
+const pct=x=>number(100*x,1)+'%';
+const opt=()=>Number($('exponent').value);
+const right=()=>data.surveys[Number($('survey').value)];
+const label=r=>'M '+r.design_mach+' / '+r.beta.toFixed(2);
+const keep=r=>r.eligible.filter(Boolean).length;
+const decr=x=>x==null?'':number(x,4);
+function row(id,values,active=false){
+ const tr=$(id).insertRow();
+ if(active)tr.classList.add('chosen');
+ for(const value of values){
+  const td=tr.insertCell();
+  if(value instanceof Element)td.append(value);else td.textContent=value??none;
+ }
+ return tr;
+}
+function pair(r,k=opt()){return r.primary.find(a=>a.exponent===k);}
+function drawGeometry(){
+ const k=opt(),rows=data.example.filter(a=>a.exponent===k||a.exponent===1);
+ $('example').replaceChildren();
+ for(const q of rows)row('example',[q.crosswind_mps+' m/s',q.exponent,q.cycles,number(q.decay_m,2),number(q.core_volume_m3),number(q.core_gas_mass_kg),number(q.ten_end_m,2),number(q.ten_maximum_diameter_m),number(q.ten_volume_m3,1),number(q.retained_end_m,1)],q.exponent===k);
+ const changes=[0,50].map(w=>{
+  const [a,b]=rows.filter(r=>r.crosswind_mps===w);
+  return signed(100*(b.decay_m/a.decay_m-1),1)+'%';
+ });
+ $('geomSummary').textContent='With k = '+k+', the distance to pressure decay changes by '+changes[0]+' in still air and '+changes[1]+' in wind. The pressure cycle count and the final mixing distance stay the same in this example.';
+}
+
+function compareAll(){
+ const k=opt(),m=$('metric').value,all=data.surveys,resolved=all.filter(r=>r.admitted);
+ const tests=resolved.filter(r=>pair(r,1)[m]!=null&&pair(r)[m]!=null);
+ const better=tests.filter(r=>pair(r)[m]<pair(r,1)[m]);
+ const worse=tests.filter(r=>pair(r)[m]>pair(r,1)[m]);
+ const metrics=$('metrics');metrics.replaceChildren();
+ for(const [name,value] of [['Decay on all trials',resolved.length+' / '+all.length],['Paired scores',tests.length],['Lower error',better.length],['Higher error',worse.length]]){
+  const e=document.createElement('div'),dt=document.createElement('dt'),dd=document.createElement('dd');
+  dt.textContent=name;dd.textContent=value;e.append(dt,dd);metrics.append(e);
+ }
+ const title=$('metric').selectedOptions[0].text.toLowerCase().replace('rms','RMS').replace('in d','in D');
+ $('verdict').textContent='For '+title+', k = '+k+' improves '+better.length+' of '+tests.length+' paired surveys and worsens '+worse.length+'. '+(all.length-resolved.length)+' surveys have at least one unresolved launch. Compare the individual cases and the all-point score before interpreting a change.';
+ $('tableAlt').textContent='k = '+k;
+ $('list').replaceChildren();
+ for(const [i,r] of all.entries()){
+  const b=document.createElement('button');b.textContent=label(r);
+  b.setAttribute('aria-pressed',String(r===right()));
+  b.onclick=()=>{$('survey').value=String(i);selectSurvey();$('tests').scrollIntoView();};
+  const a=pair(r,1),t=pair(r),q=r.comparison[m];
+  row('list',[b,number(r.pe_over_pa),r.decayed+' / '+r.trials.length,keep(r)+' / '+r.eligible.length,decr(a?.[m]),decr(t?.[m]),q.pairs?q.improved+' / '+q.pairs:none],r===right());
+ }
+ $('aggregate').replaceChildren();
+ for(const [name,stats] of [['Added',data.new_surveys],['All',data.pressure]]){
+  for(const r of stats)row('aggregate',[name,r.exponent,r.scored+' / '+r.admitted,decr(r.equal_survey_rms),decr(r.all_equal_survey_rms),decr(r.first_rms_D),r.common_intervals,decr(r.spacing_rms_D),r.missed+' / '+r.extra],r.exponent===k);
+ }
+}
+function drawEarly(){
+ $('spacing').replaceChildren();
+ for(const [n,r] of [[15,data.spacing.parent],[21,data.spacing.extended]]){
+  const choices=[{exponent:'Unmixed',metrics:r.unmixed},...r.variants];
+  for(const a of choices){
+   const v=a.metrics;
+   row('spacing',[n,a.exponent,r.scored_ratios.length+' / '+r.matched_settings,signed(v?.mean_error_D,4),decr(v?.rms_error_D),v?pct(v.mean_absolute_relative_error):none,v?v.shorter+' / '+v.longer:none,v?.inside_numerical_span],a.exponent===opt());
+  }
+ }
+ const r=data.spacing.extended,primary=r.variants.find(v=>v.exponent===1).metrics,alternative=r.variants.find(v=>v.exponent===opt()).metrics;
+ $('early').textContent='Across the extended trials, '+r.scored_ratios.length+' of '+r.matched_settings+' matched settings qualify.'+(primary&&alternative?' RMS period error goes from '+number(primary.rms_error_D,4)+' D at k = 1 to '+number(alternative.rms_error_D,4)+' D at k = '+opt()+'.':'');
+}
+function drawSurvey(){
+ const r=right(),k=opt(),a=pair(r,1),b=pair(r);
+ $('chartTitle').textContent='Design Mach '+r.design_mach+' · β = '+number(r.beta,2)+' · PDF page '+r.pdf_page;
+ $('meta').textContent='Reservoir / air = '+number(r.p0_over_pa)+' · Exit / air = '+number(r.pe_over_pa)+'. Reading scale ±'+number(r.x_reading_over_d)+' D and ±'+number(r.p_reading_over_pa)+' in p / pₐ.';
+ $('baseKey').hidden=!a;$('altKey').hidden=!b;$('altKey').textContent='┄ k = '+k;
+ const count=keep(r)+' of '+r.eligible.length+' samples pass the column filter.';
+ $('gate').className=r.admitted&&keep(r)?'ok':'warn';
+ $('gate').textContent=r.admitted
+  ?'All '+r.trials.length+' trials reach pressure decay. '+count+(keep(r)?'':' Only the unfiltered pressure score is available.')
+  :r.decayed+' of '+r.trials.length+' trials reach decay. The measured trace is shown alone. '+count;
+ $('matched').hidden=!r.admitted;
+ $('selected').replaceChildren();$('trials').replaceChildren();
+ if(a&&b){
+  for(const q of [a,b])row('selected',[q.exponent,decr(q.rms),decr(q.all_rms),number(q.first_peak_D),signed(q.first_peak_error_D),q.missing_peaks+' / '+q.extra_peaks,number(q.spacing_rms_D),number(q.decay_D,2)],q===b);
+  const intervals=q=>'k = '+q.exponent+' ['+q.spacing_error_D.map(v=>signed(v)).join(', ')+']';
+  $('intervals').textContent='Measured peaks in D at '+(r.peaks_D.length?r.peaks_D.map(x=>number(x,2)).join(', '):'no qualifying positions')+'. '+(a.common_intervals?'Successive spacing errors, model minus measured in D, are '+intervals(a)+' and '+intervals(b)+'.':'No spacing interval can be paired across all four models.');
+  const spread=q=>q.rms_range?q.rms_range.map(v=>number(v,4)).join('–'):none;
+  const range=q=>q.decay_D_range.map(v=>number(v,2)).join('–')+' D';
+  $('variation').textContent='Across all trials, the decay distance ranges from '+range(a)+' at k = 1 and '+range(b)+' at k = '+k+'.'+(keep(r)?' Filtered RMS ranges are '+spread(a)+' and '+spread(b)+'.':'');
+ }
+ for(const t of r.trials)row('trials',[t.rings+(t.step_divisor===2?' half':''),number(t.log_density_drop),t.stop==='pressure-oscillation-decayed'?'Decay':t.stop,t.cells,t.consecutive_weak,number(t.last_D),number(t.min_axial_mach),number(t.min_static_K,1),t.max_relative_flux_error_bound.toExponential(1)],t.rings===64&&(!t.log_density_drop||t.log_density_drop===.002));
+ plot();
+}
+function plot(){
+ const c=$('plot'),g=c.getContext('2d'),dpr=window.devicePixelRatio||1,r=right(),a=pair(r,1),b=pair(r);
+ const W=c.clientWidth,H=c.clientHeight,dx=W-61,dy=H-54,i=Number($('cursor').value);
+ c.width=Math.round(W*dpr);c.height=Math.round(H*dpr);
+ g.scale(dpr,dpr);g.font='12px system-ui';
+ const x=r.x_over_d,all=[...r.p_over_pa,...(a?.p_over_pa||[]),...(b?.p_over_pa||[]),1];
+ const floor=Math.floor(Math.min(...all)*10-0.3)/10,ceil=Math.ceil(Math.max(...all)*10+0.3)/10;
+ const X=j=>46+dx*j/(x.length-1),Y=p=>22+dy*(ceil-p)/(ceil-floor);
+ function line(u,v,z,t,stroke){g.beginPath();g.strokeStyle=stroke;g.moveTo(u,v);g.lineTo(z,t);g.stroke();}
+ g.textAlign='right';g.fillStyle='#415b6a';g.fillText('p / pₐ',39,12);
+ for(let z=0;z<=4;z++){
+  const p=floor+(ceil-floor)*z/4;
+  line(46,Y(p),W-15,Y(p),'#dfe9ee');g.fillText(number(p,2),39,Y(p)+4);
+ }
+ g.textAlign='center';
+ const step=Math.max(1,Math.ceil((x.at(-1)-x[0])/Math.max(2,Math.floor(dx/65))));
+ for(let n=step;n<=x.at(-1);n+=step){
+  const u=X((n-x[0])/(x.at(-1)-x[0])*(x.length-1));
+  line(u,22,u,H-32,'#e1e9ef');g.fillText(n,u,H-16);
+ }
+ g.fillText('Distance / exit diameter',W/2,H-2);
+ g.setLineDash([2,3]);line(46,Y(1),W-15,Y(1),'#7b909b');g.setLineDash([]);
+ function curve(values,color,dash,width){
+  g.strokeStyle=color;g.lineWidth=width;g.setLineDash(dash);g.beginPath();
+  values.forEach((v,j)=>g.lineTo(X(j),Y(v)));g.stroke();g.setLineDash([]);g.lineWidth=1;
+ }
+ curve(r.p_over_pa,'#54718a',[],1.35);
+ if(a)curve(a.p_over_pa,'#007372',[],2.25);
+ if(b)curve(b.p_over_pa,'#bd4e17',[7,3],2.25);
+ function dot(u,v,radius,color,fill){
+  g.beginPath();g.arc(u,v,radius,0,Math.PI*2);g.fillStyle=fill;g.fill();g.strokeStyle=color;g.stroke();
+ }
+ r.p_over_pa.forEach((p,j)=>dot(X(j),Y(p),Math.max(1.3,Math.min(2.6,dx/x.length*.4)),'#24486a',r.eligible[j]?'#24486a':'white'));
+ line(X(i),22,X(i),H-32,'#3b5664');
+ dot(X(i),Y(r.p_over_pa[i]),4,'white','#24486a');
+ if(a)dot(X(i),Y(a.p_over_pa[i]),4,'white','#007372');
+ if(b)dot(X(i),Y(b.p_over_pa[i]),4,'white','#bd4e17');
+ const s=[number(x[i],1)+' D','Measured '+number(r.p_over_pa[i])+(r.eligible[i]?'':' (omitted)')];
+ for(const q of [a,b])if(q)s.push('k = '+q.exponent+' gives '+number(q.p_over_pa[i]));
+ $('readout').textContent=s.join('   ·   ');
+}
+function selectSurvey(reset=true){
+ const r=right(),idx=$('survey').value;
+ $('cursor').max=r.x_over_d.length-1;
+ if(reset)$('cursor').value=Math.floor(.25*r.x_over_d.length);
+ history.replaceState(null,'','#m'+r.design_mach+'-b'+number(r.beta,2)+'-k'+opt());
+ compareAll();drawSurvey();drawGeometry();drawEarly();
+}
+const select=$('survey'),traces=data.surveys;
+traces.forEach((r,i)=>select.add(new Option(label(r),String(i))));
+const params=location.hash.match(/^#m([\d.]+)-b([\d.]+)-k([\d.]+)$/);
+const start=params?traces.findIndex(q=>q.design_mach===Number(params[1])&&q.beta===Number(params[2])):-1;
+if(params&&[0.5,0.25,1.5].includes(Number(params[3])))$('exponent').value=String(Number(params[3]));
+select.value=String(start>=0?start:Math.max(0,traces.findIndex(r=>r.admitted&&keep(r)>=12&&r.peaks_D.length>=2)));
+select.onchange=()=>selectSurvey();$('exponent').onchange=()=>selectSurvey(false);
+$('metric').onchange=compareAll;
+for(const [id,d] of [['previous',-1],['next',1]])$(id).onclick=()=>{
+ select.value=String((Number(select.value)+d+traces.length)%traces.length);selectSurvey();
+};
+$('cursor').oninput=plot;window.addEventListener('resize',plot);
+$('plot').onpointermove=e=>{
+ const t=(e.clientX-$('plot').getBoundingClientRect().left-46)/($('plot').clientWidth-61);
+ $('cursor').value=Math.round(t*Number($('cursor').max));plot();
+};
+selectSurvey();
+</script>
+</body>
+</html>
