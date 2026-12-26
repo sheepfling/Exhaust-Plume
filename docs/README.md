@@ -10,10 +10,16 @@ and versioned `plume.*` contracts remain stable.
 
 ## Start here
 
-- [Explore full plumes](coverage/full.html) in still air or crosswind.
+- [Compare plume sizes](coverage/sizes.html) across 2,910 settings in still air or crosswind.
+  Use **What changes with wind?** for matched comparisons.
+  [Download sizes at four concentrations](coverage/plume_sizes_v1.csv),
+  [inspect pressure limits](coverage/pressure_limits.html) or
+  [explore detailed geometry](coverage/full.html).
   [Overlay a pair](coverage/full.html#T2-A2-G2-under-wind?pair=10)
   and compare [sizes and gas properties](coverage/full_plumes_v1.csv),
   [gas by region and cell](coverage/full_regions_v1.csv),
+  [additional wind and choked cases](coverage/additional_plumes_v1.csv),
+  [supplemental regions](coverage/additional_regions_v1.csv),
   [threshold sensitivity](coverage/full_sensitivity_v1.csv),
   [pressure measurements](coverage/pressure.html),
   [sonic exits](coverage/sonic.html),

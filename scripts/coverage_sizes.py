@@ -6,6 +6,7 @@ from collections import Counter, defaultdict
 import json
 from pathlib import Path
 from statistics import median
+from textwrap import fill
 
 from exhaust_plume.contracts import canonical_digest
 from exhaust_plume.models.plume.full_source import FullPlumeCase
@@ -202,7 +203,7 @@ def size_summary(results):
   ]
 
   def span(values):
-    return ' / '.join(f'{v:,.4g}' for v in (min(values), median(values), max(values)))
+    return ' / '.join(f'{v:,.0f}' if v >= 10000 else f'{v:,.4g}' for v in (min(values), median(values), max(values)))
   ####
 
   for label, moving in (('Still', False), ('Crosswind', True)):
@@ -214,7 +215,7 @@ def size_summary(results):
       region = f'≥ {f:.0%} exhaust' if f else 'Whole plume'
       path = span([s['regions'][k][0] for s in group])
       width = span([s['regions'][k][1] for s in group])
-      lines.append(f'| {label} | {region} | {len(group)} | {path} | {width} |')
+      lines.append(f'| {label} | {region} | {len(group):,} | {path} | {width} |')
     ####
   ####
   lines.extend([
@@ -225,5 +226,6 @@ def size_summary(results):
     'These are sample ranges under chosen mixing limits. They carry no probability or qualification claim.',
     '',
   ])
-  return lines+paired_summary(selected)
+  return [fill(line, width=96, break_on_hyphens=False, break_long_words=False)
+          if len(line) > 190 and not line.startswith(('|', '[')) else line for line in lines+paired_summary(selected)]
 ####

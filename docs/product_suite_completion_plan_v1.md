@@ -4,6 +4,44 @@ The [coverage matrix and master roadmap](product_suite_master_plan_v1.md)
 owns current scope, status and priorities. Earlier queues in this ledger
 describe their respective candidates.
 
+## Operating envelope results
+
+### 2026-12-26 — Full-plume dimensions across the operating envelope
+
+The [size guide](coverage/sizes.html) consolidates 1,871 original
+settings, 987 extra wind speeds and 52 additional choked controls.
+It counts each physical point once. The first group retains 1,579
+mixing endpoints. Across all three groups the total is 1,966, including
+902 bulk estimates. There are 267 open windows and 677 withheld turns.
+The [regional table](coverage/plume_sizes_v1.csv) lists 10,774 rows
+for the whole gas, four nested concentrations and the missing sizes.
+For 380 matched pairs without the cold or scale-height cautions, the
+median ratio of 50 m/s wind to still-air width is 20.1% for the whole
+plume and 97.8% for gas with at least 10% exhaust.
+
+The [mixing comparisons](coverage/size_checks_v1.csv) and
+[supplemental checks](coverage/additional_size_checks_v1.csv) cover
+five fixed and three concentration-aligned discretizations. In the
+main study, the two finest aligned grids differ by less than 0.004%
+in maximum width and 0.020% in volume across the five selections.
+One weak turn passes only on finer grids and remains withheld.
+The 128-ring aligned settings can be saved for point queries, region
+tables and separate closed GLBs for the pressure cells and mixing layer.
+
+All 556 external pressure launches now have a second 192-ring march
+at half the step factor and a 256-ring trial. The
+[independent pressure checks](coverage/pressure_limits.html)
+reproduce the corresponding atlas stops and counts. All seven trials
+reach decay for 436 settings after wind is included. Their primary
+fields contain 7,248 complete cycles. The extra trials withdraw
+30 earlier decay estimates without discarding the mixing estimates.
+Among the 130 choked controls, only 18 reach decay at all three starts
+and seven pressure trials. At 3:1 the strongest start encounters
+the axial sonic guard at 256 rings for all four winds.
+The [updated sonic region table](coverage/sonic_regions_v1.csv)
+contains 5,988 rows with 1,308 cells. Experimental spacing and
+far-field dilution remain open gates.
+
 ### 2026-12-26 — Choked openings and early spacing
 
 The [sonic comparison](coverage/sonic.html) retains the 78 bulk controls

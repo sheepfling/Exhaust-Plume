@@ -12,15 +12,35 @@ identified in the [product map](docs/README.md#product-map).
   camera, detector, and digitization operators. Calibrated external acceptance
   remains open.
 
-**How big is the full plume?** Start with the [offline explorer](docs/coverage/full.html).
-Compare 1,871 steady cases across ambient and reservoir pressures, altitude,
-circular nozzle design and wind. [Overlay still air and wind](docs/coverage/full.html#T2-A2-G2-under-wind?pair=10)
+**How big is the full plume?** Start with the [size guide](docs/coverage/sizes.html).
+Filter 2,910 steady operating settings by nozzle, gas, ambient pressure,
+altitude and wind. Choose the minimum local exhaust fraction to read
+regional dimensions and properties. The guide separates 1,966 mixing
+endpoints, 267 open expansion windows and 677 unresolved turns.
+Of the endpoints, 436 include repeated cells and 902 use a bulk
+estimate with unresolved shocks.
+[Download the size table](docs/coverage/plume_sizes_v1.csv) or
+[inspect the geometry](docs/coverage/full.html).
+The 1,871-case main sweep is supplemented by
+[wind speeds in 1 m/s steps](docs/coverage/wind_limits.html)
+and [additional choked nozzles](docs/coverage/sonic_bulk.html). [Overlay still air and wind](docs/coverage/full.html#T2-A2-G2-under-wind?pair=10)
 or [download dimensions, gas mass and properties by region](docs/coverage/full_regions_v1.csv).
 Inspect gas states inside the plume, the
 width carrying 90% of exhaust flow and the distances to pressure decay,
 temperature recovery and local dilution. Select a minimum local exhaust
 fraction to measure its volume or export only that region. Set a custom
 exit diameter and save a comparison across the selected conditions.
+[Change the nozzle design](docs/full_plumes.md#change-the-nozzle-design)
+with a throat area, area ratio, wall family and exit tangent.
+The size guide uses the finest of [eight mixing grids](docs/coverage/size_checks_v1.csv).
+Its boundaries track the 50%, 10%, 5% and 1% local exhaust levels.
+Reproduce it with `--align-exhaust --mixing-resolution 128 1281`.
+Check the [seven pressure trials](docs/coverage/pressure_limits.html)
+before using a shock count. Add `--pressure-checks` to include any
+missing atlas trials in a custom calculation. Use
+[`--split-regions`](docs/full_plumes.md#inspect-individual-cells-in-3d)
+to export closed cells and the surrounding mixing layer with a local
+3D inspector.
 For [choked converging nozzles](docs/coverage/sonic.html), compare three
 short initial expansions with the original bulk adjustment. The
 [spacing test](docs/validation/supplements/mercier_sonic_spacing_v1/README.md)

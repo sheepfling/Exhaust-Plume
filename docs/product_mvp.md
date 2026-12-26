@@ -13,16 +13,25 @@ The repository's `docs/validation/PRODUCT_LANE_STATUS.md` records lane boundarie
 
 ### Full plume dimensions and fields
 
-Pick a nozzle, atmosphere and wind in the [offline explorer](coverage/full.html).
+Pick a nozzle, atmosphere and wind in the [size guide](coverage/sizes.html).
+Inspect the concentration regions, gas properties and bounds across cases.
+Follow the selected point to the [detailed explorer](coverage/full.html).
 [Compare still air and wind](coverage/full.html#T2-A2-G2-under-wind?pair=10)
 at the same scale. **Gas by region** lists dimensions, volume, mass and
 state ranges for the core, mixed layer, individual pressure cycles and
 local exhaust fractions. **Save regions CSV** exports the selected case.
-The CLI writes `visual_full_regions.csv` for each positive volume.
+The CLI writes dimensions and nozzle-frame bounds for occupied regions to
+`visual_full_regions.csv`. Add [`--split-regions`](full_plumes.md#inspect-individual-cells-in-3d)
+to inspect the closed parts in 3D. Compare [eight mixing grids](full_plumes.md#how-sensitive-is-the-size-to-resolution)
+and use `--align-exhaust --mixing-resolution 128 1281` for the guide's grid.
+Check the [pressure limits](coverage/pressure_limits.html) before treating
+a pressure endpoint as resolved.
 Use **Save input JSON** for a solver run at the selected operating point.
 **Set your own exit diameter** rescales the viewer at fixed area ratio
 when flow limits permit. The CLI option `--exit-diameter 0.25` resizes
 the input to a 0.25 m exit and recomputes the flow from the nozzle.
+[Change the wall and discharge](full_plumes.md#change-the-nozzle-design)
+with `--throat-area`, `--area-ratio`, `--nozzle-family` and `--lip-angle`.
 Add `--altitude-km 12.5 --crosswind -15 20` to
 [run a new operating point](full_plumes.md#run-a-new-operating-point) with
 25 m/s of transverse wind.
