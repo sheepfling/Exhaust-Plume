@@ -103,6 +103,9 @@ include scripts/coverage_pressure.html
 include scripts/digitize_nasa_tm_84521_centerline.py
 include tests/src/validation/test_nasa_tm_pressure.py
 recursive-include docs/validation/supplements/nasa_tm_84521_mach2_series_v1 *.md *.json
+include scripts/validate_scalar_spreading.py
+include tests/src/validation/test_scalar_spreading.py
+recursive-include docs/validation/supplements/dowling_round_jets_v1 *.json *.md
 include scripts/validate_mixing_profiles.py
 include scripts/coverage_mixing.html
 include tests/src/validation/test_mixing_profiles.py

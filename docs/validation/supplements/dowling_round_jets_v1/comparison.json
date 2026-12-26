@@ -1,0 +1,3144 @@
+{
+  "schema": "full-plume-scalar-results-v1",
+  "protocol_sha256": "d765d4d6eab1a8f4a662f3f34ef54b56b67434ac95af9857346551440a01c565",
+  "production_claim_allowed": false,
+  "cases": [
+    {
+      "reynolds": 5000,
+      "reference_10_D": [
+        44.876,
+        45.356,
+        45.836
+      ],
+      "trials": [
+        {
+          "diameter": "physical",
+          "shear": 0.06,
+          "rings": 32,
+          "stations": 161,
+          "modeled_diameter_m": 0.01905,
+          "length_D": {
+            "0.5": 17.449314,
+            "0.1": 83.798889,
+            "0.05": 166.3675,
+            "0.01": 826.91637
+          },
+          "samples": [
+            {
+              "x_D": 20,
+              "center": 0.43291725,
+              "half_radius_D": 1.3593835
+            },
+            {
+              "x_D": 40,
+              "center": 0.21625287,
+              "half_radius_D": 2.6174307
+            },
+            {
+              "x_D": 60,
+              "center": 0.14071951,
+              "half_radius_D": 4.1730343
+            },
+            {
+              "x_D": 80,
+              "center": 0.10451159,
+              "half_radius_D": 5.8075968
+            }
+          ],
+          "length_10_relative_error": 0.84758112,
+          "center_fraction_errors": {
+            "bias": 0.10988432,
+            "rms": 0.1304084
+          },
+          "half_radius_errors_D": {
+            "bias": -2.4713387,
+            "rms": 2.6044295
+          },
+          "analytical_length_error_bound": 1e-08,
+          "balance_error_bound": 1e-11
+        },
+        {
+          "diameter": "physical",
+          "shear": 0.06,
+          "rings": 64,
+          "stations": 641,
+          "modeled_diameter_m": 0.01905,
+          "length_D": {
+            "0.5": 17.449314,
+            "0.1": 83.798889,
+            "0.05": 166.3675,
+            "0.01": 826.91637
+          },
+          "samples": [
+            {
+              "x_D": 20,
+              "center": 0.4365093,
+              "half_radius_D": 1.3934428
+            },
+            {
+              "x_D": 40,
+              "center": 0.21270842,
+              "half_radius_D": 2.7613494
+            },
+            {
+              "x_D": 60,
+              "center": 0.14071951,
+              "half_radius_D": 4.1498398
+            },
+            {
+              "x_D": 80,
+              "center": 0.10451159,
+              "half_radius_D": 5.8080067
+            }
+          ],
+          "length_10_relative_error": 0.84758112,
+          "center_fraction_errors": {
+            "bias": 0.10989622,
+            "rms": 0.13127905
+          },
+          "half_radius_errors_D": {
+            "bias": -2.4325403,
+            "rms": 2.576663
+          },
+          "analytical_length_error_bound": 1e-08,
+          "balance_error_bound": 1e-11
+        },
+        {
+          "diameter": "physical",
+          "shear": 0.06,
+          "rings": 128,
+          "stations": 1281,
+          "modeled_diameter_m": 0.01905,
+          "length_D": {
+            "0.5": 17.449314,
+            "0.1": 83.798889,
+            "0.05": 166.3675,
+            "0.01": 826.91637
+          },
+          "samples": [
+            {
+              "x_D": 20,
+              "center": 0.43470957,
+              "half_radius_D": 1.3286759
+            },
+            {
+              "x_D": 40,
+              "center": 0.21270842,
+              "half_radius_D": 2.7544859
+            },
+            {
+              "x_D": 60,
+              "center": 0.14071951,
+              "half_radius_D": 4.1648276
+            },
+            {
+              "x_D": 80,
+              "center": 0.10494428,
+              "half_radius_D": 5.5180404
+            }
+          ],
+          "length_10_relative_error": 0.84758112,
+          "center_fraction_errors": {
+            "bias": 0.10955446,
+            "rms": 0.13053136
+          },
+          "half_radius_errors_D": {
+            "bias": -2.5191925,
+            "rms": 2.6817175
+          },
+          "analytical_length_error_bound": 1e-08,
+          "balance_error_bound": 1e-11
+        },
+        {
+          "diameter": "physical",
+          "shear": 0.06,
+          "rings": 256,
+          "stations": 2561,
+          "modeled_diameter_m": 0.01905,
+          "length_D": {
+            "0.5": 17.449314,
+            "0.1": 83.798889,
+            "0.05": 166.3675,
+            "0.01": 826.91637
+          },
+          "samples": [
+            {
+              "x_D": 20,
+              "center": 0.4356085,
+              "half_radius_D": 1.3629114
+            },
+            {
+              "x_D": 40,
+              "center": 0.21314828,
+              "half_radius_D": 2.7604725
+            },
+            {
+              "x_D": 60,
+              "center": 0.14042912,
+              "half_radius_D": 4.1732644
+            },
+            {
+              "x_D": 80,
+              "center": 0.10472771,
+              "half_radius_D": 5.667713
+            }
+          ],
+          "length_10_relative_error": 0.84758112,
+          "center_fraction_errors": {
+            "bias": 0.10976242,
+            "rms": 0.1309538
+          },
+          "half_radius_errors_D": {
+            "bias": -2.4696097,
+            "rms": 2.6219033
+          },
+          "analytical_length_error_bound": 1e-08,
+          "balance_error_bound": 1e-11
+        },
+        {
+          "diameter": "physical",
+          "shear": 0.075,
+          "rings": 32,
+          "stations": 161,
+          "modeled_diameter_m": 0.01905,
+          "length_D": {
+            "0.5": 14.818319,
+            "0.1": 68.119052,
+            "0.05": 134.174,
+            "0.01": 662.6131
+          },
+          "samples": [
+            {
+              "x_D": 20,
+              "center": 0.36697185,
+              "half_radius_D": 1.5278441
+            },
+            {
+              "x_D": 40,
+              "center": 0.17158562,
+              "half_radius_D": 3.4254349
+            },
+            {
+              "x_D": 60,
+              "center": 0.11540583,
+              "half_radius_D": 4.9401492
+            },
+            {
+              "x_D": 80,
+              "center": 0.08571126,
+              "half_radius_D": 7.2544228
+            }
+          ],
+          "length_10_relative_error": 0.5018752,
+          "center_fraction_errors": {
+            "bias": 0.071202653,
+            "rms": 0.088492499
+          },
+          "half_radius_errors_D": {
+            "bias": -1.6737372,
+            "rms": 1.7272336
+          },
+          "analytical_length_error_bound": 1e-08,
+          "balance_error_bound": 1e-11
+        },
+        {
+          "diameter": "physical",
+          "shear": 0.075,
+          "rings": 64,
+          "stations": 641,
+          "modeled_diameter_m": 0.01905,
+          "length_D": {
+            "0.5": 14.818319,
+            "0.1": 68.119052,
+            "0.05": 134.174,
+            "0.01": 662.6131
+          },
+          "samples": [
+            {
+              "x_D": 20,
+              "center": 0.36395203,
+              "half_radius_D": 1.6788298
+            },
+            {
+              "x_D": 40,
+              "center": 0.17444483,
+              "half_radius_D": 3.3076356
+            },
+            {
+              "x_D": 60,
+              "center": 0.11445615,
+              "half_radius_D": 5.1966625
+            },
+            {
+              "x_D": 80,
+              "center": 0.085005939,
+              "half_radius_D": 6.8534166
+            }
+          ],
+          "length_10_relative_error": 0.5018752,
+          "center_fraction_errors": {
+            "bias": 0.07074875,
+            "rms": 0.087470349
+          },
+          "half_radius_errors_D": {
+            "bias": -1.7015639,
+            "rms": 1.7846198
+          },
+          "analytical_length_error_bound": 1e-08,
+          "balance_error_bound": 1e-11
+        },
+        {
+          "diameter": "physical",
+          "shear": 0.075,
+          "rings": 128,
+          "stations": 1281,
+          "modeled_diameter_m": 0.01905,
+          "length_D": {
+            "0.5": 14.818319,
+            "0.1": 68.119052,
+            "0.05": 134.174,
+            "0.01": 662.6131
+          },
+          "samples": [
+            {
+              "x_D": 20,
+              "center": 0.36395203,
+              "half_radius_D": 1.6307013
+            },
+            {
+              "x_D": 40,
+              "center": 0.17444483,
+              "half_radius_D": 3.3836503
+            },
+            {
+              "x_D": 60,
+              "center": 0.11398424,
+              "half_radius_D": 5.1392225
+            },
+            {
+              "x_D": 80,
+              "center": 0.084655459,
+              "half_radius_D": 6.8546325
+            }
+          ],
+          "length_10_relative_error": 0.5018752,
+          "center_fraction_errors": {
+            "bias": 0.070543154,
+            "rms": 0.087393863
+          },
+          "half_radius_errors_D": {
+            "bias": -1.7086484,
+            "rms": 1.7900602
+          },
+          "analytical_length_error_bound": 1e-08,
+          "balance_error_bound": 1e-11
+        },
+        {
+          "diameter": "physical",
+          "shear": 0.075,
+          "rings": 256,
+          "stations": 2561,
+          "modeled_diameter_m": 0.01905,
+          "length_D": {
+            "0.5": 14.818319,
+            "0.1": 68.119052,
+            "0.05": 134.174,
+            "0.01": 662.6131
+          },
+          "samples": [
+            {
+              "x_D": 20,
+              "center": 0.36470464,
+              "half_radius_D": 1.6272231
+            },
+            {
+              "x_D": 40,
+              "center": 0.17408484,
+              "half_radius_D": 3.3836601
+            },
+            {
+              "x_D": 60,
+              "center": 0.11398424,
+              "half_radius_D": 5.1392282
+            },
+            {
+              "x_D": 80,
+              "center": 0.084830518,
+              "half_radius_D": 7.0343716
+            }
+          ],
+          "length_10_relative_error": 0.5018752,
+          "center_fraction_errors": {
+            "bias": 0.070685075,
+            "rms": 0.087681368
+          },
+          "half_radius_errors_D": {
+            "bias": -1.6645792,
+            "rms": 1.7306626
+          },
+          "analytical_length_error_bound": 1e-08,
+          "balance_error_bound": 1e-11
+        },
+        {
+          "diameter": "physical",
+          "shear": 0.09,
+          "rings": 32,
+          "stations": 161,
+          "modeled_diameter_m": 0.01905,
+          "length_D": {
+            "0.5": 13.011951,
+            "0.1": 57.665567,
+            "0.05": 112.71167,
+            "0.01": 553.07758
+          },
+          "samples": [
+            {
+              "x_D": 20,
+              "center": 0.31107177,
+              "half_radius_D": 1.9698273
+            },
+            {
+              "x_D": 40,
+              "center": 0.14544833,
+              "half_radius_D": 4.1151811
+            },
+            {
+              "x_D": 60,
+              "center": 0.09464576,
+              "half_radius_D": 5.9518432
+            },
+            {
+              "x_D": 80,
+              "center": 0.070292875,
+              "half_radius_D": 7.5750283
+            }
+          ],
+          "length_10_relative_error": 0.27139888,
+          "center_fraction_errors": {
+            "bias": 0.041648699,
+            "rms": 0.055638949
+          },
+          "half_radius_errors_D": {
+            "bias": -1.05773,
+            "rms": 1.1372237
+          },
+          "analytical_length_error_bound": 1e-08,
+          "balance_error_bound": 1e-11
+        },
+        {
+          "diameter": "physical",
+          "shear": 0.09,
+          "rings": 64,
+          "stations": 641,
+          "modeled_diameter_m": 0.01905,
+          "length_D": {
+            "0.5": 13.011951,
+            "0.1": 57.665567,
+            "0.05": 112.71167,
+            "0.01": 553.07758
+          },
+          "samples": [
+            {
+              "x_D": 20,
+              "center": 0.31365283,
+              "half_radius_D": 1.8361193
+            },
+            {
+              "x_D": 40,
+              "center": 0.14665516,
+              "half_radius_D": 4.0942368
+            },
+            {
+              "x_D": 60,
+              "center": 0.096222886,
+              "half_radius_D": 5.9539973
+            },
+            {
+              "x_D": 80,
+              "center": 0.070876116,
+              "half_radius_D": 8.1692451
+            }
+          ],
+          "length_10_relative_error": 0.27139888,
+          "center_fraction_errors": {
+            "bias": 0.043135762,
+            "rms": 0.057184744
+          },
+          "half_radius_errors_D": {
+            "bias": -0.9473004,
+            "rms": 0.96284491
+          },
+          "analytical_length_error_bound": 1e-08,
+          "balance_error_bound": 1e-11
+        },
+        {
+          "diameter": "physical",
+          "shear": 0.09,
+          "rings": 128,
+          "stations": 1281,
+          "modeled_diameter_m": 0.01905,
+          "length_D": {
+            "0.5": 13.011951,
+            "0.1": 57.665567,
+            "0.05": 112.71167,
+            "0.01": 553.07758
+          },
+          "samples": [
+            {
+              "x_D": 20,
+              "center": 0.31365283,
+              "half_radius_D": 1.853193
+            },
+            {
+              "x_D": 40,
+              "center": 0.14726232,
+              "half_radius_D": 4.1080938
+            },
+            {
+              "x_D": 60,
+              "center": 0.095826158,
+              "half_radius_D": 6.2662983
+            },
+            {
+              "x_D": 80,
+              "center": 0.071169549,
+              "half_radius_D": 8.4129893
+            }
+          ],
+          "length_10_relative_error": 0.27139888,
+          "center_fraction_errors": {
+            "bias": 0.04326173,
+            "rms": 0.057259756
+          },
+          "half_radius_errors_D": {
+            "bias": -0.80055642,
+            "rms": 0.80209403
+          },
+          "analytical_length_error_bound": 1e-08,
+          "balance_error_bound": 1e-11
+        },
+        {
+          "diameter": "physical",
+          "shear": 0.09,
+          "rings": 256,
+          "stations": 2561,
+          "modeled_diameter_m": 0.01905,
+          "length_D": {
+            "0.5": 13.011951,
+            "0.1": 57.665567,
+            "0.05": 112.71167,
+            "0.01": 553.07758
+          },
+          "samples": [
+            {
+              "x_D": 20,
+              "center": 0.31300557,
+              "half_radius_D": 1.8830558
+            },
+            {
+              "x_D": 40,
+              "center": 0.14726232,
+              "half_radius_D": 4.0154544
+            },
+            {
+              "x_D": 60,
+              "center": 0.096024317,
+              "half_radius_D": 6.115765
+            },
+            {
+              "x_D": 80,
+              "center": 0.071169549,
+              "half_radius_D": 8.2090114
+            }
+          ],
+          "length_10_relative_error": 0.27139888,
+          "center_fraction_errors": {
+            "bias": 0.043149453,
+            "rms": 0.056974889
+          },
+          "half_radius_errors_D": {
+            "bias": -0.90487837,
+            "rms": 0.91358611
+          },
+          "analytical_length_error_bound": 1e-08,
+          "balance_error_bound": 1e-11
+        },
+        {
+          "diameter": "physical",
+          "shear": 0.105,
+          "rings": 32,
+          "stations": 161,
+          "modeled_diameter_m": 0.01905,
+          "length_D": {
+            "0.5": 11.683296,
+            "0.1": 50.198112,
+            "0.05": 97.38143,
+            "0.01": 474.83793
+          },
+          "samples": [
+            {
+              "x_D": 20,
+              "center": 0.27254793,
+              "half_radius_D": 2.1133643
+            },
+            {
+              "x_D": 40,
+              "center": 0.12743568,
+              "half_radius_D": 4.7914839
+            },
+            {
+              "x_D": 60,
+              "center": 0.082924612,
+              "half_radius_D": 7.3109846
+            },
+            {
+              "x_D": 80,
+              "center": 0.061587644,
+              "half_radius_D": 9.9301382
+            }
+          ],
+          "length_10_relative_error": 0.10675792,
+          "center_fraction_errors": {
+            "bias": 0.02240798,
+            "rms": 0.033809931
+          },
+          "half_radius_errors_D": {
+            "bias": 0.075792764,
+            "rms": 0.42946497
+          },
+          "analytical_length_error_bound": 1e-08,
+          "balance_error_bound": 1e-11
+        },
+        {
+          "diameter": "physical",
+          "shear": 0.105,
+          "rings": 64,
+          "stations": 641,
+          "modeled_diameter_m": 0.01905,
+          "length_D": {
+            "0.5": 11.683296,
+            "0.1": 50.198112,
+            "0.05": 97.38143,
+            "0.01": 474.83793
+          },
+          "samples": [
+            {
+              "x_D": 20,
+              "center": 0.27480934,
+              "half_radius_D": 2.1140381
+            },
+            {
+              "x_D": 40,
+              "center": 0.12743568,
+              "half_radius_D": 4.6594549
+            },
+            {
+              "x_D": 60,
+              "center": 0.082924612,
+              "half_radius_D": 6.8927381
+            },
+            {
+              "x_D": 80,
+              "center": 0.061080837,
+              "half_radius_D": 9.4615675
+            }
+          ],
+          "length_10_relative_error": 0.10675792,
+          "center_fraction_errors": {
+            "bias": 0.022846632,
+            "rms": 0.03489741
+          },
+          "half_radius_errors_D": {
+            "bias": -0.17875035,
+            "rms": 0.30181965
+          },
+          "analytical_length_error_bound": 1e-08,
+          "balance_error_bound": 1e-11
+        },
+        {
+          "diameter": "physical",
+          "shear": 0.105,
+          "rings": 128,
+          "stations": 1281,
+          "modeled_diameter_m": 0.01905,
+          "length_D": {
+            "0.5": 11.683296,
+            "0.1": 50.198112,
+            "0.05": 97.38143,
+            "0.01": 474.83793
+          },
+          "samples": [
+            {
+              "x_D": 20,
+              "center": 0.27480934,
+              "half_radius_D": 2.1360746
+            },
+            {
+              "x_D": 40,
+              "center": 0.12743568,
+              "half_radius_D": 4.7261679
+            },
+            {
+              "x_D": 60,
+              "center": 0.082924612,
+              "half_radius_D": 7.2556635
+            },
+            {
+              "x_D": 80,
+              "center": 0.061333717,
+              "half_radius_D": 9.7464301
+            }
+          ],
+          "length_10_relative_error": 0.10675792,
+          "center_fraction_errors": {
+            "bias": 0.022909851,
+            "rms": 0.034902117
+          },
+          "half_radius_errors_D": {
+            "bias": 0.0053840174,
+            "rms": 0.35428234
+          },
+          "analytical_length_error_bound": 1e-08,
+          "balance_error_bound": 1e-11
+        },
+        {
+          "diameter": "physical",
+          "shear": 0.105,
+          "rings": 256,
+          "stations": 2561,
+          "modeled_diameter_m": 0.01905,
+          "length_D": {
+            "0.5": 11.683296,
+            "0.1": 50.198112,
+            "0.05": 97.38143,
+            "0.01": 474.83793
+          },
+          "samples": [
+            {
+              "x_D": 20,
+              "center": 0.27480934,
+              "half_radius_D": 2.125102
+            },
+            {
+              "x_D": 40,
+              "center": 0.12743568,
+              "half_radius_D": 4.6188767
+            },
+            {
+              "x_D": 60,
+              "center": 0.082753486,
+              "half_radius_D": 7.0811245
+            },
+            {
+              "x_D": 80,
+              "center": 0.061333717,
+              "half_radius_D": 9.50922
+            }
+          ],
+          "length_10_relative_error": 0.10675792,
+          "center_fraction_errors": {
+            "bias": 0.02286707,
+            "rms": 0.034894972
+          },
+          "half_radius_errors_D": {
+            "bias": -0.12711921,
+            "rms": 0.29884405
+          },
+          "analytical_length_error_bound": 1e-08,
+          "balance_error_bound": 1e-11
+        },
+        {
+          "diameter": "momentum",
+          "shear": 0.06,
+          "rings": 32,
+          "stations": 161,
+          "modeled_diameter_m": 0.018274631,
+          "length_D": {
+            "0.5": 16.739096,
+            "0.1": 80.388127,
+            "0.05": 159.59605,
+            "0.01": 793.25942
+          },
+          "samples": [
+            {
+              "x_D": 20,
+              "center": 0.41884223,
+              "half_radius_D": 1.3419171
+            },
+            {
+              "x_D": 40,
+              "center": 0.20241982,
+              "half_radius_D": 2.8089466
+            },
+            {
+              "x_D": 60,
+              "center": 0.13614443,
+              "half_radius_D": 4.0450102
+            },
+            {
+              "x_D": 80,
+              "center": 0.1011137,
+              "half_radius_D": 5.6434295
+            }
+          ],
+          "length_10_relative_error": 0.77238131,
+          "center_fraction_errors": {
+            "bias": 0.10091406,
+            "rms": 0.12074285
+          },
+          "half_radius_errors_D": {
+            "bias": -2.5008742,
+            "rms": 2.6592809
+          },
+          "analytical_length_error_bound": 1e-08,
+          "balance_error_bound": 1e-11
+        },
+        {
+          "diameter": "momentum",
+          "shear": 0.06,
+          "rings": 64,
+          "stations": 641,
+          "modeled_diameter_m": 0.018274631,
+          "length_D": {
+            "0.5": 16.739096,
+            "0.1": 80.388127,
+            "0.05": 159.59605,
+            "0.01": 793.25942
+          },
+          "samples": [
+            {
+              "x_D": 20,
+              "center": 0.41884223,
+              "half_radius_D": 1.3744817
+            },
+            {
+              "x_D": 40,
+              "center": 0.20409936,
+              "half_radius_D": 2.8094418
+            },
+            {
+              "x_D": 60,
+              "center": 0.13502409,
+              "half_radius_D": 4.021562
+            },
+            {
+              "x_D": 80,
+              "center": 0.10028164,
+              "half_radius_D": 5.643667
+            }
+          ],
+          "length_10_relative_error": 0.77238131,
+          "center_fraction_errors": {
+            "bias": 0.10084584,
+            "rms": 0.12085088
+          },
+          "half_radius_errors_D": {
+            "bias": -2.4984119,
+            "rms": 2.6619031
+          },
+          "analytical_length_error_bound": 1e-08,
+          "balance_error_bound": 1e-11
+        },
+        {
+          "diameter": "momentum",
+          "shear": 0.06,
+          "rings": 128,
+          "stations": 1281,
+          "modeled_diameter_m": 0.018274631,
+          "length_D": {
+            "0.5": 16.739096,
+            "0.1": 80.388127,
+            "0.05": 159.59605,
+            "0.01": 793.25942
+          },
+          "samples": [
+            {
+              "x_D": 20,
+              "center": 0.41711534,
+              "half_radius_D": 1.3722269
+            },
+            {
+              "x_D": 40,
+              "center": 0.20409936,
+              "half_radius_D": 2.7436348
+            },
+            {
+              "x_D": 60,
+              "center": 0.13446739,
+              "half_radius_D": 4.2578917
+            },
+            {
+              "x_D": 80,
+              "center": 0.10069681,
+              "half_radius_D": 5.6437353
+            }
+          ],
+          "length_10_relative_error": 0.77238131,
+          "center_fraction_errors": {
+            "bias": 0.10037874,
+            "rms": 0.12006406
+          },
+          "half_radius_errors_D": {
+            "bias": -2.4563278,
+            "rms": 2.6093927
+          },
+          "analytical_length_error_bound": 1e-08,
+          "balance_error_bound": 1e-11
+        },
+        {
+          "diameter": "momentum",
+          "shear": 0.06,
+          "rings": 256,
+          "stations": 2561,
+          "modeled_diameter_m": 0.018274631,
+          "length_D": {
+            "0.5": 16.739096,
+            "0.1": 80.388127,
+            "0.05": 159.59605,
+            "0.01": 793.25942
+          },
+          "samples": [
+            {
+              "x_D": 20,
+              "center": 0.41711534,
+              "half_radius_D": 1.3443586
+            },
+            {
+              "x_D": 40,
+              "center": 0.20409936,
+              "half_radius_D": 2.7784745
+            },
+            {
+              "x_D": 60,
+              "center": 0.13474545,
+              "half_radius_D": 4.1510751
+            },
+            {
+              "x_D": 80,
+              "center": 0.10048901,
+              "half_radius_D": 5.6437553
+            }
+          ],
+          "length_10_relative_error": 0.77238131,
+          "center_fraction_errors": {
+            "bias": 0.1003963,
+            "rms": 0.12007925
+          },
+          "half_radius_errors_D": {
+            "bias": -2.4812842,
+            "rms": 2.6350146
+          },
+          "analytical_length_error_bound": 1e-08,
+          "balance_error_bound": 1e-11
+        },
+        {
+          "diameter": "momentum",
+          "shear": 0.075,
+          "rings": 32,
+          "stations": 161,
+          "modeled_diameter_m": 0.018274631,
+          "length_D": {
+            "0.5": 14.215188,
+            "0.1": 65.346486,
+            "0.05": 128.71288,
+            "0.01": 635.64358
+          },
+          "samples": [
+            {
+              "x_D": 20,
+              "center": 0.34349775,
+              "half_radius_D": 1.5068251
+            },
+            {
+              "x_D": 40,
+              "center": 0.16600702,
+              "half_radius_D": 3.3258877
+            },
+            {
+              "x_D": 60,
+              "center": 0.10802366,
+              "half_radius_D": 5.4930036
+            },
+            {
+              "x_D": 80,
+              "center": 0.080228564,
+              "half_radius_D": 7.0543728
+            }
+          ],
+          "length_10_relative_error": 0.44074624,
+          "center_fraction_errors": {
+            "bias": 0.060723261,
+            "rms": 0.075751912
+          },
+          "half_radius_errors_D": {
+            "bias": -1.6156777,
+            "rms": 1.664214
+          },
+          "analytical_length_error_bound": 1e-08,
+          "balance_error_bound": 1e-11
+        },
+        {
+          "diameter": "momentum",
+          "shear": 0.075,
+          "rings": 64,
+          "stations": 641,
+          "modeled_diameter_m": 0.018274631,
+          "length_D": {
+            "0.5": 14.215188,
+            "0.1": 65.346486,
+            "0.05": 128.71288,
+            "0.01": 635.64358
+          },
+          "samples": [
+            {
+              "x_D": 20,
+              "center": 0.34922161,
+              "half_radius_D": 1.6547309
+            },
+            {
+              "x_D": 40,
+              "center": 0.16600702,
+              "half_radius_D": 3.508088
+            },
+            {
+              "x_D": 60,
+              "center": 0.10891996,
+              "half_radius_D": 5.0420764
+            },
+            {
+              "x_D": 80,
+              "center": 0.080894245,
+              "half_radius_D": 6.6402656
+            }
+          ],
+          "length_10_relative_error": 0.44074624,
+          "center_fraction_errors": {
+            "bias": 0.062544723,
+            "rms": 0.078476951
+          },
+          "half_radius_errors_D": {
+            "bias": -1.7494098,
+            "rms": 1.8638159
+          },
+          "analytical_length_error_bound": 1e-08,
+          "balance_error_bound": 1e-11
+        },
+        {
+          "diameter": "momentum",
+          "shear": 0.075,
+          "rings": 128,
+          "stations": 1281,
+          "modeled_diameter_m": 0.018274631,
+          "length_D": {
+            "0.5": 14.215188,
+            "0.1": 65.346486,
+            "0.05": 128.71288,
+            "0.01": 635.64358
+          },
+          "samples": [
+            {
+              "x_D": 20,
+              "center": 0.34922161,
+              "half_radius_D": 1.607044
+            },
+            {
+              "x_D": 40,
+              "center": 0.1666943,
+              "half_radius_D": 3.4463962
+            },
+            {
+              "x_D": 60,
+              "center": 0.1093709,
+              "half_radius_D": 5.2342917
+            },
+            {
+              "x_D": 80,
+              "center": 0.081229154,
+              "half_radius_D": 7.000341
+            }
+          ],
+          "length_10_relative_error": 0.44074624,
+          "center_fraction_errors": {
+            "bias": 0.062913006,
+            "rms": 0.078665278
+          },
+          "half_radius_errors_D": {
+            "bias": -1.6386818,
+            "rms": 1.7057316
+          },
+          "analytical_length_error_bound": 1e-08,
+          "balance_error_bound": 1e-11
+        },
+        {
+          "diameter": "momentum",
+          "shear": 0.075,
+          "rings": 256,
+          "stations": 2561,
+          "modeled_diameter_m": 0.018274631,
+          "length_D": {
+            "0.5": 14.215188,
+            "0.1": 65.346486,
+            "0.05": 128.71288,
+            "0.01": 635.64358
+          },
+          "samples": [
+            {
+              "x_D": 20,
+              "center": 0.34850094,
+              "half_radius_D": 1.6036342
+            },
+            {
+              "x_D": 40,
+              "center": 0.1666943,
+              "half_radius_D": 3.367054
+            },
+            {
+              "x_D": 60,
+              "center": 0.1091452,
+              "half_radius_D": 5.1126555
+            },
+            {
+              "x_D": 80,
+              "center": 0.081229154,
+              "half_radius_D": 7.0157303
+            }
+          ],
+          "length_10_relative_error": 0.44074624,
+          "center_fraction_errors": {
+            "bias": 0.062676414,
+            "rms": 0.078316441
+          },
+          "half_radius_errors_D": {
+            "bias": -1.6859315,
+            "rms": 1.7511064
+          },
+          "analytical_length_error_bound": 1e-08,
+          "balance_error_bound": 1e-11
+        },
+        {
+          "diameter": "momentum",
+          "shear": 0.09,
+          "rings": 32,
+          "stations": 161,
+          "modeled_diameter_m": 0.018274631,
+          "length_D": {
+            "0.5": 12.482342,
+            "0.1": 55.318477,
+            "0.05": 108.1241,
+            "0.01": 530.56635
+          },
+          "samples": [
+            {
+              "x_D": 20,
+              "center": 0.3009582,
+              "half_radius_D": 1.9382121
+            },
+            {
+              "x_D": 40,
+              "center": 0.14071951,
+              "half_radius_D": 4.0005098
+            },
+            {
+              "x_D": 60,
+              "center": 0.091568634,
+              "half_radius_D": 5.7617595
+            },
+            {
+              "x_D": 80,
+              "center": 0.06800751,
+              "half_radius_D": 7.3005425
+            }
+          ],
+          "length_10_relative_error": 0.2196507,
+          "center_fraction_errors": {
+            "bias": 0.036597477,
+            "rms": 0.049852099
+          },
+          "half_radius_errors_D": {
+            "bias": -1.210444,
+            "rms": 1.311146
+          },
+          "analytical_length_error_bound": 1e-08,
+          "balance_error_bound": 1e-11
+        },
+        {
+          "diameter": "momentum",
+          "shear": 0.09,
+          "rings": 64,
+          "stations": 641,
+          "modeled_diameter_m": 0.018274631,
+          "length_D": {
+            "0.5": 12.482342,
+            "0.1": 55.318477,
+            "0.05": 108.1241,
+            "0.01": 530.56635
+          },
+          "samples": [
+            {
+              "x_D": 20,
+              "center": 0.2984816,
+              "half_radius_D": 1.9389212
+            },
+            {
+              "x_D": 40,
+              "center": 0.14071951,
+              "half_radius_D": 3.9783087
+            },
+            {
+              "x_D": 60,
+              "center": 0.091568634,
+              "half_radius_D": 6.4180816
+            },
+            {
+              "x_D": 80,
+              "center": 0.06800751,
+              "half_radius_D": 8.7840494
+            }
+          ],
+          "length_10_relative_error": 0.2196507,
+          "center_fraction_errors": {
+            "bias": 0.035978328,
+            "rms": 0.048686768
+          },
+          "half_radius_errors_D": {
+            "bias": -0.68085977,
+            "rms": 0.69322256
+          },
+          "analytical_length_error_bound": 1e-08,
+          "balance_error_bound": 1e-11
+        },
+        {
+          "diameter": "momentum",
+          "shear": 0.09,
+          "rings": 128,
+          "stations": 1281,
+          "modeled_diameter_m": 0.018274631,
+          "length_D": {
+            "0.5": 12.482342,
+            "0.1": 55.318477,
+            "0.05": 108.1241,
+            "0.01": 530.56635
+          },
+          "samples": [
+            {
+              "x_D": 20,
+              "center": 0.29971734,
+              "half_radius_D": 1.8943834
+            },
+            {
+              "x_D": 40,
+              "center": 0.14071951,
+              "half_radius_D": 3.9926169
+            },
+            {
+              "x_D": 60,
+              "center": 0.091947736,
+              "half_radius_D": 6.0862161
+            },
+            {
+              "x_D": 80,
+              "center": 0.06800751,
+              "half_radius_D": 8.1678487
+            }
+          ],
+          "length_10_relative_error": 0.2196507,
+          "center_fraction_errors": {
+            "bias": 0.036382038,
+            "rms": 0.049296146
+          },
+          "half_radius_errors_D": {
+            "bias": -0.92543371,
+            "rms": 0.93654581
+          },
+          "analytical_length_error_bound": 1e-08,
+          "balance_error_bound": 1e-11
+        },
+        {
+          "diameter": "momentum",
+          "shear": 0.09,
+          "rings": 256,
+          "stations": 2561,
+          "modeled_diameter_m": 0.018274631,
+          "length_D": {
+            "0.5": 12.482342,
+            "0.1": 55.318477,
+            "0.05": 108.1241,
+            "0.01": 530.56635
+          },
+          "samples": [
+            {
+              "x_D": 20,
+              "center": 0.29909883,
+              "half_radius_D": 1.8850957
+            },
+            {
+              "x_D": 40,
+              "center": 0.14071951,
+              "half_radius_D": 4.0006717
+            },
+            {
+              "x_D": 60,
+              "center": 0.091947736,
+              "half_radius_D": 6.1000756
+            },
+            {
+              "x_D": 80,
+              "center": 0.068148143,
+              "half_radius_D": 8.400788
+            }
+          ],
+          "length_10_relative_error": 0.2196507,
+          "center_fraction_errors": {
+            "bias": 0.03626257,
+            "rms": 0.049012185
+          },
+          "half_radius_errors_D": {
+            "bias": -0.86404225,
+            "rms": 0.86783192
+          },
+          "analytical_length_error_bound": 1e-08,
+          "balance_error_bound": 1e-11
+        },
+        {
+          "diameter": "momentum",
+          "shear": 0.105,
+          "rings": 32,
+          "stations": 161,
+          "modeled_diameter_m": 0.018274631,
+          "length_D": {
+            "0.5": 11.207766,
+            "0.1": 48.154961,
+            "0.05": 93.417834,
+            "0.01": 455.51119
+          },
+          "samples": [
+            {
+              "x_D": 20,
+              "center": 0.26368684,
+              "half_radius_D": 2.0748186
+            },
+            {
+              "x_D": 40,
+              "center": 0.12329248,
+              "half_radius_D": 4.6599166
+            },
+            {
+              "x_D": 60,
+              "center": 0.080228564,
+              "half_radius_D": 7.1038403
+            },
+            {
+              "x_D": 80,
+              "center": 0.059585304,
+              "half_radius_D": 9.6507559
+            }
+          ],
+          "length_10_relative_error": 0.061710929,
+          "center_fraction_errors": {
+            "bias": 0.017982313,
+            "rms": 0.028930677
+          },
+          "half_radius_errors_D": {
+            "bias": -0.088367187,
+            "rms": 0.34501485
+          },
+          "analytical_length_error_bound": 1e-08,
+          "balance_error_bound": 1e-11
+        },
+        {
+          "diameter": "momentum",
+          "shear": 0.105,
+          "rings": 64,
+          "stations": 641,
+          "modeled_diameter_m": 0.018274631,
+          "length_D": {
+            "0.5": 11.207766,
+            "0.1": 48.154961,
+            "0.05": 93.417834,
+            "0.01": 455.51119
+          },
+          "samples": [
+            {
+              "x_D": 20,
+              "center": 0.26151696,
+              "half_radius_D": 2.1956268
+            },
+            {
+              "x_D": 40,
+              "center": 0.1222779,
+              "half_radius_D": 4.5237457
+            },
+            {
+              "x_D": 60,
+              "center": 0.079568361,
+              "half_radius_D": 6.6715058
+            },
+            {
+              "x_D": 80,
+              "center": 0.058608681,
+              "half_radius_D": 9.1672107
+            }
+          ],
+          "length_10_relative_error": 0.061710929,
+          "center_fraction_errors": {
+            "bias": 0.01677699,
+            "rms": 0.027750908
+          },
+          "half_radius_errors_D": {
+            "bias": -0.32117773,
+            "rms": 0.34307192
+          },
+          "analytical_length_error_bound": 1e-08,
+          "balance_error_bound": 1e-11
+        },
+        {
+          "diameter": "momentum",
+          "shear": 0.105,
+          "rings": 128,
+          "stations": 1281,
+          "modeled_diameter_m": 0.018274631,
+          "length_D": {
+            "0.5": 11.207766,
+            "0.1": 48.154961,
+            "0.05": 93.417834,
+            "0.01": 455.51119
+          },
+          "samples": [
+            {
+              "x_D": 20,
+              "center": 0.26259966,
+              "half_radius_D": 2.1677162
+            },
+            {
+              "x_D": 40,
+              "center": 0.12177375,
+              "half_radius_D": 4.5928972
+            },
+            {
+              "x_D": 60,
+              "center": 0.0792403,
+              "half_radius_D": 7.047422
+            },
+            {
+              "x_D": 80,
+              "center": 0.058608681,
+              "half_radius_D": 9.461816
+            }
+          ],
+          "length_10_relative_error": 0.061710929,
+          "center_fraction_errors": {
+            "bias": 0.016839612,
+            "rms": 0.028232435
+          },
+          "half_radius_errors_D": {
+            "bias": -0.14323714,
+            "rms": 0.27867492
+          },
+          "analytical_length_error_bound": 1e-08,
+          "balance_error_bound": 1e-11
+        },
+        {
+          "diameter": "momentum",
+          "shear": 0.105,
+          "rings": 256,
+          "stations": 2561,
+          "modeled_diameter_m": 0.018274631,
+          "length_D": {
+            "0.5": 11.207766,
+            "0.1": 48.154961,
+            "0.05": 93.417834,
+            "0.01": 455.51119
+          },
+          "samples": [
+            {
+              "x_D": 20,
+              "center": 0.26205775,
+              "half_radius_D": 2.1525492
+            },
+            {
+              "x_D": 40,
+              "center": 0.12202557,
+              "half_radius_D": 4.60224
+            },
+            {
+              "x_D": 60,
+              "center": 0.0792403,
+              "half_radius_D": 7.0634714
+            },
+            {
+              "x_D": 80,
+              "center": 0.058729878,
+              "half_radius_D": 9.7328075
+            }
+          ],
+          "length_10_relative_error": 0.061710929,
+          "center_fraction_errors": {
+            "bias": 0.016797388,
+            "rms": 0.027987375
+          },
+          "half_radius_errors_D": {
+            "bias": -0.072932967,
+            "rms": 0.34852256
+          },
+          "analytical_length_error_bound": 1e-08,
+          "balance_error_bound": 1e-11
+        }
+      ]
+    },
+    {
+      "reynolds": 16000,
+      "reference_10_D": [
+        47.0315,
+        48.0365,
+        49.0415
+      ],
+      "trials": [
+        {
+          "diameter": "physical",
+          "shear": 0.06,
+          "rings": 32,
+          "stations": 161,
+          "modeled_diameter_m": 0.00762,
+          "length_D": {
+            "0.5": 17.781017,
+            "0.1": 85.80493,
+            "0.05": 170.48627,
+            "0.01": 847.937
+          },
+          "samples": [
+            {
+              "x_D": 30,
+              "center": 0.29117343,
+              "half_radius_D": 2.0857799
+            },
+            {
+              "x_D": 90,
+              "center": 0.09464576,
+              "half_radius_D": 6.1039492
+            }
+          ],
+          "length_10_relative_error": 0.78624441,
+          "center_fraction_errors": {
+            "bias": 0.085782554,
+            "rms": 0.096523193
+          },
+          "half_radius_errors_D": null,
+          "analytical_length_error_bound": 1e-08,
+          "balance_error_bound": 1e-11
+        },
+        {
+          "diameter": "physical",
+          "shear": 0.06,
+          "rings": 64,
+          "stations": 641,
+          "modeled_diameter_m": 0.00762,
+          "length_D": {
+            "0.5": 17.781017,
+            "0.1": 85.80493,
+            "0.05": 170.48627,
+            "0.01": 847.937
+          },
+          "samples": [
+            {
+              "x_D": 30,
+              "center": 0.29358939,
+              "half_radius_D": 2.0865184
+            },
+            {
+              "x_D": 90,
+              "center": 0.095431065,
+              "half_radius_D": 6.1057884
+            }
+          ],
+          "length_10_relative_error": 0.78624441,
+          "center_fraction_errors": {
+            "bias": 0.087383184,
+            "rms": 0.098319492
+          },
+          "half_radius_errors_D": null,
+          "analytical_length_error_bound": 1e-08,
+          "balance_error_bound": 1e-11
+        },
+        {
+          "diameter": "physical",
+          "shear": 0.06,
+          "rings": 128,
+          "stations": 1281,
+          "modeled_diameter_m": 0.00762,
+          "length_D": {
+            "0.5": 17.781017,
+            "0.1": 85.80493,
+            "0.05": 170.48627,
+            "0.01": 847.937
+          },
+          "samples": [
+            {
+              "x_D": 30,
+              "center": 0.29237891,
+              "half_radius_D": 2.0384372
+            },
+            {
+              "x_D": 90,
+              "center": 0.095431065,
+              "half_radius_D": 6.4296412
+            }
+          ],
+          "length_10_relative_error": 0.78624441,
+          "center_fraction_errors": {
+            "bias": 0.086777947,
+            "rms": 0.09750451
+          },
+          "half_radius_errors_D": null,
+          "analytical_length_error_bound": 1e-08,
+          "balance_error_bound": 1e-11
+        },
+        {
+          "diameter": "physical",
+          "shear": 0.06,
+          "rings": 256,
+          "stations": 2561,
+          "modeled_diameter_m": 0.00762,
+          "length_D": {
+            "0.5": 17.781017,
+            "0.1": 85.80493,
+            "0.05": 170.48627,
+            "0.01": 847.937
+          },
+          "samples": [
+            {
+              "x_D": 30,
+              "center": 0.29298353,
+              "half_radius_D": 2.0636933
+            },
+            {
+              "x_D": 90,
+              "center": 0.09523413,
+              "half_radius_D": 6.2735427
+            }
+          ],
+          "length_10_relative_error": 0.78624441,
+          "center_fraction_errors": {
+            "bias": 0.086981785,
+            "rms": 0.097869025
+          },
+          "half_radius_errors_D": null,
+          "analytical_length_error_bound": 1e-08,
+          "balance_error_bound": 1e-11
+        },
+        {
+          "diameter": "physical",
+          "shear": 0.075,
+          "rings": 32,
+          "stations": 161,
+          "modeled_diameter_m": 0.00762,
+          "length_D": {
+            "0.5": 15.091325,
+            "0.1": 69.723898,
+            "0.05": 137.46902,
+            "0.01": 679.4296
+          },
+          "samples": [
+            {
+              "x_D": 30,
+              "center": 0.23879497,
+              "half_radius_D": 2.5429968
+            },
+            {
+              "x_D": 90,
+              "center": 0.07762017,
+              "half_radius_D": 7.6424717
+            }
+          ],
+          "length_10_relative_error": 0.45147748,
+          "center_fraction_errors": {
+            "bias": 0.051080527,
+            "rms": 0.057579382
+          },
+          "half_radius_errors_D": null,
+          "analytical_length_error_bound": 1e-08,
+          "balance_error_bound": 1e-11
+        },
+        {
+          "diameter": "physical",
+          "shear": 0.075,
+          "rings": 64,
+          "stations": 641,
+          "modeled_diameter_m": 0.00762,
+          "length_D": {
+            "0.5": 15.091325,
+            "0.1": 69.723898,
+            "0.05": 137.46902,
+            "0.01": 679.4296
+          },
+          "samples": [
+            {
+              "x_D": 30,
+              "center": 0.24077632,
+              "half_radius_D": 2.427638
+            },
+            {
+              "x_D": 90,
+              "center": 0.076981432,
+              "half_radius_D": 8.1730792
+            }
+          ],
+          "length_10_relative_error": 0.45147748,
+          "center_fraction_errors": {
+            "bias": 0.051751835,
+            "rms": 0.058785707
+          },
+          "half_radius_errors_D": null,
+          "analytical_length_error_bound": 1e-08,
+          "balance_error_bound": 1e-11
+        },
+        {
+          "diameter": "physical",
+          "shear": 0.075,
+          "rings": 128,
+          "stations": 1281,
+          "modeled_diameter_m": 0.00762,
+          "length_D": {
+            "0.5": 15.091325,
+            "0.1": 69.723898,
+            "0.05": 137.46902,
+            "0.01": 679.4296
+          },
+          "samples": [
+            {
+              "x_D": 30,
+              "center": 0.24177316,
+              "half_radius_D": 2.4684294
+            },
+            {
+              "x_D": 90,
+              "center": 0.076981432,
+              "half_radius_D": 8.0127635
+            }
+          ],
+          "length_10_relative_error": 0.45147748,
+          "center_fraction_errors": {
+            "bias": 0.052250252,
+            "rms": 0.059461246
+          },
+          "half_radius_errors_D": null,
+          "analytical_length_error_bound": 1e-08,
+          "balance_error_bound": 1e-11
+        },
+        {
+          "diameter": "physical",
+          "shear": 0.075,
+          "rings": 256,
+          "stations": 2561,
+          "modeled_diameter_m": 0.00762,
+          "length_D": {
+            "0.5": 15.091325,
+            "0.1": 69.723898,
+            "0.05": 137.46902,
+            "0.01": 679.4296
+          },
+          "samples": [
+            {
+              "x_D": 30,
+              "center": 0.24127423,
+              "half_radius_D": 2.4859063
+            },
+            {
+              "x_D": 90,
+              "center": 0.076981432,
+              "half_radius_D": 7.8031663
+            }
+          ],
+          "length_10_relative_error": 0.45147748,
+          "center_fraction_errors": {
+            "bias": 0.052000786,
+            "rms": 0.059123042
+          },
+          "half_radius_errors_D": null,
+          "analytical_length_error_bound": 1e-08,
+          "balance_error_bound": 1e-11
+        },
+        {
+          "diameter": "physical",
+          "shear": 0.09,
+          "rings": 32,
+          "stations": 161,
+          "modeled_diameter_m": 0.00762,
+          "length_D": {
+            "0.5": 13.246155,
+            "0.1": 59.002999,
+            "0.05": 115.45752,
+            "0.01": 567.09133
+          },
+          "samples": [
+            {
+              "x_D": 30,
+              "center": 0.20241982,
+              "half_radius_D": 2.9864222
+            },
+            {
+              "x_D": 90,
+              "center": 0.063657271,
+              "half_radius_D": 9.9913931
+            }
+          ],
+          "length_10_relative_error": 0.22829513,
+          "center_fraction_errors": {
+            "bias": 0.025911501,
+            "rms": 0.030125906
+          },
+          "half_radius_errors_D": null,
+          "analytical_length_error_bound": 1e-08,
+          "balance_error_bound": 1e-11
+        },
+        {
+          "diameter": "physical",
+          "shear": 0.09,
+          "rings": 64,
+          "stations": 641,
+          "modeled_diameter_m": 0.00762,
+          "length_D": {
+            "0.5": 13.246155,
+            "0.1": 59.002999,
+            "0.05": 115.45752,
+            "0.01": 567.09133
+          },
+          "samples": [
+            {
+              "x_D": 30,
+              "center": 0.20579283,
+              "half_radius_D": 2.8550987
+            },
+            {
+              "x_D": 90,
+              "center": 0.064718022,
+              "half_radius_D": 9.5518876
+            }
+          ],
+          "length_10_relative_error": 0.22829513,
+          "center_fraction_errors": {
+            "bias": 0.028128384,
+            "rms": 0.032622706
+          },
+          "half_radius_errors_D": null,
+          "analytical_length_error_bound": 1e-08,
+          "balance_error_bound": 1e-11
+        },
+        {
+          "diameter": "physical",
+          "shear": 0.09,
+          "rings": 128,
+          "stations": 1281,
+          "modeled_diameter_m": 0.00762,
+          "length_D": {
+            "0.5": 13.246155,
+            "0.1": 59.002999,
+            "0.05": 115.45752,
+            "0.01": 567.09133
+          },
+          "samples": [
+            {
+              "x_D": 30,
+              "center": 0.20579283,
+              "half_radius_D": 2.9169383
+            },
+            {
+              "x_D": 90,
+              "center": 0.064451188,
+              "half_radius_D": 9.3581679
+            }
+          ],
+          "length_10_relative_error": 0.22829513,
+          "center_fraction_errors": {
+            "bias": 0.027994967,
+            "rms": 0.032575759
+          },
+          "half_radius_errors_D": null,
+          "analytical_length_error_bound": 1e-08,
+          "balance_error_bound": 1e-11
+        },
+        {
+          "diameter": "physical",
+          "shear": 0.09,
+          "rings": 256,
+          "stations": 2561,
+          "modeled_diameter_m": 0.00762,
+          "length_D": {
+            "0.5": 13.246155,
+            "0.1": 59.002999,
+            "0.05": 115.45752,
+            "0.01": 567.09133
+          },
+          "samples": [
+            {
+              "x_D": 30,
+              "center": 0.20536815,
+              "half_radius_D": 2.9212888
+            },
+            {
+              "x_D": 90,
+              "center": 0.064584467,
+              "half_radius_D": 9.3581955
+            }
+          ],
+          "length_10_relative_error": 0.22829513,
+          "center_fraction_errors": {
+            "bias": 0.027849266,
+            "rms": 0.032308315
+          },
+          "half_radius_errors_D": null,
+          "analytical_length_error_bound": 1e-08,
+          "balance_error_bound": 1e-11
+        },
+        {
+          "diameter": "physical",
+          "shear": 0.105,
+          "rings": 32,
+          "stations": 161,
+          "modeled_diameter_m": 0.00762,
+          "length_D": {
+            "0.5": 11.889856,
+            "0.1": 51.344639,
+            "0.05": 99.735013,
+            "0.01": 486.84971
+          },
+          "samples": [
+            {
+              "x_D": 30,
+              "center": 0.17735168,
+              "half_radius_D": 3.4745905
+            },
+            {
+              "x_D": 90,
+              "center": 0.055773809,
+              "half_radius_D": 10.451496
+            }
+          ],
+          "length_10_relative_error": 0.068867186,
+          "center_fraction_errors": {
+            "bias": 0.0094357027,
+            "rms": 0.011616247
+          },
+          "half_radius_errors_D": null,
+          "analytical_length_error_bound": 1e-08,
+          "balance_error_bound": 1e-11
+        },
+        {
+          "diameter": "physical",
+          "shear": 0.105,
+          "rings": 64,
+          "stations": 641,
+          "modeled_diameter_m": 0.00762,
+          "length_D": {
+            "0.5": 11.889856,
+            "0.1": 51.344639,
+            "0.05": 99.735013,
+            "0.01": 486.84971
+          },
+          "samples": [
+            {
+              "x_D": 30,
+              "center": 0.17882322,
+              "half_radius_D": 3.3590651
+            },
+            {
+              "x_D": 90,
+              "center": 0.055773809,
+              "half_radius_D": 11.293521
+            }
+          ],
+          "length_10_relative_error": 0.068867186,
+          "center_fraction_errors": {
+            "bias": 0.010171473,
+            "rms": 0.012644172
+          },
+          "half_radius_errors_D": null,
+          "analytical_length_error_bound": 1e-08,
+          "balance_error_bound": 1e-11
+        },
+        {
+          "diameter": "physical",
+          "shear": 0.105,
+          "rings": 128,
+          "stations": 1281,
+          "modeled_diameter_m": 0.00762,
+          "length_D": {
+            "0.5": 11.889856,
+            "0.1": 51.344639,
+            "0.05": 99.735013,
+            "0.01": 486.84971
+          },
+          "samples": [
+            {
+              "x_D": 30,
+              "center": 0.17882322,
+              "half_radius_D": 3.4335139
+            },
+            {
+              "x_D": 90,
+              "center": 0.055543852,
+              "half_radius_D": 10.843883
+            }
+          ],
+          "length_10_relative_error": 0.068867186,
+          "center_fraction_errors": {
+            "bias": 0.010056495,
+            "rms": 0.012621004
+          },
+          "half_radius_errors_D": null,
+          "analytical_length_error_bound": 1e-08,
+          "balance_error_bound": 1e-11
+        },
+        {
+          "diameter": "physical",
+          "shear": 0.105,
+          "rings": 256,
+          "stations": 2561,
+          "modeled_diameter_m": 0.00762,
+          "length_D": {
+            "0.5": 11.889856,
+            "0.1": 51.344639,
+            "0.05": 99.735013,
+            "0.01": 486.84971
+          },
+          "samples": [
+            {
+              "x_D": 30,
+              "center": 0.17882322,
+              "half_radius_D": 3.3478932
+            },
+            {
+              "x_D": 90,
+              "center": 0.055543852,
+              "half_radius_D": 10.843906
+            }
+          ],
+          "length_10_relative_error": 0.068867186,
+          "center_fraction_errors": {
+            "bias": 0.010056495,
+            "rms": 0.012621004
+          },
+          "half_radius_errors_D": null,
+          "analytical_length_error_bound": 1e-08,
+          "balance_error_bound": 1e-11
+        },
+        {
+          "diameter": "momentum",
+          "shear": 0.06,
+          "rings": 32,
+          "stations": 161,
+          "modeled_diameter_m": 0.0074615781,
+          "length_D": {
+            "0.5": 17.411344,
+            "0.1": 84.021021,
+            "0.05": 166.94182,
+            "0.01": 830.30815
+          },
+          "samples": [
+            {
+              "x_D": 30,
+              "center": 0.29117343,
+              "half_radius_D": 2.0661243
+            },
+            {
+              "x_D": 90,
+              "center": 0.09464576,
+              "half_radius_D": 6.0037992
+            }
+          ],
+          "length_10_relative_error": 0.74910789,
+          "center_fraction_errors": {
+            "bias": 0.085782554,
+            "rms": 0.096523193
+          },
+          "half_radius_errors_D": null,
+          "analytical_length_error_bound": 1e-08,
+          "balance_error_bound": 1e-11
+        },
+        {
+          "diameter": "momentum",
+          "shear": 0.06,
+          "rings": 64,
+          "stations": 641,
+          "modeled_diameter_m": 0.0074615781,
+          "length_D": {
+            "0.5": 17.411344,
+            "0.1": 84.021021,
+            "0.05": 166.94182,
+            "0.01": 830.30815
+          },
+          "samples": [
+            {
+              "x_D": 30,
+              "center": 0.286401,
+              "half_radius_D": 2.0669094
+            },
+            {
+              "x_D": 90,
+              "center": 0.093094484,
+              "half_radius_D": 6.6733826
+            }
+          ],
+          "length_10_relative_error": 0.74910789,
+          "center_fraction_errors": {
+            "bias": 0.0826207,
+            "rms": 0.092974822
+          },
+          "half_radius_errors_D": null,
+          "analytical_length_error_bound": 1e-08,
+          "balance_error_bound": 1e-11
+        },
+        {
+          "diameter": "momentum",
+          "shear": 0.06,
+          "rings": 128,
+          "stations": 1281,
+          "modeled_diameter_m": 0.0074615781,
+          "length_D": {
+            "0.5": 17.411344,
+            "0.1": 84.021021,
+            "0.05": 166.94182,
+            "0.01": 830.30815
+          },
+          "samples": [
+            {
+              "x_D": 30,
+              "center": 0.286401,
+              "half_radius_D": 2.0884493
+            },
+            {
+              "x_D": 90,
+              "center": 0.093094484,
+              "half_radius_D": 6.3350475
+            }
+          ],
+          "length_10_relative_error": 0.74910789,
+          "center_fraction_errors": {
+            "bias": 0.0826207,
+            "rms": 0.092974822
+          },
+          "half_radius_errors_D": null,
+          "analytical_length_error_bound": 1e-08,
+          "balance_error_bound": 1e-11
+        },
+        {
+          "diameter": "momentum",
+          "shear": 0.06,
+          "rings": 256,
+          "stations": 2561,
+          "modeled_diameter_m": 0.0074615781,
+          "length_D": {
+            "0.5": 17.411344,
+            "0.1": 84.021021,
+            "0.05": 166.94182,
+            "0.01": 830.30815
+          },
+          "samples": [
+            {
+              "x_D": 30,
+              "center": 0.286401,
+              "half_radius_D": 2.0442925
+            },
+            {
+              "x_D": 90,
+              "center": 0.093286995,
+              "half_radius_D": 6.349184
+            }
+          ],
+          "length_10_relative_error": 0.74910789,
+          "center_fraction_errors": {
+            "bias": 0.082716955,
+            "rms": 0.093016304
+          },
+          "half_radius_errors_D": null,
+          "analytical_length_error_bound": 1e-08,
+          "balance_error_bound": 1e-11
+        },
+        {
+          "diameter": "momentum",
+          "shear": 0.075,
+          "rings": 32,
+          "stations": 161,
+          "modeled_diameter_m": 0.0074615781,
+          "length_D": {
+            "0.5": 14.777572,
+            "0.1": 68.274319,
+            "0.05": 134.611,
+            "0.01": 665.30407
+          },
+          "samples": [
+            {
+              "x_D": 30,
+              "center": 0.23879497,
+              "half_radius_D": 2.5145939
+            },
+            {
+              "x_D": 90,
+              "center": 0.075096581,
+              "half_radius_D": 7.521153
+            }
+          ],
+          "length_10_relative_error": 0.42130086,
+          "center_fraction_errors": {
+            "bias": 0.049818732,
+            "rms": 0.057067718
+          },
+          "half_radius_errors_D": null,
+          "analytical_length_error_bound": 1e-08,
+          "balance_error_bound": 1e-11
+        },
+        {
+          "diameter": "momentum",
+          "shear": 0.075,
+          "rings": 64,
+          "stations": 641,
+          "modeled_diameter_m": 0.0074615781,
+          "length_D": {
+            "0.5": 14.777572,
+            "0.1": 68.274319,
+            "0.05": 134.611,
+            "0.01": 665.30407
+          },
+          "samples": [
+            {
+              "x_D": 30,
+              "center": 0.23682992,
+              "half_radius_D": 2.5361697
+            },
+            {
+              "x_D": 90,
+              "center": 0.075096581,
+              "half_radius_D": 8.0595491
+            }
+          ],
+          "length_10_relative_error": 0.42130086,
+          "center_fraction_errors": {
+            "bias": 0.048836207,
+            "rms": 0.055732042
+          },
+          "half_radius_errors_D": null,
+          "analytical_length_error_bound": 1e-08,
+          "balance_error_bound": 1e-11
+        },
+        {
+          "diameter": "momentum",
+          "shear": 0.075,
+          "rings": 128,
+          "stations": 1281,
+          "modeled_diameter_m": 0.0074615781,
+          "length_D": {
+            "0.5": 14.777572,
+            "0.1": 68.274319,
+            "0.05": 134.611,
+            "0.01": 665.30407
+          },
+          "samples": [
+            {
+              "x_D": 30,
+              "center": 0.23585347,
+              "half_radius_D": 2.5129815
+            },
+            {
+              "x_D": 90,
+              "center": 0.075407487,
+              "half_radius_D": 7.89682
+            }
+          ],
+          "length_10_relative_error": 0.42130086,
+          "center_fraction_errors": {
+            "bias": 0.048503433,
+            "rms": 0.055131781
+          },
+          "half_radius_errors_D": null,
+          "analytical_length_error_bound": 1e-08,
+          "balance_error_bound": 1e-11
+        },
+        {
+          "diameter": "momentum",
+          "shear": 0.075,
+          "rings": 256,
+          "stations": 2561,
+          "modeled_diameter_m": 0.0074615781,
+          "length_D": {
+            "0.5": 14.777572,
+            "0.1": 68.274319,
+            "0.05": 134.611,
+            "0.01": 665.30407
+          },
+          "samples": [
+            {
+              "x_D": 30,
+              "center": 0.23634119,
+              "half_radius_D": 2.4912304
+            },
+            {
+              "x_D": 90,
+              "center": 0.075251873,
+              "half_radius_D": 7.8968413
+            }
+          ],
+          "length_10_relative_error": 0.42130086,
+          "center_fraction_errors": {
+            "bias": 0.048669488,
+            "rms": 0.055431166
+          },
+          "half_radius_errors_D": null,
+          "analytical_length_error_bound": 1e-08,
+          "balance_error_bound": 1e-11
+        },
+        {
+          "diameter": "momentum",
+          "shear": 0.09,
+          "rings": 32,
+          "stations": 161,
+          "modeled_diameter_m": 0.0074615781,
+          "length_D": {
+            "0.5": 12.970764,
+            "0.1": 57.77631,
+            "0.05": 113.05712,
+            "0.01": 555.30135
+          },
+          "samples": [
+            {
+              "x_D": 30,
+              "center": 0.20241982,
+              "half_radius_D": 2.9443985
+            },
+            {
+              "x_D": 90,
+              "center": 0.063657271,
+              "half_radius_D": 9.8604968
+            }
+          ],
+          "length_10_relative_error": 0.20275854,
+          "center_fraction_errors": {
+            "bias": 0.025911501,
+            "rms": 0.030125906
+          },
+          "half_radius_errors_D": null,
+          "analytical_length_error_bound": 1e-08,
+          "balance_error_bound": 1e-11
+        },
+        {
+          "diameter": "momentum",
+          "shear": 0.09,
+          "rings": 64,
+          "stations": 641,
+          "modeled_diameter_m": 0.0074615781,
+          "length_D": {
+            "0.5": 12.970764,
+            "0.1": 57.77631,
+            "0.05": 113.05712,
+            "0.01": 555.30135
+          },
+          "samples": [
+            {
+              "x_D": 30,
+              "center": 0.2007541,
+              "half_radius_D": 2.944774
+            },
+            {
+              "x_D": 90,
+              "center": 0.063133434,
+              "half_radius_D": 9.4139964
+            }
+          ],
+          "length_10_relative_error": 0.20275854,
+          "center_fraction_errors": {
+            "bias": 0.024816723,
+            "rms": 0.028893114
+          },
+          "half_radius_errors_D": null,
+          "analytical_length_error_bound": 1e-08,
+          "balance_error_bound": 1e-11
+        },
+        {
+          "diameter": "momentum",
+          "shear": 0.09,
+          "rings": 128,
+          "stations": 1281,
+          "modeled_diameter_m": 0.0074615781,
+          "length_D": {
+            "0.5": 12.970764,
+            "0.1": 57.77631,
+            "0.05": 113.05712,
+            "0.01": 555.30135
+          },
+          "samples": [
+            {
+              "x_D": 30,
+              "center": 0.2007541,
+              "half_radius_D": 2.9447849
+            },
+            {
+              "x_D": 90,
+              "center": 0.063133434,
+              "half_radius_D": 9.217091
+            }
+          ],
+          "length_10_relative_error": 0.20275854,
+          "center_fraction_errors": {
+            "bias": 0.024816723,
+            "rms": 0.028893114
+          },
+          "half_radius_errors_D": null,
+          "analytical_length_error_bound": 1e-08,
+          "balance_error_bound": 1e-11
+        },
+        {
+          "diameter": "momentum",
+          "shear": 0.09,
+          "rings": 256,
+          "stations": 2561,
+          "modeled_diameter_m": 0.0074615781,
+          "length_D": {
+            "0.5": 12.970764,
+            "0.1": 57.77631,
+            "0.05": 113.05712,
+            "0.01": 555.30135
+          },
+          "samples": [
+            {
+              "x_D": 30,
+              "center": 0.2007541,
+              "half_radius_D": 2.944786
+            },
+            {
+              "x_D": 90,
+              "center": 0.063133434,
+              "half_radius_D": 9.4593507
+            }
+          ],
+          "length_10_relative_error": 0.20275854,
+          "center_fraction_errors": {
+            "bias": 0.024816723,
+            "rms": 0.028893114
+          },
+          "half_radius_errors_D": null,
+          "analytical_length_error_bound": 1e-08,
+          "balance_error_bound": 1e-11
+        },
+        {
+          "diameter": "momentum",
+          "shear": 0.105,
+          "rings": 32,
+          "stations": 161,
+          "modeled_diameter_m": 0.0074615781,
+          "length_D": {
+            "0.5": 11.642662,
+            "0.1": 50.277169,
+            "0.05": 97.661495,
+            "0.01": 476.72797
+          },
+          "samples": [
+            {
+              "x_D": 30,
+              "center": 0.17735168,
+              "half_radius_D": 3.4268117
+            },
+            {
+              "x_D": 90,
+              "center": 0.053960489,
+              "half_radius_D": 10.27988
+            }
+          ],
+          "length_10_relative_error": 0.04664514,
+          "center_fraction_errors": {
+            "bias": 0.0085290427,
+            "rms": 0.01147855
+          },
+          "half_radius_errors_D": null,
+          "analytical_length_error_bound": 1e-08,
+          "balance_error_bound": 1e-11
+        },
+        {
+          "diameter": "momentum",
+          "shear": 0.105,
+          "rings": 64,
+          "stations": 641,
+          "modeled_diameter_m": 0.0074615781,
+          "length_D": {
+            "0.5": 11.642662,
+            "0.1": 50.277169,
+            "0.05": 97.661495,
+            "0.01": 476.72797
+          },
+          "samples": [
+            {
+              "x_D": 30,
+              "center": 0.17444483,
+              "half_radius_D": 3.309278
+            },
+            {
+              "x_D": 90,
+              "center": 0.054408215,
+              "half_radius_D": 11.136849
+            }
+          ],
+          "length_10_relative_error": 0.04664514,
+          "center_fraction_errors": {
+            "bias": 0.0072994789,
+            "rms": 0.0094519031
+          },
+          "half_radius_errors_D": null,
+          "analytical_length_error_bound": 1e-08,
+          "balance_error_bound": 1e-11
+        },
+        {
+          "diameter": "momentum",
+          "shear": 0.105,
+          "rings": 128,
+          "stations": 1281,
+          "modeled_diameter_m": 0.0074615781,
+          "length_D": {
+            "0.5": 11.642662,
+            "0.1": 50.277169,
+            "0.05": 97.661495,
+            "0.01": 476.72797
+          },
+          "samples": [
+            {
+              "x_D": 30,
+              "center": 0.17444483,
+              "half_radius_D": 3.3851382
+            },
+            {
+              "x_D": 90,
+              "center": 0.054408215,
+              "half_radius_D": 10.679875
+            }
+          ],
+          "length_10_relative_error": 0.04664514,
+          "center_fraction_errors": {
+            "bias": 0.0072994789,
+            "rms": 0.0094519031
+          },
+          "half_radius_errors_D": null,
+          "analytical_length_error_bound": 1e-08,
+          "balance_error_bound": 1e-11
+        },
+        {
+          "diameter": "momentum",
+          "shear": 0.105,
+          "rings": 256,
+          "stations": 2561,
+          "modeled_diameter_m": 0.0074615781,
+          "length_D": {
+            "0.5": 11.642662,
+            "0.1": 50.277169,
+            "0.05": 97.661495,
+            "0.01": 476.72797
+          },
+          "samples": [
+            {
+              "x_D": 30,
+              "center": 0.17444483,
+              "half_radius_D": 3.3851433
+            },
+            {
+              "x_D": 90,
+              "center": 0.054408215,
+              "half_radius_D": 10.961902
+            }
+          ],
+          "length_10_relative_error": 0.04664514,
+          "center_fraction_errors": {
+            "bias": 0.0072994789,
+            "rms": 0.0094519031
+          },
+          "half_radius_errors_D": null,
+          "analytical_length_error_bound": 1e-08,
+          "balance_error_bound": 1e-11
+        }
+      ]
+    }
+  ],
+  "velocity_check": {
+    "protocol_sha256": "d40ac8d8a28f03cb18de75e84cb60daff83516768c0af96b7f4c9788450a81b9",
+    "trials": [
+      {
+        "shear": 0.06,
+        "aligned": false,
+        "rings": 32,
+        "stations": 1601,
+        "eggers": {
+          "centerline_U_over_Ue": {
+            "points": 30,
+            "rms": 0.080108054,
+            "bias": -0.052779845,
+            "max_abs": 0.16739315
+          },
+          "r5_over_R": {
+            "points": 30,
+            "rms": 0.48096032,
+            "bias": 0.31781401,
+            "max_abs": 0.85422147
+          },
+          "u": {
+            "points": 919,
+            "rms": 0.089469141,
+            "bias": -0.016787425,
+            "max_abs": 1.0026022
+          },
+          "u/U": {
+            "points": 919,
+            "rms": 0.10809394,
+            "bias": 0.036435121,
+            "max_abs": 1.0
+          },
+          "rho*u": {
+            "points": 919,
+            "rms": 0.10006006,
+            "bias": -0.011634217,
+            "max_abs": 1.0023531
+          },
+          "rho*u*r": {
+            "points": 919,
+            "rms": 0.1022224,
+            "bias": 0.0063179709,
+            "max_abs": 1.0023531
+          },
+          "rho*u^2*r": {
+            "points": 919,
+            "rms": 0.10186923,
+            "bias": 0.0023962973,
+            "max_abs": 1.0049615
+          }
+        },
+        "thx5": {
+          "temperature_K": {
+            "points": 97,
+            "rms": 12.111031,
+            "bias": -4.2761782,
+            "max_abs": 47.517116,
+            "inside": 95
+          },
+          "density_kgpm3": {
+            "points": 97,
+            "rms": 0.048478601,
+            "bias": 0.016758461,
+            "max_abs": 0.10445186,
+            "inside": 95
+          },
+          "u_mps": {
+            "points": 2196,
+            "rms": 30.57867,
+            "bias": 0.69341281,
+            "max_abs": 162.51317,
+            "inside": 1181
+          }
+        }
+      },
+      {
+        "shear": 0.06,
+        "aligned": true,
+        "rings": 128,
+        "stations": 1281,
+        "eggers": {
+          "centerline_U_over_Ue": {
+            "points": 30,
+            "rms": 0.080262995,
+            "bias": -0.052855042,
+            "max_abs": 0.16739315
+          },
+          "r5_over_R": {
+            "points": 30,
+            "rms": 0.54275728,
+            "bias": 0.39925963,
+            "max_abs": 0.96330024
+          },
+          "u": {
+            "points": 919,
+            "rms": 0.089210171,
+            "bias": -0.017022844,
+            "max_abs": 1.0026022
+          },
+          "u/U": {
+            "points": 919,
+            "rms": 0.10646196,
+            "bias": 0.035934479,
+            "max_abs": 1.0
+          },
+          "rho*u": {
+            "points": 919,
+            "rms": 0.09945552,
+            "bias": -0.012136511,
+            "max_abs": 1.0023531
+          },
+          "rho*u*r": {
+            "points": 919,
+            "rms": 0.10106642,
+            "bias": 0.0067719544,
+            "max_abs": 1.0023531
+          },
+          "rho*u^2*r": {
+            "points": 919,
+            "rms": 0.10028902,
+            "bias": 0.0023323526,
+            "max_abs": 1.0049615
+          }
+        },
+        "thx5": {
+          "temperature_K": {
+            "points": 97,
+            "rms": 12.196569,
+            "bias": -4.2236945,
+            "max_abs": 47.710385,
+            "inside": 95
+          },
+          "density_kgpm3": {
+            "points": 97,
+            "rms": 0.048908331,
+            "bias": 0.016632596,
+            "max_abs": 0.10521644,
+            "inside": 95
+          },
+          "u_mps": {
+            "points": 2196,
+            "rms": 30.483577,
+            "bias": 0.66292298,
+            "max_abs": 162.51317,
+            "inside": 1180
+          }
+        }
+      },
+      {
+        "shear": 0.075,
+        "aligned": false,
+        "rings": 32,
+        "stations": 1601,
+        "eggers": {
+          "centerline_U_over_Ue": {
+            "points": 30,
+            "rms": 0.13757842,
+            "bias": -0.10211182,
+            "max_abs": 0.26587743
+          },
+          "r5_over_R": {
+            "points": 30,
+            "rms": 1.4217792,
+            "bias": 1.1634645,
+            "max_abs": 2.1990364
+          },
+          "u": {
+            "points": 919,
+            "rms": 0.10395025,
+            "bias": -0.026565563,
+            "max_abs": 1.0026022
+          },
+          "u/U": {
+            "points": 919,
+            "rms": 0.15437347,
+            "bias": 0.091560951,
+            "max_abs": 1.0
+          },
+          "rho*u": {
+            "points": 919,
+            "rms": 0.11542473,
+            "bias": -0.023392899,
+            "max_abs": 1.0023531
+          },
+          "rho*u*r": {
+            "points": 919,
+            "rms": 0.11507144,
+            "bias": 0.0067697262,
+            "max_abs": 1.0023531
+          },
+          "rho*u^2*r": {
+            "points": 919,
+            "rms": 0.10479643,
+            "bias": -0.0035809107,
+            "max_abs": 1.0049615
+          }
+        },
+        "thx5": {
+          "temperature_K": {
+            "points": 97,
+            "rms": 11.288496,
+            "bias": -0.45359486,
+            "max_abs": 39.816551,
+            "inside": 96
+          },
+          "density_kgpm3": {
+            "points": 97,
+            "rms": 0.042168711,
+            "bias": 0.0029442433,
+            "max_abs": 0.085357078,
+            "inside": 96
+          },
+          "u_mps": {
+            "points": 2196,
+            "rms": 47.129145,
+            "bias": 1.434444,
+            "max_abs": 203.19646,
+            "inside": 1285
+          }
+        }
+      },
+      {
+        "shear": 0.075,
+        "aligned": true,
+        "rings": 128,
+        "stations": 1281,
+        "eggers": {
+          "centerline_U_over_Ue": {
+            "points": 30,
+            "rms": 0.13767278,
+            "bias": -0.10215489,
+            "max_abs": 0.26587743
+          },
+          "r5_over_R": {
+            "points": 30,
+            "rms": 1.5482255,
+            "bias": 1.2652709,
+            "max_abs": 2.6249825
+          },
+          "u": {
+            "points": 919,
+            "rms": 0.10399214,
+            "bias": -0.02699111,
+            "max_abs": 1.0026022
+          },
+          "u/U": {
+            "points": 919,
+            "rms": 0.15380083,
+            "bias": 0.090852226,
+            "max_abs": 1.0
+          },
+          "rho*u": {
+            "points": 919,
+            "rms": 0.11428713,
+            "bias": -0.024538968,
+            "max_abs": 1.0023531
+          },
+          "rho*u*r": {
+            "points": 919,
+            "rms": 0.11329798,
+            "bias": 0.0068163296,
+            "max_abs": 1.0023531
+          },
+          "rho*u^2*r": {
+            "points": 919,
+            "rms": 0.10135051,
+            "bias": -0.0043769028,
+            "max_abs": 1.0049615
+          }
+        },
+        "thx5": {
+          "temperature_K": {
+            "points": 97,
+            "rms": 11.167069,
+            "bias": -0.22917182,
+            "max_abs": 38.926361,
+            "inside": 96
+          },
+          "density_kgpm3": {
+            "points": 97,
+            "rms": 0.041742508,
+            "bias": 0.0021191835,
+            "max_abs": 0.085357078,
+            "inside": 96
+          },
+          "u_mps": {
+            "points": 2196,
+            "rms": 47.59588,
+            "bias": 1.3329256,
+            "max_abs": 203.19646,
+            "inside": 1284
+          }
+        }
+      },
+      {
+        "shear": 0.09,
+        "aligned": false,
+        "rings": 32,
+        "stations": 1601,
+        "eggers": {
+          "centerline_U_over_Ue": {
+            "points": 30,
+            "rms": 0.18180331,
+            "bias": -0.14034437,
+            "max_abs": 0.3401504
+          },
+          "r5_over_R": {
+            "points": 30,
+            "rms": 2.5046505,
+            "bias": 2.0085,
+            "max_abs": 4.6227652
+          },
+          "u": {
+            "points": 919,
+            "rms": 0.12256245,
+            "bias": -0.039071501,
+            "max_abs": 1.0026022
+          },
+          "u/U": {
+            "points": 919,
+            "rms": 0.20105821,
+            "bias": 0.13262134,
+            "max_abs": 1.0
+          },
+          "rho*u": {
+            "points": 919,
+            "rms": 0.12969927,
+            "bias": -0.036331621,
+            "max_abs": 1.0023531
+          },
+          "rho*u*r": {
+            "points": 919,
+            "rms": 0.12718897,
+            "bias": -0.0019809067,
+            "max_abs": 1.0023531
+          },
+          "rho*u^2*r": {
+            "points": 919,
+            "rms": 0.1074065,
+            "bias": -0.012430195,
+            "max_abs": 1.0049615
+          }
+        },
+        "thx5": {
+          "temperature_K": {
+            "points": 97,
+            "rms": 12.064097,
+            "bias": 2.2723658,
+            "max_abs": 33.062542,
+            "inside": 96
+          },
+          "density_kgpm3": {
+            "points": 97,
+            "rms": 0.042577818,
+            "bias": -0.0066360922,
+            "max_abs": 0.085357078,
+            "inside": 96
+          },
+          "u_mps": {
+            "points": 2196,
+            "rms": 61.889459,
+            "bias": 1.6117001,
+            "max_abs": 253.67934,
+            "inside": 1367
+          }
+        }
+      },
+      {
+        "shear": 0.09,
+        "aligned": true,
+        "rings": 128,
+        "stations": 1281,
+        "eggers": {
+          "centerline_U_over_Ue": {
+            "points": 30,
+            "rms": 0.18163899,
+            "bias": -0.14014888,
+            "max_abs": 0.33970413
+          },
+          "r5_over_R": {
+            "points": 30,
+            "rms": 2.6144139,
+            "bias": 2.1044284,
+            "max_abs": 4.7604643
+          },
+          "u": {
+            "points": 919,
+            "rms": 0.12291807,
+            "bias": -0.038851224,
+            "max_abs": 1.0026022
+          },
+          "u/U": {
+            "points": 919,
+            "rms": 0.19995737,
+            "bias": 0.13182369,
+            "max_abs": 1.0
+          },
+          "rho*u": {
+            "points": 919,
+            "rms": 0.12963624,
+            "bias": -0.036267009,
+            "max_abs": 1.0023531
+          },
+          "rho*u*r": {
+            "points": 919,
+            "rms": 0.12567497,
+            "bias": -0.0010689139,
+            "max_abs": 1.0023531
+          },
+          "rho*u^2*r": {
+            "points": 919,
+            "rms": 0.10561158,
+            "bias": -0.011936285,
+            "max_abs": 1.0049615
+          }
+        },
+        "thx5": {
+          "temperature_K": {
+            "points": 97,
+            "rms": 12.09636,
+            "bias": 2.3343095,
+            "max_abs": 32.09106,
+            "inside": 96
+          },
+          "density_kgpm3": {
+            "points": 97,
+            "rms": 0.041698547,
+            "bias": -0.0069678015,
+            "max_abs": 0.085357078,
+            "inside": 96
+          },
+          "u_mps": {
+            "points": 2196,
+            "rms": 62.519574,
+            "bias": 1.3575908,
+            "max_abs": 253.37602,
+            "inside": 1365
+          }
+        }
+      },
+      {
+        "shear": 0.105,
+        "aligned": false,
+        "rings": 32,
+        "stations": 1601,
+        "eggers": {
+          "centerline_U_over_Ue": {
+            "points": 30,
+            "rms": 0.21702108,
+            "bias": -0.17028867,
+            "max_abs": 0.39753287
+          },
+          "r5_over_R": {
+            "points": 30,
+            "rms": 3.6025995,
+            "bias": 2.8523016,
+            "max_abs": 7.050237
+          },
+          "u": {
+            "points": 919,
+            "rms": 0.14044512,
+            "bias": -0.050455918,
+            "max_abs": 1.0026022
+          },
+          "u/U": {
+            "points": 919,
+            "rms": 0.23948325,
+            "bias": 0.16517994,
+            "max_abs": 1.0
+          },
+          "rho*u": {
+            "points": 919,
+            "rms": 0.14338967,
+            "bias": -0.04633689,
+            "max_abs": 1.0023531
+          },
+          "rho*u*r": {
+            "points": 919,
+            "rms": 0.13618522,
+            "bias": -0.012257271,
+            "max_abs": 1.0023531
+          },
+          "rho*u^2*r": {
+            "points": 919,
+            "rms": 0.11190538,
+            "bias": -0.019205023,
+            "max_abs": 1.0049615
+          }
+        },
+        "thx5": {
+          "temperature_K": {
+            "points": 97,
+            "rms": 12.970474,
+            "bias": 4.0829478,
+            "max_abs": 32.817654,
+            "inside": 96
+          },
+          "density_kgpm3": {
+            "points": 97,
+            "rms": 0.042696796,
+            "bias": -0.013139099,
+            "max_abs": 0.088543373,
+            "inside": 96
+          },
+          "u_mps": {
+            "points": 2196,
+            "rms": 74.435918,
+            "bias": 1.0632098,
+            "max_abs": 293.76395,
+            "inside": 1442
+          }
+        }
+      },
+      {
+        "shear": 0.105,
+        "aligned": true,
+        "rings": 128,
+        "stations": 1281,
+        "eggers": {
+          "centerline_U_over_Ue": {
+            "points": 30,
+            "rms": 0.21697309,
+            "bias": -0.17027248,
+            "max_abs": 0.39872739
+          },
+          "r5_over_R": {
+            "points": 30,
+            "rms": 3.7642604,
+            "bias": 2.9832481,
+            "max_abs": 7.152029
+          },
+          "u": {
+            "points": 919,
+            "rms": 0.14134895,
+            "bias": -0.050379329,
+            "max_abs": 1.0026022
+          },
+          "u/U": {
+            "points": 919,
+            "rms": 0.23859079,
+            "bias": 0.16361075,
+            "max_abs": 1.0
+          },
+          "rho*u": {
+            "points": 919,
+            "rms": 0.14387562,
+            "bias": -0.04639557,
+            "max_abs": 1.0023531
+          },
+          "rho*u*r": {
+            "points": 919,
+            "rms": 0.13627565,
+            "bias": -0.011538383,
+            "max_abs": 1.0023531
+          },
+          "rho*u^2*r": {
+            "points": 919,
+            "rms": 0.1110253,
+            "bias": -0.018842889,
+            "max_abs": 1.0049615
+          }
+        },
+        "thx5": {
+          "temperature_K": {
+            "points": 97,
+            "rms": 13.082911,
+            "bias": 4.41867,
+            "max_abs": 32.817654,
+            "inside": 96
+          },
+          "density_kgpm3": {
+            "points": 97,
+            "rms": 0.042557736,
+            "bias": -0.014405545,
+            "max_abs": 0.088543373,
+            "inside": 96
+          },
+          "u_mps": {
+            "points": 2196,
+            "rms": 74.929166,
+            "bias": 0.99761525,
+            "max_abs": 293.49376,
+            "inside": 1441
+          }
+        }
+      }
+    ]
+  }
+}

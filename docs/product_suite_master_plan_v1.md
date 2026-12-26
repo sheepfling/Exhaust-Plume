@@ -110,11 +110,15 @@ region ownership. This gives 7,749 planned cases, including 927 controls
 that repeat existing conditions. Require agreement on the controls before
 adding any new settings to the totals.
 
-**In progress · Check the 10% boundary against measured mixing.** The
-[comparison protocol](validation/supplements/dowling_round_jets_v1/protocol.json)
-uses two straight gas jets. Compare length with the reported fits
-within their surveyed intervals and half-width with the measured
-profile fit. Keep changes in the shear assumption separate.
+**Open · The 10% region extends too far in two slow straight jets.**
+The [measured fits](validation/supplements/dowling_round_jets_v1/README.md)
+give 45.36 and 48.04 exit diameters. The model gives 83.80 and 85.80.
+An independent integration of its mixing equation confirms the
+calculated lengths. [Increasing shear](coverage/mixing.html#dilution)
+improves this comparison and worsens high-speed velocity errors.
+Keep these results visible with the sizes. Check transport of jet gas
+separately from the spreading of momentum. Test both in new data
+before changing defaults. The distant 1% boundary remains unverified.
 
 **Work next on the largest limits to sizing.** The
 [pressure limit study](coverage/pressure_limits.html) identifies
@@ -128,7 +132,7 @@ amplitude. [Two still-air comparisons](coverage/mixing.html) favor the
 radial mixing profile. Width still changes with refinement.
 [Two crosswind comparisons](coverage/crosswind.html) favor the full
 projected width for entrainment. Resolve the remaining penetration
-bias, then test spreading rate and distant concentration against measured
+bias, then check concentration and spreading in wind against measured
 jets. Keep rarefied sections open until the change of flow model and
 the observation limit can be justified.
 

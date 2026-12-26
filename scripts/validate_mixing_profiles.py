@@ -241,7 +241,14 @@ def _rounded(data: Any) -> Any:
 def render_chart(report):
   template = Path(__file__).with_name('coverage_mixing.html').read_text(encoding='utf-8')
   content = json.dumps(report, allow_nan=False, separators=(',', ':')).replace('<', r'\u003c')
-  return template.replace('/* MIXING_REPORT */', content)
+  folder = VALIDATION / 'supplements/dowling_round_jets_v1'
+  scalar = json.loads((folder / 'comparison.json').read_bytes())
+  if (scalar['protocol_sha256'] != sha256((folder / 'protocol.json').read_bytes()).hexdigest()
+      or scalar['velocity_check']['protocol_sha256'] != report['protocol_sha256']):
+    raise ValueError('Refresh the scalar comparison before the mixing chart')
+  ####
+  values = json.dumps(scalar, allow_nan=False, separators=(',', ':')).replace('<', r'\u003c')
+  return template.replace('/* MIXING_REPORT */', content).replace('/* SCALAR_REPORT */', values)
 ####
 
 

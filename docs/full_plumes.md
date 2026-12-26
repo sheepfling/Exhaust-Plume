@@ -16,6 +16,12 @@
 
 ## What is the size?
 
+**Treat the distances as model estimates.** In
+[two straight low-speed tests](coverage/mixing.html#dilution), the
+10% boundary was 79–85% farther downstream than the experimental
+fits. The discrepancy depends on how the model takes in surrounding
+gas. It gives no general correction for other nozzles or velocities.
+
 Open the [size guide](coverage/sizes.html) for a quick answer. It combines
 **2,910 distinct operating points** across the main sweep, additional
 wind speeds and choked exits. Choose a nozzle, ambient pressure band,
@@ -1234,6 +1240,17 @@ The radial solution reduces the root mean square error in all ten channels.
 In THX5 the speed error drops from 111.3 to 30.6 m/s and the temperature
 error from 23.4 to 12.1 K. Large local errors remain. Neither experiment
 tests curved plumes, the remote 1% limit or the low-density window.
+
+The [10% concentration comparison](coverage/mixing.html#dilution)
+uses two jets with exit speeds of 4.04 and 28.6 m/s. The estimated
+lengths were 83.80 and 85.80 outlet diameters. The
+[experimental fits](validation/supplements/dowling_round_jets_v1/README.md)
+give 45.36 and 48.04. Only the first experiment provided a separate
+radial fit. The model's mean half-radius error there is −2.52 diameters.
+Raising the shear coefficient from 0.060 to 0.105 reduces both length
+errors to 7–11%. At Mach 2 that same change raises the aligned velocity
+error from 30.48 to 74.93 m/s. We keep the original atlas setting.
+There is no direct check of the 1% stopping distance in these surveys.
 
 The [two wind comparisons](coverage/crosswind.html) cover 61 readings.
 With the projected width the position error in the measurement plane

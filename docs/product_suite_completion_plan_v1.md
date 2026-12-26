@@ -6,6 +6,20 @@ describe their respective candidates.
 
 ## Operating envelope results
 
+### 2026-12-26 — Length of the 10% region against straight gas jets
+
+The [comparison](validation/supplements/dowling_round_jets_v1/README.md)
+uses two low-speed mass-fraction fits over measured stations. The
+10% lengths are 84.8% and 78.6% too long. Following the
+[protocol](validation/supplements/dowling_round_jets_v1/protocol.json)
+in `831e10ed`, 64 combinations of two sources, two exit choices, four
+grids and four shear rates also check the exact still-jet mixing
+integral. Four cutoffs match the analytical result within 1e−8 relative
+error. Increasing shear helped those two slow jets but degraded the
+velocity comparison on both high-speed surveys. Leave calibration open.
+The [viewer](coverage/mixing.html#dilution) compares fitted and computed
+lengths, shows spreading error and reports the high-speed tradeoff.
+
 ### 2026-12-26 — Coupled cell balances
 
 The [independent check](../src/exhaust_plume/products/plume_cells.py)

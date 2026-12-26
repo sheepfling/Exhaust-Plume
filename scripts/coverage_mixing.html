@@ -19,9 +19,24 @@ canvas{display:block;width:100%;height:clamp(245px,30vw,360px);margin:10px 0}
 #probe{background:#f3f7f9;border-radius:6px;font-variant-numeric:tabular-nums;padding:10px;font-size:14px}
 input[type=range]{width:calc(100% - 72px);margin-left:54px;accent-color:#006b6e}
 @media(max-width:550px){td,th{padding:8px 6px}p{font-size:14px}}
+#dilution{scroll-margin-top:12px}#dilution h3{margin:24px 0 0}
+#dilution .guard{background:#fff5e5;color:#73360d;padding:12px;border-radius:7px;max-width:none}
+#dilution td,#dilution th{font-weight:400;background:none}
+#dilution tr.selected td{font-weight:650;background:#e3f3ef}
+#dilution .controls{font-size:13px;align-items:end}
+#dilution label{display:grid;gap:3px;color:#456279}
+#ten{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;margin:16px 0 0}
+#ten h3{font-size:15px;margin:0 0 6px}
+#ten .ruler{height:15px;margin:5px 0;position:relative;background:repeating-linear-gradient(to right,#d7e4ea 0 1px,transparent 1px 20%),#f4f7f8;border-right:1px solid #d7e4ea}
+#ten .bar,#ten .band{position:absolute;top:3px;height:9px;border-radius:2px;background:#ae461e}
+#ten .fit{background:#00736b}
+#ten .band{height:15px;top:0;background:#00736b66;border-left:1px solid #00736b;border-right:1px solid #00736b}
+#ten span{font-size:13px;color:#375167}
+#ten .marks{display:flex;justify-content:space-between}
+@media(max-width:700px){#ten{grid-template-columns:1fr;gap:16px}}
 </style></head>
 <body>
-<header><div><h1>How wide is the moving jet?</h1><nav><a href="full.html">Full plumes</a> &nbsp; <a href="pressure.html">Shock pressure</a> &nbsp; <a href="index.html">Coverage</a></nav></div></header>
+<header><div><h1>How wide is the moving jet?</h1><nav><a href="#dilution">10% concentration</a> &nbsp; <a href="full.html">Full plumes</a> &nbsp; <a href="pressure.html">Shock pressure</a> &nbsp; <a href="index.html">Coverage</a></nav></div></header>
 <main>
 <section>
 <h2>Two pressure-matched air jets in still air</h2>
@@ -53,7 +68,55 @@ input[type=range]{width:calc(100% - 72px);margin-left:54px;accent-color:#006b6e}
 <p>Neither survey provides an accepted uncertainty model for these comparisons. Reproducing measured values more closely in this screen does not qualify the model for design.</p>
 <p><a href="../validation/supplements/full_plume_mixing_v1/protocol.json">Protocol</a> &nbsp; <a href="../validation/supplements/full_plume_mixing_v1/comparison.json">Results JSON</a> &nbsp; <a href="../full_plumes.md">Sizing guide</a></p>
 </section>
+<section id="dilution">
+<div class="row"><h2>How far does 10% exhaust reach?</h2>
+<div class="controls">
+<label>Shear <select id="shear"></select></label>
+<label>Outlet <select id="diameter"><option value="physical">Physical diameter</option><option value="momentum">Momentum correction</option></select></label>
+<label>Grid <select id="rings"><option>32</option><option>64</option><option selected>128</option><option>256</option></select></label>
+</div></div>
+<p>Two slow jets were measured between 20 and 90 outlet diameters downstream. The 10% boundary comes from the published fit to the mean mass fraction. The probes bracket this crossing. Neither survey reaches a 1% centerline value.</p>
+<p class="guard"><strong>The atlas overpredicts length in both tests.</strong> Faster air intake shortens the model plume and improves the low-speed comparison. Check what it does to high-speed velocity before applying that change elsewhere.</p>
+<div id="ten" aria-live="polite"></div>
+<p class="sub">Lengths are in physical outlet diameters D. Green marks the fit and the effect of varying its decay coefficient by the reported amount. Orange shows the last section containing at least 10% source gas. The comparison uses a straight pressure-matched opening. The small laboratory coflow and wall boundary layers are absent from the model.</p>
+<div class="scroll"><table class="dil"><thead><tr><th>Exit Reynolds number</th><th>Stations</th><th>Excess length</th><th>Concentration RMS</th><th>Half-radius RMS</th></tr></thead><tbody id="biasRows"></tbody></table></div>
+<p class="sub">Concentration errors are percentage points on the centerline. Half-radius is the distance from the axis where the fraction falls to half its central value. Only the first jet has its own radial fit. The two surveys share the same analytical check of the mixing law.</p>
+<h3>How do the same choices affect fast jets?</h3>
+<p>Each line below repeats the high-speed comparisons with the indicated shear coefficient. These checks keep the measured nozzle conditions and the 128-ring aligned grid. Smaller root mean square errors indicate closer agreement.</p>
+<div class="scroll"><table class="dil"><thead><tr><th>Shear setting</th><th>Mach 2.22 axis U / Uₑ</th><th>Half-speed radius / R</th><th>Mach 2 speed (m/s)</th><th>Temperature (K)</th><th>Density (kg/m³)</th></tr></thead><tbody id="speedRows"></tbody></table></div>
+<p class="sub"><a href="https://thesis.caltech.edu/2571/">Dowling, Caltech (1988)</a> · <a href="../validation/supplements/dowling_round_jets_v1/protocol.json">Source conditions</a> · <a href="../validation/supplements/dowling_round_jets_v1/comparison.json">All calculations</a> · <a href="sizes.html">Size guide</a></p>
+</section>
 </main>
+<script type="application/json" id="scalarData">/* SCALAR_REPORT */</script>
+<script>
+(()=>{
+ const el=k=>document.getElementById(k), report=JSON.parse(el('scalarData').textContent);
+ const trials=report.velocity_check.trials.filter(t=>t.aligned);
+ const fmt=(v,n=2)=>v.toFixed(n);
+ const row=(a,selected=false)=>'<tr'+(selected?' class="selected"':'')+'>'+a.map(v=>'<td>'+v+'</td>').join('')+'</tr>';
+ const shear=el('shear'),diameter=el('diameter'),rings=el('rings');
+ for(const t of trials)shear.add(new Option(fmt(t.shear,3)+(t.shear===.06?' · atlas':''),t.shear));
+ function updateScalar(){
+  const plots=[],results=[];
+  for(const c of report.cases){
+   const t=c.trials.find(a=>a.shear===+shear.value&&a.diameter===diameter.value&&a.rings===+rings.value);
+   const [lo,ref,hi]=c.reference_10_D,v=t.length_D['0.1'];
+   const bar=(label,w,extra,interval='')=>'<span>'+label+' <b>'+fmt(w)+' D</b></span><div class="ruler"><div class="bar '+extra+'" style="width:'+w+'%"></div>'+interval+'</div>';
+   plots.push('<div><h3>Re '+c.reynolds.toLocaleString('en-US')+' · '+t.stations.toLocaleString('en-US')+' requested stations</h3>'+
+    bar('Fitted 10% length',ref,'fit','<div class="band" style="left:'+lo+'%;width:'+(hi-lo)+'%"></div>')+
+    bar('Model',v,'')+'<div class="marks">'+[0,20,40,60,80,100].map(x=>'<span>'+x+'</span>').join('')+'</div></div>');
+   results.push(row([c.reynolds.toLocaleString('en-US'), t.samples.length,fmt(t.length_10_relative_error*100,1)+'%',
+    fmt(t.center_fraction_errors.rms*100)+' pp', t.half_radius_errors_D?fmt(t.half_radius_errors_D.rms)+' D':'—']));
+  }
+  el('ten').innerHTML=plots.join('');
+  el('biasRows').innerHTML=results.join('');
+  el('speedRows').innerHTML=trials.map(t=>row([fmt(t.shear,3)+(t.shear===.06?' · atlas':''),
+   fmt(t.eggers.centerline_U_over_Ue.rms,3),fmt(t.eggers.r5_over_R.rms,3),fmt(t.thx5.u_mps.rms),
+   fmt(t.thx5.temperature_K.rms),fmt(t.thx5.density_kgpm3.rms,4)],t.shear===+shear.value)).join('');
+ }
+ shear.onchange=diameter.onchange=rings.onchange=updateScalar;updateScalar();
+})();
+</script>
 <script type="application/json" id="report">/* MIXING_REPORT */</script>
 <script>
 'use strict';
