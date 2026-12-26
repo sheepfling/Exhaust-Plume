@@ -14,6 +14,11 @@ The repository's `docs/validation/PRODUCT_LANE_STATUS.md` records lane boundarie
 ### Full plume dimensions and fields
 
 Pick a nozzle, atmosphere and wind in the [offline explorer](coverage/full.html).
+[Compare still air and wind](coverage/full.html#T2-A2-G2-under-wind?pair=10)
+at the same scale. **Gas by region** lists dimensions, volume, mass and
+state ranges for the core, mixed layer, individual pressure cycles and
+local exhaust fractions. **Save regions CSV** exports the selected case.
+The CLI writes `visual_full_regions.csv` for each positive volume.
 Use **Save input JSON** for a solver run at the selected operating point.
 **Set your own exit diameter** rescales the viewer at fixed area ratio
 when flow limits permit. The CLI option `--exit-diameter 0.25` resizes

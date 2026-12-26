@@ -4,6 +4,25 @@ The [coverage matrix and master roadmap](product_suite_master_plan_v1.md)
 owns current scope, status and priorities. Earlier queues in this ledger
 describe their respective candidates.
 
+### 2026-12-26 — Size and gas properties by region
+
+Use the [paired explorer](coverage/full.html#T2-A2-G2-under-wind?pair=10)
+to compare a nozzle in still air and transverse wind on one scale.
+Switch among the envelope, core and four local concentrations. The
+[region table](coverage/full_regions_v1.csv) gives path and tip geometry,
+width, volume, gas and exhaust mass and six state ranges with volume
+means. The 1,846 retained fields give 28,352 rows, including 7,828
+individual core cycles. The 25 rejected sweeps supply no volume. Both
+the split by core and mixed layer and the split by concentration band
+recover the full volume and masses. The four cumulative cuts nest.
+Finite windows remain distinct from mixed endpoints.
+
+The [sizing guide](full_plumes.md) describes the spatial weighting and
+reproduction commands. The reference still and wind plumes hold 3.30 and
+1.50 kg of exhaust respectively inside the 10% outlines. These are
+instantaneous inventories under steady conditions. Neither mass implies
+a flow rate. Resolution studies and independent comparisons remain open.
+
 ### 2026-12-26 — Sensitivity of sharp turns to assumed bend radius
 
 The [original wind survey](coverage/wind_limits.html) withholds 677

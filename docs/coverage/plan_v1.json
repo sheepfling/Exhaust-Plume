@@ -1,5 +1,5 @@
 {
-  "baseline": "f6d8857682b348e56aa10683ec7d6c6329147faa",
+  "baseline": "5c4117e5e48d35e67c07ad6f71f6a59f20a62aa5",
   "date": "2026-12-26",
   "flow_limits": "The uniform first cell and the weak reflected terminal solve are separate references. The four-triangle wedge misses its limit at 33 samples. Both handoffs in the reflected chain carry state, but cells 2 and 3 fail the shock jump and flux audits. The downstream mixed-regime boundary remains open. The full plume combines a separate annular launch and entraining flow. Radial grid agreement screens the numerical stop. Pressure amplitudes, crosswind shape and mixing distance are unqualified.",
   "axes": {
@@ -40,7 +40,7 @@
     }
   },
   "gates": {
-    "WP2-F": ["Size the full plume and map each state", "Partial", "The explorer covers still air and transverse wind, nine exit-area ratios from 1 to 64 and four circular families. Resize a design by exit diameter or recompute at custom atmosphere, wind and reservoir conditions. Compare the outer rim, exhaust transport widths and the volumes above 1%, 5%, 10% and 50% local exhaust. Check resolution at each concentration. Qualify size, temperature, density, Mach, pressure and dilution against independent cases. Close the grid-sensitive and low-density gaps or document exclusions by case.", "scripts/coverage_full.py"],
+    "WP2-F": ["Size the full plume and map each state", "Partial", "The explorer covers still air and transverse wind, nine exit-area ratios from 1 to 64 and four circular families. Resize a design by exit diameter or recompute at custom atmosphere, wind and reservoir conditions. Compare the outer rim, exhaust transport widths and the volumes above 1%, 5%, 10% and 50% local exhaust. Overlay the same nozzle in still air and wind. Inspect dimensions, gas and exhaust masses and property ranges for each core, layer, pressure cycle and concentration band. Check resolution at each concentration. Qualify size, temperature, density, Mach, pressure and dilution against independent cases. Close the grid-sensitive and low-density gaps or document exclusions by case.", "scripts/coverage_full.py"],
     "WP2-R": ["Deliver simple spatial regions", "Local pass", "Verify the first-cell tiling and the separating planes of each swept tube. Check unique ownership at seams, exterior rejection and the zero-wind limit. Keep unsupported cases explicit.", "tests/src/validation/test_coverage_matrix.py"],
     "WP3-T": ["Continue shock cells to decay", "Partial", "Full plume runs compare 32, 64, 96, 128 and 192 rings. Each successful handoff carries the section fluxes. Withhold decay if any grid stops early. Resolve grid-sensitive counts and sonic stops. Seven settings on five grids expose pressure and spacing errors. Check loss and spacing on additional profiles.", "src/exhaust_plume/models/plume/full_core.py"],
     "WP0": ["Review the unified candidate", "Parallel", "Refresh the upstream delta, record a decision for each included path and verify the committed review against its base. Retire the stale release freeze only after qualification.", "docs/product_suite_candidate_reconciliation_v1.md"],

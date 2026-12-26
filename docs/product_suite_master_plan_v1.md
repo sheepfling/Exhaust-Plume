@@ -2,6 +2,7 @@
 
 [Full plume explorer](coverage/full.html) ·
 [Plume dimensions and gas properties](coverage/full_plumes_v1.csv) ·
+[Gas by region](coverage/full_regions_v1.csv) ·
 [Pressure comparison](coverage/pressure.html) ·
 [Velocity, temperature and width](coverage/mixing.html) ·
 [Turning in wind](coverage/crosswind.html) ·
@@ -39,7 +40,12 @@ holds experiment results, including failed attempts.
 Use the [full plume explorer](coverage/full.html) to select a nozzle,
 pressure, altitude or reservoir setting and wind speed. Expand the
 nozzle comparison to map one quantity across all sampled combinations.
-Set a custom exit diameter to compare the same design at another size.
+Use [Compare still air and wind](coverage/full.html#T2-A2-G2-under-wind?pair=10)
+to put the same design on a common scale. Pick the outer envelope, the
+unmixed core or a minimum local exhaust fraction. **Gas by region**
+shows size, mass and the range of each property down to individual
+pressure cycles. Set a custom exit diameter to compare the same design
+at another size.
 Use **Save input JSON** and the [operating point options](full_plumes.md#run-a-new-operating-point)
 to recompute the plume at other altitudes, pressures, temperatures and
 transverse wind vectors.
@@ -186,7 +192,7 @@ failures remain visible below and still limit the physical claims.
 
 <!-- coverage:start -->
 
-Screening baseline `f6d88576` · 2026-12-26
+Screening baseline `5c4117e5` · 2026-12-26
 
 **3,276 planning groups · 10 original shock groups · 216 original shock points · 0 products externally accepted.**
 
@@ -200,7 +206,7 @@ The original shock study covers steady, straight, equivalent circular nozzles wi
 
 ### First goal · Full plume dimensions and local gas properties
 
-[Compare nozzles and atmospheres](coverage/full.html) · [Operating data](coverage/full_plumes_v1.csv) · [Sensitivity](coverage/full_sensitivity_v1.csv) · [Methods and limits](full_plumes.md)
+[Compare nozzles and atmospheres](coverage/full.html) · [Operating data](coverage/full_plumes_v1.csv) · [Compare still air and wind](coverage/full.html#T2-A2-G2-under-wind?pair=10) · [Gas by region](coverage/full_regions_v1.csv) · [Sensitivity](coverage/full_sensitivity_v1.csv) · [Methods and limits](full_plumes.md)
 
 **1,871 runs in 94 planning groups.** 466 reach pressure decay after repeated cells. 70 have
 matched axial exits. Of the 223 usable subsonic exits, 54 are unchoked and 169 follow a modeled
@@ -472,7 +478,7 @@ Prioritize complete plume dimensions, field quality and the pressure limits of r
 
 | Work | Stage | Close when |
 | --- | --- | --- |
-| **WP2-F** Size the full plume and map each state | Partial | The explorer covers still air and transverse wind, nine exit-area ratios from 1 to 64 and four circular families. Resize a design by exit diameter or recompute at custom atmosphere, wind and reservoir conditions. Compare the outer rim, exhaust transport widths and the volumes above 1%, 5%, 10% and 50% local exhaust. Check resolution at each concentration. Qualify size, temperature, density, Mach, pressure and dilution against independent cases. Close the grid-sensitive and low-density gaps or document exclusions by case. |
+| **WP2-F** Size the full plume and map each state | Partial | The explorer covers still air and transverse wind, nine exit-area ratios from 1 to 64 and four circular families. Resize a design by exit diameter or recompute at custom atmosphere, wind and reservoir conditions. Compare the outer rim, exhaust transport widths and the volumes above 1%, 5%, 10% and 50% local exhaust. Overlay the same nozzle in still air and wind. Inspect dimensions, gas and exhaust masses and property ranges for each core, layer, pressure cycle and concentration band. Check resolution at each concentration. Qualify size, temperature, density, Mach, pressure and dilution against independent cases. Close the grid-sensitive and low-density gaps or document exclusions by case. |
 | **WP2-R** Deliver simple spatial regions | Local pass | Verify the first-cell tiling and the separating planes of each swept tube. Check unique ownership at seams, exterior rejection and the zero-wind limit. Keep unsupported cases explicit. |
 | **WP3-T** Continue shock cells to decay | Partial | Full plume runs compare 32, 64, 96, 128 and 192 rings. Each successful handoff carries the section fluxes. Withhold decay if any grid stops early. Resolve grid-sensitive counts and sonic stops. Seven settings on five grids expose pressure and spacing errors. Check loss and spacing on additional profiles. |
 | **WP0** Review the unified candidate | Parallel | Refresh the upstream delta, record a decision for each included path and verify the committed review against its base. Retire the stale release freeze only after qualification. |

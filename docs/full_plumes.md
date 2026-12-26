@@ -1,6 +1,8 @@
 # Size and properties of a full plume
 
-[Explore plumes](coverage/full.html) · [Dimensions and gas ranges](coverage/full_plumes_v1.csv) ·
+[Explore plumes](coverage/full.html) ·
+[Overlay still air and wind](coverage/full.html#T2-A2-G2-under-wind?pair=10) ·
+[Gas by region](coverage/full_regions_v1.csv) · [Dimensions and gas ranges](coverage/full_plumes_v1.csv) ·
 [Change one input](coverage/full_sensitivity_v1.csv) · [Pressure comparison](coverage/pressure.html) ·
 [Mixing comparison](coverage/mixing.html) · [Wind comparison](coverage/crosswind.html) ·
 [Weak jets in wind](coverage/wind_limits.html) · [Conditional bends](coverage/bend_limits.html) ·
@@ -12,7 +14,11 @@
 
 ## What is the size?
 
-Pick a nozzle and an atmosphere, then switch between still air and crosswind.
+Pick a nozzle and an atmosphere. Choose **Compare still air and wind**
+to superimpose both plumes at the same scale. Switch from the complete
+envelope to the core or a local exhaust concentration. Select a member of
+the pair to inspect its gas states. A missing or rejected turn stays
+unavailable. An uncoupled expansion gives no crosswind prediction.
 **Path length** follows the center of the plume. **Axial reach** and
 **drift** locate its last center relative to the exit. **Width** is a
 diameter measured perpendicular to the path. Expand **Outer bounds** for
@@ -75,6 +81,54 @@ flow** is 24.6 m. The maximum diameter of the region containing **at least
 1% exhaust locally** is 15.3 m. Those maxima can occur at different
 locations. The first integrates exhaust flux from the axis outwards.
 The second selects a set of gas states by local composition.
+
+### How much gas is inside each region?
+
+In **Gas by region** select a row and use **Locate in section** to
+inspect it. **Save regions CSV** downloads the current case. The
+[combined table](coverage/full_regions_v1.csv) includes every retained
+volume in the main atlas. At 10% local exhaust the example above gives
+
+| Inside the 10% outline | Still air | Wind at 50 m/s |
+| --- | ---: | ---: |
+| Gas mass | 21.87 kg | 8.93 kg |
+| Exhaust mass within that gas | 3.30 kg | 1.50 kg |
+| Volume mean static temperature | 358.3 K | 361.4 K |
+| Static temperature range | 156.2–403.4 K | 156.2–404.8 K |
+
+These masses describe the gas present at one instant in a steady flow.
+For example, the 10% region in wind contains about 1.50 kg of exhaust
+and 7.43 kg of entrained air. A mass flow rate would have units of kg/s.
+Compare this with 57,787 m³ for the entire wind envelope, most of it
+dilute gas near ambient conditions. The choice of boundary matters.
+
+| Row in `part` | How to use it |
+| --- | --- |
+| `retained` | The complete modeled volume or the finite window for an expansion |
+| `core`, `layer` | Add the two to recover the total. Empty regions have no row. |
+| `cell` | Unmixed gas between consecutive cycle boundaries. The mixing layer runs past the cells. |
+| `band` | Add the bands to recover the total. `at_least` is inclusive and `below` exclusive. An empty upper bound includes pure exhaust. |
+| `minimum` | All gas at or above the stated fraction. Compare with the matching outline or GLB. These rows overlap. |
+
+The start and end are path distances. Tip coordinates give the center of
+the corresponding cross section. The widest diameter spans the outside
+of the region, including any hole. The volume and masses exclude holes.
+For temperature, pressure, density, speed, Mach and exhaust fraction,
+the three columns are the lowest value, the volume-weighted mean and the
+highest value on occupied rings. The exhaust mass integrates density
+times local fraction over the same volume.
+
+The [integration](../src/exhaust_plume/products/plume_inventory.py)
+splits each chord at the midpoint where the sample owner changes. It
+integrates the interpolated annuli with the same swept-disk weights used
+for the full shape. If a layer has zero area at one end, the occupied
+end supplies its gas state. Adjacent cells split a shared station at
+the interface. `core_volume_m3` and `layer_volume_m3` in the NPZ retain
+those contributions by native station and ring, summed over adjacent
+segments. The core array is absent if the model has no core. A single section has no volume or inventory table. Resizing
+all lengths by the same factor scales the masses and volumes by its cube.
+
+### How sensitive is the size to resolution?
 
 With 128 mixed rings and 1,281 requested tail stations in place of 32
 and 161, the 1% widths were 27.87 m and 14.90 m. The respective volumes
@@ -468,7 +522,8 @@ With the CLI installed, the command produces the following files.
 | --- | --- |
 | `visual_full.json` | Inputs and digest, discharge, limits, cycle and grid evidence, native extrema, flux checks, requested point and dimensions |
 | `visual_full.csv` | Native stations with center, tangent, radii, 90% and 99% exhaust radii and axis and rim states |
-| `visual_full.npz` | Native sections and rings in SI units, readable with NumPy and `allow_pickle=False` |
+| `visual_full_regions.csv` | Dimensions, mass and gas properties by region and cell for positive volumes |
+| `visual_full.npz` | Native sections, rings and volumes in SI units, readable with NumPy and `allow_pickle=False` |
 | `visual_full.glb` | Closed outer surface with vertex colors |
 | `visual_full_cutaway.glb` | Closed half plume exposing the center and rings |
 | `visual_full.html` | Standalone interactive preview, omitted with `--no-preview` |

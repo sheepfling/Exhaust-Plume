@@ -11,7 +11,9 @@ and versioned `plume.*` contracts remain stable.
 ## Start here
 
 - [Explore full plumes](coverage/full.html) in still air or crosswind.
-  Compare [sizes and gas properties](coverage/full_plumes_v1.csv),
+  [Overlay a pair](coverage/full.html#T2-A2-G2-under-wind?pair=10)
+  and compare [sizes and gas properties](coverage/full_plumes_v1.csv),
+  [gas by region and cell](coverage/full_regions_v1.csv),
   [threshold sensitivity](coverage/full_sensitivity_v1.csv),
   [pressure measurements](coverage/pressure.html),
   [velocity, width and temperature measurements](coverage/mixing.html) and

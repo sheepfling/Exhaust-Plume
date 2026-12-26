@@ -14,7 +14,9 @@ identified in the [product map](docs/README.md#product-map).
 
 **How big is the full plume?** Start with the [offline explorer](docs/coverage/full.html).
 Compare 1,871 steady cases across ambient and reservoir pressures, altitude,
-circular nozzle design and wind. Inspect gas states inside the plume, the
+circular nozzle design and wind. [Overlay still air and wind](docs/coverage/full.html#T2-A2-G2-under-wind?pair=10)
+or [download dimensions, gas mass and properties by region](docs/coverage/full_regions_v1.csv).
+Inspect gas states inside the plume, the
 width carrying 90% of exhaust flow and the distances to pressure decay,
 temperature recovery and local dilution. Select a minimum local exhaust
 fraction to measure its volume or export only that region. Set a custom
