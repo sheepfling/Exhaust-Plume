@@ -1,0 +1,28 @@
+{
+  "schema": "sonic-extremes-v1",
+  "base": "../mixed_start_v1/protocol.json",
+  "base_sha256": "38e5c532576bdda6adf000bedf3a6e6f9938cfd51f7bb3e0398038181939afa6",
+  "source_sha256": "35745cc7d194d6fdf4613f32c9051f4741a2afe7c695f80c39c20c0ed9971314",
+  "known": "The standard controls, isentropic launches and direct inlet cases for exit pressure up to four times ambient have been examined. The supersonic exterior pressure screen is in progress. The direct Mach 1 inlet results at larger pressure ratios are unknown.",
+  "scope": "At the reference supply, take every convergent nozzle with an underexpanded sonic exit at more than four times ambient pressure in continuum air. Use the direct sonic boundary from sonic_face_v1 and the mixed_extremes_v1 order. Fix unit handoff scale, restore the guide ID and remove verification rings before hashing the sorted list of source ID and input digest pairs.",
+  "launches": 14,
+  "overexpanded": 0,
+  "underexpanded": 14,
+  "order": [
+    "radial-12",
+    "late",
+    "radial-16",
+    "long-buffer",
+    "axial",
+    "march-step",
+    "radial-24",
+    "radial-32",
+    "radial-48",
+    "radial-64"
+  ],
+  "screen": 2,
+  "decision": "Retain both the 12-ring nominal and the 16-ring delayed trial for every source. If either fails decay or the local total pressure check, stop that source. Otherwise continue in the stated order, stopping after the first unsuccessful trial. Unattempted trials remain explicitly unevaluated. Record completed cycles separately from a decay endpoint and distinguish local gain from a numerical stop. Keep the physical handoff, outlet, convergence tolerances and all-grid criteria from the base protocol. An independent audit error invalidates the run.",
+  "retention": "Require all ten completed pressure checks before coupling the nominal 32-ring field on all three mixing grids. Display both winds only where each separately has single-valued geometry and closes the four flux checks. Treat every field as a conditional overlay at the same launch. No credit for an additional nozzle, atmosphere, validated point or primary train. Do not replace a standard field.",
+  "caution": "The axisymmetric choked exit is an idealized boundary. Dilution, external turning and axial pressure equilibration at extreme expansion are unresolved. These calculations do not establish the number of physical shock cells. The absence of a retained field is not evidence against a train.",
+  "production_claim_allowed": false
+}
