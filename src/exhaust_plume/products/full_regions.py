@@ -10,6 +10,7 @@ from scipy.optimize import brentq
 
 from exhaust_plume.models.plume.full_plume import PlumeFlow, PlumeSections, solve_full_plume, terminal_dilution
 from exhaust_plume.models.plume.full_source import FullPlumeCase
+from exhaust_plume.models.plume.pressure_transfer import PressureLayer, TransferField
 from exhaust_plume.models.shock_train.annular import exit_rings
 
 
@@ -358,43 +359,58 @@ def _station(s: PlumeSections, arc: float):
 ####
 
 
-def sample_sr(flow: PlumeFlow, arc_m: float, radius_m: float) -> RegionState | None:
+def sample_sr(flow: PlumeFlow | TransferField, arc_m: float, radius_m: float) -> RegionState | None:
   """Continuous linearly interpolated boundaries and nearest occupied station state."""
   if not isfinite(arc_m) or not isfinite(radius_m):
     raise ValueError('Arc and radius must be finite')
   ####
-  if arc_m < 0 or radius_m < 0 or arc_m > flow.sections.arc_m[-1]:
+  s = flow.parent.sections if isinstance(flow, TransferField) else flow.sections
+  if arc_m < 0 or radius_m < 0 or arc_m > s.arc_m[-1]:
     return None
   ####
   return _state(flow, arc_m, radius_m, 0.)
 ####
 
 
-def _state(flow: PlumeFlow, arc_m: float, radius_m: float, tol: float) -> RegionState | None:
+def _state(field: PlumeFlow | TransferField, arc_m: float, radius_m: float, tol: float) -> RegionState | None:
+  flow = field.parent if isinstance(field, TransferField) else field
   s, core = flow.sections, flow.core.sections
+  shape = field if isinstance(field, TransferField) else s
   i, j, t, owner = _station(s, arc_m)
   # Interpolating arc and then recovering the fraction loses precision
   # when the last core radius is tiny compared with its arc coordinate.
   if i != j and 0 < t < 1:
-    gradient = max(abs(s.radius_m[j]-s.radius_m[i]), abs(s.core_radius_m[j]-s.core_radius_m[i]))/(s.arc_m[j]-s.arc_m[i])
+    gradient = max(abs(shape.radius_m[j]-shape.radius_m[i]), abs(shape.core_radius_m[j]-shape.core_radius_m[i]))/(s.arc_m[j]-s.arc_m[i])
     tol += max(tol, 4*ulp(arc_m))*gradient
   ####
-  rim = float((1-t)*s.radius_m[i]+t*s.radius_m[j])
-  boundary = float((1-t)*s.core_radius_m[i]+t*s.core_radius_m[j])
+  rim = float((1-t)*shape.radius_m[i]+t*shape.radius_m[j])
+  boundary = float((1-t)*shape.core_radius_m[i]+t*shape.core_radius_m[j])
   if radius_m > rim+max(tol, 8*ulp(rim)):
     return None
   ####
   radius_m = min(rim, radius_m)
   if core is not None and boundary > 0 and radius_m <= boundary+max(tol, 8*ulp(boundary)):
-    if s.core_radius_m[owner] == 0.:
+    if shape.core_radius_m[owner] == 0.:
       owner = i
     ####
-    edges = (1-t)*s.core_scale[i]*core.outer_radius_m[i] + t*s.core_scale[j]*core.outer_radius_m[j]
+    if isinstance(field, TransferField):
+      edges = (1-t)*field.core_edges_m[i]+t*field.core_edges_m[j]
+    else:
+      edges = (1-t)*s.core_scale[i]*core.outer_radius_m[i] + t*s.core_scale[j]*core.outer_radius_m[j]
+    ####
     # Reconstruction in XYZ can lose a few ulps of the center coordinate.
     # At a shared ring wall choose the inner region, including at the rim.
     k = min(int(np.searchsorted(edges, radius_m)), len(edges)-1)
     if k and abs(radius_m-edges[k-1]) <= max(tol, 8*ulp(radius_m)):
-      k -= 1
+      k = int(np.searchsorted(edges, edges[k-1]))
+    ####
+    if isinstance(field, TransferField):
+      # Ordered transfer may have removed the outer ring completely
+      # at the nearest station. Use the other occupied end of the chord.
+      left = field.core_edges_m[owner, k-1] if k else 0.
+      if field.core_edges_m[owner, k] == left:
+        owner = j if owner == i else i
+      ####
     ####
     radius_m = min(radius_m, float(edges[k]))
     cell = next((c.index for c in reversed(flow.core.cells[:flow.completed_cells])
@@ -409,8 +425,8 @@ def _state(flow: PlumeFlow, arc_m: float, radius_m: float, tol: float) -> Region
   if s.layer_mass_flow_kgps[owner] == 0:
     owner = j
   ####
-  if flow.profile is not None:
-    layer = flow.profile
+  layer = field.layer if isinstance(field, TransferField) else flow.profile
+  if layer is not None:
     edges = (1-t)*layer.outer_radius_m[i]+t*layer.outer_radius_m[j]
     k = min(int(np.searchsorted(edges, radius_m)), len(edges)-1)
     if edges[k] <= boundary:
@@ -420,14 +436,15 @@ def _state(flow: PlumeFlow, arc_m: float, radius_m: float, tol: float) -> Region
     elif k and edges[k-1] > boundary and abs(radius_m-edges[k-1]) <= max(tol, 8*ulp(radius_m)):
       k = int(np.searchsorted(edges, edges[k-1]))
     ####
-    wall = layer.outer_radius_m[owner, k-1] if k else s.core_radius_m[owner]
+    wall = layer.outer_radius_m[owner, k-1] if k else shape.core_radius_m[owner]
     if layer.outer_radius_m[owner, k] == wall:
       owner = j if owner == i else i
     ####
+    pressure = float(layer.pressure_Pa[owner, k]) if isinstance(layer, PressureLayer) else flow.case.ambient_pressure_Pa
     return RegionState(
       f'layer-{owner:05d}-{k:03d}', 'shear-layer' if boundary else 'mixed', None, owner, k,
       float(arc_m), min(float(radius_m), float(edges[k])), float(edges[k-1]) if k else boundary, float(edges[k]),
-      float(layer.temperature_K[owner, k]), flow.case.ambient_pressure_Pa, float(layer.density_kgpm3[owner, k]),
+      float(layer.temperature_K[owner, k]), pressure, float(layer.density_kgpm3[owner, k]),
       float(layer.mach[owner, k]), float(layer.velocity_mps[owner, k]), 0., float(layer.exhaust_fraction[owner, k]),
     )
   ####
@@ -439,19 +456,20 @@ def _state(flow: PlumeFlow, arc_m: float, radius_m: float, tol: float) -> Region
 ####
 
 
-def sample_xyz(flow: PlumeFlow, x_m: float, y_m: float, z_m: float) -> RegionState | None:
+def sample_xyz(flow: PlumeFlow | TransferField, x_m: float, y_m: float, z_m: float) -> RegionState | None:
   """Invert the swept disks in nozzle coordinates, including their flat end caps."""
   point = np.asarray([x_m, y_m, z_m], dtype=float)
   if not np.isfinite(point).all():
     raise ValueError('Coordinates must be finite')
   ####
-  s = flow.sections
+  s = flow.parent.sections if isinstance(flow, TransferField) else flow.sections
+  shape = flow if isinstance(flow, TransferField) else s
   offsets = point-s.center_m
   signs = np.einsum('ij,ij->i', offsets, s.tangent)
-  tol = 16*ulp(max(float(np.max(np.abs(point))), float(s.radius_m[0])))
+  tol = 16*ulp(max(float(np.max(np.abs(point))), float(shape.radius_m[0])))
   for k in np.flatnonzero(abs(signs) <= tol):
     r = float(np.linalg.norm(offsets[k]))
-    if r <= s.radius_m[k]+tol:
+    if r <= shape.radius_m[k]+tol:
       return _state(flow, float(s.arc_m[k]), r, tol)
     ####
   ####
@@ -463,7 +481,7 @@ def sample_xyz(flow: PlumeFlow, x_m: float, y_m: float, z_m: float) -> RegionSta
     ####
     t = .5 if abs(plane(.5)) <= tol else brentq(plane, 0., 1., xtol=ulp(0.))
     r = float(np.linalg.norm((1-t)*offsets[k]+t*offsets[k+1]))
-    rim = float((1-t)*s.radius_m[k]+t*s.radius_m[k+1])
+    rim = float((1-t)*shape.radius_m[k]+t*shape.radius_m[k+1])
     if r <= rim+tol:
       arc = float((1-t)*s.arc_m[k]+t*s.arc_m[k+1])
       return _state(flow, arc, r, tol)

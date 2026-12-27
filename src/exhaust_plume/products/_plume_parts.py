@@ -14,7 +14,7 @@ from pathlib import Path
 import numpy as np
 
 from exhaust_plume.contracts import canonical_digest
-from exhaust_plume.models.shock_train.mixed import MixedStart, SonicFaceStart
+from exhaust_plume.models.shock_train.mixed import MixedStart, RampedStart, SonicFaceStart, TwoSidedStart
 from exhaust_plume.products._full_mesh import CHANNELS, _binary_parts, _colors, display_indices
 from exhaust_plume.products.full_regions import PlumeFlow, _layer_values, section_frame
 from exhaust_plume.products.plume_inventory import PlumeInventory, spatial_inventory
@@ -212,6 +212,9 @@ def parts_glb(flow: PlumeFlow, *, channel: str = 'temperature', segments: int = 
   sampled = _stations(flow, parts, segments)
   info = {
     **({'sonic_inlet': True} if isinstance(flow.case.march, SonicFaceStart) else {}),
+    **({'axial_relaxation': 'two-sided'} if isinstance(flow.case.march, TwoSidedStart) else {}),
+    **({'pressure_ramp_steps_per_ring': flow.case.march.pressure_ramp_steps_per_ring}
+       if isinstance(flow.case.march, RampedStart) else {}),
     **({'mixed_handoff_diameters': flow.case.march.mixed_handoff_diameters}
        if isinstance(flow.case.march, MixedStart) else {}),
     'case_id': flow.case.case_id, 'source_digest_sha256': canonical_digest(flow.case),

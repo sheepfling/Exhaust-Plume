@@ -144,9 +144,10 @@ const label=complete?'Whole plume':windowOnly?'Expansion window':'Retained gas';
 put('source',m(wind.exit_diameter_m)+' exit  ·  area ratio '+fmt(wind.area_ratio)+'  ·  Mach '+fmt(wind.exit.mach)+
     '  ·  '+fmt(wind.exit.mass_flow_kgps)+' kg/s  ·  '+fmt(wind.exit.temperature_K)+' K at '+fmt(wind.exit.pressure_Pa)+' Pa');
 put('conditions','Ambient '+fmt(config.ambient_pressure_Pa)+' Pa and '+fmt(config.ambient_temperature_K)+' K. Wind (x, y, z) = '+xyz(vector)+' m/s.');
-put('wind',windowOnly?'Wind uncoupled':fmt(speed)+' m/s '+(cross?'wind':'coflow'));
+put('wind',windowOnly?'Wind uncoupled':fmt(speed)+' m/s '+(wind.counterflow?'toward nozzle':cross?'wind':'coflow'));
 el('layerWarning').hidden=!members.some(c=>c.regions.some(p=>p.part==='layer'));
 const warnings=[];
+if(wind.counterflow)warnings.push('Forward gas only. The momentum balance reaches zero at '+fmt(wind.counterflow.zero_impulse_m)+' m. Gas turning back is outside this view.');
 if(windowOnly)warnings.push('Open expansion window. The model omits entrainment and wind coupling here. Both outlines coincide and the full extent is unknown.');
 else if(!complete)warnings.push('Only the retained portion is shown where mixing has no endpoint.');
 if(wind.route==='bulk')warnings.push('Bulk size estimate. The pressure cells and their endpoint are unresolved.');

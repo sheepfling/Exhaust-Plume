@@ -212,14 +212,18 @@ class FullPlumeCase(_FiniteModel):
   verification_rings: tuple[int | PressureTrial, ...] = ()
   unresolved_envelope: bool = False
 
+  def _check_axial_wind(self) -> None:
+    if self.wind_mps[0] < 0:
+      raise ValueError('Reverse axial flow requires a stagnation or recirculation model')
+    ####
+  ####
+
   @model_validator(mode='after')
   def validate_inputs(self) -> FullPlumeCase:
     if self.ambient_pressure_Pa >= self.total_pressure_Pa:
       raise ValueError('Positive discharge requires a total pressure above ambient')
     ####
-    if self.wind_mps[0] < 0:
-      raise ValueError('Reverse axial flow requires a stagnation or recirculation model')
-    ####
+    self._check_axial_wind()
     if self.ambient_pressure_Pa == 0 and self.wind_speed:
       raise ValueError('A vacuum has no ambient mass to provide a wind')
     ####

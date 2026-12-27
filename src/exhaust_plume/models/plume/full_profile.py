@@ -172,15 +172,29 @@ def radial_layer(case: FullPlumeCase, source: Discharge, s: PlumeSections) -> La
   if profile is None or not wet.any():
     return None
   ####
-  n = profile.nodes
+  f, shares = concentration(profile, s.layer_exhaust_fraction[wet])
+  return _layer_states(case, source, s, wet, f, f, shares)
+####
+
+
+def _layer_states(case: FullPlumeCase, source: Discharge, s: PlumeSections, wet: np.ndarray,
+                  f: np.ndarray, speed_fraction: np.ndarray, shares: np.ndarray) -> LayerRings:
+  """Close the gas and annulus area from two mass-averaged profiles on the same intervals."""
+  n = f.shape[1]
   mean = s.layer_exhaust_fraction[wet, None]
-  f, shares = concentration(profile, mean[:, 0])
   jet = source.impulse_mps*s.tangent[wet, :1]
   air = s.tangent[wet] @ np.array(case.wind_mps)[:, None]
-  # While the core is present it also turns. The remaining tangential
-  # momentum fixes this common multiplier. It becomes one in the tail.
-  adjustment = s.layer_velocity_mps[wet, None]/(mean*jet+(1-mean)*air)
-  velocity = adjustment*(f*jet+(1-f)*air)
+  if case.wind_mps[0] < 0.:
+    # Only the forward branch is represented in an opposing stream.
+    # Distribute the layer's remaining positive impulse in proportion
+    # to local jet fraction. The return flow is outside this section.
+    velocity = speed_fraction*(s.layer_velocity_mps[wet, None]/mean)
+  else:
+    # While the core is present it also turns. The remaining tangential
+    # momentum fixes this common multiplier. It becomes one in the tail.
+    adjustment = s.layer_velocity_mps[wet, None]/(mean*jet+(1-mean)*air)
+    velocity = adjustment*(speed_fraction*jet+(1-speed_fraction)*air)
+  ####
   gas, ambient = case.gas, case.ambient_gas
   re, ra = gas.specific_gas_constant_JpkgK, ambient.specific_gas_constant_JpkgK
   cp, cpa = gas.specific_heat_pressure_JpkgK, ambient.specific_heat_pressure_JpkgK

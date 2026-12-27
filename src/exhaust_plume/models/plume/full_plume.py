@@ -123,6 +123,9 @@ def terminal_dilution(case: FullPlumeCase, source: Discharge) -> dict[str, float
   then fall. Starting at infinite dilution, find the FIRST violation as
   source fraction increases. This gives the last crossing downstream.
   """
+  if case.wind_mps[0] < 0.:
+    raise ValueError('Use solve_counterflow for the forward portion of an opposed jet')
+  ####
   if case.profile is not None and case.profile.local_limits:
     return local_dilution(case, source)
   ####
@@ -168,6 +171,9 @@ def _equations(case: FullPlumeCase, e: Discharge):
   D, m, j = e.diameter_m, e.mass_flow_kgps, e.impulse_mps
   pa, ta, w = case.ambient_pressure_Pa, case.ambient_temperature_K, case.wind_speed
   axial, transverse = case.wind_mps[0], case.crosswind_speed
+  if case.wind_mps[0] < 0.:
+    raise ValueError('Use solve_counterflow for the forward portion of an opposed jet')
+  ####
   if axial >= j:
     raise ValueError('Coflow must be slower than the effective exhaust impulse per unit mass')
   ####
@@ -256,6 +262,47 @@ def _turn_grid(grid: np.ndarray, wind: float, impulse: float, case: FullPlumeCas
 ####
 
 
+def _core_scale(case: FullPlumeCase, core: CoreFlow, q: np.ndarray):
+  scale = np.exp(-case.mixing.core_radius_exponent*q)
+  if core.fade_start_m is not None:
+    # Dissolve the residual core over the confirmed weak cycles, or the
+    # explicitly approximate pressure-recovery interval for a bulk case.
+    z = np.clip((core.x_m[:len(q)]-core.fade_start_m)/(core.x_m[-1]-core.fade_start_m), 0., 1.)
+    scale *= (1-z)**2*(1+2*z)
+  elif core.sections is None:
+    scale[:] = 0.
+  ####
+  return scale
+####
+
+
+def _tail_events(case: FullPlumeCase, grid: np.ndarray, events: dict[str, float], extra_dilutions: tuple[float, ...] = ()):
+  # Retain the actual threshold stations independent of sampling density.
+  # Keep neighboring event nodes distinct from roundoff duplicates.
+  nodes = [*events.values(), *(-log(f) for f in (.5, .1, .05, .01)), *extra_dilutions]
+  if isinstance(case.profile, AlignedMixing):
+    # Once the core has transferred, the layer mean is exp(-q).
+    # Retain the end of the pure plateau and both contacts of each
+    # requested level with the peak and rim of the linear ramp.
+    rim = case.profile.rim_fraction
+    plateau = -log(.5*(1.+rim))
+    nodes.append(plateau)
+    for f in case.profile.concentration_edges:
+      nodes.append(plateau-log(f))
+      if f < rim:
+        nodes.append(plateau+log(rim)-log(f))
+      ####
+    ####
+  ####
+  for event in nodes:
+    if grid[0]+1.e-10 < event < grid[-1]-1.e-10 and np.min(abs(grid-event)) > 1.e-10:
+      grid = np.insert(grid, np.searchsorted(grid, event), event)
+    ####
+  ####
+  return grid
+####
+
+
 def _trajectory(case: FullPlumeCase, core: CoreFlow, extra_dilutions: tuple[float, ...] = ()):
   e = core.source
   D, j, w, mixing = e.diameter_m, e.impulse_mps, case.crosswind_speed, case.mixing
@@ -263,15 +310,7 @@ def _trajectory(case: FullPlumeCase, core: CoreFlow, extra_dilutions: tuple[floa
   ref = core.x_m/D
   near = _integrate(along_reference, ref, np.zeros(4)) if len(ref) > 1 else np.zeros((4, 1))
   s, x, y, q = near
-  scale = np.exp(-mixing.core_radius_exponent*q)
-  if core.fade_start_m is not None:
-    # Dissolve the residual core over the confirmed weak cycles, or the
-    # explicitly approximate pressure-recovery interval for a bulk case.
-    z = np.clip((core.x_m-core.fade_start_m)/(core.x_m[-1]-core.fade_start_m), 0., 1.)
-    scale *= (1-z)**2*(1+2*z)
-  elif core.sections is None:
-    scale[:] = 0.
-  ####
+  scale = _core_scale(case, core, q)
   drivers = ()
   if core.has_tail:
     events = terminal_dilution(case, e)
@@ -291,28 +330,7 @@ def _trajectory(case: FullPlumeCase, core: CoreFlow, extra_dilutions: tuple[floa
       if isinstance(mixing, BendLimitedMixing):
         grid = _turn_grid(grid, w, j, case)
       ####
-      # Retain the actual threshold stations independent of sampling density.
-      # Keep neighboring event nodes distinct from roundoff duplicates.
-      nodes = [*events.values(), *(-log(f) for f in (.5, .1, .05, .01)), *extra_dilutions]
-      if isinstance(case.profile, AlignedMixing):
-        # Once the core has transferred, the layer mean is exp(-q).
-        # Retain the end of the pure plateau and both contacts of each
-        # requested level with the peak and rim of the linear ramp.
-        rim = case.profile.rim_fraction
-        plateau = -log(.5*(1.+rim))
-        nodes.append(plateau)
-        for f in case.profile.concentration_edges:
-          nodes.append(plateau-log(f))
-          if f < rim:
-            nodes.append(plateau+log(rim)-log(f))
-          ####
-        ####
-      ####
-      for event in nodes:
-        if q[-1]+1.e-10 < event < q_stop-1.e-10 and np.min(abs(grid-event)) > 1.e-10:
-          grid = np.insert(grid, np.searchsorted(grid, event), event)
-        ####
-      ####
+      grid = _tail_events(case, grid, events, extra_dilutions)
       tail = _integrate(along_dilution, grid, near[:3, -1])
       s, x, y = np.concatenate((near[:3], tail[:, 1:]), axis=1)
       q = np.r_[q, grid[1:]]
@@ -507,6 +525,9 @@ def audit_plume(case: FullPlumeCase, core: CoreFlow, s: PlumeSections, profile: 
 
 def solve_full_plume(case: FullPlumeCase, *, reference: AnnularTrain | None = None) -> PlumeFlow:
   """Solve a case and audit its actual geometry before exposing any results."""
+  if case.wind_mps[0] < 0.:
+    raise ValueError('Use solve_counterflow for the forward portion of an opposed jet')
+  ####
   source = discharge(case)
   if isinstance(case.mixing, BendLimitedMixing) and source.branch not in ('unchoked', 'internal-shock'):
     raise ValueError('Use a bend limit only for a pressure-matched subsonic discharge')
@@ -522,7 +543,7 @@ def still_air_control(flow: PlumeFlow) -> PlumeFlow:
   Only the wind vector and its optional transverse turn constraint change.
   The full core is available even if the first path stopped at a length limit.
   """
-  spec = flow.case.model_dump()
+  spec = flow.case.model_dump(exclude={'counterflow', 'minimum_speed_ratio'})
   spec['wind_mps'] = (0., 0., 0.)
   spec['mixing'].pop('minimum_bend_radii', None)
   case = FullPlumeCase.model_validate(spec)

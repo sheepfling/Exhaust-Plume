@@ -522,7 +522,7 @@ function initialize(){
  const route=info.route,free=route==='free';
  set('title',(info.conditional_bend?'Conditional bend':free?'Expansion window':info.wind_coupled&&wind?'Curved plume':'Straight plume'));
  set('case',info.case_id+' · '+unit(info.ambient_pressure_Pa,'Pa')+' ambient · '+unit(wind,'m/s')+' transverse wind'+
-     (coflow?' · '+unit(coflow,'m/s')+' following air':''));
+     (coflow<0?' · '+unit(-coflow,'m/s')+' toward nozzle':coflow?' · '+unit(coflow,'m/s')+' following air':''));
  set('end',unit(whole.end_m));
  set('widest',unit(whole.maximum_diameter_m));set('count',info.completed_cells||(['matched','subsonic'].includes(route)?'0':'—'));
  set('diam',unit(info.exit_diameter_m));
@@ -551,7 +551,7 @@ function initialize(){
   const reservoir=info.reservoir_temperature_K+' K · γ '+info.gamma;
   const air=info.ambient_pressure_Pa?unit(info.ambient_pressure_Pa,'Pa')+' at '+unit(info.ambient_temperature_K,'K'):'Vacuum';
   set('case',family+' '+fmt(info.area_ratio)+'∶1'+angle+' · '+reservoir+' · '+air+
-      (wind?' · '+unit(wind,'m/s')+' crosswind':'')+(coflow?' · '+unit(coflow,'m/s')+' following air':''))
+      (wind?' · '+unit(wind,'m/s')+' crosswind':'')+(coflow<0?' · '+unit(-coflow,'m/s')+' toward nozzle':coflow?' · '+unit(coflow,'m/s')+' following air':''))
  }
  if(cellsOnly){
   $('title').append(' · Pressure cells');
@@ -565,9 +565,10 @@ function initialize(){
  if(info.minimum_exhaust_fraction){
   const minimum=fmt(100*info.minimum_exhaust_fraction)+'%';
   $('title').append(' · ≥ '+minimum);
-  msg.push('Dimensions and GLB cover gas with at least '+minimum+' exhaust by mass. The entire dilute plume ends at '+unit(info.plume_end_m)+'.');
+  msg.push('Dimensions and GLB cover gas with at least '+minimum+' exhaust by mass.'+(info.plume_end_m==null?' Only the retained portion is shown.':' The entire dilute plume ends at '+unit(info.plume_end_m)+'.'));
   set('all','Selected gas')
  }
+ if(info.wind_mps?.[0]<0)msg.push('Forward portion in opposing air. A cut face marks the extent of the data. The turn and returning gas are unresolved.');
  if(info.conditional_bend)msg.push('The bend limit reduces uptake through sharp turns. Extent depends on this assumption.');
  if(info.conditional_bend&&info.minimum_bend_radii)msg.push('Assumed minimum bend radius of '+fmt(info.minimum_bend_radii)+' times the widest plume radius so far.');
  if(info.conditional_bend&&info.upstream_m>0)msg.push('The envelope extends '+unit(info.upstream_m)+' behind the exit plane. The model omits hardware.');

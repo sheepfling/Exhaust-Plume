@@ -50,7 +50,7 @@ def _export_zones(args: Namespace, time_s: float) -> tuple[Path, ...]:
       ambient_temperature_K=args.ambient_temperature, total_pressure_Pa=args.total_pressure,
       total_temperature_K=args.total_temperature, gamma=args.gamma,
       mixing_limits=tuple(args.mixing_limits) if args.mixing_limits else None,
-      coflow_mps=args.coflow,
+      coflow_mps=args.coflow, counterflow_mps=args.counterflow,
       export_selection_glb=bool(args.selection_glb),
       conditions=tuple(GasLimit(name, op, float(v)) for name, op, v in (args.where or ())),
       crosswind_mps=None if args.crosswind is None else (args.crosswind[0], args.crosswind[1]),
@@ -129,6 +129,8 @@ def main(argv: list[str] | None = None) -> int:
                       help='With --full, set signed transverse wind components in m/s, preserving axial flow.')
   parser.add_argument('--coflow', type=float, metavar='MPS',
                       help='With --full, set a following stream along positive x, preserving transverse wind.')
+  parser.add_argument('--counterflow', type=float, metavar='MPS',
+                      help='With --full, solve the forward region against a positive opposing speed in m/s. Start with zero wind.')
   parser.add_argument('--total-pressure', type=float, metavar='PA',
                       help='With --full, set reservoir total pressure in Pa.')
   parser.add_argument('--total-temperature', type=float, metavar='K',
@@ -184,7 +186,7 @@ def main(argv: list[str] | None = None) -> int:
   args = parser.parse_args(argv)
 
   if args.mode != 'full':
-    for key in ('nozzle_family', 'area_ratio', 'throat_area', 'lip_angle', 'altitude_km', 'ambient_pressure', 'ambient_temperature', 'crosswind', 'coflow', 'total_pressure', 'total_temperature',
+    for key in ('nozzle_family', 'area_ratio', 'throat_area', 'lip_angle', 'altitude_km', 'ambient_pressure', 'ambient_temperature', 'crosswind', 'coflow', 'counterflow', 'total_pressure', 'total_temperature',
                 'free_density_ratio', 'angular_expansion', 'minimum_bend_radii', 'sonic_start', 'mixed_start', 'split_regions', 'align_exhaust',
                 'pressure_budget', 'pressure_grids', 'pressure_checks', 'fine_pressure_checks', 'extended_pressure_checks', 'pressure_tolerance', 'persistence_cells',
                 'mixing_resolution', 'gamma', 'mixing_limits', 'where', 'selection_glb', 'summary', 'compare_still'):

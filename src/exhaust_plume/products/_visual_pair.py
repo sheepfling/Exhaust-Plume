@@ -49,12 +49,13 @@ def pair_member(
     'concentration_regions', 'audit', 'uniform_atmosphere_caution', 'ranges', 'claim_limits', 'mesh_minimum_exhaust',
   )
   summary = {key: record[key] for key in keys}
-  for key in ('sample', 'gas_selection'):
+  for key in ('sample', 'gas_selection', 'counterflow'):
     if key in record:
       summary[key] = record[key]
     ####
   ####
-  summary['pressure_stops'] = [dict(rings=g['rings'], step_divisor=g.get('step_divisor', 1), stop=g['stop'], cells=g['cells'])
+  summary['pressure_stops'] = [dict(rings=g['rings'], step_divisor=g.get('step_divisor', 1),
+                                    stop='forward limit' if g.get('beyond_forward_limit') else g['stop'], cells=g['cells'])
                                for g in record['radial_checks'] if g['coupled_candidate_m'] is None]
   summary.update(member=label, files=[p.name for p in files], pressure_trials=len(record['radial_checks']))
   # The gas breakdowns and conservation ledgers are in each member's JSON.

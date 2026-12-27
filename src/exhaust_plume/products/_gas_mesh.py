@@ -48,10 +48,10 @@ def _links(edges):
 ####
 
 
-def _samples(flow, rows, key):
+def _sample_columns(flow, rows, keys):
   """Return one-sided inner and outer values, including a vanishing ring."""
   runs = np.asarray(rows)
-  values = np.zeros((len(rows), 2))
+  values = np.zeros((len(rows), 2, len(keys)))
   s = flow.sections
   for phase in (0, 1):
     use = runs[:, 1] == phase
@@ -64,7 +64,7 @@ def _samples(flow, rows, key):
     else:
       widths = np.diff(radial_edges(flow), prepend=0., axis=1)
     ####
-    field = np.broadcast_to(_fields(flow, phase, len(widths))[key], widths.shape)
+    fields = _fields(flow, phase, len(widths))
     h, _, first, past = runs[use, :4].astype(int).T
     i, j = (h+1)//2, h//2+1-h%2
     for side, r in enumerate((first, past-1)):
@@ -72,10 +72,18 @@ def _samples(flow, rows, key):
       if not np.all(widths[station, r] > 0.):
         raise ValueError('Boundary ring has no occupied state')
       ####
-      values[use, side] = field[station, r]
+      for index, key in enumerate(keys):
+        field = np.broadcast_to(fields[key], widths.shape)
+        values[use, side, index] = field[station, r]
+      ####
     ####
   ####
   return values
+####
+
+
+def _samples(flow, rows, key):
+  return _sample_columns(flow, rows, (key,))[:, :, 0]
 ####
 
 
@@ -112,7 +120,7 @@ def _display_stations(groups, samples, planes, axes, diameter, limits):
   space = np.minimum(np.where(r > 0., r, diameter), np.minimum(diameter, gap))
   tol = np.maximum(5.e-4*space, 1.e-14*diameter)
   values = samples[run.astype(int), ((k > h) | ((k == h) & (r > s))).astype(int)]
-  scale = max((limits[1]-limits[0])*.01, np.finfo(float).tiny)
+  scale = np.maximum((limits[1]-limits[0])*.01, np.finfo(float).tiny)
   data = np.column_stack((planes[h, 1:4], axes[h]*r[:, None], r, values))
   x = planes[h, 0]
   keep = pin.copy()
@@ -140,7 +148,8 @@ def _display_stations(groups, samples, planes, axes, diameter, limits):
       ####
       t = (x[inside]-x[left])/(x[right]-x[left])
       error = np.abs(data[inside]-data[left]-t[:, None]*(data[right]-data[left]))
-      score = np.maximum(error[:, :7].sum(axis=1)/tol[inside], error[:, 7]/scale)
+      color = error[:, 7:]/scale
+      score = np.maximum(error[:, :7].sum(axis=1)/tol[inside], color.max(axis=1))
       j = int(np.argmax(score))
       if score[j] > 1.:
         pivot = a+1+j
@@ -196,12 +205,8 @@ def _solid(edges, samples, planes, axes, binormal, segments):
 ####
 
 
-def selection_glb(flow: PlumeFlow, report: dict, *, channel: str = 'temperature', segments: int = 40,
-                  compact: bool = True) -> bytes:
-  """Revolve all connected gas components with one shared color scale in SI units."""
-  if channel not in CHANNELS or not 8 <= segments <= 512:
-    raise ValueError('Choose a supported scalar and 8 to 512 ring segments')
-  ####
+def _surfaces(flow, report):
+  """Match exposed sides and the local frame once for all display channels."""
   if report['input_sha256'] != canonical_digest(flow.case):
     raise ValueError('The selected gas belongs to another input')
   ####
@@ -219,17 +224,48 @@ def selection_glb(flow: PlumeFlow, report: dict, *, channel: str = 'temperature'
   if owners != geom['component_by_annulus'] or sorted(groups) != [part['component'] for part in parts]:
     raise ValueError('Changed component ownership')
   ####
-  key = CHANNELS[channel]
-  limits = report['summary']['fields'][key][::2]
-  samples = _samples(flow, rows, key)
   planes = _planes(flow)
   _, binormal = section_frame(flow.sections, flow.case.wind_mps)
   axes = np.cross(binormal, planes[:, 4:])
   axes /= np.linalg.norm(axes, axis=1)[:, None]
+  return rows, groups, planes, axes, binormal
+####
+
+
+def _descriptor(flow, report, key, limits, segments):
   info = {k: report[k] for k in ('case_id', 'route', 'stop', 'conditions', 'rule', 'reaches_retained_edge')}
   info.update(source_digest_sha256=report['input_sha256'], units='m', frame_id=flow.case.frame_id,
               model='full-plume-v1', applicability='exploratory', production_claim_allowed=False,
               channel=key, range=limits, sampled_preview=True, ring_segments=segments, part='selection')
+  return info
+####
+
+
+def _scene(flow, report, info):
+  return {
+    **info, 'region_count': len(report['components']), 'selection': report['summary'], 'wind_mps': flow.case.wind_mps,
+    'ambient_pressure_Pa': flow.case.ambient_pressure_Pa, 'ambient_temperature_K': flow.case.ambient_temperature_K,
+    'exit_diameter_m': flow.core.source.diameter_m, 'area_ratio': flow.case.geometry.area_ratio, 'nozzle': flow.case.family,
+    'lip_angle_deg': degrees(flow.case.contour.exit_lip_tangent_angle_rad) if flow.case.contour else 0.,
+    'reservoir_temperature_K': flow.case.total_temperature_K, 'gamma': flow.case.gas.gamma,
+    'wind_coupled': bool(flow.case.wind_speed and flow.core.route != 'free'), 'conditional_bend': flow.bend is not None,
+    'completed_cells': flow.completed_cells, 'shock_end_m': flow.shock_end_m, 'plume_end_m': flow.end_m,
+  }
+####
+
+
+def selection_glb(flow: PlumeFlow, report: dict, *, channel: str = 'temperature', segments: int = 40,
+                  compact: bool = True) -> bytes:
+  """Revolve all connected gas components with one shared color scale in SI units."""
+  if channel not in CHANNELS or not 8 <= segments <= 512:
+    raise ValueError('Choose a supported scalar and 8 to 512 ring segments')
+  ####
+  rows, groups, planes, axes, binormal = _surfaces(flow, report)
+  parts = report['components']
+  key = CHANNELS[channel]
+  limits = report['summary']['fields'][key][::2]
+  samples = _samples(flow, rows, key)
+  info = _descriptor(flow, report, key, limits, segments)
 
   keep = _display_stations(groups, samples, planes, axes, flow.core.source.diameter_m, limits) if compact else None
   angle = 2*pi/segments
@@ -254,15 +290,7 @@ def selection_glb(flow: PlumeFlow, report: dict, *, channel: str = 'temperature'
     ####
   ####
 
-  return _binary_parts(pieces(), scene={
-    **info, 'region_count': len(parts), 'selection': report['summary'], 'wind_mps': flow.case.wind_mps,
-    'ambient_pressure_Pa': flow.case.ambient_pressure_Pa, 'ambient_temperature_K': flow.case.ambient_temperature_K,
-    'exit_diameter_m': flow.core.source.diameter_m, 'area_ratio': flow.case.geometry.area_ratio, 'nozzle': flow.case.family,
-    'lip_angle_deg': degrees(flow.case.contour.exit_lip_tangent_angle_rad) if flow.case.contour else 0.,
-    'reservoir_temperature_K': flow.case.total_temperature_K, 'gamma': flow.case.gas.gamma,
-    'wind_coupled': bool(flow.case.wind_speed and flow.core.route != 'free'), 'conditional_bend': flow.bend is not None,
-    'completed_cells': flow.completed_cells, 'shock_end_m': flow.shock_end_m, 'plume_end_m': flow.end_m,
-  })
+  return _binary_parts(pieces(), scene=_scene(flow, report, info))
 ####
 
 
