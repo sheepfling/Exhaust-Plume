@@ -1,0 +1,12 @@
+{
+  "schema": "mixed-guard-start-v1",
+  "guard_sha256": "c3f309ce4541836109f35fa46a8fd9fa1e700c576076cd3a36e6975d437fdf24",
+  "ramp_sha256": "478dcb29c1cd36418bb3e15d891884e9a6b8350cc15516e36c554a96fa6473de",
+  "known": "At the time of selection the longer Mach 1.36 calculation at sea-level pressure had a transient contact failure on 16 rings. The 5 km case had an invalid volume on both 12-ring trials. A Mach 1.63 run at 5 km completed both trials but triggered the pressure-gain warning. Other longer calculations are in progress.",
+  "question": "Is the numerical startup responsible for the refusal of the longer inlet at the two registered transfer positions?",
+  "selection": "Repeat a longer-inlet study only when all failures are among the numerical startup stops in the ramp protocol. Exclude physical refusals and pressure-gain cautions. Retain the first attempt and compare against every earlier successful trial at the same position and resolution.",
+  "original_steps": 75000,
+  "relative_endpoint_limit": 0.001,
+  "method": "Use the same 15-trial schedule at the registered longer transfer positions. Permit either sign of the contact velocity while iterating toward a stationary inlet. Start from a ramp of 40 steps per ring. At the target pressure require the original stationary forward-flow checks through the outlet buffer. Keep the iteration, step and cell limits fixed. If all tests pass, start the 12 and 32 ring primary trials again with 100 ramp steps per ring. Require every earlier and repeated success to retain the same number of cycles and each wind endpoint within 0.1% on its own grid. Report no size on a failure.",
+  "production_claim_allowed": false
+}
