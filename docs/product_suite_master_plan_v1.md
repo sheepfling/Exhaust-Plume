@@ -418,6 +418,7 @@ marches reach the axial sonic guard before a complete cell. Retain both
 as bulk calculations. The [22 short replays](validation/supplements/nasa_thx5_survey_v1/README.md#where-does-the-supersonic-calculation-break-down)
 isolate the loss of axial Mach near the centerline at 1404 and
 in an interior ring at 1664. Both persist at 1,024 rings.
+
 **WP3-T · Crossing an internal subsonic pocket.** The
 [experimental mixed-flow calculation](mixed_pressure.md) closes the local
 gas equations and conserves the three section fluxes in a 12-ring
@@ -430,6 +431,14 @@ outside the main counts while testing sensitivity to the handoff,
 outlet and grid. Check the first compression, subsequent oscillations
 and hot radius against the existing observations. Treat numerical
 decay and physical dissipation as separate questions.
+
+The [comparison plan](validation/supplements/mixed_start_v1/protocol.json)
+covers 24 trials at each of these two measured points. The next check
+covers 125 supersonic launches with exit pressure from one quarter
+to four times ambient, excluding pressure-matched parallel outlets.
+Run six radial grids and four changes to the calculation at each launch.
+Require agreement on decay and check both winds independently before
+using any of the conditional geometry. This work is in progress.
 
 **Work next on the largest limits to sizing.** The
 [pressure limit study](coverage/pressure_limits.html) identifies

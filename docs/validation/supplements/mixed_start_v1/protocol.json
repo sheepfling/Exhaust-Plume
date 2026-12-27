@@ -1,0 +1,83 @@
+{
+  "id": "mixed-start-v1",
+  "stage": "Exploratory. The NASA observations and several numerical pilots were already seen. No calibration, production or holdout claim.",
+  "source": "../nasa_thx5_survey_v1/protocol.json",
+  "observations": "../nasa_thx5_survey_v1/observations.json",
+  "control": "../nasa_thx5_survey_v1/comparison.json",
+  "points": {
+    "1404": {
+      "date": "08Nov19",
+      "proxy_pairs": 29,
+      "raman": 107,
+      "piv_planes": 0
+    },
+    "1664": {
+      "date": "20Nov19",
+      "proxy_pairs": 65,
+      "raman": 168,
+      "piv_planes": 9
+    }
+  },
+  "controls": {
+    "nodes": 128,
+    "stations": 1281,
+    "pressure_tolerance": 0.01,
+    "persistence": 2,
+    "radial_relaxation": 0.25,
+    "flux_limit": 1e-8,
+    "iteration_limit": 30000,
+    "local_enthalpy_limit": 1e-10,
+    "stationarity_limit": 1e-8,
+    "minimum_buffer_Mx": 1.001,
+    "cycle_gain_limit": 1e-7,
+    "local_stagnation_caution": 0.01
+  },
+  "survey": {
+    "handoff_D": 1,
+    "buffer_D": 0.5,
+    "rings": [8, 12, 16, 24, 32, 48, 64],
+    "changes": [
+      ["earlier", 16, {"mixed_handoff_diameters": 0.25}],
+      ["half", 16, {"mixed_handoff_diameters": 0.5}],
+      ["three-quarters", 16, {"mixed_handoff_diameters": 0.75}],
+      ["later", 16, {"mixed_handoff_diameters": 1.25}],
+      ["late", 16, {"mixed_handoff_diameters": 1.5}],
+      ["double", 16, {"mixed_handoff_diameters": 2}],
+      ["short-buffer", 16, {"buffer_diameters": 0.25}],
+      ["long-buffer", 16, {"buffer_diameters": 1}],
+      ["axial", 16, {"axial_refinement": 2}],
+      ["early-reconstruction", 16, {"first_order_columns": 2}],
+      ["late-reconstruction", 16, {"first_order_columns": 6}],
+      ["pseudo-step", 16, {"pseudo_cfl": 0.21}],
+      ["no-acceleration", 12, {"accelerate": false}],
+      ["march-step", 16, {"cfl": 0.275}],
+      ["axial-fine", 24, {"axial_refinement": 2}],
+      ["late-fine", 32, {"mixed_handoff_diameters": 1.5}],
+      ["long-buffer-fine", 32, {"buffer_diameters": 1}]
+    ],
+    "sampling": "Keep surveyed coordinates and brackets. Score every available THX5 quantity. Use centerline products rho_mean T_mean normalized by reported ambient values for pressure on the specified dates, preserving the covariance bound. Recompute the bulk control at the same stations. No axial shift or alignment to extrema. Also retain the first 6 D of dense calculated centerline results.",
+    "winds_mps": [0, 50],
+    "wind_comment": "Only the still-air comparison has measurements. Crosswind is a separate model run at the same nozzle settings."
+  },
+  "atlas": {
+    "gamma": 1.4,
+    "temperature_K": 800,
+    "reservoir_Pa": 2026500,
+    "throat_m2": 0.01,
+    "ratio": [0.25, 4],
+    "launches": 125,
+    "winds_mps": [0, 50],
+    "scale": "L = max(1, round(sqrt(exit_mach^2 - 1))) in exit diameters using the 64-ring discharge. Keep L fixed. Handoff L, buffer L/2, axial refinement 1/L.",
+    "rings": [12, 16, 24, 32, 48, 64],
+    "changes": [
+      ["late", 16, {"mixed_handoff_diameters": 1.5}],
+      ["long-buffer", 16, {"buffer_diameters": 1}],
+      ["axial", 16, {"axial_refinement": 2}],
+      ["march-step", 16, {"cfl": 0.275}]
+    ],
+    "changes_units": "Multiply axial_refinement by 1/L and handoff and buffer by L. All other values are absolute.",
+    "field_rings": 32,
+    "scope": "Supersonic entries from coverage_gas.anchor_cases in continuum air within the inclusive pressure range, excluding parallel matched jets. Compare to the corresponding primary entry at the same conditions.",
+    "admission": "Keep all recorded failures. Require six radial and four sensitivity trials to reach pressure decay with acceptable fluxes and mean total pressure. Only report 32-ring geometry if local stagnation pressure stays within the stated caution limit on all trials and all three aligned mixing grids give single-valued, complete fields for the specified wind. Compare endpoint and cell ranges separately. Never replace primary entries."
+  }
+}
