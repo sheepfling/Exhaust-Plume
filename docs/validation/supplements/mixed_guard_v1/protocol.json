@@ -1,0 +1,33 @@
+{
+  "schema": "mixed-guard-v1",
+  "parent_sha256": "5ef9002bc3dbc1a7ee09bdc926033a15b26f774086bd69410f53a7529a33b245",
+  "known": "Of the first 196 outer supersonic starts, 41 have a streamwise sonic stop in the first pressure cycle. Of those, seven have a minimum temperature of at least 100 K at every such stop. The original cone extension and Mach 1 inlet calculations have been examined. This is a follow-up to known failures.",
+  "question": "Can a stationary two-dimensional entrance extending past the last accepted station recover a pressure train where a strictly supersonic march met a sonic pocket?",
+  "selection": "Use every source in the completed parent study whose only stop other than decay is the axial sonic limit before the first complete cycle. Require every such trial to have a minimum gas temperature at or above the guide's 100 K caution threshold. Retain the screening evidence for colder launches without assigning them a count.",
+  "minimum_K": 100,
+  "placement": "Let L be the original nominal transfer distance in exit diameters. Divide the farthest accepted pre-sonic distance by half of L and round up. Place the first transfer one half of L beyond that multiple, and the second a further half of L downstream. Preserve the original axial spacing, buffer, iteration controls, flux tolerances, pressure criterion and coupling to the two winds. The interval tests the location of the handoff. It does not estimate a physical shock position.",
+  "half_steps": [
+    1,
+    2
+  ],
+  "screen": 2,
+  "order": [
+    "radial-12",
+    "farther-12",
+    "radial-16",
+    "farther-16",
+    "long-buffer",
+    "axial",
+    "march-step",
+    "radial-24",
+    "farther-24",
+    "radial-32",
+    "farther-32",
+    "radial-48",
+    "farther-48",
+    "radial-64",
+    "farther-64"
+  ],
+  "decision": "Always solve both 12-ring checks. Stop at the first issue after that. Withhold every incomplete train. Require decay without a pressure gain caution on all fifteen trials before building the 32-ring field for still air and a 50 m/s crosswind. Keep counts, inlet lengths, failures and cautions separate from the parent. Never replace a standard result.",
+  "production_claim_allowed": false
+}
