@@ -496,7 +496,7 @@ def export_full(
   altitude_km: float | None = None, ambient_pressure_Pa: float | None = None,
   ambient_temperature_K: float | None = None, crosswind_mps: tuple[float, float] | None = None,
   total_pressure_Pa: float | None = None, total_temperature_K: float | None = None,
-  gamma: float | None = None, mixing_limits: tuple[float, float, float] | None = None,
+  coflow_mps: float | None = None, gamma: float | None = None, mixing_limits: tuple[float, float, float] | None = None,
 ) -> tuple[Path, ...]:
   """Write native arrays, section table and visual geometry as one staged product."""
   names = ['visual_full.json', 'visual_full.csv', 'visual_full.npz', 'visual_full.glb', 'visual_full_cutaway.glb', 'visual_full.html',
@@ -513,7 +513,7 @@ def export_full(
                           exit_diameter_m=exit_diameter_m, lip_angle_deg=lip_angle_deg)
   case = case.with_conditions(
     altitude_km=altitude_km, ambient_pressure_Pa=ambient_pressure_Pa, ambient_temperature_K=ambient_temperature_K,
-    crosswind_mps=crosswind_mps, total_pressure_Pa=total_pressure_Pa, total_temperature_K=total_temperature_K, gamma=gamma,
+    coflow_mps=coflow_mps, crosswind_mps=crosswind_mps, total_pressure_Pa=total_pressure_Pa, total_temperature_K=total_temperature_K, gamma=gamma,
   )
   if mixing_limits is not None:
     case = case.with_mixing_limits(*mixing_limits)

@@ -144,7 +144,7 @@ def _round(value: Any) -> Any:
 
 def _source_columns(c, r, e, suite, height, name, group):
   return {
-    'case_id': c.case_id, 'source_id': name, 'suite': suite, 'group': group, 'shape': 'curved' if c.wind_speed else 'straight',
+    'case_id': c.case_id, 'source_id': name, 'suite': suite, 'group': group, 'shape': 'curved' if c.crosswind_speed else 'straight',
     'nozzle': c.family, 'throat_m2': c.geometry.throat.area_m2, 'area_ratio': c.geometry.area_ratio,
     'lip_angle_deg': r['lip_angle_deg'], 'exit_diameter_m': e.diameter_m,
     'gamma': c.gas.gamma, 'reservoir_K': c.total_temperature_K, 'reservoir_Pa': c.total_pressure_Pa,
@@ -153,7 +153,7 @@ def _source_columns(c, r, e, suite, height, name, group):
     'design_speed_mps': e.design.velocity_mps, 'design_density_kgpm3': e.design.density_kgpm3,
     'design_mass_flow_kgps': e.design.mass_flow_rate_kgps,
     'geopotential_altitude_km': height, 'ambient_Pa': c.ambient_pressure_Pa, 'ambient_K': c.ambient_temperature_K,
-    'crosswind_mps': c.wind_speed, 'wind_coupled': r['wind_coupled'], 'ambient_knudsen': c.ambient_knudsen,
+    'crosswind_mps': c.crosswind_speed, 'wind_coupled': r['wind_coupled'], 'ambient_knudsen': c.ambient_knudsen,
     'crossflow_coefficient': c.mixing.crossflow_coefficient,
     'design_pressure_Pa': e.design.static_pressure_Pa,
     'discharge': e.branch, 'exit_pressure_Pa': e.pressure_Pa, 'exit_temperature_K': e.temperature_K,
@@ -305,7 +305,7 @@ def _sensitivity(case):
       d = dimensions(flow.sections)
       yield _round({
         'reference': case.case_id, 'changed_parameter': knob, 'value': value,
-        'crosswind_mps': c.wind_speed, 'cells': flow.completed_cells, 'shock_end_m': flow.shock_end_m,
+        'crosswind_mps': c.crosswind_speed, 'cells': flow.completed_cells, 'shock_end_m': flow.shock_end_m,
         'stop': flow.stop, 'extent_driver': '+'.join(flow.extent_driver), 'plume_end_m': flow.end_m,
         'axial_m': d.axial_reach_m, 'crosswind_drift_m': d.crosswind_drift_m, 'max_diameter_m': d.maximum_diameter_m,
         'volume_m3': d.volume_m3, **_region_columns([r.summary() for r in concentration_regions(flow)]), 'production_allowed': 'no',

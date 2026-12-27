@@ -26,8 +26,8 @@ def recoveries(flow):
   ####
   case = flow.case
   s, gas = flow.sections, flow.profile
-  if gas is None or not case.profile.local_limits or case.wind_mps != (0., case.wind_speed, 0.):
-    raise ValueError('Expected a planar flow with local mixing limits')
+  if gas is None or not case.profile.local_limits:
+    raise ValueError('Expected a radial flow with local mixing limits')
   ####
   limits = disturbance_limits(flow)
   constraints = (case.extent.temperature_difference_K, case.extent.relative_speed_mps, case.extent.exhaust_fraction)
@@ -42,14 +42,18 @@ def recoveries(flow):
       delta = abs(gas.temperature_K[k:]-case.ambient_temperature_K)
     elif key == 'relative_speed':
       v = gas.velocity_mps[k:]
-      delta = np.hypot(v*s.tangent[k:, :1], v*s.tangent[k:, 1:2]-case.wind_speed)
+      wx, wy, wz = case.wind_mps
+      delta = np.hypot(v*s.tangent[k:, :1]-wx, v*s.tangent[k:, 1:2]-wy)
+      if wz:
+        delta = np.hypot(delta, v*s.tangent[k:, 2:]-wz)
+      ####
     else:
       delta = gas.exhaust_fraction[k:]
     ####
     if np.max(delta) > threshold*(1.+1.e-8):
       raise ValueError(f'{case.case_id} exceeds {key} limit after {distance:g} m')
     ####
-    sites.append([distance, float(s.center_m[k, 0]), float(s.center_m[k, 1]), float(2*s.radius_m[k])])
+    sites.append([distance, float(s.center_m[k, 0]), float(np.hypot(*s.center_m[k, 1:])), float(2*s.radius_m[k])])
   ####
   if not isclose(max(p[0] for p in sites), flow.end_m, rel_tol=1.e-8):
     raise ValueError('Mixing endpoint does not match the latest crossing')

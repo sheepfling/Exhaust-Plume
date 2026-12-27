@@ -214,11 +214,11 @@ class FullPlumeCase(_FiniteModel):
     if self.ambient_pressure_Pa >= self.total_pressure_Pa:
       raise ValueError('Positive discharge requires a total pressure above ambient')
     ####
-    if self.wind_mps[0] != 0:
-      raise ValueError('The extent study accepts still air or a transverse wind in the nozzle frame')
+    if self.wind_mps[0] < 0:
+      raise ValueError('Reverse axial flow requires a stagnation or recirculation model')
     ####
     if self.ambient_pressure_Pa == 0 and self.wind_speed:
-      raise ValueError('A vacuum has no ambient mass to provide a crosswind')
+      raise ValueError('A vacuum has no ambient mass to provide a wind')
     ####
     if isinstance(self.extent, AngularExtent):
       kn = self.ambient_knudsen
@@ -228,7 +228,7 @@ class FullPlumeCase(_FiniteModel):
     ####
     if isinstance(self.mixing, BendLimitedMixing):
       kn = self.ambient_knudsen
-      if not self.wind_speed or kn is None or kn > self.knudsen_limit:
+      if not self.crosswind_speed or kn is None or kn > self.knudsen_limit:
         raise ValueError('A bend limit requires a transverse wind in a continuum atmosphere')
       ####
     ####
@@ -295,13 +295,14 @@ class FullPlumeCase(_FiniteModel):
     self, *, altitude_km: float | None = None, ambient_pressure_Pa: float | None = None,
     ambient_temperature_K: float | None = None, crosswind_mps: tuple[float, float] | None = None,
     total_pressure_Pa: float | None = None, total_temperature_K: float | None = None,
-    gamma: float | None = None,
+    gamma: float | None = None, coflow_mps: float | None = None,
   ) -> FullPlumeCase:
     """Change one operating point, preserving geometry and all numerical settings.
 
     Altitude selects a uniform dry-air state from the project atmosphere
     table. Direct pressure or temperature changes preserve the ambient gas.
-    Wind components are signed along the nozzle-frame y and z axes.
+    Crosswind components are signed along the nozzle-frame y and z axes.
+    Coflow is along positive x. Each override leaves the other components alone.
     Gamma changes the constant heat capacities of the nozzle stream,
     retaining its molar mass and passive species labels.
     """
@@ -339,9 +340,13 @@ class FullPlumeCase(_FiniteModel):
       spec['gas']['gamma'] = gamma
       tags.append(f'g{gamma}')
     ####
+    if coflow_mps is not None:
+      spec['wind_mps'] = (coflow_mps, *self.wind_mps[1:])
+      tags.append(f'wx{coflow_mps}')
+    ####
     if crosswind_mps is not None:
       y, z = crosswind_mps
-      spec['wind_mps'] = (0., y, z)
+      spec['wind_mps'] = (spec['wind_mps'][0], y, z)
       tags.append(f'wy{y}-wz{z}')
     ####
     if not tags:
@@ -641,6 +646,12 @@ class FullPlumeCase(_FiniteModel):
   @property
   def wind_speed(self) -> float:
     return hypot(*self.wind_mps)
+  ####
+
+  @property
+  def crosswind_speed(self) -> float:
+    """Magnitude perpendicular to the exit axis."""
+    return hypot(*self.wind_mps[1:])
   ####
 
   @property

@@ -133,8 +133,9 @@ def dimensions(s: PlumeSections) -> Dimensions:
 
 def section_frame(s: PlumeSections, wind: tuple[float, float, float]) -> tuple[np.ndarray, np.ndarray]:
   """Planar transport frame with a fixed binormal, including the straight limit."""
-  w = np.linalg.norm(wind)
-  lateral = np.asarray(wind)/w if w else np.array((0., 1., 0.))
+  transverse = np.array((0., wind[1], wind[2]))
+  w = np.linalg.norm(transverse)
+  lateral = transverse/w if w else np.array((0., 1., 0.))
   binormal = np.cross(np.array((1., 0., 0.)), lateral)
   return np.cross(binormal, s.tangent), binormal
 ####

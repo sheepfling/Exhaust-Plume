@@ -238,11 +238,12 @@ function decoded(index){
  return {parts,bytes,meta:doc.scenes[0].extras};
 }
 const cache=[],mesh=i=>cache[i]||(cache[i]=decoded(i));
-const info=mesh(1).meta,whole=info.retained,wind=Math.hypot(...info.wind_mps);
+const info=mesh(1).meta,whole=info.retained,coflow=info.wind_mps[0];
+const transverse=[0,...info.wind_mps.slice(1)],wind=Math.hypot(...transverse);
 const plus=(a,b,t=1)=>a.map((v,i)=>v+t*b[i]),times=(a,t)=>a.map(v=>v*t);
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
-const axis=[1,0,0],lateral=wind?times(info.wind_mps,1/wind):[0,1,0],normal=cross(axis,lateral);
+const axis=[1,0,0],lateral=wind?times(transverse,1/wind):[0,1,0],normal=cross(axis,lateral);
 const hues=['#166b80','#e79d46','#4974b6','#359c90','#ae5962','#7363a2'];
 const partHue=p=>p.key==='layer'?'#99cbd1':hues[p.i%hues.length];
 const rgb=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255);
@@ -504,8 +505,9 @@ function choose(i,frame=false){
 }
 function initialize(){
  const route=info.route,free=route==='free';
- set('title',(info.conditional_bend?'Conditional bend':free?'Expansion window':info.wind_coupled?'Curved plume':'Straight plume'));
- set('case',info.case_id+' · '+unit(info.ambient_pressure_Pa,'Pa')+' ambient · '+unit(wind,'m/s')+' transverse wind');
+ set('title',(info.conditional_bend?'Conditional bend':free?'Expansion window':info.wind_coupled&&wind?'Curved plume':'Straight plume'));
+ set('case',info.case_id+' · '+unit(info.ambient_pressure_Pa,'Pa')+' ambient · '+unit(wind,'m/s')+' transverse wind'+
+     (coflow?' · '+unit(coflow,'m/s')+' following air':''));
  set('end',unit(whole.end_m));
  set('widest',unit(whole.maximum_diameter_m));set('count',info.completed_cells||(['matched','subsonic'].includes(route)?'0':'—'));
  set('diam',unit(info.exit_diameter_m));
@@ -515,7 +517,8 @@ function initialize(){
   const angle=info.nozzle==='cone'?' · '+fmt(info.lip_angle_deg)+'°':'';
   const reservoir=info.reservoir_temperature_K+' K · γ '+info.gamma;
   const air=info.ambient_pressure_Pa?unit(info.ambient_pressure_Pa,'Pa')+' at '+unit(info.ambient_temperature_K,'K'):'Vacuum';
-  set('case',family+' '+fmt(info.area_ratio)+'∶1'+angle+' · '+reservoir+' · '+air+(wind?' · '+unit(wind,'m/s')+' wind':''))
+  set('case',family+' '+fmt(info.area_ratio)+'∶1'+angle+' · '+reservoir+' · '+air+
+      (wind?' · '+unit(wind,'m/s')+' crosswind':'')+(coflow?' · '+unit(coflow,'m/s')+' following air':''))
  }
  if(cellsOnly){
   $('title').append(' · Pressure cells');
@@ -535,12 +538,16 @@ function initialize(){
  if(info.conditional_bend)msg.push('The bend limit reduces uptake through sharp turns. Extent depends on this assumption.');
  if(info.conditional_bend&&info.minimum_bend_radii)msg.push('Assumed minimum bend radius of '+fmt(info.minimum_bend_radii)+' times the widest plume radius so far.');
  if(info.conditional_bend&&info.upstream_m>0)msg.push('The envelope extends '+unit(info.upstream_m)+' behind the exit plane. The model omits hardware.');
- if(info.mixed_handoff_diameters)msg.push('Experimental subsonic pocket calculation with a handoff at '+fmt(info.mixed_handoff_diameters)+(info.mixed_handoff_diameters===1?' exit diameter.':' exit diameters.'));
+ if(info.mixed_handoff_diameters){
+  msg.push('The experimental pressure model allows a subsonic pocket. Downstream marching starts at '+fmt(info.mixed_handoff_diameters)+(info.mixed_handoff_diameters===1?' exit diameter.':' exit diameters.'));
+  if(info.minimum_axial_mach!=null)msg.push('On the '+info.mixed_rings+'-ring grid, minimum axial Mach is '+fmt(info.minimum_axial_mach)+' in the reference jet and '+fmt(info.minimum_outgoing_axial_mach)+' through the handoff and buffer.');
+ }
+ if(info.sonic_inlet)msg.push('The gas enters at Mach 1 at the exit face. No initial density drop is imposed.');
  if(info.sonic_start)msg.push('Conditional Mach 1 start with a log-density drop of '+fmt(info.sonic_start)+'.');
- if(info.conditional_launch)msg.push(info.decayed_trials+' of 27 pressure trials reach decay across the three starts.'+
-  (info.decayed_trials===27?'':' The starts and grids do not establish a common decay distance.'));
+ if(info.conditional_launch)msg.push(info.decayed_trials+' of 30 pressure trials reach decay across the three starts.'+
+  (info.decayed_trials===30?'':' The starts and grids do not establish a common decay distance.'));
  if(route==='bulk')msg.push('The pressure train is unresolved. The bulk plume is a size estimate only.');
- if(free&&wind)msg.push('The requested wind is not coupled in this expansion.');
+ if(free&&(wind||coflow))msg.push('The requested wind is not coupled in this expansion.');
  if(!info.plume_end_m)msg.push('Only the retained interval is shown. No full endpoint was established ('+info.stop+').');
  else if(!info.minimum_exhaust_fraction&&!cellsOnly)msg.push('The path ends at the configured mixing thresholds. The outer boundary is a model surface. Visibility requires a separate calculation.');
  set('scope',msg.join(' '));

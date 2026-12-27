@@ -1,4 +1,4 @@
-"""Section-conservative steady plume in a uniform transverse stream.
+"""Section-conservative steady plume in a uniform following or transverse stream.
 
 The mixed plume transports entrained momentum and total enthalpy. Its
 shrinking pure core uses local circular sections from the near-field solve.
@@ -130,6 +130,14 @@ def terminal_dilution(case: FullPlumeCase, source: Discharge) -> dict[str, float
   cpa = case.ambient_gas.specific_heat_pressure_JpkgK
   a = cp*(case.total_temperature_K-case.ambient_temperature_K) + .5*case.wind_speed**2
   b = .5*(source.impulse_mps**2+case.wind_speed**2)
+  if case.wind_mps[0]:
+    # The kinetic energy of the mixture contains the axial cross term.
+    a -= source.impulse_mps*case.wind_mps[0]
+    b = .5*((source.impulse_mps-case.wind_mps[0])**2+case.crosswind_speed**2)
+    if b == 0.:
+      raise ValueError('No relative motion for entrainment')
+    ####
+  ####
   thermal_fraction = 1.
   tol = case.extent.temperature_difference_K
   # T - Ta = f(a - b f) / (cpa + f(cp-cpa)), f = source / total.
@@ -159,6 +167,10 @@ def _equations(case: FullPlumeCase, e: Discharge):
   """
   D, m, j = e.diameter_m, e.mass_flow_kgps, e.impulse_mps
   pa, ta, w = case.ambient_pressure_Pa, case.ambient_temperature_K, case.wind_speed
+  axial, transverse = case.wind_mps[0], case.crosswind_speed
+  if axial >= j:
+    raise ValueError('Coflow must be slower than the effective exhaust impulse per unit mass')
+  ####
   re, ra = case.gas.specific_gas_constant_JpkgK, case.ambient_gas.specific_gas_constant_JpkgK
   cp, cpa = case.gas.specific_heat_pressure_JpkgK, case.ambient_gas.specific_heat_pressure_JpkgK
   h0, ha = e.energy_W/m, cpa*ta+.5*w*w
@@ -169,14 +181,18 @@ def _equations(case: FullPlumeCase, e: Discharge):
 
   def rates(s: float, q: float):
     f = exp(-q)
-    vx, vy = f*j, (1-f)*w
+    vx, vy = f*j + (1-f)*axial, (1-f)*transverse
     speed = hypot(vx, vy)
     temp = (f*h0 + (1-f)*ha - .5*speed*speed)/(f*cp+(1-f)*cpa)
     rho = pa/((f*re+(1-f)*ra)*temp)
     radius = sqrt(m/(pi*f*speed*rho))
     factor = 1-(1-mixing.initial_development)*exp(-s/development)
-    shear = pi*mixing.shear_coefficient*factor*sqrt(rho*rho_a)*abs(speed-w*vy/speed)
-    normal = mixing.crossflow_coefficient*rho_a*w*vx/speed
+    # Resolve the relative motion along and across the mixture tangent.
+    # In a following stream use the relative velocity directly, avoiding
+    # subtraction of nearly equal speeds late in dilution.
+    slip = f*abs((j-axial)*vx-transverse*vy)/speed if axial else abs(speed-w*vy/speed)
+    shear = pi*mixing.shear_coefficient*factor*sqrt(rho*rho_a)*slip
+    normal = mixing.crossflow_coefficient*rho_a*transverse*(f*j)/speed
     # The root-sum-square closure is shared with the integral kernel.
     dq = 2*radius*hypot(shear, normal)*D*f/m
     if dq <= 0:
@@ -222,13 +238,15 @@ def coupled_decay_distance(case: FullPlumeCase, rings: int, reference_end_m: flo
 def _turn_grid(grid: np.ndarray, wind: float, impulse: float, case: FullPlumeCase) -> np.ndarray:
   """Add resolution through a rapid turn at very low dilution.
 
-  For b = imported mass / exhaust mass, tan(theta) = b W / j.
+  For b = imported mass / exhaust mass, tan(theta) = b W_perp / (j + b W_x).
   Resolve changes in the projection on the last tangent even at the lip,
   where that projection can be tiny. Keep the original dilution grid.
   """
-  margin = np.arctan2(impulse, wind*np.expm1(grid[-1]))
+  axial = case.wind_mps[0]
+  ratio = np.expm1(grid[-1])
+  margin = np.arctan2(impulse+axial*ratio, wind*ratio)
   angles = margin*np.expm1(np.linspace(0., np.log(.5*pi/margin), len(grid))[1:-1])
-  extra = np.log1p(impulse/wind*np.tan(angles))
+  extra = np.log1p(impulse/(wind-axial*np.tan(angles))*np.tan(angles))
   if case.profile:
     extra = np.r_[extra, -log(.5*(1+case.profile.rim_fraction))]
   ####
@@ -240,7 +258,7 @@ def _turn_grid(grid: np.ndarray, wind: float, impulse: float, case: FullPlumeCas
 
 def _trajectory(case: FullPlumeCase, core: CoreFlow, extra_dilutions: tuple[float, ...] = ()):
   e = core.source
-  D, j, w, mixing = e.diameter_m, e.impulse_mps, case.wind_speed, case.mixing
+  D, j, w, mixing = e.diameter_m, e.impulse_mps, case.crosswind_speed, case.mixing
   along_reference, along_dilution = _equations(case, e)
   ref = core.x_m/D
   near = _integrate(along_reference, ref, np.zeros(4)) if len(ref) > 1 else np.zeros((4, 1))
@@ -261,7 +279,12 @@ def _trajectory(case: FullPlumeCase, core: CoreFlow, extra_dilutions: tuple[floa
     q_stop = max(events.values())
     drivers = tuple(key for key, value in events.items() if abs(value-q_stop) <= 1.e-10)
     if q_stop-q[-1] > 1.e-10:
-      if w and not mixing.crossflow_coefficient and q[-1] < log(1+(j/w)**2) <= q_stop:
+      # Axial shear vanishes when the relative velocity is normal to
+      # the stream. A transverse component then has to supply entrainment.
+      axial = case.wind_mps[0]
+      reverse = w*w-axial*(j-axial)
+      if (reverse > 0. and not mixing.crossflow_coefficient
+          and q[-1] < log(1+j*(j-axial)/reverse) <= q_stop):
         raise ValueError('No crossflow entrainment specified where axial shear vanishes')
       ####
       grid = np.linspace(q[-1], q_stop, case.tail_stations)
@@ -296,7 +319,7 @@ def _trajectory(case: FullPlumeCase, core: CoreFlow, extra_dilutions: tuple[floa
       scale = np.r_[scale, np.zeros(len(grid)-1)]
     ####
   ####
-  direction = np.asarray(case.wind_mps)/w if w else np.array((0., 1., 0.))
+  direction = np.array((0., *case.wind_mps[1:]))/w if w else np.array((0., 1., 0.))
   centers = (x[:, None]*np.array((1., 0., 0.)) + y[:, None]*direction)*D
   return s*D, centers, np.expm1(q), scale, drivers
 ####
@@ -309,9 +332,11 @@ def _layers(case: FullPlumeCase, core: CoreFlow, arc, centers, dilution, scale) 
   pa, ta = case.ambient_pressure_Pa, case.ambient_temperature_K
   released = (1-scale)*(1+scale)
   layer = released+dilution
-  normal_momentum = np.hypot(j, dilution*w)
+  axial = dilution*case.wind_mps[0]
+  lateral = dilution*case.crosswind_speed
+  normal_momentum = np.hypot(j+axial, lateral)
   tangent = dilution[:, None]*np.asarray(case.wind_mps)
-  tangent[:, 0] = j
+  tangent[:, 0] = j+axial
   tangent /= normal_momentum[:, None]
   core_radius = np.zeros_like(arc)
   if core.sections is not None:
@@ -323,7 +348,7 @@ def _layers(case: FullPlumeCase, core: CoreFlow, arc, centers, dilution, scale) 
   wet = layer > 0
   if wet.any():
     # The first term is (|P|-F)/m written without cancellation for thin layers.
-    transfer = (dilution*w)**2/(normal_momentum+j)
+    transfer = axial+lateral**2/(normal_momentum+j+axial)
     u = (transfer[wet]+released[wet]*j)/layer[wet]
     f = released[wet]/layer[wet]
     cpa = case.ambient_gas.specific_heat_pressure_JpkgK

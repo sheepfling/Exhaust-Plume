@@ -230,19 +230,22 @@ def _first_positive(poly: np.ndarray, left: float, right: float) -> float:
 
 @lru_cache(maxsize=4096)
 def _crossings(j: float, wind: float, cp: float, cpa: float, dT: float, speed: float, tol: float,
-               nodes: int, rim: float) -> tuple[float, float]:
+               nodes: int, rim: float, axial: float = 0.) -> tuple[float, float]:
   """Find last velocity and thermal violations for every occupied tail node.
 
   In order of increasing source fraction b, use Q = |b J + (1-b) W|²,
-  D = b J² - (1-b) W². The local speed is A/sqrt(Q), where
-  A = (1-b) W² + f D. On either side of the plateau threshold f is
+  K = W·(b J + (1-b) W) and D = (J-W)·(b J + (1-b) W). Here
+  W has transverse speed wind and axial speed axial. Local speed is
+  (K + f D)/sqrt(Q). On either side of the plateau threshold f is
   linear or constant. All bounds become polynomials of degree at most
   four. Testing intervals between roots avoids a monotonicity assumption.
   """
   col = np.array
-  j2, w2 = j*j, wind*wind
-  Q = col([w2, -2*w2, w2+j2])
-  D = col([-w2, j2+w2])
+  j2, w2 = j*j, wind*wind+axial*axial
+  relative2 = (j-axial)*(j-axial) + wind*wind
+  offset = w2-j*axial
+  Q = col([w2, -2*offset, relative2])
+  D = col([-offset, relative2])
   critical = (1+rim)/2
   vlimit = tlimit = 1.
   ratios, _ = _quadrature(nodes, rim)
@@ -251,17 +254,17 @@ def _crossings(j: float, wind: float, cp: float, cpa: float, dT: float, speed: f
       f = col([0., ratio/critical]) if left == 0 else col([ratio, 0.])
       delta = np.convolve(f, D)
       if i == 0 and left < vlimit:
-        # Relative speed squared is (b² J² W² + f² D²)/Q. Its maximum
+        # Relative speed squared is (b² |J×W|² + f² D²)/Q. Its maximum
         # over the section is attained at the largest concentration.
         test = np.convolve(delta, delta)
         test[:3] -= speed**2*Q
-        test[2] += j2*w2
+        test[2] += j2*(wind*wind)
         vlimit = min(vlimit, _first_positive(test, left, right))
       ####
       if left >= tlimit:
         break
       ####
-      delta[:2] += [w2, -w2]
+      delta[:2] += [w2, -offset]
       # Q cp_mix (T-Ta), with the local kinetic contribution subtracted.
       # The wind contributes kinetic energy only through the ambient
       # mass fraction. The nozzle stagnation enthalpy already includes
@@ -289,7 +292,7 @@ def _crossings(j: float, wind: float, cp: float, cpa: float, dT: float, speed: f
 
 @lru_cache(maxsize=4096)
 def _ramp_crossings(j: float, wind: float, cp: float, cpa: float, dT: float,
-                    speed: float, tol: float, rim: float) -> tuple[float, float]:
+                    speed: float, tol: float, rim: float, axial: float = 0.) -> tuple[float, float]:
   """Bound the entire continuous ramp even as the aligned nodes move.
 
   Relative speed is largest at the peak. After multiplication by the
@@ -298,13 +301,13 @@ def _ramp_crossings(j: float, wind: float, cp: float, cpa: float, dT: float,
   limit also test the vertex of A + B f - D² f²/2 if it is inside the
   ramp. This covers every ring without assuming monotone cooling.
   """
-  velocity, thermal = _crossings(j, wind, cp, cpa, dT, speed, tol, 2, rim)
+  velocity, thermal = _crossings(j, wind, cp, cpa, dT, speed, tol, 2, rim, axial)
   first = np.exp(-thermal)
   b = np.polynomial.Polynomial([0., 1.])
-  w2 = wind*wind
-  k = w2*(1-b)
-  q = w2*(1-b)**2+j*j*b**2
-  d = j*j*b-k
+  w2 = wind*wind+axial*axial
+  k = w2*(1-b)+axial*j*b
+  q = w2*(1-b)**2+j*j*b**2+2*axial*j*b*(1-b)
+  d = j*j*b+axial*j*(1-b)-k
   a = (.5*w2-cpa*tol)*q-.5*k**2
   linear = (cp*dT-.5*w2-tol*(cp-cpa))*q-k*d
   critical = .5*(1+rim)
@@ -336,14 +339,14 @@ def local_dilution(case: FullPlumeCase, source: Discharge) -> dict[str, float]:
     raise ValueError('A radial profile is required for local limits')
   ####
   args = (
-    source.impulse_mps, case.wind_speed, case.gas.specific_heat_pressure_JpkgK,
+    source.impulse_mps, case.crosswind_speed, case.gas.specific_heat_pressure_JpkgK,
     case.ambient_gas.specific_heat_pressure_JpkgK, case.total_temperature_K-case.ambient_temperature_K,
     case.extent.relative_speed_mps, case.extent.temperature_difference_K,
   )
   if isinstance(profile, AlignedMixing):
-    speed, temperature = _ramp_crossings(*args, profile.rim_fraction)
+    speed, temperature = _ramp_crossings(*args, profile.rim_fraction, case.wind_mps[0])
   else:
-    speed, temperature = _crossings(*args, profile.nodes, profile.rim_fraction)
+    speed, temperature = _crossings(*args, profile.nodes, profile.rim_fraction, case.wind_mps[0])
   ####
   return {'exhaust': -log(.5*(1+profile.rim_fraction)*case.extent.exhaust_fraction),
           'relative-speed': speed, 'temperature': temperature}
