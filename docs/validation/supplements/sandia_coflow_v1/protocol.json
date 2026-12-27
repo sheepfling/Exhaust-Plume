@@ -1,0 +1,115 @@
+{
+  "id": "sandia-coflow-v1",
+  "status": "Exploratory comparison. The report, file headers, table dimensions and coordinate ranges were inspected before specifying scores. The measured trends are documented. No fitting or claim of blind validation.",
+  "source": {
+    "archive": "https://tnfworkshop.org/data-archives/simplejet/propanejet/",
+    "data": "https://tnfworkshop.org/wp-content/uploads/2019/02/SandiaPropaneJet.zip",
+    "data_sha256": "0c012e98ca5bb145a8e8d8100b31a3c7b51597f16c89312b7866df8f276e1187",
+    "report": "https://tnfworkshop.org/wp-content/uploads/2019/02/SandiaPropaneJet.pdf",
+    "report_sha256": "0502f6ab6708499bf8c3529a845c214fa479e12dffbe3e197c78a19f36aa9dfe",
+    "description": "Nonreacting variable-density propane jet in air. Use Table 1 of the Sandia documentation, and the axial and radial statistics in SandiaPropaneJet/SANDC3H8.JET. Retain the data locally and publish aggregate scores and model predictions.",
+    "locations": [
+      "ax",
+      "04",
+      "15",
+      "30",
+      "50"
+    ],
+    "files": [
+      {
+        "pattern": "ray/raystat/p{}ray.txt",
+        "rows": [
+          15,
+          21,
+          23,
+          24,
+          33
+        ],
+        "columns": "Use x/D and signed y/D in the body of the table. Use mean density in column 3 and mean mixture fraction in column 4, except for p04ray which gives only mean mixture fraction in column 3 and its fluctuation in column 4."
+      },
+      {
+        "pattern": "vel/velstat/p{}v.jet.txt",
+        "rows": [
+          28,
+          18,
+          17,
+          25,
+          20
+        ],
+        "columns": "Use the tabulated x/D, y/D and axial speed in columns 1 to 3. Conditioned on jet seeding."
+      },
+      {
+        "pattern": "vel/velstat/p{}v.air.txt",
+        "rows": [
+          24,
+          32,
+          30,
+          21,
+          28
+        ],
+        "columns": "Use the tabulated x/D, y/D and axial speed in columns 1 to 3. Conditioned on air seeding."
+      }
+    ]
+  },
+  "source_model": {
+    "diameter_m": 0.0052,
+    "speed_mps": 53,
+    "static_temperature_K": 294,
+    "ambient_K": 294,
+    "ambient_Pa": 101325,
+    "coflow_mps": [
+      9.2,
+      9.5,
+      0
+    ],
+    "nozzle": "Reconstruct reservoir conditions for a uniform unchoked discharge at the reported bulk speed. Use the tube inner diameter, dry air, constant heat capacities and assumed sea-level pressure. Omit pipe profile, wall, gravity and pressure gradient.",
+    "propane": {
+      "reference": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C74986&Mask=1",
+      "molar_mass_gpmol": 44.0956,
+      "cp_JpmolK": 73.6,
+      "temperature_K": 298.15
+    },
+    "coflow": "Table 1 gives 9.2 m/s. Headers of Rayleigh files give 9.5 m/s. Compare both to a zero-coflow control. Use 9.2 as the primary case.",
+    "mixing": "Use the standard radial plume with aligned mass fractions, shear 0.060 and the standard recovery thresholds. Compare existing shear alternatives 0.070 and 0.075 on the same grid. No value chosen from these measurements."
+  },
+  "controls": {
+    "grids": [
+      [
+        32,
+        321
+      ],
+      [
+        64,
+        641
+      ],
+      [
+        128,
+        1281
+      ],
+      [
+        256,
+        2561
+      ]
+    ],
+    "primary_nodes": 128,
+    "levels": [
+      0.5,
+      0.1,
+      0.05,
+      0.01
+    ],
+    "shear": [
+      0.06,
+      0.07,
+      0.075
+    ]
+  },
+  "scores": [
+    "Use all recorded sample positions. Compare at the reported axial coordinate and absolute radius. Score axial and transverse surveys separately. Count prediction outside the retained radial section as ambient. Reject any axial extrapolation.",
+    "For mean mixture fraction, density and each of the two conditional axial velocities report count, signed mean difference (model minus measurement), root mean square difference and worst absolute difference. Score velocity conditionals separately against the same modeled bulk motion. Neither conditional is an unconditional mean.",
+    "Report distance to each decreasing centerline concentration threshold within the measured interval using the last crossing and linear interpolation. Leave uncrossed distances open.",
+    "For each transverse mixture-fraction survey, retain only threshold widths bracketed by measured crossings on both sides of the axis. Compare outermost crossings against the diameter at the survey median axial coordinate. Keep inlet and outer truncation visible.",
+    "Retain actual model geometry at each level, including the whole plume. A fit to the nearest observed crossing does not verify the distant dilute length."
+  ],
+  "slow_controls": "Revisit the two previously observed Dowling jets under the original geometric diameter and gas assumptions. Compare the published coflow endpoints in ../dowling_round_jets_v1/protocol.json with no coflow. Retain the old centerline fits for the 10% and 5% comparisons within their respective observation intervals. No independent holdout claim."
+}
