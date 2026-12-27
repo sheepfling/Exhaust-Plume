@@ -155,6 +155,7 @@ TEST_LANES = (
             "tests/src/products/test_full_regions.py",
             "tests/src/products/test_plume_concentration.py",
             "tests/src/products/test_plume_inventory.py",
+            "tests/src/products/test_plume_thresholds.py",
             "tests/src/products/test_plume_gas.py",
             "tests/src/products/test_plume_cells.py",
             "tests/src/products/test_plume_parts.py",

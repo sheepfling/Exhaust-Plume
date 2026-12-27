@@ -18,6 +18,7 @@ from exhaust_plume.models.plume.full_source import AlignedMixing, AngularExtent,
 from exhaust_plume.models.shock_train.mixed import MixedStart, SonicFaceStart
 from exhaust_plume.products._export_staging import stage_exports
 from exhaust_plume.products._full_mesh import CHANNELS, display_indices, plume_glb
+from exhaust_plume.products._gas_mesh import selection_glb, selection_preview
 from exhaust_plume.products._plume_parts import parts_glb, parts_preview
 from exhaust_plume.products._visual_regions import _reject_collisions
 from exhaust_plume.products.full_regions import (
@@ -27,6 +28,7 @@ from exhaust_plume.products.plume_cells import cell_balances
 from exhaust_plume.products.plume_concentration import CONCENTRATIONS, concentration_regions
 from exhaust_plume.products.plume_gas import audit_gas, point_gas, stream_basis
 from exhaust_plume.products.plume_inventory import PlumeInventory, spatial_inventory
+from exhaust_plume.products.plume_thresholds import GasLimit, select_gas, selection_svg
 
 
 def _core_knudsen(flow: PlumeFlow) -> float | None:
@@ -312,6 +314,20 @@ def sizing_summary(record: dict) -> str:
   if record['ranges']['temperature_K'][0] < 100:
     lines.append('Some gas falls below 100 K. Phase changes are omitted.')
   ####
+  if 'gas_selection' in record:
+    selection = record['gas_selection']
+    gas = selection['summary']
+    if gas['volume_m3']:
+      lines.append(f"Matching gas occupies {gas['volume_m3']:.5g} m³ in {selection['component_count']} connected "
+                   f"volume(s) over {len(gas['intervals_m'])} path "
+                   f"interval(s), totaling {gas['occupied_path_m']:.5g} m. Last path coordinate {gas['end_m']:.5g} m.")
+      if selection['reaches_retained_edge']:
+        lines.append('The selection reaches the retained edge. Its continuation is unknown.')
+      ####
+    else:
+      lines.append('No retained gas volume meets every condition.')
+    ####
+  ####
   lines.append('Exploratory steady-flow estimate in uniform surroundings.')
   return '\n'.join(lines)
 ####
@@ -490,7 +506,7 @@ def export_full(
   split_regions: bool = False, align_exhaust: bool = False, pressure_checks: bool = False,
   fine_pressure_checks: bool = False, extended_pressure_checks: bool = False,
   pressure_tolerance: float | None = None, persistence_cells: int | None = None,
-  mixing_resolution: tuple[int, int] | None = None,
+  mixing_resolution: tuple[int, int] | None = None, conditions: tuple[GasLimit, ...] = (), export_selection_glb: bool = False,
   nozzle_family: str | None = None, area_ratio: float | None = None, throat_area_m2: float | None = None,
   lip_angle_deg: float | None = None, exit_diameter_m: float | None = None, free_density_ratio: float | None = None, angular_expansion: bool = False,
   altitude_km: float | None = None, ambient_pressure_Pa: float | None = None,
@@ -501,7 +517,14 @@ def export_full(
   """Write native arrays, section table and visual geometry as one staged product."""
   names = ['visual_full.json', 'visual_full.csv', 'visual_full.npz', 'visual_full.glb', 'visual_full_cutaway.glb', 'visual_full.html',
            'visual_full_regions.csv', 'visual_full_parts.glb', 'visual_full_parts_cutaway.glb', 'visual_full_parts.html']
-  _reject_collisions(output_dir, *map(Path, names))
+  selection = ['visual_full_selection.json', 'visual_full_selection.svg'] if conditions else []
+  if export_selection_glb:
+    if not conditions:
+      raise ValueError('--selection-glb requires at least one --where condition')
+    ####
+    selection.extend(('visual_full_selection.glb', 'visual_full_selection.html'))
+  ####
+  _reject_collisions(output_dir, *map(Path, names+selection))
   if sample_xyz is not None and sample_sr_point is not None:
     raise ValueError('Choose a Cartesian or arc/radius point')
   ####
@@ -586,6 +609,29 @@ def export_full(
   with stage_exports(output_dir) as staging:
     data, table, profiles, glb, cut, html, spatial, parts, half, inspect = (staging / name for name in names)
     paths = [data, table, profiles]
+    if conditions:
+      selected = select_gas(flow, conditions, inventory=inventory)
+      selected_data, drawing = (staging / name for name in selection[:2])
+      selected_data.write_text(json.dumps(selected, separators=(',', ':'), allow_nan=False)+'\n', encoding='utf-8')
+      paths.append(selected_data)
+      if preview:
+        drawing.write_text(selection_svg(flow, selected), encoding='utf-8')
+        paths.append(drawing)
+      ####
+      if export_selection_glb and selected['components']:
+        surface = staging/selection[2]
+        surface.write_bytes(selection_glb(flow, selected, channel=channel, segments=segments))
+        paths.append(surface)
+        if preview:
+          inspector = staging/selection[3]
+          inspector.write_text(selection_preview(surface), encoding='utf-8')
+          paths.append(inspector)
+        ####
+      ####
+      record['gas_selection'] = {k: v for k, v in selected.items() if k not in ('geometry', 'components')}
+      record['gas_selection']['component_count'] = len(selected['components'])
+      record['gas_selection']['files'] = [p.name for p in paths[3:]]
+    ####
     data.write_text(json.dumps(record, indent=2, allow_nan=False)+'\n', encoding='utf-8')
     rows = station_rows(flow, regions=regions)
     first = next(rows)
@@ -621,7 +667,15 @@ def export_full(
         inspect.write_text(parts_preview(parts, half), encoding='utf-8')
         paths.append(inspect)
       ####
-      html.write_text(render_full_html([dict(record, plot=0)], [full_preview(flow, regions=regions)]), encoding='utf-8')
+      page = render_full_html([dict(record, plot=0)], [full_preview(flow, regions=regions)])
+      if export_selection_glb and 'visual_full_selection.html' in record['gas_selection']['files']:
+        anchor = '<a href="visual_full_parts.html" id="seeParts"'
+        if page.count(anchor) != 1:
+          raise ValueError('Missing 3D region link')
+        ####
+        page = page.replace(anchor, '<a href="visual_full_selection.html">Matching gas in 3D ↗</a>\n'+anchor)
+      ####
+      html.write_text(page, encoding='utf-8')
       paths.append(html)
     ####
   ####

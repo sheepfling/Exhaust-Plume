@@ -12,10 +12,13 @@ import pytest
 
 from exhaust_plume.contracts import canonical_digest
 from exhaust_plume.models.plume.full_source import FullPlumeCase, design_exit
+from exhaust_plume.products._gas_components import boundaries
+from exhaust_plume.products._gas_mesh import selection_glb
 from exhaust_plume.products._plume_parts import parts_glb
 from exhaust_plume.products._visual_full import export_full
 from exhaust_plume.products.full_regions import solve_full_plume
 from exhaust_plume.products.plume_inventory import spatial_inventory
+from exhaust_plume.products.plume_thresholds import GasLimit, select_gas
 from exhaust_plume.products.visual_cli import main
 from scripts.coverage_full import FIXTURE
 
@@ -227,4 +230,95 @@ def test_split_preview_embeds_byte_identical_geometry_and_links_from_profiles(tm
   assert 'visual_full_parts.html' in (dest/'visual_full.html').read_text(encoding='utf-8')
   assert 'href="visual_full.html"' in html and 'src="http' not in html
   assert 'function software()' in html and 'function hardware(gl)' in html
+####
+
+
+def test_gas_contacts_require_positive_area_and_cancel_only_the_shared_surface():
+  # First disk, followed by two disjoint bands. The second band just
+  # touches the disk at r=2. Its entire front cap must remain visible.
+  rows = [
+    [0, 0, 0, 3, 0., 0., 2., 2.],
+    [1, 0, 1, 2, 1., 1., 1.5, 1.5],
+    [1, 1, 0, 1, 2., 2., 3., 3.],
+    [2, 0, 1, 2, 1., 1., 1.5, 1.5],
+    [2, 1, 0, 1, 1.5, 1.5, 2., 2.],
+    [4, 1, 0, 1, 1., 1., 3., 3.],
+  ]
+  labels, edges = boundaries(rows)
+  assert labels == [1, 1, 2, 1, 1, 3]
+  assert {(a, b) for _, h, a, k, b in edges if h == k == 1} == {(1., 0.), (2., 1.5), (2., 3.)}
+  assert not any(a == b == 1.5 and {h, k} == {2, 3} for _, h, a, k, b in edges)
+  with pytest.raises(ValueError, match='Overlapping radial bands'):
+    boundaries([rows[1], [1, 1, 0, 1, 1.4, 1.4, 2., 2.]])
+  ####
+####
+
+
+@pytest.mark.parametrize('wind', ((0., 0.), (-30., 40.)))
+def test_local_solids_preserve_per_pocket_state_integrals_and_watertight_edges(wind):
+  flow = solve_full_plume(_case().with_conditions(crosswind_mps=wind))
+  inventory = spatial_inventory(flow)
+  for channel, limit in (
+      ('mach', GasLimit('mach', 'gt', 1.)),
+      ('temperature', GasLimit('temperature_excess_K', 'ge', 50.)),
+      ('pressure', GasLimit('pressure_departure', 'gt', .01)),
+      ('exhaust', GasLimit('density_kgpm3', 'gt', 0.))):
+    sel = select_gas(flow, [limit], inventory=inventory)
+    parts, total = sel['components'], sel['summary']
+    assert len(parts) >= len(total['intervals_m']) >= 1
+    if channel == 'pressure':
+      assert len(parts) > 1
+    elif channel == 'exhaust':
+      assert len(parts) == 1 and parts[0]['phases'] == ['core', 'layer']
+    ####
+    assert set(sel['geometry']['component_by_annulus']) == set(range(1, len(parts)+1))
+    scene, solids = _decode(selection_glb(flow, sel, channel=channel, segments=24))
+    assert len(solids) == scene['region_count'] == len(parts)
+    assert scene['conditions'] == sel['conditions'] and scene['production_claim_allowed'] is False
+    for index, part in enumerate(parts, 1):
+      item = solids[f'Gas pocket {index:02d}']
+      _closed(item, 24, False)
+      assert len(part['intervals_m']) == 1
+      assert item[0]['component'] == index and item[0]['volume_m3'] == part['volume_m3']
+      assert item[0]['gas'] == part['gas']
+    ####
+    for name in ('volume_m3', 'gas_mass_kg', 'exhaust_mass_kg'):
+      assert sum(p[name] for p in parts) == pytest.approx(total[name], rel=1.e-9)
+    ####
+    for k, (low, mean, high) in total['fields'].items():
+      assert min(p['fields'][k][0] for p in parts) == low
+      assert max(p['fields'][k][2] for p in parts) == high
+      assert sum(p['volume_m3']*p['fields'][k][1] for p in parts) == pytest.approx(mean*total['volume_m3'], rel=1.e-9)
+    ####
+    for name in ('total_enthalpy_J', 'internal_plus_kinetic_energy_J'):
+      assert sum(p['gas'][name] for p in parts) == pytest.approx(total['gas'][name], rel=1.e-9)
+    ####
+  ####
+####
+
+
+def test_cli_selection_mesh_uses_all_conditions_and_leaves_empty_geometry_absent(tmp_path):
+  cfg = tmp_path/'input.json'
+  cfg.write_text(_case().model_dump_json())
+  root = tmp_path/'local'
+  cmd = ['--full', '--config', str(cfg), '--selection-glb', '--output-dir']
+  with pytest.raises(SystemExit):
+    main(cmd+[str(root)])
+  ####
+  assert main(cmd+[str(root), '--where', 'pressure_ratio', 'gt', '1.08', '--where', 'mach', 'gt', '1']) == 0
+  record = json.loads((root/'visual_full.json').read_bytes())
+  info, solids = _decode((root/'visual_full_selection.glb').read_bytes())
+  assert info['rule'] == 'all' and len(info['conditions']) == 2
+  assert len(solids) == record['gas_selection']['component_count'] > 1
+  assert 'visual_full_selection.glb' in record['gas_selection']['files']
+  assert 'visual_full_selection.html' in record['gas_selection']['files']
+  assert 'href="visual_full_selection.html"' in (root/'visual_full.html').read_text(encoding='utf-8')
+  preview = (root/'visual_full_selection.html').read_text(encoding='utf-8')
+  data, = json.loads(preview.split('const encoded=', 1)[1].split(';', 1)[0])
+  assert b64decode(data, validate=True) == (root/'visual_full_selection.glb').read_bytes()
+  empty = tmp_path/'empty'
+  assert main(cmd+[str(empty), '--where', 'mach', 'gt', '100']) == 0
+  assert not (empty/'visual_full_selection.glb').exists() and (empty/'visual_full.glb').is_file()
+  result = json.loads((empty/'visual_full_selection.json').read_bytes())
+  assert result['components'] == [] and result['geometry']['component_by_annulus'] == []
 ####

@@ -14,6 +14,7 @@ from exhaust_plume.products._visual_full import export_full, sizing_summary
 from exhaust_plume.products._visual_regions import export_partition, export_regions
 from exhaust_plume.products._visual_train import export_train
 from exhaust_plume.products._visual_washed import export_washed
+from exhaust_plume.products.plume_thresholds import GasLimit, QUANTITIES
 from exhaust_plume.products.workflow_visual import (
   build_sectioned_tube_mesh,
   evaluate_visual_definition,
@@ -49,6 +50,8 @@ def _export_zones(args: Namespace, time_s: float) -> tuple[Path, ...]:
       total_temperature_K=args.total_temperature, gamma=args.gamma,
       mixing_limits=tuple(args.mixing_limits) if args.mixing_limits else None,
       coflow_mps=args.coflow,
+      export_selection_glb=bool(args.selection_glb),
+      conditions=tuple(GasLimit(name, op, float(v)) for name, op, v in (args.where or ())),
       crosswind_mps=None if args.crosswind is None else (args.crosswind[0], args.crosswind[1]),
     )
   ####
@@ -163,6 +166,11 @@ def main(argv: list[str] | None = None) -> int:
                       help='With --full and a subsonic outlet in wind, prescribe a minimum bend in upstream plume radii (>1).')
   parser.add_argument('--angular-expansion', action='store_true', default=None,
                       help='With --full in thin air or vacuum, vary properties radially and apply the density target on the axis.')
+  parser.add_argument('--where', nargs=3, action='append', metavar=('QUANTITY', 'OP', 'VALUE'),
+                      help='With --full, measure and draw matching gas. Repeat for an intersection. '
+                           'OP is gt, ge, lt or le. Quantities include '+', '.join(QUANTITIES)+'.')
+  parser.add_argument('--selection-glb', action='store_true', default=None,
+                      help='With --full and --where, export one closed GLB solid for each connected pocket, if any.')
   parser.add_argument('--minimum-exhaust', type=float, metavar='FRACTION',
                       help='With --full, limit both meshes to gas at or above this local exhaust mass fraction in (0, 1].')
   parser.add_argument('--channel', default=None, help='Optional preview field. For --full color GLBs by temperature (default), pressure, density, mach, speed or exhaust.')
@@ -174,7 +182,7 @@ def main(argv: list[str] | None = None) -> int:
     for key in ('nozzle_family', 'area_ratio', 'throat_area', 'lip_angle', 'altitude_km', 'ambient_pressure', 'ambient_temperature', 'crosswind', 'coflow', 'total_pressure', 'total_temperature',
                 'free_density_ratio', 'angular_expansion', 'minimum_bend_radii', 'sonic_start', 'mixed_start', 'split_regions', 'align_exhaust',
                 'pressure_grids', 'pressure_checks', 'fine_pressure_checks', 'extended_pressure_checks', 'pressure_tolerance', 'persistence_cells',
-                'mixing_resolution', 'gamma', 'mixing_limits', 'summary'):
+                'mixing_resolution', 'gamma', 'mixing_limits', 'where', 'selection_glb', 'summary'):
       if getattr(args, key) is not None:
         parser.error(f'--{key.replace("_", "-")} requires --full')
       ####
@@ -182,6 +190,9 @@ def main(argv: list[str] | None = None) -> int:
   ####
   if args.exit_diameter is not None and (args.mode != 'full' or not isfinite(args.exit_diameter) or args.exit_diameter <= 0):
     parser.error('--exit-diameter requires --full and a finite positive diameter in metres')
+  ####
+  if args.selection_glb and not args.where:
+    parser.error('--selection-glb requires --where')
   ####
   if args.minimum_exhaust is not None and (args.mode != 'full' or not 0 < args.minimum_exhaust <= 1):
     parser.error('--minimum-exhaust requires --full and a mass fraction in (0, 1]')

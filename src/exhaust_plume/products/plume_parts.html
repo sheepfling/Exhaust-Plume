@@ -232,13 +232,14 @@ function decoded(index){
  }
  const parts=doc.meshes.map((m,i)=>{
   const p=m.primitives[0],a=p.attributes,info=m.extras;
-  return {i,name:m.name,key:info.part==='cell'?'cell-'+info.cell:info.part,info,
+  return {i,name:m.name,key:info.component?'pocket-'+info.component:info.part==='cell'?'cell-'+info.cell:info.part,info,
           x:data(a.POSITION),c:data(a.COLOR_0),idx:data(p.indices)};
  });
  return {parts,bytes,meta:doc.scenes[0].extras};
 }
 const cache=[],mesh=i=>cache[i]||(cache[i]=decoded(i));
-const info=mesh(1).meta,whole=info.retained,coflow=info.wind_mps[0];
+const pockets=encoded.length===1;
+const info=mesh(pockets?0:1).meta,whole=pockets?info.selection:info.retained,coflow=info.wind_mps[0];
 const transverse=[0,...info.wind_mps.slice(1)],wind=Math.hypot(...transverse);
 const plus=(a,b,t=1)=>a.map((v,i)=>v+t*b[i]),times=(a,t)=>a.map(v=>v*t);
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
@@ -247,7 +248,7 @@ const axis=[1,0,0],lateral=wind?times(transverse,1/wind):[0,1,0],normal=cross(ax
 const hues=['#166b80','#e79d46','#4974b6','#359c90','#ae5962','#7363a2'];
 const partHue=p=>p.key==='layer'?'#99cbd1':hues[p.i%hues.length];
 const rgb=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255);
-let cut=1,selected=-1,mode='all',az=0,el=0,r,u,eye,center=[0,0,0],zoom=1,pp=1,W=0,H=0,depth=1;
+let cut=pockets?0:1,selected=-1,mode='all',az=0,el=0,r,u,eye,center=[0,0,0],zoom=1,pp=1,W=0,H=0,depth=1;
 const parts=()=>mesh(cut).parts,byPart=()=>$('color').value==='part';
 function basis(){
  r=plus(times(axis,Math.cos(az)),normal,-Math.sin(az));
@@ -308,7 +309,7 @@ function hardware(gl){
  uniform vec3 light,paint;
  out vec4 color;
  void main(){
-  if(id>0.){color=vec4(id/255.,0.,0.,1.);return;}
+  if(id>0.){color=vec4(mod(id,256.),mod(floor(id/256.),256.),floor(id/65536.),255.)/255.;return;}
   vec3 c=paint.x>=0.?paint:mix(12.92*v,1.055*pow(max(v,vec3(0.)),vec3(1./2.4))-.055,step(vec3(.0031308),v));
   float shade=.72+.28*abs(dot(normalize(cross(dFdx(p),dFdy(p))),light));
   color=vec4(mix(c*shade,vec3(.83,.89,.90),fade),1.);
@@ -351,7 +352,7 @@ function hardware(gl){
   if(point){
    const buffer=new Uint8Array(4);
    gl.readPixels(Math.floor(point[0]*pp),view.height-1-Math.floor(point[1]*pp),1,1,gl.RGBA,gl.UNSIGNED_BYTE,buffer);
-   return buffer[0]-1;
+   return buffer[0]+256*buffer[1]+65536*buffer[2]-1;
   }
  };
 }
@@ -451,10 +452,19 @@ function legend(){
  }
  const [lo,hi]=info.range,mid=pressure?info.ambient_pressure_Pa:log?Math.sqrt(lo*hi):(lo+hi)/2;
  const scale=key==='exhaust_fraction'?100:1;
+ if(pressure&&(lo>=info.ambient_pressure_Pa||hi<=info.ambient_pressure_Pa)){
+  const sign=lo>=info.ambient_pressure_Pa?1:-1;
+  const extent=Math.max(.01,Math.asinh(sign*((sign>0?hi:lo)/info.ambient_pressure_Pa-1)*100));
+  const value=f=>info.ambient_pressure_Pa*(1+sign*Math.sinh(f*extent)*.01);
+  $('grad').style.background='linear-gradient(to right,'+(sign>0?'#d3edea,#f8a445,#ad2b1c':'#1a3881,#338dbd,#d3edea')+')';
+  set('label','Pressure · Pa · '+(sign>0?'above':'below')+' ambient');
+  set('low',fmt(value(sign>0?0:1),5));set('middle',fmt(value(.5),5));set('high',fmt(value(sign>0?1:0),5));
+  return;
+ }
  const palette=pressure?'#1a3881,#338dbd,#d3edea,#f8a445,#ad2b1c':'#192152,#215c95,#139797,#7bcd89,#fcd75a,#df4c25';
  $('grad').style.background='linear-gradient(to right,'+palette+')';
  set('label',name+(unit?' · '+unit:'')+(pressure?' · ambient centered':log?' · log scale':''));
- set('low',fmt(lo*scale,3));set('middle',fmt(mid*scale,3));set('high',fmt(hi*scale,3));
+ set('low',fmt((pressure?Math.min(lo,mid):lo)*scale,3));set('middle',fmt(mid*scale,3));set('high',fmt((pressure?Math.max(hi,mid):hi)*scale,3));
 }
 function pressed(id,value){$(id).setAttribute('aria-pressed',String(value))}
 function panel(){
@@ -468,6 +478,11 @@ function panel(){
  if(q.intervals){
   const intervals=q.intervals.map(s=>fmt(s.start_center_xy_m[0],5)+'–'+unit(s.end_center_xy_m[0]));
   set('pieces','This band closes and reopens. Its axial intervals are '+intervals.join(' and ')+'. The measurements include all pieces.')
+ }
+ if(pockets){
+  $('pieces').hidden=false;
+  const n=q.intervals_m.length;
+  set('pieces',unit(q.occupied_path_m)+' occupied in '+n+(n===1?' path interval.':' path intervals. Gaps add no volume.'));
  }
  $('box').replaceChildren();
  for(const [i,a] of ['x','y','z'].entries()){
@@ -485,7 +500,7 @@ function panel(){
  $('only').disabled=!p;
  pressed('cut',cut===1);pressed('solid',cut===0);
  for(const id of ['near','all','only'])pressed(id,mode===id);
- const title=mode==='only'?p.name:mode==='near'?(bandView?'10% detail':'Core detail'):cellsOnly?'Pressure cells':info.minimum_exhaust_fraction?'Selected gas':info.plume_end_m?'Full extent':'Retained extent';
+ const title=mode==='only'?p.name:mode==='near'?(bandView?'10% detail':'Core detail'):pockets?'All matching gas':cellsOnly?'Pressure cells':info.minimum_exhaust_fraction?'Selected gas':info.plume_end_m?'Full extent':'Retained extent';
  const station=info.shock_end_m>0?'Last cell ends at '+unit(info.shock_end_m):'';
  set('station',q.peak_departure!=null?'Cell '+q.cell+' · '+fmt(100*q.peak_departure)+'% peak departure · '+station:station);
  set('viewinfo',title+' · '+(cut?'cutaway':'exterior'));
@@ -512,6 +527,24 @@ function initialize(){
  set('widest',unit(whole.maximum_diameter_m));set('count',info.completed_cells||(['matched','subsonic'].includes(route)?'0':'—'));
  set('diam',unit(info.exit_diameter_m));
  const msg=['Exploratory model.'];
+ if(pockets){
+  const fields={...props,temperature_excess_K:['Temperature above ambient','K'],pressure_ratio:['Pressure ratio',''],pressure_departure:['Absolute pressure departure','%']};
+  const operators={gt:'>',ge:'≥',lt:'<',le:'≤'};
+  const rules=info.conditions.map(rule=>{
+   const [name,u]=fields[rule.field];
+   return name+' '+operators[rule.operator]+' '+fmt(rule.value*(u==='%'?100:1),6)+(u?' '+u:'')
+  });
+  set('title',rules.join(' and '));
+  $('end').previousElementSibling.textContent='Last position';
+  $('cut').parentElement.hidden=true;
+  $('cut').parentElement.style.display='none';
+  $('profiles').remove();
+  set('all','All pockets');
+  set('only','Isolate pocket');
+  msg.push(parts().length+(parts().length===1?' connected volume.':' connected volumes.')+
+   ' Each pocket has a separate closed surface. The pressure cell count refers to the parent plume.');
+  if(info.reaches_retained_edge)msg.push('The selection extends to the retained edge. Its continuation is unknown.');
+ }
  if(info.nozzle&&info.reservoir_temperature_K){
   const family=info.area_ratio===1?'Converging':({round:'Parallel',cone:'Cone',wide:'Wide bell',bell:'Bell'})[info.nozzle]||info.nozzle;
   const angle=info.nozzle==='cone'?' · '+fmt(info.lip_angle_deg)+'°':'';
@@ -549,7 +582,7 @@ function initialize(){
  if(route==='bulk')msg.push('The pressure train is unresolved. The bulk plume is a size estimate only.');
  if(free&&(wind||coflow))msg.push('The requested wind is not coupled in this expansion.');
  if(!info.plume_end_m)msg.push('Only the retained interval is shown. No full endpoint was established ('+info.stop+').');
- else if(!info.minimum_exhaust_fraction&&!cellsOnly)msg.push('The path ends at the configured mixing thresholds. The outer boundary is a model surface. Visibility requires a separate calculation.');
+ else if(!pockets&&!info.minimum_exhaust_fraction&&!cellsOnly)msg.push('The path ends at the configured mixing thresholds. The outer boundary is a model surface. Visibility requires a separate calculation.');
  set('scope',msg.join(' '));
  set('source','Nozzle frame · metres · '+info.frame_id+' · Orthographic view. Each GLB contains every retained region. Read profiles for individual point values.');
  if(info.region_palette){
@@ -563,19 +596,23 @@ function initialize(){
   if(info.partition==='exhaust-bands')notes.push('Concentration bands are disjoint. The pressure cell count describes the same flow.');
   if(notes.length)$('scope').append(' '+notes.join(' '));
  }
- const hasCore=info.region_palette?!!info.core:parts().some(inner);
+ if(pockets){
+  set('source','Nozzle frame · metres · '+info.frame_id+' · Orthographic view. Save the GLB for all pockets. The numbers use the original annular volumes.');
+  set('meanNote','Volume-weighted properties of the matching gas. The surface interpolates colors between occupied boundary samples.');
+ }
+ const hasCore=pockets?false:info.region_palette?!!info.core:parts().some(inner);
  $('near').hidden=!hasCore&&!bandView;
- if(!info.plume_end_m)set('all','All regions');
+ if(!pockets&&!info.plume_end_m)set('all','All regions');
  if(bandView){
   set('near','10% detail');
   $('part').add(new Option('At least 10% exhaust',-2));
  }else if(info.completed_cells)set('near','Shock train');
  if(info.completed_cells&&info.core)$('part').add(new Option('Unmixed core · all cells',-2));
- for(const p of [{i:-1,name:'All retained gas',key:'retained'},...parts()]){
+ for(const p of [{i:-1,name:pockets?'All matching gas':'All retained gas',key:'retained'},...parts()]){
   $('part').add(new Option(p.name,p.i));
   const b=document.createElement('button');
   b.type='button';b.value=p.i;b.title=p.name;b.setAttribute('aria-label',p.name);
-  b.textContent=p.i<0?'All':p.info.cell||({layer:'Layer',core:'Core',remainder:'Partial',all:'Window',
+  b.textContent=p.i<0?'All':p.info.component||p.info.cell||({layer:'Layer',core:'Core',remainder:'Partial',all:'Window',
    'band-0.0':'<1%','band-0.01':'1–5%','band-0.05':'5–10%','band-0.1':'10–50%','band-0.5':'≥50%'})[p.key]||p.name;
   b.style.setProperty('--c',p.i<0?'#35606f':partHue(p));
   b.onclick=()=>{choose(p.i,p.i>=0)};
@@ -604,7 +641,7 @@ for(const id of ['all','near','only'])$(id).onclick=()=>{
 };
 $('save').onclick=()=>{
  const a=document.createElement('a');
- a.download=(info.region_palette?info.case_id+'-'+info.partition+'-'+info.color_by:'visual_full_parts')+(cut?'_cutaway':'')+'.glb';
+ a.download=(pockets?'visual_full_selection':info.region_palette?info.case_id+'-'+info.partition+'-'+info.color_by:'visual_full_parts')+(cut?'_cutaway':'')+'.glb';
  a.href=URL.createObjectURL(new Blob([mesh(cut).bytes],{type:'model/gltf-binary'}));
  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),15000);
 };

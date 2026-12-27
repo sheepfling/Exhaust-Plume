@@ -71,6 +71,7 @@ include tests/src/models/plume/test_full_plume.py
 include tests/src/products/test_full_regions.py
 include tests/src/products/test_plume_concentration.py
 include tests/src/products/test_plume_inventory.py
+include tests/src/products/test_plume_thresholds.py
 include tests/src/products/test_plume_gas.py
 include tests/src/products/test_plume_cells.py
 include tests/src/products/test_plume_parts.py
