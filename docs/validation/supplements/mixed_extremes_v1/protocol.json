@@ -1,0 +1,28 @@
+{
+  "schema": "mixed-extremes-v1",
+  "base": "../mixed_start_v1/protocol.json",
+  "base_sha256": "38e5c532576bdda6adf000bedf3a6e6f9938cfd51f7bb3e0398038181939afa6",
+  "source_sha256": "4d31c4a5c30b4821d7cb1e82c2f85dc1363af20706605e6da0b05e2db2b646e2",
+  "known": "The primary pressure and gas fields and the 125 moderate starts have been examined. The standard march supplies a train for four of these 207 launches. The mixed entrance has only been screened in the middle range of the atlas and in separate test cases. The outcome of the new screen is unknown.",
+  "scope": "All 800 K, gamma 1.4 size guide settings with a supersonic discharge into continuum air and actual exit-to-ambient pressure ratio outside the inclusive base interval. Reproduce the original dual wind control. Hash the sorted JSON array of [source ID, input digest] pairs with compact separators.",
+  "launches": 207,
+  "overexpanded": 40,
+  "underexpanded": 167,
+  "order": [
+    "radial-12",
+    "late",
+    "radial-16",
+    "long-buffer",
+    "axial",
+    "march-step",
+    "radial-24",
+    "radial-32",
+    "radial-48",
+    "radial-64"
+  ],
+  "screen": 2,
+  "decision": "Retain both the 12-ring nominal and the 16-ring delayed trial for every source. If either fails decay or the local total pressure check, stop that source. Otherwise continue in the stated order, stopping after the first unsuccessful trial. Unattempted trials remain explicitly unevaluated. Record completed cycles separately from a decay endpoint and distinguish local gain from a numerical stop. Keep the physical handoff, outlet, convergence tolerances and all-grid criteria from the base protocol. An independent audit error invalidates the run.",
+  "retention": "Require all ten completed pressure checks before coupling the nominal 32-ring field on all three mixing grids. Display both winds only where each separately has single-valued geometry and closes the four flux checks. Treat every field as a conditional overlay at the same launch. No credit for an additional nozzle, atmosphere, validated point or primary train. Do not replace a standard field.",
+  "caution": "The model assumes an attached ideal nozzle flow and a uniform inviscid core discharge with a prescribed lip direction. Separation, finite lip effects, large expansions, very low temperatures and the weakly mixed axis are unresolved. Failing a check does not prove that a physical shock train is absent.",
+  "production_claim_allowed": false
+}
