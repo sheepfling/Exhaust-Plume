@@ -1,0 +1,30 @@
+{
+  "schema": "nozzle-attachment-screen-v1",
+  "question": "Where does the full exit area assumption need an independent nozzle calculation before using the downstream geometry?",
+  "known": "The original and conditional plume sizes and their overexpansion warnings were available before this screen. In particular the 25 to 1 designs at 10 km assume an attached exit. This is an applicability study of previously reported calculations.",
+  "source": {
+    "title": "Turbulent-Flow Separation Criteria for Overexpanded Supersonic Nozzles",
+    "report": "NASA TP-1207",
+    "date": "1978",
+    "catalogue": "https://ntrs.nasa.gov/citations/19780022611",
+    "pdf": "https://ntrs.nasa.gov/api/citations/19780022611/downloads/19780022611.pdf",
+    "pdf_sha256": "1c640e790279031a817a39633c79c2df3813c2888f3d9fb15f5a97a3c228677e",
+    "controls": "Equations 8, 9 and 10, Figures 6, 7 and 10, and the appendix with Figures A1 to A3. The exit pressure is the design value, even if the model later inserts a normal shock."
+  },
+  "selection": "All 9,732 settings from the size guide. Preserve the source, wind and discharge, including open, rejected and duplicate physical conditions. Identify each input by its saved digest. No new pressure solution and no changes to cell counts, acceptances or positions.",
+  "screen": "Use only an overexpanded supersonic design with positive ambient pressure in still air, gamma 1.4, a divergent passage and a choked throat. Treat both an estimated internal shock and an attached overexpanded discharge as questions about a hypothetical ideal supersonic design. A straight equivalent circular exit lacks a measured wall. Flag it as such. Turbulent flow is an assumption for all screened cases. Record why every other case is out of scope.",
+  "bounds": "The design pressure ratio window is an intentionally conservative interior reading of the plotted data in Figure 7, not a new measured limit. Require both the modeled and the axial one-dimensional design pressure ratios to lie in it before interpreting the curve. Compute Pt/Pa divided by 1 + 0.39 Pt/Pe twice. Only label a value above the curve if both exceed one. Treat both at or below the curve as possible separation and the rest as disagreement. Leave extrapolations unclassified.",
+  "design_pressure_ratio": [
+    4,
+    300
+  ],
+  "gamma": 1.4,
+  "relative_match_tolerance": 0.0001,
+  "contour": "Independently test the wall of each eligible contoured bell with the ideal one-dimensional area relation. Solve Pt/Pa = (Ps/Pa)(Pt/Ps) from Equation 10 only over the fitted Mach interval. Use only a root upstream of the exit deviation boundary in Equation 8, As/At < 1 + 0.8 (Ae/At - 1). Locate the corresponding radius on the actual piecewise cubic wall. Report the ideal local state immediately upstream. A root does not determine the flow downstream of separation. Never apply the contoured fit to cones, equivalent circles or simple openings. Flag conflicts with the exit screen.",
+  "wall_mach": [
+    2.4,
+    4.5
+  ],
+  "test": "Use the appendix 15 degree cone, gamma 1.4, Ae/At of 8.125. The pressure ratio at B must round to within 2 of the plotted value of 40. Check both sides of the exit criterion and all domain limits. Invert the area and pressure relations independently at every feasible contoured root. Confirm no changes to the saved discharge, geometry or gas.",
+  "production_claim_allowed": false
+}
