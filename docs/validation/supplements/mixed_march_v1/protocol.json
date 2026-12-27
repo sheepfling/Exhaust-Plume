@@ -1,0 +1,14 @@
+{
+  "schema": "mixed-march-v1",
+  "parent_sha256": "d88d676057ccfa1ebb87d31b8729acb83debe0b30eb694f54b768284d68b97b6",
+  "source": "The same reference supply and two winds as the 221 high-mismatch inlets. Select after the direct, gradual and two-sided startup screens.",
+  "known": "The first 137 supersonic screens and 19 gradual-start repeats include six settings stopped by the 75000-step guard, with 9 to 17 completed cycles on that trial. The duration needed to reach two weak cycles is unknown.",
+  "selection": "At an unresolved setting with no retained field, repeat the latest applicable startup if an attempted pressure trial or its slower control ran out of steps. Keep the original screen and startup evidence. Do not rerun physical or flow refusals alone.",
+  "trigger": "step-limit",
+  "original_steps": 75000,
+  "extended_steps": 300000,
+  "cell_limit": 64,
+  "change": "Change only the maximum number of accepted axial steps. Preserve the inlet iteration limit, damping, discharge, air, wind, CFL, pressure and loss checks. Use the original trial order and stopping rule. Compare the settings of every previously attempted trial, require previously shorter runs to reproduce, and retain all failures.",
+  "acceptance": "Require all ten pressure trials to complete two consecutive cycles at or below 1% departure, with every previous balance and admissibility check. For either gradual startup repeat the 12- and 32-ring trials at the slower rate under the same rule as before. For trials with an earlier step stop require at least the earlier completed cycle count. A stop at the new guard is an unfinished calculation. A valid longer run can supply the conditional field and both wind comparisons. The original size and pressure decisions remain available.",
+  "production_claim_allowed": false
+}
