@@ -291,6 +291,10 @@ def test_fine_pressure_checks_keep_the_standard_and_user_trials_without_duplicat
   assert checked.verification_rings == (*base.with_pressure_checks().verification_rings,
                                          PressureTrial(rings=512, budget_multiplier=4))
   assert checked.with_pressure_checks(fine=True) is checked
+  extended = base.with_pressure_checks(extended=True)
+  assert extended.verification_rings == (*checked.verification_rings, PressureTrial(rings=1024, budget_multiplier=8))
+  assert extended.with_pressure_checks(fine=True, extended=True) is extended
+  assert checked.with_pressure_checks(extended=True) == extended
   assert checked.with_pressure_checks() is checked
   assert FullPlumeCase.model_validate_json(checked.model_dump_json(), strict=True) == checked
   end = base.model_copy(update={'march': base.march.model_copy(update={'rings': 512})})
@@ -787,7 +791,7 @@ def test_converging_opening_and_two_dimensions_infer_area_ratio_and_reject_contr
   ('round', 1.2, {'max_axial_distance_m': 1.6}), ('round', 1.2, {'max_steps': 870}),
 ])
 def test_interval_verification_matches_all_at_once_including_stopped_sections(family, ratio, settings):
-  from exhaust_plume.models.plume.full_core import _GridLaunch, _grid, _verify_grid
+  from exhaust_plume.models.plume.full_core import _GridLaunch, _grid, _verify_blocks, _verify_grid
   from exhaust_plume.models.shock_train.annular import annular_march
 
   case = _case(family=family, ratio=ratio)
@@ -798,6 +802,9 @@ def test_interval_verification_matches_all_at_once_including_stopped_sections(fa
   run = solve_annular_train(exit_state, pressure, march, pressure_match_rtol=1.e-10, exit_lip_slope=angle)
   evidence = _verify_grid(_GridLaunch(exit_state, pressure, march, angle))
   assert evidence == _grid(run)
+  for rows in (17, 128, 2048):
+    assert _verify_blocks(_GridLaunch(exit_state, pressure, march, angle), rows) == evidence
+  ####
 
   reference = annular_march(exit_state, pressure, march, pressure_match_rtol=1.e-10, exit_lip_slope=angle)
   end, count = 0, 0
@@ -820,4 +827,34 @@ def test_interval_verification_matches_all_at_once_including_stopped_sections(fa
     ####
   ####
   assert end == len(run.sections.x_m)-1 and count == len(run.cells)
+####
+
+
+def test_large_verification_grid_audits_every_disk_without_storing_the_history(monkeypatch):
+  from exhaust_plume.models.plume import full_core
+  from exhaust_plume.models.shock_train import annular
+
+  case = _case(family='cone')
+  settings = case.march.model_copy(update={'rings': 1024, 'max_steps': 260})
+  source = discharge(case.model_copy(update={'march': settings}))
+  assert not isinstance(source.design, SonicExit)
+  grid = full_core._GridLaunch(source.design, case.ambient_pressure_Pa, settings, source.lip_slope)
+  audit = annular.audit_annular_fluxes
+  blocks = []
+
+  def checked(sections, *args, **kwargs):
+    blocks.append(len(sections.x_m))
+    return audit(sections, *args, **kwargs)
+  ####
+
+  def unexpected():
+    raise AssertionError('Verification retained a full raw history')
+  ####
+
+  monkeypatch.setattr(annular, 'BytesIO', unexpected)
+  monkeypatch.setattr(annular, 'audit_annular_fluxes', checked)
+  evidence = full_core._verify_grid(grid)
+  assert blocks == [128, 128, 5]
+  assert evidence.maximum_flux_error < 1.e-10 and evidence.minimum_axial_mach > 1.
+  assert evidence.stop == 'step-limit' and evidence.reference_decay_m is None and evidence.cells == 0
 ####

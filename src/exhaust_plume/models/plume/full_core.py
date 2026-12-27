@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass, replace
 from functools import lru_cache
-from math import ceil, exp, log, pi, sqrt
+from math import ceil, exp, isfinite, log, pi, sqrt
 
 import numpy as np
 from scipy.optimize import brentq
@@ -14,7 +14,7 @@ from exhaust_plume.models.plume.full_expansion import AngularEdge, angular_expan
 from exhaust_plume.models.plume.full_source import AngularExtent, Discharge, FullPlumeCase, SonicExit, SonicStart, design_exit
 from exhaust_plume.models.shock_train.annular import (
   AnnularCell, AnnularSections, AnnularSettings, AnnularStop, AnnularTrain, _AnnularMarch, annular_march, exit_rings,
-  solve_annular_train, sonic_march,
+  _InitialSection, _Section, _audited_sections, _integrate, _launch, _matched_exit, _sonic_launch, _total_pressure, solve_annular_train, sonic_march,
 )
 
 
@@ -63,9 +63,19 @@ class ReferenceGrid:
 ####
 
 
-def _check_axial(s: AnnularSections, gamma: float, cells: tuple[AnnularCell, ...]):
-  if any(c.outlet_total_pressure_Pa > c.inlet_total_pressure_Pa*(1+1.e-7) for c in cells):
+def _check_loss(inlet: float, outlet: float):
+  if not (isfinite(inlet) and inlet > 0. and isfinite(outlet) and outlet > 0.):
+    raise ValueError('Invalid mass-weighted total pressure across a reference cycle')
+  ####
+  if outlet > inlet*(1+1.e-7):
     raise ValueError('Mass-weighted total pressure gain across a reference cycle')
+  ####
+####
+
+
+def _check_axial(s: AnnularSections, gamma: float, cells: tuple[AnnularCell, ...]):
+  for cell in cells:
+    _check_loss(cell.inlet_total_pressure_Pa, cell.outlet_total_pressure_Pa)
   ####
   return s.axial_velocity_mps/np.sqrt(gamma*s.static_pressure_Pa/s.density_kgpm3)
 ####
@@ -118,6 +128,111 @@ class _GridLaunch:
 ####
 
 
+class _DiskAudit:
+  """Reconstruct every disk in SI units while keeping only a short block.
+
+  A block may end anywhere inside a cell. On the boundary itself carry
+  its pressure extrema and mass-weighted total pressure into the next
+  cycle, exactly as in the overlapping intervals of the retained field.
+  """
+
+  def __init__(self, e: NozzleExitState | SonicExit, pa: float, settings: AnnularSettings,
+               lip_slope: float, rows: int, entrance: AnnularSections | None = None):
+    self.exit_state, self.pa, self.settings = e, pa, settings
+    self.lip_slope, self.entrance = lip_slope, entrance
+    self.sonic: SonicCheck | None = None
+    self.x = np.empty(rows)
+    self.fields = np.empty((rows, 4, settings.rings))
+    self.used = self.count = self.weak = 0
+    self.peak = self.error = 0.
+    self.last = -1.
+    self.mach = self.temperature = float('inf')
+    self.inlet: float | None = None
+  ####
+
+  def record(self, position: float, s: _Section, complete: bool):
+    self.x[self.used] = position
+    self.fields[self.used] = s.radius, s.u, s.v, s.pressure
+    self.used += 1
+    if complete or self.used == len(self.x):
+      self.flush(complete)
+    ####
+  ####
+
+  def flush(self, complete: bool):
+    if not self.used:
+      return
+    ####
+    e, pa, settings = self.exit_state, self.pa, self.settings
+    r, u, v, p = self.fields[:self.used].transpose(1, 0, 2)
+    s, fluxes, _ = _audited_sections(e, pa, settings, self.x[:self.used], r, u, v, p, [0], self.lip_slope,
+                                     entrance=self.entrance)
+    self.entrance = None
+    self.used = 0
+    if s.x_m[0] <= self.last:
+      raise ValueError('Non-forward station between verification blocks')
+    ####
+    self.last = float(s.x_m[-1])
+    self.error = max(self.error, *fluxes.max_relative_errors)
+    self.temperature = min(self.temperature, float(s.static_temperature_K.min()))
+    axial = _check_axial(s, e.gas.gamma, ())
+    self.mach = min(self.mach, float(axial.min()))
+    if isinstance(settings, SonicStart):
+      self.sonic = _sonic_check(s, axial, (), e, self.sonic)
+    ####
+    pressure = s.static_pressure_Pa
+    self.peak = max(self.peak, abs(float(pressure.min())/pa-1), abs(float(pressure.max())/pa-1))
+    if self.inlet is None:
+      self.inlet = float(_total_pressure(s, e.gas.gamma, slice(1))[0])
+    ####
+    if complete:
+      outlet = float(_total_pressure(s, e.gas.gamma, slice(-1, None))[0])
+      _check_loss(self.inlet, outlet)
+      if self.sonic:
+        change = outlet/self.inlet-1.
+        prior = self.sonic.maximum_cycle_stagnation_change
+        self.sonic = replace(self.sonic, maximum_cycle_stagnation_change=change if prior is None else max(prior, change))
+      ####
+      self.inlet = outlet
+      self.count += 1
+      self.weak = self.weak+1 if self.peak <= settings.pressure_tolerance else 0
+      self.peak = max(abs(float(pressure[-1].min())/pa-1), abs(float(pressure[-1].max())/pa-1))
+    ####
+  ####
+####
+
+
+def _verify_blocks(launch: _GridLaunch, rows: int = 128) -> ReferenceGrid:
+  """Audit high-resolution trials without retaining their complete raw histories."""
+  e, pa, settings = launch.exit_state, launch.pressure_Pa, launch.settings
+  if _matched_exit(e, pa, settings, 1.e-10, launch.lip_slope):
+    return _verify_intervals(annular_march(e, pa, settings, pressure_match_rtol=1.e-10, exit_lip_slope=launch.lip_slope))
+  ####
+  limit = settings.max_axial_distance_m
+  xmax = np.inf if limit is None else limit/e.radius_m
+  audit = _DiskAudit(e, pa, settings, launch.lip_slope, rows)
+  with np.errstate(divide='raise', invalid='raise', over='raise'):
+    initial = _launch(settings, e.gas.gamma, e.mach, e.static_pressure_Pa/pa, xmax, launch.lip_slope)
+    return _audit_launch(audit, initial)
+  ####
+####
+
+
+def _audit_launch(audit: _DiskAudit, initial: _InitialSection) -> ReferenceGrid:
+  settings = audit.settings
+  with np.errstate(divide='raise', invalid='raise', over='raise'):
+    boundaries, stop, rejected = _integrate(*initial, audit.record)
+    audit.flush(False)
+  ####
+  if audit.count != len(boundaries)-1 or (stop == AnnularStop.DECAY and audit.weak < settings.persistence_cells):
+    raise ValueError('Reconstructed pressures disagree with the decay criterion')
+  ####
+  decay = audit.last if stop == AnnularStop.DECAY else None
+  return ReferenceGrid(settings.rings, stop.value, audit.count, decay, audit.last, audit.error,
+                       audit.temperature, audit.mach, rejected, audit.sonic)
+####
+
+
 @lru_cache(maxsize=32)
 def _verify_grid(launch: _GridLaunch) -> ReferenceGrid:
   """Retain only the audited summary across winds with exactly the same physical launch.
@@ -126,6 +241,9 @@ def _verify_grid(launch: _GridLaunch) -> ReferenceGrid:
   grid march and reconstructed flux audit depend only on these frozen inputs.
   """
   e, settings = launch.exit_state, launch.settings
+  if settings.rings > 256:
+    return _verify_blocks(launch)
+  ####
   run = annular_march(e, launch.pressure_Pa, settings, pressure_match_rtol=1.e-10, exit_lip_slope=launch.lip_slope)
   return _verify_intervals(run)
 ####
@@ -283,14 +401,20 @@ def _expansion(
 ####
 
 
-def _sonic_run(case: FullPlumeCase, source: Discharge) -> _AnnularMarch | AnnularTrain:
-  """Use the same expanding-ring closure as in an unmixed launch, then march."""
+def _sonic_entrance(case: FullPlumeCase, source: Discharge) -> tuple[SonicExit, AnnularSections]:
+  """Use the same expanding-ring closure as in an unmixed launch."""
   options = case.march
   if not isinstance(options, SonicStart) or not isinstance(source.design, SonicExit) or source.branch != 'sonic':
     raise ValueError('Inconsistent sonic launch')
   ####
   entrance = _expansion(case, source, exp(-options.sonic_log_density_drop), stations=_SONIC_STATIONS)
-  return sonic_march(source.design, case.ambient_pressure_Pa, options, entrance)
+  return source.design, entrance
+####
+
+
+def _sonic_run(case: FullPlumeCase, source: Discharge) -> _AnnularMarch | AnnularTrain:
+  nozzle, entrance = _sonic_entrance(case, source)
+  return sonic_march(nozzle, case.ambient_pressure_Pa, case.march, entrance)
 ####
 
 
@@ -300,7 +424,21 @@ def _launch_sonic(case: FullPlumeCase, source: Discharge) -> AnnularTrain:
 ####
 
 
+def _verify_sonic_blocks(case: FullPlumeCase, source: Discharge, rows: int = 128) -> ReferenceGrid:
+  nozzle, entrance = _sonic_entrance(case, source)
+  settings, pa = case.march, case.ambient_pressure_Pa
+  initial = _sonic_launch(nozzle, pa, settings, entrance)
+  if isinstance(initial, AnnularTrain):
+    return _grid(initial)
+  ####
+  return _audit_launch(_DiskAudit(nozzle, pa, settings, 0., rows, entrance), initial)
+####
+
+
 def _verify_sonic_grid(case: FullPlumeCase, source: Discharge) -> ReferenceGrid:
+  if case.march.rings > 256:
+    return _verify_sonic_blocks(case, source)
+  ####
   run = _sonic_run(case, source)
   # A stop within the short launch prefix has no supersonic intervals.
   return _grid(run) if isinstance(run, AnnularTrain) else _verify_intervals(run)

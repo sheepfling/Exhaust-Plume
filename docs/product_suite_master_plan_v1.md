@@ -189,6 +189,15 @@ The largest relative difference in those exports is below 5 × 10⁻⁸.
 Only the size guide saves a resized solver input. The quick comparison
 keeps the reference run ID and digest with its estimate.
 
+**WP3-T · Check the 1,024-ring trial.** The 9∶1 example reaches 16
+cycles again. The `T2-A1-G1-P1-still` case reaches the axial sonic
+limit before one cycle after passing the earlier checks. The extra
+trial is available with `--extended-pressure-checks`. Run it across
+all 1,994 candidates and the three conditional expansions at each
+choked opening. Rebuild the dimensions, inventories and geometry for
+each case that loses support. The counts below describe the checks
+through 512 rings pending this review.
+
 **WP3-T · What survives beyond 256 rings?** Of the 1,994 candidate
 trains, 1,384 reach decay on both additional grids. The guide uses
 a bulk pressure adjustment for the 610 others. There are 330 distinct

@@ -476,7 +476,8 @@ def export_full(
   channel: str = 'temperature', segments: int = 40, minimum_exhaust: float | None = None,
   minimum_bend_radii: float | None = None, sonic_start: float | None = None,
   split_regions: bool = False, align_exhaust: bool = False, pressure_checks: bool = False,
-  fine_pressure_checks: bool = False, pressure_tolerance: float | None = None, persistence_cells: int | None = None,
+  fine_pressure_checks: bool = False, extended_pressure_checks: bool = False,
+  pressure_tolerance: float | None = None, persistence_cells: int | None = None,
   mixing_resolution: tuple[int, int] | None = None,
   nozzle_family: str | None = None, area_ratio: float | None = None, throat_area_m2: float | None = None,
   lip_angle_deg: float | None = None, exit_diameter_m: float | None = None, free_density_ratio: float | None = None, angular_expansion: bool = False,
@@ -515,8 +516,8 @@ def export_full(
     case = case.with_sonic_start(sonic_start)
   ####
   case = case.with_pressure_decay(pressure_tolerance=pressure_tolerance, persistence_cells=persistence_cells)
-  if pressure_checks or fine_pressure_checks:
-    case = case.with_pressure_checks(fine=fine_pressure_checks)
+  if pressure_checks or fine_pressure_checks or extended_pressure_checks:
+    case = case.with_pressure_checks(fine=fine_pressure_checks, extended=extended_pressure_checks)
   ####
   if minimum_bend_radii is not None:
     case = case.with_bend_limit(minimum_bend_radii)

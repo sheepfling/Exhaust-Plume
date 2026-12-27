@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 
 from exhaust_plume.contracts import canonical_digest
-from exhaust_plume.models.plume.full_core import _expansion, _grid, _launch_sonic, _verify_sonic_grid
+from exhaust_plume.models.plume.full_core import _expansion, _grid, _launch_sonic, _verify_sonic_blocks, _verify_sonic_grid
 from exhaust_plume.models.plume.full_source import (
   ConvergentNozzle, FullPlumeCase, SonicStart, design_exit, discharge,
 )
@@ -99,7 +99,11 @@ def test_conserve_nozzle_state_and_share_stations_through_each_cycle(wind, drop)
 def test_sonic_verification_keeps_the_entrance_and_each_audited_cycle(ratio, options):
   case = _case(ratio, **options).with_sonic_start()
   source = discharge(case)
-  assert _verify_sonic_grid(case, source) == _grid(_launch_sonic(case, source))
+  expected = _grid(_launch_sonic(case, source))
+  assert _verify_sonic_grid(case, source) == expected
+  for rows in (7, 128, 1024):
+    assert _verify_sonic_blocks(case, source, rows) == expected
+  ####
 ####
 
 

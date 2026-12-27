@@ -36,8 +36,8 @@ def _export_zones(args: Namespace, time_s: float) -> tuple[Path, ...]:
       sample_sr_point=None if args.sample_sr is None else tuple(args.sample_sr),
       channel=args.channel if args.channel is not None else 'temperature', segments=args.ring_segments or 40,
       split_regions=bool(args.split_regions), align_exhaust=bool(args.align_exhaust), pressure_checks=bool(args.pressure_checks),
-      fine_pressure_checks=bool(args.fine_pressure_checks), pressure_tolerance=args.pressure_tolerance,
-      persistence_cells=args.persistence_cells,
+      fine_pressure_checks=bool(args.fine_pressure_checks), extended_pressure_checks=bool(args.extended_pressure_checks),
+      pressure_tolerance=args.pressure_tolerance, persistence_cells=args.persistence_cells,
       mixing_resolution=None if args.mixing_resolution is None else (args.mixing_resolution[0], args.mixing_resolution[1]),
       nozzle_family=args.nozzle_family, area_ratio=args.area_ratio, throat_area_m2=args.throat_area, lip_angle_deg=args.lip_angle,
       minimum_exhaust=args.minimum_exhaust, exit_diameter_m=args.exit_diameter, free_density_ratio=args.free_density_ratio,
@@ -145,7 +145,9 @@ def main(argv: list[str] | None = None) -> int:
   parser.add_argument('--pressure-checks', action='store_true', default=None,
                       help='With --full, add missing pressure trials at 32 to 256 rings and half the step at 192 rings.')
   parser.add_argument('--fine-pressure-checks', action='store_true', default=None,
-                      help='With --full, include the standard pressure checks plus 384 and 512 rings. May require over 1 GB.')
+                      help='With --full, include the standard pressure checks plus 384 and 512 rings.')
+  parser.add_argument('--extended-pressure-checks', action='store_true', default=None,
+                      help='With --full, include the standard and fine checks plus a 1024-ring pressure trial.')
   parser.add_argument('--sonic-start', type=float, metavar='DROP',
                       help='With --full and an underexpanded convergent nozzle, use a short expansion (log density drop 0.001 to 0.004).')
   parser.add_argument('--minimum-bend-radii', type=float, metavar='NUMBER',
@@ -162,7 +164,7 @@ def main(argv: list[str] | None = None) -> int:
   if args.mode != 'full':
     for key in ('nozzle_family', 'area_ratio', 'throat_area', 'lip_angle', 'altitude_km', 'ambient_pressure', 'ambient_temperature', 'crosswind', 'total_pressure', 'total_temperature',
                 'free_density_ratio', 'angular_expansion', 'minimum_bend_radii', 'sonic_start', 'split_regions', 'align_exhaust',
-                'pressure_checks', 'fine_pressure_checks', 'pressure_tolerance', 'persistence_cells',
+                'pressure_checks', 'fine_pressure_checks', 'extended_pressure_checks', 'pressure_tolerance', 'persistence_cells',
                 'mixing_resolution', 'gamma', 'mixing_limits', 'summary'):
       if getattr(args, key) is not None:
         parser.error(f'--{key.replace("_", "-")} requires --full')

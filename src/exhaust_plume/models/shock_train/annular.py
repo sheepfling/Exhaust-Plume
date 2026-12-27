@@ -6,11 +6,13 @@ section of that march, never a new uniform nozzle or a copy of a polygon.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from enum import Enum
 from functools import lru_cache
 from io import BytesIO
 from math import acos, hypot, isclose, isfinite, pi
+from typing import NamedTuple
 
 import numpy as np
 from pydantic import ConfigDict, Field
@@ -194,8 +196,8 @@ class AnnularTrain:
 ####
 
 
-def _areas(s: AnnularSections) -> np.ndarray:
-  return pi * np.diff(s.outer_radius_m**2, axis=1, prepend=0.)
+def _areas(s: AnnularSections, rows: slice = slice(None)) -> np.ndarray:
+  return pi * np.diff(s.outer_radius_m[rows]**2, axis=1, prepend=0.)
 ####
 
 
@@ -369,6 +371,28 @@ def _rhs(state: np.ndarray, s: _Section, dm: np.ndarray, pa: float, gamma: float
 def _march(gamma: float, mach: float, ratio: float, xmax: float, lip_slope: float, **settings) -> tuple[np.ndarray, np.ndarray, list[int], AnnularStop, int]:
   """Nondimensionalize with nozzle radius, density and speed. Integrate with SSP RK2."""
   options = AnnularSettings(**settings)
+  return _advance(*_launch(options, gamma, mach, ratio, xmax, lip_slope))
+####
+
+
+class _InitialSection(NamedTuple):
+  """Nondimensional data for one RK2 launch, with or without an entrance."""
+
+  options: AnnularSettings
+  state: np.ndarray
+  dm: np.ndarray
+  pa: float
+  gamma: float
+  h0: float
+  impulse: float
+  start: float
+  xmax: float
+  phase: int
+  departure: float
+####
+
+
+def _launch(options: AnnularSettings, gamma: float, mach: float, ratio: float, xmax: float, lip_slope: float) -> _InitialSection:
   pe = 1/(gamma*mach**2)
   pa = pe/ratio
   h0 = .5 + 1/((gamma-1)*mach**2)
@@ -378,7 +402,7 @@ def _march(gamma: float, mach: float, ratio: float, xmax: float, lip_slope: floa
   impulse = (float(dm @ u0) if lip_slope else 1.) + pe - pa
   state = np.array([1/u0, u0 + (pe-pa)/u0 if lip_slope else np.full_like(dm, impulse), v0])
   phase = 1 if pe > pa or lip_slope else -1
-  return _advance(options, state, dm, pa, gamma, h0, impulse, 0., xmax, phase, abs(ratio-1))
+  return _InitialSection(options, state, dm, pa, gamma, h0, impulse, 0., xmax, phase, abs(ratio-1))
 ####
 
 
@@ -386,19 +410,38 @@ def _advance(options: AnnularSettings, state: np.ndarray, dm: np.ndarray, pa: fl
              h0: float, impulse: float, start: float, xmax: float, phase: int, departure: float,
              ) -> tuple[np.ndarray, np.ndarray, list[int], AnnularStop, int]:
   """Advance a strictly supersonic section in the original mass coordinates."""
-  x = [start]
+  x = []
   # Copy each accepted row immediately. Retaining the speed views
   # would also hold every full Runge-Kutta state until the last row.
   # The cached history shares one immutable, contiguous byte buffer.
   history = BytesIO()
 
-  def record(s: _Section):
+  def record(station: float, s: _Section, complete: bool):
+    x.append(station)
     for field in (s.radius, s.u, s.v, s.pressure):
       history.write(np.ascontiguousarray(field, dtype=np.float64).data)
     ####
   ####
 
+  boundaries, stop, rejected = _integrate(options, state, dm, pa, gamma, h0, impulse, start, xmax, phase, departure, record)
+  stations = np.asarray(x)
+  data = np.frombuffer(history.getvalue(), dtype=np.float64).reshape(len(x), 4, options.rings)
+  stations.flags.writeable = data.flags.writeable = False
+  return stations, data, boundaries, stop, rejected
+####
+
+
+def _integrate(options: AnnularSettings, state: np.ndarray, dm: np.ndarray, pa: float, gamma: float,
+               h0: float, impulse: float, start: float, xmax: float, phase: int, departure: float,
+               record: Callable[[float, _Section, bool], None]) -> tuple[list[int], AnnularStop, int]:
+  """Same RK2 march for a retained field and a bounded-memory verification.
+
+  Emit only accepted disks. A completed cycle shares its last disk with
+  its successor, without another step or a reset at the handoff.
+  """
+  position = start
   boundaries = [0]
+  started = False
   count = 0
   moment = 0.
   stop = AnnularStop.STEPS
@@ -408,11 +451,12 @@ def _advance(options: AnnularSettings, state: np.ndarray, dm: np.ndarray, pa: fl
   ####
   try:
     section = _recover(state, dm, pa, gamma, h0)
-    record(section)
-    for _ in range(options.max_steps):
+    record(position, section, False)
+    started = True
+    for step_index in range(1, options.max_steps+1):
       first, step = _rhs(state, section, dm, pa, gamma, options)
-      step = min(step, xmax-x[-1])
-      if x[-1]+step <= x[-1] or not isfinite(step):
+      step = min(step, xmax-position)
+      if position+step <= position or not isfinite(step):
         raise _StopMarch(AnnularStop.INVALID)
       ####
       # A strong compression can exhaust the available annulus area
@@ -427,7 +471,7 @@ def _advance(options: AnnularSettings, state: np.ndarray, dm: np.ndarray, pa: fl
           section = _recover(candidate, dm, pa, gamma, h0)
         except _StopMarch:
           rejected += 1
-          if retry == 12 or x[-1]+step/2 <= x[-1]:
+          if retry == 12 or position+step/2 <= position:
             raise
           ####
           step *= .5
@@ -439,15 +483,16 @@ def _advance(options: AnnularSettings, state: np.ndarray, dm: np.ndarray, pa: fl
       if abs(float(state[1] @ dm) - impulse) > 1.e-10*impulse:
         raise ValueError('Axial impulse failed to telescope')
       ####
-      x.append(min(xmax, x[-1]+step))
-      record(section)
+      position = min(xmax, position+step)
       # Start at an extremum. A full cell returns to that sense of
       # motion after a reversal. No prescribed wavelength or copied state.
       previous = moment
       moment = phase*float((section.v * section.radius) @ dm)
       peak = float(np.max(abs(section.pressure/pa-1)))
       departure = max(departure, peak)
-      if previous < 0 <= moment:
+      complete = previous < 0 <= moment
+      record(position, section, complete)
+      if complete:
         # Verify the just-completed section before continuing. Recover
         # density from pressure and available enthalpy, without using a.
         area = np.diff(section.radius**2, prepend=0.)
@@ -457,7 +502,7 @@ def _advance(options: AnnularSettings, state: np.ndarray, dm: np.ndarray, pa: fl
         if np.max(abs(mass/dm - 1)) > 1.e-7 or abs(force/impulse - 1) > 1.e-7:
           raise ValueError('Interface flux mismatch before cell handoff')
         ####
-        boundaries.append(len(x)-1)
+        boundaries.append(step_index)
         count = count+1 if departure <= options.pressure_tolerance else 0
         departure = peak
         if count >= options.persistence_cells:
@@ -469,21 +514,30 @@ def _advance(options: AnnularSettings, state: np.ndarray, dm: np.ndarray, pa: fl
           break
         ####
       ####
-      if x[-1] >= xmax:
+      if position >= xmax:
         stop = AnnularStop.DOMAIN
         break
       ####
     ####
   except _StopMarch as exc:
-    if not history.tell():
+    if not started:
       raise ValueError('No axially supersonic initial section') from exc
     ####
     stop = exc.reason
   ####
-  stations = np.asarray(x)
-  data = np.frombuffer(history.getvalue(), dtype=np.float64).reshape(len(x), 4, options.rings)
-  stations.flags.writeable = data.flags.writeable = False
-  return stations, data, boundaries, stop, rejected
+  return boundaries, stop, rejected
+####
+
+
+def _total_pressure(s: AnnularSections, gamma: float, rows: slice = slice(None), *, area: np.ndarray | None = None) -> np.ndarray:
+  """Mass-weighted total pressure at the selected transverse disks."""
+  if area is None:
+    area = _areas(s, rows)
+  ####
+  p = s.static_pressure_Pa[rows]
+  mass = s.density_kgpm3[rows] * s.axial_velocity_mps[rows] * area
+  p0 = p*(1 + .5*(gamma-1)*s.mach[rows]**2)**(gamma/(gamma-1))
+  return (mass*p0).sum(axis=1)/mass.sum(axis=1)
 ####
 
 
@@ -492,9 +546,7 @@ def _cells(s: AnnularSections, fluxes: AnnularFluxes, boundaries: list[int],
   area = _areas(s)
   p = s.static_pressure_Pa
   area_mean = (area*p).sum(axis=1)/area.sum(axis=1)
-  mass = s.density_kgpm3 * s.axial_velocity_mps * area
-  p0 = p*(1 + .5*(gamma-1)*s.mach**2)**(gamma/(gamma-1))
-  total = (mass*p0).sum(axis=1)/mass.sum(axis=1)
+  total = _total_pressure(s, gamma, area=area)
   axial_mach = s.axial_velocity_mps/np.sqrt(gamma*p/s.density_kgpm3)
   cells = []
   count = 0
@@ -557,10 +609,9 @@ class _AnnularMarch:
 ####
 
 
-def annular_march(exit_state: NozzleExitState, ambient_pressure_Pa: float, settings: AnnularSettings,
-                  *, pressure_match_rtol: float, exit_lip_slope: float) -> _AnnularMarch:
-  """Apply identical exit, regime and marching checks before choosing how to audit the result."""
-  e = exit_state
+def _matched_exit(e: NozzleExitState, ambient_pressure_Pa: float, settings: AnnularSettings,
+                  pressure_match_rtol: float, exit_lip_slope: float) -> bool:
+  """Validate the launch before either retaining or streaming its sections."""
   gas = e.gas
   if not isfinite(pressure_match_rtol) or pressure_match_rtol <= 0:
     raise ValueError('Pressure match tolerance must be positive and finite')
@@ -582,7 +633,16 @@ def annular_march(exit_state: NozzleExitState, ambient_pressure_Pa: float, setti
   )):
     raise ValueError('Inconsistent nozzle state or mass flow')
   ####
-  if regime == ExpansionRegime.MATCHED and not exit_lip_slope:
+  return regime == ExpansionRegime.MATCHED and not exit_lip_slope
+####
+
+
+def annular_march(exit_state: NozzleExitState, ambient_pressure_Pa: float, settings: AnnularSettings,
+                  *, pressure_match_rtol: float, exit_lip_slope: float) -> _AnnularMarch:
+  """Apply identical exit, regime and marching checks before choosing how to audit the result."""
+  e = exit_state
+  gas = e.gas
+  if _matched_exit(e, ambient_pressure_Pa, settings, pressure_match_rtol, exit_lip_slope):
     x = np.zeros(1)
     radii = np.linspace(0., 1., settings.rings+1)[None, 1:]
     u, v = np.ones_like(radii), np.zeros_like(radii)
@@ -650,7 +710,7 @@ def _audited_sections(
   if max(fluxes.max_relative_errors) > 1.e-7:
     raise ValueError('Conservation audit failed on the reconstructed annular flow')
   ####
-  cells = _cells(sections, fluxes, boundaries, gas.gamma, ambient_pressure_Pa, settings.pressure_tolerance)
+  cells = _cells(sections, fluxes, boundaries, gas.gamma, ambient_pressure_Pa, settings.pressure_tolerance) if len(boundaries) > 1 else ()
   return sections, fluxes, cells
 ####
 
@@ -678,9 +738,9 @@ def continue_sonic_expansion(
 ####
 
 
-def sonic_march(
+def _sonic_launch(
   e: SonicExit, ambient_pressure_Pa: float, settings: AnnularSettings, entrance: AnnularSections,
-) -> _AnnularMarch | AnnularTrain:
+) -> _InitialSection | AnnularTrain:
   """Continue a conservative, isentropic opening from its last supersonic section.
 
   The short launch is part of the first cycle. Keep the original exit as
@@ -741,11 +801,22 @@ def sonic_march(
   state = np.array([a, u[-1]+(pressure[-1]/g-pa)*a, v[-1]])
   start = float(entrance.x_m[-1]/e.radius_m)
   xmax = np.inf if limit is None else limit/e.radius_m
+  return _InitialSection(settings.model_copy(update={'max_steps': remaining}), state, dm, pa, g, h0,
+                         impulse, start, xmax, 1, ratio-1.)
+####
+
+
+def sonic_march(
+  e: SonicExit, ambient_pressure_Pa: float, settings: AnnularSettings, entrance: AnnularSections,
+) -> _AnnularMarch | AnnularTrain:
+  """Retain the full supersonic continuation of the validated expansion."""
+  initial = _sonic_launch(e, ambient_pressure_Pa, settings, entrance)
+  if isinstance(initial, AnnularTrain):
+    return initial
+  ####
   with np.errstate(divide='raise', invalid='raise', over='raise'):
-    x, data, boundaries, stop, rejected = _advance(
-      settings.model_copy(update={'max_steps': remaining}), state, dm, pa, g, h0, impulse, start, xmax, 1, ratio-1.,
-    )
+    x, data, boundaries, stop, rejected = _advance(*initial)
   ####
   radii, ax, radial, p = data.transpose(1, 0, 2)
-  return _AnnularMarch(e, pa_si, settings, 0., x, radii, ax, radial, p, boundaries, stop, rejected, entrance)
+  return _AnnularMarch(e, ambient_pressure_Pa, settings, 0., x, radii, ax, radial, p, boundaries, stop, rejected, entrance)
 ####

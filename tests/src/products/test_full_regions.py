@@ -772,16 +772,18 @@ def test_cli_pressure_rule_changes_the_last_cell_without_relaxing_the_guards(tmp
 ####
 
 
-def test_cli_fine_checks_add_high_resolution_trials_and_respect_the_full_mode(tmp_path):
+@pytest.mark.parametrize('extended', [False, True])
+def test_cli_fine_checks_add_high_resolution_trials_and_respect_the_full_mode(tmp_path, extended):
   config, out = tmp_path/'in.json', tmp_path/'out'
   base = _case(profile={'nodes': 32})
   config.write_text(base.model_dump_json(), encoding='utf-8')
-  args = ['--config', str(config), '--output-dir', str(out), '--fine-pressure-checks']
-  # A subsonic discharge needs no external march even with all nine checks enabled.
+  flag = '--extended-pressure-checks' if extended else '--fine-pressure-checks'
+  args = ['--config', str(config), '--output-dir', str(out), flag]
+  # A subsonic discharge needs no external march even when extra checks are enabled.
   assert visual_cli.main(['--full', *args, '--ambient-pressure', '1000000', '--crosswind', '0', '0', '--no-preview']) == 0
   payload = json.loads((out/'visual_full.json').read_bytes())
   case = FullPlumeCase.model_validate_json(json.dumps(payload['config']), strict=True)
-  assert case.verification_rings == base.with_pressure_checks(fine=True).verification_rings
+  assert case.verification_rings == base.with_pressure_checks(fine=True, extended=extended).verification_rings
   assert not payload['radial_checks']
   with pytest.raises(SystemExit):
     visual_cli.main(['--train', *args])

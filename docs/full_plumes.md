@@ -1704,10 +1704,18 @@ exhaust-plume-visualize --full --config fixtures/products/visual_full_v1.json \
   --summary --split-regions --output-dir fine-output
 ```
 
-For custom grids use `case.with_pressure_checks(fine=True)`.
-Any user-supplied budgets and steps at existing resolutions are retained.
-A single fine march can use over 1 GB. Its verification summary stays
-available once the raw history is released. The number of resolved cells
+Use `--extended-pressure-checks` or `case.with_pressure_checks(extended=True)`
+for the additional 1,024-ring trial with eight times the base step budget.
+`case.with_pressure_checks(fine=True)` retains the previous checks through
+512 rings. Either choice preserves custom steps and budgets on the
+existing grids. The solver reconstructs the high-resolution verification
+fields in blocks of at most 128 march stations. It audits mass, net axial
+momentum and energy at every disk, including any short launch from a
+choked opening. It carries the shared boundary pressure and mass-weighted
+total pressure across each handoff. The primary field still retains the
+full history for sampling and geometry.
+
+The number of resolved cells
 and the range of distances describe this numerical model. Agreement
 across grids does not calibrate the amount of damping.
 
