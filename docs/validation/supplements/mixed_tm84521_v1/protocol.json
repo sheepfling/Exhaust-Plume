@@ -1,0 +1,42 @@
+{
+  "schema": "mixed-tm-84521-v1",
+  "objective": "Check whether a smaller exponent still describes the pressure profile when the inlet is modeled explicitly. All 20 NASA surveys and earlier contraction results are known. The early spacing results for seven cold jets are also known. No blind validation, parameter selection or change to any default.",
+  "source": "https://ntrs.nasa.gov/citations/19820025274",
+  "sha256": {
+    "core_shrinkage_v1/observations.json": "6f308c2691dbfb33dace41b844518b97f85076528ca1e97a2a6b7c8bf551bacd",
+    "core_shrinkage_v1/comparison.json": "7fcfd7ffd126669a23566aafd99407fbb75e0349bbc74b4a41b5cff6808131fc",
+    "nasa_tm_84521_mach2_series_v1/observations.json": "3751e66b4599b3857c475e5fe71b6a7b0451b715c3d5bafcba433e3bb51d365f",
+    "mixed_start_v1/protocol.json": "38e5c532576bdda6adf000bedf3a6e6f9938cfd51f7bb3e0398038181939afa6",
+    "core_shrinkage_v1/protocol.json": "2ef01d60d3e40b698a9dc558964eae7866769cf3b7b21a8b8a69b17f1d00ec9b",
+    "sonic_face_v1/continuation.json": "a85caa183c44e4fd22c55e01952e6ee43449b4d682430cbebc7ee653bd577426"
+  },
+  "selection": "All previous unmodified contoured nozzle surveys at y/D = 0. Retain the original dimensionless beta settings, reservoir formula, shear controls and temperature. Use the same still air, parallel discharge and 1 m exit reference. This diameter defines a scale only. A convergent nozzle begins at Mach 1 on the physical face with no assumed expansion.",
+  "series": [
+    {
+      "mach": 1,
+      "settings": 6
+    },
+    {
+      "mach": 1.5,
+      "settings": 7
+    },
+    {
+      "mach": 2,
+      "settings": 7
+    }
+  ],
+  "max_cells": 64,
+  "max_steps": 75000,
+  "iteration_limit": 60000,
+  "trials": "Use mixed_start_v1 atlas trials and its Mach-based handoff length for every setting, including L = 1 for Mach 1. Use the continuation iteration limit. Record every pressure stop, excess and caution. Require all ten trials to reach pressure decay and pass the same pressure checks before scoring any contraction. Same 32-ring primary. Give all supported 32-ring pressure profiles, three aligned mixing checks and lengths and widths in exit diameters on the finest aligned grid. Show the range of predictions across the ten pressure trials. Withhold an incomplete field.",
+  "exponents": [
+    1,
+    0.5,
+    0.25,
+    1.5
+  ],
+  "scoring": "Follow core_shrinkage_v1 at the original centerline locations for all four exponents at fixed pressure. Preserve the 8-pixel filter, show the errors on all columns, compare the first matched peaks and the common prefix of spacings for each trial, and report missed and extra peaks. No shifts. Compute RMS across surveys with equal weights, by nozzle and on the same subset as the earlier admitted surveys. Compare pressure and early spacing separately. Prior and new peak counts may differ. Compare the two approaches on their common pressure columns.",
+  "limits": "Check the calibration of pressure positions and amplitudes only. The late cells, complete mixing extents, wind, thermal and density fields have no corresponding targets in these charts.",
+  "production_claim_allowed": false
+}
+
