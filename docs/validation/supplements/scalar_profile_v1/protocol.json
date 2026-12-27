@@ -1,0 +1,94 @@
+{
+  "schema": "distinct-scalar-and-speed-profiles-v1",
+  "question": "How does spreading exhaust farther across a section than axial momentum change the size and gas properties of each region?",
+  "status": "Exploratory comparison on known measurements. The earlier mixing and pressure studies informed this design. No production change or claim of held-out validation.",
+  "materials": [
+    "dowling_round_jets_v1",
+    "helium_jet_v1",
+    "sandia_coflow_v1",
+    "su_mungal_crosswind_v1",
+    "nasa_thx5_survey_v1"
+  ],
+  "selection": "Use both physical exit diameters from Dowling, the helium jet, 9.2 m/s Sandia coflow, the seeded Stanford crosswind with both pipe arrangements and all eleven pressure-matched THX5 controls. Add the reference full plume at 800 K with still air, 50 m/s crosswind, 50 m/s following air and wind (40, 30, 0) m/s. The reference plume is a sensitivity case with a repeating pressure core and no fitted observations.",
+  "thx5": [
+    "1401",
+    "1402",
+    "1403",
+    "1405",
+    "1661",
+    "1662",
+    "1665",
+    "2001",
+    "2002",
+    "2003",
+    "2004"
+  ],
+  "winds_mps": [
+    [
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      50,
+      0
+    ],
+    [
+      50,
+      0,
+      0
+    ],
+    [
+      40,
+      30,
+      0
+    ]
+  ],
+  "grids": [
+    [
+      64,
+      641
+    ],
+    [
+      128,
+      1281
+    ],
+    [
+      256,
+      2561
+    ]
+  ],
+  "primary_nodes": 128,
+  "levels": [
+    0.5,
+    0.1,
+    0.05,
+    0.01
+  ],
+  "shear": 0.06,
+  "methods": {
+    "native": "Current model on its aligned annuli.",
+    "linear": "Finite intervals of flowing mass with linear velocity and composition. Check the discretization effect separately.",
+    "spread": "Use a power of 0.7 for concentration. Retain the velocity profile in flowing mass. The shape comes from the earlier isolated helium diagnostic."
+  },
+  "exponents": [
+    1,
+    0.7
+  ],
+  "definition": "For each quantity set q from its rim ratio r up to one, increasing linearly with cumulative mass flux from the outside inward. Use the power q^a, with an inner plateau if necessary. The exhaust mean fixes the peak or the extent of the plateau separately for each power. Compute the exact average of both functions in each mass interval. Obtain tangential velocity from the linear field, static temperature from local total enthalpy and velocity, and the density and occupied area from the gas law and mass flow. Keep the pressure core and air uptake unchanged.",
+  "geometry": "Follow each calculation on the reference trajectory including the new scalar crossings. Use its original final disk as a finite comparison window. Do not call the window a new mixing endpoint. Integrate the actual widths, paths and volumes above 50%, 10%, 5% and 1% local exhaust including isolated threshold crossings. Compare temperature, density, velocity, pressure and Mach in the same gas. Preserve the parent pressure route and cycles. Report a cutoff that reaches the last disk as censored.",
+  "checks": "Reject nonpositive occupied states, folded disks, missing or reordered comparisons and mass, exhaust, vector impulse or energy defects above 1e-7. Recheck the local gas law. Preserve the failed result if the profile is inadmissible.",
+  "errors": "Retain the previous measurement definitions, domains and SI conversions. Evaluate the two slow-jet fits and widths, helium axial composition and speed with both half-widths, all Sandia locations including the two velocity channels, the Stanford trajectory, peak tracer signal and width, and the paired temperature, speed, density, pressure and width diagnostics at matched THX5 points. Do not tune entrainment or shift stations. Present the error of each measured quantity in its own units.",
+  "decision": "Only consider further investigation of the power law as a replacement if it reduces concentration or tracer error for every family without increasing measured speed, width or thermal errors on any grid. A numerical improvement alone cannot establish a physical endpoint. Evidence is exploratory.",
+  "flux_tolerance": 1e-07,
+  "production_claim_allowed": false,
+  "sha256": {
+    "dowling_round_jets_v1": "d765d4d6eab1a8f4a662f3f34ef54b56b67434ac95af9857346551440a01c565",
+    "helium_jet_v1": "068f992edf857bc5d530de04ee1c4759fe2b71409f129f1660cf6978b77bd13e",
+    "sandia_coflow_v1": "c15b2dfd3431cdef61a4353265208278c39f313f766081653d9164c126b1a658",
+    "su_mungal_crosswind_v1": "ef98ba3dfc5f9bd08dd0567d42e098463ea0bef98fec090f292d2d000d438acf",
+    "nasa_thx5_survey_v1": "c562d4b2473625bb3831ca6b1a8ee5c274de14d97889f3fb3281f9a26b12e55b"
+  },
+  "full_sha256": "7bf9db29f6cd61205be57eef44f5d9ce5198f99bd24b38073b38df92660fc60c"
+}
