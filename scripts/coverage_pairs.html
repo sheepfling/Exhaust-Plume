@@ -75,6 +75,77 @@ details{padding:13px 17px}
 summary{font-weight:630;cursor:pointer;color:#0c655b}
 details p,footer{margin-top:10px}
 footer{font-size:13px;color:var(--muted)}
+#inspect{display:inline-flex;align-items:center;gap:6px;background:var(--teal);color:white;border-color:var(--teal)}
+#inspect:hover{background:#044d43}
+dialog{width:min(1350px,97vw);height:95vh;height:95dvh;max-width:100%;max-height:100%;
+ padding:0;border:0;border-radius:13px;color:var(--ink);background:#f5f8f9}
+dialog::backdrop{background:#0b2939a3}
+dialog[open]{display:flex;flex-direction:column}
+body:has(dialog[open]){overflow:hidden}
+#viewBar{padding:10px 14px;display:flex;flex-wrap:wrap;align-items:end;gap:8px;border-bottom:1px solid var(--rule)}
+#viewBar label{flex:1 0 127px;margin:0}
+#viewBar>label:first-child{flex-grow:.65}
+#viewBar select{display:block;margin-top:3px;text-overflow:ellipsis;font-weight:530}
+#viewBar button{font-size:13px}
+#viewBar .buttons{flex-wrap:nowrap}
+#fullGLB{background:#e1f2ed;color:#07584f;border-color:#67ada1}
+#close3d{background:#134246;color:#fff}
+#viewWait{padding:10px 15px}
+#volumes{border:0;flex:1;min-height:0;width:100%;background:white}
+@media(max-width:660px){
+ dialog{height:100dvh;width:100vw;border-radius:0}
+ #viewBar{padding:6px 9px;gap:5px 8px;align-items:end;display:grid;grid-template-columns:1fr 1fr}
+ #viewBar label{min-width:0;font-size:11px}
+ #viewBar select,#viewBar button{min-height:35px;padding:6px 5px;font-size:12px}
+ #viewBar>label:nth-child(3),#viewBar .buttons{grid-column:1/-1}
+ #viewBar>label:nth-child(3){display:flex;align-items:center;gap:9px;white-space:nowrap}
+ #viewBar .buttons{display:grid;grid-template-columns:1fr 1fr auto;gap:5px}
+ #viewBar .buttons button{white-space:nowrap}
+}
+#surveyOpen{color:#085a50;border-color:#93c7bb;margin-left:auto;white-space:nowrap}
+#survey{padding:14px 18px;gap:10px}
+#survey p,#surveyKey{font-size:13px}
+#survey .buttons{flex-wrap:nowrap}
+#survey .buttons button{white-space:nowrap}
+#doneGrid{background:#134246;color:#fff}
+#surveyChoices{display:grid;grid-template-columns:1fr .82fr .8fr 1.08fr;gap:12px}
+#surveyChoices label{min-width:0;margin:0}
+#surveyChoices select{display:block;margin-top:3px;font-weight:500}
+#surveyKey{display:flex;align-items:center;gap:7px;font-weight:600;flex-wrap:wrap}
+#keyRamp{width:112px;height:10px;border-radius:5px}
+#keyScale{font-weight:400;color:var(--muted)}
+#surveyBody{flex:1;min-height:138px;min-width:0;overflow:auto;border:1px solid var(--rule);border-radius:9px;background:white;scroll-padding:35px 3px 2px 145px}
+#grid{width:100%;border-collapse:separate;border-spacing:2px;margin:0}
+#grid td,#grid th{border:0;padding:0;text-align:center;background:white;white-space:nowrap;font-size:13px}
+#grid th{font-weight:600;padding:6px 5px;position:sticky}
+#grid thead th{top:0;z-index:2;background:#e4eeef}
+#grid th:first-child{text-align:left;left:0;z-index:1;padding-right:10px}
+#grid thead th:first-child{z-index:3}
+#grid button{font-size:13px;padding:4px 6px;width:100%;min-width:63px;min-height:28px;border:0;border-radius:4px;line-height:1.35;font-weight:590;display:block;position:relative}
+#grid button[data-screen]{color:#5c6771;background:#f1f2f3;font-size:12px}
+#grid button[data-bulk]::after{content:'';position:absolute;right:3px;bottom:3px;border:2.3px solid currentColor;border-radius:50%}
+#grid button[data-caution]::before{content:'';position:absolute;top:0;right:0;border-top:7px solid #e6961f;border-left:7px solid transparent}
+#grid button:is([aria-current],:hover,:focus-visible){outline:2px solid #112e44;outline-offset:-2px;box-shadow:inset 0 0 0 3px #fff}
+#grid button[aria-current]{font-weight:750}
+#surveyRead{font-weight:620;color:var(--ink);min-height:38px}
+#surveyHint{padding-top:7px;border-top:1px solid var(--rule)}
+@media(max-width:760px){
+ #survey{gap:7px;padding:10px}
+ #surveyChoices{grid-template-columns:1fr 1fr;gap:6px 10px}
+ #surveyChoices select,#survey .buttons button{font-size:13px;min-height:36px;padding:6px}
+ #survey p,#surveyKey{font-size:12px}
+ #surveyRead{min-height:54px}
+ #grid th:first-child{white-space:normal;min-width:98px;max-width:109px;font-size:12px}
+ #grid button{min-height:37px}
+ #surveyBody{scroll-padding-left:107px}
+ #keyRamp{width:79px}
+ #surveyOpen{margin-left:0}
+}
+@media(max-height:600px){
+ #survey{display:block;overflow:auto}
+ #survey>div,#survey>p{margin-bottom:7px}
+ #surveyBody{height:65dvh}
+}
 [hidden]{display:none!important}
 @media(max-width:1070px){
  .toolbar{grid-template-columns:1fr 1fr;gap:10px}.toolbar>div:last-child{grid-column:1/-1}
@@ -121,6 +192,7 @@ footer{font-size:13px;color:var(--muted)}
 <div class="exit">
  <label>Exit diameter (m) <input id="diameter" inputmode="decimal" type="number" min="0" step="any" aria-describedby="sizeNote"></label>
  <button id="nominal" hidden>Original size</button><p id="feed"></p>
+ <button id="surveyOpen" aria-haspopup="dialog">Compare all 21 nozzles</button>
 </div>
 <p id="sizeNote" role="status" hidden></p>
 <div id="results">
@@ -145,7 +217,10 @@ footer{font-size:13px;color:var(--muted)}
  </section>
 </div>
 <div class="line">
- <div class="buttons"><button id="reset">9∶1 example</button><button id="save">Save drawing</button><button id="csv">Save values CSV</button></div>
+ <div class="buttons">
+  <button id="inspect" aria-haspopup="dialog"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" aria-hidden="true"><path d="M9 1 17 5.5v7L9 17 1 12.5v-7L9 1ZM1 5.5 9 10l8-4.5M9 10v7"/></svg>Inspect in 3D</button>
+  <button id="save">Save drawing</button><button id="csv">Save values CSV</button><button id="reset">9∶1 example</button>
+ </div>
  <p>21 circular nozzles · 12 altitudes · 5 pressures · 3 relative settings · vacuum</p>
 </div>
 <p class="note" id="warning" hidden></p>
@@ -166,11 +241,48 @@ footer{font-size:13px;color:var(--muted)}
 <footer>Exploratory model estimates. Neither the outlines nor the concentration thresholds define visibility or safe distances.</footer>
 <noscript>Open with JavaScript enabled to compare the embedded measurements.</noscript>
 </main>
+<dialog id="survey" aria-labelledby="surveyTitle">
+ <div class="line">
+  <div><h2 id="surveyTitle">Nozzles across atmospheres</h2><p id="surveySetup"></p></div>
+  <div class="buttons"><button id="saveGrid">Save grid CSV</button><button id="doneGrid" autofocus>Close</button></div>
+ </div>
+ <div id="surveyChoices">
+  <label>Columns<select id="gridAxis">
+   <option value="alt">Altitude (km)</option><option value="pa">Pressure at 300 K</option>
+   <option value="design">Design / ambient</option><option value="vacuum">Vacuum · exit density</option>
+  </select></label>
+  <label>Flow<select id="gridFlow">
+   <option value="0">Still air</option><option value="50">50 m/s wind</option><option value="change">Wind − still</option>
+  </select></label>
+  <label>Minimum exhaust<select id="gridLevel"></select></label>
+  <label>Measure<select id="gridMetric"></select></label>
+ </div>
+ <div class="line">
+  <div id="surveyKey"><span id="keyLow"></span><span id="keyRamp"></span><span id="keyHigh"></span><span id="keyScale"></span></div>
+  <p id="surveyCount" role="status"></p>
+ </div>
+ <div id="surveyBody" tabindex="0" role="region" aria-labelledby="surveyTitle">
+  <table id="grid" aria-describedby="surveyHint"></table>
+ </div>
+ <p id="surveyRead" aria-live="polite"></p>
+ <p id="surveyHint"></p>
+</dialog>
+<dialog id="view3d" aria-label="Plume regions in 3D">
+ <div id="viewBar">
+  <label>Flow<select id="flow3d"></select></label>
+  <label>Regions<select id="regions3d"></select></label>
+  <label>Color by<select id="color3d"></select></label>
+  <div class="buttons"><button id="fullGLB" disabled>Save full GLB</button><button id="saveView" disabled>Save 3D page</button><button id="close3d" autofocus>Close</button></div>
+ </div>
+ <p id="viewWait" role="status"></p>
+ <iframe id="volumes" title="Rotate the plume, inspect the gas and download GLB"></iframe>
+</dialog>
 <script type="application/json" id="paired-data">/* PAIRED_PLUMES */</script>
 <!-- SUPPLY_CASES -->
 <script>
 'use strict';
 /* SECTION_GEOMETRY */
+/* SECTION_SOLIDS */
 const $=id=>document.getElementById(id);
 let C=JSON.parse($('paired-data').textContent);
 const gasID=()=>C.gamma+'-'+C.temperature;
@@ -240,12 +352,15 @@ function sizePair(pair,d){
   const r={...c,exit_diameter_m:d,exit_mass_flow_kgps:c.exit_mass_flow_kgps*area};
   if(!Number.isFinite(r.exit_mass_flow_kgps)||!(r.exit_mass_flow_kgps>0))return invalid;
   if(c.fields)r.fields=c.fields.map(scale);
+  if(c.parts)r.parts=Object.fromEntries(Object.entries(c.parts).map(([k,[s,v]])=>[k,[s*f,scale(v)]]));
+  if(c.core)r.core=scale(c.core);
   if(c.windows)r.windows=c.windows.map(w=>({...w,fields:scale(w.fields)}));
   if(c.cycles?.length){
    r.cycles=c.cycles.map(([start,v,peak,weak])=>[start*f,scale(v),peak,weak]);
    for(const k of ['shock_end_m','decay_earliest_m','decay_latest_m'])r[k]*=f
   }
-  const fields=[...(r.fields||[]),...(r.windows||[]).map(w=>w.fields),...(r.cycles||[]).map(v=>v[1])];
+  const fields=[...(r.fields||[]),...(r.windows||[]).map(w=>w.fields),...(r.cycles||[]).map(v=>v[1]),
+    ...Object.values(r.parts||{}).map(v=>v[1]),...(r.core?[r.core]:[])];
   if(fields.some(v=>!v.every(Number.isFinite)||v.slice(0,5).some(q=>q<=0)))return invalid;
   if(r.fields&&c.scale_height_m)r.uniform_atmosphere_caution=Math.max(...r.fields[0].slice(0,2))>.1*c.scale_height_m;
   out[wind]=r
@@ -423,9 +538,9 @@ function paint(){
  t('scale',open?'Straight launch from the nozzle exit.':(focusCells?'Each cross line ends one pressure cycle. ':'The nozzle points right. ')+
   (dots?'Colored dots mark the last pressure cell.':'The dashed lines follow the center.'))
 }
-function download(value,type,ext){
+function download(value,type,ext,name=prefix()){
  const url=URL.createObjectURL(new Blob([value],{type})),a=document.createElement('a');
- a.href=url;a.download=prefix()+ext;document.body.append(a);a.click();a.remove();
+ a.href=url;a.download=name+ext;document.body.append(a);a.click();a.remove();
  setTimeout(()=>URL.revokeObjectURL(url),3000)
 }
 $('save').onclick=()=>{
@@ -517,6 +632,7 @@ function draw(){
  field.placeholder=num(base[0].reference_diameter_m,5);
  diameter=field.value||field.validity.badInput?field.valueAsNumber:null;
  const result=sizePair(base,diameter),{pair,reason}=result;
+ $('surveyOpen').disabled=diameter!==null&&(!(diameter>0)||!Number.isFinite((diameter/base[0].reference_diameter_m)**3));
  factor=result.factor??1;
  showSupply(!!pair);
  $('nominal').hidden=$('sizeNote').hidden=diameter===null;
@@ -525,7 +641,7 @@ function draw(){
  t('sizeNote',reason||(diameter===null?'':'Similarity estimate from a '+distance(base[0].reference_diameter_m)+
   ' exit. The throat scales with the exit. Gas state, cell count and mixing in exit diameters are assumed unchanged.'));
  $('results').hidden=!pair;
- $('save').disabled=$('csv').disabled=!pair;
+ $('inspect').disabled=$('save').disabled=$('csv').disabled=!pair;
  open=!!base[0].windows;
  profiles=[];
  if(!pair)t('feed','');
@@ -580,6 +696,348 @@ $('cycle').oninput=e=>{cycle=+e.currentTarget.value;draw()};
 $('curve').onclick=e=>{
  const point=new DOMPoint(e.clientX,e.clientY).matrixTransform($('curve').getScreenCTM().inverse());
  cycle=1+Math.floor(point.x/664*Number($('cycle').max));draw()
+};
+// The same normal disks and mesh writer supply the study pages and this
+// comparison. Each solid receives its own full, uncut gas inventory.
+const paints3d=[
+ ['volume_mean_temperature_K','Mean temperature'],['max_temperature_K','Peak temperature'],
+ ['volume_mean_pressure_Pa','Mean pressure'],['max_pressure_Pa','Peak pressure'],
+ ['volume_mean_mach','Mean Mach'],['max_mach','Peak Mach'],['volume_mean_speed_mps','Mean speed'],
+ ['volume_mean_density_kgpm3','Mean density'],['volume_mean_exhaust_fraction','Mean exhaust'],
+ ['peak_departure','Peak pressure departure']
+];
+function pairedParts(c,columns,levels,index,kind){
+ const mark=c.window;
+ const disk=span=>Object.assign(span.slice(),{source:mark?mark.sections:c.sections});
+ const record=(part,key,start,v)=>({part,region_key:key,start_m:start,...Object.fromEntries(columns.map((k,i)=>[k,v[i]]))});
+ const parts=[];
+ function add(attrs,outer,inner=null){
+  if(!attrs.cell&&c.rim_error_over_width!=null)attrs.preview_rim_error_over_width=c.rim_error_over_width;
+  parts.push({label:attrs.part,attrs,outer:disk(outer),inner:inner?disk(inner):null})
+ }
+ let retained,core=null;
+ if(mark){
+  retained=record('Retained expansion window','all',0,mark.fields);
+  add({...retained,...mark.tip,actual_density_ratio:mark.density,requested_density_ratio:mark.target},[5,0,mark.sections[0]-1])
+ }else if(kind==='core-and-layer'||kind==='pressure-cells'){
+  retained=record('Whole plume','all',0,c.fields[0]);
+  const [start,layer]=c.parts.layer;
+  if(kind==='core-and-layer')add(record('Mixing layer','band-layer',start,layer),c.spans[0],c.core_span);
+  if(c.core)core=record('Unmixed core','core',0,c.core);
+  if(c.cycles.length){
+   if(kind==='pressure-cells'){
+    retained=core;core=null
+   }
+   c.cycles.forEach(([s,v,peak,count],j)=>{
+    const attrs=record('Pressure cell '+(j+1),'cell-'+(j+1),s,v);
+    add({...attrs,cell:j+1,peak_departure:peak,weak_count:count},[0,j?c.caps[j-1]:0,c.caps[j]])
+   })
+  }else if(core)add({...core},c.core_span)
+ }else{
+  const minimum=levels[index];
+  retained=record(index?'At least '+(100*minimum)+'% exhaust':'Whole plume',index?String(minimum):'all',0,c.fields[index]);
+  // Radii for thresholds are nested, while the inventories for adjacent
+  // bands are disjoint. Keep the physical cutoffs in increasing order.
+  const order=levels.map((_,i)=>i).sort((a,b)=>levels[a]-levels[b]);
+  order.forEach((i,j)=>{
+   if(levels[i]<minimum)return;
+   const next=order[j+1],key=i?String(levels[i]):'0.0',lo=100*levels[i];
+   const title=next===undefined?'At least '+lo+'% exhaust':(i?lo+'% to below ':'Below ')+100*levels[next]+'% exhaust';
+   const [s,v]=c.parts[key],attrs=record(title,'band-'+key,s,v);
+   add({...attrs,at_least:levels[i],below:levels[next]??null},c.spans[i],c.spans[next])
+  })
+ }
+ return {c,parts,retained,core}
+}
+function pairedMeshes(data,profiles,index,kind,key,wind,scale,custom,cell){
+ const sets=profiles.map(p=>p.c).filter(c=>kind==='pressure-cells'?c.cycles?.length:c.fields||c.window)
+  .map(c=>pairedParts(c,data.columns,data.levels,index,kind));
+ const {c,parts,retained,core}=sets.find(s=>s.c.crosswind_mps===wind);
+ // Compare on one physical color scale, even when a single band is selected.
+ const values=sets.flatMap(s=>s.parts.map(p=>p.attrs[key]));
+ const lo=Math.min(...values),hi=Math.max(...values),log=lo>0&&(key==='volume_mean_exhaust_fraction'||key==='peak_departure');
+ const measure=log?Math.log:v=>v;
+ if(!Number.isFinite(lo)||!Number.isFinite(hi))throw Error('Missing gas property.');
+ for(const p of parts){
+  p.rgb=shade(hi===lo ? .5 : (measure(p.attrs[key])-measure(lo))/(measure(hi)-measure(lo)))
+ }
+ const w=c.window,minimum=kind==='exhaust-bands'?data.levels[index]:null;
+ const suffix=w?'-rho'+w.target:minimum?'-min'+minimum:'';
+ const base=w&&w.target!==.0001?c.case_id+'-rho'+w.target:c.case_id;
+ const id=base+(w?'':suffix)+(custom?'-D'+c.exit_diameter_m:'');
+ if(!(scale>0&&Number.isFinite(Math.fround(scale))&&Math.fround(scale)>0&&
+    retained.end_m<1e30&&retained.maximum_diameter_m>1e-30))throw Error('This size is outside the 3D coordinate range.');
+ const extras={
+  case_id:id,frame_id:c.frame_id,reference_guide_id:c.guide_id,reference_case_id:base,
+  nozzle:c.nozzle,area_ratio:c.area_ratio,lip_angle_deg:c.lip_angle_deg,
+  reference_input_digest_sha256:w?w.digest:c.input_digest_sha256,
+  reference_exit_diameter_m:c.reference_diameter_m,diameter_ratio:scale,
+  estimate_method:custom?'diameter-similarity':'solver',
+  units:'m',route:c.route,stop:w?w.status:c.extent_status,wind_coupled:wind!==0,sampled_preview:true,production_claim_allowed:false,
+  color_by:key,region_palette:true,partition:kind,minimum_exhaust_fraction:minimum,
+  color_range:[lo,hi],color_scale:log?'log':'linear',color_label:paints3d.find(row=>row[0]===key)[1],
+  color_winds_mps:sets.map(s=>s.c.crosswind_mps),ambient_pressure_Pa:c.ambient_Pa,ambient_temperature_K:c.ambient_K,
+  wind_mps:[0,wind,0],gamma:data.gamma,reservoir_temperature_K:data.temperature,reservoir_pressure_Pa:2026500,
+  exit_diameter_m:c.exit_diameter_m,exit_mass_flow_kgps:c.exit_mass_flow_kgps,
+  plume_end_m:w?null:c.fields[0][0],shock_end_m:c.shock_end_m,completed_cells:c.complete_cells,train_status:c.train_status,
+  cell_error_bound:c.cell_error_bound??null,temperature_caution:w?w.cold:c.low_temperature_caution,
+  scale_caution:c.uniform_atmosphere_caution,retained,core,
+  inventories:'SI units for each full region. Cutaway mesh volumes describe only the exported half.'
+ };
+ if(!custom)extras.source_digest_sha256=extras.reference_input_digest_sha256;
+ if(w)Object.assign(extras,{actual_density_ratio:w.density,requested_density_ratio:w.target});
+ if(c.cycles?.length){
+  Object.assign(extras,{decay_minimum_cells:c.decay_minimum_cells,decay_maximum_cells:c.decay_maximum_cells,
+   decay_earliest_m:c.decay_earliest_m,decay_latest_m:c.decay_latest_m});
+  if(kind==='pressure-cells'&&cell>0&&cell<=c.cycles.length)extras.initial_region='cell-'+cell
+ }
+ return [false,true].map(half=>regionGLB({...extras,cutaway:half,retained_half:half?'z>=0':null},parts,half,scale))
+}
+const regionView=/* REGION_VIEWER */;
+for(const [key,title] of paints3d)$('color3d').add(new Option(title,key));
+let viewVersion=0,viewFile=null,inspectWind='50';
+function updatePalette(){
+ const cells=$('regions3d').value==='pressure-cells',palette=$('color3d');
+ const peak=palette.querySelector('option[value="peak_departure"]');
+ peak.hidden=peak.disabled=!cells;
+ if(cells)palette.value='peak_departure';
+ else if(palette.value==='peak_departure')palette.value='volume_mean_temperature_K'
+}
+function releaseView(){
+ viewFile=null;
+ $('fullGLB').disabled=$('saveView').disabled=true;
+ $('volumes').hidden=true;
+ $('volumes').removeAttribute('srcdoc');
+ $('volumes').replaceChildren()
+}
+async function inspect3d(){
+ const version=++viewVersion;
+ releaseView();
+ $('viewWait').hidden=false;
+ t('viewWait','Preparing the selected regions…');
+ const flow=+$('flow3d').value,kind=$('regions3d').value,key=$('color3d').value;
+ try{
+  const ready=pairedMeshes(C,profiles,level,kind,key,flow,factor,diameter!==null,focusCells?cycle:0);
+  const files=await Promise.all(ready.map(encodeMesh));
+  if(version!==viewVersion||!$('view3d').open)return;
+  const html=regionView.replace('/* REGION_SOLIDS */',JSON.stringify(files));
+  viewFile={html,glb:ready[0],suffix:'-'+(flow?'wind':'still')+'-'+kind+'-'+key};
+  $('volumes').srcdoc=html;
+  $('volumes').hidden=false;
+  $('fullGLB').disabled=$('saveView').disabled=false;
+  $('viewWait').hidden=true
+ }catch(error){
+  if(version===viewVersion)t('viewWait','Unable to draw this geometry. '+error.message)
+ }
+}
+$('inspect').onclick=()=>{
+ const flow=$('flow3d'),part=$('regions3d');
+ flow.replaceChildren();part.replaceChildren();
+ for(const {c} of profiles){
+  if(c.fields||c.window)flow.add(new Option(c.crosswind_mps?'50 m/s wind':'Still air',c.crosswind_mps))
+ }
+ flow.disabled=flow.length<2;
+ if(!flow.disabled)flow.value=inspectWind;
+ if(open)part.add(new Option(num(100*C.ratios[density])+'% exit density','retained'));
+ else{
+  part.add(new Option(level?label(level)+' exhaust':'All exhaust bands','exhaust-bands'));
+  part.add(new Option('Core and layer','core-and-layer'));
+  if(profiles.some(p=>p.c.cycles?.length))part.add(new Option('Pressure cells only','pressure-cells'));
+  if(focusCells)part.value='pressure-cells'
+ }
+ part.disabled=open;
+ updatePalette();
+ $('view3d').showModal();
+ inspect3d()
+};
+$('flow3d').onchange=()=>{inspectWind=$('flow3d').value;inspect3d()};
+$('color3d').onchange=inspect3d;
+$('regions3d').onchange=()=>{updatePalette();inspect3d()};
+$('fullGLB').onclick=()=>{if(viewFile)download(viewFile.glb,'model/gltf-binary',viewFile.suffix+'.glb')};
+$('saveView').onclick=()=>{if(viewFile)download(viewFile.html,'text/html;charset=utf-8',viewFile.suffix+'-3d.html')};
+$('close3d').onclick=()=>$('view3d').close();
+$('view3d').onclose=()=>{++viewVersion;releaseView()};
+// Fit the two axes to the selected supply without interpolating a missing
+// case. Each table entry points to the original pair used for its value.
+const gridMeasures=[
+ ['end_m','Path length','m'],['maximum_diameter_m','Max. width','m'],['end_x_m','Axial reach','m'],
+ ['end_drift_m','Side drift','m'],['volume_m3','Volume','m³'],['gas_mass_kg','Gas mass','kg'],['exhaust_mass_kg','Exhaust mass','kg'],
+ ['complete_cells','Pressure cycles','cells'],['shock_end_m','Pressure decay path','m'],
+ ['volume_mean_temperature_K','Mean temperature','K'],['max_temperature_K','Peak temperature','K'],
+ ['volume_mean_pressure_Pa','Mean pressure','Pa'],['max_pressure_Pa','Peak pressure','Pa'],
+ ['volume_mean_density_kgpm3','Mean density','kg/m³'],['volume_mean_speed_mps','Mean speed','m/s'],
+ ['volume_mean_mach','Mean Mach',''],['max_mach','Peak Mach','']
+];
+function gridSample(data,pair,limit,slot,key,flow,d){
+ const {pair:scaled,reason}=sizePair(pair,d);
+ const cycles=key==='complete_cells',decay=key==='shock_end_m',col=data.columns.indexOf(key);
+ const wind=flow==='change'||flow==='50',required=flow==='change'?[0,50]:[+flow];
+ const point=scaled?.[wind?50:0]||pair[wind?50:0];
+ const mark=point.windows?.[slot];
+ function read(c){
+  if(!scaled||!c||c.route==='rejected')return null;
+  if(mark)return mark.fields[col];
+  if(!c.fields)return null;
+  if(cycles)return c.complete_cells;
+  if(decay)return c.complete_cells?c.shock_end_m:null;
+  return c.fields[limit][col]
+ }
+ const left=read(scaled?.[0]),right=read(scaled?.[50]);
+ const value=flow==='change'?(left!=null&&right!=null?right-left:null):wind?right:left;
+ const flags=required.map(i=>scaled?.[i]).filter(Boolean);
+ const bulk=flags.some(c=>c.route==='bulk');
+ const warnings=[];
+ if(mark?mark.cold:flags.some(c=>c.low_temperature_caution))warnings.push('Gas below 100 K.');
+ if(!mark&&flags.some(c=>c.uniform_atmosphere_caution))warnings.push('Large extent for a uniform atmosphere.');
+ if(!mark&&flags.some(c=>c.discharge==='supersonic'&&c.exit_pressure_Pa<c.ambient_Pa*.9999))
+  warnings.push('Overexpanded. No separation model.');
+ const stop=reason?'Rerun':flags.some(c=>c.route==='rejected')?'Fold':
+  !mark&&point.route==='free'?'Open':value!=null?'':bulk?'Bulk':'None';
+ const note=reason||(stop==='Fold'?'The circular sections could overlap.':stop==='Open'?'Only a launch window is supported.':
+  mark?(mark.status==='density-window'?'The requested density is reached.':'The window stops at '+mark.status+'.'):
+  bulk?'Bulk pressure estimate. Cell count unresolved.':point.route==='train'?'Pressure cycles reach decay on nine trials.':'No external pressure train.');
+ const span=cycles&&point.route==='train'&&!stop&&flow!=='change'?[point.decay_minimum_cells,point.decay_maximum_cells]:null;
+ return {value,left,right,point,bulk,caution:!!warnings.length,stop,note:[note,...warnings].join(' '),span,mark,reason}
+}
+function gridSettings(axis,flow,key){
+ const isWindow=axis==='vacuum',wave=key==='complete_cells'||key==='shock_end_m';
+ if(isWindow){flow='0';if(wave)key='end_m'}
+ if(key==='complete_cells'&&flow==='change')flow='50';
+ return {flow,key,isWindow,wave:!isWindow&&wave}
+}
+function gridDataset(axis,flow,key,limit,d){
+ const columns=axis==='vacuum'?C.ratios.map((r,j)=>['vacuum',num(100*r)+'%',j]):
+  airs.filter(([k])=>axis==='alt'?k.startsWith('alt-'):axis==='pa'?k.startsWith('pa-'):['over','matched','under'].includes(k))
+   .map(([id])=>[id,axis==='alt'?id.slice(4)+' km':axis==='pa'?pressure(+id.slice(3)):({over:'0.85',matched:'1.00',under:'1.20'})[id],null]);
+ const cells=designs.map(design=>columns.map(([air,title,slot])=>{
+  const base=C.pairs[design+'/'+air];
+  const sample=gridSample(C,base,limit,slot,key,flow,d);
+  return {...sample,design,air,title,slot,base}
+ }));
+ return {columns,cells}
+}
+function gridScale(values,delta){
+ const lower=values.length?Math.min(...values):0,upper=values.length?Math.max(...values):0;
+ const span=Math.max(Math.abs(lower),Math.abs(upper));
+ const low=delta?-span:lower,high=delta?span:upper;
+ const log=low>0&&high/low>=50,transform=log?Math.log:x=>x;
+ const start=transform(low),stop=transform(high);
+ const blue=[14,91,113],paper=[240,247,247],orange=[161,63,16];
+ function background(value){
+  const x=stop===start ? .25 : delta?Math.abs(value)/span:(transform(value)-start)/(stop-start);
+  const ink=delta&&value>0?orange:blue;
+  const rgb=ink.map((v,i)=>Math.round(paper[i]*(1-x)+v*x));
+  const [r,g,b]=rgb.map(n=>n<=10?n/3294.6:((n/255+.055)/1.055)**2.4);
+  const luminance=.2126*r+.7152*g+.0722*b;
+  return ['rgb('+rgb.join(',')+')',luminance<.18?'white':luminance<.29?'#020507':'#102f3f']
+ }
+ return {low,high,log,background}
+}
+const gridLabel=(v,precision=3)=>v===0?'0':Math.abs(v)<.001||Math.abs(v)>=1e5?v.toExponential(precision-1).replace('e+','e'):num(v,precision);
+const metricSelect=$('gridMetric'),gridFlow=$('gridFlow'),gridLevel=$('gridLevel');
+for(const [key,title,unit] of gridMeasures)metricSelect.add(new Option(title+(unit?' ('+unit+')':''),key));
+for(const i of [0,4,3,2,1])gridLevel.add(new Option(label(i),i));
+let mapCSV=null;
+function survey(){
+ const axis=$('gridAxis').value,limit=+gridLevel.value;
+ const {flow,key,isWindow,wave}=gridSettings(axis,gridFlow.value,metricSelect.value);
+ const change=flow==='change',metric=gridMeasures.find(r=>r[0]===key),unit=metric[2];
+ metricSelect.value=key;
+ gridFlow.value=flow;
+ for(const opt of metricSelect.options)opt.disabled=isWindow&&['complete_cells','shock_end_m'].includes(opt.value);
+ gridFlow.querySelector('[value=change]').disabled=key==='complete_cells';
+ gridFlow.disabled=isWindow;gridLevel.disabled=wave||isWindow;
+ const {columns,cells}=gridDataset(axis,flow,key,limit,diameter);
+ const all=cells.flat(),shown=all.filter(o=>o.value!=null);
+ const {low,high,log,background}=gridScale(shown.map(o=>o.value),change);
+ const setup=diameter===null?'0.01 m² throat':distance(diameter)+' exit · similarity estimates';
+ t('surveySetup',C.temperature+' K · γ '+C.gamma+' · 2.0265 MPa · '+setup);
+ t('surveyCount',shown.length+' of '+all.length+' values · select a value to inspect the plume');
+ $('surveyKey').hidden=!shown.length;
+ t('keyLow',gridLabel(low));t('keyHigh',gridLabel(high));
+ t('keyScale',(unit?unit+' · ':'')+(log?'log scale':change?'less / more in wind':'linear scale'));
+ $('keyRamp').style.background=change?'linear-gradient(to right,#0e5b71,#f0f7f7,#a13f10)':'linear-gradient(to right,#f0f7f7,#0e5b71)';
+ const grid=$('grid');
+ grid.replaceChildren();
+ const h=grid.createTHead().insertRow(),body=grid.createTBody();
+ for(const heading of ['Nozzle',...columns.map(a=>a[1])])text(h,'th',heading).scope='col';
+ const notes=[];
+ if(axis==='design')notes.push('Back pressure varies by design. Ratios refer to γ = 1.4.');
+ if(isWindow)notes.push('Each column ends at a fraction of exit density in vacuum. No mixing endpoint is implied.');
+ if(wave)notes.push('Pressure values describe the unmixed core at every exhaust cutoff.');
+ if(key==='complete_cells')notes.push('Ranges cover nine trials. Color and CSV values follow the 64-ring result.');
+ if(change)notes.push('Wind minus still in the displayed units.');
+ if(shown.some(o=>o.bulk))notes.push('● Bulk pressure estimate.');
+ if(all.some(o=>o.caution))notes.push('Gold corner for cold gas, uniform atmosphere limits or overexpansion.');
+ for(const [tag,meaning] of [['Open','no mixing endpoint'],['Fold','overlapping sections'],['Rerun','new solver run required'],
+                             ['Bulk','unresolved cycles'],['None','no pressure train']])
+  if(all.some(o=>o.stop===tag))notes.push(tag+' = '+meaning+'.');
+ t('surveyHint',notes.join(' '));
+ let active=null;
+ for(const row of cells){
+  const tr=body.insertRow(),name=describe(C.designs[row[0].design]);
+  text(tr,'th',name).scope='row';
+  for(const o of row){
+   const v=o.value;
+   const title=o.stop||(o.span?range(...o.span):gridLabel(v));
+   const b=text(tr.insertCell(),'button',title);
+   const result=v==null?o.stop:(change&&v>0?'+':'')+(o.span?title:gridLabel(v,6))+' '+unit;
+   const ambient=axis==='design'?' · '+pressure(o.point.ambient_Pa):'';
+   const hint=name+' · '+o.title+ambient+' · '+metric[1]+' '+result+' · '+o.note;
+   b.title=hint;b.setAttribute('aria-label',hint);
+   if(v==null)b.dataset.screen=o.stop;
+   else{
+    const [bg,fg]=background(v);
+    b.style.background=bg;b.style.color=fg;
+    if(o.bulk)b.dataset.bulk=''
+   }
+   if(o.caution)b.dataset.caution='';
+   if(o.design===$('design').value&&o.air===$('air').value&&(!isWindow||o.slot===density)){
+    b.setAttribute('aria-current','true');active=b
+   }
+   b.onfocus=b.onpointerenter=()=>t('surveyRead',hint);
+   b.onclick=()=>{
+    $('design').value=o.design;$('air').value=o.air;
+    if(isWindow)density=o.slot;
+    if(!change&&!isWindow)inspectWind=flow;
+    level=limit;cycle=1;focusCells=wave&&o.point.route==='train';
+    $('survey').close();draw();$('design').focus({preventScroll:true});
+    document.querySelector('.toolbar').scrollIntoView({block:'start'})
+   }
+  }
+ }
+ t('surveyRead',active?.title||'Choose a value to see its dimensions, shape and gas properties.');
+ mapCSV={axis,limit,flow,key,unit,all,isWindow,wave};
+ if(active&&$('survey').open)active.scrollIntoView({block:'nearest',inline:'nearest'})
+}
+$('surveyOpen').onclick=()=>{
+ const air=$('air').value;
+ $('gridAxis').value=air==='vacuum'?'vacuum':air.startsWith('alt-')?'alt':air.startsWith('pa-')?'pa':'design';
+ gridLevel.value=String(level);
+ if(focusCells)metricSelect.value='complete_cells';
+ $('survey').showModal();
+ survey()
+};
+for(const id of ['gridAxis','gridFlow','gridMetric','gridLevel'])$(id).onchange=survey;
+$('doneGrid').onclick=()=>$('survey').close();
+$('survey').onclose=()=>{mapCSV=null};
+$('saveGrid').onclick=()=>{
+ const {axis,flow,key,limit,unit,all,isWindow,wave}=mapCSV;
+ const rows=[['nozzle','area_ratio','lip_angle_deg','condition','ambient_Pa','ambient_K','gamma','reservoir_K','reservoir_Pa',
+  'exit_diameter_m','throat_area_m2','estimate_method','minimum_exhaust','target_exit_density_ratio','measure','unit','selection',
+  'displayed_value','still_value','wind_50mps_value','still_route','wind_route','cells_min','cells_max',
+  'screen','limit_caution','note','reference_still_id','reference_wind_id','reference_still_digest','reference_wind_digest','production_allowed']];
+ for(const o of all){
+  const {base,point:c,mark}=o,a=base[0],b=base[50],f=diameter===null?1:diameter/a.reference_diameter_m;
+  rows.push([c.nozzle,c.area_ratio,c.lip_angle_deg,o.air,c.ambient_Pa,c.ambient_K,C.gamma,C.temperature,2026500,
+   diameter??c.exit_diameter_m,.01*f*f,o.reason?'rerun':diameter===null?'solver':'diameter-similarity',
+   wave||isWindow?null:C.levels[limit],mark?.target,key,unit,flow,o.value,o.left,o.right,a.route,b?.route,
+   o.stop?null:c.decay_minimum_cells,o.stop?null:c.decay_maximum_cells,o.stop,o.caution,o.note,
+   a.guide_id,b?.guide_id,mark?.digest||a.input_digest_sha256,b?.input_digest_sha256,false])
+ }
+ const quote=v=>'"'+String(v??'').replaceAll('"','""')+'"';
+ const name='plumes-'+axis+'-g'+C.gamma+'-t'+C.temperature+(diameter===null?'':'-D'+diameter)+(wave||isWindow?'':'-'+C.levels[limit]*100+'pct')+'-'+key+'-'+flow;
+ download(rows.map(row=>row.map(quote).join(',')).join('\r\n')+'\r\n','text/csv;charset=utf-8','.csv',name)
 };
 start(location.hash.slice(1));
 </script>

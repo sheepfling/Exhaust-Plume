@@ -27,7 +27,12 @@ def with_section_geometry(template):
   if template.count(marker) != 1:
     raise ValueError('Expected one section geometry marker')
   ####
-  return template.replace(marker, Path(__file__).with_suffix('.js').read_text(encoding='utf-8').rstrip())
+  template = template.replace(marker, Path(__file__).with_suffix('.js').read_text(encoding='utf-8').rstrip())
+  solids = '/* SECTION_SOLIDS */'
+  if template.count(solids) != 1:
+    raise ValueError('Expected one section solids marker')
+  ####
+  return template.replace(solids, Path(__file__).with_name('coverage_solids.js').read_text(encoding='utf-8').rstrip())
 ####
 
 

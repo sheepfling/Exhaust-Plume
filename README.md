@@ -15,7 +15,9 @@ identified in the [product map](docs/README.md#product-map).
 ## How big is the full plume?
 
 Open the [straight and curved plume comparison](docs/coverage/pairs.html).
-Choose a circular nozzle and an atmosphere. The drawing overlays still
+Choose a circular nozzle and an atmosphere. **Compare all 21 nozzles**
+shows the [size and gas grid](docs/full_plumes.md#compare-a-range-of-nozzles-and-atmospheres).
+Select any value to open its plume. The drawing overlays still
 air and a 50 m/s wind, starting with the region containing at least
 10% exhaust by mass. Choose **Whole** for the dilute plume. Choose
 **See pressure cells** where available, then select a bar for that
@@ -23,6 +25,12 @@ cycle’s dimensions, temperature, pressure and Mach. Enter an **exit
 diameter in metres** to estimate the size of both plumes at fixed
 area ratio. The [sizing notes](docs/full_plumes.md#use-a-different-exit-diameter)
 explain when to run the solver again.
+
+Choose **Inspect in 3D** to rotate the plume and read the gas properties
+of each region. Switch between exhaust bands, the core and layer, or the
+pressure cells alone. Color by temperature, pressure, Mach or another
+quantity. Both winds share a color scale. **Save full GLB** exports the
+selected set of solids. **Save 3D page** keeps the interactive model.
 
 [Include all nine gas and temperature settings](docs/full_plumes.md#use-the-guide-without-a-connection)
 in one comparison, or open the [size guide](docs/coverage/sizes.html).

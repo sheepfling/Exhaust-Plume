@@ -9,7 +9,8 @@ const root = path.join(__dirname, '..', 'docs', 'coverage');
 const studies = ['gas', 'shapes', 'sonic_shapes', 'turn_shapes'];
 const sectionGeometry = fs.readFileSync(path.join(__dirname, 'coverage_sections.js'), 'utf8').trimEnd();
 const source = fs.readFileSync(path.join(__dirname, 'coverage_gas.html'), 'utf8')
-  .replace('/* SECTION_GEOMETRY */', () => sectionGeometry);
+  .replace('/* SECTION_GEOMETRY */', () => sectionGeometry)
+  .replace('/* SECTION_SOLIDS */', () => fs.readFileSync(path.join(__dirname, 'coverage_solids.js'), 'utf8').trimEnd());
 
 function block(begin, end) {
   const a = source.indexOf(begin), b = source.indexOf(end, a+1);

@@ -6,6 +6,31 @@ describe their respective candidates.
 
 ## Operating envelope results
 
+### 2026-12-26 — Size grid and colored solids from the same selection
+
+The [paired comparison](coverage/pairs.html) uses the same sampled
+sections for the silhouettes and the 3D regions. The [grid](full_plumes.md#compare-a-range-of-nozzles-and-atmospheres)
+includes all 21 designs. Save the temperature, pressure, Mach, density,
+speed or exhaust color scale and gas data with the selected solids.
+The two flows share a color range. Pressure-only GLBs retain cell order,
+peak pressure departure and the count of consecutive weak cycles.
+
+In the nine-supply comparison, exercise each primary partition at 0.25 m
+where similarity is admissible. Use the sampled size for the other 216
+supported geometries. This checks 7,066 resized shapes, 216 original
+shapes and 3,888 density windows. The remaining 467 records consist of
+eight withheld turns and 459 wind labels whose open windows use the
+corresponding straight geometry. Check 33,170 nested selections and
+20,958 individual pressure cells. In 36,712 full and cutaway GLBs,
+the maximum relative difference between the faceted volume and the
+native circular volume remains below 0.477%.
+
+The Khronos glTF validator reported zero errors and zero warnings on
+48 browser downloads and 72 native example files. A separate [binary
+geometry test](../tests/src/validation/test_plume_pairs.py) integrates
+the triangles after applying glTF node transforms and checks mass,
+volume, energy, opposite half volumes and pressure transitions.
+
 ### 2026-12-26 — Straight and curved plumes through pressure decay and mixing
 
 The [preferred results](coverage/plume_estimates_v1.csv) cover 9,732

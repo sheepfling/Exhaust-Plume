@@ -59,6 +59,19 @@ shows the last of two consecutive cycles below 1% of ambient. The
 [standalone comparison](full_plumes.md#use-the-guide-without-a-connection)
 can include all nine combinations of gas and supply temperature.
 
+**Compare all 21 nozzles** crosses each design with 12 altitudes,
+five fixed pressures, three relative pressures or six density targets
+in vacuum. Compare still air and wind, or show the change in the
+selected units. Each value opens its original pair. The [grid](full_plumes.md#compare-a-range-of-nozzles-and-atmospheres)
+preserves the chosen exit diameter and flags a change of regime.
+
+**Inspect in 3D** opens the same selection. Compare the two flows
+on a common color scale. A threshold exports only its disjoint bands.
+The core and layer view includes the whole plume. **Pressure cells only**
+shows the unmixed core through the last weak cycle. The [GLB and offline
+inspector](full_plumes.md#inspect-and-save-the-current-comparison-in-3d)
+carry the sizing assumptions and the gas values for each solid.
+
 For the wider [size guide](coverage/sizes.html), choose **Compare
 nozzle designs in still air and wind** to hold air, throat area, gas
 and reservoir conditions fixed. Select a concentration, a setting and

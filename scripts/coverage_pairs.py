@@ -24,7 +24,7 @@ from scripts.coverage_fine_pressure import DECAY
 from scripts.coverage_matrix import COVERAGE
 from scripts.coverage_resolution import LEVELS, METRICS
 from scripts.coverage_sections import SURFACES, with_section_geometry
-from scripts.export_plume_regions import _records, _staged
+from scripts.export_plume_regions import _check_total, _records, _staged
 
 TEMPLATE = Path(__file__).with_suffix('.html')
 OUTPUT = COVERAGE/'pairs.html'
@@ -56,7 +56,7 @@ def _windows(meta, item):
 
 
 def _measurement(reading):
-  values, _, enthalpy, energy, bounds = reading
+  values, _, enthalpy, energy, bounds = reading[:5]
   measures = [*values[:len(METRICS)], enthalpy, energy, *bounds]
   if len(measures) != len(COLUMNS) or not all(map(isfinite, measures)) or min(measures[:3]) <= 0.:
     raise ValueError('Invalid regional inventory')
@@ -78,7 +78,8 @@ def _profile(name, meta, data, item):
       or data['extent_status'] == 'jet-knudsen-limit'):
     raise ValueError('Changed source conditions at '+name)
   ####
-  result.update(reference_diameter_m=diameter, knudsen_limit=source['knudsen_limit'],
+  result.update(frame_id=source['frame_id'], extent_status=data['extent_status'],
+                reference_diameter_m=diameter, knudsen_limit=source['knudsen_limit'],
                 scale_height_m=R_GAS_CONSTANT*data['ambient_K']/(g*source['ambient_gas']['molar_mass_kg_per_mol'])
                 if data['ambient_Pa'] else None)
   if route == 'free':
@@ -136,7 +137,40 @@ def _profile(name, meta, data, item):
   elif item['cells'] or (data['complete_cells'], data['shock_end_m']) != ((None, None) if route == 'bulk' else (0, 0.)):
     raise ValueError('Unexpected cell count at '+name)
   ####
-  return dict(result, sections=item['sections'], fields=metrics, spans=cuts, caps=caps, cycles=cycles)
+  # Each concentration shell uses the same outer and inner disks as
+  # the nested 2D profiles. Keep the original integrals for the shell,
+  # including its extrema and actual start, even when a tip reopens.
+  shells = item['portions']
+  parts = {k: [q[5], _measurement(q)] for k, q in shells.items()}
+  if set(parts) != {'layer', *map(str, LEVELS)} or any(a < 0. or a >= v[0] for a, v in parts.values()):
+    raise ValueError('Incomplete regional partition at '+name)
+  ####
+
+  def inventory(values):
+    return dict(zip(COLUMNS, values, strict=True))
+  ####
+
+  for minimum, values in zip(LEVELS, metrics, strict=True):
+    _check_total(inventory(values), [inventory(parts[str(e)][1]) for e in LEVELS if e >= minimum])
+  ####
+  core = item['readings'].get('core')
+  if core:
+    span = core[1]
+    if span[:2] != [0, 0] or not 0 < span[2] <= cuts[0][2] or (caps and caps[-1] != span[2]):
+      raise ValueError('Invalid core extent at '+name)
+    ####
+    result.update(core=_measurement(core), core_span=span)
+  ####
+  if cycles:
+    _check_total(inventory(result['core']), [inventory(q) for _, q, _, _ in cycles])
+  ####
+  outer = [inventory(parts['layer'][1])]
+  if core:
+    outer.append(inventory(result['core']))
+  ####
+  _check_total(inventory(metrics[0]), outer)
+  return dict(result, sections=item['sections'], fields=metrics, spans=cuts, caps=caps, cycles=cycles,
+              parts=parts, rim_error_over_width=item['rimError'], cell_error_bound=item['balance'])
 ####
 
 
@@ -214,6 +248,12 @@ def render(data, others=()):
   if pages and seen != set(product(gas.GAMMAS, gas.TEMPERATURES)):
     raise ValueError('Incomplete gas and temperature comparison')
   ####
+  inspector = Path(__file__).resolve().parents[1]/'src/exhaust_plume/products/plume_parts.html'
+  view = '/* REGION_VIEWER */'
+  if template.count(view) != 1:
+    raise ValueError('Expected one region viewer marker')
+  ####
+  template = template.replace(view, _payload(inspector.read_text(encoding='utf-8')))
   return template.replace(marker, _payload(data)).replace(extra, '\n'.join(pages))
 ####
 

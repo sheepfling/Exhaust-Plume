@@ -118,6 +118,7 @@ ROADMAP_VERIFICATION_FILES = (
   'scripts/coverage_density.py',
   'scripts/coverage_sections.py',
   'scripts/coverage_sections.js',
+  'scripts/coverage_solids.js',
   'scripts/coverage_pairs.py',
   'scripts/coverage_pairs.html',
   'tests/src/validation/test_plume_pairs.py',

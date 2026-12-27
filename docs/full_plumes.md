@@ -264,6 +264,71 @@ decay can show sensitivity to the pressure model. The guide keeps the
 bulk estimate and withholds a cell count. A failed primary trial or
 a turn without unique sections leaves the comparison empty.
 
+### Compare a range of nozzles and atmospheres
+
+Choose **Compare all 21 nozzles** in the [quick comparison](coverage/pairs.html#round-9-0/alt-15/0.1).
+The rows identify the nozzle family, exit to throat area ratio and
+cone angle where applicable. Each column is one operating condition.
+Choose an altitude, an absolute back pressure at 300 K or a pressure
+relative to the γ = 1.4 design. In vacuum the columns give six
+density ratios relative to the exit. There is no wind partner there.
+
+Select **Still air**, **50 m/s wind** or **Wind − still**. The last
+choice subtracts measurements in the displayed units for the same
+nozzle and atmosphere. For example, the 9∶1 reference example loses
+18.84 m of path to 10% exhaust in the wind. Values cover only the
+region you choose. Pressure cycles and decay distance always refer to
+the entire core. Cycle ranges include all nine trials. The color and
+the individual value in the CSV come from the displayed 64-ring field.
+
+A dot marks a bulk estimate. A gold corner indicates a modeling caution.
+Focus or hover for its meaning. Select a value to open its two outlines.
+**Open** means the model provides an initial expansion. **Fold** means a
+turn could give two owners to one point. **Rerun** indicates a size
+change that needs a new solve. A bulk pressure estimate has no decay
+path. An unneeded train has zero cycles.
+
+**Save grid CSV** includes both measurements, support flags, original
+IDs and input hashes. The sampled nozzles share a 0.01 m² throat.
+[Enter a diameter](#use-a-different-exit-diameter) before opening the
+grid to compare them at the same exit size instead. Those estimates
+assume geometric similarity and keep the original input hashes.
+
+### Inspect and save the current comparison in 3D
+
+Choose **Inspect in 3D** from the [paired example](coverage/pairs.html#round-9-0/under/0.1).
+Choose **Flow** to switch between still air and wind. The two plumes
+use the same color range for the selected regions. Drag to orbit,
+scroll to zoom, and choose a region to isolate it. Its panel gives
+path limits, three-dimensional bounds, width, volume, gas and exhaust
+mass, temperature, pressure, density, speed, Mach and exhaust fraction.
+
+| Regions | What the colored solids contain |
+| --- | --- |
+| Selected exhaust level | The adjacent concentration bands above the cutoff. For example, ≥ 10% includes the 10–50% and ≥ 50% bands. **Whole** includes all five bands. |
+| Core and layer | The full modeled plume with a hollow layer around the core or its pressure cells. Where the core is absent the layer fills the plume. |
+| Pressure cells only | Each complete cycle in the unmixed core. The color initially shows peak pressure departure on a log scale. Available on trains that pass all nine pressure trials. |
+| Exit density | The selected unmixed, straight expansion in very thin air or vacuum. Only the supported portion is exported. It has no mixing endpoint. |
+
+Open the [last cell](coverage/pairs.html#round-9-0/under/0.1/cells/14?diameter=0.25)
+then select **Inspect in 3D** to highlight cycle 14. Choose **All cells**
+to restore the whole train. **Save full GLB** saves the entire selected
+partition, including the side hidden for the cutaway. Use **Save cutaway
+GLB** inside the inspector for a half model or **Save 3D page** for
+the interactive view with both meshes. The files work offline. Choosing
+a particular region in the inspector only changes the view.
+
+One material represents each region. The mesh `extras` retain the
+region’s bounds, inventories and local extrema. The scene `extras`
+identify the underlying input, pressure treatment, color range and
+selected partition. A [custom diameter](#use-a-different-exit-diameter)
+uses uniform glTF node scales on the verified vertices. Apply each
+node’s transform once when reading positions. Volumes, measurements and
+section centers in `extras` already refer to the selected size. The
+input hash remains attached to the reference run. These exports use
+the simplified surfaces. For point values or per-vertex colors, see
+[the native solver output](#get-colored-geometry-and-native-gas-states).
+
 ### Use the geometry in another viewer
 
 Choose **Save regions JSON** in either region viewer. For a batch

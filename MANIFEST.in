@@ -91,6 +91,7 @@ include scripts/coverage_recovery.py
 include scripts/coverage_density.py
 include scripts/coverage_sections.py
 include scripts/coverage_sections.js
+include scripts/coverage_solids.js
 include scripts/coverage_pairs.py
 include scripts/coverage_pairs.html
 include tests/src/validation/test_plume_pairs.py

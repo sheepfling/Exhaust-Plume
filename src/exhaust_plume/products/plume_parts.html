@@ -191,6 +191,9 @@ function regionInfo(record){
 }
 function previewPart(m,i,doc,data){
  const info=regionInfo(m.extras);
+ // Diameter estimates use a uniform glTF node scale so the stored
+ // triangles and seams remain those checked on the reference geometry.
+ const scale=doc.nodes[i].scale?.[0]??1;
  if(info.occupied_intervals>1){
   info.intervals=m.primitives.map(p=>p.extras).filter(span=>span.z_side>=0)
  }
@@ -201,7 +204,8 @@ function previewPart(m,i,doc,data){
  for(const p of m.primitives){
   const pos=data(p.attributes.POSITION),order=data(p.indices);
   const material=doc.materials[p.material].pbrMetallicRoughness.baseColorFactor;
-  x.set(pos,at);
+  if(scale===1)x.set(pos,at);
+  else for(let j=0;j<pos.length;j++)x[at+j]=pos[j]*scale;
   for(let j=0;j<pos.length;j++)c[at+j]=material[j%3];
   for(const index of order)idx[to++]=index+at/3;
   at+=pos.length;
@@ -252,7 +256,8 @@ function basis(){
  // with x to the right and wind upward. Native meshes keep the negative half.
  eye=times(cross(r,u),info.retained_half==='z>=0'?-1:1);
 }
-const bandView=info.partition==='exhaust-bands';
+const cellsOnly=info.partition==='pressure-cells';
+const bandView=info.partition==='exhaust-bands'&&!!info.concentrated;
 function inner(p){return bandView?(p.key==='band-0.1'||p.key==='band-0.5'):p.key!=='layer'}
 function active(p){return selected===-2?inner(p):selected===-1||selected===p.i}
 function visible(){return parts().filter(p=>mode!=='only'||active(p))}
@@ -432,11 +437,11 @@ function resize(){
  fit();
 }
 function legend(){
- const key=info.channel,[name,unit]=props[key],pressure=key==='pressure_Pa'&&info.ambient_pressure_Pa>0;
+ const key=info.channel,[name,unit]=key==='peak_departure'?['Peak pressure departure','%']:props[key],pressure=key==='pressure_Pa'&&info.ambient_pressure_Pa>0;
  const log=['density_kgpm3','pressure_Pa','exhaust_fraction'].includes(key);
  $('legend').hidden=byPart();
  if(info.region_palette){
-  const [lo,hi]=info.range,f=key==='exhaust_fraction'?100:1;
+  const [lo,hi]=info.range,f=unit==='%'?100:1;
   $('grad').style.background=lo===hi?'#7eaa76':'linear-gradient(to right,#18517c,#149899,#e8bd53,#b44515)';
   const logarithmic=info.color_scale==='log';
   set('label',info.color_label+(unit?' · '+unit:'')+(logarithmic?' · log scale':' · by region'));
@@ -479,7 +484,9 @@ function panel(){
  $('only').disabled=!p;
  pressed('cut',cut===1);pressed('solid',cut===0);
  for(const id of ['near','all','only'])pressed(id,mode===id);
- const title=mode==='only'?p.name:mode==='near'?(bandView?'10% detail':'Core detail'):info.plume_end_m?'Full extent':'Retained extent';
+ const title=mode==='only'?p.name:mode==='near'?(bandView?'10% detail':'Core detail'):cellsOnly?'Pressure cells':info.minimum_exhaust_fraction?'Selected gas':info.plume_end_m?'Full extent':'Retained extent';
+ const station=info.shock_end_m>0?'Last cell ends at '+unit(info.shock_end_m):'';
+ set('station',q.peak_departure!=null?'Cell '+q.cell+' · '+fmt(100*q.peak_departure)+'% peak departure · '+station:station);
  set('viewinfo',title+' · '+(cut?'cutaway':'exterior'));
  set('save','Save '+(cut?'cutaway':'exterior')+' GLB');
 }
@@ -503,6 +510,28 @@ function initialize(){
  set('widest',unit(whole.maximum_diameter_m));set('count',info.completed_cells||(['matched','subsonic'].includes(route)?'0':'—'));
  set('diam',unit(info.exit_diameter_m));
  const msg=['Exploratory model.'];
+ if(info.nozzle&&info.reservoir_temperature_K){
+  const family=info.area_ratio===1?'Converging':({round:'Parallel',cone:'Cone',wide:'Wide bell',bell:'Bell'})[info.nozzle]||info.nozzle;
+  const angle=info.nozzle==='cone'?' · '+fmt(info.lip_angle_deg)+'°':'';
+  const reservoir=info.reservoir_temperature_K+' K · γ '+info.gamma;
+  const air=info.ambient_pressure_Pa?unit(info.ambient_pressure_Pa,'Pa')+' at '+unit(info.ambient_temperature_K,'K'):'Vacuum';
+  set('case',family+' '+fmt(info.area_ratio)+'∶1'+angle+' · '+reservoir+' · '+air+(wind?' · '+unit(wind,'m/s')+' wind':''))
+ }
+ if(cellsOnly){
+  $('title').append(' · Pressure cells');
+  set('all','All cells');
+  msg.push('Only the unmixed pressure cells are included. The mixing layer continues to '+unit(info.plume_end_m)+'. Peak departure is the largest absolute pressure difference from ambient in any ring, divided by ambient pressure. The final two cycles each stay within 1%.')
+ }
+ if(info.estimate_method==='diameter-similarity'){
+  $('case').prepend('Similarity estimate · ');
+  msg.push('Resized from a '+unit(info.reference_exit_diameter_m)+' exit with the original gas states and cell count.')
+ }
+ if(info.minimum_exhaust_fraction){
+  const minimum=fmt(100*info.minimum_exhaust_fraction)+'%';
+  $('title').append(' · ≥ '+minimum);
+  msg.push('Dimensions and GLB cover gas with at least '+minimum+' exhaust by mass. The entire dilute plume ends at '+unit(info.plume_end_m)+'.');
+  set('all','Selected gas')
+ }
  if(info.conditional_bend)msg.push('The bend limit reduces uptake through sharp turns. Extent depends on this assumption.');
  if(info.conditional_bend&&info.minimum_bend_radii)msg.push('Assumed minimum bend radius of '+fmt(info.minimum_bend_radii)+' times the widest plume radius so far.');
  if(info.conditional_bend&&info.upstream_m>0)msg.push('The envelope extends '+unit(info.upstream_m)+' behind the exit plane. The model omits hardware.');
@@ -512,7 +541,7 @@ function initialize(){
  if(route==='bulk')msg.push('The pressure train is unresolved. The bulk plume is a size estimate only.');
  if(free&&wind)msg.push('The requested wind is not coupled in this expansion.');
  if(!info.plume_end_m)msg.push('Only the retained interval is shown. No full endpoint was established ('+info.stop+').');
- else msg.push('The path ends at the configured mixing thresholds. The outer boundary is a model surface. Visibility requires a separate calculation.');
+ else if(!info.minimum_exhaust_fraction&&!cellsOnly)msg.push('The path ends at the configured mixing thresholds. The outer boundary is a model surface. Visibility requires a separate calculation.');
  set('scope',msg.join(' '));
  set('source','Nozzle frame · metres · '+info.frame_id+' · Orthographic view. Each GLB contains every retained region. Read profiles for individual point values.');
  if(info.region_palette){
@@ -520,6 +549,7 @@ function initialize(){
   set('meanNote','One color per region. Minima, maxima and volume means refer to the whole gas region on the full grid, including when viewing half its geometry.');
   set('source','Nozzle frame · metres · '+info.frame_id+' · Orthographic view. Simplified surfaces. GLBs include every region in this partition.');
   const notes=[];
+  if(info.color_winds_mps?.length>1)notes.push('Both wind settings use the same color scale.');
   if(info.temperature_caution)notes.push('Some modeled gas is colder than 100 K.');
   if(info.scale_caution)notes.push('This size extrapolates a uniform atmosphere over a large distance.');
   if(info.partition==='exhaust-bands')notes.push('Concentration bands are disjoint. The pressure cell count describes the same flow.');
@@ -532,7 +562,6 @@ function initialize(){
   set('near','10% detail');
   $('part').add(new Option('At least 10% exhaust',-2));
  }else if(info.completed_cells)set('near','Shock train');
- set('station',info.shock_end_m>0?'Last cell ends at '+unit(info.shock_end_m):'');
  if(info.completed_cells&&info.core)$('part').add(new Option('Unmixed core · all cells',-2));
  for(const p of [{i:-1,name:'All retained gas',key:'retained'},...parts()]){
   $('part').add(new Option(p.name,p.i));
@@ -544,9 +573,9 @@ function initialize(){
   b.onclick=()=>{choose(p.i,p.i>=0)};
   $('picker').append(b);
  }
- const key=location.hash.slice(1);
+ const key=location.hash.slice(1)||info.initial_region||'';
  selected=parts().findIndex(p=>p.key===key);
- if(selected>=0)mode='only';
+ if(selected>=0)mode=cellsOnly&&!location.hash?'all':'only';
  else if(key==='core'&&info.core){mode='only';selected=-2}
  if(!key&&info.region_palette&&(hasCore||bandView)){
   selected=bandView||info.completed_cells?-2:parts().findIndex(p=>p.key==='core');
