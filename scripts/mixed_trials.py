@@ -162,6 +162,11 @@ def pressure(config: FullPlumeCase, plan):
   ####
   check = audit_reference(config, core, limits)
   result: dict = dict(**record, stop=core.stop, **check)
+  if 'march_extension' in plan or 'restart' in plan:
+    previous = (plan.get('march_extension') or plan['restart'])['original_steps']
+    result['accepted_steps'] = len(core.x_m)-1
+    result['earlier_completed_cycles'] = sum(int(c.end_station <= previous) for c in core.cells)
+  ####
   if core.route == 'train':
     result['path_m'] = [coupled_decay_distance(wind_case(config, speed), m.rings, core.x_m[-1])
                         for speed in plan['survey']['winds_mps']]

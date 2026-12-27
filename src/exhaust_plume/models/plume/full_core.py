@@ -13,7 +13,7 @@ from exhaust_plume.models.nozzle import NozzleExitState
 from exhaust_plume.models.plume.full_expansion import AngularEdge, angular_expansion
 from exhaust_plume.models.plume.full_source import AngularExtent, Discharge, FullPlumeCase, SonicExit, SonicStart, design_exit
 from exhaust_plume.models.shock_train.annular import (
-  AnnularCell, AnnularSections, AnnularSettings, AnnularStop, AnnularTrain, _AnnularMarch, annular_march, exit_rings,
+  AnnularCell, AnnularFluxes, AnnularSections, AnnularSettings, AnnularStop, AnnularTrain, _AnnularMarch, annular_march, exit_rings,
   _InitialSection, _Section, _audited_sections, _integrate, _launch, _matched_exit, _sonic_launch, _total_pressure, solve_annular_train, sonic_march,
 )
 from exhaust_plume.models.shock_train.mixed import MixedCheck, MixedStart, SonicFaceStart, solve_mixed_train
@@ -174,6 +174,12 @@ class _DiskAudit:
                                      entrance=self.entrance)
     self.entrance = None
     self.used = 0
+    self._accept(s, fluxes, complete)
+  ####
+
+  def _accept(self, s: AnnularSections, fluxes: AnnularFluxes, complete: bool):
+    """Check a reconstructed block without duplicating its starting station."""
+    e, pa, settings = self.exit_state, self.pa, self.settings
     if s.x_m[0] <= self.last:
       raise ValueError('Non-forward station between verification blocks')
     ####

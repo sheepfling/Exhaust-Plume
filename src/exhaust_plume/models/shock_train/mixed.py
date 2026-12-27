@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from functools import lru_cache
-from math import ceil
+from math import ceil, cos, exp, log, pi
 from typing import Literal
 
 import numpy as np
@@ -20,7 +20,7 @@ from pydantic import Field, field_validator
 from exhaust_plume.models.nozzle import NozzleExitState
 from exhaust_plume.models.shock_train.annular import (
   AnnularSections, AnnularSettings, AnnularStop, AnnularTrain, _advance, _areas, _audited_sections,
-  SonicExit, _cells, _check_sonic_exit, _matched_exit, audit_annular_fluxes, exit_rings,
+  SonicExit, _InitialSection, _cells, _check_sonic_exit, _matched_exit, audit_annular_fluxes, exit_rings,
 )
 
 
@@ -59,6 +59,34 @@ class SonicFaceStart(MixedStart):
     ####
     return value
   ####
+####
+
+
+class RampedStart(MixedStart):
+  """Initialize relaxation gradually, then enforce the requested pressure throughout."""
+
+  pressure_ramp_steps_per_ring: int = Field(gt=0)
+####
+
+
+class RampedSonicFaceStart(SonicFaceStart, RampedStart):
+  """Use the same initial guess procedure at a physical Mach 1 inlet."""
+####
+
+
+class TwoSidedStart(RampedStart):
+  """Resolve either sign of contact speed during relaxation only.
+
+  Recheck the stationary field with the forward operator. A prescribed
+  pressure ramp is part of this independent start.
+  """
+
+  axial_relaxation: Literal['two-sided']
+####
+
+
+class TwoSidedSonicFaceStart(SonicFaceStart, TwoSidedStart):
+  """Ramped two-sided iteration at a direct Mach 1 inlet."""
 ####
 
 
@@ -180,8 +208,8 @@ def _wave(pressure, w, sound, gamma):
 ####
 
 
-def _axial_face(left, right, gamma):
-  """Exact ideal-gas Riemann trace at x/t = 0, for forward mass flow.
+def _axial_face(left, right, gamma, *, two_sided=False):
+  """Exact ideal-gas Riemann trace at x/t = 0, including a sonic fan.
 
   A two-wave *average* can have no physical state with the same four
   fluxes near Mach one. Use one actual gas state at each axial face.
@@ -194,7 +222,8 @@ def _axial_face(left, right, gamma):
   # on star pressure if the right state lies below it in pressure
   # and above it in velocity. Then every wave moves downstream.
   stationary = p*(1.+2*gamma/(gamma+1.)*(ma2-1.))
-  speed = u*(gamma-1.+2./ma2)/(gamma+1.)
+  # Use the shortcut only for u > a. Subsonic iterates may be at rest.
+  speed = u*(gamma-1.+2./np.maximum(ma2, 1.))/(gamma+1.)
   mask = (u <= a) | (right[3] > stationary) | (right[1] < speed)
   if not np.any(mask):
     return left
@@ -216,8 +245,20 @@ def _axial_face(left, right, gamma):
     raise ValueError('Could not resolve the mixed-flow axial Riemann problem')
   ####
   velocity = u-f
-  if np.any(velocity <= 0.):
-    raise ValueError('Mixed start cannot supply a forward Riemann contact')
+  reverse = velocity <= 0.
+  has_reverse = np.any(reverse)
+  if has_reverse:
+    if not two_sided:
+      raise ValueError('Mixed start cannot supply a forward Riemann contact')
+    ####
+    # Reflect the right state into a left problem. Only the axial
+    # component changes sign. Use the right shock or expansion curve
+    # and the common star pressure just computed for this face.
+    up[:, reverse] = down[:, reverse]
+    up[1, reverse] *= -1.
+    rho, u, _, p = up
+    a[reverse] = b[reverse]
+    velocity[reverse] = -(down[1, reverse]+h[reverse])
   ####
   ratio = star/p
   beta = (gamma-1.)/(gamma+1.)
@@ -227,11 +268,18 @@ def _axial_face(left, right, gamma):
   fan = (~shock) & (velocity > a*ratio**((gamma-1.)/(2*gamma)))
   # Inside a transonic expansion fan the state at the face is sonic.
   sonic = 2./(gamma+1.)*(1.+.5*(gamma-1.)*u/a)
-  pr = np.where(fan, sonic**(2*gamma/(gamma-1.)), ratio)
+  if np.any(fan & (sonic <= 0.)):
+    raise ValueError('Could not resolve the mixed-flow axial Riemann problem at a vacuum interface')
+  ####
+  pr = np.where(fan, np.where(fan, sonic, 1.)**(2*gamma/(gamma-1.)), ratio)
   trace = left.copy()
   trace[0, mask] = np.where(behind, rho*np.where(shock, (ratio+beta)/(ratio*beta+1.), pr**(1./gamma)), rho)
   trace[1, mask] = np.where(behind, np.where(fan, a*sonic, velocity), u)
   trace[3, mask] = np.where(behind, pr*p, p)
+  if has_reverse:
+    trace[1, mask] *= np.where(reverse, -1., 1.)
+    trace[2, mask] = up[2]
+  ####
   return trace
 ####
 
@@ -284,7 +332,7 @@ class _Domain:
     return x, r, right
   ####
 
-  def residual(self, q, area):
+  def residual(self, q, area, *, forward_only=False):
     g, dx, n = self.g, self.dx, self.options.rings
     radius = np.sqrt(area)
     w = _primitive(q/area, g, self.h0)
@@ -299,7 +347,9 @@ class _Domain:
 
     faces = np.empty((4, n, self.columns+1))
     faces[:, :, 0] = self.inlet
-    faces[:, :, 1:-1] = _trace(_axial_face((w+sx)[:, :, :-1], (w-sx)[:, :, 1:], g), g, self.h0)
+    two_sided = isinstance(self.options, TwoSidedStart) and not forward_only
+    internal = _axial_face((w+sx)[:, :, :-1], (w-sx)[:, :, 1:], g, two_sided=two_sided)
+    faces[:, :, 1:-1] = _trace(internal, g, self.h0)
     faces[:, :, -1] = w[:, :, -1]
     axial = _flux(faces, 1., 0., 0.)[0]*np.r_[1., right]
     eta = self.edges[1:-1, None]
@@ -366,23 +416,61 @@ class _Domain:
     return q, area
   ####
 
+  def _initial_guess(self, steps: int):
+    """Relax the contact before measuring stationarity at the target pressure.
+
+    The initial uniform discharge otherwise sees the full pressure jump
+    simultaneously at every downstream column. Only the iterate survives
+    startup. No face flux, residual, or acceleration history carries over.
+    """
+    target = self.pa
+    q, area = self.q, self.area
+    try:
+      for i in range(1, steps+1):
+        weight = .5*(1.-cos(pi*i/steps))
+        self.pa = exp(log(1./self.g)*(1.-weight)+log(target)*weight)
+        delta, change, dt, *_ = self.residual(q, area)
+        predictor, movement, *_ = self.residual(q+dt*delta, area+dt*change)
+        q = q+.5*dt*(delta+predictor)
+        area = area+.5*dt*(change+movement)
+      ####
+      return q, area
+    finally:
+      self.pa = target
+    ####
+  ####
+
   def stationary(self):
     """Require the equations and the free boundary to settle on two consecutive checks."""
+    startup = 0
+    if isinstance(self.options, RampedStart):
+      startup = self.options.pressure_ramp_steps_per_ring*self.options.rings
+    ####
+    remaining = self.options.max_iterations-startup
+    if remaining < 1:
+      raise ValueError('Mixed-flow iteration limit before stationarity (startup exhausted budget)')
+    ####
+    q, area = self._initial_guess(startup)
     error = float("inf")
     history = []
     settled = False
-    q, area = self.q, self.area
-    for i in range(self.options.max_iterations+1):
+    for i in range(remaining+1):
       delta, change, dt, faces, right = self.residual(q, area)
-      if i % 50 == 0 or i == self.options.max_iterations:
+      if i % 50 == 0 or i == remaining:
         error = max(float(np.max(abs(delta))), float(np.max(abs(change))))
+        if error <= 1.e-8 and isinstance(self.options, TwoSidedStart):
+          # Both successful checks must reproduce the forward-only
+          # discretization. Never retain a reversing flow or its flux.
+          delta, change, dt, faces, right = self.residual(q, area, forward_only=True)
+          error = max(float(np.max(abs(delta))), float(np.max(abs(change))))
+        ####
         if error <= 1.e-8 and settled:
           self.q, self.area = q, area
-          return i, error, faces, np.r_[1., right]
+          return startup+i, error, faces, np.r_[1., right]
         ####
         settled = error <= 1.e-8
       ####
-      if i == self.options.max_iterations:
+      if i == remaining:
         break
       ####
       predictor, movement, *_ = self.residual(q+dt*delta, area+dt*change)
@@ -503,7 +591,19 @@ def _inlet(e: NozzleExitState | SonicExit, pa: float, options: MixedStart, lip_s
 ####
 
 
-def _continue(e: NozzleExitState | SonicExit, pa: float, options: MixedStart, s: AnnularSections, lip_slope: float = 0.) -> AnnularTrain:
+@dataclass(frozen=True)
+class _Handoff:
+  """Carry the full outgoing state, the open wave phase and all earlier cycle boundaries."""
+
+  initial: _InitialSection
+  moment: float
+  weak: int
+  boundaries: tuple[int, ...]
+####
+
+
+def _prepare_handoff(e: NozzleExitState | SonicExit, pa: float, options: MixedStart,
+                     s: AnnularSections, lip_slope: float = 0.) -> _Handoff | AnnularTrain:
   """Use all accepted disks once, retaining the phase of any open cycle."""
   limit = options.max_axial_distance_m
   end = len(s.x_m)-1 if limit is None else int(np.searchsorted(s.x_m, limit, side='right'))-1
@@ -560,17 +660,26 @@ def _continue(e: NozzleExitState | SonicExit, pa: float, options: MixedStart, s:
   first_moment = phase*float((v*s.outer_radius_m[-1]/e.radius_m) @ dm)
   xmax = np.inf if limit is None else limit/e.radius_m
   remaining = options.model_copy(update={'max_cells': options.max_cells-len(boundaries)+1, 'max_steps': options.max_steps-end})
+  initial = _InitialSection(remaining, state, dm, pa/scale, e.gas.gamma, h0, float(state[1] @ dm),
+                            float(s.x_m[-1]/e.radius_m), xmax, phase, float(peaks[boundaries[-1]:].max()))
+  return _Handoff(initial, first_moment, weak, tuple(boundaries[1:]))
+####
+
+
+def _continue(e: NozzleExitState | SonicExit, pa: float, options: MixedStart, s: AnnularSections, lip_slope: float = 0.) -> AnnularTrain:
+  launch = _prepare_handoff(e, pa, options, s, lip_slope)
+  if isinstance(launch, AnnularTrain):
+    return launch
+  ####
   with np.errstate(divide='raise', over='raise', invalid='raise'):
     x, data, indices, stop, rejected = _advance(
-      remaining, state, dm, pa/scale, e.gas.gamma, h0, float(state[1] @ dm),
-      float(s.x_m[-1]/e.radius_m), xmax, phase, float(peaks[boundaries[-1]:].max()),
-      initial_moment=first_moment, initial_weak=weak,
+      *launch.initial, initial_moment=launch.moment, initial_weak=launch.weak,
     )
   ####
   radius, axial, radial, pressure = data.transpose(1, 0, 2)
   field, fluxes, cells = _audited_sections(
     e, pa, options, x, radius, axial, radial, pressure, indices, lip_slope,
-    entrance=s, entrance_boundaries=tuple(boundaries[1:]),
+    entrance=s, entrance_boundaries=launch.boundaries,
   )
   if stop == AnnularStop.DECAY and (not cells or cells[-1].weak_count < options.persistence_cells):
     raise ValueError('Reconstructed mixed train does not meet the decay rule')

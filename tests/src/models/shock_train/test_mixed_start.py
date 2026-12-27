@@ -425,3 +425,168 @@ def test_temperature_sweep_reuses_only_identical_dimensionless_inlets():
     np.testing.assert_array_equal(getattr(independent.sections, name), getattr(second.sections, name))
   ####
 ####
+
+
+@pytest.mark.parametrize('area, ratio', [(1., 1.5), (1.2750217, .677)])
+def test_pressure_ramp_is_explicit_and_retains_the_physical_inlet(area, ratio):
+  source = _case(8, ratio, area)
+  assert 'pressure_ramp_steps_per_ring' not in source.march.model_dump()
+  for invalid in (True, 0, -1, 1.5):
+    with pytest.raises(ValueError):
+      source.with_mixed_start(1., pressure_ramp_steps_per_ring=invalid)
+    ####
+  ####
+  c = source.with_mixed_start(1., pressure_ramp_steps_per_ring=40)
+  assert isinstance(c.march, m.RampedStart)
+  assert isinstance(c.march, m.SonicFaceStart) == (area == 1.)
+  assert isinstance(c.march, m.RampedSonicFaceStart) == (area == 1.)
+  assert FullPlumeCase.model_validate_json(c.model_dump_json(), strict=True) == c
+  assert design_exit(c) == design_exit(source)
+  assert c.with_mixed_start(1.) is c
+  expected = solve_full_plume(source)
+  solved = solve_full_plume(c)
+  assert solved.core.route == expected.core.route == 'train'
+  assert solved.shock_end_m == pytest.approx(expected.shock_end_m, rel=1.e-5)
+  assert solved.audit.maximum_error < 1.e-7
+  check = solved.core.grids[0].mixed
+  assert check and 40*8 < check.iterations <= c.march.max_iterations
+  assert check.minimum_outgoing_axial_mach > 1.001 and check.stationary_residual <= 1.e-8
+  assert 'Pressure ramp of 40' in sizing_summary(full_record(solved))
+####
+
+
+def test_ramp_history_is_discarded_and_counted_in_the_iteration_limit(monkeypatch):
+  opts = m.RampedStart(rings=8, mixed_handoff_diameters=1., radial_relaxation=.25, pressure_ramp_steps_per_ring=2)
+  domain = m._Domain(2., 1.4, 1.5, opts)
+  target = domain.pa
+  visited = []
+
+  def fail_at_step(q, area):
+    visited.append(domain.pa)
+    if len(visited) == 3:
+      raise ValueError('Test failed predictor')
+    ####
+    return np.zeros_like(q), np.zeros_like(area), np.ones_like(area)
+  ####
+
+  monkeypatch.setattr(domain, 'residual', fail_at_step)
+  with pytest.raises(ValueError, match='Test failed predictor'):
+    domain.stationary()
+  ####
+  assert domain.pa == target and target < visited[-1] < visited[0] == visited[1] < 1./1.4
+  assert np.all(domain.area == 1.)
+  short = opts.model_copy(update={'max_iterations': 16})
+  with pytest.raises(ValueError, match='startup exhausted budget'):
+    m._Domain(2., 1.4, 1.5, short).stationary()
+  ####
+  uniform = m._Domain(2., 1.4, 1., opts)
+  count, _, *_ = uniform.stationary()
+  assert count == 16+50
+####
+
+
+def test_two_sided_riemann_trace_reflects_only_the_axial_direction():
+  # Left and right shocks, fans and contacts must take the tangential
+  # speed and density from the correct side of the material boundary.
+  g = 1.4
+  left = np.array([[1., 2., .1, 1./g], [1., .5, .3, 1./g], [2., .3, .4, 2.], [1., 3., .7, .9/g]]).T
+  right = np.array([[8./3., .75, -.2, 4.5/g], [.7**5, 2., .6, .7**7/g],
+                    [1., .3, -.5, 2.], [.9, 4., 0., .8/g]]).T
+
+  def mirror(w):
+    return w*np.array([1., -1., 1., 1.])[:, None]
+  ####
+
+  a = np.concatenate((left, mirror(right)), axis=1)
+  b = np.concatenate((right, mirror(left)), axis=1)
+  with pytest.raises(ValueError, match='forward Riemann'):
+    m._axial_face(a, b, g)
+  ####
+  originals = a.copy(), b.copy()
+  trace = m._axial_face(a, b, g, two_sided=True)
+  np.testing.assert_array_equal(a, originals[0])
+  np.testing.assert_array_equal(b, originals[1])
+  # A stationary shock has two valid one-sided traces at zero speed.
+  # They must agree on every flux, including tangential momentum.
+  for w in (trace[:, 0], mirror(trace[:, 4:5])[:, 0]):
+    rho, u, v, p = w
+    assert (rho*u, rho*u*u+p, rho*u*v) == pytest.approx((2., 4.+1./g, .2))
+    assert g*p/((g-1.)*rho)+.5*(u*u+v*v) == pytest.approx(4.505)
+  ####
+  np.testing.assert_allclose(trace[:, 5:], mirror(trace[:, 1:4]), rtol=1.e-11)
+  # A moving shock selects a unique upstream or compressed state.
+  for shift, expected in ((.1, left[:, 0]), (-.1, np.array([8./3., .75, .1, 4.5/g]))):
+    change = np.array([0., shift, 0., 0.])
+    up, down = (left[:, 0]+change)[:, None], (right[:, 0]+change)[:, None]
+    reflected = m._axial_face(mirror(down), mirror(up), g, two_sided=True)
+    np.testing.assert_allclose(mirror(reflected)[:, 0], expected+change, rtol=1.e-11)
+  ####
+  np.testing.assert_allclose(trace[:, :4], m._axial_face(left, right, g), rtol=1.e-11)
+  np.testing.assert_allclose(trace[:, 6], [2., -.3, .4, 2.], rtol=1.e-11)
+  np.testing.assert_allclose(trace[:, 5], [(11/12)**5, -11/12, .3, (11/12)**7/g], rtol=1.e-11)
+  # The two-sided iteration can pass through rest without dividing by
+  # velocity or changing the zero mass flux into a positive one.
+  resting = np.array([1., 0., .1, 1./g])[:, None]
+  with np.errstate(all='raise'):
+    np.testing.assert_allclose(m._axial_face(resting, resting, g, two_sided=True), resting)
+  ####
+  with pytest.raises(ValueError, match='forward Riemann'):
+    m._axial_face(resting, resting, g)
+  ####
+####
+
+
+@pytest.mark.parametrize('area, ratio', [(1., 1.5), (1.2750217, .677)])
+def test_two_sided_relaxation_preserves_the_inlet_and_stationary_checks(area, ratio):
+  c = _case(8, ratio, area)
+  original = c.with_mixed_start(1., pressure_ramp_steps_per_ring=40)
+  alternate = original.with_mixed_start(1., axial_relaxation='two-sided')
+  assert isinstance(alternate.march, m.TwoSidedStart)
+  assert isinstance(alternate.march, m.SonicFaceStart) == (area == 1.)
+  assert isinstance(alternate.march, m.TwoSidedSonicFaceStart) == (area == 1.)
+  assert FullPlumeCase.model_validate_json(alternate.model_dump_json(), strict=True) == alternate
+  assert design_exit(alternate) == design_exit(original)
+  assert 'axial_relaxation' not in original.march.model_dump()
+  with pytest.raises(ValueError):
+    c.with_mixed_start(1., axial_relaxation='two-sided')
+  ####
+  a, b = solve_full_plume(original), solve_full_plume(alternate)
+  assert a.core.route == b.core.route == 'train'
+  assert a.completed_cells == b.completed_cells and a.shock_end_m == b.shock_end_m
+  assert a.audit.maximum_error == b.audit.maximum_error
+  assert b.core.grids[0].mixed == a.core.grids[0].mixed
+  assert 'Two-sided contact during iteration only' in sizing_summary(full_record(b))
+####
+
+
+def test_two_sided_relaxation_requires_two_forward_checks_and_rejects_a_reversing_final_face(monkeypatch):
+  options = m.TwoSidedStart(mixed_handoff_diameters=1., rings=8, radial_relaxation=.25,
+                            pressure_ramp_steps_per_ring=2, axial_relaxation='two-sided')
+  domain = m._Domain(2., 1.4, 1., options)
+  evaluate = domain.residual
+  observed = []
+
+  def checked(*args, **kwargs):
+    if kwargs.get('forward_only'):
+      observed.append(len(observed))
+    ####
+    return evaluate(*args, **kwargs)
+  ####
+
+  monkeypatch.setattr(domain, 'residual', checked)
+  iterations, err, *_ = domain.stationary()
+  assert iterations == 16+50 and err < 1.e-8 and len(observed) == 2
+
+  def adverse(*args, **kwargs):
+    if kwargs.get('forward_only'):
+      left = np.array([1., -.1, 0., 1./1.4])[:, None]
+      m._axial_face(left, left, 1.4)
+    ####
+    return evaluate(*args, **kwargs)
+  ####
+
+  monkeypatch.setattr(domain, 'residual', adverse)
+  with pytest.raises(ValueError, match='forward Riemann'):
+    domain.stationary()
+  ####
+####
