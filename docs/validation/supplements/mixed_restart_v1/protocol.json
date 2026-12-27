@@ -1,0 +1,28 @@
+{
+  "schema": "mixed-restart-v1",
+  "parent_sha256": "2e1be323fb63632e91133710c87afabc498c58a56453754a1e06aac7d6fe665e",
+  "known": "Two 300000-step calculations cleared the original 75000-step guard and then refused a new inlet on a finer grid. At Mach 2.22 and 100 Pa this happened at 32 rings and at Mach 2 and 40 km at 48 rings. Two other two-sided repeats have reached an inlet iteration limit. Earlier startup, contact and Mach 1 diagnostics informed this final comparison.",
+  "selection": "Start from the latest trial group at each of the 221 physical cases. Keep every field already admitted. For each remaining group, require at least one inlet iteration limit, a first failure of an abrupt inlet after the step extension, or a newly refused contact after a forward-only extended ramp. Do not repeat outlets or physical failures. Include slower starts in this screen.",
+  "triggers": [
+    "iteration-limit",
+    "invalid-volume",
+    "invalid-wave",
+    "axial-wave",
+    "contact"
+  ],
+  "method": "Use the registered two-sided iteration with 40 startup steps per ring, 60000 total inlet iterations and at most 300000 accepted steps. Change only the iteration scheme and numerical budgets. The final flow must satisfy the original forward operator. Preserve the physical controls, buffer, grid, marching CFL, cell guard, sonic test, gas and loss checks.",
+  "iteration_limit": 60000,
+  "step_limit": 300000,
+  "cell_limit": 64,
+  "steps_per_ring": 40,
+  "alternate_steps_per_ring": 100,
+  "control_trials": [
+    "radial-12",
+    "radial-32"
+  ],
+  "relative_endpoint_limit": 0.001,
+  "acceptance": "Apply the same two mandatory trials and stop after the first later failure. If all ten pressure trials pass, repeat the 12- and 32-ring trials and each failed inlet trial from the latest group at 100 startup steps per ring. Require full decay and unflagged pressure on all ten and all repeats. Separately compare the new main run with each earlier successful unflagged trial at the same mesh, including earlier slow starts. For each pair require identical counts and relative changes at most 0.1% in both still and crosswind pressure distance. A disagreement withholds every gas field at that setting.",
+  "outputs": "Use one experimental field per wind, with the same 32-ring gas checks, three mixing resolutions, entire shared disks and conservative flux checks as the parent study. Preserve every earlier pressure and startup decision. Recheck the two additional wind vectors for each retained pair. Add no new operating points.",
+  "limits": "A numerical stop is not evidence of physical dissipation. Retain temperature, scale-height, continuum and overexpansion warnings. A repeat cannot establish physical validity of the inlet or the damping and air intake models.",
+  "production_claim_allowed": false
+}
