@@ -558,7 +558,7 @@ def roadmap_section(runs, controls):
   sample = [r for r in runs if r['source_id'] == 'T2-A2-G2-under']
   max_error = max(r['relative_error_bound'] for r in runs if r['route'] != 'rejected')
   lines = [
-    '### First goal · Full plume dimensions and local gas properties',
+    '### Original sweep · Full plume dimensions and local gas properties',
     '',
     '[Compare nozzles and atmospheres](coverage/full.html) · [Operating data](coverage/full_plumes_v1.csv) · '
     '[Size guide](coverage/sizes.html) · [Compare still air and wind](coverage/full.html#T2-A2-G2-under-wind?pair=10) · [Gas by region](coverage/full_regions_v1.csv) · '
@@ -609,7 +609,7 @@ def roadmap_section(runs, controls):
     'The example uses a 0.01 m² throat, an area ratio of 9, γ = 1.4 and a 2.0265 MPa, 800 K reservoir. '
     'The ambient is 14.45 kPa at 300 K. Distances to thresholds follow the curved or straight axis.',
     '',
-    '#### Size at a specified concentration',
+    '#### Size at a specified concentration on the original 32-ring grid',
     '',
     'These widths and volumes include only the rings containing at least the stated percentage of exhaust by mass. '
     'Distance is the last occupied position along the path. The single broad rim also includes more dilute gas.',

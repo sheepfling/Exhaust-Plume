@@ -1,12 +1,18 @@
 # Size and properties of a full plume
 
-[Size guide](coverage/sizes.html) · [Explore plumes](coverage/full.html) ·
+[Quick comparison](coverage/pairs.html) · [Size guide](coverage/sizes.html) · [Compare nozzles, air and gas](coverage/gas.html) ·
+[Additional sizes and wind speeds](coverage/shapes.html) ·
+[Choked starts](coverage/sonic_shapes.html) · [Sharp turns](coverage/turn_shapes.html) ·
+[Explore original runs](coverage/full.html) ·
+[Pressure treatment](coverage/pressure_adjustment_v1.csv) · [Mixing limits](coverage/mixing_limits_v1.csv) ·
+[Air intake sensitivity](coverage/shear_sensitivity_v1.csv) · [Cold jets](coverage/round_jets.html) ·
 [Pressure limits](coverage/pressure_limits.html) ·
 [Overlay still air and wind](coverage/full.html#T2-A2-G2-under-wind?pair=10) ·
 [Gas by region](coverage/full_regions_v1.csv) · [Dimensions and gas ranges](coverage/full_plumes_v1.csv) ·
 [Sonic exits](coverage/sonic.html) · [Conditional trains](coverage/sonic_v1.csv) ·
 [Change one input](coverage/full_sensitivity_v1.csv) · [Pressure comparison](coverage/pressure.html) ·
-[Mixing comparison](coverage/mixing.html) · [Wind comparison](coverage/crosswind.html) ·
+[Mixing comparison](coverage/mixing.html) · [Wind paths](coverage/crosswind.html) ·
+[Wind dilution and width](coverage/wind_dilution.html) ·
 [Weak jets in wind](coverage/wind_limits.html) · [Conditional bends](coverage/bend_limits.html) ·
 [Thin air and vacuum](coverage/expansion.html) ·
 [Density windows](coverage/expansion_v1.csv) ·
@@ -16,22 +22,141 @@
 
 ## What is the size?
 
+Start with the [straight and curved comparison](coverage/pairs.html).
+Select the nozzle and the surrounding air. Each outline uses the same
+scale along and across the nozzle. Choose **Whole** to include the
+dilute tail or set a minimum local exhaust fraction. **See pressure
+cells** appears for trains that reach decay on nine trials. Use the
+slider or select a bar to inspect one cell in both plumes. The chart
+tracks the largest pressure departure in any ring during each cycle.
+The dashed level is 1% of ambient. The [last reference cycle](coverage/pairs.html#round-9-0/under/0.1/cells/14)
+in the example is the second consecutive cycle below that limit.
+Enter an [exit diameter in metres](#use-a-different-exit-diameter) to
+estimate both plumes at the requested size.
+
 **Treat the distances as model estimates.** In
 [two straight low-speed tests](coverage/mixing.html#dilution), the
 10% boundary was 79–85% farther downstream than the experimental
 fits. The discrepancy depends on how the model takes in surrounding
-gas. It gives no general correction for other nozzles or velocities.
+gas. The [two low-speed wind tests](coverage/wind_dilution.html)
+also show excess length, 20–26% for a 10% tracer signal. Neither
+comparison gives a general correction for other nozzles or velocities.
+The [cold jet comparison](coverage/round_jets.html) shows how changes
+that improve air uptake can degrade the speed prediction.
 
-Open the [size guide](coverage/sizes.html) for a quick answer. It combines
-**2,910 distinct operating points** across the main sweep, additional
-wind speeds and choked exits. Choose a nozzle, ambient pressure band,
+Open the [size guide](coverage/sizes.html) and choose **Try an example**.
+Switch between still air and wind at the same nozzle. The whole plume
+includes very dilute gas. Select **≥ 10%** for a more concentrated
+region or **Show the shape here** to see the boundaries. Where the
+pressure trials support a train, switch the view to **Shock cells** to
+see where the cycles end. The endpoints in the table follow the gas path.
+Axial reach is distance along the nozzle axis. Drift is measured across
+that axis. Maximum width is perpendicular to the local path.
+
+To see what a change in air density does to one nozzle, compare the
+[9∶1 round nozzle at twelve altitudes](coverage/gas.html#alt-round-15km-wind?min=10&view=profiles&series=altitude&scale=individual).
+The **12 altitudes** and **5 ambient pressures** links below a
+selected nozzle open the corresponding outlines for its gas and
+reservoir settings. For a reservoir sweep, use **12 supply pressures**.
+The drawings fit each pair to its own scale. Choose **Same for all
+shapes** for a common scale.
+
+To compare any two complete estimates, open **Show the shape here**.
+Choose **Draw box** for the axial and downwind limits of the selected
+gas. **Save dimensions CSV** includes the limits and spans in all three
+directions. The display rounds distances below one millionth of an exit
+diameter to approximately zero. The CSV retains the reported values.
+Choose **Compare with still air** or **Compare with 50 m/s** when
+both shapes are available. For different sources, choose **Keep as
+reference** and select a second case in the map, examples, plot or
+table. The dashed outline stays fixed to the reference. The two
+nozzles share the same exit center and a scale in metres. The fraction
+selector updates both outlines and the comparison table. **Swap plumes**
+changes which case supplies the denominator for percentage changes.
+**Save pair CSV** keeps the reference first, then the selected run.
+A window or withheld turn suspends the overlay until a full estimate
+is selected again.
+
+The [nozzle and gas comparison](coverage/gas.html) uses a common
+0.01 m² throat and a 2.0265 MPa reservoir. Each nozzle and surrounding
+atmosphere has nine combinations of heat capacity ratio and reservoir
+temperature. The [other settings](coverage/shapes.html) cover different
+sizes, reservoir pressures and wind speeds. These two viewers use the
+same boundaries and gas values as the size guide. Choose
+**Filter by operating conditions** to limit the range plot and table.
+Choose a nozzle, ambient pressure band,
 altitude, gas, wind and pressure result. The design pressure filter
 uses the ideal exit pressure before any internal shock. Pick a point
 or search by case ID. Change the local exhaust fraction to see
 which part of the gas occupies the reported volume. The table compares
 different winds at the **same nozzle, atmosphere and reservoir**. Means
-are weighted by volume. The [regional size table](coverage/plume_sizes_v1.csv)
+are weighted by volume. The [regional size table](coverage/plume_estimates_v1.csv)
 keeps these values beside the operating conditions and inputs.
+Its `fine_pressure` column marks **nine-trial-decay** and
+**lost-on-refinement**. Blank means no train qualified for this
+additional test. In the [seven-trial controls](coverage/plume_sizes_v1.csv)
+you can check the earlier calculation with the same `case_id`.
+The [additional pressure trials](coverage/fine_pressure_v1.csv)
+identify the resolution and the reason each march stopped. For
+settings that lose a train, use the [new bulk regions](coverage/refined_regions_v1.csv),
+[recovery limits](coverage/refined_mixing_v1.csv) and
+[air intake estimates](coverage/refined_shear_v1.csv).
+The guide and both region inspectors select these fields automatically.
+The original controls remain available in the study tables.
+
+For one set of air conditions, open **Compare nozzle designs in
+still air and wind**. Read the exit diameter and the two lengths
+in metres or change the measurement to width, volume, gas mass,
+temperature, pressure, Mach, speed or pressure decay. The two bars
+use one scale. The percentage change divides the difference by the
+still-air value. Select either number to inspect a shape. **Save both
+winds CSV** includes every nozzle in the comparison and all the
+measurements at the selected concentration.
+
+Choose **See all shapes together** for longitudinal sections drawn
+from the same disks as the 3D view. The nozzle points right and the
+wind points up. Green shows still air and orange shows a 50 m/s
+crosswind. The default scale and origin are common to the whole
+sheet. Switch to **Fit each pair** if a single large plume makes the
+other sections hard to see. Use the scale bar on each drawing after
+that change. The dimensions come from the original gas calculation.
+
+Select **Vary** to compare nozzles in one atmosphere or a single
+nozzle across altitudes or fixed ambient pressures. For the supply
+study, vary reservoir pressure at a fixed nozzle. Choose a gas region
+or the entire envelope. Mean temperature, peak pressure and peak Mach
+refer to that selection. Cell counts and the plotted pressure decay
+marker refer to the core. A missing outline can mean an open launch,
+a withheld turn or the absence of an unmixed core. **Save drawings
+SVG** saves a vector sheet with dimensions and gas properties.
+
+If every selection is an open launch, the sheet switches to
+**Initial expansion only**. For a mixture of open and closed
+settings you can choose this option to isolate the launches.
+Select a fraction of the exit density from 90% down to 0.01%.
+Orange values mean the calculation reached ambient pressure or
+the continuum limit before the requested density. The gas properties on
+these sheets describe the last retained section. Each
+drawing shows one straight expansion shared by both wind inputs.
+
+The comparison covers all 21 nozzles at 12 altitudes and five fixed
+ambient pressures for each of the nine gas settings. An additional 12
+reservoir pressures cover nine parallel or converging exits. The 3,321
+pairs retain windows and withheld turns. Vacuum has no wind partner.
+At nozzle-relative pressure settings each nozzle has its own ambient
+pressure, so those columns appear only in the wider map.
+
+Choose **Compare nozzles across atmospheres** to read one row per
+nozzle across twelve altitudes, five fixed pressures, vacuum in
+still air and three design-relative pressures. The last three
+columns keep the γ = 1.4 reference back pressures while γ varies.
+A separate reservoir comparison covers nine round nozzles at twelve
+supply pressures. Select path, width, volume, mass, temperature,
+density, pressure, Mach, speed, cell count or pressure decay.
+Changing wind keeps a common color scale. Select a value to inspect
+the calculation. Italic values with an asterisk use bulk pressure
+adjustment. **Save table CSV** includes the numerical values,
+model cautions, inputs and transition pressures for the map.
 
 Expand the line showing exit Mach and speed to compare the ideal
 choked design with the discharge at the selected back pressure.
@@ -44,8 +169,22 @@ modeled exit state remains available when a strong wind prevents
 a unique plume geometry. In the CSV, use `exit_speed_mps` for the
 actual discharge and `design_speed_mps` for the choked reference.
 
-The 1,966 estimates with a mixing endpoint include 436 with repeated
-pressure cells, 628 with no external train and 902 with a bulk pressure
+The exit panel gives the modeled transition pressures. For example,
+at the 9∶1 parallel exit and 2.0265 MPa reservoir, γ = 1.4, the
+throat chokes as back pressure falls past 2.0206 MPa. The ideal
+normal shock reaches the exit at 290.2 kPa. The design pressure is
+17.34 kPa, the table pressure at about 12.69 km. The ambient Knudsen
+limit at 300 K is 2.012 Pa. Using both pressure and temperature from
+the atmosphere table, the same limit occurs near 77.54 km.
+A missing height means the crossing falls outside the 0–80 km study
+or the atmosphere table does not resolve it. A tilted exit can
+produce a wave even at a pressure match. These limits do not locate
+separation or a Mach disk.
+
+Choose **Prior studies** to reproduce the 2,910 original settings.
+After refinement their 1,966 estimates with a mixing endpoint include
+334 with repeated pressure cells, 628 with no external train and 1,004
+with a bulk pressure
 adjustment. Another 267 are open launch windows. The 677 unresolved
 turns supply no size. **Main sweep** in the Study filter isolates
 the original 1,871 cases. The [extra wind speeds](coverage/wind_limits.html)
@@ -54,8 +193,16 @@ settings. Their [operating inputs](coverage/additional_plumes_v1.csv)
 and [gas by region](coverage/additional_regions_v1.csv) use the same units.
 The conditional sonic starts and prescribed bend radii remain separate.
 
-In **What changes with wind?**, the default 50 m/s comparison has
-380 matched pairs after the two model cautions are applied. For the
+With all studies included, **What changes with wind?** compares 3,612
+sources with both a wind and a still-air endpoint at the 50 m/s
+setting. Omitting pairs with very cold gas or a large atmospheric
+extent leaves 1,556. In that subset the median 10% path in wind
+is 44.6% of its still-air value. The median relative width is 98.0%.
+For the full envelope those figures are 45.5% and 19.6%. They
+describe the selected inputs and the assumed entrainment law.
+
+With **Prior studies** selected, **What changes with wind?** at 50 m/s has
+385 matched pairs after the two model cautions are applied. For the
 10% region the median wind-to-still path ratio is 44.1% and the
 median width ratio is 97.8%. The entire dilute envelope gives
 44.8% and 20.1%, respectively. The guide forms these ratios for
@@ -63,9 +210,10 @@ each source first. Dividing the two column medians generally gives
 a different value. Removing both filters admits 686 pairs.
 
 The guide uses 128 mixed rings with boundaries at the four concentration
-levels and 1,281 requested tail stations. The more detailed explorer
-keeps the original 32-ring, 161-station mixing calculation. It also
-includes the results of all eight mixing grids for comparison. The
+levels and 1,281 requested tail stations. The original
+[explorer](coverage/full.html) keeps the 32-ring, 161-station mixing
+calculation and includes all eight mixing grids for comparison. The newer
+gas study uses the original fixed grid and three aligned grids. The
 pressure trials are the same. For an exit of 0.3385 m at an ambient
 pressure of 14.45 kPa, the guide gives these values.
 
@@ -83,6 +231,199 @@ one tenth of the local atmospheric scale height or with any gas below
 100 K. These checks flag extrapolations. All endpoints still depend on
 the closure and threshold choices. Ranges weight each sampled case
 equally and do not represent flight probabilities.
+
+### How much does resolving the cells matter?
+
+In the [wind example](coverage/sizes.html#T2-A2-G2-under-wind?min=50)
+expand **What changes without the cells?** Both fields have the same
+reservoir, nozzle, ambient gas, wind and mixing grid. One follows the
+cycles to pressure decay. The other uses the smooth bulk pressure
+adjustment normally reserved for unresolved shocks.
+
+| Quantity in gas with ≥ 50% exhaust | Repeated cells | Bulk adjustment |
+| --- | ---: | ---: |
+| Path | 8.46 m | 6.06 m |
+| Axial reach | 8.41 m | 6.04 m |
+| Drift | 0.746 m | 0.320 m |
+| Maximum width | 0.565 m | 0.601 m |
+| Volume | 1.026 m³ | 1.151 m³ |
+| Mean temperature | 330.1 K | 340.6 K |
+| Peak static pressure | 20.83 kPa | 17.34 kPa |
+| Peak Mach | 4.54 | 3.94 |
+
+Both estimates end at 156.98 m for the full envelope. The calculation
+sets the rate of air intake from net discharge, wind and dilution.
+After the pure core is gone, both solutions follow the same evolution
+in dilution and meet the same terminal criteria. Similar whole lengths
+can therefore coexist with different internal states and geometry.
+
+The [paired results](coverage/pressure_adjustment_v1.csv) keep the
+original decision, primary pressure stop, input digest and numerical
+checks. When pressure grids disagree, a 64-ring trial that reaches
+decay can show sensitivity to the pressure model. The guide keeps the
+bulk estimate and withholds a cell count. A failed primary trial or
+a turn without unique sections leaves the comparison empty.
+
+### Use the geometry in another viewer
+
+Choose **Save regions JSON** in either region viewer. For a batch
+export, run the command below from the repository root. It uses the
+same sampled sections as the two GLB viewers. There is no new solve.
+
+```bash
+python3 -m scripts.export_plume_regions --output build/plume-regions.zip
+python3 -m scripts.export_plume_regions --output build/plume-regions.zip --check
+```
+
+Open `index.csv` for the whole plume values and the corresponding
+`cases/*.json` paths. Every setting has a record. An open window
+keeps just the initial expansion. A rejected turn has no primary
+geometry. The CSV and JSON both include the design and actual
+discharge, with Mach number, velocity, pressure, temperature,
+density, mass flow, net thrust and exit energy flow. This also
+keeps the outlet conditions available for withheld geometries.
+
+For dimensions and gas without a JSON reader, open `regions.csv`.
+Choose one `guide_case_id`. Filter `partition` to `bands` for five
+disjoint exhaust bands, or to `core_and_layer` for the cells or core
+and the mixing layer. Each partition adds up to the whole plume.
+`summary` rows overlap. Sort `cell` numerically to follow the pressure
+cycles. `region_key` names the matching volume in the JSON.
+
+The complete archive holds 9,732 primary records and 3,183 conditional
+alternatives. It has 117,921 primary table rows and 37,915 conditional
+rows, including summaries. Across 23,239 partitions the sums of volume,
+exhaust mass, gas mass, total enthalpy and internal plus kinetic energy
+agree with the retained inventories to within 9.08 × 10⁻⁸ relative.
+This checks the sampled archive against its source inventories.
+
+Use `span_x_m`, `span_y_m` and `span_z_m` for the dimensions of the
+box containing the region. The exit is at the origin, x follows the
+nozzle axis and y points downwind. The spans include the tilted rims.
+A curved plume can extend farther across the wind direction than the
+diameter of its widest normal disk. `window` rows describe only the
+initial expansion. `conditional_regions.csv` uses the same columns.
+Choose one alternative `case_id` within a `guide_case_id` before
+combining any volumes.
+
+To inspect one result without making the ZIP, use its guide ID.
+
+```bash
+python3 -m scripts.export_plume_regions --case-id T2-A2-G2-under-wind \
+  --output build/under-wind.json
+```
+
+The batch format is `exhaust-plume.regions@1`. Each section contains a
+center, a tangent angle and six radii in metres. For a disk at `(x, y, 0)`,
+tangent angle `a`, radius `r` and azimuth `b`, the point on the rim is
+
+```text
+(x - r sin(a) cos(b), y + r cos(a) cos(b), r sin(b)).
+```
+
+Use `partitions.core_and_layer` to draw individual cells and the
+surrounding layer, or `partitions.bands` for adjacent gas bands.
+Each key selects an entry under `regions`. The `inner` and `outer`
+fields name columns in `geometry.rows`. Null inner means the axis.
+Indices `first` and `last` include both endpoints. Neighboring cells
+share a disk. A band with equal radii has no thickness. Close any
+exposed ends and collapse zero radii to tips.
+
+The regions include gas mass, exhaust mass, energy, bounds and the
+minimum, maximum and volume mean of each gas property. The sampled
+geometry is for drawing. For a point query or native computation,
+save the embedded `input` as its own file and use `--full --config`.
+For the 685 withheld turns and 376 unresolved sonic openings,
+`conditional_models` gives three separate calculations per input.
+Each records the assumptions, exact input, geometry, gas regions and
+any pressure history from its particular start. The main turn remains
+withheld and the main sonic estimate still uses bulk adjustment.
+Use one model at a time. The archive index counts the alternatives
+separately from the operating points.
+
+In thin air and vacuum, `initial_expansion.windows` contains all six
+straight expansion requests, each with an exact still-air input,
+terminal properties, gas inventory and a list of axial stations and
+outer radii. Select just one of these overlapping windows. The
+field `distance_to_density_m` is blank for an unreachable target.
+`retained_length_m` gives the part supported by the calculation.
+There is no mixing endpoint or modeled wind deflection in these files.
+The archive README gives the axis conventions and the meaning of stops.
+
+### How closely do the meshes match the modeled regions?
+
+The [mesh ledger](coverage/mesh_checks_v1.json) covers 315,576 closed
+surfaces across the original fields, the 610 bulk replacements and
+the conditional fields. It includes full and cutaway versions and
+all six density requests for each straight launch. The preferred guide
+accounts for 217,308 surfaces. The other surfaces include superseded
+pressure trains, which are excluded from the preferred results.
+
+The [mesh check](../scripts/check_plume_meshes.cjs) runs the viewer’s
+geometry code. It checks paired edges, the connected ring of triangles
+at every vertex, shared disks between consecutive cells, the sum of
+each partition and the volume after mirroring a cutaway. Within each
+drawing the volumes agree to 10⁻¹¹ relative. Across the tested shapes
+the largest relative volume discrepancy from the model is 0.477%
+for a launch window, 0.455% for a concentration band and 0.418% for
+a pressure cell, rounded up. Use the inventories for quantitative work.
+The triangles approximate circular sections and curved paths.
+
+```sh
+node scripts/check_plume_meshes.cjs --check
+```
+
+### Use the guide without a connection
+
+The [quick comparison](coverage/pairs.html) works as a single local
+file. Its 420 pairs use the same gas, reservoir pressure and throat area.
+The 21 vacuum launches have no wind partner. At very low density
+the model treats the launch as a straight expansion even in wind.
+Choose **Target density relative to the exit** to see how large it
+is at 90%, 50%, 10%, 1%, 0.1% or 0.01% of exit density. The table
+gives both the mean and the tip conditions. If a model limit comes
+first, the page shows the actual density at that limit. The mass
+fraction of exhaust stays at 100% in these open windows.
+
+Choose **Save drawing** to keep the outlines, scale and measurements
+in a vector file. In the region view **Save values CSV** keeps all
+five gas thresholds. In the cell view **Save all cells CSV** keeps
+each core inventory and pressure peak. **Save six windows CSV** gives
+the requested and attained densities in a free expansion. Zooming the
+drawing preserves the measurements. Entering a new exit diameter
+applies the [similarity estimate](#use-a-different-exit-diameter).
+
+Use `--all-gases` for the same comparison with three temperatures
+and three ratios of specific heats. The two supply selectors then
+switch between 7,749 settings. Changing γ leaves the nozzle, molar
+mass and atmosphere fixed, including the three back pressures defined
+relative to the γ = 1.4 design. The selected gas and temperature are
+part of the saved drawing, CSV and page address. To generate the
+default page or choose a different supply, run these commands after
+the nine-trial gas view is ready.
+
+```sh
+python3 -m scripts.coverage_pairs
+python3 -m scripts.coverage_pairs --check
+python3 -m scripts.coverage_pairs --gamma 1.2 --temperature 1500 --output build/hot-plumes.html
+python3 -m scripts.coverage_pairs --all-gases --output build/all-plumes.html
+```
+
+Open `docs/coverage/sizes.html` with the other study files in the same
+folder. To carry the guide, four geometry viewers and their downloads
+in one file, run these commands from the repository root.
+
+```bash
+python3 -m scripts.pack_plume_guide --output build/plume-guide.html
+python3 -m scripts.pack_plume_guide --output build/plume-guide.html --check
+```
+
+Open `build/plume-guide.html` in a browser with gzip decompression
+support. Use the 3D controls to inspect a cutaway and export the
+selected solids. The one-file guide decompresses each study locally.
+It includes the numerical pressure trials and regional properties.
+The measurement reports, original grids and full CSV archives remain
+in the project folder.
 
 ### Inspect a shape on the original grid
 
@@ -111,7 +452,7 @@ define visibility, safety, detectability or an abrupt physical boundary.
 | Pressure decay at 64 rings | 9.31 m | 8.46 m |
 | Whole-section exhaust fraction of 10% | 18.7 m | 11.9 m |
 | Whole-section exhaust fraction of 5% | 37.3 m | 18.2 m |
-| Every ring within 10 K of ambient | 179.7 m | 66.1 m |
+| Every ring within 10 K of ambient | 179.7 m | 65.9 m |
 | Every ring within 20 m/s of the surrounding air | 203.1 m | 41.6 m |
 | Whole-section exhaust fraction of 1% | 186.1 m | 67.9 m |
 | **Full path to all three limits** | **368.5 m** | **157.0 m** |
@@ -132,6 +473,66 @@ included. Its regions span 156.2–404.8 K and 6.66–20.83 kPa. Peak Mach
 is 4.54. The last section is 0.505% exhaust by mass on average when the
 most concentrated ring reaches 1%. Requiring 0.5% in every ring extends
 the path to 409.8 m.
+
+### How far is the plume if I change the cutoff?
+
+Open **Where should the whole plume end?** in the
+[size guide](coverage/sizes.html#T2-A2-G2-under-wind). Set the allowed
+exhaust mass fraction, temperature difference and velocity difference
+independently. The highlighted row is the last condition to be met.
+For instance, at 50 m/s wind, keeping 10 K and 20 m/s as the temperature
+and velocity limits gives these estimates on the aligned grid.
+
+| Exhaust limit | Path | Axial reach | Drift | Max width | Volume | Mean temperature |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2% | 67.1 m | 35.6 m | 49.6 m | 20.9 m | 10,610 m³ | 308.1 K |
+| 1% | 157.0 m | 49.2 m | 138.4 m | 29.6 m | 57,790 m³ | 304.2 K |
+| 0.5% | 409.8 m | 68.3 m | 390.4 m | 41.8 m | 323,300 m³ | 302.1 K |
+
+The pressure cells fade at the same distance for all three. At 2%
+exhaust, changing only the temperature tolerance to 5 K moves the
+end to 155.6 m. That temperature limit now determines the size.
+The last section can be narrower than the widest one along the path.
+
+**Save all 27 choices CSV** includes each recovery distance and the
+peak remaining differences at the end. **Save input JSON** in that panel
+saves the original nozzle with the selected limits. Use that file to
+[generate the geometry](#get-colored-geometry-and-native-gas-states).
+The map and the precomputed 3D surfaces keep their original limits.
+
+The [recovery table](coverage/mixing_limits_v1.csv) records nine events
+per successful extension. Each row describes the volume from the exit
+to that event. Use the longest of the three paths for a given choice.
+Never add the three volumes. The events share one trajectory to the
+tightest limits. A weak jet may already satisfy the velocity limit at
+the exit. Its initial disk has zero volume and no volume average.
+A failed extended sweep supplies no alternate size. An open expansion
+requires a density criterion instead of a mixing limit.
+
+### How much does air intake change the plume?
+
+Select this comparison in the size guide at any modeled endpoint.
+It reruns the mixing calculation with shear coefficients 0.070 and
+0.075 alongside the 0.060 reference. All three runs retain the same
+source, ambient gas, wind, pressure march, resolution, profile and
+recovery limits. Only the rate of shear-driven air uptake changes.
+The selected exhaust fraction controls the reported volume, size,
+gas and exhaust masses and properties. Mean values are weighted by
+volume. The table also gives the full path and, for a resolved train,
+the last cell position. Use the input buttons to generate either
+alternative with the same pressure checks as the guide. If a modified
+sweep would give two owners at a point, its dimensions stay blank.
+
+For the 9∶1 nozzle in the opening example, raising the coefficient to
+0.075 shortens the full path from 368 to 295 m in still air and from
+157 to 156 m in the 50 m/s crosswind. The 10% region in wind shortens
+from 18.09 to 16.96 m and its volume falls from 63.69 to 60.89 m³.
+The 14 primary pressure cycles occupy 8.46 m and 8.00 m, respectively.
+Changing the rate at which the core shrinks can move the cells even
+when the pressure march is unchanged. See the
+[paired calculation records](coverage/shear_sensitivity_v1.csv)
+and [measurement comparisons](coverage/round_jets.html).
+These sensitivity runs do not supply confidence intervals.
 
 ### How much space contains appreciable exhaust?
 
@@ -289,6 +690,52 @@ values in each balance describe the unmixed **reference** calculation
 before its core is eroded. A small balance error does not validate
 the model's pressure losses or mixing length.
 
+There are **1,384 retained trains**, 684 straight and 700 in wind.
+Their 64-ring solutions contain 23,704 complete cells with 22,320
+internal transfers. All nine pressure trials reach decay. The count
+varies across trials for 1,146 of these settings. An individual
+sequence in the 3D inspector always comes from one calculation.
+
+The [train audit](coverage/train_balance_v1.csv) joins the pressure
+trials and region inventories to the [gas comparison](coverage/gas_cells_v1.csv)
+and [other designs](coverage/shapes_cells_v1.csv). Each row identifies
+one candidate train from the seven-trial survey. `internal_handoffs`
+omits the nozzle and final transfer. The four native error bounds
+come from the full ring calculation. Values below 10⁻¹¹ are
+recorded as 10⁻¹¹.
+
+Use `guide_result` to select trains that also reach decay on the two
+finer grids. `guide_cells`, `guide_internal_handoffs` and the four
+`guide_decay_` columns are blank for a bulk replacement. The audit
+checks the input digest, both additional stops, the reference count
+and the full range against the [preferred sizes](coverage/plume_estimates_v1.csv)
+at all five concentrations. `guide_trial_flux_error_bound` includes all
+nine reference pressure runs.
+
+A second check uses only exported section values and inlet conditions.
+Accumulate all air from the nozzle to each cell outlet. The expected
+outflow includes this mass, its transverse momentum and its sensible
+and kinetic energy. The axial momentum flux must equal nozzle thrust.
+The exhaust mass flow must still equal the original discharge.
+The maximum relative difference is `csv_flux_error`.
+Add the separate core cells and compare volume, gas mass,
+exhaust mass, total enthalpy and energy with the core inventory.
+The largest relative difference is `csv_inventory_error`.
+Both checks allow 2 × 10⁻⁷ for tables rounded to eight significant
+digits. The largest relative differences across the 1,994 candidate
+trains are 9.31 × 10⁻⁸ for the fluxes and 5.58 × 10⁻⁸ for inventories.
+For retained trains the native flux errors are bounded by 10⁻¹¹.
+
+The audit also verifies a continuous chain of station numbers, positions,
+core diameters and reference total pressures. Each cell must end on the
+same section as its exported region. A loss of mass-weighted reference
+total pressure across the train and a local gain in one ring can coexist.
+The audit reports both. Check `local_total_pressure_excess_bound` when
+assessing local gas quality. Its largest value across the candidate
+trains bounds the excess over reservoir pressure at 0.345%. Among the 1,384
+retained trains this drops to 0.059%. The 25∶1 parallel nozzle in still
+air at 80 km, γ = 1.67 and 500 K has the largest retained value.
+
 ### How sensitive is the size to resolution?
 
 Select a concentration and gas property under **How much does the grid
@@ -368,10 +815,14 @@ screening aids and cannot establish validity below either limit.
 | Rejected turn | Input and nozzle discharge only | The sections may overlap under strong crossflow. No plume size, field or mesh is offered. |
 | Truncated calculation | Retained part of a strict solve or a user-limited run | The requested endpoint has not been established. Check the stop reason and separate cell history. |
 
+The [original study](coverage/full.html) retains its seven trials.
 Of 1,871 main attempts, 436 reach pressure decay on all seven trials.
 Another 293 start with a matched or subsonic discharge, and 850 supply a bulk
 estimate with unresolved shocks. Together these give 1,579 modeled
 endpoints. There are 267 launch windows and 25 rejected sweeps.
+The [size guide](coverage/sizes.html) retests these 436 trains on
+384 and 512 rings. It keeps 334 trains with 5,332 cells and replaces
+the other 102 with bulk estimates.
 
 Of the 436 repeated trains, 209 are straight and 227 are curved.
 The 64-ring solutions contain 7,248 complete cycles, with 4 to 20
@@ -435,6 +886,42 @@ plugs and moving nozzles need other models.
 
 ## How does a Mach 1 opening start a pressure train?
 
+The [aligned choked opening comparison](coverage/sonic_shapes.html)
+covers 376 settings. Each uses three possible starting expansions
+and nine pressure trials per start. Of 10,152 individual results,
+940 reach decay and 9,212 hit the axial sonic limit. Only **28
+settings** have a pressure range supported at every start and grid.
+The 24 with conflicting grids have no supported range. In another
+324 settings every trial reaches the sonic guard.
+
+| Trials per start | All starts agree on decay | Depends on the start | Grids disagree at every start | Always reaches sonic guard |
+| --- | ---: | ---: | ---: | ---: |
+| Through 256 rings, seven trials | 28 | 4 | 20 | 324 |
+| Through 512 rings, nine trials | 28 | 0 | 24 | 324 |
+
+The four changes are the same [3∶1 reservoir pressure case](coverage/sonic_shapes.html#npr-sonic-3-wind)
+at four wind speeds. Both finer trials reach the sonic limit even at
+the two starts that worked on the original seven trials.
+
+Use the [launch table](coverage/sonic_shapes_cases_v1.csv) to distinguish
+individual results from agreement across all 27 combinations. The
+[conditional audit](coverage/sonic_balance_v1.csv) checks mass, momentum,
+energy, consecutive weak cycles and total core inventory wherever one
+start reaches decay on all nine trials. Match the conditional field by
+`case_id` and the unmodified input by `guide_case_id`. The size guide
+keeps the bulk pressure model in every original choked case.
+
+The 84 conditional trains contain 1,774 cells and 1,690 internal
+handoffs. The recorded upper bound on each native flux imbalance is
+10⁻¹¹. Recomputing from the rounded tables gives at most 8.71 × 10⁻⁸
+relative imbalance and 5.43 × 10⁻⁸ relative error in the inventory.
+The reference total pressure falls by 0.112–0.995% along the core.
+Individual samples still have local increases up to 6.57 × 10⁻⁶
+relative to reservoir total pressure. Flux closure alone cannot establish
+correct local losses or validate the assumed start.
+
+### Original seven-trial choked study
+
 The model of a converging nozzle has a uniform sonic exit when choked.
 At Mach 1 the axial pressure equations cannot be marched directly. The
 main atlas uses a separate bulk adjustment for 78 of these cases. The
@@ -465,9 +952,11 @@ paths to mixing are 68.74 m and 35.22 m.
 [Compare the 3:1 pressure case](coverage/sonic.html#npr-sonic-3-wind-sonic0.002?pair=all)
 with an exit diameter of 0.1128 m, reservoir temperature of 800 K and
 ambient air at 101,325 Pa and 300 K. For log density drops of 0.001
-and 0.002 the model gives 20–21 cycles. In still air the pressure end
+and 0.002 the original seven trials gave 20–21 cycles. In still air the pressure end
 spans 1.416–1.456 m. With a 50 m/s wind it spans 1.065–1.091 m.
 At 0.004 the 256-ring trial reaches its sonic guard for all four winds.
+The 384- and 512-ring trials rule out quoting those earlier distances
+as current pressure predictions.
 Use the [bulk adjustment](coverage/full.html#npr-sonic-3-wind)
 when an estimate independent of the launch choice is required.
 The two full paths are 70.23 m and 35.63 m
@@ -676,8 +1165,13 @@ applied to the resulting physical arc.
 
 The model has no enclosing nozzle wall or mounting plate. The outer
 rim can extend upstream of the exit plane despite unique regions.
-Out of 677 settings this happens for 677 at 1.05 radii, 80 at 1.25
-and none at 2, with identical counts at each grid. We therefore open
+For the original 677 settings this happens for 677 at 1.05 radii,
+80 at 1.25 and none at 2, with identical counts at each grid.
+The [extended set](coverage/turn_shapes.html) includes eight more
+settings at the common throat. Each new case projects behind the exit
+only for the tightest bend. The median change in axial reach of the 10%
+region from the tightest bend to two radii is +20.11% across all 685.
+For the same pairs, median path length changes by +2.22%. We therefore open
 the viewer at **2 radii**. That choice can reduce the local air uptake
 per metre to 0.32% of the reference rate. The [weakest example](coverage/bend_limits.html#npr-round64-1.02-wind-bend2.0)
 illustrates why the control is a geometric assumption. There is no
@@ -731,7 +1225,25 @@ in the case file. Recompute the field after changing geometry.
 
 ## Use a different exit diameter
 
-Select a nozzle and choose **Set your own exit diameter**. Enter the new
+In the [quick comparison](coverage/pairs.html#round-9-0/under/0.1?diameter=0.25),
+enter **Exit diameter (m)** to resize both outlines, the inventory and
+each pressure cell at the same time. The diameter stays fixed when you
+change designs. **Original size** restores the 0.01 m² throat. The SVG
+and CSV identify a similarity estimate. The reference IDs and input
+hashes in the CSV identify the original runs. No new solver run takes
+place in the browser. If the geometry cannot be transferred, the
+comparison hides the results and explains why.
+
+In the [size guide](coverage/sizes.html), choose **Try another exit
+diameter**. Enter metres. This comparison holds the requested exit
+diameter fixed as you change selections. It reports dimensions for the
+five exhaust levels. A free expansion shows only the retained window.
+Other tables, plots and exports keep the sampled dimensions. Use
+**Save resized input JSON** to run the solver and produce new meshes at
+the requested size.
+
+In the [original explorer](coverage/full.html), select a nozzle and
+choose **Set your own exit diameter**. Enter the new
 exit diameter in metres and apply it. The viewer resizes the throat and
 wall at fixed area ratio. It holds that **throat area** as you change
 conditions or switch designs. The exit diameter changes if the selected
@@ -760,6 +1272,16 @@ at 6.25 m, a path of 115.93 m, and a maximum width of 21.86 m. The
 10% region ends at 13.36 m. The corresponding browser estimate agrees
 within 1 mm for these lengths.
 
+At that diameter, compare nine settings in the quick comparison with
+fresh runs. The test includes four straight and wind pairs and six
+vacuum windows for a bell nozzle. The pairs include a bulk adjustment,
+a train withheld after refinement and two retained trains in each
+wind condition. The comparison covers 60 individual cells, eight
+whole plumes, 32 minimum-concentration regions and six windows. For
+33 values per region, the largest relative discrepancy in the exported
+figures is below 5 × 10⁻⁸. This checks similarity within the model.
+The [measured discrepancies](#what-is-the-size) remain much larger.
+
 The viewer withholds rescaled geometry if the ambient crosses the
 continuum screen, the local core approaches that limit, the earlier
 window ended on local Knudsen number, or an absolute distance limit or
@@ -781,7 +1303,7 @@ gas states, even at conditions between the samples in the tables.
 exhaust-plume-visualize --full \
   --config fixtures/products/visual_full_v1.json \
   --exit-diameter 0.25 --altitude-km 12.5 --crosswind -15 20 \
-  --minimum-exhaust 0.10 --channel mach --output-dir altitude-output
+  --minimum-exhaust 0.10 --summary --channel mach --output-dir altitude-output
 ```
 
 This example uses 25 m/s of wind directed toward negative y and
@@ -797,6 +1319,10 @@ at most 1.86 m wide. The station table and arrays still cover 77.68 m.
 | `--ambient-pressure 20000 --ambient-temperature 245` | Set pressure in Pa and temperature in K directly. Either can be changed alone. This preserves the ambient gas in the file. |
 | `--crosswind -15 20` | Set signed y and z components in m/s. Use `--crosswind 0 0` for still air. |
 | `--total-pressure 1800000 --total-temperature 900` | Set reservoir total pressure in Pa and total temperature in K. Either can be changed alone. |
+| `--gamma 1.2` | Set the nozzle gas heat capacity ratio. Keep the molar mass, passive labels and ambient gas. |
+| `--pressure-tolerance 0.005 --persistence-cells 3` | Require every ring to stay within 0.5% of ambient pressure for three complete cycles. Each option also works alone. The step and cell budgets stay fixed. |
+| `--mixing-limits 0.005 10 20` | Continue until the core is gone and exhaust is at most 0.5% by mass, temperature within 10 K of ambient and speed relative to the air at most 20 m/s. Use only with ambient coupling. |
+| `--summary` | Print size and gas properties by region, the recovery distances and the pressure result. A partial run reports only the retained field. |
 
 Choose altitude or explicit ambient conditions. The reservoir pressure
 must exceed ambient. For a vacuum use `--ambient-pressure 0 --crosswind 0 0`.
@@ -806,6 +1332,15 @@ effective configuration and its digest. In Python use
 before calling `solve_full_plume`. The two wind components are transverse
 to the nozzle axis. Each calculation assumes one uniform atmosphere
 throughout the plume.
+
+The end criteria and the concentration for the exported mesh are
+independent. Use `--mixing-limits` for the first and `--minimum-exhaust`
+for the second. A requested concentration can still be present at the
+terminal section. The reported dimensions then stop there. In Python,
+use `case.with_conditions(gamma=1.2).with_mixing_limits(.005, 10., 20.)`.
+The default guide checks every ring. The summary identifies a
+section-average criterion when the input selects it. Check the reported
+temperature and speed distances separately before choosing a boundary.
 
 ## Get colored geometry and native gas states
 
@@ -1007,6 +1542,17 @@ loss of a physical state never certify dissipation. Invalid trial updates
 are retried with a shorter step up to 12 times. The retained mass,
 impulse, energy and cell history change only on acceptance.
 
+In the [weak-wave test](validation/supplements/annular_modes_v1/README.md)
+a single pressure wave with a known attenuation reaches its analytic
+stopping cycle at four Mach numbers for both signs of mismatch. At
+Mach 2 the same test with a uniform exit takes 14 cycles on the finer
+grids, compared with eight for that one wave. Other radial modes can
+keep individual rings above the limit. With relaxation switched off,
+all 12 controls reach the cap with decay unconfirmed. The
+[cycle histories](coverage/annular_modes_v1.csv) use a much smaller
+pressure tolerance to test the linear limit. Actual decay distances
+still need calibration.
+
 The explorer explicitly enables `unresolved_envelope`. When a grid
 hits a sonic or nonphysical state this permits a separate bulk estimate.
 An expanding bulk source uses an isentropic family constrained by mass,
@@ -1015,6 +1561,89 @@ over an estimated first compression distance. Neither construction locates
 a Mach disk or supplies a resolved wave count. Set this option to
 `false` for strict runs, and specify `verification_rings` for an independent
 grid check. A directly constructed case defaults to just the primary grid.
+
+### What sets the last pressure cell?
+
+In the [size guide](coverage/sizes.html#T2-A2-G2-under-wind?min=10)
+open **How far do the pressure cells continue?** on a resolved train.
+Every ring must meet the pressure limit at every station for the
+required number of consecutive complete cycles. A larger departure
+restarts the count. Each row can save a new input for a full run.
+The guide keeps its original pressure field and mixing geometry.
+
+The [cutoff comparison](coverage/decay_limits_v1.csv) extends each
+distinct 64-ring reference until three complete cycles stay within
+0.1% of ambient or a solver guard intervenes. The
+[extended histories](coverage/decay_cycles_v1.csv) include the peak
+absolute relative departure in each cycle. The chosen limit affects
+only when the march stops. Evaluate seven rules on this common history,
+using the first qualifying end in each case. A guard cannot confirm
+a missing endpoint. The comparison maps the reference distances to the
+individual plume paths. Only the 1% two-cycle rule has the full set
+of nine pressure trials throughout the guide.
+
+At the [9∶1 nozzle at 15 km](coverage/sizes.html#alt-round-15km-wind?min=10),
+requiring two cycles within 5%, 1% or 0.1% gives 11, 16 or 23 cycles
+on the reference grid. The still-air path to that point is 8.46, 10.34
+or 12.49 m. In a 50 m/s wind the distances are 7.56, 9.04 or 10.65 m.
+These limits quantify the effect of the rule. They cannot establish
+a physical dissipation distance.
+
+The [fully coupled control](coverage/decay_coupled_v1.csv) re-solves
+all nine pressure trials, the transfer of the core and the mixing
+field for the standard 9∶1 example in 14.45 kPa air. It compares two
+winds at each of the seven pressure settings and five concentration
+levels. Select the [still](coverage/sizes.html#T2-A2-G2-under-still?min=50)
+or [wind](coverage/sizes.html#T2-A2-G2-under-wind?min=50) example and
+open **How far do the pressure cells continue?** Use **Compare this
+property** to see the effect on the selected gas region. Save the
+CSV to compare all five
+concentrations at once. These particular rows require two cycles
+below the stated limit. The count and pressure path span nine trials.
+The other columns follow the 64-ring solution.
+
+| Wind | Limit | Cells | Pressure path (m) | ≥ 50% path (m) | ≥ 50% mean T (K) | ≥ 10% path (m) | Whole path (m) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Still | 5% | 9–11 | 7.30–8.15 | 7.39 | 335.2 | 36.92 | 368.45 |
+| Still | 1% | 14–16 | 9.31–10.01 | 9.31 | 331.7 | 36.92 | 368.45 |
+| Still | 0.1% | 21–24 | 11.56–12.40 | 11.85 | 330.7 | 36.92 | 368.45 |
+| 50 m/s | 5% | 9–11 | 6.77–7.50 | 6.77 | 331.2 | 18.09 | 156.98 |
+| 50 m/s | 1% | 14–16 | 8.46–9.04 | 8.46 | 330.1 | 18.09 | 156.98 |
+| 50 m/s | 0.1% | 21–24 | 10.27–10.91 | 10.49 | 329.5 | 18.09 | 156.98 |
+
+The concentrated core changes substantially. The two distant limits
+barely change here because they depend on the same downstream
+dilution model. This agreement does not quantify errors in air
+uptake. For another rule in Python, use
+`case.with_pressure_decay(pressure_tolerance=.005, persistence_cells=2)`.
+
+### Can the pressure cells survive further grid refinement?
+
+`--fine-pressure-checks` includes the standard trials and adds 384
+and 512 rings at the same step factor. On the guide input each fine
+run allows 300,000 steps. The solver still requires all rings to remain
+within 1% of ambient for two complete consecutive cycles. If one fine
+grid hits the axial sonic limit, a case with `unresolved_envelope`
+uses a bulk estimate with no decay count. A step or domain limit
+instead leaves that calculation incomplete. The 9∶1 example reaches
+16 cycles on both fine grids. The [overexpanded 4∶1 exit](coverage/sizes.html#T1-A1-G1-over-wind?min=50)
+reaches 16 cycles on 384 rings and stops at the sonic limit before
+one complete cycle on 512 rings. In wind, switching to bulk adjustment
+shortens the 50% region from 1.10 to 0.84 m. The 10% region ends at
+2.42 m in both estimates.
+
+```bash
+exhaust-plume-visualize --full --config fixtures/products/visual_full_v1.json \
+  --align-exhaust --mixing-resolution 128 1281 --fine-pressure-checks \
+  --summary --split-regions --output-dir fine-output
+```
+
+For custom grids use `case.with_pressure_checks(fine=True)`.
+Any user-supplied budgets and steps at existing resolutions are retained.
+A single fine march can use over 1 GB. Its verification summary stays
+available once the raw history is released. The number of resolved cells
+and the range of distances describe this numerical model. Agreement
+across grids does not calibrate the amount of damping.
 
 ### Where can the pressure calculation stop?
 
@@ -1090,6 +1719,19 @@ the speed, with a common multiplier enforcing the layer momentum while
 the pure core turns. Local enthalpy gives the temperature after kinetic
 energy is subtracted. Pressure and composition give density. Mass flow
 divided by density and normal speed determines ring area.
+
+Only entrained gas brings in wind kinetic energy. For local exhaust
+mass fraction *f*, mixture speed *u*, and heat capacities at constant
+pressure *cp* and *cpₐ*, the static temperature is
+
+```text
+T = [f h₀ + (1 − f)(cpₐ Tₐ + |W|²/2) − u²/2] / [f cp + (1 − f) cpₐ]
+```
+
+The calculation of the last crossing uses this same balance. A previous
+crossing calculation included wind energy on the nozzle fraction as
+well. The corrected example reaches the 10 K band at 65.93 m. The
+thermal criterion can set the final length at higher reservoir temperatures.
 
 With `--align-exhaust`, each requested threshold stays at the same
 panel boundary along the plume. The panels are divided on a logarithmic
@@ -1252,7 +1894,26 @@ errors to 7–11%. At Mach 2 that same change raises the aligned velocity
 error from 30.48 to 74.93 m/s. We keep the original atlas setting.
 There is no direct check of the 1% stopping distance in these surveys.
 
-The [two wind comparisons](coverage/crosswind.html) cover 61 readings.
+The [cold round-jet comparison](coverage/round_jets.html) checks
+20 mass flows, 15 rates of air uptake and 16 rates of centerline speed
+decay. At 0.060 every measured rate exceeds the prediction. Of four
+coefficients, 0.070 gives the smallest mass slope error and 0.075
+the smallest speed decay error. On the Mach 2 THX5 data, those changes
+increase the speed error from 30.48 m/s to 42.16 and 47.60 m/s.
+The [measurement record](validation/supplements/zaman_round_jets_v1/README.md)
+keeps the finite readings, limiting slopes and high-speed checks separate.
+
+The [crosswind dilution comparison](coverage/wind_dilution.html)
+uses a tracer carried by a 16.9 m/s air jet in a 2.95 m/s wind.
+The 10% signal reaches 19.87 diameters on the projecting pipe and
+20.78 on the flush pipe. The model gives 24.97 in both cases. The
+modeled 10% exhaust **mass** region extends to 27.40 diameters.
+Concentration of tracer per volume also depends on the gas density.
+The [measurement record](validation/supplements/su_mungal_crosswind_v1/README.md)
+compares the peak, path and width at the original measurement stations.
+Changing the assumed air uptake improves one error while worsening others.
+
+The [two wind trajectory comparisons](coverage/crosswind.html) cover 61 readings.
 With the projected width the position error in the measurement plane
 fell from 7.73 to 2.16 diameters RMS on [16 subsonic cases](validation/supplements/nasa_tp_1506_crosswind_v1/README.md).
 On the [separate sonic experiment](validation/supplements/nasa_tm_20210024918_trajectory_v1/README.md)

@@ -12,60 +12,95 @@ identified in the [product map](docs/README.md#product-map).
   camera, detector, and digitization operators. Calibrated external acceptance
   remains open.
 
-**How big is the full plume?** Start with the [size guide](docs/coverage/sizes.html).
-Filter 2,910 steady operating settings by nozzle, gas, ambient pressure,
-altitude and wind. Choose the minimum local exhaust fraction to read
-regional dimensions and properties. The guide separates 1,966 mixing
-endpoints, 267 open expansion windows and 677 unresolved turns.
-Of the endpoints, 436 include repeated cells and 902 use a bulk
-estimate with unresolved shocks.
-[Download the size table](docs/coverage/plume_sizes_v1.csv) or
-[inspect the geometry](docs/coverage/full.html).
-The 1,871-case main sweep is supplemented by
-[wind speeds in 1 m/s steps](docs/coverage/wind_limits.html)
-and [additional choked nozzles](docs/coverage/sonic_bulk.html). [Overlay still air and wind](docs/coverage/full.html#T2-A2-G2-under-wind?pair=10)
-or [download dimensions, gas mass and properties by region](docs/coverage/full_regions_v1.csv).
-Inspect gas states inside the plume, the
-width carrying 90% of exhaust flow and the distances to pressure decay,
-temperature recovery and local dilution. Select a minimum local exhaust
-fraction to measure its volume or export only that region. Set a custom
-exit diameter and save a comparison across the selected conditions.
-[Change the nozzle design](docs/full_plumes.md#change-the-nozzle-design)
-with a throat area, area ratio, wall family and exit tangent.
-The size guide uses the finest of [eight mixing grids](docs/coverage/size_checks_v1.csv).
-Its boundaries track the 50%, 10%, 5% and 1% local exhaust levels.
-Reproduce it with `--align-exhaust --mixing-resolution 128 1281`.
-Check the [seven pressure trials](docs/coverage/pressure_limits.html)
-before using a shock count. Add `--pressure-checks` to include any
-missing atlas trials in a custom calculation. Use
-[`--split-regions`](docs/full_plumes.md#inspect-individual-cells-in-3d)
-to export closed cells and the surrounding mixing layer with a local
-3D inspector.
-For [choked converging nozzles](docs/coverage/sonic.html), compare three
-short initial expansions with the original bulk adjustment. The
-[spacing test](docs/validation/supplements/mercier_sonic_spacing_v1/README.md)
-shows where the pressure cells are too short.
-The [weak-jet explorer](docs/coverage/wind_limits.html) checks sharp bends
-from 0 to 50 m/s. Where the sections fold, [compare conditional shapes](docs/coverage/bend_limits.html)
-with three assumed minimum bend radii. In [thin air and vacuum](docs/coverage/expansion.html),
-compare expansion at six fractions of exit density. Use the
-[radial version](docs/coverage/angular.html) to inspect gas properties
-from the axis to the rim and the [sonic comparison](docs/coverage/expansion_reference.html)
-to see where the estimates differ from reference profiles. The [sizing guide](docs/full_plumes.md) explains
-the conditions, limits and colored GLB exports. To
-[run a new operating point](docs/full_plumes.md#run-a-new-operating-point),
-add `--altitude-km 12.5 --crosswind -15 20` to the command below. Results are
-exploratory. The [pressure comparison](docs/coverage/pressure.html)
-shows where the repeated-cell approximation breaks down. The
-[mixing comparison](docs/coverage/mixing.html) checks profiles of axial
-velocity, temperature, density and jet width against two still-air surveys.
-The [crosswind comparison](docs/coverage/crosswind.html) shows where
-the modeled plume travels too far across the wind. Compare both
-entrainment assumptions in the explorer before relying on a dimension.
+## How big is the full plume?
+
+Open the [straight and curved plume comparison](docs/coverage/pairs.html).
+Choose a circular nozzle and an atmosphere. The drawing overlays still
+air and a 50 m/s wind, starting with the region containing at least
+10% exhaust by mass. Choose **Whole** for the dilute plume. Choose
+**See pressure cells** where available, then select a bar for that
+cycle’s dimensions, temperature, pressure and Mach. Enter an **exit
+diameter in metres** to estimate the size of both plumes at fixed
+area ratio. The [sizing notes](docs/full_plumes.md#use-a-different-exit-diameter)
+explain when to run the solver again.
+
+[Include all nine gas and temperature settings](docs/full_plumes.md#use-the-guide-without-a-connection)
+in one comparison, or open the [size guide](docs/coverage/sizes.html).
+Select a nozzle, atmosphere, wind and exhaust fraction. **Compare
+nozzle designs in still air and wind** holds the atmosphere and supply
+fixed and shows both values for each design. **See all shapes together**
+overlays straight and curved plumes at a common scale. Save the drawings
+and gas values together as an SVG.
+[Explore the gas and geometry](docs/coverage/gas.html) to inspect individual
+cells, color the regions by temperature, pressure or Mach and save a GLB.
+The [regional CSV](docs/coverage/plume_estimates_v1.csv) gives dimensions,
+gas inventories and local property ranges.
+
+For example, take a 9∶1 parallel nozzle with a 0.339 m exit. Its reservoir
+is at 2.0265 MPa and 800 K, γ is 1.4, and ambient pressure is 14.45 kPa
+at 300 K. Path follows the plume. Width is its largest perpendicular
+diameter. Temperatures are volume means.
+
+| Setting | Pressure cells end | 10% region, path × width | 10% mean | Whole plume, path × width |
+| --- | ---: | ---: | ---: | ---: |
+| [Still air](docs/coverage/sizes.html#T2-A2-G2-under-still?min=10) | 9.31–10.01 m | 36.92 × 2.94 m | 358 K | 368.45 × 135.74 m |
+| [50 m/s wind](docs/coverage/sizes.html#T2-A2-G2-under-wind?min=10) | 8.46–9.04 m | 18.09 × 2.90 m | 361 K | 156.98 × 29.60 m |
+
+The pressure range spans nine numerical trials, all reaching decay in
+14–16 cycles. The 10% region contains at least 10% exhaust by mass.
+The much larger whole plume extends until every ring is at most 1%
+exhaust, within 10 K of ambient and within 20 m/s of the wind.
+These are model estimates. None defines visibility or a safety boundary.
+
+### What the model covers
+
+[Across 9,732 settings](docs/product_suite_master_plan_v1.md#current-coverage),
+7,826 reach the mixing endpoint. Of these, **1,384 have repeated pressure
+cells** on all nine trials, 916 need no external train and 5,526 use
+bulk pressure adjustment with no reliable count. The [two finest grids](docs/coverage/fine_pressure_v1.csv)
+ruled out 610 of the original 1,994 candidate trains. The guide gives
+initial expansion only for 1,221 settings and withholds size for 685
+turns where sections could overlap.
+
+In two low-speed straight jets, the computed 10% lengths exceeded
+experimental fits by 79–85%. Use the [measurement comparisons](docs/full_plumes.md#what-is-the-size)
+when interpreting the dimensions.
+
+- [Compare 21 designs](docs/coverage/gas.html) across pressure and altitude,
+  three temperatures and three heat capacity ratios. The [other settings](docs/coverage/shapes.html)
+  include additional nozzle sizes, reservoir pressures and wind speeds.
+- Inspect [pressure trials](docs/coverage/pressure_limits.html),
+  [conditional sonic starts](docs/coverage/sonic_shapes.html) and
+  [conditional bends](docs/coverage/turn_shapes.html). In
+  [thin air and vacuum](docs/coverage/expansion.html), select a density
+  threshold and compare the [radial profile](docs/coverage/angular.html).
+- Check the measurements of [pressure and cell spacing](docs/coverage/shrinkage.html),
+  [mass and speed](docs/coverage/round_jets.html),
+  [mixing](docs/coverage/mixing.html) and [dilution in wind](docs/coverage/wind_dilution.html).
+  The model carries concentrated gas too far in the low-speed comparisons.
+- Use the [coverage matrix](docs/product_suite_master_plan_v1.md) to
+  distinguish solved settings, numerical stops and untested conditions.
+
+### Run another nozzle or atmosphere
+
+[Change the nozzle](docs/full_plumes.md#change-the-nozzle-design),
+[set the operating conditions](docs/full_plumes.md#run-a-new-operating-point)
+or use the input JSON saved by the size guide. This command uses the
+guide's 128 aligned rings, four concentration levels and nine pressure
+trials. It writes closed regions, a 3D inspector and the detailed gas field.
 
 ```bash
-exhaust-plume-visualize --full --config fixtures/products/visual_full_v1.json --output-dir full-output
+exhaust-plume-visualize --full --config fixtures/products/visual_full_v1.json \
+  --align-exhaust --mixing-resolution 128 1281 --fine-pressure-checks \
+  --summary --split-regions --channel temperature --output-dir full-output
 ```
+
+[Pack the standalone guide](docs/full_plumes.md#use-the-guide-without-a-connection)
+to take the sizes, comparisons and 3D regions offline. [Export structured
+geometry](docs/full_plumes.md#use-the-geometry-in-another-viewer) for one
+case or all settings as JSON with circular sections, gas and cell boundaries.
+The ZIP also has a CSV row per region, including every resolved cell.
+Use its three spans for the box enclosing the gas in nozzle coordinates.
 
 **Explore the component studies offline.** Click inside a
 [straight first cell](docs/coverage/regions.html) to read its state, or

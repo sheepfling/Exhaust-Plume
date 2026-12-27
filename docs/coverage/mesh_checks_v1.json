@@ -1,0 +1,300 @@
+{
+  "gas": {
+    "data_sha256": "19e7f13f19093fb7b8a5d2f4ccee499742f93ffc7cced73bbea237367705703c",
+    "settings": 7749,
+    "withheld": 8,
+    "mixed": 6634,
+    "launches": 1107,
+    "density_windows": 3888,
+    "cells": 31770,
+    "shared_cell_faces": 29988,
+    "split_tips": 5150,
+    "reopened_shells": 1,
+    "meshes": 208278,
+    "triangles": 4382463520,
+    "max_core_layer_gap": 1e-11,
+    "max_band_gap": 1e-11,
+    "max_mirror_gap": 1e-11,
+    "volume_errors": {
+      "envelope": {
+        "count": 15482,
+        "peak": 0.00476656,
+        "at": "T2-bell-G2-vacuum-still-g1.4-t500"
+      },
+      "threshold": {
+        "count": 26536,
+        "peak": 0.0034162,
+        "at": "alt-roundM222-00km-still-g1.4-t1500"
+      },
+      "core": {
+        "count": 15336,
+        "peak": 0.00379642,
+        "at": "T2-roundM136-G2-over-still-g1.67-t800"
+      },
+      "layer": {
+        "count": 13268,
+        "peak": 0.000774904,
+        "at": "alt-round64-00km-wind-g1.2-t800"
+      },
+      "cell": {
+        "count": 63540,
+        "peak": 0.0041787,
+        "at": "T2-roundM163-G2-over-still-g1.2-t1500"
+      },
+      "band": {
+        "count": 66340,
+        "peak": 0.00345146,
+        "at": "alt-roundM222-00km-still-g1.4-t1500"
+      },
+      "density": {
+        "count": 7776,
+        "peak": 0.00476656,
+        "at": "T2-bell-G2-vacuum-still-g1.4-t500"
+      }
+    },
+    "refined": {
+      "checked": 1782,
+      "retained_trains": 1200,
+      "bulk": 582,
+      "cells": 20958,
+      "shared_cell_faces": 19758,
+      "meshes": 187818,
+      "replacements": {
+        "settings": 582,
+        "withheld": 0,
+        "mixed": 582,
+        "launches": 0,
+        "density_windows": 0,
+        "cells": 0,
+        "shared_cell_faces": 0,
+        "split_tips": 454,
+        "reopened_shells": 0,
+        "meshes": 12222,
+        "triangles": 345122932,
+        "max_core_layer_gap": 1e-11,
+        "max_band_gap": 1e-11,
+        "max_mirror_gap": 1e-11,
+        "volume_errors": {
+          "envelope": {
+            "count": 1164,
+            "peak": 0.000728865,
+            "at": "alt-round-10km-wind-g1.4-t1500"
+          },
+          "threshold": {
+            "count": 2328,
+            "peak": 0.0033979,
+            "at": "alt-round64-30km-still-g1.67-t500"
+          },
+          "core": {
+            "count": 1746,
+            "peak": 0.00314721,
+            "at": "T2-roundM222-G2-under-still-g1.67-t500"
+          },
+          "layer": {
+            "count": 1164,
+            "peak": 0.000728892,
+            "at": "alt-round-10km-wind-g1.4-t1500"
+          },
+          "band": {
+            "count": 5820,
+            "peak": 0.0033979,
+            "at": "alt-round64-30km-still-g1.67-t500"
+          }
+        }
+      }
+    }
+  },
+  "shapes": {
+    "data_sha256": "f80437e10d20ad5b5a04ccaacc9c584db950779c19194239f7f92d7b9ce0f7bb",
+    "settings": 1983,
+    "withheld": 677,
+    "mixed": 1192,
+    "launches": 114,
+    "density_windows": 426,
+    "cells": 3244,
+    "shared_cell_faces": 3032,
+    "split_tips": 1192,
+    "reopened_shells": 0,
+    "meshes": 30430,
+    "triangles": 623979516,
+    "max_core_layer_gap": 1e-11,
+    "max_band_gap": 1e-11,
+    "max_mirror_gap": 1e-11,
+    "volume_errors": {
+      "envelope": {
+        "count": 2612,
+        "peak": 0.00476664,
+        "at": "T1-bell-G2-vacuum-still"
+      },
+      "threshold": {
+        "count": 4768,
+        "peak": 0.00333052,
+        "at": "T1-wide-G2-P3-still-mix128x1281-cuts0.5-0.1-0.05-0.01"
+      },
+      "core": {
+        "count": 1406,
+        "peak": 0.00310896,
+        "at": "T3-cone-G2-matched-wind-mix128x1281-cuts0.5-0.1-0.05-0.01"
+      },
+      "layer": {
+        "count": 2384,
+        "peak": 0.000773196,
+        "at": "npr-round25-1.02-w8-mix128x1281-cuts0.5-0.1-0.05-0.01"
+      },
+      "cell": {
+        "count": 6488,
+        "peak": 0.0040574,
+        "at": "T1-A2-G1-under-still-mix128x1281-cuts0.5-0.1-0.05-0.01"
+      },
+      "band": {
+        "count": 11920,
+        "peak": 0.00334313,
+        "at": "T1-wide-G2-P3-still-mix128x1281-cuts0.5-0.1-0.05-0.01"
+      },
+      "density": {
+        "count": 852,
+        "peak": 0.00476664,
+        "at": "T1-bell-G2-vacuum-still"
+      }
+    },
+    "refined": {
+      "checked": 212,
+      "retained_trains": 184,
+      "bulk": 28,
+      "cells": 2746,
+      "shared_cell_faces": 2562,
+      "meshes": 29490,
+      "replacements": {
+        "settings": 28,
+        "withheld": 0,
+        "mixed": 28,
+        "launches": 0,
+        "density_windows": 0,
+        "cells": 0,
+        "shared_cell_faces": 0,
+        "split_tips": 28,
+        "reopened_shells": 0,
+        "meshes": 588,
+        "triangles": 16036748,
+        "max_core_layer_gap": 1e-11,
+        "max_band_gap": 1e-11,
+        "max_mirror_gap": 1e-11,
+        "volume_errors": {
+          "envelope": {
+            "count": 56,
+            "peak": 0.000726639,
+            "at": "T3-A1-G1-over-wind-mix128x1281-cuts0.5-0.1-0.05-0.01"
+          },
+          "threshold": {
+            "count": 112,
+            "peak": 0.00299218,
+            "at": "T3-wide-G2-P4-still-mix128x1281-cuts0.5-0.1-0.05-0.01"
+          },
+          "core": {
+            "count": 84,
+            "peak": 0.0029009,
+            "at": "T3-slender-G2-over-still-mix128x1281-cuts0.5-0.1-0.05-0.01"
+          },
+          "layer": {
+            "count": 56,
+            "peak": 0.00072662,
+            "at": "T3-A1-G1-over-wind-mix128x1281-cuts0.5-0.1-0.05-0.01"
+          },
+          "band": {
+            "count": 280,
+            "peak": 0.00299377,
+            "at": "T3-wide-G2-P4-still-mix128x1281-cuts0.5-0.1-0.05-0.01"
+          }
+        }
+      }
+    }
+  },
+  "sonic_shapes": {
+    "data_sha256": "2fa911d80228fcc90c7aae60fc3e92ab36e27dbfc66df6da7703fb29c9eeb566",
+    "settings": 1128,
+    "withheld": 0,
+    "mixed": 1128,
+    "launches": 0,
+    "density_windows": 0,
+    "cells": 1774,
+    "shared_cell_faces": 1690,
+    "split_tips": 942,
+    "reopened_shells": 0,
+    "meshes": 27068,
+    "triangles": 627620632,
+    "max_core_layer_gap": 1e-11,
+    "max_band_gap": 1e-11,
+    "max_mirror_gap": 1e-11,
+    "volume_errors": {
+      "envelope": {
+        "count": 2256,
+        "peak": 0.000744734,
+        "at": "T2-sonic-G2-under-wind-g1.4-t1500-sonic0.001-mix128x1281-cuts0.5-0.1-0.05-0.01"
+      },
+      "threshold": {
+        "count": 4512,
+        "peak": 0.00295566,
+        "at": "T2-sonic-G2-under-still-g1.67-t500-sonic0.001-mix128x1281-cuts0.5-0.1-0.05-0.01"
+      },
+      "core": {
+        "count": 3216,
+        "peak": 0.00273654,
+        "at": "alt-sonic-70km-wind-g1.4-t1500-sonic0.001-mix128x1281-cuts0.5-0.1-0.05-0.01"
+      },
+      "layer": {
+        "count": 2256,
+        "peak": 0.000744723,
+        "at": "T2-sonic-G2-under-wind-g1.4-t1500-sonic0.001-mix128x1281-cuts0.5-0.1-0.05-0.01"
+      },
+      "band": {
+        "count": 11280,
+        "peak": 0.0029617,
+        "at": "T2-sonic-G2-under-still-g1.67-t500-sonic0.001-mix128x1281-cuts0.5-0.1-0.05-0.01"
+      },
+      "cell": {
+        "count": 3548,
+        "peak": 0.00386362,
+        "at": "T2-sonic-G2-under-still-g1.4-t500-sonic0.001-mix128x1281-cuts0.5-0.1-0.05-0.01"
+      }
+    }
+  },
+  "turn_shapes": {
+    "data_sha256": "bb2037415ae7153fbf90414b1b82e6a025186aaba8355fd82d4461801f2b2947",
+    "settings": 2055,
+    "withheld": 0,
+    "mixed": 2055,
+    "launches": 0,
+    "density_windows": 0,
+    "cells": 0,
+    "shared_cell_faces": 0,
+    "split_tips": 2031,
+    "reopened_shells": 0,
+    "meshes": 36990,
+    "triangles": 718317396,
+    "max_core_layer_gap": 1e-11,
+    "max_band_gap": 1e-11,
+    "max_mirror_gap": 1e-11,
+    "volume_errors": {
+      "envelope": {
+        "count": 4110,
+        "peak": 0.0010197,
+        "at": "npr-round64-1.1-w39-bend2.0-mix128x1281-cuts0.5-0.1-0.05-0.01"
+      },
+      "threshold": {
+        "count": 8220,
+        "peak": 0.00409283,
+        "at": "npr-round64-1.02-w49-bend1.05-mix128x1281-cuts0.5-0.1-0.05-0.01"
+      },
+      "layer": {
+        "count": 4110,
+        "peak": 0.0010197,
+        "at": "npr-round64-1.1-w39-bend2.0-mix128x1281-cuts0.5-0.1-0.05-0.01"
+      },
+      "band": {
+        "count": 20550,
+        "peak": 0.00454792,
+        "at": "npr-round64-1.02-w49-bend2.0-mix128x1281-cuts0.5-0.1-0.05-0.01"
+      }
+    }
+  }
+}

@@ -206,8 +206,14 @@ def component_checks():
 
 
 def summary(plan, probes, rows, checks, flow, washed, train, plume, balances):
+  from scripts.coverage_adjustment import summary as adjustment_summary
+  from scripts.coverage_decay import summary as decay_summary
+  from scripts.coverage_extent import summary as extent_summary
+  from scripts.coverage_fine_pressure import summary as fine_summary
+  from scripts.coverage_refined import replacement_summary
   from scripts.coverage_full import roadmap_section
-  from scripts.coverage_sizes import size_summary
+  from scripts.coverage_shear import summary as shear_summary
+  from scripts.coverage_sizes import size_summary, survey_overview
 
   measured = sum(r['points'] > 0 for r in rows)
   mapped = [p for p in probes if p['regions'] == 'mapped']
@@ -234,8 +240,22 @@ def summary(plan, probes, rows, checks, flow, washed, train, plume, balances):
   ####
   lines += [
     '',
-    *roadmap_section(*plume[:2]),
+    *survey_overview(plume[2], plan['axes']['ambient']),
+    *fine_summary(plume[6], plume[7]),
+    *replacement_summary(plume[6], plume[2]),
+    *decay_summary(plume[8]),
     *size_summary(plume[2]),
+    '### Seven-trial controls and sensitivity studies',
+    '',
+    'The following three comparisons freeze the pressure treatment at seven trials to isolate each assumption.',
+    'For a train lost on refinement the guide uses the [replacement regions](coverage/refined_regions_v1.csv),',
+    '[recovery events](coverage/refined_mixing_v1.csv) and [air intake trials](coverage/refined_shear_v1.csv).',
+    'The [original survey](coverage/plume_sizes_v1.csv) retains its inputs and outcomes for comparison.',
+    '',
+    *extent_summary(plume[6], plume[4]),
+    *shear_summary(plume[6], plume[5]),
+    *adjustment_summary(plume[6], plume[3]),
+    *roadmap_section(*plume[:2]),
     '### Straight first-cell regions',
     '',
     f"**{len(clean)} straight first-cell maps · {sum(p['partition_zone_count'] for p in clean)} regions · "
@@ -507,8 +527,10 @@ def build(plan, probes, *, refresh_sizes=False):
   from exhaust_plume.products._visual_washed import render_washed_html, washed_rows
   from scripts.coverage_annular import march_summary, run_annular_study
   from scripts.coverage_first_cell import run_first_cell_checks
-  from scripts import coverage_resolution
+  from scripts import coverage_adjustment, coverage_extent, coverage_fine_pressure as fine, coverage_refined as refined
+  from scripts import coverage_decay, coverage_resolution, coverage_shear, validate_decay_coupling as coupled
   from scripts.coverage_additional import additional
+  from scripts.coverage_gas import combined
   from scripts.coverage_sizes import record_coverage, render_sizes, size_rows, sizes as size_guide
   from scripts.coverage_full import FullStudy, overview
   from scripts.coverage_train import cutoff_checks, handoff_checks, train_summary
@@ -557,9 +579,35 @@ def build(plan, probes, *, refresh_sizes=False):
   coverage_resolution.attach_checks(full_cases, sizes)
   guide = size_guide(full_runs, full_cases)
   extra, supplementary = additional(full_runs, refresh=refresh_sizes)
-  guide.extend(extra)
-  record_coverage(rows, guide)
-  plume = (full_runs, full_controls, guide)
+  guide = combined([*guide, *extra])
+  effects = coverage_adjustment.build(guide) if refresh_sizes else coverage_adjustment.OUTPUT.read_text(encoding='utf-8')
+  adjustment = coverage_adjustment.bind(guide, effects)
+  recovery = coverage_extent.build(guide) if refresh_sizes else coverage_extent.OUTPUT.read_text(encoding='utf-8')
+  limits = coverage_extent.bind(guide, recovery)
+  uptake = coverage_shear.build(guide) if refresh_sizes else coverage_shear.OUTPUT.read_text(encoding='utf-8')
+  shear = coverage_shear.bind(guide, uptake)
+  evidence = fine.build(guide) if refresh_sizes else fine.OUTPUT.read_text(encoding='utf-8')
+  challenges = fine.bind(guide, evidence)
+  if refresh_sizes:
+    refined_files = refined.build(guide, challenges, adjustment)
+    gas_page = COVERAGE/'gas.html'
+    refined_files[gas_page] = refined.reviewed_viewer(gas_page.read_text(encoding='utf-8'),
+                                                       json.loads(refined_files[refined.FIELDS]))
+  else:
+    refined_files = {key: key.read_text(encoding='utf-8') for key in (refined.FIELDS, refined.LIMITS, refined.INTAKE)}
+  ####
+  estimates, review = refined.projection(guide, challenges, refined_files, adjustment)
+  history = coverage_decay.build(estimates) if refresh_sizes else coverage_decay.HISTORY.read_text(encoding='utf-8')
+  stop_table, stops = coverage_decay.project(estimates, history)
+  if refresh_sizes:
+    pair = coupled.inputs(estimates)
+    controls_text = csv_text([row for rule in coverage_decay.RULES for row in coupled.calculate(pair, rule)])
+  else:
+    controls_text = coupled.OUTPUT.read_text(encoding='utf-8')
+  ####
+  stops['coupled'] = coupled.guide_data(estimates, csv.DictReader(io.StringIO(stop_table)), csv.DictReader(io.StringIO(controls_text)))
+  record_coverage(rows, estimates)
+  plume = (full_runs, full_controls, estimates, adjustment, limits, shear, guide, challenges, stops)
   train = {
     'summary': train_summary(handoffs), 'cutoffs': list(cutoff_checks()),
     'march_summary': march_summary(marches), 'controls': controls, 'runs': marches, 'refinement': refinement,
@@ -595,7 +643,8 @@ def build(plan, probes, *, refresh_sizes=False):
   return {
     MASTER: master,
     **supplementary,
-    **({coverage_resolution.RESULT: sizes} if refresh_sizes else {}),
+    **({coverage_resolution.RESULT: sizes, coverage_adjustment.OUTPUT: effects, coverage_extent.OUTPUT: recovery,
+        coverage_shear.OUTPUT: uptake, fine.OUTPUT: evidence, coverage_decay.HISTORY: history, **refined_files} if refresh_sizes else {}),
     COVERAGE / 'washed.html': render_washed_html([part for _, _, part in washed]),
     COVERAGE / 'washed_inputs_v1.json': json.dumps(inputs, indent=2, allow_nan=False) + '\n',
     COVERAGE / 'washed_regions_v1.csv': csv_text(stations),
@@ -608,7 +657,9 @@ def build(plan, probes, *, refresh_sizes=False):
     COVERAGE / 'train_cutoffs_v1.csv': csv_text(train['cutoffs']),
     COVERAGE / 'train_handoffs_v1.csv': csv_text(handoffs),
     COVERAGE / 'full.html': render_full_html(full_cases, full_plots),
-    COVERAGE / 'sizes.html': render_sizes(guide),
+    COVERAGE / 'sizes.html': render_sizes(guide, adjustment, limits, shear, review, stops),
+    coverage_decay.OUTPUT: stop_table, coupled.OUTPUT: controls_text,
+    refined.ESTIMATES: refined.estimates(estimates, challenges),
     COVERAGE / 'plume_sizes_v1.csv': csv_text(list(size_rows(guide))),
     COVERAGE / 'full_plumes_v1.csv': csv_text(full_runs),
     COVERAGE / 'full_regions_v1.csv': csv_text([row for r in full_cases for row in inventory_rows(r)]),
@@ -627,7 +678,7 @@ def build(plan, probes, *, refresh_sizes=False):
 def main():
   parser = argparse.ArgumentParser(description=__doc__)
   parser.add_argument('--check', action='store_true', help='compare fresh results without writing')
-  parser.add_argument('--refresh-sizes', action='store_true', help='solve all eight mixing grids with the fresh primary runs')
+  parser.add_argument('--refresh-sizes', action='store_true', help='recompute mixing grids, pressure alternatives and recovery limits from the guide')
   args = parser.parse_args()
   sys.path.insert(0, str(ROOT / 'src'))
   from scripts.coverage_probes import run_probes

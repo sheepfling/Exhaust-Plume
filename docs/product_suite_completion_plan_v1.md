@@ -6,6 +6,47 @@ describe their respective candidates.
 
 ## Operating envelope results
 
+### 2026-12-26 — Straight and curved plumes through pressure decay and mixing
+
+The [preferred results](coverage/plume_estimates_v1.csv) cover 9,732
+distinct settings. There are 7,826 mixing endpoints, 1,221 open launch
+windows and 685 turns without unique sections. Among the endpoints
+1,384 pass the pressure test, 916 need no train and 5,526 have only
+a bulk pressure estimate. These are model outputs. In particular, the
+two slow straight jets have 10% lengths 79–85% beyond experimental fits.
+
+- The [train audit](coverage/train_balance_v1.csv) checks the 1,994
+  candidate sequences and the 1,384 retained on all nine trials.
+  The reference fields retain 23,704 cells and 22,320 internal transfers.
+  Their relative flux imbalance is at most 10⁻¹¹ for mass, exhaust,
+  momentum and energy. Recalculation from the rounded tables across
+  all candidates stays below 9.31 × 10⁻⁸. Peak local stagnation
+  pressure can exceed the reservoir by 0.059% in retained trains.
+- The [fine trials](coverage/fine_pressure_v1.csv) withhold 610 trains.
+  The 384 and 512 ring calculations agree on cycle count for 1,314
+  retained settings. The 64 and 512 ring calculations agree for 634.
+  Every displayed cell comes from the 64-ring solution. Changes in the
+  [decay criterion](coverage/decay_limits_v1.csv) and in the [mixing
+  threshold](coverage/mixing_limits_v1.csv) are tracked separately.
+- Check the [region export](full_plumes.md#use-the-geometry-in-another-viewer)
+  against the solver inputs and inventories. The archive contains
+  2,247,616 sampled sections, 117,921 primary rows and 37,915 rows
+  for 3,183 alternative models. Summary rows overlap. For all 23,239
+  partitions, relative discrepancies in mass, volume, exhaust, total
+  enthalpy and internal plus kinetic energy stay below 9.08 × 10⁻⁸.
+- The [mesh audit](coverage/mesh_checks_v1.json) examines 315,576
+  surfaces, including 217,308 in the preferred results. Its largest
+  volume discrepancy from the native solution is below 0.477%.
+- The [paired comparison](coverage/pairs.html) covers 420 still and
+  wind pairs and 21 vacuum launches. The all-gases edition covers
+  7,749 settings. At 0.25 m diameter, compare its CSV with independent
+  runs for the 9∶1 parallel nozzle at 10 km and at design to ambient
+  ratio 1.2, the 4∶1 at 101,325 Pa and at the reference overexpanded
+  pressure with γ = 1.2 and 500 K, and the 9∶1 bell in vacuum. Use
+  both winds except in vacuum. All 3,498 regional values agree within
+  5 × 10⁻⁸ relative. This check assumes unchanged discharge and mixing
+  laws under geometric similarity.
+
 ### 2026-12-26 — Closely spaced stations in sharp turns
 
 At 36 m/s with a 25∶1 parallel nozzle and reservoir ratio 3, a

@@ -1,0 +1,587 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plumes in still air and wind</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#122f40;--muted:#496270;--still:#1667ac;--wind:#a44719;--rule:#d8e4e8;--teal:#086959}
+body{background:#f1f5f4;color:var(--ink);font:15px/1.46 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;margin:0;font-variant-numeric:tabular-nums}
+.wrap{width:min(1256px,94%);margin:auto}
+header{background:#103b41;color:white;padding:14px 0 16px}
+header .wrap,.line,.buttons,.tabs,.legend{display:flex;flex-wrap:wrap;align-items:center;gap:7px}
+header .wrap,.line{justify-content:space-between}
+header small{font-size:13px;color:#c0e3e0}
+header small,#supplies,#supplies label{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+#supplies label{gap:6px;margin:0;color:white;font-size:13px}
+#supplies select{min-height:36px;border-color:#649896;background:#1b5156;color:white;width:auto;padding:5px 7px}
+#supplies select:focus-visible{outline:3px solid #d3f597}
+#supplies option{background:white;color:var(--ink)}
+#printedGas{display:none}
+h1,h2,p{margin:0}
+h1{font-size:clamp(22px,3.6vw,32px);letter-spacing:-.032em;font-weight:660}
+h2{font-size:18px;line-height:1.24;font-weight:650;letter-spacing:-.012em}
+main{padding:17px 0 30px}
+.toolbar{display:grid;grid-template-columns: 1fr 1fr 1.55fr;gap:18px;align-items:end}
+label,.tag{font-size:12px;font-weight:650;color:var(--muted);display:block;margin-bottom:5px;letter-spacing:.01em}
+button,select{color:var(--ink);font:inherit;font-size:14px;background:white;border:1px solid #c0d1d4;padding:7px 12px;border-radius:7px;min-height:40px;cursor:pointer}
+select{width:100%;min-width:0}
+button{font-weight:600}
+button:hover{border-color:var(--teal)}
+button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #168b7e;outline-offset:2px}
+button[aria-pressed=true]{color:white;background:var(--teal);border-color:var(--teal)}
+.tabs{gap:4px}
+.tabs button{padding:7px 8px;flex:1 0 auto}
+.toolbar>div,.card{min-width:0}
+.exit,.exit label{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.exit{margin-top:12px;gap:8px 14px}
+.exit label{margin:0}
+.exit input{width:88px;min-height:34px;color:var(--ink);font:inherit;font-size:14px;border-radius:7px;border:1px solid #c0d1d4;padding:5px 8px}
+.exit input::placeholder{color:var(--ink)}
+.exit button{font-size:13px;min-height:34px}
+#feed,#sizeNote{font-size:14px;color:var(--muted)}
+#sizeNote{margin-top:7px}
+#sizeNote.blocked{font-weight:600;color:#974317}
+.layout{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(365px,1fr);gap:14px;align-items:stretch;margin:15px 0}
+.card,details{padding:18px;background:white;border:1px solid var(--rule);border-radius:13px}
+.card{display:flex;flex-direction:column}
+.legend{margin-top:10px;gap:18px;font-size:14px;font-weight:600}
+.legend span:before{display:inline-block;content:"";width:20px;border-top:3px solid;margin-right:6px;vertical-align:middle}
+.still{color:var(--still)}.wind{color:var(--wind)}
+#cycleControls{margin:2px 0 9px}
+#cycleControls label{font-size:14px;color:var(--ink)}
+#cycleControls input{display:block;width:100%;min-height:24px;margin:3px 0;accent-color:var(--teal);cursor:pointer}
+#cycleControls p{font-size:13px}
+#curve{width:100%;display:block;cursor:pointer}
+.card:has(#cycleControls:not([hidden])) #plot{max-height:270px}
+.plot{flex:1;display:flex;align-items:center}
+#plot{display:block;width:100%;height:auto;margin:8px auto;max-height:430px}
+p,.note{color:var(--muted);font-size:14px}
+.note{border-radius:7px;background:#f0f6f6;padding:10px 12px;margin:8px 0 0}
+#warning{background:#fff5df;color:#76441c;border-left:3px solid #d99825}
+table{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}
+th,td{padding:5px 3px;text-align:right;border-bottom:1px solid #e7eff0;line-height:1.33}
+th:first-child{text-align:left;padding-left:0}
+td:last-child,th:last-child{padding-right:0}
+td{white-space:nowrap;font-weight:550}
+tbody th{font-weight:460;color:var(--muted)}
+.key>*{font-weight:660;font-size:16px;padding-top:8px;padding-bottom:8px}
+td span{display:block;font-size:12px;font-weight:450}
+tr:last-child>*{border-bottom:0}
+#caption{margin-top:10px;font-size:13px}
+.lower{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start;margin-top:13px}
+details{padding:13px 17px}
+summary{font-weight:630;cursor:pointer;color:#0c655b}
+details p,footer{margin-top:10px}
+footer{font-size:13px;color:var(--muted)}
+[hidden]{display:none!important}
+@media(max-width:1070px){
+ .toolbar{grid-template-columns:1fr 1fr;gap:10px}.toolbar>div:last-child{grid-column:1/-1}
+ .card{padding:14px}.tabs{max-width:590px}
+}
+@media(max-width:840px){
+ .layout,.lower{grid-template-columns:100%}
+ .tabs{max-width:none}
+}
+@media(max-width:530px){
+ main{padding-top:12px}
+ header small,#feed{font-size:12px}
+ .toolbar{grid-template-columns:1fr}
+ .tabs button{padding:5px 6px;font-size:13px}
+ .card{padding:12px}
+ .line h2{font-size:16px}
+ .key>*{font-size:14px}
+ table{font-size:13px}
+ .legend{gap:13px;font-size:13px}
+ .buttons button{flex:1;padding:6px 8px}
+ #plot{margin:3px 0}
+}
+@media(max-width:380px){td span,table{font-size:12px}.key>*{font-size:13px}.card{padding:9px}}
+@media print{body{background:white}header{color:var(--ink);background:white}header small{color:var(--muted)}
+#supplies{display:none}#printedGas{display:inline}
+.buttons,select,label,.tag,button[aria-pressed=false]{display:none}.card{break-inside:avoid}.layout{display:block}.card+ .card{margin-top:8px}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><h1>How big is the plume?</h1>
+<small><span id="supply"></span><span id="printedGas"></span>
+ <span id="supplies" hidden>
+  <label>Supply <select id="temperature" aria-label="Reservoir temperature"></select></label>
+  <label title="Ratio of specific heats">γ <select id="gamma" aria-label="Ratio of specific heats"></select></label>
+ </span>
+</small></div></header>
+<main class="wrap">
+<div class="toolbar">
+ <div><label for="design">Nozzle · exit / throat area</label><select id="design"></select></div>
+ <div><label for="air">Atmosphere</label><select id="air"></select></div>
+ <div><span class="tag" id="regionLabel">Minimum local exhaust by mass</span>
+ <div class="tabs" role="group" aria-labelledby="regionLabel" id="levels"></div></div>
+</div>
+<div class="exit">
+ <label>Exit diameter (m) <input id="diameter" inputmode="decimal" type="number" min="0" step="any" aria-describedby="sizeNote"></label>
+ <button id="nominal" hidden>Original size</button><p id="feed"></p>
+</div>
+<p id="sizeNote" role="status" hidden></p>
+<div id="results">
+<div class="layout">
+ <section class="card">
+  <div class="line"><h2 id="shape">Plume outlines</h2><button id="zoom" aria-pressed="false">See pressure cells</button></div>
+  <div class="legend" id="legend"><span class="still">Still air</span><span class="wind">50 m/s wind</span></div>
+  <div class="plot"><svg xmlns="http://www.w3.org/2000/svg" id="plot" viewBox="0 0 664 366" role="img" aria-labelledby="plotTitle plotDesc"></svg></div>
+  <div id="cycleControls" hidden>
+   <label for="cycle" id="cycleLabel">Pressure cycle</label>
+   <svg id="curve" viewBox="0 0 664 116" role="img" aria-labelledby="trend"></svg>
+   <input id="cycle" type="range" min="1" step="1" value="1">
+   <p id="departures"></p>
+  </div>
+  <p id="scale"></p>
+  <p class="note" id="waves"></p>
+ </section>
+ <section class="card" aria-live="polite">
+  <h2 id="region"></h2>
+  <table aria-labelledby="region" id="sizes"></table>
+  <p id="caption"></p>
+ </section>
+</div>
+<div class="line">
+ <div class="buttons"><button id="reset">9∶1 example</button><button id="save">Save drawing</button><button id="csv">Save values CSV</button></div>
+ <p>21 circular nozzles · 12 altitudes · 5 pressures · 3 relative settings · vacuum</p>
+</div>
+<p class="note" id="warning" hidden></p>
+<div class="lower">
+ <details><summary>Gas range and inventory</summary><table id="gas" aria-label="Local properties and inventory"></table><p>Means use the occupied volume. Mass is the gas present at an instant. Exhaust is the part from the nozzle.</p></details>
+ <details><summary>Exit and surrounding air</summary><table id="source" aria-label="Operating conditions"></table><p>Area ratio is the nozzle exit area divided by the throat area. Each altitude uses one uniform atmosphere. Relative settings use the design pressure for γ = 1.4.</p></details>
+ <details><summary>Where does the plume end?</summary>
+  <p>Whole includes dilute gas up to the first sustained point where every ring contains at most 1% exhaust, is within 10 K of ambient and moves within 20 m/s of the surrounding air. A concentration button keeps only gas at or above the chosen fraction by mass.</p>
+  <p>Pressure cycles are tracked separately. Two complete cycles must stay within 1% of ambient in every ring. Ranges show numerical variation across nine pressure trials. Air intake, core shrinkage and damping are modeled. A bulk adjustment provides a size without a reliable count.</p>
+  <p>In very thin gas or vacuum there is no mixing length here. A straight expansion is shown as far as a selected fraction of the density at the exit, or a model limit if reached earlier.</p>
+ </details>
+ <details><summary>How much confidence should I place in it?</summary>
+  <p>Use the shapes to compare inputs. Two low-speed round jets gave modeled 10% paths 79–85% longer than experimental fits. In two wind tests the model put a 10% tracer signal 20–26% too far downstream. A separate pressure comparison found short cell spacing.</p>
+  <p>None of those tests establishes the distant 1% boundary for these nozzles. The model assumes a steady, circular jet with uniform gas properties at entry. It omits chemistry, hardware and changing weather.</p>
+ </details>
+</div>
+</div>
+<footer>Exploratory model estimates. Neither the outlines nor the concentration thresholds define visibility or safe distances.</footer>
+<noscript>Open with JavaScript enabled to compare the embedded measurements.</noscript>
+</main>
+<script type="application/json" id="paired-data">/* PAIRED_PLUMES */</script>
+<!-- SUPPLY_CASES -->
+<script>
+'use strict';
+/* SECTION_GEOMETRY */
+const $=id=>document.getElementById(id);
+let C=JSON.parse($('paired-data').textContent);
+const gasID=()=>C.gamma+'-'+C.temperature;
+const initial=gasID(),supplies=new Map([[initial,$('paired-data')]]);
+for(const node of document.querySelectorAll('script[data-supply]'))supplies.set(node.dataset.supply,node);
+const t=(id,value)=>$(id).textContent=value;
+const num=(v,n=4)=>!Number.isFinite(v)?'—':v===0?'0':Math.abs(v)<.001||Math.abs(v)>=1e6?v.toExponential(n-1):v.toLocaleString('en-US',{maximumSignificantDigits:n});
+const distance=v=>num(v)+' m';
+const pressure=v=>v>=1e6?num(v/1e6,5)+' MPa':v>=1000?num(v/1000,5)+' kPa':num(v)+' Pa';
+const range=(a,b,fmt=num)=>fmt(a)===fmt(b)?fmt(a):fmt(a)+'–'+fmt(b);
+const colors=['#1667ac','#a44719'];
+const types={round:'Parallel',bell:'Bell',wide:'Wide bell',cone:'Cone'};
+const designs=Object.keys(C.designs).sort((a,b)=>{
+ const [k,x,t]=C.designs[a],[h,y,v]=C.designs[b];
+ return x-y||Object.keys(types).indexOf(k)-Object.keys(types).indexOf(h)||t-v
+});
+const describe=([k,area,angle])=>area===1?'Converging 1∶1':types[k]+' '+num(area,5)+'∶1'+(k==='cone'?' · '+num(angle)+'°':'');
+const airs=[...[0,5,10,15,20,25,30,40,50,60,70,80].map(k=>['alt-'+k,k+' km altitude']),
+ ...[101325,10000,100,1,.01].map(p=>['pa-'+p,pressure(p)+' · 300 K']),
+ ...[['over',.85],['matched',1],['under',1.2]].map(([id,n])=>[id,'Design / ambient '+n+' at γ 1.4']),['vacuum','Vacuum']];
+for(const id of designs)$('design').add(new Option(describe(C.designs[id]),id));
+for(const [id,title] of airs)$('air').add(new Option(title,id));
+const text=(element,tag,value,cls='')=>{
+ const node=document.createElement(tag);node.textContent=value;node.className=cls;element.append(node);return node
+};
+const label=i=>i?'≥ '+num(C.levels[i]*100)+'%':'Whole';
+const sourceNames={'internal-shock':'Internal shock','unchoked':'Unchoked','supersonic':'Supersonic','sonic':'Sonic'};
+const gasName=s=>sourceNames[s]??s;
+const setting=()=>[$('design').selectedOptions[0].text,$('air').selectedOptions[0].text].join(' · ');
+let supply,diameter=null,factor=1;
+if(supplies.size>1){
+ $('supplies').hidden=false;
+ for(const [i,id] of ['gamma','temperature'].entries()){
+  const values=[...new Set([...supplies.keys()].map(key=>+key.split('-')[i]))].sort((a,b)=>a-b);
+  for(const v of values)$(id).add(new Option(v+(i?' K':''),String(v)))
+ }
+}
+function setSupply(key){
+ if(!supplies.has(key))key=initial;
+ if(gasID()!==key)C=JSON.parse(supplies.get(key).textContent);
+ $('temperature').value=C.temperature;$('gamma').value=C.gamma
+}
+function showSupply(valid){
+ const fixed=(valid?num(.01*factor*factor,5)+' m² throat · ':'')+'2.0265 MPa',gas=C.temperature+' K · γ '+C.gamma;
+ supply=fixed+' · '+gas;
+ t('supply',supplies.size>1?fixed:supply);
+ t('printedGas',supplies.size>1?gas:'')
+}
+let level=2,density=2,focusCells=false,open=false,profiles=[],cycle=1;
+const prefix=()=>'plume-'+$('design').value+'-'+$('air').value+'-'+(open?'rho'+C.ratios[density]:C.levels[level]*100+'pct')+'-g'+C.gamma+'-t'+C.temperature+(diameter===null?'':'-D'+diameter);
+function sizePair(pair,d){
+ // Keep the full set of density windows inside its original flow regime.
+ // The input digest stays with the reference solve, never the estimate.
+ if(d===null)return {pair,factor:1};
+ const f=d/pair[0].reference_diameter_m,area=f*f,volume=area*f;
+ const invalid={reason:'Enter a positive diameter in metres within the numeric range.'};
+ if(!(volume>0&&Number.isFinite(volume)))return invalid;
+ const out={};
+ const scale=v=>v.map((n,i)=>n*(C.columns[i].endsWith('_m')?f:/_(?:m3|kg|J)$/.test(C.columns[i])?volume:1));
+ for(const [wind,c] of Object.entries(pair)){
+  const k=c.ambient_knudsen,limit=c.knudsen_limit;
+  if(k!=null&&((k>limit)!==(k/f>limit)||Math.abs(k/f-limit)<=limit*1e-7))
+   return {reason:'This diameter changes or reaches the ambient continuum limit. Recompute the plume.'};
+  const peak=Math.max(c.maximum_core_knudsen??0,...(c.windows||[]).map(w=>w.maximum_core_knudsen));
+  if(peak/f>=limit*(1-1e-7))
+   return {reason:'The core could reach its continuum limit. Recompute the plume at this diameter.'};
+  const r={...c,exit_diameter_m:d,exit_mass_flow_kgps:c.exit_mass_flow_kgps*area};
+  if(!Number.isFinite(r.exit_mass_flow_kgps)||!(r.exit_mass_flow_kgps>0))return invalid;
+  if(c.fields)r.fields=c.fields.map(scale);
+  if(c.windows)r.windows=c.windows.map(w=>({...w,fields:scale(w.fields)}));
+  if(c.cycles?.length){
+   r.cycles=c.cycles.map(([start,v,peak,weak])=>[start*f,scale(v),peak,weak]);
+   for(const k of ['shock_end_m','decay_earliest_m','decay_latest_m'])r[k]*=f
+  }
+  const fields=[...(r.fields||[]),...(r.windows||[]).map(w=>w.fields),...(r.cycles||[]).map(v=>v[1])];
+  if(fields.some(v=>!v.every(Number.isFinite)||v.slice(0,5).some(q=>q<=0)))return invalid;
+  if(r.fields&&c.scale_height_m)r.uniform_atmosphere_caution=Math.max(...r.fields[0].slice(0,2))>.1*c.scale_height_m;
+  out[wind]=r
+ }
+ return {pair:out,factor:f}
+}
+const fill=(c,level,index=null)=>{
+ const data=index!=null?c.cycles?.[index]?.[1]:c.window?.fields||c.fields?.[level];
+ const q=data&&Object.fromEntries(C.columns.map((k,i)=>[k,data[i]]));
+ if(q)for(const d of 'xyz')q['span_'+d+'_m']=q['max_'+d+'_m']-q['min_'+d+'_m'];
+ return q
+};
+const metric=(p,k)=>p.q?.[k];
+const train=c=>c.route==='train';
+const waves=c=>train(c)?range(c.decay_minimum_cells,c.decay_maximum_cells):c.route==='bulk'?'Unresolved':c.route==='rejected'?'Withheld':c.complete_cells===0?'0':'—';
+const pressureRange=c=>train(c)?range(c.decay_earliest_m,c.decay_latest_m,v=>num(v,4)):'—';
+const source=[
+ ['Exit diameter','exit_diameter_m','m'],['Exit / throat area','area_ratio',''],['Lip angle','lip_angle_deg','°'],
+ ['Discharge',r=>gasName(r.c.discharge),''],['Exit Mach','exit_mach',''],['Exit speed','exit_speed_mps','m/s'],
+ ['Exit gas','exit_temperature_K','K'],['Exit pressure',r=>pressure(r.c.exit_pressure_Pa),''],
+ ['Mass flow','exit_mass_flow_kgps','kg/s'],['Ambient pressure',r=>pressure(r.c.ambient_Pa),''],
+ ['Air temperature',r=>r.c.ambient_Pa?num(r.c.ambient_K)+' K':'—','']
+];
+const extra=[
+ ['Least temperature','min_temperature_K','K'],['Peak temperature','max_temperature_K','K'],
+ ['Least pressure','min_pressure_Pa','Pa'],['Peak pressure','max_pressure_Pa','Pa'],
+ ['Least Mach','min_mach',''],['Mean Mach','volume_mean_mach',''],['Mean density','volume_mean_density_kgpm3','kg/m³'],
+ ['Mean speed','volume_mean_speed_mps','m/s'],['Peak speed','max_speed_mps','m/s'],
+ ['Mean exhaust',p=>p.q?num(p.q.volume_mean_exhaust_fraction*100)+'%':'—',''],
+ ['Gas mass','gas_mass_kg','kg'],['Exhaust mass','exhaust_mass_kg','kg'],
+ ['Enthalpy','total_enthalpy_J','J'],['Internal + kinetic','internal_plus_kinetic_energy_J','J'],
+ ['Axial span','span_x_m','m'],['Downwind span','span_y_m','m'],['Out of plane','span_z_m','m']
+];
+function table(id,items){
+ const e=$(id);e.replaceChildren();
+ const tr=e.createTHead().insertRow(),body=e.createTBody();
+ text(tr,'th',id==='sizes'?'Measure':id==='source'?'Input / exit':'Selected region').scope='col';
+ for(const {c} of profiles)text(tr,'th',open?'Expansion':c.crosswind_mps?'50 m/s':'Still air',c.crosswind_mps?'wind':'still').scope='col';
+ for(const [name,k,unit,strong] of items){
+  const row=body.insertRow();if(strong)row.className='key';
+  text(row,'th',name+(unit?' ('+unit+')':'')).scope='row';
+  for(const p of profiles){
+   const value=typeof k==='function'?k(p):num(id==='source'?p.c[k]:metric(p,k));
+   text(row,'td',value,strong?p.c.crosswind_mps?'wind':'still':'')
+  }
+ }
+}
+function showReadings(){
+ const path=focusCells?['Cell length',p=>p.q?num(p.q.end_m-p.c.cycles[cycle-1][0]):'—','m',true]:[open?'Retained path':'Path','end_m','m',true];
+ const rows=[path,['Max. width','maximum_diameter_m','m',true],
+  ['Axial reach','end_x_m','m'],['Drift','end_drift_m','m'],['Volume','volume_m3','m³'],
+  ['Mean gas temp.','volume_mean_temperature_K','K'],['Mean pressure',p=>p.q?pressure(p.q.volume_mean_pressure_Pa):'—',''],
+  ['Peak Mach','max_mach','']];
+ if(focusCells){
+  rows.splice(2,0,['End of cell','end_m','m']);
+  rows.push(['Max. pressure',p=>p.q?pressure(p.q.max_pressure_Pa):'—','']);
+ }else if(open){
+  rows.splice(2,2);
+  rows.push(['Density / exit',p=>num(p.c.window.density*100)+'%',''],['Tip temperature',p=>num(p.c.window.tip.terminal_temperature_K),'K'],
+   ['Tip pressure',p=>pressure(p.c.window.tip.terminal_pressure_Pa),''],['Tip Mach',p=>num(p.c.window.tip.terminal_mach),'']);
+ }
+ else rows.push(['Pressure cells',p=>waves(p.c),''],['Last cell',p=>pressureRange(p.c),'m']);
+ table('sizes',rows);table('gas',extra);table('source',source);
+ t('region',focusCells?'Core gas in cell '+cycle:open?'Expansion to '+num(profiles[0].c.window.density*100)+'% of exit density':level?label(level)+' exhaust by mass':'Whole mixing envelope');
+ t('caption',focusCells?'Cell length follows the center. Reach and drift are measured from the nozzle. The inventory includes only the unmixed core.':open?'The retained path is a partial extent. No full mixing endpoint is available.':
+ 'Path follows the center. Width is the widest perpendicular diameter. Pressure cells describe the core at every selection.')
+}
+function notes(){
+ const a=profiles[0].c,has=profiles.some(p=>train(p.c)),warning=[];
+ $('zoom').hidden=!has;
+ if(!has)focusCells=false;
+ $('cycleControls').hidden=!focusCells;
+ $('zoom').setAttribute('aria-pressed',String(focusCells));
+ t('zoom',focusCells?'Back to region':'See pressure cells');
+ t('shape',open?'Expansion window':focusCells?'Pressure cells in the core':'Same scale in both directions');
+ t('feed',(a.ambient_Pa?pressure(a.ambient_Pa)+' air at '+num(a.ambient_K)+' K':'Vacuum')+
+  ' · '+gasName(a.discharge)+' exit at Mach '+num(a.exit_mach)+' · '+num(a.exit_mass_flow_kgps)+' kg/s');
+ $('legend').hidden=open;
+ if(open){
+  const reached=a.window.status==='density-window';
+  t('waves',reached?'The gas reaches '+num(a.window.target*100)+'% of its exit density. All of it is still exhaust.':
+   'The expansion reaches '+(a.window.status==='ambient-pressure'?'ambient pressure':'the continuum limit')+' before the requested density.');
+  warning.push('No mixing endpoint. This straight expansion omits wind and ends at a chosen density or the first physical limit.')
+ }else if(has){
+  t('waves','The last two cycles stay within 1% of ambient pressure. Ranges span nine trials. The drawing uses the 64-ring result.')
+ }else if(a.route==='bulk'){
+  const reason={'grid-disagreement':'The pressure trials disagree.','sonic-exit':'The exit is sonic.',
+   'axial-sonic-limit':'The pressure calculation reaches the sonic limit.'}[a.train_status]||'The pressure calculation stops early.';
+  t('waves',reason+' The size uses a smooth bulk adjustment. A cell count is unavailable.')
+ }else{
+  t('waves',a.route==='matched'?'The exit matches the surrounding pressure. The gas still mixes and cools.':
+   'The discharge is subsonic. No external pressure train is required in this model.')
+ }
+ if(profiles.some(p=>p.c.route==='rejected'))warning.push('A tight turn would overlap itself. Its plume dimensions are withheld.');
+ if(profiles.some(p=>open?p.c.window.cold:p.c.low_temperature_caution))warning.push('Some gas is below 100 K. Check the perfect-gas assumption.');
+ if(!open&&profiles.some(p=>p.c.uniform_atmosphere_caution))warning.push('Large plume relative to the atmospheric scale. Air properties are held fixed.');
+ if(a.discharge==='supersonic'&&a.exit_pressure_Pa<a.ambient_Pa*.9999)warning.push('Overexpanded exit. Nozzle flow separation is not modeled.');
+ t('warning',warning.join(' '));$('warning').hidden=!warning.length
+}
+function geometry({c,q}){
+ if(!q||focusCells&&!train(c))return null;
+ const last=c.caps?.at(-1);
+ const ref=focusCells?[0,0,last]:open?[5,0,c.window.sections[0]-1]:c.spans[level].slice();
+ ref.source=open?c.window.sections:c.sections;
+ const trace=rims(ref);
+ if(factor!==1)for(const line of trace)for(let j=0;j<line.length;j++)line[j]*=factor;
+ const points=edges(trace);
+ const stop=train(c)&&(focusCells||c.shock_end_m<=q.end_m)?last:null;
+ return {trace,points,caps:focusCells?c.caps:[],stop,spine:trace.map(([x,y,u,v])=>[(x+u)/2,(y+v)/2])}
+}
+const NS='http://www.w3.org/2000/svg';
+function mark(parent,tag,attrs,label){
+ const node=document.createElementNS(NS,tag);
+ for(const [k,v]of Object.entries(attrs))node.setAttribute(k,v);
+ if(label!==undefined)node.textContent=label;
+ parent.appendChild(node);return node
+}
+function paint(){
+ const root=$('plot'),height=focusCells?244:366;
+ root.setAttribute('viewBox','0 0 664 '+height);root.replaceChildren();
+ const title=setting()+' · '+$('region').textContent;
+ mark(root,'title',{id:'plotTitle'},title);
+ mark(root,'desc',{id:'plotDesc'},open?'Retained expansion in blue.':'Blue for still air. Orange for a transverse wind from below. The nozzle points right.');
+ const fig=mark(root,'g',{'font-family':'Arial, sans-serif','font-size':17,fill:'#46616d'});
+ const label=(x,y,value,options={})=>mark(fig,'text',{x,y,...options},value);
+ const curves=profiles.map(geometry);
+ const bounds=[0,0,0,0];
+ for(const c of curves)if(c)for(const [x,y]of c.points){
+  bounds[0]=Math.min(bounds[0],x);bounds[1]=Math.max(bounds[1],x);
+  bounds[2]=Math.min(bounds[2],y);bounds[3]=Math.max(bounds[3],y)
+ }
+ const [lo,hi,b,top]=bounds;
+ const s=Math.min(593/(hi-lo),(height-102)/(top-b));
+ const ox=333-(lo+hi)*s/2,oy=(height-52+(b+top)*s)/2;
+ const map=([x,y])=>[ox+x*s,oy-y*s];
+ const line=(xy,attrs)=>mark(fig,'polyline',{points:xy.map(a=>a.join(',')).join(' '),stroke:'#a9bfc6',fill:'none',...attrs});
+ line([[21,oy],[644,oy]],{'stroke-dasharray':'6 6'});
+ line([[ox,14],[ox,height-67]],{'stroke-dasharray':'3 8'});
+ for(const [i,c]of curves.entries()){
+  if(!c)continue;
+  const color=colors[i];
+  const boundary=c.points.map(map);
+  const path=mark(fig,'polygon',{points:boundary.map(a=>a.join(',')).join(' '),fill:color,'fill-opacity':.15,stroke:color,
+   'stroke-linejoin':'round','stroke-width':2.1});
+  mark(path,'title',{},open?'Initial expansion':i?'50 m/s wind':'Still air');
+  line(c.spine.map(map),{stroke:color,'stroke-dasharray':'5 4','stroke-width':1.2,opacity:.9});
+  if(focusCells){
+   const first=c.caps[cycle-2]??0,end=c.caps[cycle-1];
+   const v=edges(c.trace.slice(first,end+1)).map(map);
+   mark(fig,'polygon',{points:v.map(a=>a.join(',')).join(' '),fill:color,'fill-opacity':.75});
+   const [x]=map(c.spine[Math.floor((first+end)/2)]);
+   const y1=i?Math.min(...v.map(p=>p[1]))-6:Math.max(...v.map(p=>p[1]))+6;
+   const y2=i?Math.max(22,y1-24):Math.min(height-72,y1+24);
+   line([[x,y1],[x,y2]],{stroke:color,'stroke-width':1.5});
+   mark(fig,'circle',{cx:x,cy:y1,r:2.8,fill:color});
+   label(x+(x<335?8:-8),y2+5,'#'+cycle,{fill:color,'text-anchor':x<335?'start':'end','font-weight':650})
+  }
+  for(const k of c.caps){
+   const [x,y,u,v]=c.trace[k];
+   line([map([x,y]),map([u,v])],{stroke:color,'stroke-width':1.7})
+  }
+ }
+ mark(fig,'circle',{cx:ox,cy:oy,r:4,fill:'#103b41',stroke:'white','stroke-width':1.5});
+ let dots=0;
+ for(const [i,c]of curves.entries())if(c&&c.stop!=null&&c.spine[c.stop]){
+  const [x,y]=map(c.spine[c.stop]);
+  mark(fig,'circle',{cx:x,cy:y,r:5.5,stroke:'white','stroke-width':1.8,fill:colors[i]});dots++
+ }
+ const exponent=10**Math.floor(Math.log10(169/s));
+ const bar=[5,2,1].find(v=>v*exponent*s<=169.00001)*exponent;
+ const x=23+bar*s;
+ line([[23,height-37],[23,height-27],[x,height-27],[x,height-37]],{stroke:'#163349','stroke-width':2});
+ label(x+10,height-22,distance(bar),{fill:'#163349','font-weight':600});
+ if(!open&&curves[1])label(638,height-22,'↑  Wind   ·   Nozzle  →',{'text-anchor':'end'});
+ t('scale',open?'Straight launch from the nozzle exit.':(focusCells?'Each cross line ends one pressure cycle. ':'The nozzle points right. ')+
+  (dots?'Colored dots mark the last pressure cell.':'The dashed lines follow the center.'))
+}
+function download(value,type,ext){
+ const url=URL.createObjectURL(new Blob([value],{type})),a=document.createElement('a');
+ a.href=url;a.download=prefix()+ext;document.body.append(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),3000)
+}
+$('save').onclick=()=>{
+ const svg=$('plot').cloneNode(true);
+ svg.removeAttribute('id');svg.setAttribute('viewBox','0 0 704 748');svg.setAttribute('width','1056');svg.setAttribute('height','1122');
+ svg.querySelector('g').setAttribute('transform','translate(20,102)');
+ svg.insertBefore(document.createElementNS(NS,'rect'),svg.firstChild);
+ const bg=svg.firstChild;bg.setAttribute('width',704);bg.setAttribute('height',748);bg.setAttribute('fill','#fff');
+ if(focusCells){
+  const chart=mark(svg,'g',{transform:'translate(20,344)','font-family':'Arial, sans-serif'});
+  for(const child of $('curve').children)chart.appendChild(child.cloneNode(true))
+ }
+ const g=mark(svg,'g',{'font-family':'Arial, sans-serif','font-size':16,fill:'#173748'});
+ const label=(x,y,v,a={})=>mark(g,'text',{x,y,...a},v);
+ label(25,35,setting(),{'font-weight':700,'font-size':21});
+ const ref=profiles[0].c;
+ label(25,62,supply+(ref.ambient_Pa?' · Air '+pressure(ref.ambient_Pa)+' at '+num(ref.ambient_K)+' K':''),{'font-size':diameter===null?15:13});
+ label(25,88,focusCells?$('cycleLabel').textContent+' · Log scale':$('region').textContent,{'font-weight':650});
+ const cells=[[focusCells?'Cell end (m)':'Region path (m)','end_m'],['Maximum width (m)','maximum_diameter_m'],['Mean temperature (K)','volume_mean_temperature_K'],
+  ['Mean pressure (Pa)','volume_mean_pressure_Pa'],['Peak Mach','max_mach']];
+ label(25,485,$('region').textContent,{'font-weight':650});
+ cells.forEach(([k],j)=>label(25,512+25*j,k));
+ label(25,637,open?'Density / exit':'Cells · pressure path (m)');
+ profiles.forEach((p,i)=>{
+  const put=(y,v)=>label(profiles.length===1?667:458+i*213,y,v,{fill:colors[i],'text-anchor':'end','font-weight':600});
+  put(485,open?'Expansion':i?'50 m/s wind':'Still air');
+  cells.forEach(([,k],j)=>put(512+25*j,num(metric(p,k))));
+  put(637,open?num(p.c.window.density*100)+'%':waves(p.c)+(train(p.c)?' · '+pressureRange(p.c):''))
+ });
+ const caveats=[open?'Target '+num(ref.window.target*100)+'% of exit density. '+(ref.window.status==='density-window'?'Target reached.':'Model limit reached first.')+' No mixing endpoint.':
+  profiles.some(p=>train(p.c))?'Widths are perpendicular to the path. Pressure ranges span nine trials.':
+  profiles.some(p=>p.c.route==='bulk')?'Bulk estimate. A pressure cell count is unresolved.':'Widths are perpendicular to the path.',
+  ...(profiles.some(p=>p.c.low_temperature_caution||p.c.window?.cold)?['Cold gas. Check the perfect-gas assumption.']:[]),
+  ...(profiles.some(p=>p.c.uniform_atmosphere_caution)?['Uniform atmosphere across a large extent.']:[]),
+  (diameter===null?'Model estimates.':'Similarity estimate for '+distance(diameter)+' exit.')+' No visibility or safety boundary.'];
+ caveats.forEach((value,j)=>label(25,665+j*21,value,{'font-size':14,fill:'#48626f'}));
+ download(new XMLSerializer().serializeToString(svg),'image/svg+xml',focusCells?'-cell-'+cycle+'.svg':'.svg')
+};
+$('csv').onclick=()=>{
+ const source=['guide_id','case_id','input_digest_sha256','route','train_status','discharge','area_ratio','lip_angle_deg','exit_diameter_m',
+  'ambient_Pa','ambient_K','exit_temperature_K','exit_pressure_Pa','exit_mach','exit_speed_mps','exit_mass_flow_kgps','complete_cells','shock_end_m',
+  'decay_minimum_cells','decay_maximum_cells','decay_earliest_m','decay_latest_m','uniform_atmosphere_caution'];
+ const headers=[...source,'gamma','reservoir_K','reservoir_Pa','throat_m2','wind_mps','minimum_exhaust','density_target','actual_density_ratio',
+  'window_stop','window_input_sha256','cold_gas','production_allowed','core_cell','start_m','peak_pressure_departure','consecutive_weak_cycles',...C.tip,...C.columns,'span_x_m','span_y_m','span_z_m'];
+ const sizeHeaders=diameter===null?[]:['reference_exit_diameter_m','diameter_ratio','estimate_method'];
+ const rows=[[...headers.map(k=>diameter!==null&&['case_id','guide_id','input_digest_sha256','window_input_sha256'].includes(k)?'reference_'+k:k),...sizeHeaders]];
+ for(const {c}of profiles){
+  const cycles=focusCells&&train(c);
+  const values=cycles?c.cycles.map(()=>null):open?c.windows.map(()=>null):!c.fields||focusCells?[null]:C.levels;
+  for(const [i,f]of values.entries()){
+   const w=c.windows?.[i],q=fill(open?{...c,window:w}:c,i,focusCells?i:null);
+   const entry=cycles?c.cycles[i]:null;
+   rows.push([...source.map(k=>c[k]),C.gamma,C.temperature,2026500,.01*factor*factor,open?null:c.crosswind_mps,f,w?.target,w?.density,w?.status,
+    w?.digest,w?.cold??c.low_temperature_caution,false,cycles?i+1:null,entry?.[0],entry?.[2],entry?.[3],...C.tip.map(k=>w?.tip[k]),...headers.slice(headers.indexOf('end_m')).map(k=>q?.[k]),
+    ...(diameter===null?[]:[c.reference_diameter_m,factor,'diameter-similarity'])])
+  }
+ }
+ const quote=v=>v==null?'':typeof v==='string'?'"'+v.replaceAll('"','""')+'"':String(v);
+ download(rows.map(r=>r.map(quote).join(',')).join('\r\n')+'\r\n','text/csv;charset=utf-8',focusCells?'-cells.csv':open?'-all-windows.csv':'.csv')
+};
+function pressureTrace(){
+ const {cycles}=profiles.find(p=>train(p.c)).c;
+ cycle=Math.min(cycles.length,Math.max(1,cycle));
+ for(const p of profiles)p.q=fill(p.c,level,cycle-1);
+ const [,,peak,weak]=cycles[cycle-1],ratio=num(peak*100,3)+'%';
+ const status=weak?'Within the 1% limit for '+weak+(weak===1?' cycle.':' cycles.'):'Outside the 1% limit.';
+ t('cycleLabel','Cell '+cycle+' of '+cycles.length+' · Peak pressure departure '+ratio);
+ t('departures',status+' Bars show every reference cycle on a log scale.');
+ const input=$('cycle');
+ input.max=String(cycles.length);input.value=String(cycle);input.setAttribute('aria-valuetext',$('cycleLabel').textContent);
+ const root=$('curve');root.replaceChildren();
+ mark(root,'title',{id:'trend'},'Greatest absolute departure from ambient pressure within each cycle, on a logarithmic scale');
+ const peaks=cycles.map(a=>a[2]);
+ const hi=Math.max(.02,...peaks),lo=Math.min(.005,...peaks.map(v=>Math.max(1e-12,v)))*.7;
+ const y=v=>9+79*Math.log(hi/Math.max(lo,v))/Math.log(hi/lo);
+ const dx=664/cycles.length;
+ cycles.forEach((r,j)=>{
+  const left=dx*j+1,top=y(r[2]),selected=j===cycle-1;
+  mark(root,'rect',{x:left,y:top,width:dx-2,height:88-top,fill:selected?'#0b6b5b':'#c5d9df',rx:2});
+  if(selected||j===0||j===cycles.length-1||((j+1)%5===0&&cycles.length<32))
+   mark(root,'text',{x:left+dx/2-1,y:110,'text-anchor':'middle','font-size':Math.min(18,dx*.8),'font-weight':selected?750:500,
+    fill:selected?'#086959':'#46616d'},j+1)
+ });
+ mark(root,'line',{x1:0,x2:664,y1:y(.01),y2:y(.01),stroke:'#a44719','stroke-width':1.6,'stroke-dasharray':'4 4'});
+ mark(root,'text',{x:663,y:y(.01)-5,fill:'#853407','font-size':17,'text-anchor':'end','font-weight':650,stroke:'#fff','stroke-width':4,'paint-order':'stroke'},'1%');
+}
+function draw(){
+ const key=$('design').value+'/'+$('air').value,base=C.pairs[key],field=$('diameter');
+ field.placeholder=num(base[0].reference_diameter_m,5);
+ diameter=field.value||field.validity.badInput?field.valueAsNumber:null;
+ const result=sizePair(base,diameter),{pair,reason}=result;
+ factor=result.factor??1;
+ showSupply(!!pair);
+ $('nominal').hidden=$('sizeNote').hidden=diameter===null;
+ $('sizeNote').classList.toggle('blocked',!pair);
+ field.setAttribute('aria-invalid',String(!pair));
+ t('sizeNote',reason||(diameter===null?'':'Similarity estimate from a '+distance(base[0].reference_diameter_m)+
+  ' exit. The throat scales with the exit. Gas state, cell count and mixing in exit diameters are assumed unchanged.'));
+ $('results').hidden=!pair;
+ $('save').disabled=$('csv').disabled=!pair;
+ open=!!base[0].windows;
+ profiles=[];
+ if(!pair)t('feed','');
+ $('levels').replaceChildren();
+ t('regionLabel',open?'Target density relative to the exit':'Minimum local exhaust by mass');
+ for(const i of open?C.ratios.keys():[0,4,3,2,1]){
+  const b=text($('levels'),'button',open?num(C.ratios[i]*100)+'%':label(i));
+  b.setAttribute('aria-pressed',String(i===(open?density:level)));
+  b.onclick=()=>{
+   if(open)density=i;else level=i;
+   focusCells=false;draw();$('levels').querySelector('[aria-pressed=true]').focus({preventScroll:true})
+  }
+ }
+ if(pair){
+  profiles=(open?[{...pair[0],window:pair[0].windows[density]}]:[pair[0],pair[50]]).map(c=>({c,q:fill(c,level)}));
+  notes();
+  if(focusCells)pressureTrace();
+  showReadings();paint();
+  t('csv',focusCells?'Save all cells CSV':open?'Save six windows CSV':'Save values CSV')
+ }
+ const options=new URLSearchParams();
+ if(gasID()!==initial)options.set('gas',gasID());
+ if(Number.isFinite(diameter))options.set('diameter',diameter);
+ const hash=key+'/'+C.levels[level]+(open?'/density/'+C.ratios[density]:focusCells?'/cells/'+cycle:'')+
+  (options.size?'?'+options:'');
+ if(location.hash!=='#'+hash)location.replace('#'+hash)
+}
+function start(hash){
+ const [path,query]=hash.split('?');
+ const options=new URLSearchParams(query);
+ setSupply(options.get('gas'));
+ $('diameter').value=options.get('diameter')??'';
+ const [d,a,l,view,index]=path.split('/');
+ const known=!!C.pairs[d+'/'+a]&&C.levels.includes(Number(l));
+ $('design').value=known?d:'round-9-0';$('air').value=known?a:'under';
+ level=known?C.levels.indexOf(Number(l)):2;
+ focusCells=known&&view==='cells';
+ cycle=focusCells&&Number.isInteger(+index)?+index:1;
+ density=known&&view==='density'&&C.ratios.includes(+index)?C.ratios.indexOf(+index):2;
+ draw()
+}
+$('reset').onclick=()=>start('');
+$('diameter').oninput=draw;
+$('nominal').onclick=()=>{$('diameter').value='';draw()};
+$('temperature').onchange=$('gamma').onchange=()=>{
+ setSupply($('gamma').value+'-'+$('temperature').value);
+ draw()
+};
+$('design').onchange=$('air').onchange=draw;
+$('zoom').onclick=()=>{focusCells=!focusCells;draw()};
+$('cycle').oninput=e=>{cycle=+e.currentTarget.value;draw()};
+$('curve').onclick=e=>{
+ const point=new DOMPoint(e.clientX,e.clientY).matrixTransform($('curve').getScreenCTM().inverse());
+ cycle=1+Math.floor(point.x/664*Number($('cycle').max));draw()
+};
+start(location.hash.slice(1));
+</script>
+</body>
+</html>

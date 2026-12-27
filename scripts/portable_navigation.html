@@ -1,0 +1,35 @@
+<style>
+body>header,footer a,#original,#catalog a[download],#referenceFiles,#dilutionLimit a,#shearCheck a{display:none!important}
+</style>
+<script>
+'use strict';
+(()=>{
+ function send(action,value){window.parent.postMessage({action,value},'*')}
+ window.plumeBundle={
+  replace:hash=>send('position',hash),
+  profile:link=>send('profile',link)
+ };
+ document.addEventListener('click',e=>{
+  const anchor=e.target.closest('a[href]');
+  if(!anchor||anchor.hasAttribute('download'))return;
+  const href=anchor.getAttribute('href');
+  if(href.startsWith('#')){
+   e.preventDefault();document.getElementById(href.slice(1))?.scrollIntoView();
+  }else if(/^[a-z_]+\.html(#.*)?$/.test(href)){
+   e.preventDefault();send('open',href)
+  }
+ });
+ // Local documents can have separate opaque origins. Create the URL in
+ // the document that will display the inset, reusing it for later views.
+ const insets=new Map();
+ window.addEventListener('message',event=>{
+  if(event.source!==window.parent||event.data?.action!=='inset')return;
+  const frame=document.getElementById('profileFrame');
+  const {value,file}=event.data;
+  if(!frame||frame.dataset.request!==value||!(file instanceof Blob))return;
+  const [page,id]=value.split('#');
+  if(!insets.has(page))insets.set(page,URL.createObjectURL(file));
+  frame.src=insets.get(page)+'#'+id
+ })
+})()
+</script>

@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Plume size and gas properties · Radiant Plume</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f6f7;color:#123048;font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+body{display:flex;flex-direction:column;height:100vh;height:100dvh}
+header{background:#123741;color:white;box-shadow:0 1px 4px #12304828}
+.bar{margin:auto;width:min(1360px,95%);display:flex;align-items:center;gap:20px;padding:10px 0;min-height:58px}
+b{font-size:14px;letter-spacing:.02em;white-space:nowrap;margin-right:auto}
+nav{display:flex;gap:4px;flex-wrap:wrap}
+a,button{display:inline-block;text-decoration:none;color:inherit;border:1px solid transparent;border-radius:7px;padding:7px 12px;font-weight:550;font-size:14px}
+a:hover{background:#28535d}a[aria-current="page"]{color:#0b413d;background:#d8f0e7}
+:focus-visible{outline:3px solid #efa948;outline-offset:2px}
+select{font:inherit;color:white;max-width:61%;background:#194653;border-radius:6px;border:1px solid #8faab1;padding:7px}
+#menu{display:none}#page{flex:1;min-height:0;display:grid;position:relative}
+iframe{border:0;height:100%;width:100%;position:absolute;inset:0}
+#loading{position:absolute;inset:0;display:grid;align-content:center;justify-items:center;background:#f2f6f7;padding:18px}
+[hidden]{display:none!important}#loading p{max-width:33em;text-align:center;font-size:16px}
+#progress{accent-color:#087962;width:12em}button{font:inherit;background:white;color:#176059;border-color:#8faab1;cursor:pointer}
+@media(max-width:940px){#menu{display:block}nav{display:none}.bar{gap:7px;min-height:52px}}
+</style>
+</head>
+<body>
+<header><div class="bar"><b>Radiant Plume</b>
+<nav aria-label="Plume studies">
+<a href="#sizes">Size guide</a>
+<a href="#gas">Nozzles and gases</a>
+<a href="#shapes">Other sizes and winds</a>
+<a href="#sonic_shapes">Choked exits</a>
+<a href="#turn_shapes">Conditional turns</a>
+</nav>
+<select id="menu" aria-label="Plume study"></select>
+</div></header>
+<div id="page">
+<div id="loading" role="status"><p id="status">Opening the local plume data…</p>
+<progress id="progress" aria-label="Loading the selected study"></progress>
+<button id="retry" hidden>Try again</button>
+<noscript>Enable JavaScript in a browser to use this offline file.</noscript>
+</div></div>
+<!-- PAYLOADS -->
+<script>
+'use strict';
+const el=id=>document.getElementById(id);
+const menu=el('menu'),links=[...document.querySelectorAll('nav a')];
+const names=new Map(links.map(a=>[a.hash.slice(1),a.textContent]));
+for(const [k,v] of names)menu.add(new Option(v,k));
+const urls=new Map();
+let active=null,turn=0,current='';
+async function inflate(key){
+ const data=el('payload-'+key).textContent;
+ const slices=[];
+ for(let i=0;i<data.length;i+=65536){
+  const binary=atob(data.slice(i,i+65536)),block=new Uint8Array(binary.length);
+  for(let j=0;j<binary.length;j++)block[j]=binary.charCodeAt(j);
+  slices.push(block)
+ }
+ if(!window.DecompressionStream)throw Error('This file needs a browser with gzip decompression.');
+ const stream=new Blob(slices).stream().pipeThrough(new DecompressionStream('gzip'));
+ const file=await new Response(stream,{headers:{'Content-Type':'text/html;charset=utf-8'}}).blob();
+ return {file,url:URL.createObjectURL(file)}
+}
+function resource(key){
+ if(!names.has(key))throw Error('Unknown study');
+ if(!urls.has(key))urls.set(key,inflate(key).catch(err=>{urls.delete(key);throw err}));
+ return urls.get(key)
+}
+function destination(link){
+ const matched=/^([a-z_]+)\.html(#.*)?$/.exec(link);
+ return matched&&names.has(matched[1])?{key:matched[1],hash:matched[2]||''}:null
+}
+function fail(e){
+ el('loading').hidden=false;el('progress').hidden=true;el('retry').hidden=false;
+ el('status').textContent='The study could not open. '+e.message
+}
+function replaceHash(hash){
+ const fragment='#'+current+(hash?'/' +hash.replace(/^#/,''):'');
+ if(location.hash!==fragment)history.replaceState(null,'',fragment)
+}
+async function show(){
+ const ticket=++turn;
+ const [page,id]=location.hash.slice(1).split('/',2);
+ const key=names.has(page)?page:'sizes';
+ const target=names.has(page)?id:page;
+ current=key;
+ for(const link of links){
+  if(link.hash==='#'+current)link.setAttribute('aria-current','page');
+  else link.removeAttribute('aria-current')
+ }
+ menu.value=key;
+ el('status').textContent='Opening '+names.get(key).toLowerCase()+'…';
+ el('loading').hidden=false;el('progress').hidden=false;el('retry').hidden=true;
+ if(active){active.remove();active=null}
+ try{
+  const {url:base}=await resource(key);
+  if(ticket!==turn)return;
+  const frame=document.createElement('iframe');
+  frame.title=names.get(key);
+  frame.src=base+(target?'#'+target:'');
+  frame.addEventListener('load',()=>{
+   if(ticket===turn)el('loading').hidden=true
+  });
+  active=frame;el('page').prepend(frame);
+  document.title=names.get(key)+' · Radiant Plume'
+ }catch(e){if(ticket===turn)fail(e)}
+}
+window.addEventListener('message',async event=>{
+ if(!active||event.source!==active.contentWindow)return;
+ const data=event.data;
+ if(!data||typeof data.value!=='string')return;
+ if(data.action==='position'){
+  if(/^#[a-zA-Z0-9_.?%&=+-]+$/.test(data.value))replaceHash(data.value);
+  return
+ }
+ const ref=destination(data.value);
+ if(!ref)return;
+ if(data.action==='open'){
+  location.hash=ref.key+(ref.hash?'/'+ref.hash.slice(1):'')
+ }else if(data.action==='profile'&&current==='sizes'&&['gas','shapes'].includes(ref.key)){
+  const ticket=turn;
+  try{
+   const {file}=await resource(ref.key);
+   if(ticket===turn&&active)active.contentWindow.postMessage({action:'inset',value:data.value,file},'*')
+  }catch(e){if(ticket===turn)fail(e)}
+ }
+});
+window.addEventListener('hashchange',show);
+menu.onchange=()=>{location.hash=menu.value};
+el('retry').onclick=show;
+show()
+</script>
+</body>
+</html>

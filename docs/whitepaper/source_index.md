@@ -193,11 +193,20 @@ boundaries remain in the manuscript crosswalk and evidence register.
   - [`tests/src/validation/test_expansion_windows.py`](../../tests/src/validation/test_expansion_windows.py)
   - [`tests/src/validation/test_fpa_external_comparisons.py`](../../tests/src/validation/test_fpa_external_comparisons.py)
   - [`tests/src/validation/test_fpa_visualization.py`](../../tests/src/validation/test_fpa_visualization.py)
+  - [`tests/src/validation/test_gas_study.py`](../../tests/src/validation/test_gas_study.py)
   - [`tests/src/validation/test_lane_contracts.py`](../../tests/src/validation/test_lane_contracts.py)
+  - [`tests/src/validation/test_plume_shapes.py`](../../tests/src/validation/test_plume_shapes.py)
   - [`tests/src/validation/test_plume_sizes.py`](../../tests/src/validation/test_plume_sizes.py)
+  - [`tests/src/validation/test_pressure_decay.py`](../../tests/src/validation/test_pressure_decay.py)
   - [`tests/src/validation/test_pressure_limits.py`](../../tests/src/validation/test_pressure_limits.py)
+  - [`tests/src/validation/test_refined_plumes.py`](../../tests/src/validation/test_refined_plumes.py)
+  - [`tests/src/validation/test_shear_sensitivity.py`](../../tests/src/validation/test_shear_sensitivity.py)
+  - [`tests/src/validation/test_sonic_shapes.py`](../../tests/src/validation/test_sonic_shapes.py)
   - [`tests/src/validation/test_sonic_starts.py`](../../tests/src/validation/test_sonic_starts.py)
+  - [`tests/src/validation/test_turn_shapes.py`](../../tests/src/validation/test_turn_shapes.py)
   - [`tests/src/validation/test_validity_matrix.py`](../../tests/src/validation/test_validity_matrix.py)
+  - [`tests/src/validation/test_wind_dilution.py`](../../tests/src/validation/test_wind_dilution.py)
+  - [`tests/src/validation/test_zaman_jets.py`](../../tests/src/validation/test_zaman_jets.py)
 - [`_validation.py`](../../src/exhaust_plume/contracts/_validation.py)
   Summary: Small runtime guards shared by public contract models.
   Path-matched test: none found (may be covered by grouped tests).
@@ -255,10 +264,19 @@ boundaries remain in the manuscript crosswalk and evidence register.
   - [`tests/src/validation/test_fpa_external_comparisons.py`](../../tests/src/validation/test_fpa_external_comparisons.py)
   - [`tests/src/validation/test_fpa_operators.py`](../../tests/src/validation/test_fpa_operators.py)
   - [`tests/src/validation/test_fpa_visualization.py`](../../tests/src/validation/test_fpa_visualization.py)
+  - [`tests/src/validation/test_gas_study.py`](../../tests/src/validation/test_gas_study.py)
+  - [`tests/src/validation/test_plume_shapes.py`](../../tests/src/validation/test_plume_shapes.py)
   - [`tests/src/validation/test_plume_sizes.py`](../../tests/src/validation/test_plume_sizes.py)
+  - [`tests/src/validation/test_pressure_decay.py`](../../tests/src/validation/test_pressure_decay.py)
   - [`tests/src/validation/test_pressure_limits.py`](../../tests/src/validation/test_pressure_limits.py)
+  - [`tests/src/validation/test_refined_plumes.py`](../../tests/src/validation/test_refined_plumes.py)
+  - [`tests/src/validation/test_shear_sensitivity.py`](../../tests/src/validation/test_shear_sensitivity.py)
+  - [`tests/src/validation/test_sonic_shapes.py`](../../tests/src/validation/test_sonic_shapes.py)
   - [`tests/src/validation/test_sonic_starts.py`](../../tests/src/validation/test_sonic_starts.py)
+  - [`tests/src/validation/test_turn_shapes.py`](../../tests/src/validation/test_turn_shapes.py)
   - [`tests/src/validation/test_validity_matrix.py`](../../tests/src/validation/test_validity_matrix.py)
+  - [`tests/src/validation/test_wind_dilution.py`](../../tests/src/validation/test_wind_dilution.py)
+  - [`tests/src/validation/test_zaman_jets.py`](../../tests/src/validation/test_zaman_jets.py)
 - [`conformance_v1.py`](../../src/exhaust_plume/contracts/conformance_v1.py)
   Summary: Reusable checks for providers implementing the visual v1 capability.
   Path-matched test: none found (may be covered by grouped tests).
@@ -1857,7 +1875,11 @@ boundaries remain in the manuscript crosswalk and evidence register.
   Static test-import references:
   - [`tests/src/models/plume/test_full_plume.py`](../../tests/src/models/plume/test_full_plume.py)
   - [`tests/src/products/test_full_regions.py`](../../tests/src/products/test_full_regions.py)
+  - [`tests/src/products/test_plume_inventory.py`](../../tests/src/products/test_plume_inventory.py)
   - [`tests/src/validation/test_bend_control.py`](../../tests/src/validation/test_bend_control.py)
+  - [`tests/src/validation/test_mixing_limits.py`](../../tests/src/validation/test_mixing_limits.py)
+  - [`tests/src/validation/test_plume_shapes.py`](../../tests/src/validation/test_plume_shapes.py)
+  - [`tests/src/validation/test_shear_sensitivity.py`](../../tests/src/validation/test_shear_sensitivity.py)
 - [`full_profile.py`](../../src/exhaust_plume/models/plume/full_profile.py)
   Summary: A finite mixed-jet profile built from fluxes, in cumulative mass coordinates.
   Path-matched test: none found (may be covered by grouped tests).
@@ -1875,8 +1897,16 @@ boundaries remain in the manuscript crosswalk and evidence register.
   - [`tests/src/validation/test_coverage_resolution.py`](../../tests/src/validation/test_coverage_resolution.py)
   - [`tests/src/validation/test_crosswind_profiles.py`](../../tests/src/validation/test_crosswind_profiles.py)
   - [`tests/src/validation/test_expansion_windows.py`](../../tests/src/validation/test_expansion_windows.py)
+  - [`tests/src/validation/test_gas_study.py`](../../tests/src/validation/test_gas_study.py)
+  - [`tests/src/validation/test_mixing_limits.py`](../../tests/src/validation/test_mixing_limits.py)
+  - [`tests/src/validation/test_plume_shapes.py`](../../tests/src/validation/test_plume_shapes.py)
   - [`tests/src/validation/test_plume_sizes.py`](../../tests/src/validation/test_plume_sizes.py)
+  - [`tests/src/validation/test_pressure_decay.py`](../../tests/src/validation/test_pressure_decay.py)
+  - [`tests/src/validation/test_region_archive.py`](../../tests/src/validation/test_region_archive.py)
+  - [`tests/src/validation/test_shear_sensitivity.py`](../../tests/src/validation/test_shear_sensitivity.py)
   - [`tests/src/validation/test_sonic_starts.py`](../../tests/src/validation/test_sonic_starts.py)
+  - [`tests/src/validation/test_wind_dilution.py`](../../tests/src/validation/test_wind_dilution.py)
+  - [`tests/src/validation/test_zaman_jets.py`](../../tests/src/validation/test_zaman_jets.py)
 - [`motor_parameters.py`](../../src/exhaust_plume/models/plume/motor_parameters.py)
   Summary: Legacy engine parameters with derived choked-throat and exit-flow states.
   Path-matched test: [`tests/src/models/plume/test_motor_parameters.py`](../../tests/src/models/plume/test_motor_parameters.py).
@@ -2138,6 +2168,7 @@ boundaries remain in the manuscript crosswalk and evidence register.
   - [`tests/src/products/test_plume_parts.py`](../../tests/src/products/test_plume_parts.py)
   - [`tests/src/validation/test_coverage_matrix.py`](../../tests/src/validation/test_coverage_matrix.py)
   - [`tests/src/validation/test_coverage_resolution.py`](../../tests/src/validation/test_coverage_resolution.py)
+  - [`tests/src/validation/test_gas_study.py`](../../tests/src/validation/test_gas_study.py)
   - [`tests/src/validation/test_plume_sizes.py`](../../tests/src/validation/test_plume_sizes.py)
   - [`tests/src/validation/test_sonic_starts.py`](../../tests/src/validation/test_sonic_starts.py)
 - [`_visual_regions.py`](../../src/exhaust_plume/products/_visual_regions.py)
@@ -2172,8 +2203,10 @@ boundaries remain in the manuscript crosswalk and evidence register.
   - [`tests/src/validation/test_coverage_resolution.py`](../../tests/src/validation/test_coverage_resolution.py)
   - [`tests/src/validation/test_crosswind_profiles.py`](../../tests/src/validation/test_crosswind_profiles.py)
   - [`tests/src/validation/test_expansion_windows.py`](../../tests/src/validation/test_expansion_windows.py)
+  - [`tests/src/validation/test_gas_study.py`](../../tests/src/validation/test_gas_study.py)
   - [`tests/src/validation/test_plume_sizes.py`](../../tests/src/validation/test_plume_sizes.py)
   - [`tests/src/validation/test_sonic_starts.py`](../../tests/src/validation/test_sonic_starts.py)
+  - [`tests/src/validation/test_wind_dilution.py`](../../tests/src/validation/test_wind_dilution.py)
 - [`mission_propagation.py`](../../src/exhaust_plume/products/mission_propagation.py)
   Summary: Explicit, unvalidated vertical vehicle propagation for mission products.
   Path-matched test: [`tests/src/products/test_mission_propagation.py`](../../tests/src/products/test_mission_propagation.py).
@@ -2249,6 +2282,8 @@ boundaries remain in the manuscript crosswalk and evidence register.
   - [`tests/src/products/test_plume_gas.py`](../../tests/src/products/test_plume_gas.py)
   - [`tests/src/products/test_plume_inventory.py`](../../tests/src/products/test_plume_inventory.py)
   - [`tests/src/products/test_plume_parts.py`](../../tests/src/products/test_plume_parts.py)
+  - [`tests/src/validation/test_mixing_limits.py`](../../tests/src/validation/test_mixing_limits.py)
+  - [`tests/src/validation/test_shear_sensitivity.py`](../../tests/src/validation/test_shear_sensitivity.py)
 - [`ray_transfer.py`](../../src/exhaust_plume/products/ray_transfer.py)
   Summary: Resolved spectral ray-transfer product.
   Path-matched test: none found (may be covered by grouped tests).
@@ -2692,7 +2727,8 @@ boundaries remain in the manuscript crosswalk and evidence register.
 - [`pdas_atmosphere_interpolator.py`](../../src/exhaust_plume/util/atmosphere/pdas_atmosphere_interpolator.py)
   Summary: US Standard Atmosphere 1976 lookup used by the plume study runner.
   Path-matched test: none found (may be covered by grouped tests).
-  Static test-import references: none found (dynamic or grouped use may exist).
+  Static test-import references:
+  - [`tests/src/validation/test_plume_sizes.py`](../../tests/src/validation/test_plume_sizes.py)
 - [`speed_of_sound.py`](../../src/exhaust_plume/util/atmosphere/speed_of_sound.py)
   Summary: Dry-air speed of sound using the configured adiabatic index.
   Path-matched test: none found (may be covered by grouped tests).

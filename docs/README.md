@@ -10,9 +10,15 @@ and versioned `plume.*` contracts remain stable.
 
 ## Start here
 
-- [Compare plume sizes](coverage/sizes.html) across 2,910 settings in still air or crosswind.
-  Use **What changes with wind?** for matched comparisons.
-  [Download sizes at four concentrations](coverage/plume_sizes_v1.csv),
+- [See straight and curved plumes together](coverage/pairs.html) for 21 circular nozzles.
+  Select a gas region or a pressure cell to read its size and properties.
+- [Compare plume sizes](coverage/sizes.html) across 9,732 settings in still air or crosswind.
+  Choose a nozzle, gas and atmosphere in the [controlled sweep](coverage/gas.html).
+  Explore the [other sizes and wind speeds](coverage/shapes.html),
+  [choked openings](coverage/sonic_shapes.html) and [conditional bends](coverage/turn_shapes.html).
+  Use **What changes with wind?** for matched comparisons and
+  [pack the offline guide](full_plumes.md#use-the-guide-without-a-connection) for a single local file.
+  [Download sizes at four concentrations](coverage/plume_estimates_v1.csv),
   [inspect pressure limits](coverage/pressure_limits.html) or
   [explore detailed geometry](coverage/full.html).
   [Overlay a pair](coverage/full.html#T2-A2-G2-under-wind?pair=10)
@@ -20,6 +26,12 @@ and versioned `plume.*` contracts remain stable.
   [gas by region and cell](coverage/full_regions_v1.csv),
   [additional wind and choked cases](coverage/additional_plumes_v1.csv),
   [supplemental regions](coverage/additional_regions_v1.csv),
+  [recovery limits](coverage/mixing_limits_v1.csv),
+  [pressure assumptions](coverage/pressure_adjustment_v1.csv),
+  [air uptake assumptions](coverage/shear_sensitivity_v1.csv),
+  [cold jet rates](coverage/round_jets.html),
+  [dilution in wind](coverage/wind_dilution.html),
+  [core contraction](coverage/shrinkage.html),
   [threshold sensitivity](coverage/full_sensitivity_v1.csv),
   [pressure measurements](coverage/pressure.html),
   [sonic exits](coverage/sonic.html),
