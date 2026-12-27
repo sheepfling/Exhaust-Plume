@@ -33,11 +33,12 @@ def _export_zones(args: Namespace, time_s: float) -> tuple[Path, ...]:
   sample_xyz = None if args.sample_xyz is None else tuple(args.sample_xyz)
   if args.mode == 'full':
     return export_full(
-      args.config, args.output_dir, preview=preview, sample_xyz=sample_xyz,
+      args.config, args.output_dir, preview=preview, compare_still=bool(args.compare_still), sample_xyz=sample_xyz,
       sample_sr_point=None if args.sample_sr is None else tuple(args.sample_sr),
       channel=args.channel if args.channel is not None else 'temperature', segments=args.ring_segments or 40,
       split_regions=bool(args.split_regions), align_exhaust=bool(args.align_exhaust), pressure_checks=bool(args.pressure_checks),
       fine_pressure_checks=bool(args.fine_pressure_checks), extended_pressure_checks=bool(args.extended_pressure_checks),
+      pressure_budget=tuple(args.pressure_budget) if args.pressure_budget else None,
       pressure_tolerance=args.pressure_tolerance, persistence_cells=args.persistence_cells,
       mixing_resolution=None if args.mixing_resolution is None else (args.mixing_resolution[0], args.mixing_resolution[1]),
       nozzle_family=args.nozzle_family, area_ratio=args.area_ratio, throat_area_m2=args.throat_area, lip_angle_deg=args.lip_angle,
@@ -136,6 +137,8 @@ def main(argv: list[str] | None = None) -> int:
                       help='With --full, set the constant heat capacity ratio of the nozzle gas. Ambient gas is unchanged.')
   parser.add_argument('--mixing-limits', nargs=3, type=float, metavar=('FRACTION', 'K', 'MPS'),
                       help='With --full, set maximum exhaust mass fraction, temperature difference and relative speed at the mixing endpoint.')
+  parser.add_argument('--compare-still', action='store_true', default=None,
+                      help='With --full and a nonzero wind, also solve still air and compare both sizes, gas properties and cells.')
   parser.add_argument('--summary', action='store_true', default=None,
                       help='With --full, print the regional sizes, gas properties, pressure result and limits.')
   parser.add_argument('--free-density-ratio', type=float, metavar='RATIO',
@@ -150,6 +153,8 @@ def main(argv: list[str] | None = None) -> int:
                       help='With --full, require the relative pressure departure in every ring to stay at or below this limit.')
   parser.add_argument('--persistence-cells', type=int, metavar='COUNT',
                       help='With --full, require this many consecutive complete cycles inside the pressure limit.')
+  parser.add_argument('--pressure-budget', nargs=2, type=int, metavar=('CELLS', 'STEPS'),
+                      help='With --full, set the numerical cycle and step limits without changing the decay rule.')
   parser.add_argument('--pressure-grids', nargs='+', type=int, metavar='RINGS',
                       help='With --full, replace the input pressure grids. Retain the first grid and use the rest for checks.')
   parser.add_argument('--pressure-checks', action='store_true', default=None,
@@ -181,8 +186,8 @@ def main(argv: list[str] | None = None) -> int:
   if args.mode != 'full':
     for key in ('nozzle_family', 'area_ratio', 'throat_area', 'lip_angle', 'altitude_km', 'ambient_pressure', 'ambient_temperature', 'crosswind', 'coflow', 'total_pressure', 'total_temperature',
                 'free_density_ratio', 'angular_expansion', 'minimum_bend_radii', 'sonic_start', 'mixed_start', 'split_regions', 'align_exhaust',
-                'pressure_grids', 'pressure_checks', 'fine_pressure_checks', 'extended_pressure_checks', 'pressure_tolerance', 'persistence_cells',
-                'mixing_resolution', 'gamma', 'mixing_limits', 'where', 'selection_glb', 'summary'):
+                'pressure_budget', 'pressure_grids', 'pressure_checks', 'fine_pressure_checks', 'extended_pressure_checks', 'pressure_tolerance', 'persistence_cells',
+                'mixing_resolution', 'gamma', 'mixing_limits', 'where', 'selection_glb', 'summary', 'compare_still'):
       if getattr(args, key) is not None:
         parser.error(f'--{key.replace("_", "-")} requires --full')
       ####
@@ -223,6 +228,11 @@ def main(argv: list[str] | None = None) -> int:
       parser.error(str(error))
     ####
     if args.summary:
+      if args.compare_still:
+        print('Still air')
+        print(sizing_summary(json.loads((args.output_dir/'visual_still.json').read_bytes())))
+        print('\nRequested wind')
+      ####
       data = args.output_dir/'visual_full.json'
       print(sizing_summary(json.loads(data.read_bytes())))
     ####

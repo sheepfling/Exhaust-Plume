@@ -13,13 +13,14 @@ import numpy as np
 from scipy.constants import g
 
 from exhaust_plume.contracts import canonical_digest
-from exhaust_plume.models.plume.full_plume import coupled_decay_distance
+from exhaust_plume.models.plume.full_plume import coupled_decay_distance, still_air_control
 from exhaust_plume.models.plume.full_source import AlignedMixing, AngularExtent, SonicStart
 from exhaust_plume.models.shock_train.mixed import MixedStart, SonicFaceStart
 from exhaust_plume.products._export_staging import stage_exports
 from exhaust_plume.products._full_mesh import CHANNELS, display_indices, plume_glb
 from exhaust_plume.products._gas_mesh import selection_glb, selection_preview
 from exhaust_plume.products._plume_parts import parts_glb, parts_preview
+from exhaust_plume.products._visual_pair import PAIR_FILES, pair_member, write_pair
 from exhaust_plume.products._visual_regions import _reject_collisions
 from exhaust_plume.products.full_regions import (
   FullPlumeCase, PlumeFlow, axis_and_rim, dilution_points, dimensions, disturbance_limits, exhaust_radii, radial_edges, sample_sr, sample_xyz as sample_xyz_fn, solve_full_plume, state_ranges,
@@ -263,6 +264,11 @@ def sizing_summary(record: dict) -> str:
     span_text = 'one complete cycle' if cycles == 1 else f'{cycles} consecutive complete cycles'
     lines.append(f"Pressure rule   every ring within {100*settings['pressure_tolerance']:g}% of ambient for {span_text}")
   ####
+  capped = [g for g in record['radial_checks'] if g['stop'] in ('max-cell-limit', 'step-limit')]
+  if capped:
+    lines.append('Numerical stops   '+', '.join(f"{g['rings']} rings ({g['stop']}, {g['cells']} cycles)" for g in capped))
+    lines.append('Use --pressure-budget CELLS STEPS to rerun with more work allowed. The decay criterion stays fixed.')
+  ####
   if span:
     n = len(record['radial_checks'])
     count = str(span['minimum_cells'])
@@ -301,6 +307,13 @@ def sizing_summary(record: dict) -> str:
   ####
   if cfg['march'].get('sonic_inlet'):
     lines.append('Mach 1 at the nozzle face. No initial density drop is imposed.')
+  ####
+  if cfg['march'].get('axial_relaxation') == 'two-sided':
+    lines.append('Two-sided contact during iteration only. The stationary field must pass both forward checks.')
+  ####
+  if 'pressure_ramp_steps_per_ring' in cfg['march']:
+    steps = cfg['march']['pressure_ramp_steps_per_ring']
+    lines.append(f'Pressure ramp of {steps} initial steps per ring. Balances use the final ambient pressure.')
   ####
   if 'mixed_handoff_diameters' in cfg['march']:
     lines.append('Conditional subsonic pocket calculation. Cell geometry and pressure peaks are experimental.')
@@ -498,14 +511,14 @@ def render_full_html(records, plots) -> str:
 
 
 def export_full(
-  config: Path, output_dir: Path, *, preview: bool,
+  config: Path, output_dir: Path, *, preview: bool, compare_still: bool = False,
   sample_xyz: tuple[float, float, float] | None = None, sample_sr_point: tuple[float, float] | None = None,
   channel: str = 'temperature', segments: int = 40, minimum_exhaust: float | None = None,
   minimum_bend_radii: float | None = None, sonic_start: float | None = None,
   mixed_start: tuple[float, float] | None = None, pressure_grids: tuple[int, ...] | None = None,
   split_regions: bool = False, align_exhaust: bool = False, pressure_checks: bool = False,
   fine_pressure_checks: bool = False, extended_pressure_checks: bool = False,
-  pressure_tolerance: float | None = None, persistence_cells: int | None = None,
+  pressure_tolerance: float | None = None, persistence_cells: int | None = None, pressure_budget: tuple[int, int] | None = None,
   mixing_resolution: tuple[int, int] | None = None, conditions: tuple[GasLimit, ...] = (), export_selection_glb: bool = False,
   nozzle_family: str | None = None, area_ratio: float | None = None, throat_area_m2: float | None = None,
   lip_angle_deg: float | None = None, exit_diameter_m: float | None = None, free_density_ratio: float | None = None, angular_expansion: bool = False,
@@ -524,7 +537,11 @@ def export_full(
     ####
     selection.extend(('visual_full_selection.glb', 'visual_full_selection.html'))
   ####
-  _reject_collisions(output_dir, *map(Path, names+selection))
+  reserved = names+selection
+  if compare_still:
+    reserved += [k.replace('visual_full', 'visual_still') for k in reserved]+list(PAIR_FILES)
+  ####
+  _reject_collisions(output_dir, *map(Path, reserved))
   if sample_xyz is not None and sample_sr_point is not None:
     raise ValueError('Choose a Cartesian or arc/radius point')
   ####
@@ -556,6 +573,9 @@ def export_full(
   if pressure_grids is not None:
     case = case.with_pressure_grids(*pressure_grids)
   ####
+  if pressure_budget is not None:
+    case = case.with_pressure_budget(*pressure_budget)
+  ####
   case = case.with_pressure_decay(pressure_tolerance=pressure_tolerance, persistence_cells=persistence_cells)
   if pressure_checks or fine_pressure_checks or extended_pressure_checks:
     case = case.with_pressure_checks(fine=fine_pressure_checks, extended=extended_pressure_checks)
@@ -576,7 +596,49 @@ def export_full(
   if align_exhaust:
     case = case.with_concentration_edges(requested)
   ####
+  if compare_still and not case.wind_speed:
+    raise ValueError('--compare-still requires a nonzero wind in the case or via --crosswind or --coflow')
+  ####
   flow = solve_full_plume(case)
+  with stage_exports(output_dir) as staging:
+    paths = []
+    comparison = []
+    members = [('wind', flow)]
+    if compare_still:
+      members.insert(0, ('still', still_air_control(flow)))
+    ####
+    for label, member in members:
+      prefix = 'visual_still' if label == 'still' else 'visual_full'
+      files, record, regions, annuli = _write_full(
+        staging, member, requested, [k.replace('visual_full', prefix) for k in names],
+        [k.replace('visual_full', prefix) for k in selection], preview=preview, paired=compare_still,
+        sample_xyz=sample_xyz, sample_sr_point=sample_sr_point, channel=channel, segments=segments,
+        minimum_exhaust=minimum_exhaust, split_regions=split_regions, conditions=conditions, export_selection_glb=export_selection_glb,
+      )
+      paths.extend(files)
+      if compare_still:
+        if conditions and record['gas_selection']['summary']['volume_m3']:
+          match = dict(part='selection', **record['gas_selection']['summary'])
+          record = dict(record, inventory=[*record['inventory'], match])
+        ####
+        comparison.append(pair_member(label, member, regions, record, files, list(inventory_rows(record)), annuli, preview=preview))
+      ####
+    ####
+    if compare_still:
+      paths.extend(write_pair(staging, comparison, preview=preview))
+    ####
+  ####
+  return tuple(output_dir / p.name for p in paths)
+####
+
+
+def _write_full(
+  staging: Path, flow: PlumeFlow, requested: tuple[float, ...], names: list[str], selection: list[str], *,
+  preview: bool, paired: bool, sample_xyz: tuple[float, float, float] | None, sample_sr_point: tuple[float, float] | None,
+  channel: str, segments: int, minimum_exhaust: float | None, split_regions: bool, conditions: tuple[GasLimit, ...], export_selection_glb: bool,
+):
+  """Use exactly the same outputs and checks for an individual case and either member of a pair."""
+  case = flow.case
   regions = concentration_regions(flow, requested)
   inventory = spatial_inventory(flow, regions, include_gas=True)
   record = full_record(flow, regions=regions, inventory=inventory)
@@ -606,78 +668,85 @@ def export_full(
     record['split_regions'] = {'files': names[-3:-1], 'preview': names[-1] if preview else None,
                                'scope': 'all-retained', 'inventory_scope': 'full-circumference'}
   ####
-  with stage_exports(output_dir) as staging:
-    data, table, profiles, glb, cut, html, spatial, parts, half, inspect = (staging / name for name in names)
-    paths = [data, table, profiles]
-    if conditions:
-      selected = select_gas(flow, conditions, inventory=inventory)
-      selected_data, drawing = (staging / name for name in selection[:2])
-      selected_data.write_text(json.dumps(selected, separators=(',', ':'), allow_nan=False)+'\n', encoding='utf-8')
-      paths.append(selected_data)
-      if preview:
-        drawing.write_text(selection_svg(flow, selected), encoding='utf-8')
-        paths.append(drawing)
-      ####
-      if export_selection_glb and selected['components']:
-        surface = staging/selection[2]
-        surface.write_bytes(selection_glb(flow, selected, channel=channel, segments=segments))
-        paths.append(surface)
-        if preview:
-          inspector = staging/selection[3]
-          inspector.write_text(selection_preview(surface), encoding='utf-8')
-          paths.append(inspector)
-        ####
-      ####
-      record['gas_selection'] = {k: v for k, v in selected.items() if k not in ('geometry', 'components')}
-      record['gas_selection']['component_count'] = len(selected['components'])
-      record['gas_selection']['files'] = [p.name for p in paths[3:]]
+  data, table, profiles, glb, cut, html, spatial, parts, half, inspect = (staging / name for name in names)
+  paths = [data, table, profiles]
+  annuli = []
+  if conditions:
+    selected = select_gas(flow, conditions, inventory=inventory)
+    if paired and preview:
+      annuli = selected['geometry']['annuli']
     ####
-    data.write_text(json.dumps(record, indent=2, allow_nan=False)+'\n', encoding='utf-8')
-    rows = station_rows(flow, regions=regions)
-    first = next(rows)
-    with table.open('w', encoding='utf-8', newline='') as stream:
-      writer = csv.DictWriter(stream, fieldnames=tuple(first), lineterminator='\n')
-      writer.writeheader()
-      writer.writerow(first)
-      writer.writerows(rows)
-    ####
-    _archive(flow, profiles, regions, inventory)
-    if inventory.regions:
-      summaries = list(inventory_rows(record))
-      with spatial.open('w', encoding='utf-8', newline='') as stream:
-        writer = csv.DictWriter(stream, fieldnames=tuple(summaries[0]), lineterminator='\n')
-        writer.writeheader()
-        writer.writerows(summaries)
-      ####
-      paths.append(spatial)
-    ####
-    if mesh:
-      glb.write_bytes(plume_glb(flow, channel=channel, minimum_exhaust=minimum_exhaust, segments=segments))
-      cut.write_bytes(plume_glb(flow, channel=channel, minimum_exhaust=minimum_exhaust, segments=segments, cutaway=True))
-      paths.extend((glb, cut))
-      if split_regions:
-        for target in (parts, half):
-          target.write_bytes(parts_glb(flow, channel=channel, segments=segments, cutaway=target == half, inventory=inventory))
-          paths.append(target)
-        ####
-      ####
-    ####
+    selected_data, drawing = (staging / name for name in selection[:2])
+    selected_data.write_text(json.dumps(selected, separators=(',', ':'), allow_nan=False)+'\n', encoding='utf-8')
+    paths.append(selected_data)
     if preview:
-      if split_regions:
-        inspect.write_text(parts_preview(parts, half), encoding='utf-8')
-        paths.append(inspect)
+      drawing.write_text(selection_svg(flow, selected), encoding='utf-8')
+      paths.append(drawing)
+    ####
+    if export_selection_glb and selected['components']:
+      surface = staging/selection[2]
+      surface.write_bytes(selection_glb(flow, selected, channel=channel, segments=segments))
+      paths.append(surface)
+      if preview:
+        inspector = staging/selection[3]
+        inspector.write_text(selection_preview(surface), encoding='utf-8')
+        paths.append(inspector)
       ####
-      page = render_full_html([dict(record, plot=0)], [full_preview(flow, regions=regions)])
-      if export_selection_glb and 'visual_full_selection.html' in record['gas_selection']['files']:
-        anchor = '<a href="visual_full_parts.html" id="seeParts"'
-        if page.count(anchor) != 1:
-          raise ValueError('Missing 3D region link')
-        ####
-        page = page.replace(anchor, '<a href="visual_full_selection.html">Matching gas in 3D ↗</a>\n'+anchor)
+    ####
+    record['gas_selection'] = {k: v for k, v in selected.items() if k not in ('geometry', 'components')}
+    record['gas_selection']['component_count'] = len(selected['components'])
+    record['gas_selection']['files'] = [p.name for p in paths[3:]]
+  ####
+  data.write_text(json.dumps(record, indent=2, allow_nan=False)+'\n', encoding='utf-8')
+  rows = station_rows(flow, regions=regions)
+  first = next(rows)
+  with table.open('w', encoding='utf-8', newline='') as stream:
+    writer = csv.DictWriter(stream, fieldnames=tuple(first), lineterminator='\n')
+    writer.writeheader()
+    writer.writerow(first)
+    writer.writerows(rows)
+  ####
+  _archive(flow, profiles, regions, inventory)
+  if inventory.regions:
+    summaries = list(inventory_rows(record))
+    with spatial.open('w', encoding='utf-8', newline='') as stream:
+      writer = csv.DictWriter(stream, fieldnames=tuple(summaries[0]), lineterminator='\n')
+      writer.writeheader()
+      writer.writerows(summaries)
+    ####
+    paths.append(spatial)
+  ####
+  if mesh:
+    glb.write_bytes(plume_glb(flow, channel=channel, minimum_exhaust=minimum_exhaust, segments=segments))
+    cut.write_bytes(plume_glb(flow, channel=channel, minimum_exhaust=minimum_exhaust, segments=segments, cutaway=True))
+    paths.extend((glb, cut))
+    if split_regions:
+      for target in (parts, half):
+        target.write_bytes(parts_glb(flow, channel=channel, segments=segments, cutaway=target == half, inventory=inventory))
+        paths.append(target)
       ####
-      html.write_text(page, encoding='utf-8')
-      paths.append(html)
     ####
   ####
-  return tuple(output_dir / p.name for p in paths)
+  if preview:
+    if split_regions:
+      inspect.write_text(parts_preview(parts, half), encoding='utf-8')
+      paths.append(inspect)
+    ####
+    page = render_full_html([dict(record, plot=0)], [full_preview(flow, regions=regions)])
+    anchor = '<a href="visual_full_parts.html" id="seeParts"'
+    if page.count(anchor) != 1:
+      raise ValueError('Missing 3D region link')
+    ####
+    links = ''
+    if paired:
+      links = '<a href="visual_pair.html">Compare still air and wind ↗</a>\n'
+    ####
+    if export_selection_glb and selection[3] in record['gas_selection']['files']:
+      links += f'<a href="{selection[3]}">Matching gas in 3D ↗</a>\n'
+    ####
+    page = page.replace(anchor, links+f'<a href="{inspect.name}" id="seeParts"')
+    html.write_text(page, encoding='utf-8')
+    paths.append(html)
+  ####
+  return paths, record, regions, annuli
 ####

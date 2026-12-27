@@ -423,6 +423,22 @@ class FullPlumeCase(_FiniteModel):
     return updated.model_copy(update={'case_id': self.case_id+tag})
   ####
 
+  def with_pressure_budget(self, max_cells: int, max_steps: int) -> FullPlumeCase:
+    """Set numerical work limits while retaining the pressure rule and spatial limits.
+
+    Verification trials keep their individual multipliers on the step limit.
+    A rerun begins at the nozzle, including the original inlet treatment.
+    """
+    spec = self.model_dump()
+    spec['march'].update(max_cells=max_cells, max_steps=max_steps)
+    updated = FullPlumeCase.model_validate(spec)
+    if updated.march == self.march:
+      return self
+    ####
+    tag = f'-budget{max_cells}x{max_steps}'
+    return updated.model_copy(update={'case_id': self.case_id+tag})
+  ####
+
   def with_pressure_grids(self, *rings: int) -> FullPlumeCase:
     """Choose the retained radial resolution followed by any independent checks."""
     if not rings:

@@ -516,6 +516,20 @@ def solve_full_plume(case: FullPlumeCase, *, reference: AnnularTrain | None = No
 ####
 
 
+def still_air_control(flow: PlumeFlow) -> PlumeFlow:
+  """Recompute the entire entraining flow from the same pressure solution.
+
+  Only the wind vector and its optional transverse turn constraint change.
+  The full core is available even if the first path stopped at a length limit.
+  """
+  spec = flow.case.model_dump()
+  spec['wind_mps'] = (0., 0., 0.)
+  spec['mixing'].pop('minimum_bend_radii', None)
+  case = FullPlumeCase.model_validate(spec)
+  return _couple(case, flow.core)
+####
+
+
 def with_crossflow(flow: PlumeFlow, coefficient: float) -> PlumeFlow:
   """Change only wind entrainment, preserving the uncoupled pressure solution.
 
