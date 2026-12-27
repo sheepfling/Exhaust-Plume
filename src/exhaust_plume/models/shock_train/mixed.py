@@ -10,6 +10,7 @@ mass, momentum and velocity of each ring at the fixed inlet total enthalpy.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import lru_cache
 from math import ceil
 from typing import Literal
 
@@ -414,18 +415,65 @@ def _prefix(s: AnnularSections, end: int) -> AnnularSections:
 ####
 
 
+@dataclass(frozen=True, eq=False)
+class _StationaryFaces:
+  cut: int
+  columns: int
+  dx: float
+  edges: np.ndarray
+  weights: np.ndarray
+  iterations: int
+  residual: float
+  state: np.ndarray
+  area: np.ndarray
+  minimum_volume_u: float
+  minimum_buffer_mach: float
+####
+
+
+@dataclass(frozen=True)
+class _InletProblem:
+  mach: float
+  gamma: float
+  pressure_ratio: float
+  options: MixedStart
+  lip_slope: float
+####
+
+
+@lru_cache(maxsize=1)
+def _stationary_faces(inlet: _InletProblem) -> _StationaryFaces:
+  """Use the last dimensionless solution for identical inlet problems.
+
+  The complete inputs to _Domain form the key. Dimensional face values,
+  enthalpy, fluxes, downstream continuation and mixing are all recomputed.
+  """
+  gamma = inlet.gamma
+  domain = _Domain(inlet.mach, gamma, inlet.pressure_ratio, inlet.options, inlet.lip_slope)
+  with np.errstate(divide='raise', over='raise', invalid='raise'):
+    iterations, residual, w, area = domain.stationary()
+  ####
+  qrho, qu, _, qp = _primitive(domain.q/domain.area, gamma, domain.h0)
+  volume_axial = qu/np.sqrt(gamma*qp/qrho)
+  for a in (domain.edges, domain.weights, w, area):
+    a.flags.writeable = False
+  ####
+  return _StationaryFaces(domain.cut, domain.columns, domain.dx, domain.edges, domain.weights, iterations, residual,
+                          w, area, float(np.min(qu)), float(volume_axial[:, domain.cut:].min()))
+####
+
+
 def _inlet(e: NozzleExitState | SonicExit, pa: float, options: MixedStart, lip_slope: float = 0.) -> _Entrance:
   """Recover actual gas states on the axial faces, including transonic fans."""
   gamma = e.gas.gamma
-  domain = _Domain(e.mach, gamma, e.static_pressure_Pa/pa, options, lip_slope)
+  domain = _stationary_faces(_InletProblem(e.mach, gamma, e.static_pressure_Pa/pa, options, lip_slope))
   with np.errstate(divide='raise', over='raise', invalid='raise'):
-    iterations, residual, w, area = domain.stationary()
-    rho, u, v, p = w.transpose(0, 2, 1)
+    rho, u, v, p = domain.state.transpose(0, 2, 1)
     speed = e.velocity_mps/e.mach
     sound = np.sqrt(gamma*p/rho)
     axial = u/sound
     mach = np.hypot(u, v)/sound
-    radii = e.radius_m*np.sqrt(area[:, None])*domain.edges[None, 1:]
+    radii = e.radius_m*np.sqrt(domain.area[:, None])*domain.edges[None, 1:]
     x = np.arange(domain.columns+1)*(e.radius_m*domain.dx)
     t = e.static_temperature_K*(gamma*p/rho)
     s = AnnularSections(x, radii, p*gamma*e.static_pressure_Pa, t, rho*e.density_kgpm3, u*speed, v*speed, mach)
@@ -433,10 +481,8 @@ def _inlet(e: NozzleExitState | SonicExit, pa: float, options: MixedStart, lip_s
     enthalpy = t*total/e.total_temperature_K
     stagnation = s.static_pressure_Pa*total**(gamma/(gamma-1.))/e.total_pressure_Pa
   ####
-  qrho, qu, _, qp = _primitive(domain.q/domain.area, gamma, domain.h0)
-  volume_axial = qu/np.sqrt(gamma*qp/qrho)
-  minimum = float(min(axial[domain.cut:].min(), volume_axial[:, domain.cut:].min()))
-  if not np.all(np.isfinite(w)) or min(np.min(u), np.min(qu)) <= 0. or minimum <= 1.001:
+  minimum = float(min(axial[domain.cut:].min(), domain.minimum_buffer_mach))
+  if not np.all(np.isfinite(domain.state)) or min(np.min(u), domain.minimum_volume_u) <= 0. or minimum <= 1.001:
     raise ValueError('Need forward flow and a supersonic handoff through the entire outlet buffer')
   ####
   audit = audit_annular_fluxes(s, e, pa, exit_lip_slope=lip_slope)
@@ -450,7 +496,7 @@ def _inlet(e: NozzleExitState | SonicExit, pa: float, options: MixedStart, lip_s
   dm = rho*u*domain.weights
   mean = (stagnation*dm).sum(axis=1)/dm.sum(axis=1)
   first = 1 if isinstance(e, SonicExit) else 0  # Exclude a prescribed sonic face from the interior count.
-  check = MixedCheck(domain.columns, iterations, residual, error, float(abs(enthalpy-1.).max()),
+  check = MixedCheck(domain.columns, domain.iterations, domain.residual, error, float(abs(enthalpy-1.).max()),
                      max(0., float(stagnation.max()-1.)), float(x[domain.cut]), float(x[-1]), minimum,
                      int((axial[first:domain.cut+1].min(axis=1) <= 1.+1.e-12).sum()), float(np.max(mean[1:]/mean[:-1]-1.)))
   return _Entrance(_prefix(s, domain.cut), check)

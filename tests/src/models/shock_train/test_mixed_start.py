@@ -395,3 +395,33 @@ def test_sonic_face_refuses_bad_inputs_and_keeps_truncation_visible():
   assert short.core.route == 'partial' and short.core.stop == AnnularStop.CELLS.value
   assert len(short.core.cells) == 1 and short.shock_end_m is None and short.end_m is None
 ####
+
+
+def test_temperature_sweep_reuses_only_identical_dimensionless_inlets():
+  c = _case(rings=12)
+  cold, hot = (c.with_conditions(total_temperature_K=t) for t in (500., 1500.))
+  m._stationary_faces.cache_clear()
+  first = m._inlet(_exit(cold), cold.ambient_pressure_Pa, cold.march)
+  second = m._inlet(_exit(hot), hot.ambient_pressure_Pa, hot.march)
+  info = m._stationary_faces.cache_info()
+  assert info.hits == 1 and info.misses == 1
+  assert first.check.iterations == second.check.iterations
+  assert first.check.stationary_residual == second.check.stationary_residual
+  for name, scale in (('static_pressure_Pa', 1.), ('mach', 1.), ('static_temperature_K', 3.),
+                      ('density_kgpm3', 1./3.), ('axial_velocity_mps', np.sqrt(3.))):
+    a, b = getattr(first.sections, name), getattr(second.sections, name)
+    assert not np.shares_memory(a, b)
+    np.testing.assert_allclose(a*scale, b, rtol=1.e-12)
+  ####
+  settings = hot.march.model_copy(update={'max_iterations': 1})
+  with pytest.raises(ValueError, match='iteration limit'):
+    m._inlet(_exit(hot), hot.ambient_pressure_Pa, settings)
+  ####
+  assert m._stationary_faces.cache_info().misses == 2
+  m._stationary_faces.cache_clear()
+  independent = m._inlet(_exit(hot), hot.ambient_pressure_Pa, hot.march)
+  assert independent.check == second.check
+  for name in vars(second.sections):
+    np.testing.assert_array_equal(getattr(independent.sections, name), getattr(second.sections, name))
+  ####
+####
