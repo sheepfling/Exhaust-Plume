@@ -6,6 +6,21 @@ describe their respective candidates.
 
 ## Operating envelope results
 
+### 2026-12-26 — Check the experimental pressure field against both off-design jets
+
+Compare the [bulk and mixed-flow starts](coverage/mixed.html) with
+the same centerline and radial observations. Keep the 48 experiments
+and the two bulk controls separate from the count of atlas settings.
+The [sensitivity record](validation/supplements/mixed_start_v1/README.md)
+retains the three stops before decay. The other 45 trials close
+the fluxes within 5.32 × 10⁻¹⁰. A subsonic pocket appears at 1664 on
+the 64-ring grid. The first compression and the pressure RMS error
+improve, but the temperature, velocity and width errors increase.
+At 1404 the pressure estimate disagrees with the measured phase.
+The two finest baseline grids agree on 19 cycles at 1404 and 20
+at 1664. The data cannot establish either count. Retain the
+experimental label on sizes, pressure histories and cell geometries.
+
 ### 2026-12-26 — Conditional pressure calculation across a sonic pocket
 
 The [mixed-flow example](mixed_pressure.md) uses a conservative

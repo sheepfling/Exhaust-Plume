@@ -5,6 +5,7 @@
 [Sharp turns](coverage/turn_shapes.html) · [Pressure model comparison](coverage/pressure_adjustment_v1.csv) ·
 [Mixing limits](coverage/mixing_limits_v1.csv) · [Air intake](coverage/shear_sensitivity_v1.csv) ·
 [Measured widths and gas properties](coverage/thx5.html) ·
+[Off-design pressure measurements](coverage/mixed.html) ·
 [Mass flow and speed checks](coverage/round_jets.html) · [Full plume explorer](coverage/full.html) ·
 [Pressure limits](coverage/pressure_limits.html) ·
 [Supplemental conditions](coverage/additional_plumes_v1.csv) ·
@@ -432,8 +433,18 @@ outlet and grid. Check the first compression, subsequent oscillations
 and hot radius against the existing observations. Treat numerical
 decay and physical dissipation as separate questions.
 
-The [comparison plan](validation/supplements/mixed_start_v1/protocol.json)
-covers 24 trials at each of these two measured points. The next check
+The [comparison with the two measured jets](coverage/mixed.html#1664/pressure_ratio/radial-64//1/near)
+keeps all 24 attempts at each point. At 1664 the 64-ring start
+reaches axial Mach 0.669 and recovers to at least 1.118 through
+the outlet. The first Raman pressure peak is estimated at 1.67 times ambient.
+The calculated peak at that position is 1.81. The pressure RMS error
+falls from 0.205 to 0.097 times ambient while centerline speed RMS
+error rises from 57 to 96 m/s. At 1404 all 24 attempts reach decay
+and pressure RMS error rises from 0.310 to 0.320 on the finest grid.
+Keep the [region sizes and errors](validation/supplements/mixed_start_v1/README.md)
+together. The still-air data end well before either 10% boundary.
+
+The [next check](validation/supplements/mixed_start_v1/protocol.json)
 covers 125 supersonic launches with exit pressure from one quarter
 to four times ambient, excluding pressure-matched parallel outlets.
 Run six radial grids and four changes to the calculation at each launch.
@@ -1664,6 +1675,7 @@ python3 -m scripts.validate_decay_coupling --check
 python3 -m scripts.export_plume_regions --output build/plume-regions.zip --check
 python3 -m scripts.extract_thx5_survey --check
 python3 -m scripts.validate_thx5_survey --check
+python3 -m scripts.validate_mixed_start --check
 python3 -m scripts.validate_zaman_jets --check
 python3 -m scripts.validate_mixing_profiles --check
 python3 -m scripts.validate_sonic_crosswind --check

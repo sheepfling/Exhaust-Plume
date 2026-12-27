@@ -182,6 +182,14 @@ for the last stations and the locations of those rings. The largest
 local total pressure gain in the initial intervals is about 0.011%
 of the inlet total pressure, despite closure of the fluxes.
 
+## Can a two-dimensional start cross the first compression?
+
+A [separate comparison](../mixed_start_v1/README.md) repeats the two
+off-design settings. It uses these same bulk fields and readings.
+The [experimental calculation](../../../coverage/mixed.html) reduces
+pressure error on 1664 and increases speed error. The original
+13-point results here stay fixed.
+
 ## Reproduce
 
 ```bash

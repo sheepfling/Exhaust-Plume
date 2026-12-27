@@ -30,6 +30,7 @@ and versioned `plume.*` contracts remain stable.
   [pressure assumptions](coverage/pressure_adjustment_v1.csv),
   [air uptake assumptions](coverage/shear_sensitivity_v1.csv),
   [measured widths and gas properties](coverage/thx5.html),
+  [off-design pressure measurements](coverage/mixed.html),
   [cold jet rates](coverage/round_jets.html),
   [dilution in wind](coverage/wind_dilution.html),
   [core contraction](coverage/shrinkage.html),

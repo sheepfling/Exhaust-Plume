@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pressure waves and plume size · NASA Glenn THX5</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f0f5f6;color:#102f41;font:16px/1.48 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main,header>div{width:min(1140px,94%);margin:auto}header{background:#102f41;padding:23px 0;color:#fff}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(27px,4vw,39px);line-height:1.18;letter-spacing:-.035em;margin-top:6px}
+h2{font-size:21px;letter-spacing:-.02em}h3{font-size:16px}p{margin-top:8px;max-width:96ch}
+a{color:#00675e;font-weight:620;text-underline-offset:3px}header a{color:#a7ebe4}
+header p{color:#dcecef}.caps{font-size:12px;text-transform:uppercase;letter-spacing:.1em;font-weight:720}
+.row,nav,.controls,.keys{display:flex;align-items:center;flex-wrap:wrap;gap:10px 18px}
+.row{justify-content:space-between}button,select{font:inherit;font-size:14px;border:1px solid #a4bbc2;border-radius:6px;background:white;padding:8px 10px;color:#163d51;cursor:pointer;max-width:100%}
+button{font-weight:650;color:#00645e}button:hover,button[aria-pressed="true"]{color:white;background:#00685f;border-color:#00685f}
+:focus-visible{outline:3px solid #e2a028;outline-offset:3px}
+section{background:white;border:1px solid #d3dfe3;border-radius:13px;margin:18px 0;padding:clamp(14px,2vw,24px)}
+.controls{gap:12px;align-items:end}select{width:100%;min-width:0}label{display:grid;grid-template-columns:minmax(0,1fr);min-width:0;gap:5px;font-weight:630;font-size:13px;color:#365463}
+.controls label:first-child{flex:2 1 240px}label{flex:1 1 163px}.controls label:nth-child(2){flex-basis:232px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);background:#f1f7f8;border:1px solid #dce7ea;border-radius:9px;margin:15px 0}
+.stats div{display:flex;flex-direction:column;justify-content:space-between;gap:3px;padding:12px 15px;font-size:13px;color:#3b5a67}.stats strong{display:block;color:#133248;font-size:21px;letter-spacing:-.025em}
+.note,summary,.keys,nav,small{color:#405e6e;font-size:14px}.warn{border-left:4px solid #c6771b;background:#fff7e9;padding:12px 14px;border-radius:3px;color:#714318;margin:14px 0;max-width:none}
+.keys{gap:9px 20px;margin-top:10px}.dot{color:#ae500a}.line{color:#006b78}.keys b{font-weight:660}
+svg{width:100%;height:auto;display:block}svg text{font:14px system-ui,sans-serif;fill:#355565}
+#chart{margin-top:12px}.inside{display:flex;gap:7px;flex-wrap:wrap}
+table{width:100%;font-size:14px;white-space:nowrap;border-collapse:collapse;margin-top:12px}
+td,th{text-align:right;border-bottom:1px solid #e1e9ed;padding:8px}th{color:#405e6e}
+th:first-child,td:first-child{text-align:left}tr[aria-current="true"]{background:#e4f4f2}
+.scroll{overflow:auto}summary{color:#00665c;cursor:pointer;font-weight:660}details{margin-top:16px}
+#readings .scroll{max-height:320px}#readings th{position:sticky;top:0;background:#f1f6f7}
+.caption{margin:15px 0 2px;font-size:13px;color:#445f70}
+footer{margin:20px 0 40px}
+@media(max-width:735px){.stats{grid-template-columns:1fr 1fr}.stats div{padding:10px}.stats strong{font-size:18px}.controls label{flex:1 1 163px}.controls label:nth-child(2){flex-basis:232px}.controls label:first-child{flex:1 1 100%}h2{font-size:19px}body{font-size:15px}.note{font-size:13px}section{margin:12px 0}}
+[hidden]{display:none!important}
+
+header p{max-width:87ch}.bulk{color:#694887}.field{color:#006575}
+#details,#size,#trials,#comparison{max-height:455px}.scroll thead th{position:sticky;top:0;background:#f1f6f7;z-index:2}
+td:first-child{font-weight:600}#point,#measure,#trial{font-weight:580}.hint{max-width:96ch}
+#trials button{min-width:100%;text-align:left}#trials td{padding:4px 6px}#trials th{padding:7px 6px}
+#trialState{margin-top:6px}.controls label:first-child{flex:1 1 213px}#runLabel{flex:1 1 210px}
+#trialReason{overflow-wrap:anywhere}#controls{display:flex;gap:10px;flex-wrap:wrap}
+#summary strong{font-size:clamp(17px,2vw,21px)}#keys{justify-content:flex-start}.fine{background:#f3f8fa;border-left:3px solid #acccd4;padding:10px 14px}
+@media(max-width:630px){#controls label:nth-child(-n+3){flex:1 1 100%}#controls label{flex:1 1 130px}
+.row{gap:10px}#keys{gap:8px 14px}#trials button{font-size:13px}#unit{font-size:13px}svg text{font-size:12px}}
+</style></head>
+<body>
+<header><div>
+<div class="row"><span class="caps">Radiant Plume &nbsp; / &nbsp; NASA Glenn THX5</span>
+<nav><a href="pairs.html">Compare nozzles</a><a href="thx5.html">All 13 settings</a></nav></div>
+<h1>What changes when we follow the pressure waves?</h1>
+<p>Compare two 50.8 mm air jets at the positions NASA surveyed. Each calculation uses the same nozzle and surrounding air. The experimental model can cross a region of subsonic flow before tracing the remaining pressure cycles.</p>
+</div></header>
+<main>
+<section>
+<div id="controls" class="controls">
+<label>Jet<select id="point"><option value="1664">1664 · Overexpanded</option><option value="1404">1404 · Underexpanded</option></select></label>
+<label>Measured quantity<select id="measure"></select></label>
+<label id="runLabel">Experimental calculation<select id="trial"></select></label>
+<label id="planeLabel">Traverse<select id="plane"></select></label>
+<label>Position unit<select id="unit"><option value="1">Diameter (D)</option><option value="50.8">Millimetres</option></select></label>
+</div>
+<p id="conditions" class="note"></p>
+<div class="stats" id="summary"></div>
+<div class="row"><h2 id="title"></h2>
+<div class="inside"><button id="near" aria-pressed="false">First 6 D</button><button id="save">Save readings CSV</button></div></div>
+<div class="keys" id="keys"><b class="dot" id="dots"></b><b class="field">━ Experimental</b><b class="bulk">┄ Bulk estimate</b></div>
+<div id="chart"></div>
+<p class="note" id="meaning"></p>
+<details id="segments"><summary>Compare pressure errors by distance</summary>
+<p class="note">These three ranges split the full survey after review. The RMS errors use pressure relative to ambient. The positions follow the still-air centerline.</p><div class="scroll" id="bands"></div></details>
+<p class="fine" id="signal"></p>
+<details><summary>Compare individual readings</summary><div class="scroll" id="details"></div></details>
+</section>
+<section>
+<div class="row"><h2>How big is the plume?</h2>
+<div class="inside"><button id="still">Save still input</button><button id="wind">Save wind input</button></div></div>
+<p class="note">These dimensions come from the model. The NASA measurements cover still air. The wind calculation uses a transverse speed of 50 m/s. All path lengths follow the plume centerline.</p>
+<div class="scroll" id="size"></div>
+<p class="fine" id="reach"></p>
+<p class="note">The 10% region includes points with at least 10% exhaust by mass. The whole plume ends when every occupied ring reaches the three limits of 1% exhaust, 10 K temperature difference and 20 m/s relative speed. Width is maximum diameter perpendicular to the path.</p>
+</section>
+<section>
+<h2>Where do the two models agree with measurements?</h2>
+<p class="note">Root mean square error over all paired readings for this jet, including every available traverse. A smaller error means closer agreement. Select a row to inspect that quantity above.</p>
+<div class="scroll" id="comparison"></div>
+</section>
+<section>
+<h2>Which trials reach pressure decay?</h2>
+<p>Each trial must keep every ring within 1% of ambient pressure through two complete successive cycles. A failed check leaves the count and distance open. Trial ranges show numerical sensitivity.</p>
+<p id="trialState" class="warn"></p>
+<div class="scroll" id="trials"></div>
+<p id="trialReason" class="note"></p>
+<details><summary>Conservation and exit checks for the selected calculation</summary>
+<p id="balance"></p><button id="cycleCSV">Save still-air cycles CSV</button><div id="cycles" class="scroll"></div></details>
+</section>
+<section>
+<h2>Where the comparison ends</h2>
+<p>The two jets use a uniform ideal gas exit. The mixed-flow calculation resolves the entrance in two dimensions and checks a supersonic outlet before continuing downstream. The bulk calculation smooths the initial pressure change. Both use the same mixing and wind assumptions.</p>
+<p>Instrument readings were visible during model development. These checks assess specific predictions in this facility. The stopping rule, dissipation rate, far-field dilution distance and bending in wind remain uncalibrated.</p>
+<p class="note"><a href="https://ntrs.nasa.gov/citations/20205007269">NASA report and archived measurements</a> · <a href="https://ntrs.nasa.gov/citations/20210010691">Raman study</a> · <a id="original" href="thx5.html">Original survey</a></p>
+</section>
+<footer class="note">Experimental comparison · Wernet, Georgiadis and Locke · NASA/TM-20205007269. Temperature and density are measured using Raman scattering. Axial velocity comes from particle image velocimetry.</footer>
+</main>
+<script id="check-data" type="application/json">::CHECK::</script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id), book=JSON.parse($("check-data").textContent).cases;
+const f=(x,n=3)=>x==null?"—":Number(x.toFixed(n)).toLocaleString("en-US",{maximumFractionDigits:n});
+const mult=(v,n)=>v==null?null:v*n,fmt=v=>v==null?"—":v.toExponential(2);
+const opt=(value,name)=>'<option value="'+value+'">'+name+'</option>',cell=a=>'<tr>'+a.map(x=>'<td>'+x+'</td>').join('')+'</tr>';
+const table=(titles,rows)=>'<table><thead><tr>'+titles.map(x=>'<th scope="col">'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody></table>';
+const stat=(title,body)=>'<div>'+title+'<strong>'+body+'</strong></div>';
+const names={
+ pressure_ratio:["Centerline pressure","Pressure / ambient","ratio",1],
+ axis_K:["Centerline temperature","Temperature","K",2],
+ axis_kgm3:["Centerline density","Density","kg/m³",3],
+ axis_mps:["Centerline speed","Axial speed","m/s",4],
+ hot_radius_D:["Radius at half temperature rise","Radius","D"],
+ velocity_width_D:["Width at half speed","Width","D"],
+ radial_K:["Temperature by radius","Temperature","K"],
+ radial_kgm3:["Density by radius","Density","kg/m³"],
+ radial_mps:["Speed across the jet","Axial speed","m/s"]
+};
+const titles={earlier:"Handoff at 0.25 D",half:"Handoff at 0.5 D","three-quarters":"Handoff at 0.75 D",later:"Handoff at 1.25 D",late:"Handoff at 1.5 D",double:"Handoff at 2 D","short-buffer":"Buffer of 0.25 D","long-buffer":"Buffer of 1 D",axial:"Half axial spacing","early-reconstruction":"2 inlet columns","late-reconstruction":"6 inlet columns","pseudo-step":"Half relaxation step","no-acceleration":"No acceleration","march-step":"Half downstream step","axial-fine":"Half axial spacing","late-fine":"Handoff at 1.5 D","long-buffer-fine":"Buffer of 1 D"};
+const identify=r=>r.settings.rings+" rings · "+(titles[r.label]||"Baseline");
+const status=r=>r.still?"Decay":({"outlet-check":"Outlet failed","iteration-limit":"Unsettled","axial-sonic-limit":"Sonic limit","cycle-gain":"Pressure gain"})[r.stop]||r.stop;
+const dim=()=>Number($("unit").value),unit=()=>dim()===1?"D":"mm",label=k=>names[k][2]==="D"?unit():names[k][2],scale=k=>names[k][2]==="D"?dim():1;
+let pt,c,key,baseline,trial,rows=[],lines=[],near=false;
+const metrics=()=>Object.keys(names).filter(k=>baseline.scores[k]);
+const axis=()=>key==="radial_mps"?"Transverse position":key.startsWith("radial")?"Radius":"Distance downstream";
+function choose(point,metric,which,plane){
+  pt=Object.hasOwn(book,point)?point:"1664";c=book[pt];baseline=c.runs[0];
+  $("point").value=pt;
+  const keys=metrics(),select=c.runs.slice(1).filter(r=>r.still);
+  key=keys.includes(metric)?metric:"pressure_ratio";
+  $("measure").innerHTML=keys.map(k=>opt(k,names[k][0])).join("");$("measure").value=key;
+  trial=select.find(r=>r.label===which)||select.find(r=>r.label==="radial-64")||select.at(-1);
+  $("trial").innerHTML=select.map(r=>opt(r.label,identify(r))).join("");$("trial").value=trial.label;
+  const a=baseline.profiles;let choices=[];
+  if(key==="radial_mps")choices=a.velocity.map(v=>[v.target,v.x]);
+  else if(key.startsWith("radial"))choices=[...new Set(a.raman.filter(r=>r[1]==="radial").map(r=>r[2]))].map(v=>[v,v]);
+  else if(key==="axis_K"||key==="axis_kgm3")choices=[...new Set(a.raman.filter(r=>r[1]==="centerline").map(r=>r[0]))].map(v=>[v,v]);
+  $("planeLabel").hidden=choices.length<2;
+  $("plane").innerHTML=choices.map(([k,x])=>opt(k,typeof x==="number"?f(dim()*x)+" "+unit():x)).join("");
+  const chosen=[plane,key.startsWith("radial")?"8":"20Nov19"].find(k=>choices.some(v=>String(v[0])===String(k)));
+  if(chosen)$("plane").value=chosen;
+  draw();
+}
+function samples(run){
+  const a=run.profiles,plane=$("plane").value;
+  if(key==="pressure_ratio")return a.pressure;
+  if(key==="hot_radius_D")return a.hot_radius;
+  if(key==="velocity_width_D")return a.speed_width;
+  if(key==="axis_mps")return a.axis;
+  if(key==="radial_mps")return a.velocity.find(r=>String(r.target)===plane).samples;
+  const j=key.endsWith("kgm3")?6:4,radial=key.startsWith("radial");
+  return a.raman.filter(r=>radial?r[1]==="radial"&&String(r[2])===plane:r[1]==="centerline"&&r[0]===plane).map(r=>[r[radial?3:2],r[j],r[j+1]]);
+}
+function series(){
+  const base=samples(baseline),mixed=samples(trial),j=names[key][3],active=j&&near;
+  $("near").hidden=!j;$("near").setAttribute("aria-pressed",String(Boolean(active)));
+  $("near").textContent=active?"All readings":"First "+f(dim()*6)+" "+unit();
+  rows=base.map(([x,ref,p,cov],i)=>{
+    const m=mixed[i];
+    if(m[0]!==x||m[1]!==ref)throw Error("Mismatched samples");
+    return [dim()*x,...[ref,m[2],p].map(v=>mult(v,scale(key))),cov];
+  }).filter(r=>!active||r[0]<=dim()*6);
+  lines=active?[trial,baseline].map(run=>run.profiles.detail.map(a=>[a[0]*dim(),a[j]])):[2,3].map(col=>rows.map(a=>[a[0],a[col]]));
+}
+function rms(list,col){
+ const err=list.filter(a=>a[1]!=null&&a[col]!=null).map(a=>a[col]-a[1]);
+ return err.length?Math.sqrt(err.reduce((a,b)=>a+b*b,0)/err.length):null;
+}
+const D=()=>2*Math.sqrt(c.input.geometry.exit_area_m2/Math.PI);
+function cycleStrip(X,end,height){
+  let out='<g id="waveStrip"><text x="3" y="36" style="font-size:12px">Cycles</text>';
+  let last=0;
+  for(const [id,x,dp,weak] of trial.cycles){
+    if(last>=end)break;
+    const next=x/D()*dim(),a=X(last),b=X(Math.min(next,end)),fill=weak?"#268670":id%2?"#afcdd6":"#d7e6eb";
+    out+='<rect x="'+a+'" y="24" width="'+(b-a)+'" height="16" fill="'+fill+'" stroke="white" stroke-width="0.75"><title>Cycle '+id+' · '+f(last,3)+'–'+f(next,3)+' '+unit()+' · peak departure '+f(100*dp,2)+'%'+(weak?' · weak '+weak:'')+'</title></rect>';
+    if(next<end)out+='<path d="M'+X(next)+' 40 V'+height+'" stroke="'+(weak===2?"#268670":"#abc6d3")+'" stroke-opacity="'+(weak===2 ? .95 : .53)+'" stroke-dasharray="3 4"/>';
+    if(b-a>(id<10?14:19)&&!weak&&next<=end)out+='<text x="'+((a+b)/2)+'" y="36" style="font-size:12px;pointer-events:none" text-anchor="middle">'+id+'</text>';
+    last=next;
+  }
+  return out+'</g>';
+}
+function chart(){
+  const host=$("chart"),w=Math.max(host.clientWidth,265),h=w<520?310:365,l=w<520?57:73,r=16,b=57,t=names[key][3]?47:31,
+    samples=rows.map(a=>a.slice(0,2)),points=[...samples,...lines[0],...lines[1]].filter(v=>v[1]!=null);
+  if(!points.length){host.textContent="No complete readings.";return}
+  const low=Math.min(...points.map(v=>v[1])),high=Math.max(...points.map(v=>v[1])),pad=Math.max(.005,.08*(high-low)),
+    xmin=Math.min(0,...points.map(v=>v[0])),xmax=Math.max(...points.map(v=>v[0])),ymin=low-pad,ymax=high+pad,
+    X=x=>l+(x-xmin)/(xmax-xmin)*(w-l-r),Y=y=>t+(ymax-y)/(ymax-ymin)*(h-t-b);
+  const ticks=w<460?4:8, head=names[key][1]+(label(key)==="ratio"?"":" ("+label(key)+")");
+  let s='<svg viewBox="0 0 '+w+' '+h+'" role="img" aria-label="'+names[key][0]+' versus '+axis()+'"><text x="3" y="16">'+head+'</text>';
+  for(let i=0;i<=4;i++){
+    const y=ymin+(ymax-ymin)*i/4;
+    s+='<path stroke="#dde7ec" d="M'+l+' '+Y(y)+'H'+(w-r)+'"/><text x="'+(l-9)+'" y="'+(Y(y)+4)+'" text-anchor="end">'+f(y,high>5?1:3)+'</text>';
+  }
+  for(let i=0;i<=ticks;i++){
+    const x=xmin+(xmax-xmin)*i/ticks;
+    s+='<text text-anchor="'+(i===ticks?"end":"middle")+'" x="'+X(x)+'" y="'+(h-34)+'">'+f(x,dim()>1?0:2)+'</text>';
+  }
+  if(names[key][3])s+=cycleStrip(X,xmax,h-b);
+  if(key==="pressure_ratio")s+='<path stroke="#718894" stroke-width="1.3" stroke-dasharray="2 4" d="M'+l+' '+Y(1)+'H'+(w-r)+'"/>';
+  for(let i of [1,0]){
+    let pen=false,path="",dots="",color=i?"#835a9d":"#006572";
+    for(let [x,v] of lines[i]){
+      if(v==null){pen=false;continue}
+      const a=X(x).toFixed(2),q=Y(v).toFixed(2);
+      path+=(pen?"L":"M")+a+" "+q;pen=true;
+      if(lines[i].length<28)dots+='<circle r="2.6" fill="'+color+'" cx="'+a+'" cy="'+q+'"/>';
+    }
+    s+='<path stroke="'+color+'" stroke-width="2.45" stroke-linejoin="round" fill="none" '+(i?'stroke-dasharray="7 4" ':'')+'d="'+path+'"/>'+dots;
+  }
+  // The symbols represent readings at actual instrument positions.
+  for(const [x,v,a,q] of rows){
+    if(v==null)continue;
+    const info=f(x,4)+" "+unit()+" · NASA "+f(v,4)+" · experimental "+f(a,4)+" · bulk "+f(q,4);
+    s+='<circle cx="'+X(x)+'" cy="'+Y(v)+'" r="'+(samples.length>200?1.4:3.8)+'" fill="#b85710" stroke="#fff" stroke-width="'+(samples.length>200?0:.65)+'"><title>'+info+'</title></circle>';
+  }
+  host.innerHTML=s+'<text x="'+((l+w-r)/2)+'" y="'+(h-6)+'" text-anchor="middle">'+axis()+' ('+unit()+')</text></svg>';
+}
+function description(){
+  const d=c.condition,g=trial.still,a=baseline.still,obs=key==="pressure_ratio",active=near&&names[key][3];
+  const yUnit=label(key)==="ratio"?" × ambient":" "+label(key);
+  $("conditions").textContent=d.nozzle+" · Mach "+f(d.design_Mach)+" nozzle · "+f(d.plenum_K,0)+" K and "+f(d.plenum_Pa/1000,2)+" kPa supply · "+f(c.input.ambient_temperature_K,1)+" K and "+f(c.input.ambient_pressure_Pa/1000,2)+" kPa ambient";
+  $("summary").innerHTML=stat("Bulk RMS error",f(rms(rows,3),4)+yUnit)+stat("Experimental RMS error",f(rms(rows,2),4)+yUnit)+stat("Experimental cycles",g.cells)+stat("Still-air pressure decay",f(g.pressure_end_m)+" m");
+  $("title").textContent=names[key][0];
+  $("dots").textContent=obs?"● Raman pressure estimate":key.endsWith("_D")?"● From measured profiles":"● NASA measurement";
+  const message=obs?"Pressure is estimated from the product of mean density and temperature relative to the ambient product. The covariance bound covers only the unknown correlation. The dotted line marks ambient pressure.":key==="velocity_width_D"?"Distance between the two outer crossings of half the local centerline speed. Each field uses its own speed on the axis. A missing bracket leaves a blank.":key==="hot_radius_D"?"One-sided radius at half the local centerline temperature rise above ambient. This measurement does not locate the edge of all exhaust gas.":key==="axis_mps"?"The centerline speeds use the two velocity readings straddling the axis.":key==="radial_mps"?"The position is transverse to the axis. Missing velocity readings are excluded.":"Temperatures and densities are paired at the same positions and dates.";
+  $("meaning").textContent=message+" RMS errors above use the "+rows.length+" displayed locations with valid pairs only."+(active?" Both model curves use a finer set of centerline samples for drawing.":"");
+  if(names[key][3]){
+    const last=g.pressure_end_m/D()*dim();
+    $("meaning").textContent+=" The strip marks the modeled cycles in still air. "+(active&&last>6*dim()?"The train continues beyond this view.":"Green marks the final two weak cycles.")+" The last cycle ends at "+f(last,2)+" "+unit()+".";
+  }
+  $("segments").hidden=!obs;
+  if(obs){
+    const all=trial.profiles.pressure.map(([x,v,y],i)=>[x,v,y,baseline.profiles.pressure[i][2]]);
+    $("bands").innerHTML=table(["Position, "+unit(),"Readings","Bulk RMS","Experimental RMS"],[[0,1],[1,6],[6,all.at(-1)[0]]].map(([a,b])=>{
+      const part=all.filter(([x])=>x>a&&x<=b);
+      return cell([f(a*dim(),2)+" &lt; x ≤ "+f(b*dim(),2),part.length,f(rms(part,3),4),f(rms(part,2),4)]);
+    }));
+  }
+  const a1=trial.scores[key],a0=baseline.scores[key];
+  $("signal").textContent="All traverses and distances for this quantity · "+a1.pairs+" of "+a1.requested+" paired in the experimental calculation. The RMS error "+(a1.rms<a0.rms?"falls":a1.rms>a0.rms?"rises":"is unchanged")+" from "+f(a0.rms*scale(key),4)+" to "+f(a1.rms*scale(key),4)+yUnit+".";
+  $("details").innerHTML=table([axis()+" ("+unit()+")",obs?"Raman estimate":"Observation","Experimental","Bulk","Experimental error","Bulk error",...(obs?["Covariance bound"]:[])],rows.map(([x,v,e,b,q])=>cell([f(x,4),f(v,5),f(e,5),f(b,5),v==null||e==null?"—":f(e-v,5),v==null||b==null?"—":f(b-v,5),...(obs?[f(q,6)]:[])])));
+  $("original").href="thx5.html#"+pt+"/"+(pt==="1404"&&obs?"axis_K":key);
+  const data=[["Pressure decay · path, m","pressure_end_m"],["≥ 10% · path, m","ten_path_m"],["≥ 10% · width, m","ten_width_m"],
+    ["≥ 10% · volume, m³","ten_volume_m3"],["≥ 10% · mean temperature, K","ten_temperature_K"],["≥ 10% · mean Mach","ten_mach"],["Whole · path, m","path_m"],["Whole · width, m","width_m"]];
+  $("size").innerHTML=table(["Region","Still · experimental","Wind · experimental","Still · bulk","Wind · bulk"],data.map(([title,k])=>cell([title,...[g,trial.wind,a,baseline.wind].map(v=>f(v[k],k==="ten_temperature_K"?1:4))])));
+  const far=Math.max(...trial.profiles.raman.map(v=>v[2]),...trial.profiles.axis.filter(a=>a[1]!=null).map(a=>a[0]));
+  $("reach").textContent="The surveys reach "+f(far,2)+" D. The modeled 10% boundary lies at "+f(g.ten_path_D,1)+" D in still air. The far endpoint depends on the shared air uptake model. Regional means are weighted by volume.";
+}
+function comparisons(){
+  $("comparison").innerHTML=table(["Quantity","Bulk RMS","Experimental RMS","Experimental bias","Paired readings"],metrics().map(k=>{
+    const r=trial.scores[k],b=baseline.scores[k],unit=label(k);
+    return cell(['<button data-metric="'+k+'" aria-pressed="'+(key===k)+'">'+names[k][0]+(unit==="ratio"?"":" ("+unit+")")+'</button>',f(mult(b.rms,scale(k)),4),f(mult(r.rms,scale(k)),4),f(mult(r.bias,scale(k)),4),r.pairs+"/"+r.requested]);
+  }));
+  const trials=c.runs.slice(1),good=trials.filter(r=>r.still),main=good.filter(r=>r.label.startsWith("radial-"));
+  function span(v,n){const a=Math.min(...v),b=Math.max(...v);return a===b?f(a,n):f(a,n)+"–"+f(b,n)}
+  $("trialState").textContent=good.length+" of "+trials.length+" calculations reach decay. The "+main.length+" successful baseline grids give "+span(main.map(v=>v.still.cells),0)+" cycles and "+span(main.map(v=>v.still.pressure_end_m),3)+" m in still air. The pressure loss rate is assumed.";
+  const failed=trials.filter(r=>!r.still);
+  $("trialReason").textContent=failed.map(r=>identify(r)+" · "+(r.reason||r.stop)).join(". ");
+  $("trialReason").hidden=!failed.length;
+  $("trials").innerHTML=table(["Trial","Stop","Cycles","Still, m","Wind, m","Min axial Mach","Pressure RMS","Hot radius RMS, D"],trials.map(r=>{
+    const title=r.still?'<button aria-pressed="'+(r===trial)+'" data-trial="'+r.label+'">'+identify(r)+'</button>':identify(r);
+    return cell([title,status(r),r.still?.cells??"—",f(r.still?.pressure_end_m),f(r.wind?.pressure_end_m),f(r.grid?.minimum_axial_mach),f(r.scores?.pressure_ratio.rms,4),f(r.scores?.hot_radius_D.rms,4)]).replace("<tr>",'<tr aria-current="'+(r===trial)+'">');
+  }));
+  const s=trial.settings,q=trial.grid.mixed;
+  $("balance").textContent=identify(trial)+". Handoff at "+s.mixed_handoff_diameters+" D with "+s.buffer_diameters+" D of additional buffer. Minimum axial Mach "+f(q.minimum_outgoing_axial_mach,4)+" across the check region. "+q.subsonic_stations+" sampled sections in the initial field have an axial Mach at or below one. The relative flux error is bounded by "+fmt(Math.max(q.maximum_flux_error,trial.grid.maximum_flux_error,trial.still.balance_error_bound,trial.wind.balance_error_bound))+". The greatest local stagnation pressure excess is "+fmt(trial.local_stagnation_excess)+".";
+  $("cycles").innerHTML=table(["Cycle","Still path to end, m","Peak pressure departure","Consecutive weak cycles"],trial.cycles.map(r=>cell([r[0],f(r[1],5),f(100*r[2],3)+"%",r[3]])));
+}
+function draw(){
+  series();chart();description();comparisons();
+  const frag=[pt,key,trial.label,$("plane").value,dim(),near?"near":"all"].join("/");
+  if(location.hash!=="#"+frag)history.replaceState(null,"","#"+frag);
+}
+function restore(){
+  const [point,k,r,p,u,z]=location.hash.slice(1).split("/");
+  near=z==="near";$("unit").value=u==="50.8"?"50.8":"1";choose(point,k,r,p);
+}
+function save(name,type,body){
+  const el=document.createElement("a"),url=URL.createObjectURL(new Blob([body],{type}));
+  el.download="thx5-"+pt+"-"+trial.label+"-"+name;el.href=url;el.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
+}
+function config(w){
+  const b={...c.input,case_id:c.input.case_id+"-mixed-"+trial.label+"-wy"+w+".0-wz0.0",wind_mps:[0,w,0],march:trial.settings,verification_rings:[]};
+  save(w?"wind.json":"still.json","application/json",JSON.stringify(b,null,2)+"\n");
+}
+$("save").onclick=()=>{
+  const heads=["point","trial","property","traverse","position_"+unit(),"unit","observation","experimental","bulk","pressure_covariance_bound","production_allowed"];
+  const a=rows.map(row=>[pt,trial.label,key,$("plane").value,row[0],label(key),...row.slice(1),false]);
+  save(key+".csv","text/csv;charset=utf-8",[heads,...a].map(line=>line.join(",")).join("\n")+"\n");
+};
+$("cycleCSV").onclick=()=>{
+  const heads=["point","trial","wind_mps","cycle","start_m","end_m","end_D","peak_departure_over_ambient","consecutive_weak","production_allowed"];
+  const data=trial.cycles.map(([id,x,dp,weak],i)=>[pt,trial.label,0,id,i?trial.cycles[i-1][1]:0,x,x/D(),dp,weak,false]);
+  save("cycles.csv","text/csv;charset=utf-8",[heads,...data].map(line=>line.join(",")).join("\n")+"\n");
+};
+$("still").onclick=()=>config(0);$("wind").onclick=()=>config(50);
+$("near").onclick=()=>{near=!near;draw()};
+$("unit").onchange=()=>choose(pt,key,trial.label,$("plane").value);
+$("point").onchange=()=>choose($("point").value,key,trial.label);
+$("measure").onchange=()=>choose(pt,$("measure").value,trial.label);
+$("trial").onchange=()=>choose(pt,key,$("trial").value,$("plane").value);
+$("plane").onchange=draw;
+function review(metric,t,plane){
+  choose(pt,metric,t,plane);$("measure").focus({preventScroll:true});$("controls").scrollIntoView({block:"start"});
+}
+$("comparison").onclick=e=>{const k=e.target.dataset.metric;if(k)review(k,trial.label)};
+$("trials").onclick=e=>{const k=e.target.dataset.trial;if(k)review(key,k,$("plane").value)};
+window.addEventListener("hashchange",restore);
+window.addEventListener("resize",()=>requestAnimationFrame(chart));
+restore();
+</script>
+</body></html>

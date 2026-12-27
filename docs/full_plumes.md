@@ -6,6 +6,7 @@
 [Explore original runs](coverage/full.html) ·
 [Pressure treatment](coverage/pressure_adjustment_v1.csv) · [Mixing limits](coverage/mixing_limits_v1.csv) ·
 [Measured widths and gas properties](coverage/thx5.html) ·
+[Off-design pressure measurements](coverage/mixed.html) ·
 [Air intake sensitivity](coverage/shear_sensitivity_v1.csv) · [Cold jets](coverage/round_jets.html) ·
 [Pressure limits](coverage/pressure_limits.html) · [Subsonic pockets](mixed_pressure.md) ·
 [Overlay still air and wind](coverage/full.html#T2-A2-G2-under-wind?pair=10) ·
@@ -1973,6 +1974,18 @@ gives 0.88. It misses later oscillations. On [the underexpanded jet](coverage/th
 the pressure trials disagree on whether a train reaches decay.
 Both results keep the count blank. The [measurement record](validation/supplements/nasa_thx5_survey_v1/README.md)
 describes the model inputs, surveyed quantities and available distances.
+
+The [experimental pressure calculation](coverage/mixed.html#1664/pressure_ratio/radial-64//1/near)
+carries the gas across an internal subsonic region at 1664. Its
+finest survey grid predicts 1.81 times ambient at the first pressure
+peak. Over 65 locations the RMS pressure error falls from 0.205 to
+0.097 times ambient. The error in the width at half speed grows from
+0.240 to 0.328 diameters. On [the other nozzle](coverage/mixed.html#1404/pressure_ratio)
+the pressure error rises slightly and the later peaks are out of phase.
+The [trial record](validation/supplements/mixed_start_v1/README.md)
+compares both pressure histories, the gas and the reach in each wind.
+The 10% distances agree because both use the same downstream mixing
+model. Keep the experimental cell count separate.
 
 The [10% concentration comparison](coverage/mixing.html#dilution)
 uses two jets with exit speeds of 4.04 and 28.6 m/s. The estimated

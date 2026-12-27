@@ -1,7 +1,8 @@
 # Pressure cells through a subsonic pocket
 
 [Coverage matrix](product_suite_master_plan_v1.md) · [Sizing guide](full_plumes.md) ·
-[Original pressure limits](coverage/pressure_limits.html) · [Measurements](coverage/thx5.html#1664/pressure_ratio)
+[Original pressure limits](coverage/pressure_limits.html) · [Measurements](coverage/thx5.html#1664/pressure_ratio) ·
+[Compare both pressure calculations](coverage/mixed.html)
 
 A supersonic jet can develop a region where the axial velocity is
 less than the local sound speed. The usual downstream calculation
@@ -68,6 +69,24 @@ the input keeps all of its grids. The short two-dimensional domain
 is much more expensive at high resolution than an ordinary march.
 A change of exit diameter or upstream conditions triggers a new
 solution when applied in the command line.
+
+## How sensitive is the result?
+
+[Compare 24 calculations per nozzle](validation/supplements/mixed_start_v1/README.md).
+For 1664, the seven baseline grids span 14–20 cycles. On the 48-
+and 64-ring grids the train ends at about 0.562 m in still air.
+Moving the switch too far upstream can stop the calculation.
+The pressure RMS error at 64 rings is about half that of the bulk
+field. The centerline speed error increases from 57 to 96 m/s.
+The model overestimates the first compression and gives a poorer
+estimate of hot radius. For the underexpanded nozzle, the later
+pressure oscillations disagree with the sparse measurements.
+
+Use **First 6 D** in the [measurement viewer](coverage/mixed.html)
+to compare the first compression, or select a radial temperature
+traverse to see where the jet is too wide or too narrow. Both input
+buttons use the exact selected trial. The example above uses
+[16 rings](coverage/mixed.html#1664/pressure_ratio/radial-16//1/near).
 
 ## What crosses the interface?
 

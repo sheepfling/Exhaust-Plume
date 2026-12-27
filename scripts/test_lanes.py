@@ -253,6 +253,7 @@ TEST_LANES = (
             "tests/src/validation/test_angular_expansion.py",
             "tests/src/validation/test_nasa_thx5.py",
             "tests/src/validation/test_thx5_survey.py",
+            "tests/src/validation/test_mixed_trials.py",
             "tests/src/validation/test_product_lane_validation.py",
             "tests/src/validation/test_pytest_junit_summary.py",
             "tests/src/validation/test_provider_comparisons.py",
