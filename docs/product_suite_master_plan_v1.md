@@ -837,8 +837,8 @@ The [original survey](coverage/plume_sizes_v1.csv) retains its inputs and outcom
 
 #### How much does the chosen endpoint matter?
 
-The
-[recovery table](coverage/mixing_limits_v1.csv) has nine recovery events at each of 7,826 settings. Choose the last of three events to combine the exhaust, temperature and speed limits.
+The [recovery table](coverage/mixing_limits_v1.csv) has nine recovery events at each of 7,826
+settings. Choose the last of three events to combine the exhaust, temperature and speed limits.
 All 27 combinations use the same pressure treatment and one extended mixing calculation.
 All extensions passed the numerical checks.
 
