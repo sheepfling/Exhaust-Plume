@@ -268,6 +268,7 @@ ROADMAP_VERIFICATION_FILES = (
   'docs/validation/supplements/nasa_thx5_survey_v1/raman.csv',
   'docs/validation/supplements/nasa_thx5_survey_v1/velocity.csv',
   'docs/validation/supplements/nasa_thx5_survey_v1/comparison.json',
+  'docs/validation/supplements/mixed_start_v1/protocol.json',
   'scripts/validate_zaman_jets.py',
   'scripts/coverage_round_jets.html',
   'tests/src/validation/test_zaman_jets.py',

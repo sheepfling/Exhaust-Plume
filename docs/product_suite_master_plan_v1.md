@@ -438,7 +438,12 @@ covers 125 supersonic launches with exit pressure from one quarter
 to four times ambient, excluding pressure-matched parallel outlets.
 Run six radial grids and four changes to the calculation at each launch.
 Require agreement on decay and check both winds independently before
-using any of the conditional geometry. This work is in progress.
+using any of the conditional geometry. The first 48-ring check on
+the 4∶1 parallel jet at 101,325 Pa continued oscillating near the
+outer boundary for 30,000 iterations. Starting the safeguarded
+acceleration even when that oscillation persists brought the residual
+below 10⁻⁸. The revised solver also passed the 16-ring check on the
+25∶1 cone at 20 km. The full set is in progress.
 
 **Work next on the largest limits to sizing.** The
 [pressure limit study](coverage/pressure_limits.html) identifies

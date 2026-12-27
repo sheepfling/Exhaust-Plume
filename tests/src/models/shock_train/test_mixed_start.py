@@ -227,6 +227,26 @@ def test_projected_lip_shares_one_wind_independent_grid_and_preserves_area():
 ####
 
 
+def test_contact_oscillation_can_settle_without_changing_any_steady_flux():
+  # A 25:1 cone at 20 km. The pressure wave reflects near the edge
+  # after the handoff. The outlet buffer must settle too.
+  c = _case(16, .718, 25., family='cone', handoff=5., buffer_diameters=2.5,
+            axial_refinement=.2, max_iterations=3500).with_conditions(altitude_km=20.)
+  assert isinstance(c.march, m.MixedStart)
+  e = _exit(c)
+  options = c.march.model_copy(update={'accelerate': False, 'max_iterations': 2000})
+  with pytest.raises(ValueError, match='iteration limit'):
+    m._inlet(e, c.ambient_pressure_Pa, options, c.lip_slope)
+  ####
+  train, report = m.solve_mixed_train(e, c.ambient_pressure_Pa, c.march, exit_lip_slope=c.lip_slope)
+  assert train.stop == AnnularStop.DECAY and train.cells[-1].weak_count == 2
+  assert report.maximum_flux_error < 1.e-8 and report.stationary_residual <= 1.e-8
+  assert report.maximum_local_enthalpy_deviation < 1.e-12
+  assert report.minimum_outgoing_axial_mach > 1.001
+  assert all(cell.outlet_total_pressure_Pa <= cell.inlet_total_pressure_Pa for cell in train.cells)
+####
+
+
 def test_unconfirmed_outlet_and_incompatible_launches_fail_closed(pocket):
   c = pocket.case
   with pytest.raises(ValueError, match='supersonic handoff'):

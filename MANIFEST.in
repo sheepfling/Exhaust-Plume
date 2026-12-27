@@ -163,6 +163,7 @@ include scripts/validate_thx5_survey.py
 include scripts/coverage_thx5.html
 include tests/src/validation/test_thx5_survey.py
 recursive-include docs/validation/supplements/nasa_thx5_survey_v1 *.md *.json *.csv
+recursive-include docs/validation/supplements/mixed_start_v1 *.md *.json *.csv
 include scripts/validate_zaman_jets.py
 include scripts/coverage_round_jets.html
 include tests/src/validation/test_zaman_jets.py

@@ -143,7 +143,12 @@ in a moving frame.
 
 Only the stationary result is interpreted. Pseudo-time and the optional
 [Anderson acceleration](https://doi.org/10.1137/10078356X) describe
-the iteration. Neither predicts elapsed plume time. Two successive
+the iteration. Neither predicts elapsed plume time. A reflected wave
+can keep the outer contact moving even after the upstream flow
+settles. After 10 iterations per axial column, try acceleration every
+10 steps if the residual is below 0.1. After 30 iterations per column,
+also try it for larger residuals. Each proposal must produce a physical
+state and pass the same residual safeguard before use. Two successive
 checks of the maximum absolute dimensionless residual, including
 boundary motion, must be at most 10⁻⁸. The complete domain must carry
 forward flow. At and beyond the handoff, all axial face states and

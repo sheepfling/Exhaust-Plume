@@ -366,7 +366,12 @@ class _Domain:
       predictor, movement, *_ = self.residual(q+dt*delta, area+dt*change)
       q = q+.5*dt*(delta+predictor)
       area = area+.5*dt*(change+movement)
-      if self.options.accelerate and i%10 == 9 and i > self.columns*10 and 1.e-8 < error < .1:
+      # A reflected wave can leave a persistent oscillation at the
+      # outer contact. Waiting indefinitely for a small residual would
+      # disable acceleration precisely on these grids. After a longer
+      # startup, let the same safeguarded step try to damp this mode.
+      ready = i > 10*self.columns and (error < .1 or i > 30*self.columns)
+      if self.options.accelerate and ready and i%10 == 9 and error > 1.e-8:
         diff = np.r_[(dt*(delta+predictor)).ravel(), dt*(change+movement)]
         q, area = self._accelerate(q, area, diff, history, max(abs(delta).max(), abs(change).max()))
       ####
