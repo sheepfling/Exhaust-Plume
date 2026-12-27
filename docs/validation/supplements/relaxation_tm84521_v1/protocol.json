@@ -1,0 +1,24 @@
+{
+  "schema": "relaxation-tm-84521-v1",
+  "parent_sha256": "0971bcf714645a4e53e6ebc6997a8cb254ce393e9cbb2bcdc9defa3cca3330c8",
+  "observations_sha256": "5df50cd59c2a07d64da69db6b55fbd20a9640c463c11bc0fc32dc79b4d755b58",
+  "known": "This sensitivity check follows earlier centerline, spacing and contraction tests. The first 13 scored off-axis traces give 0.00564 modeled and 0.05596 observed downstream pressure variation normalized by ambient at the default contraction. These data informed the question. This is neither a holdout nor a fit.",
+  "question": "How much do predicted shock decay, gas dimensions and pressure changes in the measured interval depend on radial velocity relaxation and radial resolution?",
+  "selection": "Use all 25 off-axis launch conditions and all 29 nonzero offsets, including measurements outside the predicted core. Recompute the 32-ring and 64-ring trials, changing only the radial relaxation coefficient in both the stationary entrance and downstream march. Set no floor on amplitude and use the original stopping limits. Hold the contraction exponent at its standard value. Keep each original refusal and each new refusal.",
+  "rings": [
+    32,
+    64
+  ],
+  "rates": [
+    0,
+    0.125,
+    0.25,
+    0.5
+  ],
+  "reference": 0.25,
+  "contraction": 1,
+  "comparisons": "Match all four rates and both resolutions at the same input. Only include a launch in aggregate comparisons if the parent passed its ten tests and all eight new trials reached two successive complete cycles within 1% of ambient in every core ring, passed the flux, outlet and local pressure checks and supplied the full coupled interval. Verify both reference trials against the parent. Report the number of included launches and traverses and the exact stops. Give one vote per launch for size and one per measured profile for pressure. Never substitute a different grid.",
+  "quantities": "Report counts, pressure decay in exit diameters along the coupled plume, maximum widths and paths for the 10% gas and entire mixing envelope. Retain local pressure predictions at the measured positions. Compare RMS pressure error and variation in each half about its own mean by the same rules as the parent. Use root mean square across profiles for the errors and standard deviations. Report paired count and distance changes relative to the 0.25 control, including their range.",
+  "limits": "Small numerical error does not establish physically correct late shocks. Zero imposed relaxation still permits dissipation by shocks, the finite grid and mixing. The measurement window cannot establish the model's 1% endpoint. This diagnostic adds no fields or settings to the sizing guide. No retuning or model selection.",
+  "production_claim_allowed": false
+}
