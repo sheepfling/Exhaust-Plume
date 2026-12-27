@@ -1,0 +1,23 @@
+{
+  "schema": "sonic-transfer-v1",
+  "entrance_report_sha256": "c50682f3b1836f2edcc8fefd3dde84fc37b7eafc894cf3c1ff2ed1cc459ce387",
+  "contact_protocol_sha256": "ba605b959f4a0be1dbaefb57da7d63c9ae6065befbb3917d723852b55d6a385d",
+  "known": "At a 4.6 reservoir to ambient pressure ratio the 64-ring calculation reached an axial sonic limit near 3.73 diameters after an outgoing transfer at 3 and a buffer ending at 3.5. At 4.8 and 5 this grid refused a contact. All other long-entrance trials reached decay, including the later transfer at 4.5 diameters on 16 rings. The two 32-ring contact startup trials at 5 reached decay. Other contact tests are in progress.",
+  "selection": "Use every unresolved long entrance before any startup correction, even if another test recovers a pressure field. Only a setting with no earlier qualifying field can use this calculation in the guide. Retain each previous decision and report the sensitivity of every successful common grid.",
+  "reservoir_ratios": [
+    4.6,
+    4.8,
+    5
+  ],
+  "handoff_D": 4.5,
+  "late_handoff_D": 6,
+  "method": "Use the existing later control at 4.5 diameters as the common handoff. Move the later control by the same increment of 1.5 diameters. The stationary domain can then include the second sonic pocket. Keep all other physical inputs, resolution, buffer, forward outlet checks, budgets, conservation tolerances and pressure decay criteria. Use the two-sided startup from the contact test throughout. Run every trial including repeats at all three ratios.",
+  "checks": [
+    "radial-12",
+    "radial-32",
+    "radial-64"
+  ],
+  "reference": "Require radial-16 to reproduce the earlier late trial at the identical mesh and 4.5-diameter handoff. Require all main trials and three slower controls to qualify. At fixed grid and transfer, keep the same count and at most 0.1% change in pressure distance for each of four winds as in the contact test. Compare different handoffs separately, without imposing equality across discretizations. Keep the gas on the 32-ring field only after all checks pass.",
+  "limits": "This comparison tests sensitivity to where the stationary solver ends. Passing it cannot validate the physical exit state, gas, damping, wind law or late pressure or concentration distances. No new operating conditions or measurements.",
+  "production_claim_allowed": false
+}
