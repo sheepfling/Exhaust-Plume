@@ -1,0 +1,28 @@
+{
+  "schema": "sonic-entrance-v1",
+  "purpose": "Explore the seven choked controls where increasing the iteration limit alone cannot resolve a sonic or outlet constraint. The original results and separate large pressure mismatch pilots were seen.",
+  "baseline_sha256": "462571baeb5a887984403a6ebc7a131b5240ba1751ef7fd9e058dc8445955780",
+  "continuation_sha256": "9605c274f5bcdde33dd5de045c4d01527549aad98847a24f1f4b4b625716a351",
+  "plan_sha256": "a85caa183c44e4fd22c55e01952e6ee43449b4d682430cbebc7ee653bd577426",
+  "selection": "Use every source in the thirty choked controls that still lacks pressure decay after the continuation study. Keep the same discharge state at the inlet, the same gas and the four original winds.",
+  "reservoir_ratios": [
+    3.8,
+    4,
+    4.2,
+    4.4,
+    4.6,
+    4.8,
+    5
+  ],
+  "winds_mps": [
+    0,
+    1,
+    5,
+    50
+  ],
+  "handoff_D": 3,
+  "late_handoff_D": 4.5,
+  "grid": "Extend the mixed domain to three exit diameters and the later control to four and a half. Preserve the original axial cell size, buffer length and 60000 iteration ceiling. The six radial grids and four perturbations must each reach two consecutive complete cycles within one percent of ambient. Retain failed trials.",
+  "field": "Use the original 32 ring reference only if all ten trials pass. Check the same three mixing resolutions, geometry, thermodynamics, conservation and identity of adjacent sections for every field. Compare to the original bulk estimate. Report the result as a separate follow-up on these same operating points. No new measured evidence.",
+  "production_claim_allowed": false
+}
