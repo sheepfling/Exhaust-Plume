@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 from enum import Enum
-from math import isfinite, sqrt
+from math import isclose, isfinite, sqrt
 
 from exhaust_plume.models.moc.euler_two_sided_conservative_residual_solve import (
   MocEulerTwoSidedConservativeResidualSolveIteration,
@@ -345,6 +345,30 @@ def _points_match(
 ####
 
 
+def _same_measurement(
+  replay: MocEulerTwoSidedInterfaceResponse,
+  saved: MocEulerTwoSidedInterfaceResponse,
+  result: MocEulerTwoSidedConservativeResidualSolveResult,
+) -> bool:
+  """Check each displacement and flux, including signs at individual samples."""
+  return bool(
+    replay.sample_count == saved.sample_count
+    and all(
+      isclose(first, second, rel_tol=1.0e-9, abs_tol=1.0e-13)
+      for first, second in zip(
+        replay.normal_displacements_m, saved.normal_displacements_m, strict=True,
+      )
+    )
+    and all(
+      _close(first, second)
+      for first, second in zip(
+        _scaled_vector(replay, result), _scaled_vector(saved, result), strict=True,
+      )
+    )
+  )
+####
+
+
 def _measure(
   field: MocEulerTwoSidedFieldIterationResult,
   law_request: MocEulerTwoSidedInterfaceLawRequest,
@@ -352,7 +376,11 @@ def _measure(
 ) -> MocEulerTwoSidedInterfaceResponse:
   response_result = build_solver_owned_euler_two_sided_interface_response(
     field,
-    replace(law_request, require_conservative_flux_closure=False),
+    replace(
+      law_request,
+      require_conservative_flux_closure=False,
+      geometry_override_points_m=None,
+    ),
   )
   if response_result.response is None:
     raise ValueError(response_result.message)
@@ -432,7 +460,7 @@ def _trial(
       f'{next_field.status.value}'
     )
   ####
-  measured = _measure(next_field, trial_request, result)
+  measured = _measure(next_field, law_request, result)
   vector = _scaled_vector(measured, result)
   return trial_response, next_field, measured, _norm(vector), vector
 ####
@@ -516,7 +544,7 @@ def _shape_trial(
       f'{next_field.status.value}'
     )
   ####
-  measured = _measure(next_field, trial_request, result)
+  measured = _measure(next_field, law_request, result)
   vector = _scaled_vector(measured, result)
   return trial_response, next_field, measured, _norm(vector), vector
 ####
@@ -591,6 +619,7 @@ def measure_moc_euler_two_sided_conservative_residual(
     )
   ####
   current = initial
+  applied_motion = False
   record_lineage_verified = True
   response_lineage_verified = True
   residual_vector_verified = initial_response.signed_residuals_available
@@ -661,6 +690,12 @@ def measure_moc_euler_two_sided_conservative_residual(
       ####
       response_lineage_verified = response_lineage_verified and bool(
         trial_response.prior_shock_boundary is current.shock_boundary
+        and _same_measurement(trial_response, record.response, result)
+        and _same_measurement(measured, record.measured_response, result)
+        and _points_match(
+          measured.next_shock_boundary.shock_points_m,
+          record.measured_response.next_shock_boundary.shock_points_m,
+        )
         and _points_match(
           trial_response.next_shock_boundary.shock_points_m,
           record.response.next_shock_boundary.shock_points_m,
@@ -681,6 +716,10 @@ def measure_moc_euler_two_sided_conservative_residual(
       if not response_lineage_verified:
         raise ValueError('record response or exact-field lineage disagreed')
       ####
+      applied_motion = applied_motion or (
+        trial_response.maximum_normal_displacement_m
+        > request.moving_request.position_tolerance_m
+      )
       measured_norm = _norm(measured_vector)
       if record.residual_norm_after is None:
         raise ValueError('record did not retain residual_norm_after')
@@ -757,7 +796,35 @@ def measure_moc_euler_two_sided_conservative_residual(
   ####
   try:
     final_response = _measure(current, request.law_request, result)
-    final_norm = _norm(_scaled_vector(final_response, result))
+    final_vector = _scaled_vector(final_response, result)
+    final_norm = _norm(final_vector)
+    if result.converged:
+      moving = request.moving_request
+      fixed = final_response.maximum_normal_displacement_m <= moving.position_tolerance_m
+      stationary = (
+        fixed and moving.allow_stationary_equilibrium
+        and final_response.stationary_equilibrium_candidate
+      )
+      if (
+        final is not current or result.final_response is None
+        or result.final_response.prior_shock_boundary is not final.shock_boundary
+        or not _same_measurement(final_response, result.final_response, result)
+        or not _points_match(
+          final_response.next_shock_boundary.shock_points_m,
+          result.final_response.next_shock_boundary.shock_points_m,
+        )
+      ):
+        raise ValueError('terminal response differs from the last exact field')
+      ####
+      if (
+        fixed != result.terminal_fixed_point_verified
+        or (moving.require_terminal_fixed_point and not fixed)
+        or (moving.require_interface_motion and not (applied_motion or stationary))
+        or any(abs(value) > 1.0 for value in final_vector)
+      ):
+        raise ValueError('terminal motion, fixed point or component tolerances failed')
+      ####
+    ####
   except (ArithmeticError, FloatingPointError, TypeError, ValueError) as error:
     return _failure(
       MocEulerTwoSidedConservativeResidualAuditStatus.RESIDUAL_FAILURE,

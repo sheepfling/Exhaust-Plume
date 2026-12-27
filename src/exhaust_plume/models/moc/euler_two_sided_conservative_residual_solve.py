@@ -1212,6 +1212,7 @@ def _law_result(
   measurement_request = replace(
     law_request,
     require_conservative_flux_closure=False,
+    geometry_override_points_m=None,
   )
   return build_solver_owned_euler_two_sided_interface_response(
     field,
@@ -1322,10 +1323,8 @@ def solve_euler_two_sided_conservative_residual(
       full_response,
       request.moving_request,
     )
-    motion = full_response.maximum_normal_displacement_m > (
-      request.moving_request.position_tolerance_m
-    )
-    motion_seen = motion_seen or motion
+    # A predicted displacement is not an applied front update. Count only
+    # accepted movements followed by a verified field solve.
     terminal_zero = full_response.maximum_normal_displacement_m <= (
       request.moving_request.position_tolerance_m
     )
@@ -1430,7 +1429,9 @@ def solve_euler_two_sided_conservative_residual(
           f'{candidate.status.value}'
         )
       ####
-      measurement = _law_result(candidate, trial_law_request)
+      # Reapply the original law. Reusing the trial coordinates or its
+      # shortened pseudo-step would bias the fixed-point check.
+      measurement = _law_result(candidate, request.law_request)
       measured_response = measurement.response
       if measured_response is None:
         raise ValueError(measurement.message)
@@ -1486,7 +1487,9 @@ def solve_euler_two_sided_conservative_residual(
           f'{candidate.status.value}'
         )
       ####
-      measurement = _law_result(candidate, trial_law_request)
+      # Reapply the original law. Reusing the trial coordinates or its
+      # shortened pseudo-step would bias the fixed-point check.
+      measurement = _law_result(candidate, request.law_request)
       measured_response = measurement.response
       if measured_response is None:
         raise ValueError(measurement.message)
@@ -1704,7 +1707,8 @@ def solve_euler_two_sided_conservative_residual(
         continue
       ####
     ####
-    if not accepted or accepted_field is None or accepted_measurement is None:
+    if (not accepted or accepted_field is None or accepted_measurement is None
+        or accepted_response is None):
       record = MocEulerTwoSidedConservativeResidualSolveIteration(
         iteration_index=iteration_index,
         step_fraction=accepted_step,
@@ -1796,7 +1800,7 @@ def solve_euler_two_sided_conservative_residual(
     # front-limit lane, where the last shape/directional correction can land
     # inside all dimensional tolerances while its aggregate norm is near
     # floating-point resolution.
-    accepted_motion = accepted_measurement.maximum_normal_displacement_m > (
+    accepted_motion = accepted_response.maximum_normal_displacement_m > (
       request.moving_request.position_tolerance_m
     )
     motion_seen = motion_seen or accepted_motion

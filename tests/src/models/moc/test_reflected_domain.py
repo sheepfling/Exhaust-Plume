@@ -255,6 +255,7 @@ from exhaust_plume.validation.moc_euler_two_sided_entropy_refinement import (
 )
 from exhaust_plume.validation.moc_euler_two_sided_conservative_residual import (
   MocEulerTwoSidedConservativeResidualAuditStatus,
+  measure_moc_euler_two_sided_conservative_residual,
 )
 from exhaust_plume.validation.moc_euler_two_sided_terminal_closure import (
   MocEulerTwoSidedTerminalClosureAuditStatus,
@@ -4887,6 +4888,9 @@ def test_global_closure_can_consume_signed_conservative_residual_line_search():
       maximum_interface_iterations=1,
       use_conservative_residual_line_search=True,
       maximum_residual_backtracks=2,
+      # A near-front probe gives a descent direction. The energy balance
+      # is still open by more than two orders of magnitude.
+      downstream_probe_fraction=1.0e-5,
       normal_momentum_tolerance_Pa=1.0e-2,
     )
   )
@@ -4911,6 +4915,8 @@ def test_global_closure_can_consume_signed_conservative_residual_line_search():
   assert record.directional_jacobian_verified
   assert record.jacobian_probe_residual_norm is not None
   assert record.step_source == 'directional-least-squares-correction'
+  assert record.measured_response is not None
+  assert record.measured_response.maximum_energy_flux_residual_W_m2 > 10.0
   assert residual.production_claim_allowed is False
   assert result.physical_closure_verified is False
   assert result.chain_promotion_blocked
@@ -4935,6 +4941,11 @@ def test_global_conservative_residual_success_requires_independent_audit():
       maximum_field_iterations=3,
       maximum_interface_iterations=1,
       use_conservative_residual_line_search=True,
+      # Compare the two shock traces at the front itself.
+      downstream_probe_fraction=0.0,
+      require_conservative_flux_closure=True,
+      require_interface_motion=False,
+      allow_stationary_equilibrium=True,
     )
   )
 
@@ -4948,6 +4959,14 @@ def test_global_conservative_residual_success_requires_independent_audit():
   assert result.conservative_residual_audit is not None
   assert result.conservative_residual_audit.converged
   assert result.conservative_residual_audit.local_consistency_verified
+  residual = result.conservative_residual_result
+  assert residual.records == ()
+  assert residual.terminal_fixed_point_verified
+  assert residual.final_response is not None
+  assert residual.final_response.maximum_energy_flux_residual_W_m2 <= 0.1
+  assert not measure_moc_euler_two_sided_conservative_residual(
+    replace(residual, terminal_fixed_point_verified=False),
+  ).converged
   assert result.physical_closure_verified is False
   assert result.chain_promotion_blocked
   assert result.production_claim_allowed is False
@@ -5134,12 +5153,15 @@ def test_conservative_residual_accepts_closed_trial_on_last_iteration():
       maximum_shape_controls=8,
       maximum_residual_backtracks=3,
       pseudo_time_step_s=2.0e-5,
-      downstream_probe_fraction=5.0e-6,
+      use_conservative_residual_directional_correction=False,
+      # Sample close enough to the front to satisfy the 0.1 W/m² energy
+      # gate on both sides of the much tighter momentum threshold.
+      downstream_probe_fraction=6.0e-8,
       # This fixture places the first exact response just outside the
       # declared momentum band and the accepted one just inside it.  The
       # value is intentionally a strict physical tolerance, not a rounded
       # claim of closure for the default interior-probe lane.
-      normal_momentum_tolerance_Pa=0.02352721,
+      normal_momentum_tolerance_Pa=0.00028075,
     )
   )
 
@@ -5160,6 +5182,19 @@ def test_conservative_residual_accepts_closed_trial_on_last_iteration():
     <= residual.request.moving_request.normal_momentum_tolerance_Pa
   )
   assert residual.final_response is record.measured_response
+  assert record.response.maximum_normal_displacement_m > 1.0e-5
+  assert 0.0 < record.measured_response.maximum_normal_displacement_m < 1.0e-8
+  assert record.measured_response.maximum_energy_flux_residual_W_m2 < 0.1
+  assert result.conservative_residual_audit is not None
+  assert result.conservative_residual_audit.converged
+  # Pinning the trial geometry a second time would report zero motion.
+  pinned = replace(
+    record.measured_response,
+    normal_displacements_m=(0.0,) * record.measured_response.sample_count,
+  )
+  assert not measure_moc_euler_two_sided_conservative_residual(
+    replace(residual, final_response=pinned),
+  ).converged
   assert residual.chain_promotion_blocked
   assert residual.production_claim_allowed is False
 ####
@@ -9321,18 +9356,75 @@ def test_coupled_euler_builder_preserves_global_closure_lineage():
 ####
 
 
-def test_global_coupled_downstream_candidate_keeps_feedback_gate_explicit():
-  closure = _global_physical_closure_for_mixed_regime()
-  mixed_request = build_reflected_domain_mixed_regime_boundary_request(closure)
-  result = solve_reflected_domain_global_coupled_downstream(
+def test_integrated_flux_uses_the_net_transport_on_each_physical_surface():
+  # Opposite contributions at the outlet cancel before normalizing.
+  # Splitting a face cannot reduce the reported mass, momentum or energy error.
+  zero = np.zeros(4)
+  residual = np.ones((1, 1, 4))
+  inlet = np.full(4, -9.)
+  outlet = np.full(4, 10.)
+  direct = [[zero], [outlet], [zero], [inlet]]
+  split = [[zero], [outlet + 1.e6, np.full(4, -1.e6)], [zero], [inlet]]
+  for surfaces in direct, split:
+    error = coupled_euler._integrated_conservation_error(residual, surfaces, zero)
+    assert error == pytest.approx(1. / 19., rel=1.e-14)
+    correction = np.full(4, -1.)
+    assert coupled_euler._integrated_conservation_error(
+      residual - 1., surfaces, correction
+    ) == 0.
+    # Both a missing cell residual and an unbalanced volume source remain visible.
+    assert coupled_euler._integrated_conservation_error(
+      residual - 1., surfaces, zero
+    ) == error
+    assert coupled_euler._integrated_conservation_error(
+      residual, surfaces, correction
+    ) == pytest.approx(.05, rel=1.e-14)
+  ####
+####
+
+
+def _local_subsonic_downstream(closure, mixed_request, *, outlet_ratio=1.):
+  """Use a specified subsonic outlet for positive trace-consumption tests.
+
+  The terminal control section supplies the ambient pressure in this
+  local fixture. Extrapolating the outlet instead leaves no admissible
+  subsonic characteristic root, as the separate gap regression checks.
+  """
+  pressure = mixed_request.control_section.samples[-1].static_pressure_Pa
+  return solve_reflected_domain_global_coupled_downstream(
     closure,
     reference_total_temperature_K=1500.0,
-    ambient_pressure_Pa=mixed_request.control_section.samples[-1].static_pressure_Pa,
+    ambient_pressure_Pa=pressure,
+    outlet_static_pressure_Pa=outlet_ratio * pressure,
     axial_cell_count=8,
     transverse_cell_count=4,
     max_pseudo_iterations=400,
     max_shape_iterations=12,
   )
+####
+
+
+def test_subsonic_field_balances_the_integrated_flux_with_a_lower_outlet_pressure():
+  closure = _global_physical_closure_for_mixed_regime()
+  mixed = build_reflected_domain_mixed_regime_boundary_request(closure)
+  result = _local_subsonic_downstream(closure, mixed, outlet_ratio=0.975)
+  assert result.converged
+  assert result.coupled_request is not None
+  assert result.coupled_field_audit is not None
+  audit = result.coupled_field_audit
+  assert audit.converged
+  assert audit.global_net_conservation_verified
+  assert result.coupled_request.euler_residual_tolerance == 5.0e-4
+  assert max(audit.global_net_conservation_relative_residual) <= 5.0e-4
+  assert not result.global_coupling_verified
+  assert not result.production_claim_allowed
+####
+
+
+def test_global_coupled_downstream_candidate_keeps_feedback_gate_explicit():
+  closure = _global_physical_closure_for_mixed_regime()
+  mixed_request = build_reflected_domain_mixed_regime_boundary_request(closure)
+  result = _local_subsonic_downstream(closure, mixed_request)
 
   assert result.status is (
     MocReflectedDomainGlobalCoupledDownstreamStatus
@@ -9340,6 +9432,13 @@ def test_global_coupled_downstream_candidate_keeps_feedback_gate_explicit():
   )
   assert result.converged
   assert result.closure_lineage_verified
+  assert result.coupled_request is not None
+  assert result.coupled_request.inlet_boundary_mode is (
+    MocReflectedDomainCoupledEulerInletBoundaryMode.SUBSONIC_CHARACTERISTIC
+  )
+  assert result.coupled_request.outlet_static_pressure_Pa == (
+    mixed_request.control_section.samples[-1].static_pressure_Pa
+  )
   assert result.local_coupled_field_verified
   assert result.mixed_regime_boundary_reference is not None
   assert result.mixed_regime_boundary_reference.request is (
@@ -9367,15 +9466,7 @@ def test_global_coupled_downstream_candidate_keeps_feedback_gate_explicit():
 def test_global_coupled_downstream_retains_a_separate_full_state_boundary_trace():
   closure = _global_physical_closure_for_mixed_regime()
   mixed_request = build_reflected_domain_mixed_regime_boundary_request(closure)
-  result = solve_reflected_domain_global_coupled_downstream(
-    closure,
-    reference_total_temperature_K=1500.0,
-    ambient_pressure_Pa=mixed_request.control_section.samples[-1].static_pressure_Pa,
-    axial_cell_count=8,
-    transverse_cell_count=4,
-    max_pseudo_iterations=400,
-    max_shape_iterations=12,
-  )
+  result = _local_subsonic_downstream(closure, mixed_request)
 
   assert result.converged
   trace = result.downstream_boundary_trace
@@ -9417,15 +9508,7 @@ def test_global_coupled_downstream_retains_a_separate_full_state_boundary_trace(
 def test_global_mixed_regime_state_consumer_replays_full_trace_without_promotion():
   closure = _global_physical_closure_for_mixed_regime()
   mixed_request = build_reflected_domain_mixed_regime_boundary_request(closure)
-  downstream = solve_reflected_domain_global_coupled_downstream(
-    closure,
-    reference_total_temperature_K=1500.0,
-    ambient_pressure_Pa=mixed_request.control_section.samples[-1].static_pressure_Pa,
-    axial_cell_count=8,
-    transverse_cell_count=4,
-    max_pseudo_iterations=400,
-    max_shape_iterations=12,
-  )
+  downstream = _local_subsonic_downstream(closure, mixed_request)
 
   consumed = consume_reflected_domain_global_mixed_regime_state(
     closure,
@@ -9590,15 +9673,8 @@ def test_global_mixed_regime_state_consumer_replays_full_trace_without_promotion
 def test_global_mixed_regime_state_consumer_fresh_solves_from_full_state_trace():
   closure = _global_physical_closure_for_mixed_regime()
   mixed_request = build_reflected_domain_mixed_regime_boundary_request(closure)
-  downstream = solve_reflected_domain_global_coupled_downstream(
-    closure,
-    reference_total_temperature_K=1500.0,
-    ambient_pressure_Pa=mixed_request.control_section.samples[-1].static_pressure_Pa,
-    axial_cell_count=8,
-    transverse_cell_count=4,
-    max_pseudo_iterations=400,
-    max_shape_iterations=12,
-  )
+  # A 1% back-pressure change exercises a nonuniform geometry trace.
+  downstream = _local_subsonic_downstream(closure, mixed_request, outlet_ratio=1.01)
   consumed = consume_reflected_domain_global_mixed_regime_state(
     closure,
     downstream,
@@ -9665,15 +9741,7 @@ def test_global_mixed_regime_state_consumer_fresh_solves_from_full_state_trace()
 def test_global_mixed_regime_entropy_compatible_trace_uses_live_boundary_law():
   closure = _global_physical_closure_for_mixed_regime()
   mixed_request = build_reflected_domain_mixed_regime_boundary_request(closure)
-  downstream = solve_reflected_domain_global_coupled_downstream(
-    closure,
-    reference_total_temperature_K=1500.0,
-    ambient_pressure_Pa=mixed_request.control_section.samples[-1].static_pressure_Pa,
-    axial_cell_count=8,
-    transverse_cell_count=4,
-    max_pseudo_iterations=400,
-    max_shape_iterations=12,
-  )
+  downstream = _local_subsonic_downstream(closure, mixed_request)
   consumed = consume_reflected_domain_global_mixed_regime_state(
     closure,
     downstream,
@@ -9873,15 +9941,7 @@ def test_global_mixed_regime_fixed_flux_handoff_fails_closed_on_entropy_loss():
 def test_global_mixed_regime_state_equation_audit_retains_all_four_channels():
   closure = _global_physical_closure_for_mixed_regime()
   mixed_request = build_reflected_domain_mixed_regime_boundary_request(closure)
-  downstream = solve_reflected_domain_global_coupled_downstream(
-    closure,
-    reference_total_temperature_K=1500.0,
-    ambient_pressure_Pa=mixed_request.control_section.samples[-1].static_pressure_Pa,
-    axial_cell_count=8,
-    transverse_cell_count=4,
-    max_pseudo_iterations=400,
-    max_shape_iterations=12,
-  )
+  downstream = _local_subsonic_downstream(closure, mixed_request)
   consumed = consume_reflected_domain_global_mixed_regime_state(
     closure,
     downstream,
@@ -9955,15 +10015,7 @@ def test_global_mixed_regime_state_equation_audit_retains_all_four_channels():
 def test_global_mixed_regime_upstream_state_target_probe_is_dimensional_only():
   closure = _global_physical_closure_for_mixed_regime()
   mixed_request = build_reflected_domain_mixed_regime_boundary_request(closure)
-  downstream = solve_reflected_domain_global_coupled_downstream(
-    closure,
-    reference_total_temperature_K=1500.0,
-    ambient_pressure_Pa=mixed_request.control_section.samples[-1].static_pressure_Pa,
-    axial_cell_count=8,
-    transverse_cell_count=4,
-    max_pseudo_iterations=400,
-    max_shape_iterations=12,
-  )
+  downstream = _local_subsonic_downstream(closure, mixed_request)
   consumed = consume_reflected_domain_global_mixed_regime_state(
     closure,
     downstream,
@@ -10052,9 +10104,12 @@ def test_global_mixed_regime_upstream_conservative_reconciliation_blocks_on_inle
     -2835.03087584,
     abs=1.0e-8,
   )
-  assert compatibility.signed_invariant_gap_m_s == pytest.approx(
-    0.768401173788,
-    abs=1.0e-9,
+  # Subtract the two independently checked full-precision invariants.
+  # Rounding either speed to the displayed digits changes this small gap.
+  assert compatibility.signed_invariant_gap_m_s > 0.
+  assert compatibility.signed_invariant_gap_m_s == (
+    compatibility.outgoing_invariant_m_s
+    - compatibility.admissible_outgoing_invariant_max_m_s
   )
   compatibility_report = compatibility.as_report()
   assert compatibility_report['physical_closure_verified'] is False
@@ -10105,15 +10160,7 @@ def test_global_mixed_regime_upstream_conservative_reconciliation_blocks_on_inle
 def test_global_mixed_regime_state_feedback_consumes_only_pressure_geometry_projection():
   closure = _global_physical_closure_for_mixed_regime()
   mixed_request = build_reflected_domain_mixed_regime_boundary_request(closure)
-  downstream = solve_reflected_domain_global_coupled_downstream(
-    closure,
-    reference_total_temperature_K=1500.0,
-    ambient_pressure_Pa=mixed_request.control_section.samples[-1].static_pressure_Pa,
-    axial_cell_count=8,
-    transverse_cell_count=4,
-    max_pseudo_iterations=400,
-    max_shape_iterations=12,
-  )
+  downstream = _local_subsonic_downstream(closure, mixed_request)
   consumer = consume_reflected_domain_global_mixed_regime_state(
     closure,
     downstream,
@@ -10396,15 +10443,7 @@ def test_solver_owned_uniform_ambient_support_closes_fresh_global_feedback_resol
 def test_global_mixed_regime_state_coupled_step_consumes_state_before_global_projection():
   closure = _global_physical_closure_for_mixed_regime()
   mixed_request = build_reflected_domain_mixed_regime_boundary_request(closure)
-  downstream = solve_reflected_domain_global_coupled_downstream(
-    closure,
-    reference_total_temperature_K=1500.0,
-    ambient_pressure_Pa=mixed_request.control_section.samples[-1].static_pressure_Pa,
-    axial_cell_count=8,
-    transverse_cell_count=4,
-    max_pseudo_iterations=400,
-    max_shape_iterations=12,
-  )
+  downstream = _local_subsonic_downstream(closure, mixed_request)
 
   result = run_reflected_domain_global_mixed_regime_state_coupled_step(
     closure,
@@ -10452,15 +10491,7 @@ def test_global_mixed_regime_state_coupled_step_consumes_state_before_global_pro
 def test_global_mixed_regime_state_coupled_step_consumes_exact_upstream_equation_target():
   closure = _global_physical_closure_for_mixed_regime()
   mixed_request = build_reflected_domain_mixed_regime_boundary_request(closure)
-  downstream = solve_reflected_domain_global_coupled_downstream(
-    closure,
-    reference_total_temperature_K=1500.0,
-    ambient_pressure_Pa=mixed_request.control_section.samples[-1].static_pressure_Pa,
-    axial_cell_count=8,
-    transverse_cell_count=4,
-    max_pseudo_iterations=400,
-    max_shape_iterations=12,
-  )
+  downstream = _local_subsonic_downstream(closure, mixed_request)
   baseline_consumer = consume_reflected_domain_global_mixed_regime_state(
     closure,
     downstream,
@@ -10523,15 +10554,7 @@ def test_global_mixed_regime_state_coupled_step_consumes_exact_upstream_equation
 def test_global_mixed_regime_moving_state_step_reconciles_solver_owned_geometry():
   closure = _global_physical_closure_for_mixed_regime()
   mixed_request = build_reflected_domain_mixed_regime_boundary_request(closure)
-  downstream = solve_reflected_domain_global_coupled_downstream(
-    closure,
-    reference_total_temperature_K=1500.0,
-    ambient_pressure_Pa=mixed_request.control_section.samples[-1].static_pressure_Pa,
-    axial_cell_count=8,
-    transverse_cell_count=4,
-    max_pseudo_iterations=400,
-    max_shape_iterations=12,
-  )
+  downstream = _local_subsonic_downstream(closure, mixed_request)
 
   result = run_reflected_domain_global_mixed_regime_moving_state_coupled_step(
     closure,
@@ -11125,15 +11148,7 @@ def test_global_mixed_regime_downstream_shock_side_offset_refinement_is_cross_ca
 def test_global_mixed_regime_upstream_state_equation_consumes_live_free_boundary_target():
   closure = _global_physical_closure_for_mixed_regime()
   mixed_request = build_reflected_domain_mixed_regime_boundary_request(closure)
-  downstream = solve_reflected_domain_global_coupled_downstream(
-    closure,
-    reference_total_temperature_K=1500.0,
-    ambient_pressure_Pa=mixed_request.control_section.samples[-1].static_pressure_Pa,
-    axial_cell_count=8,
-    transverse_cell_count=4,
-    max_pseudo_iterations=400,
-    max_shape_iterations=12,
-  )
+  downstream = _local_subsonic_downstream(closure, mixed_request)
   consumed = consume_reflected_domain_global_mixed_regime_state(
     closure,
     downstream,
@@ -11217,15 +11232,7 @@ def test_global_mixed_regime_upstream_state_equation_consumes_live_free_boundary
 def test_global_mixed_regime_upstream_characteristic_frame_keeps_subsonic_trace_out_of_moc():
   closure = _global_physical_closure_for_mixed_regime()
   mixed_request = build_reflected_domain_mixed_regime_boundary_request(closure)
-  downstream = solve_reflected_domain_global_coupled_downstream(
-    closure,
-    reference_total_temperature_K=1500.0,
-    ambient_pressure_Pa=mixed_request.control_section.samples[-1].static_pressure_Pa,
-    axial_cell_count=8,
-    transverse_cell_count=4,
-    max_pseudo_iterations=400,
-    max_shape_iterations=12,
-  )
+  downstream = _local_subsonic_downstream(closure, mixed_request)
   consumed = consume_reflected_domain_global_mixed_regime_state(
     closure,
     downstream,
@@ -11304,15 +11311,7 @@ def test_global_mixed_regime_upstream_characteristic_frame_keeps_subsonic_trace_
 def test_global_mixed_regime_characteristic_frame_can_consume_fresh_field_cells():
   closure = _global_physical_closure_for_mixed_regime()
   mixed_request = build_reflected_domain_mixed_regime_boundary_request(closure)
-  downstream = solve_reflected_domain_global_coupled_downstream(
-    closure,
-    reference_total_temperature_K=1500.0,
-    ambient_pressure_Pa=mixed_request.control_section.samples[-1].static_pressure_Pa,
-    axial_cell_count=8,
-    transverse_cell_count=4,
-    max_pseudo_iterations=400,
-    max_shape_iterations=12,
-  )
+  downstream = _local_subsonic_downstream(closure, mixed_request)
   consumed = consume_reflected_domain_global_mixed_regime_state(
     closure,
     downstream,
@@ -12466,15 +12465,7 @@ def test_global_mixed_regime_joint_fixed_point_rechecks_every_feedback_closure()
 def test_global_mixed_regime_transonic_interface_admits_subsonic_frame_without_coercion():
   closure = _global_physical_closure_for_mixed_regime()
   mixed_request = build_reflected_domain_mixed_regime_boundary_request(closure)
-  downstream = solve_reflected_domain_global_coupled_downstream(
-    closure,
-    reference_total_temperature_K=1500.0,
-    ambient_pressure_Pa=mixed_request.control_section.samples[-1].static_pressure_Pa,
-    axial_cell_count=8,
-    transverse_cell_count=4,
-    max_pseudo_iterations=400,
-    max_shape_iterations=12,
-  )
+  downstream = _local_subsonic_downstream(closure, mixed_request)
   consumed = consume_reflected_domain_global_mixed_regime_state(
     closure,
     downstream,
@@ -14035,8 +14026,14 @@ def test_all_subsonic_local_field_records_outlet_and_inlet_boundary_sensitivity(
     'max_pseudo_iterations': 400,
     'max_shape_iterations': 12,
   }
+  # Vary a single boundary at a time. Only a full-state inlet pairs
+  # with both outlets here. Extrapolation without a subsonic outlet
+  # condition has a separate no-root regression.
   extrapolated_outlet = solve_reflected_domain_global_coupled_downstream(
     closure,
+    inlet_boundary_mode=(
+      MocReflectedDomainCoupledEulerInletBoundaryMode.FULL_STATE_RUSANOV
+    ),
     **common,
   )
   full_state_inlet = solve_reflected_domain_global_coupled_downstream(
@@ -14079,8 +14076,14 @@ def test_all_subsonic_local_field_records_outlet_and_inlet_boundary_sensitivity(
   assert characteristic_field.production_claim_allowed is False
   assert pressure_outlet.coupled_request is not None
   assert extrapolated_outlet.coupled_request is not None
-  assert extrapolated_outlet.coupled_request.inlet_boundary_mode is (
+  assert pressure_outlet.coupled_request.inlet_boundary_mode is (
     MocReflectedDomainCoupledEulerInletBoundaryMode.SUBSONIC_CHARACTERISTIC
+  )
+  assert pressure_field.static_pressure_by_cell_Pa == (
+    characteristic_field.static_pressure_by_cell_Pa
+  )
+  assert extrapolated_outlet.coupled_request.inlet_boundary_mode is (
+    MocReflectedDomainCoupledEulerInletBoundaryMode.FULL_STATE_RUSANOV
   )
   assert full_state_inlet.coupled_request is not None
   assert full_state_inlet.coupled_request.inlet_boundary_mode is (
@@ -14097,7 +14100,7 @@ def test_all_subsonic_local_field_records_outlet_and_inlet_boundary_sensitivity(
   outlet_pressure_relative_change = max(
     abs(pressure - baseline_pressure) / max(abs(baseline_pressure), 1.0)
     for pressure, baseline_pressure in zip(
-      pressure_field.static_pressure_by_cell_Pa,
+      full_state_field.static_pressure_by_cell_Pa,
       baseline.static_pressure_by_cell_Pa,
       strict=True,
     )
@@ -14105,7 +14108,7 @@ def test_all_subsonic_local_field_records_outlet_and_inlet_boundary_sensitivity(
   outlet_boundary_displacement_m = max(
     max(abs(x - baseline_x), abs(y - baseline_y))
     for (x, y), (baseline_x, baseline_y) in zip(
-      pressure_field.free_boundary_points_m,
+      full_state_field.free_boundary_points_m,
       baseline.free_boundary_points_m,
       strict=True,
     )
@@ -14355,15 +14358,7 @@ def test_all_subsonic_control_pressure_outlet_truncation_is_not_transversely_sta
 def test_global_mixed_regime_moving_upstream_state_equation_corrector_consumes_combined_residuals():
   closure = _global_physical_closure_for_mixed_regime()
   mixed_request = build_reflected_domain_mixed_regime_boundary_request(closure)
-  downstream = solve_reflected_domain_global_coupled_downstream(
-    closure,
-    reference_total_temperature_K=1500.0,
-    ambient_pressure_Pa=mixed_request.control_section.samples[-1].static_pressure_Pa,
-    axial_cell_count=8,
-    transverse_cell_count=4,
-    max_pseudo_iterations=400,
-    max_shape_iterations=12,
-  )
+  downstream = _local_subsonic_downstream(closure, mixed_request)
 
   result = (
     run_reflected_domain_global_mixed_regime_moving_upstream_state_equation_corrector(
@@ -31825,15 +31820,7 @@ def test_global_euler_shock_boundary_recloses_constrained_interior_front_shape()
 def test_global_mixed_regime_state_feedback_keeps_geometry_solver_owned():
   closure = _global_physical_closure_for_mixed_regime()
   mixed_request = build_reflected_domain_mixed_regime_boundary_request(closure)
-  downstream = solve_reflected_domain_global_coupled_downstream(
-    closure,
-    reference_total_temperature_K=1500.0,
-    ambient_pressure_Pa=mixed_request.control_section.samples[-1].static_pressure_Pa,
-    axial_cell_count=8,
-    transverse_cell_count=4,
-    max_pseudo_iterations=400,
-    max_shape_iterations=12,
-  )
+  downstream = _local_subsonic_downstream(closure, mixed_request)
   consumer = consume_reflected_domain_global_mixed_regime_state(
     closure,
     downstream,
@@ -31843,6 +31830,7 @@ def test_global_mixed_regime_state_feedback_keeps_geometry_solver_owned():
     closure,
     downstream,
     consumer=consumer,
+    boundary_condition_options={'consume_target_geometry': False},
     consumer_id='test-global-mixed-regime-state-feedback-v1',
   )
 
@@ -31902,15 +31890,59 @@ def test_global_mixed_regime_state_feedback_keeps_geometry_solver_owned():
     boundary_condition_options={'consume_target_geometry': True},
   )
   assert requested_geometry.status is (
-    MocReflectedDomainGlobalMixedRegimeStateFeedbackStatus.GLOBAL_RESOLVE_FAILURE
+    MocReflectedDomainGlobalMixedRegimeStateFeedbackStatus
+    .COMPLETED_RESEARCH_PRESSURE_GEOMETRY_FEEDBACK
   )
-  assert requested_geometry.pressure_geometry_projection_requested is True
-  assert requested_geometry.pressure_geometry_projection_consumed_verified is False
-  assert requested_geometry.fresh_global_resolve_verified is False
+  assert requested_geometry.pressure_geometry_projection_requested
+  assert requested_geometry.pressure_geometry_projection_consumed_verified
+  assert requested_geometry.fresh_global_resolve_verified
+  assert requested_geometry.boundary_condition is not None
+  assert requested_geometry.boundary_condition.target_geometry_consumed
   assert requested_geometry.global_coupling_verified is False
   assert requested_geometry.chain_promotion_blocked
   assert requested_geometry.production_claim_allowed is False
-  assert 'boundary tangent residuals' in requested_geometry.message
+
+  # The fresh solve and acceptance of its tangent are independent gates.
+  strict = measure_reflected_domain_global_mixed_regime_state_feedback(
+    closure,
+    downstream,
+    consumer=consumer,
+    consumer_id='test-global-mixed-regime-state-feedback-tangent-v1',
+    boundary_condition_options={
+      'consume_target_geometry': True,
+      'tangent_tolerance_rad': 1.0e-12,
+    },
+  )
+  assert strict.status is (
+    MocReflectedDomainGlobalMixedRegimeStateFeedbackStatus
+    .PRESSURE_GEOMETRY_CONSUMPTION_FAILURE
+  )
+  assert strict.pressure_geometry_projection_requested
+  assert strict.fresh_global_resolve_verified
+  assert not strict.pressure_geometry_projection_consumed_verified
+  assert not strict.global_coupling_verified
+  assert strict.chain_promotion_blocked
+  assert not strict.production_claim_allowed
+
+  unfinished = measure_reflected_domain_global_mixed_regime_state_feedback(
+    closure,
+    downstream,
+    consumer=consumer,
+    consumer_id='test-global-mixed-regime-state-feedback-budget-v1',
+    boundary_condition_options={
+      'consume_target_geometry': True,
+      'maximum_boundary_iterations': 1,
+    },
+  )
+  assert unfinished.status is (
+    MocReflectedDomainGlobalMixedRegimeStateFeedbackStatus.GLOBAL_RESOLVE_FAILURE
+  )
+  assert unfinished.pressure_geometry_projection_requested
+  assert not unfinished.pressure_geometry_projection_consumed_verified
+  assert not unfinished.fresh_global_resolve_verified
+  assert not unfinished.global_coupling_verified
+  assert unfinished.chain_promotion_blocked
+  assert not unfinished.production_claim_allowed
 ####
 
 
@@ -32910,6 +32942,7 @@ def test_subsonic_characteristic_coupled_field_is_independently_auditable():
   request = build_reflected_domain_coupled_euler_free_boundary_request(
     compatible_request,
     reference_total_temperature_K=1500.0,
+    outlet_static_pressure_Pa=compatible_request.ambient_pressure_Pa,
     axial_cell_count=8,
     transverse_cell_count=4,
     max_pseudo_iterations=400,
@@ -33248,15 +33281,7 @@ def test_actual_ambient_target_stays_below_solver_owned_placement_gate():
 def test_global_mixed_regime_upstream_state_equation_consumes_exact_trace_and_entropy():
   closure = _global_physical_closure_for_mixed_regime()
   mixed_request = build_reflected_domain_mixed_regime_boundary_request(closure)
-  downstream = solve_reflected_domain_global_coupled_downstream(
-    closure,
-    reference_total_temperature_K=1500.0,
-    ambient_pressure_Pa=mixed_request.control_section.samples[-1].static_pressure_Pa,
-    axial_cell_count=8,
-    transverse_cell_count=4,
-    max_pseudo_iterations=400,
-    max_shape_iterations=12,
-  )
+  downstream = _local_subsonic_downstream(closure, mixed_request)
   consumed = consume_reflected_domain_global_mixed_regime_state(
     closure,
     downstream,

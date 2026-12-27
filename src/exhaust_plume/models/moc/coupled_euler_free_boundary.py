@@ -19,7 +19,7 @@ from dataclasses import dataclass, field, replace
 from enum import Enum
 import hashlib
 import json
-from math import hypot, isfinite, log, sqrt
+from math import fsum, hypot, isfinite, log, sqrt
 from types import MappingProxyType
 from typing import Any
 
@@ -6785,6 +6785,29 @@ def _validate_conservative_state_profile_frame(
 ####
 
 
+def _integrated_conservation_error(
+  residual: np.ndarray,
+  boundary_faces: list[list[np.ndarray]],
+  source: np.ndarray,
+) -> float:
+  """Check the four flux balances using the same physical surfaces as the audit.
+
+  A recirculating stream can enter and leave through different faces of
+  one surface. Its two contributions cancel before computing the flux
+  scale. Otherwise dividing by the sum of all unsigned face fluxes makes
+  the test less stringent on a finer boundary mesh.
+  """
+  surfaces = np.asarray([
+    [fsum(float(flux[k]) for flux in faces) for k in range(4)]
+    for faces in boundary_faces
+  ])
+  scale = np.maximum(np.sum(np.abs(surfaces), axis=0) + np.abs(source), 1.0e-12)
+  net = np.asarray([fsum(values) for values in surfaces.T]) + source
+  cell_sum = np.asarray([fsum(residual[..., k].flat) for k in range(4)])
+  return float(np.max(np.maximum(np.abs(cell_sum), np.abs(net)) / scale))
+####
+
+
 def _cell_residuals(
   states: np.ndarray,
   points: np.ndarray,
@@ -6822,7 +6845,8 @@ def _cell_residuals(
 ]:
   axial_count, transverse_count = areas.shape
   residual = np.zeros_like(states)
-  global_boundary_flux_magnitude = np.zeros(4, dtype=float)
+  # Edge order is centerline, outlet, free surface, inlet.
+  boundary_faces: list[list[np.ndarray]] = [[], [], [], []]
   global_explicit_source_integral = np.zeros(4, dtype=float)
   wave_sums = np.zeros_like(areas)
   top_pressures = np.zeros(axial_count, dtype=float)
@@ -7194,7 +7218,7 @@ def _cell_residuals(
           or (edge_index == 2 and j == transverse_count - 1)
           or (edge_index == 3 and i == 0)
         ):
-          global_boundary_flux_magnitude += np.abs(flux)
+          boundary_faces[edge_index].append(flux)
         ####
         residual[i, j] += flux
         wave_sums[i, j] += wave * face_length
@@ -7284,13 +7308,8 @@ def _cell_residuals(
     ),
     dtype=float,
   )
-  global_integrated_residual = np.sum(residual, axis=(0, 1))
-  global_integrated_scale = np.maximum(
-    global_boundary_flux_magnitude + np.abs(global_explicit_source_integral),
-    1.0e-12,
-  )
-  global_relative_conservation_residual = float(
-    np.max(np.abs(global_integrated_residual) / global_integrated_scale)
+  global_relative_conservation_residual = _integrated_conservation_error(
+    residual, boundary_faces, global_explicit_source_integral
   )
   return (
     residual,
