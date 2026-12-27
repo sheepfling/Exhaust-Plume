@@ -1,0 +1,16 @@
+{
+  "id": "sonic-face-v1",
+  "stage": "Exploratory. The existing comparison and 12-ring pilots at several exit pressure ratios were seen before defining this study. No fitting or independent validation claim.",
+  "experiment": "../mercier_sonic_spacing_v1/protocol.json",
+  "experiment_sha256": "9d650b9436c341ba9a4f67a117e962f3b0376b17c259836ede513140c54a8713",
+  "numerics": "../mixed_start_v1/protocol.json",
+  "numerics_sha256": "38e5c532576bdda6adf000bedf3a6e6f9938cfd51f7bb3e0398038181939afa6",
+  "source": "Use every reservoir ratio, nozzle and gas from the spacing protocol. Inject the uniform sonic state on the physical inlet face. The exit is normal to the nozzle axis. Use no initial density drop. The ten launches are distinct from the warm-gas atlas.",
+  "grid": "Use the mixed-start atlas radial and perturbation trials with L = 1 diameter, the same energy, stationarity, supersonic outlet and conservation checks, and 32 rings for the conditional field. Use the mixing law from the spacing protocol. Follow complete cycles to the pressure limit with the original 1% criterion and two-cycle persistence. Retain all stops.",
+  "max_cells": 64,
+  "winds_mps": [0, 50],
+  "field": "Publish both wind mappings only where all ten pressure trials meet the mixed-flow admission rule. Test the gas field on each of the three aligned mixing grids, keeping only a nonoverlapping geometry with accepted handoffs. A wind result has no corresponding measurements.",
+  "scoring": "Use the original upstream period count at each of the nine matched settings. For the primary 32-ring prediction, report aggregate signed error, RMS error, mean absolute relative error and numerical interval coverage across fully admitted settings. Compare against the original 64-ring, 0.002 density drop control on the intersection where all fifteen earlier trials supported the early period. Show uncoupled and entrainment-coupled results separately. Do not infer an observation at 3.67 or use the measured spacing to change the model.",
+  "limits": "Schlieren periods constrain only the first few cycles in still air. Late cycles, wave attenuation, full extent, temperatures, wind and near-vacuum behavior remain unqualified.",
+  "production_claim_allowed": false
+}
