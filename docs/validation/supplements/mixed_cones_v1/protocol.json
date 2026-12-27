@@ -1,0 +1,31 @@
+{
+  "schema": "mixed-cones-v1",
+  "base": "../mixed_start_v1/protocol.json",
+  "base_sha256": "38e5c532576bdda6adf000bedf3a6e6f9938cfd51f7bb3e0398038181939afa6",
+  "known": "The earlier sweep stopped before one complete cycle on one or two fine grids at these two launches. Both had positive pressure mismatch and both passed the delayed diagnostic at 16 rings. The earlier results motivated the choice of geometry and interval.",
+  "targets": {
+    "T2-cone9-G2-P2": {
+      "area_ratio": 9,
+      "standard_handoff_D": 4,
+      "axial_sonic_rings": [
+        64
+      ]
+    },
+    "alt-cone-10km": {
+      "area_ratio": 4,
+      "standard_handoff_D": 3,
+      "axial_sonic_rings": [
+        48,
+        64
+      ]
+    }
+  },
+  "question": "Can the same finite volume calculation cross the compression when it covers more of the first cycle before starting the strictly supersonic march?",
+  "plan": "For each launch repeat all six radial grids at handoff 1.5 L and 2 L with L defined by the original protocol. Change only the length solved by the two-dimensional method. Keep the original physical buffer of L/2 beyond the handoff and the same axial step at each resolution. At 1.5 L repeat the three separate checks on outlet distance, axial resolution and downstream step. The 16-ring run at 1.5 L repeats the original delayed trial. Compare the physical outputs exactly.",
+  "handoff_D": 1.5,
+  "check_handoff_D": 2,
+  "trial_count": 15,
+  "retain": "Require all 15 trials, including both handoff distances, to pass the original pressure, stationarity, conservation, total pressure and decay gates. Couple the 32-ring 1.5 L pressure field to 0 and 50 m/s winds. Apply the original three mixing grid, unique ownership and conservation checks. Keep all failures. Publish no field for a failed launch. Exclude both settings from all additional coverage totals.",
+  "production_claim_allowed": false
+}
+
