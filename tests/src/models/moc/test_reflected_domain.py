@@ -4932,6 +4932,37 @@ def test_global_closure_can_consume_signed_conservative_residual_line_search():
 ####
 
 
+def test_closed_shock_trial_still_has_to_decrease_the_independently_measured_residual():
+  # The first full step on this near-front control meets the four
+  # component budgets but increases the scaled norm. Backtrack it.
+  result = solve_reflected_domain_global_two_sided_moving_interface(
+    MocReflectedDomainGlobalTwoSidedMovingInterfaceRequest(
+      closure=_global_physical_closure_for_mixed_regime(),
+      reference_total_temperature_K=1500.0,
+      downstream_probe_fraction=6.0e-8,
+      maximum_interface_iterations=1,
+      use_conservative_residual_line_search=True,
+      require_conservative_flux_closure=True,
+      require_entropy_transition=True,
+      consume_global_physical_field_for_downstream_probes=True,
+    )
+  )
+  residual = result.conservative_residual_result
+  assert residual is not None
+  assert len(residual.records) == 1
+  record = residual.records[0]
+  assert record.accepted
+  assert record.residual_descent_verified
+  assert record.residual_norm_after is not None
+  assert record.residual_norm_after < record.residual_norm_before
+  assert record.measured_response is not None
+  assert record.measured_response.conservative_flux_closure_verified
+  # A displacement below the position tolerance cannot certify motion.
+  assert not result.converged
+  assert not result.production_claim_allowed
+####
+
+
 def test_global_conservative_residual_success_requires_independent_audit():
   closure = _global_physical_closure_for_mixed_regime()
   result = solve_reflected_domain_global_two_sided_moving_interface(
@@ -10987,6 +11018,7 @@ def test_global_mixed_regime_upstream_state_equation_refinement_covers_cases():
         resolutions=((8, 4), (10, 5)),
         reference_total_temperature_K=1500.0,
         ambient_pressure_Pa=mixed_request.control_section.samples[-1].static_pressure_Pa,
+        downstream_options=dict(outlet_static_pressure_Pa=mixed_request.control_section.samples[-1].static_pressure_Pa),
       )
     )
   ####

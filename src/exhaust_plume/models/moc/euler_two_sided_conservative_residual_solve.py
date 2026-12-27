@@ -1518,12 +1518,13 @@ def solve_euler_two_sided_conservative_residual(
       )
       nonstrict_descent = after < full_norm
       descent = strict_descent if request.require_strict_descent else nonstrict_descent
-      if not descent and _residuals_verified(
+      # A closed trial can pass with less than the requested fractional
+      # improvement. The independent replay still requires a decrease.
+      # A stationary solution is handled before the line search.
+      if not descent and nonstrict_descent and _residuals_verified(
         measured_response,
         request.moving_request,
       ):
-        # A closed residual vector is admissible even when the final
-        # backtracked movement is below numerical descent resolution.
         descent = True
       ####
       if request.require_dimensioned_channel_descent and not (
