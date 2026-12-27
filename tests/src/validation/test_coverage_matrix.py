@@ -147,6 +147,66 @@ def test_conservation_table_separates_local_gates_from_chain_and_product_approva
 ####
 
 
+def test_wedge_handoffs_stop_at_the_first_mismatch_and_retain_the_ambient_target():
+  rows = _csv('wedge_boundaries_v1.csv')
+  assert [int(row['samples']) for row in rows] == [9, 17, 33, 65]
+  for row in rows:
+    assert row['production_allowed'] == 'no' and row['chain_promotion'] == 'blocked'
+    assert float(row['ambient_Pa']) == pytest.approx(101626.883, rel=1.e-7)
+    n = int(row['samples'])
+    if n == 65:
+      assert row['ambient_status'] == 'BOUNDARY_FAILURE'
+      assert not row['pair_status'] and not row['trial_status']
+      continue
+    ####
+    assert row['pair_status'] == 'ENTROPY_LINEAGE_FAILURE'
+    assert (row['plus_index'], row['minus_index']) == ('1', '0')
+    a, b = float(row['plus_total_pressure_Pa']), float(row['minus_total_pressure_Pa'])
+    assert float(row['relative_mismatch']) == pytest.approx(abs(a-b)/max(a,b), rel=1.e-5)
+    assert float(row['relative_mismatch']) > .02 > float(row['pressure_limit'])
+    assert float(row['forward_margin_m']) > 0.0 and row['pair_accepted'] == 'False'
+    if n == 33:
+      assert row['trial_status'] == 'FIELD_REQUIRED' and not row['trial_peak']
+      assert row['trial_polygons'] == '0' and not row['trial_conserved']
+    else:
+      assert row['trial_polygons'] == '7' and row['trial_conserved'] == 'False'
+      assert float(row['trial_peak']) > 0.1 and float(row['trial_limit']) == 0.01
+    ####
+  ####
+####
+
+
+def test_wedge_balance_reports_both_perimeters_without_promoting_the_source():
+  rows = _csv('wedge_balance_v1.csv')
+  lookup = {(int(r['samples']), int(r['level']), r['treatment']): r for r in rows}
+  assert len(rows) == len(lookup) == 24
+  for n in (9, 17, 33):
+    prior = 0.01
+    for level in (1, 2, 3, 4):
+      a, b = (lookup[n, level, label] for label in ('interpolated', 'centerline'))
+      for row in (a, b):
+        assert int(row['triangles']) == 4 * 4**level
+        assert int(row['characteristic_edges']) == int(row['perimeter_faces']) == 6 * 2**level
+        assert 2*int(row['shared_faces']) + int(row['perimeter_faces']) == 3*int(row['triangles'])
+        assert row['overlaps'] == '0' and float(row['limit']) == 0.01
+        assert row['chain_promotion'] == 'blocked' and row['production_allowed'] == 'no'
+        assert (row['local_check'] == 'pass') == (float(row['local_peak']) < .01)
+        assert (row['perimeter_check'] == 'pass') == (max(float(v) for k, v in row.items() if k.startswith('net_')) < .01)
+      ####
+      assert not a['centerline_offset_Pa'] and float(b['centerline_offset_Pa']) < 0.0
+      assert float(a['net_transverse_momentum']) > .01
+      assert float(b['net_transverse_momentum']) == 1.e-11
+      assert b['local_check'] == b['perimeter_check'] == 'pass'
+      assert 0.0 < float(b['local_peak']) < prior
+      prior = float(b['local_peak'])
+      for key in ('net_mass', 'net_axial_momentum', 'net_energy'):
+        assert a[key] == b[key]
+      ####
+    ####
+  ####
+####
+
+
 def test_reflected_shock_tangent_uses_only_the_geometry_and_rejects_irregular_spacing():
   from math import hypot
   from scripts.coverage_first_cell import _five_point_tangent

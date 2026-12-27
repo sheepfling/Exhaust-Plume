@@ -286,23 +286,176 @@ def _reflected(n):
 ####
 
 
-def _entropy(n):
-  shock = _euler_ambient_physical_field_fixture(n)
+def _wedge_checks(n, source):
+  """Compare the local and whole-domain flux tests on the identical mesh."""
+  from exhaust_plume.models.moc.euler_entropy_characteristic_field_refinement import (
+    refine_euler_ambient_first_wedge_entropy_characteristic_field as refine,
+  )
+  from exhaust_plume.validation.moc_euler_entropy_characteristic_field_refinement import (
+    measure_moc_euler_ambient_first_wedge_entropy_characteristic_field_refinement as measure,
+  )
+
+  limit = source.cell_residual_tolerance
+  for level in (1, 2, 3, 4):
+    default = refine(source, refinement_level=level)
+    for balanced in (False, True):
+      field = (
+        refine(source, refinement_level=level, balance_centerline_pressure=True)
+        if balanced else default
+      )
+      audit = measure(field)
+      if (
+        field.production_claim_allowed or not field.chain_promotion_blocked
+        or field.physical_closure_verified or audit.production_claim_allowed
+        or not audit.chain_promotion_blocked or audit.physical_closure_verified
+      ):
+        raise ValueError('Unexpected physical claim for an internal test')
+      ####
+      if (
+        not audit.solver_status_consistent or not audit.model_cell_residuals_match
+        or not audit.characteristic_geometry_verified or not audit.characteristic_compatibility_verified
+        or not audit.pressure_lineage_verified or not audit.cell_sample_lineage_verified
+        or not audit.topology_verified or not audit.cell_overlaps_verified or audit.cell_overlap_pair_count
+        or len(field.cells) != 4 * 4**level or len(field.edge_vertex_indices) != 6 * 2**level
+        or field.nodes[:len(source.nodes)] != source.nodes
+        or field.cells != default.cells or field.edge_vertex_indices != default.edge_vertex_indices
+        or (field.centerline_pressure_offset_Pa is not None) != balanced
+      ):
+        raise ValueError(f'Invalid refinement at {n} samples and level {level}')
+      ####
+      if balanced:
+        for i, j, _ in field.edge_vertex_indices:
+          if field.nodes[i] != default.nodes[i] or field.nodes[j] != default.nodes[j]:
+            raise ValueError('Centerline solve changed characteristic data')
+          ####
+        ####
+      ####
+      net, shared, exterior = _outer_balance(
+        (sample.vertices_xr_m, sample.states, sample.total_pressure_Pa)
+        for sample in field.cell_samples
+      )
+      worst = audit.maximum_cell_euler_residual
+      if (worst is None or not isfinite(worst) or shared*2+exterior != 3*len(field.cells)
+          or (balanced and net[2] > 1.e-11)):
+        raise ValueError('Unverified refined wedge fluxes')
+      ####
+      # Apply the same magnitude comparison to the whole boundary as an
+      # additional diagnostic. The nominal gate applies to each polygon.
+      yield dict(
+        samples=n, level=level, treatment='centerline' if balanced else 'interpolated',
+        triangles=len(field.cells), nodes=len(field.nodes), characteristic_edges=len(field.edge_vertex_indices),
+        shared_faces=shared, perimeter_faces=exterior, overlaps=audit.cell_overlap_pair_count,
+        centerline_offset_Pa='' if not balanced else float(f'{field.centerline_pressure_offset_Pa:.6g}'),
+        local_peak=float(f'{worst:.6g}'),
+        **{f'net_{key}': float(f'{max(value, 1.e-11):.6g}') for key, value in zip(
+          ('mass', 'axial_momentum', 'transverse_momentum', 'energy'), net, strict=True,
+        )},
+        limit=limit, local_check='pass' if audit.local_consistency_verified and worst < limit else 'open',
+        perimeter_check='pass' if max(net) < limit else 'open',
+        chain_promotion='blocked', production_allowed='no',
+      )
+    ####
+  ####
+####
+
+
+def wedge_handoffs():
+  """Test both original boundaries, independently of the interior pressure solve."""
+  from exhaust_plume.models.moc import (
+    solve_euler_ambient_attachment_wedge,
+    solve_euler_ambient_first_wedge_entropy_characteristic_continuation as advance,
+  )
+  from exhaust_plume.validation import (
+    measure_moc_euler_ambient_first_wedge_entropy_characteristic_continuation as measure,
+  )
+
+  for n in (9, 17, 33, 65):
+    shock = _euler_ambient_physical_field_fixture(n)
+    pressure = shock.downstream_static_pressure_Pa[0]
+    march = march_euler_ambient_boundary(shock, pressure)
+    row = dict(
+      samples=n, ambient_Pa=float(f'{pressure:.8g}'), ambient_status=march.status.name,
+      pair_status='', plus_index='', minus_index='', forward_margin_m='', plus_total_pressure_Pa='',
+      minus_total_pressure_Pa='', relative_mismatch='', pressure_limit='', pair_accepted='',
+      original_source='', trial_status='', trial_polygons='', trial_peak='', trial_limit='',
+      trial_conserved='', chain_promotion='blocked', production_allowed='no',
+    )
+    if not march.converged:
+      yield row
+      continue
+    ####
+    probe = solve_euler_ambient_attachment_wedge(shock, march)
+    row['pair_status'] = probe.status.name
+    crossing = next((p for p in probe.trials if p.forward_intersection), None)
+    if crossing is not None:
+      if crossing != probe.trials[-1] or crossing.forward_margin_m is None:
+        raise ValueError('The first forward characteristic crossing must be retained')
+      ####
+      i, j = crossing.plus_source_index, crossing.minus_source_index
+      p = shock.downstream_total_pressure_Pa[i]
+      q = march.boundary_samples[j].total_pressure_Pa
+      mismatch = abs(p-q)/max(p, q)
+      if (abs(crossing.relative_total_pressure_residual-mismatch) > 1.e-12
+          or crossing.entropy_compatible != (mismatch <= probe.pressure_tolerance)):
+        raise ValueError('Inconsistent total pressure at the first forward crossing')
+      ####
+      row.update(
+        plus_index=i, minus_index=j, forward_margin_m=float(f'{crossing.forward_margin_m:.6g}'),
+        plus_total_pressure_Pa=float(f'{p:.9g}'), minus_total_pressure_Pa=float(f'{q:.9g}'),
+        relative_mismatch=float(f'{mismatch:.6g}'), pressure_limit=probe.pressure_tolerance,
+        pair_accepted=crossing.accepted,
+      )
+    ####
+    # This is the original outgoing front. The solved transverse load
+    # is internal and grants no right to substitute a coarser trace.
+    original = _wedge_source(shock)
+    trial = advance(original, original.continuation_boundary, pressure, cycle_count=4)
+    if trial.physical_closure_verified or trial.production_claim_allowed or not trial.chain_promotion_blocked:
+      raise ValueError('Unpermitted continuation claim')
+    ####
+    row.update(original_source=original.status.name, trial_status=trial.status.name, trial_polygons=len(trial.cells))
+    if trial.cells:
+      audit = measure(trial)
+      if (not audit.status_consistent or not audit.cell_samples_verified
+          or not audit.cell_euler_residuals_finite or audit.maximum_cell_euler_residual is None
+          or not audit.fidelity_flags_verified or not audit.chain_promotion_blocked):
+        raise ValueError('Continuation trial cannot be independently reproduced')
+      ####
+      row.update(
+        trial_peak=float(f'{audit.maximum_cell_euler_residual:.6g}'),
+        trial_limit=trial.cell_residual_tolerance,
+        trial_conserved=audit.cell_euler_residuals_verified,
+      )
+    ####
+    yield row
+  ####
+####
+
+
+def _wedge_source(shock):
   source = assemble_euler_ambient_physical_field(shock, shock.downstream_static_pressure_Pa[0])
   remesh = solve_euler_ambient_first_wedge_characteristic_remesh(source)
   trial = solve_euler_ambient_first_wedge_entropy_carry(remesh)
-  result = solve_euler_ambient_first_wedge_entropy_characteristic_field(trial)
+  return solve_euler_ambient_first_wedge_entropy_characteristic_field(trial)
+####
+
+
+def _entropy(n, wedges=None):
+  result = _wedge_source(_euler_ambient_physical_field_fixture(n))
   audit = measure_moc_euler_ambient_first_wedge_entropy_characteristic_field(result)
   verified = (
     result.converged and audit.converged and audit.solver_status_consistent
     and audit.characteristic_geometry_verified and audit.variable_entropy_compatibility_verified
     and audit.pressure_lineage_verified
   )
+  if wedges is not None:
+    wedges.extend(_wedge_checks(n, result))
+  ####
   return _row('WP3-B', 'Variable-entropy first wedge', n, audit, 0.01, verified, result)
 ####
 
 
-def run_first_cell_checks(*, balances=None):
+def run_first_cell_checks(*, balances=None, wedges=None):
   seeds = {n: _first_cell(n) for n in (9, 17, 33)}
   chains = [_chain(n, seed, balances) for n, (seed, _) in seeds.items()]
   if balances is not None:
@@ -313,7 +466,7 @@ def run_first_cell_checks(*, balances=None):
   return [
     *(row for _, row in seeds.values()),
     *(_reflected(n) for n in seeds),
-    *(_entropy(n) for n in seeds),
+    *(_entropy(n, wedges) for n in seeds),
     *chains,
   ]
 ####

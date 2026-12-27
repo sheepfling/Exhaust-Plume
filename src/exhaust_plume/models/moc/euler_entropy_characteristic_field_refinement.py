@@ -9,9 +9,9 @@ closing its reflected boundary, shock, or physical plume.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import Enum
-from math import exp, isfinite, log
+from math import cos, exp, expm1, fsum, isfinite, log, sin, sqrt
 from typing import Any, Sequence
 
 import numpy as np
@@ -107,6 +107,7 @@ class MocEulerAmbientFirstWedgeEntropyCharacteristicFieldRefinementResult:
   cell_residual_tolerance: float = 1.0e-2
   pressure_lineage_tolerance: float = 1.0e-8
   message: str = ''
+  centerline_pressure_offset_Pa: float | None = None
 
   def __post_init__(self) -> None:
     if not isinstance(
@@ -183,6 +184,9 @@ class MocEulerAmbientFirstWedgeEntropyCharacteristicFieldRefinementResult:
         raise TypeError(f'{name} must be bool')
       ####
     ####
+    if self.centerline_pressure_offset_Pa is not None and not isfinite(self.centerline_pressure_offset_Pa):
+      raise ValueError('centerline pressure correction must be finite')
+    ####
     if self.physical_closure_verified or not self.chain_promotion_blocked or self.production_claim_allowed:
       raise ValueError('local refinement cannot claim physical or production closure')
     ####
@@ -235,6 +239,7 @@ class MocEulerAmbientFirstWedgeEntropyCharacteristicFieldRefinementResult:
       'converged': self.converged,
       'local_consistency_verified': self.local_consistency_verified,
       'refinement_level': self.refinement_level,
+      'centerline_pressure_offset_Pa': self.centerline_pressure_offset_Pa,
       'subdivision_side_count': self.subdivision_side_count,
       'node_count': self.node_count,
       'cell_count': self.cell_count,
@@ -449,17 +454,137 @@ def _interpolated_midpoint(
 ####
 
 
+def _balance_centerline_pressure(
+  nodes: list[MocEulerAmbientFirstWedgeEntropyCharacteristicNode],
+  parents: Sequence[tuple[int, int]],
+  triangles: Sequence[tuple[int, int, int]],
+  characteristic_edges: Sequence[tuple[int, int]],
+  tolerance_m: float,
+) -> float:
+  """Determine the free centerline pressure from transverse momentum.
+
+  The two coarse edges on the symmetry line share one quadratic pressure
+  coefficient. On each adjacent triangle its shape is 4 L_i L_j, where
+  L_i and L_j are the barycentric weights of the two axis corners. It
+  vanishes on the other sides, at every inherited node and on the entire
+  characteristic network. Midpoint bisection gives exact dyadic weights.
+  """
+  count = len(nodes) - len(parents)
+  axis = [i for i in range(count) if abs(nodes[i].point_m[1]) <= tolerance_m]
+  if len(axis) != 3:
+    raise ValueError('expected two source edges on the symmetry line')
+  ####
+  weights = np.zeros((len(nodes), len(axis)))
+  weights[axis, range(len(axis))] = 1.0
+  for k, (i, j) in enumerate(parents, count):
+    weights[k] = 0.5 * (weights[i] + weights[j])
+  ####
+  a, b, c = weights.T
+  shape = 4.0 * (a*b + b*c + c*a)
+  if any(shape[i] or shape[j] for i, j in characteristic_edges):
+    raise ValueError('centerline pressure shape alters a characteristic')
+  ####
+
+  # Orient the perimeter with the fluid on the left. Interior edges cancel.
+  perimeter: set[tuple[int, int]] = set()
+  for i, j, k in triangles:
+    x, y = nodes[i].point_m
+    u, v = nodes[j].point_m
+    r, s = nodes[k].point_m
+    if (u-x)*(s-y) < (v-y)*(r-x):
+      j, k = k, j
+    ####
+    for left, right in ((i, j), (j, k), (k, i)):
+      if (right, left) in perimeter:
+        perimeter.remove((right, left))
+      else:
+        perimeter.add((left, right))
+      ####
+    ####
+  ####
+
+  def pressure(node: MocEulerAmbientFirstWedgeEntropyCharacteristicNode) -> float:
+    g = node.state.gamma
+    return node.total_pressure_Pa * (1.0 + 0.5*(g-1.0)*node.state.mach**2)**(-g/(g-1.0))
+  ####
+
+  def transverse_momentum() -> tuple[float, float]:
+    # Integrate p (n_y + gamma M² sin(theta) n·u_hat) at face endpoints.
+    flux = []
+    for left, right in perimeter:
+      x, y = nodes[left].point_m
+      u, v = nodes[right].point_m
+      nx, ny = v-y, x-u
+      for idx in (left, right):
+        node = nodes[idx]
+        angle = node.state.theta_rad
+        normal = nx*cos(angle) + ny*sin(angle)
+        flux.append(0.5 * pressure(node) * (
+          ny + node.state.gamma * node.state.mach**2 * sin(angle) * normal
+        ))
+      ####
+    ####
+    return fsum(flux), fsum(map(abs, flux))
+  ####
+
+  # Symmetry makes the normal load linear in static pressure. Use the
+  # same endpoint rule as the flow audit, including all fine axis faces.
+  lengths = []
+  for left, right in perimeter:
+    if shape[left] or shape[right]:
+      for idx in (left, right):
+        if abs(nodes[idx].point_m[1]) > tolerance_m or abs(nodes[idx].state.theta_rad) > 1.e-10:
+          raise ValueError('nonaxial boundary in centerline pressure solve')
+        ####
+      ####
+      lengths.append(0.5*(shape[left]+shape[right])*(nodes[right].point_m[0]-nodes[left].point_m[0]))
+    ####
+  ####
+  length = fsum(lengths)
+  if length <= tolerance_m:
+    raise ValueError('no resolved centerline pressure degree of freedom')
+  ####
+  change = transverse_momentum()[0] / length
+  for idx, weight in enumerate(shape):
+    if not weight:
+      continue
+    ####
+    node = nodes[idx]
+    p = pressure(node) + weight * change
+    g = node.state.gamma
+    if not 0.0 < p < node.total_pressure_Pa:
+      raise ValueError('invalid static pressure from transverse momentum')
+    ####
+    mach = sqrt(2.0/(g-1.0) * expm1((g-1.0)/g * log(node.total_pressure_Pa/p)))
+    if not isfinite(mach) or mach <= 1.0:
+      raise ValueError('centerline balance leaves the supersonic domain')
+    ####
+    nodes[idx] = replace(
+      node, state=replace(node.state, mach=mach),
+      node_kind='centerline-pressure-balance',
+    )
+  ####
+  net, scale = transverse_momentum()
+  if not isfinite(net) or scale <= 0.0 or abs(net) > 1.e-12*scale:
+    raise ValueError('centerline correction failed transverse momentum recheck')
+  ####
+  return change
+####
+
+
 def refine_euler_ambient_first_wedge_entropy_characteristic_field(
   source_field: MocEulerAmbientFirstWedgeEntropyCharacteristicFieldResult,
   *,
   refinement_level: int = 2,
+  balance_centerline_pressure: bool = False,
 ) -> MocEulerAmbientFirstWedgeEntropyCharacteristicFieldRefinementResult:
   """Refine the bounded four-triangle field by characteristic midpoint solves.
 
   Each level bisects all triangle edges conformingly. Midpoints on inherited
   ``C+``/``C-`` edges solve the two half-edge compatibility equations; other
-  midpoints use bounded convex interpolation. The operation never samples or
-  extrapolates beyond the source field. Even a locally passing result remains
+  midpoints start with bounded convex interpolation. Optionally solve for a
+  pressure correction on the symmetry line while fixing all characteristic
+  data, total pressures and flow directions. A locally passing result remains
   diagnostic: global reflected-boundary and shock closure are not solved.
   """
 
@@ -472,6 +597,14 @@ def refine_euler_ambient_first_wedge_entropy_characteristic_field(
       None,
       refinement_level if isinstance(refinement_level, int) else 1,
       'source_field must be an entropy-characteristic field result',
+    )
+  ####
+  if not isinstance(balance_centerline_pressure, bool):
+    return _failure(
+      MocEulerAmbientFirstWedgeEntropyCharacteristicFieldRefinementStatus.INVALID_INPUT,
+      source_field,
+      1,
+      'balance_centerline_pressure must be boolean',
     )
   ####
   if (
@@ -533,6 +666,7 @@ def refine_euler_ambient_first_wedge_entropy_characteristic_field(
     nodes = list(source_field.nodes)
     source_gradient = source_field.source_pressure_gradient
     midpoint_solve_count = 0
+    parents: list[tuple[int, int]] = []
 
     for _level in range(refinement_level):
       midpoint_indices: dict[tuple[int, int], int] = {}
@@ -566,6 +700,9 @@ def refine_euler_ambient_first_wedge_entropy_characteristic_field(
             )
             kind = 'bounded-cellwise-interpolation-midpoint'
             lineage = 'cellwise-log-pressure-midpoint'
+          ####
+          if balance_centerline_pressure:
+            parents.append(key)
           ####
           midpoint_indices[key] = len(nodes)
           nodes.append(
@@ -613,6 +750,13 @@ def refine_euler_ambient_first_wedge_entropy_characteristic_field(
       characteristic_edges = next_characteristic_edges
     ####
 
+    offset = None
+    if balance_centerline_pressure:
+      offset = _balance_centerline_pressure(
+        nodes, parents, triangles, tuple(characteristic_edges),
+        source_field.position_tolerance_m,
+      )
+    ####
     cells: list[MocCharacteristicCell] = []
     cell_node_indices: list[tuple[int, int, int]] = []
     cell_samples: list[MocEulerAmbientFirstWedgeCellSample] = []
@@ -745,6 +889,7 @@ def refine_euler_ambient_first_wedge_entropy_characteristic_field(
     refinement_level=refinement_level,
     subdivision_side_count=2 ** refinement_level,
     nodes=tuple(nodes),
+    centerline_pressure_offset_Pa=offset,
     cells=tuple(cells),
     cell_node_indices=tuple(cell_node_indices),
     cell_samples=tuple(cell_samples),

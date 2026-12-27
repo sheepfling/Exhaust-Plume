@@ -4,16 +4,16 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import Enum
-from math import hypot, isfinite, log, sin, cos, sqrt
+from math import fsum, hypot, isfinite, log, sin, cos, sqrt
 from typing import Any
 
 from exhaust_plume.models.moc.euler_entropy_characteristic_field_refinement import (
   MocEulerAmbientFirstWedgeEntropyCharacteristicFieldRefinementResult,
   MocEulerAmbientFirstWedgeEntropyCharacteristicFieldRefinementStatus,
 )
-from exhaust_plume.models.moc.primitives import CharacteristicFamily
+from exhaust_plume.models.moc.primitives import CharacteristicFamily, prandtl_meyer_angle_rad
 from exhaust_plume.models.moc.topology import MocTopologyResult, validate_moc_mesh
-from exhaust_plume.validation.moc_euler import _cell_flux_residual
+from exhaust_plume.validation.moc_euler import _cell_flux_residual, _flux_dot_normal, _primitive
 from exhaust_plume.validation.moc_euler_entropy_characteristic_continuation_remesh import (
   _audit_cell_triangle_overlaps,
 )
@@ -87,6 +87,7 @@ class MocEulerAmbientFirstWedgeEntropyCharacteristicFieldRefinementAudit:
   chain_promotion_blocked: bool = True
   production_claim_allowed: bool = False
   message: str = ''
+  centerline_pressure_consistent: bool = False
 
   @property
   def converged(self) -> bool:
@@ -102,6 +103,7 @@ class MocEulerAmbientFirstWedgeEntropyCharacteristicFieldRefinementAudit:
       self.converged
       and self.state_samples_finite
       and self.cell_sample_lineage_verified
+      and self.centerline_pressure_consistent
       and self.pressure_lineage_verified
       and self.characteristic_geometry_verified
       and self.characteristic_compatibility_verified
@@ -146,6 +148,7 @@ class MocEulerAmbientFirstWedgeEntropyCharacteristicFieldRefinementAudit:
         'cell_overlaps_verified': self.cell_overlaps_verified,
         'cell_euler_residuals_verified': self.cell_euler_residuals_verified,
         'model_cell_residuals_match': self.model_cell_residuals_match,
+        'centerline_pressure_consistent': self.centerline_pressure_consistent,
         'solver_status_consistent': self.solver_status_consistent,
         'physical_closure_verified': False,
         'chain_promotion_blocked': True,
@@ -225,6 +228,70 @@ def _audit_edge(
     else second.state.k_minus - first.state.k_minus
   )
   return alignment, forward_margin, abs(actual - source)
+####
+
+
+def _centerline_pressure_consistent(
+  result: MocEulerAmbientFirstWedgeEntropyCharacteristicFieldRefinementResult,
+) -> bool:
+  """Undo the reported load on the axis and remeasure the net force."""
+  offset = result.centerline_pressure_offset_Pa
+  corrected = any(node.node_kind == 'centerline-pressure-balance' for node in result.nodes)
+  if offset is None:
+    return not corrected
+  ####
+  source = result.source_field
+  if not corrected or source is None or result.nodes[:len(source.nodes)] != source.nodes:
+    return False
+  ####
+  axis = sorted(
+    (node for node in result.nodes if abs(node.point_m[1]) <= result.position_tolerance_m),
+    key=lambda node: node.point_m[0],
+  )
+  side = 2**result.refinement_level
+  if len(axis) != 2*side+1 or any(abs(node.state.theta_rad) > 1.e-10 for node in axis):
+    return False
+  ####
+  # A bisection interpolates the uncorrected Prandtl-Meyer angle linearly
+  # on each of the two original edges. Reconstruct it from the final Mach.
+  for start in (0, side):
+    left, right = axis[start], axis[start+side]
+    if left not in source.nodes or right not in source.nodes:
+      return False
+    ####
+    for i in range(1, side):
+      point = axis[start+i]
+      t = i/side
+      gamma = point.state.gamma
+      pressure = _primitive(point.state, point.total_pressure_Pa).pressure - 4*t*(1-t)*offset
+      if not 0.0 < pressure < point.total_pressure_Pa:
+        return False
+      ####
+      ratio = (point.total_pressure_Pa/pressure)**((gamma-1.0)/gamma)
+      mach = sqrt(2.0*(ratio-1.0)/(gamma-1.0))
+      reference = (1.0-t)*left.state.nu_rad + t*right.state.nu_rad
+      if mach <= 1.0 or abs(prandtl_meyer_angle_rad(mach, gamma)-reference) > 1.e-9:
+        return False
+      ####
+    ####
+  ####
+
+  # Sum all triangle contributions independently, using the observed
+  # state samples. The solver instead integrates only exterior edges.
+  flux = []
+  for sample in result.cell_samples:
+    points = sample.vertices_xr_m
+    (x, y), (u, v), (r, s) = points
+    sign = 1.0 if (u-x)*(s-y) > (v-y)*(r-x) else -1.0
+    gas = tuple(_primitive(q, p) for q, p in zip(sample.states, sample.total_pressure_Pa, strict=True))
+    for i, j in ((0, 1), (1, 2), (2, 0)):
+      nx = sign * (points[j][1] - points[i][1])
+      ny = sign * (points[i][0] - points[j][0])
+      flux.extend(_flux_dot_normal(gas[k], nx, ny)[2] for k in (i, j))
+    ####
+  ####
+  scale = fsum(abs(v) for v in flux)
+  return scale > 0.0 and abs(fsum(flux)) <= 1.e-12 * scale
 ####
 
 
@@ -391,8 +458,13 @@ def measure_moc_euler_ambient_first_wedge_entropy_characteristic_field_refinemen
   ####
   overlaps_verified = overlap_count == 0
 
+  try:
+    load_matches = _centerline_pressure_consistent(result)
+  except (ArithmeticError, ValueError, TypeError, IndexError):
+    load_matches = False
+  ####
   expected_local_pass = bool(
-    state_finite
+    load_matches and state_finite
     and sample_lineage
     and pressure_lineage
     and geometry_verified
@@ -430,6 +502,9 @@ def measure_moc_euler_ambient_first_wedge_entropy_characteristic_field_refinemen
   elif not euler_verified:
     status = MocEulerAmbientFirstWedgeEntropyCharacteristicFieldRefinementAuditStatus.EULER_RESIDUAL_FAILURE
     message = 'independently remeasured local Euler residual exceeds tolerance'
+  elif not load_matches:
+    status = MocEulerAmbientFirstWedgeEntropyCharacteristicFieldRefinementAuditStatus.MODEL_REPORT_FAILURE
+    message = 'centerline pressure correction or transverse force disagrees with the field'
   elif not model_residuals_match:
     status = MocEulerAmbientFirstWedgeEntropyCharacteristicFieldRefinementAuditStatus.MODEL_REPORT_FAILURE
     message = 'independent and solver cell Euler residuals disagree'
@@ -460,6 +535,7 @@ def measure_moc_euler_ambient_first_wedge_entropy_characteristic_field_refinemen
     cell_euler_residuals_verified=euler_verified,
     model_cell_residuals_match=model_residuals_match,
     solver_status_consistent=solver_consistent,
+    centerline_pressure_consistent=load_matches,
     message=message,
   )
 ####

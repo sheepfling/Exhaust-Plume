@@ -216,6 +216,76 @@ def test_characteristic_field_refinement_level_two_passes_independent_local_audi
 ####
 
 
+def test_centerline_pressure_balance_retains_the_unmodified_characteristics() -> None:
+  from scripts.coverage_first_cell import _outer_balance
+  from scripts.validate_moc_primitives import _euler_ambient_physical_field_fixture
+
+  shock = _euler_ambient_physical_field_fixture(33)
+  source = assemble_euler_ambient_physical_field(shock, shock.downstream_static_pressure_Pa[0])
+  field = solve_euler_ambient_first_wedge_entropy_characteristic_field(
+    solve_euler_ambient_first_wedge_entropy_carry(
+      solve_euler_ambient_first_wedge_characteristic_remesh(source),
+    ),
+  )
+  assert field.status is MocEulerAmbientFirstWedgeEntropyCharacteristicFieldStatus.EULER_RESIDUAL_FAILURE
+  refine = refine_euler_ambient_first_wedge_entropy_characteristic_field
+  invalid = refine(field, balance_centerline_pressure=1)
+  assert invalid.status is MocEulerAmbientFirstWedgeEntropyCharacteristicFieldRefinementStatus.INVALID_INPUT
+  control = refine(field, refinement_level=2)
+  result = refine(field, refinement_level=2, balance_centerline_pressure=True)
+  audit = measure_moc_euler_ambient_first_wedge_entropy_characteristic_field_refinement(result)
+  assert audit.local_consistency_verified and audit.solver_status_consistent
+  assert audit.cell_overlap_pair_count == 0 and audit.maximum_cell_euler_residual < 0.007
+  assert audit.maximum_characteristic_compatibility_residual < 1.e-8
+  assert audit.maximum_pressure_lineage_residual < 1.e-8
+  assert not audit.physical_closure_verified and audit.chain_promotion_blocked
+  assert not audit.production_claim_allowed
+  assert control.centerline_pressure_offset_Pa is None
+  assert result.as_report()['centerline_pressure_offset_Pa'] == pytest.approx(-2890.3865, rel=2.e-5)
+  assert control.cells == result.cells
+  assert control.cell_node_indices == result.cell_node_indices
+  assert control.edge_vertex_indices == result.edge_vertex_indices
+  assert result.nodes[:len(field.nodes)] == field.nodes
+  for first, second, _ in result.edge_vertex_indices:
+    assert control.nodes[first] == result.nodes[first]
+    assert control.nodes[second] == result.nodes[second]
+  ####
+  for initial, changed in zip(control.nodes, result.nodes, strict=True):
+    assert initial.point_m == changed.point_m
+    assert initial.state.theta_rad == changed.state.theta_rad
+    assert initial.total_pressure_Pa == changed.total_pressure_Pa
+    assert changed.state.mach > 1.0
+  ####
+
+  def net(mesh):
+    values, pairs, exterior = _outer_balance(
+      (s.vertices_xr_m, s.states, s.total_pressure_Pa) for s in mesh.cell_samples
+    )
+    assert (pairs, exterior) == (84, 24)
+    return values
+  ####
+
+  before, after = net(control), net(result)
+  assert before[2] > 0.012 and after[2] < 1.e-12
+  assert max(after) < 0.007
+  for k in (0, 1, 3):
+    assert before[k] == pytest.approx(after[k], abs=1.e-12)
+  ####
+  # Replacing the cells with the uncorrected samples must fail an
+  # independent lineage check even though the coordinates still match.
+  forged = replace(result, cell_samples=control.cell_samples)
+  bad = measure_moc_euler_ambient_first_wedge_entropy_characteristic_field_refinement(forged)
+  assert not bad.cell_sample_lineage_verified and not bad.local_consistency_verified
+  assert audit.centerline_pressure_consistent
+  for altered in (replace(result, centerline_pressure_offset_Pa=None),
+                  replace(result, centerline_pressure_offset_Pa=0.0),
+                  replace(control, centerline_pressure_offset_Pa=-2890.)):
+    mismatch = measure_moc_euler_ambient_first_wedge_entropy_characteristic_field_refinement(altered)
+    assert not mismatch.centerline_pressure_consistent and not mismatch.converged
+  ####
+####
+
+
 def test_characteristic_field_refinement_level_one_fails_euler_gate_closed() -> None:
   _, source = _internal_field()
   refined = refine_euler_ambient_first_wedge_entropy_characteristic_field(

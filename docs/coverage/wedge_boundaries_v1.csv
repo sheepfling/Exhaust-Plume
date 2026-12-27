@@ -1,0 +1,5 @@
+samples,ambient_Pa,ambient_status,pair_status,plus_index,minus_index,forward_margin_m,plus_total_pressure_Pa,minus_total_pressure_Pa,relative_mismatch,pressure_limit,pair_accepted,original_source,trial_status,trial_polygons,trial_peak,trial_limit,trial_conserved,chain_promotion,production_allowed
+9,101626.88,CONVERGED,ENTROPY_LINEAGE_FAILURE,1,0,0.00201188,766159.192,782444.571,0.0208135,1e-08,False,CONVERGED_INTERNAL_CHARACTERISTIC_FIELD,CONVERGED_BOUNDED_CONTINUATION,7,0.100554,0.01,False,blocked,no
+17,101626.88,CONVERGED,ENTROPY_LINEAGE_FAILURE,1,0,0.00111057,762746.817,782444.571,0.0251746,1e-08,False,CONVERGED_INTERNAL_CHARACTERISTIC_FIELD,CONVERGED_BOUNDED_CONTINUATION,7,0.102483,0.01,False,blocked,no
+33,101626.88,CONVERGED,ENTROPY_LINEAGE_FAILURE,1,0,0.000587922,759441.154,782444.571,0.0293994,1e-08,False,EULER_RESIDUAL_FAILURE,FIELD_REQUIRED,0,,,,blocked,no
+65,101626.88,BOUNDARY_FAILURE,,,,,,,,,,,,,,,,blocked,no
