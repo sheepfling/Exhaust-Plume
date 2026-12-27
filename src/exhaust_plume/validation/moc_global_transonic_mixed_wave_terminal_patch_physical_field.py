@@ -683,15 +683,10 @@ def solve_reflected_domain_global_transonic_mixed_wave_terminal_patch_physical_f
     ####
     fraction = (float(point_m[1]) - target_y) / (start_y - target_y)
     fraction = max(0.0, min(1.0, fraction))
-    positive_reference = (
-      target_angle
-      + (start_state.theta_rad - target_angle) * fraction
-    )
-    # The retained shock curve descends at theta_upstream - beta.  Mirror the
-    # old positive-turn reference around the local upstream direction so the
-    # attached solver receives the physically matching negative signed turn;
-    # the opt-in downstream solver then uses its magnitude for compression.
-    return 2.0 * upstream_state.theta_rad - positive_reference
+    reference = target_angle + (start_state.theta_rad - target_angle) * fraction
+    # The local heading can fall on either side of the reference chord.
+    # The mismatch sets the strength. The descending shock sets the sign.
+    return upstream_state.theta_rad - abs(reference - upstream_state.theta_rad)
   ####
 
   common = dict(

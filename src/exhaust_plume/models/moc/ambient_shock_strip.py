@@ -1250,11 +1250,89 @@ def _uniform_shock_support(
 ####
 
 
+def _outgoing_corner_ray(
+  fit: MocShockBoundaryFitResult, tolerance_m: float,
+) -> bool:
+  """Test whether the shared attachment sends its C- outside the entire strip.
+
+  In the upper half-plane the supersonic strip lies above the fitted shock.
+  Translate the outgoing C- to the attachment. Signed distance to this line
+  is affine on each shock edge, so checking every vertex is sufficient for
+  the polygonal trace. A tangent or indeterminate corner retains the usual
+  full intersection checks.
+  """
+  points = fit.boundary_states
+  if not points or len(points) != len(fit.upstream_states):
+    return False
+  ####
+  corner = points[0].state
+  if corner.mach <= 1. or corner.theta_rad >= fit.upstream_states[0].theta_rad:
+    return False
+  ####
+  angle = corner.theta_rad - corner.mu_rad
+  u, v = cos(angle), sin(angle)
+  if u <= 0. or v >= 0.:
+    return False
+  ####
+  x0, y0 = points[0].point_m
+  last_x, last_y = x0, y0
+  for state in points[1:]:
+    x, y = state.point_m
+    if (x <= last_x + tolerance_m or y >= last_y - tolerance_m
+        or u * (y - y0) - v * (x - x0) <= tolerance_m):
+      return False
+    ####
+    last_x, last_y = x, y
+  ####
+  return len(points) > 1
+####
+
+
+def _intercepted_incoming_ray(
+  candidate: CharacteristicPointResult,
+  trace: tuple[tuple[float, float], ...],
+  row: int,
+  origin: tuple[float, float],
+  tolerance_m: float,
+) -> bool:
+  """Certify that an ambient C- reaches the shock before the current C+.
+
+  Use the same averaged directions as the interior solver. The intersection
+  must be behind the shock source alone. At its origin the ambient ray must
+  lie strictly above the shock. At the row's abscissa it must be below.
+  Monotone shock coordinates and the sign change then bracket an earlier
+  intercept. All other failures propagate to the strip audit.
+  """
+  plus, minus = candidate.ray_parameter_a_m, candidate.ray_parameter_b_m
+  angle = candidate.ray_angle_b_rad
+  if (candidate.status is not MocPrimitiveStatus.GEOMETRY_FAILURE
+      or plus is None or minus is None or angle is None
+      or not (plus < -tolerance_m and minus > tolerance_m)):
+    return False
+  ####
+  u, v = cos(angle), sin(angle)
+  x, y = trace[row]
+  x0, y0 = origin
+  if (u <= 0. or v >= 0. or x0 >= x - tolerance_m
+      or u * (y - y0) - v * (x - x0) <= tolerance_m):
+    return False
+  ####
+  for j in range(row):
+    x1, y1 = trace[j]
+    x2, y2 = trace[j + 1]
+    if x1 <= x0 <= x2:
+      return y0 > y1 + (x0 - x1) * (y2 - y1) / (x2 - x1) + tolerance_m
+    ####
+  ####
+  return False
+####
+
+
 def _append_shock_cut(
   cells: list[MocCharacteristicCell],
   points: Sequence[tuple[float, float]],
   nodes: dict[tuple[int, int], MocCharacteristicNode],
-  starts: tuple[int, ...],
+  starts: Sequence[int],
   i: int,
   kind: str,
 ) -> None:
@@ -1296,6 +1374,7 @@ def assemble_ambient_shock_characteristic_strip(
   allow_zero_strength_start: bool = False,
   allow_zero_strength_endpoints: bool = False,
   require_centerline_shock_endpoint: bool = True,
+  clip_outgoing_attachment: bool = False,
 ) -> MocAmbientShockStripResult:
   """Assemble the correctly oriented shock/ambient characteristic strip.
 
@@ -1307,6 +1386,9 @@ def assemble_ambient_shock_characteristic_strip(
   explicit open-endpoint mode is for a mixed-regime handoff whose separate
   scalar subsonic terminal starts downstream of the retained supersonic net;
   it does not make the strip a closed physical field.
+  With ``clip_outgoing_attachment``, omit only the corner ray directed
+  outside the trace and the consecutive C- rays proven to hit the shock
+  upstream of a row. Each clipped row still tiles up to the shock itself.
   The optional zero-strength endpoint flags are reserved for a Mach-wave
   bounded continuation; interior shock samples must still carry strict loss.
   """
@@ -1324,6 +1406,9 @@ def assemble_ambient_shock_characteristic_strip(
   ####
   if not isinstance(allow_zero_strength_endpoints, bool):
     raise TypeError('allow_zero_strength_endpoints must be a bool')
+  ####
+  if not isinstance(clip_outgoing_attachment, bool):
+    raise TypeError('clip_outgoing_attachment must be a bool')
   ####
   if not isinstance(require_centerline_shock_endpoint, bool):
     raise TypeError('require_centerline_shock_endpoint must be a bool')
@@ -1502,7 +1587,13 @@ def assemble_ambient_shock_characteristic_strip(
   ####
 
   expected_count = len(shock_samples)
-  starts = _uniform_shock_support(shock_fit, samples)
+  starts = list(_uniform_shock_support(shock_fit, samples))
+  clip = clip_outgoing_attachment and _outgoing_corner_ray(shock_fit, position_tolerance_m)
+  if clip:
+    # Keep the common state at (0, 0). No later point can take data
+    # from its outgoing ray. The shock cut retains both boundary edges.
+    starts[1:] = [max(1, index) for index in starts[1:]]
+  ####
   nodes_by_index: dict[tuple[int, int], MocCharacteristicNode] = {}
   for plus_index in range(expected_count):
     plus_source = shock_samples[plus_index].state
@@ -1522,6 +1613,23 @@ def assemble_ambient_shock_characteristic_strip(
           minus_source,
           position_tolerance_m=position_tolerance_m,
           invariant_tolerance=invariant_tolerance,
+        )
+      ####
+      if (clip and minus_index == starts[plus_index] and minus_index < plus_index
+          and _intercepted_incoming_ray(
+            point_result, shock_points, plus_index, ambient_points[minus_index], position_tolerance_m,
+          )):
+        starts[plus_index] += 1
+        continue
+      ####
+      if clip and plus_index and starts[plus_index] < starts[plus_index - 1]:
+        return _strip_failure(
+          MocAmbientShockStripStatus.GEOMETRY_FAILURE,
+          ambient_boundary=ambient,
+          shock_points=shock_points,
+          ambient_points=ambient_points,
+          pressure_ratios=pressure_ratios,
+          message='a previously intercepted characteristic reentered the shock strip',
         )
       ####
       if not point_result.converged or point_result.point_m is None or point_result.state is None:

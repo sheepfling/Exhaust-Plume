@@ -670,6 +670,7 @@ def solve_reflected_domain_global_transonic_mixed_wave_physical_field(
       maximum_shooting_iterations=maximum_shooting_iterations,
       allow_zero_strength_attachment=allow_zero_strength_attachment,
       allow_zero_strength_endpoints=allow_zero_strength_endpoints,
+      allow_negative_turn=True,
     )
   except (ArithmeticError, FloatingPointError, TypeError, ValueError) as error:
     return _failure(

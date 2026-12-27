@@ -137,7 +137,7 @@ def _primitive(
   reference_total_temperature_K: float,
   gas_constant_J_kgK: float,
 ) -> tuple[float, float, float, float, float]:
-  """Return rho, u, v, p, and rho*total-specific-enthalpy.
+  """Return rho, u, v, p, and total energy per unit volume.
 
   ``CharacteristicState`` carries Mach/angle but no dimensional temperature.
   The explicit total-temperature and gas-constant inputs make the dimensional
@@ -154,16 +154,15 @@ def _primitive(
   speed = mach * sound_speed
   velocity_u = speed * cos(float(state.theta_rad))
   velocity_v = speed * sin(float(state.theta_rad))
-  specific_energy = pressure / (density * (gamma - 1.0)) + 0.5 * (
-    velocity_u * velocity_u + velocity_v * velocity_v
-  )
-  total_enthalpy_density = density * specific_energy + pressure
+  # Use the Mach-derived speed directly. Projecting it onto two axes and
+  # recombining the components changes a nearly balanced energy jump.
+  energy_density = pressure / (gamma - 1.0) + 0.5 * density * speed**2
   values = (
     density,
     velocity_u,
     velocity_v,
     pressure,
-    total_enthalpy_density,
+    energy_density,
   )
   if not (
     isfinite(density)
@@ -172,8 +171,8 @@ def _primitive(
     and isfinite(velocity_v)
     and isfinite(pressure)
     and pressure > 0.0
-    and isfinite(total_enthalpy_density)
-    and total_enthalpy_density > 0.0
+    and isfinite(energy_density)
+    and energy_density > 0.0
   ):
     raise ValueError('dimensional primitive reconstruction was nonphysical')
   ####
@@ -1123,8 +1122,8 @@ def build_solver_owned_euler_two_sided_interface_response(
         reference_total_temperature_K=request.reference_total_temperature_K,
         gas_constant_J_kgK=request.gas_constant_J_kgK,
       )
-      upstream_density, upstream_u, upstream_v, upstream_pressure_static, upstream_h = upstream
-      downstream_density, downstream_u, downstream_v, downstream_pressure_static, downstream_h = downstream
+      upstream_density, upstream_u, upstream_v, upstream_pressure_static, upstream_energy = upstream
+      downstream_density, downstream_u, downstream_v, downstream_pressure_static, downstream_energy = downstream
       upstream_normal_velocity = (
         upstream_u * probe.normal_x + upstream_v * probe.normal_y
       )
@@ -1180,16 +1179,15 @@ def build_solver_owned_euler_two_sided_interface_response(
         downstream_density * downstream_relative_velocity
         - upstream_density * upstream_relative_velocity
       )
-      signed_momentum_residual = (
-        downstream_density
-        * downstream_normal_velocity
-        * downstream_relative_velocity
+      downstream_momentum_flux = (
+        downstream_density * downstream_normal_velocity * downstream_relative_velocity
         + downstream_pressure_static
-        - upstream_density
-        * upstream_normal_velocity
-        * upstream_relative_velocity
-        - upstream_pressure_static
       )
+      upstream_momentum_flux = (
+        upstream_density * upstream_normal_velocity * upstream_relative_velocity
+        + upstream_pressure_static
+      )
+      signed_momentum_residual = downstream_momentum_flux - upstream_momentum_flux
       signed_tangential_momentum_residual = (
         downstream_density
         * downstream_tangential_velocity
@@ -1198,12 +1196,17 @@ def build_solver_owned_euler_two_sided_interface_response(
         * upstream_tangential_velocity
         * upstream_relative_velocity
       )
-      signed_energy_residual = (
-        downstream_h * downstream_normal_velocity
-        - speed * (downstream_h - downstream_pressure_static)
-        - upstream_h * upstream_normal_velocity
-        + speed * (upstream_h - upstream_pressure_static)
+      # Evaluate the same flux on both sides before taking its jump. This
+      # also gives an exact zero for identical states on a moving face.
+      downstream_energy_flux = (
+        (downstream_energy + downstream_pressure_static) * downstream_normal_velocity
+        - speed * downstream_energy
       )
+      upstream_energy_flux = (
+        (upstream_energy + upstream_pressure_static) * upstream_normal_velocity
+        - speed * upstream_energy
+      )
+      signed_energy_residual = downstream_energy_flux - upstream_energy_flux
       upstream_entropy_log = (
         log(upstream_pressure_static)
         - float(upstream_state.gamma) * log(upstream_density)
@@ -1643,10 +1646,10 @@ def build_solver_owned_euler_two_sided_interface_response(
       if request.downstream_probe_fraction == 0.0
       else
       (
-        'interior downstream cell sample selected for a pseudo-time geometry '
-        'diagnostic between exact post-shock traces at the pinned endpoints; '
-        'the interior samples are not shock jump states or physical front '
-        'speeds, and the regenerated field remains research-only'
+        'Pinned endpoints use the post-shock trace. Each interior cell '
+        'sample is a pseudo-time geometry diagnostic, not a shock jump state. '
+        'The motion does not predict the physical front speed. The '
+        'regenerated field remains research-only.'
       )
     ),
   )

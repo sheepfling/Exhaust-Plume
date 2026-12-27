@@ -138,6 +138,7 @@ class MocEulerAmbientFirstWedgeEntropyCharacteristicContinuationClosureResult:
   allow_zero_strength_attachment: bool = True
   allow_zero_strength_endpoints: bool = True
   allow_negative_turn: bool = False
+  use_frontier_midpoints: bool = False
   message: str = ''
 
   def __post_init__(self) -> None:
@@ -214,6 +215,7 @@ class MocEulerAmbientFirstWedgeEntropyCharacteristicContinuationClosureResult:
       'allow_zero_strength_attachment',
       'allow_zero_strength_endpoints',
       'allow_negative_turn',
+      'use_frontier_midpoints',
     ):
       if not isinstance(getattr(self, name), bool):
         raise TypeError(f'{name} must be a bool')
@@ -505,6 +507,7 @@ class MocEulerAmbientFirstWedgeEntropyCharacteristicContinuationClosureResult:
       'allow_zero_strength_attachment': self.allow_zero_strength_attachment,
       'allow_zero_strength_endpoints': self.allow_zero_strength_endpoints,
       'allow_negative_turn': self.allow_negative_turn,
+      'use_frontier_midpoints': self.use_frontier_midpoints,
       'continuation': (
         None if self.continuation is None else self.continuation.as_report()
       ),
@@ -535,6 +538,7 @@ def _result(
   allow_zero_strength_attachment: bool = True,
   allow_zero_strength_endpoints: bool = True,
   allow_negative_turn: bool = False,
+  use_frontier_midpoints: bool = False,
   message: str,
 ) -> MocEulerAmbientFirstWedgeEntropyCharacteristicContinuationClosureResult:
   return MocEulerAmbientFirstWedgeEntropyCharacteristicContinuationClosureResult(
@@ -554,6 +558,7 @@ def _result(
     allow_zero_strength_attachment=allow_zero_strength_attachment,
     allow_zero_strength_endpoints=allow_zero_strength_endpoints,
     allow_negative_turn=allow_negative_turn,
+    use_frontier_midpoints=use_frontier_midpoints,
     message=message,
   )
 ####
@@ -584,6 +589,7 @@ def solve_euler_ambient_first_wedge_entropy_characteristic_continuation_closure(
   allow_zero_strength_endpoints: bool = True,
   use_outgoing_frontier_bridge: bool = True,
   allow_negative_turn: bool = False,
+  use_frontier_midpoints: bool = False,
 ) -> MocEulerAmbientFirstWedgeEntropyCharacteristicContinuationClosureResult:
   """Build one bounded local closure candidate from an exact source frontier.
 
@@ -656,6 +662,9 @@ def solve_euler_ambient_first_wedge_entropy_characteristic_continuation_closure(
   if not isinstance(allow_negative_turn, bool):
     raise ValueError('allow_negative_turn must be a bool')
   ####
+  if not isinstance(use_frontier_midpoints, bool) or (use_frontier_midpoints and not use_outgoing_frontier_bridge):
+    raise ValueError('use_frontier_midpoints must be bool and requires the outgoing frontier bridge')
+  ####
   if handoff != source_field.continuation_boundary or len(handoff) < 2:
     return _result(
       status_type.HANDOFF_FAILURE,
@@ -687,6 +696,7 @@ def solve_euler_ambient_first_wedge_entropy_characteristic_continuation_closure(
     'allow_zero_strength_attachment': allow_zero_strength_attachment,
     'allow_zero_strength_endpoints': allow_zero_strength_endpoints,
     'allow_negative_turn': allow_negative_turn,
+    'use_frontier_midpoints': use_frontier_midpoints,
   }
   try:
     continuation = solve_euler_ambient_first_wedge_entropy_characteristic_continuation(
@@ -837,6 +847,7 @@ def solve_euler_ambient_first_wedge_entropy_characteristic_continuation_closure(
       allow_zero_strength_attachment=allow_zero_strength_attachment,
       allow_zero_strength_endpoints=allow_zero_strength_endpoints,
       allow_negative_turn=allow_negative_turn,
+      use_frontier_midpoints=use_frontier_midpoints,
       use_outgoing_frontier_bridge=use_outgoing_frontier_bridge,
     )
   except (ArithmeticError, FloatingPointError, TypeError, ValueError) as error:

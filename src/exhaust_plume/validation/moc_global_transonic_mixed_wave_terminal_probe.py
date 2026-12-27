@@ -999,13 +999,25 @@ def probe_reflected_domain_global_transonic_mixed_wave_terminal_continuation(
       ),
     )
   ####
+  def downstream_angle(_index: int, point_m: tuple[float, float]) -> float:
+    state = reflection_patch.state_at(point_m, position_tolerance_m=position_tolerance)
+    if state is None:
+      raise ValueError('No upstream state on the terminal patch')
+    ####
+    # The compression wave travels toward the axis. Preserve its strength
+    # in the local frame, and impose the symmetry angle at the axis.
+    target = interface.target_centerline_flow_angle_rad
+    return state.theta_rad - abs(state.theta_rad - target)
+  ####
+
   try:
     terminal_patch_shock_probe = (
       solve_marched_attached_shock_from_terminal_reflection_patch(
         reflection_patch,
         reflection_patch.outgoing_trace_points_m[0],
         target_centerline_y_m=interface.target_centerline_y_m,
-        downstream_flow_angle_rad=interface.target_centerline_flow_angle_rad,
+        downstream_flow_angle_at=downstream_angle,
+        allow_negative_turn=True,
         incoming_handoff=reflection_patch.outgoing_trace_samples,
         sample_count=len(reflection_patch.outgoing_trace_points_m),
         branch=branch,

@@ -41,6 +41,7 @@ from exhaust_plume.models.moc.mixed_regime import (
 )
 from exhaust_plume.models.moc.mixed_wave import (
   MocMixedWavePathResult,
+  MocMixedWaveRegime,
   solve_mixed_wave_pressure_target_path,
 )
 from exhaust_plume.models.moc.post_shock import (
@@ -640,6 +641,8 @@ def solve_reflected_domain_global_transonic_mixed_wave_interface(
       tuple(sample.state for sample in frontier),
       tuple(source_pressures),
       target_pressure,
+      branch=branch,
+      compression_turn_sign=-1,
     )
   except (ArithmeticError, FloatingPointError, TypeError, ValueError) as error:
     return _failure(
@@ -673,9 +676,11 @@ def solve_reflected_domain_global_transonic_mixed_wave_interface(
       ),
     )
   ####
-  outer_angle = mixed_wave_path.samples[0].target_flow_angle_rad
+  attachment = mixed_wave_path.samples[0]
+  outer_angle = attachment.target_flow_angle_rad
   start_point = frontier[0].point_m
-  if outer_angle is None or not isfinite(float(outer_angle)):
+  if (attachment.regime is not MocMixedWaveRegime.COMPRESSION_SHOCK
+      or outer_angle is None or not isfinite(float(outer_angle))):
     return _failure(
       status_type.ANGLE_LAW_FAILURE,
       source_field=source_field,
@@ -687,7 +692,7 @@ def solve_reflected_domain_global_transonic_mixed_wave_interface(
       source_field_consumed=source_field_consumed,
       frontier_verified=frontier_verified,
       pressure_target_verified=pressure_target_verified,
-      message='pressure-target path exposed no finite outer flow angle',
+      message='the reflected shock requires a finite compression angle at the outer attachment',
     )
   ####
   start_y = float(start_point[1])
@@ -767,6 +772,7 @@ def solve_reflected_domain_global_transonic_mixed_wave_interface(
       position_tolerance_m=position_tolerance_m,
       invariant_tolerance=invariant_tolerance,
       shock_angle_tolerance_rad=shock_angle_tolerance_rad,
+      allow_negative_turn=True,
       allow_zero_strength_start=False,
       allow_zero_strength_endpoints=False,
     )
@@ -830,6 +836,7 @@ def solve_reflected_domain_global_transonic_mixed_wave_interface(
         branch=branch,
         position_tolerance_m=position_tolerance_m,
         shock_angle_tolerance_rad=shock_angle_tolerance_rad,
+        allow_negative_turn=True,
         allow_zero_strength_start=False,
         allow_zero_strength_endpoints=False,
       )
@@ -955,6 +962,7 @@ def solve_reflected_domain_global_transonic_mixed_wave_interface(
       pressure_tolerance=pressure_tolerance,
       tangent_tolerance=pressure_tolerance,
       require_centerline_shock_endpoint=False,
+      clip_outgoing_attachment=True,
     )
   except (ArithmeticError, FloatingPointError, TypeError, ValueError) as error:
     return _failure(

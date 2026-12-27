@@ -7,6 +7,7 @@ from enum import Enum
 from math import cos, exp, hypot, isfinite, log, sin, sqrt
 from typing import Any, Sequence
 
+from exhaust_plume.models.moc.chain import MocChainBoundarySample
 from exhaust_plume.models.moc.euler_entropy_characteristic_remesh_free_boundary import (
   MocEulerAmbientFirstWedgeEntropyCharacteristicRemeshFreeBoundaryResult,
   MocEulerAmbientFirstWedgeEntropyCharacteristicRemeshFreeBoundaryStatus,
@@ -242,14 +243,43 @@ def _independent_frontier_bridge(
   if not result.outgoing_frontier_bridge_enabled:
     return True, (), None
   ####
+  # Rebuild the extra ray origins from the original trace. No segment
+  # endpoint or supplied midpoint participates in this calculation.
+  launches: list[MocChainBoundarySample] = []
+  try:
+    for right in frontier.samples:
+      if launches and result.use_frontier_midpoints:
+        left = launches[-1]
+        a, b = left.state, right.state
+        inv = inverse_prandtl_meyer_angle_rad(.5 * (a.nu_rad + b.nu_rad), a.gamma)
+        if not inv.converged or inv.value is None or a.gamma != b.gamma:
+          return False, (), None
+        ####
+        middle = CharacteristicState(
+          x_m=.5 * (a.x_m + b.x_m),
+          y_m=.5 * (a.y_m + b.y_m),
+          theta_rad=.5 * (a.theta_rad + b.theta_rad),
+          mach=inv.value,
+          gamma=a.gamma,
+        )
+        launches.append(MocChainBoundarySample(
+          state=middle,
+          total_pressure_Pa=sqrt(left.total_pressure_Pa) * sqrt(right.total_pressure_Pa),
+        ))
+      ####
+      launches.append(right)
+    ####
+  except (ArithmeticError, TypeError, ValueError):
+    return False, (), None
+  ####
   segments = result.outgoing_frontier_layer_segments
   cached_cells = result.outgoing_frontier_layer_cells
   cached_cell_residuals = result.outgoing_frontier_layer_cell_euler_residuals
   if (
     not frontier.converged
     or len(frontier.samples) < 2
-    or len(segments) != len(frontier.samples) - 1
-    or len(cached_cells) != 2 * len(frontier.samples) - 3
+    or len(segments) != len(launches) - 1
+    or len(cached_cells) != 2 * len(launches) - 3
     or len(cached_cell_residuals) != len(cached_cells)
     or not segments
     or result.outgoing_frontier_bridge is not segments[0]
@@ -315,7 +345,7 @@ def _independent_frontier_bridge(
   ####
 
   for index, segment in enumerate(segments, start=1):
-    source = frontier.samples[index]
+    source = launches[index]
     if (
       not segment.converged
       or segment.family is not CharacteristicFamily.PLUS
@@ -431,7 +461,7 @@ def _independent_frontier_bridge(
     if not (residuals_match and pressure_matches and residuals_pass):
       return False, tuple(reconstructed_cells), segment.status.value
     ####
-    previous_source = frontier.samples[index - 1]
+    previous_source = launches[index - 1]
     current_record = (endpoint.x_m, endpoint.y_m), endpoint, segment.end_total_pressure_Pa
     previous_boundary_record = (
       (boundary_state.x_m, boundary_state.y_m),

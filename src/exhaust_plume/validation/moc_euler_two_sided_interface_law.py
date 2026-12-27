@@ -329,12 +329,12 @@ def _point_matches(
 ####
 
 
-def _normal_for_cell(
+def _probe_geometry(
   field: Any,
   shock_points: tuple[tuple[float, float], ...],
   index: int,
   tolerance_m: float,
-) -> tuple[float, float]:
+) -> tuple[float, float, tuple[float, float]]:
   if index == len(shock_points) - 1:
     edge_start, edge_end = shock_points[index - 1], shock_points[index]
     normal_start, normal_end = edge_start, edge_end
@@ -385,7 +385,7 @@ def _normal_for_cell(
     normal_x = -normal_x
     normal_y = -normal_y
   ####
-  return normal_x, normal_y
+  return normal_x, normal_y, centroid
 ####
 
 
@@ -406,10 +406,9 @@ def _primitive(
   speed = mach * sound_speed
   velocity_u = speed * cos(float(state.theta_rad))
   velocity_v = speed * sin(float(state.theta_rad))
-  specific_energy = pressure / (density * (gamma - 1.0)) + 0.5 * (
-    velocity_u * velocity_u + velocity_v * velocity_v
-  )
-  total_enthalpy_density = density * specific_energy + pressure
+  # Use the Mach-derived speed directly. Projecting it onto two axes and
+  # recombining the components changes a nearly balanced energy jump.
+  energy_density = pressure / (gamma - 1.0) + 0.5 * density * speed**2
   if not (
     isfinite(density)
     and density > 0.0
@@ -417,8 +416,8 @@ def _primitive(
     and isfinite(velocity_v)
     and isfinite(pressure)
     and pressure > 0.0
-    and isfinite(total_enthalpy_density)
-    and total_enthalpy_density > 0.0
+    and isfinite(energy_density)
+    and energy_density > 0.0
   ):
     raise ValueError('independent dimensional primitive is nonphysical')
   ####
@@ -427,7 +426,7 @@ def _primitive(
     velocity_u,
     velocity_v,
     pressure,
-    total_enthalpy_density,
+    energy_density,
   )
 ####
 
@@ -611,14 +610,47 @@ def measure_moc_euler_two_sided_interface_law(
     try:
       for index, point in enumerate(current.shock_boundary.shock_points_m):
         probe_point = result.probe_points_m[index]
-        state = field.state_at(
-          probe_point,
-          position_tolerance_m=max(1.0e-10, request.position_tolerance_m * 0.1),
+        normal_x, normal_y, centroid = _probe_geometry(
+          field,
+          current.shock_boundary.shock_points_m,
+          index,
+          request.position_tolerance_m,
         )
-        pressure = field.total_pressure_at(
-          probe_point,
-          position_tolerance_m=max(1.0e-10, request.position_tolerance_m * 0.1),
+        # The pinned stencil samples the post-shock trace even when the
+        # moving interior samples the adjacent cell. Reconstruct the location
+        # before accepting a zero-strength endpoint or a reported residual.
+        distance_from_end = min(index, sample_count - index - 1)
+        on_front = (
+          distance_from_end < request.anchor_endpoint_samples
+          or request.downstream_probe_fraction == 0.0
         )
+        fraction = 0.0 if on_front else request.downstream_probe_fraction
+        expected_point = (
+          point[0] + fraction * (centroid[0] - point[0]),
+          point[1] + fraction * (centroid[1] - point[1]),
+        )
+        if not _point_matches(probe_point, expected_point, request.position_tolerance_m):
+          raise ValueError(f'downstream sample location mismatch at probe {index}')
+        ####
+        if on_front:
+          if (
+            len(field.post_shock_boundary_states) != sample_count
+            or len(field.post_shock_boundary_total_pressure_Pa) != sample_count
+          ):
+            raise ValueError('post-shock trace does not cover the front')
+          ####
+          state = field.post_shock_boundary_states[index]
+          pressure = field.post_shock_boundary_total_pressure_Pa[index]
+        else:
+          state = field.state_at(
+            expected_point,
+            position_tolerance_m=max(1.0e-10, request.position_tolerance_m * 0.1),
+          )
+          pressure = field.total_pressure_at(
+            expected_point,
+            position_tolerance_m=max(1.0e-10, request.position_tolerance_m * 0.1),
+          )
+        ####
         declared_state = result.downstream_probe_states[index]
         declared_pressure = float(result.downstream_probe_total_pressure_Pa[index])
         if state is None or pressure is None:
@@ -634,12 +666,6 @@ def measure_moc_euler_two_sided_interface_law(
         ):
           raise ValueError(f'downstream pressure mismatch at probe {index}')
         ####
-        normal_x, normal_y = _normal_for_cell(
-          field,
-          current.shock_boundary.shock_points_m,
-          index,
-          request.position_tolerance_m,
-        )
         declared_normal = result.probe_normals[index]
         if not _close(normal_x, declared_normal[0], 1.0e-7) or not _close(
           normal_y,
@@ -671,8 +697,8 @@ def measure_moc_euler_two_sided_interface_law(
           reference_total_temperature_K=request.reference_total_temperature_K,
           gas_constant_J_kgK=request.gas_constant_J_kgK,
         )
-        upstream_density, upstream_u, upstream_v, upstream_static, upstream_h = upstream
-        downstream_density, downstream_u, downstream_v, downstream_static, downstream_h = downstream
+        upstream_density, upstream_u, upstream_v, upstream_static, upstream_energy = upstream
+        downstream_density, downstream_u, downstream_v, downstream_static, downstream_energy = downstream
         upstream_normal = upstream_u * normal_x + upstream_v * normal_y
         downstream_normal = downstream_u * normal_x + downstream_v * normal_y
         tangent_x = normal_y
@@ -684,7 +710,7 @@ def measure_moc_euler_two_sided_interface_law(
         density_jump = downstream_density - upstream_density
         if abs(density_jump) <= 1.0e-12 * max(upstream_density, downstream_density, 1.0):
           if (
-            request.downstream_probe_fraction != 0.0
+            not on_front
             or not _front_limit_state_compatible(
               upstream_state,
               float(upstream_pressure),
@@ -716,20 +742,16 @@ def measure_moc_euler_two_sided_interface_law(
         # energy channel includes the pressure-speed contribution through
         # (rho E + p) u_n - s rho E.
         signed_momentum = (
-          downstream_density * downstream_normal * downstream_relative
-          + downstream_static
-          - upstream_density * upstream_normal * upstream_relative
-          - upstream_static
+          (downstream_density * downstream_normal * downstream_relative + downstream_static)
+          - (upstream_density * upstream_normal * upstream_relative + upstream_static)
         )
         signed_tangential_momentum = (
           downstream_density * downstream_tangential * downstream_relative
           - upstream_density * upstream_tangential * upstream_relative
         )
         signed_energy = (
-          downstream_h * downstream_normal
-          - speed * (downstream_h - downstream_static)
-          - upstream_h * upstream_normal
-          + speed * (upstream_h - upstream_static)
+          ((downstream_energy + downstream_static) * downstream_normal - speed * downstream_energy)
+          - ((upstream_energy + upstream_static) * upstream_normal - speed * upstream_energy)
         )
         expected_entropy_log_ratios.append(
           (

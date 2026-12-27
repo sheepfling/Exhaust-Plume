@@ -206,3 +206,47 @@ def test_pressure_target_path_rejects_unattached_increase_without_fallback() -> 
   assert result.target_pressure_verified is False
   assert result.samples == ()
 ####
+
+
+def test_pressure_path_uses_opposite_characteristics_on_the_two_sides() -> None:
+  traces = {}
+  for side in (1, -1):
+    path = solve_mixed_wave_pressure_target_path(
+      tuple(_state(x_m=x, theta_rad=side*.03) for x in (0., 1., 2.)),
+      (80_000., 100_000., 115_000.), 100_000., compression_turn_sign=side,
+    )
+    assert path.converged and len(path.samples) == 3
+    shock, neutral, expansion = path.samples
+    assert shock.regime is MocMixedWaveRegime.COMPRESSION_SHOCK
+    assert shock.signed_turn_rad is not None and side*shock.signed_turn_rad > 0.
+    assert neutral.regime is MocMixedWaveRegime.MACH_WAVE
+    assert expansion.regime is MocMixedWaveRegime.ISENTROPIC_EXPANSION
+    assert expansion.signed_turn_rad is not None and side*expansion.signed_turn_rad < 0.
+    assert expansion.characteristic_family is (CharacteristicFamily.MINUS if side == 1 else CharacteristicFamily.PLUS)
+    for item in path.samples:
+      assert item.downstream_pressure_Pa == pytest.approx(100_000., rel=1.e-10)
+      assert item.pressure_direction_verified and item.entropy_direction_verified
+      assert item.upstream_state and item.downstream_state
+      assert item.downstream_state.theta_rad == item.target_flow_angle_rad
+    ####
+    traces[side] = path.samples
+  ####
+  for left, right in zip(traces[1], traces[-1], strict=True):
+    assert left.downstream_state and right.downstream_state
+    assert left.downstream_state.theta_rad == pytest.approx(-right.downstream_state.theta_rad)
+    assert left.downstream_state.mach == pytest.approx(right.downstream_state.mach)
+    assert left.total_pressure_ratio == pytest.approx(right.total_pressure_ratio)
+  ####
+####
+
+
+@pytest.mark.parametrize('side', [0, 2, True, -1.5])
+def test_unknown_compression_side_is_not_a_wave_law(side) -> None:
+  sample = solve_mixed_wave_sample(_state(), upstream_pressure_Pa=1.e5, target_flow_angle_rad=.1,
+                                   compression_turn_sign=side)
+  assert sample.status is MocMixedWaveStatus.INVALID_INPUT
+  path = solve_mixed_wave_pressure_target_path((_state(),), (1.e5,), 1.1e5, compression_turn_sign=side)
+  assert path.status is MocMixedWavePathStatus.INVALID_INPUT
+  explicit = solve_mixed_wave_path((_state(),), (1.e5,), (.1,), compression_turn_sign=side)
+  assert explicit.status is MocMixedWavePathStatus.INVALID_INPUT
+####

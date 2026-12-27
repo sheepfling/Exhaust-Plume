@@ -32,6 +32,7 @@ from exhaust_plume.models.moc.euler_entropy_characteristic_continuation import (
 )
 from exhaust_plume.models.moc.euler_entropy_characteristic_continuation_remesh import (
   MocEulerAmbientFirstWedgeEntropyCharacteristicContinuationRemeshResult,
+  _boundary_state,
 )
 from exhaust_plume.models.moc.euler_entropy_characteristic_frontier import (
   MocEulerAmbientFirstWedgeEntropyCharacteristicRemeshFrontierCoverageResult,
@@ -303,6 +304,32 @@ class _FrontierBridgeDiagnosticSampler:
 ####
 
 
+def _layer_sources(
+  samples: tuple[MocChainBoundarySample, ...],
+  midpoints: bool,
+) -> tuple[MocChainBoundarySample, ...]:
+  """Launch extra C+ rays on the retained piecewise linear C- trace.
+
+  Keep all original corners, including the final steep turn. Interpolate
+  theta, nu and log total pressure exactly as the triangular field does
+  on a shared edge. The physical handoff still uses the original trace.
+  """
+
+  if not midpoints or len(samples) < 2:
+    return samples
+  ####
+  dense = [samples[0]]
+  for left, right in zip(samples, samples[1:]):
+    _, state, pressure = _boundary_state(
+      left.state, right.state, left.total_pressure_Pa, right.total_pressure_Pa, .5,
+    )
+    dense.append(MocChainBoundarySample(state=state, total_pressure_Pa=pressure))
+    dense.append(right)
+  ####
+  return tuple(dense)
+####
+
+
 def _solve_outgoing_frontier_bridge(
   remesh: MocEulerAmbientFirstWedgeEntropyCharacteristicContinuationRemeshResult,
   frontier: Any,
@@ -312,6 +339,7 @@ def _solve_outgoing_frontier_bridge(
   position_tolerance_m: float,
   characteristic_residual_tolerance: float,
   maximum_iterations: int,
+  use_frontier_midpoints: bool = False,
 ) -> tuple[
   tuple[MocEulerAmbientFirstWedgeEntropyCharacteristicSegmentResult, ...],
   tuple[MocEulerAmbientFirstWedgeCellSample, ...],
@@ -327,7 +355,11 @@ def _solve_outgoing_frontier_bridge(
   ):
     return (), (), (), False
   ####
-  source = frontier.samples
+  try:
+    source = _layer_sources(frontier.samples, use_frontier_midpoints)
+  except (ArithmeticError, TypeError, ValueError):
+    return (), (), (), False
+  ####
   outer = source[0]
   try:
     outer_static_pressure = outer.total_pressure_Pa / (
@@ -592,6 +624,7 @@ class MocEulerAmbientFirstWedgeEntropyCharacteristicRemeshFreeBoundaryResult:
   outgoing_frontier_layer_cells: tuple[MocEulerAmbientFirstWedgeCellSample, ...] = ()
   outgoing_frontier_layer_cell_euler_residuals: tuple[float, ...] = ()
   allow_negative_turn: bool = False
+  use_frontier_midpoints: bool = False
 
   def __post_init__(self) -> None:
     if not isinstance(
@@ -620,6 +653,9 @@ class MocEulerAmbientFirstWedgeEntropyCharacteristicRemeshFreeBoundaryResult:
     ####
     if not isinstance(self.allow_negative_turn, bool):
       raise TypeError('allow_negative_turn must be a bool')
+    ####
+    if not isinstance(self.use_frontier_midpoints, bool):
+      raise TypeError('use_frontier_midpoints must be a bool')
     ####
     if self.outgoing_frontier_bridge is not None and not isinstance(
       self.outgoing_frontier_bridge,
@@ -824,8 +860,13 @@ class MocEulerAmbientFirstWedgeEntropyCharacteristicRemeshFreeBoundaryResult:
     ):
       return False
     ####
-    expected_segment_count = len(frontier.samples) - 1
-    expected_cell_count = 2 * len(frontier.samples) - 3
+    try:
+      sources = _layer_sources(frontier.samples, self.use_frontier_midpoints)
+    except (ArithmeticError, TypeError, ValueError):
+      return False
+    ####
+    expected_segment_count = len(sources) - 1
+    expected_cell_count = 2 * len(sources) - 3
     if (
       len(self.outgoing_frontier_layer_segments) != expected_segment_count
       or len(self.outgoing_frontier_layer_cells) != expected_cell_count
@@ -836,7 +877,7 @@ class MocEulerAmbientFirstWedgeEntropyCharacteristicRemeshFreeBoundaryResult:
     ####
     boundary_x = frontier.samples[0].point_m[0]
     for source_sample, segment in zip(
-      frontier.samples[1:],
+      sources[1:],
       self.outgoing_frontier_layer_segments,
       strict=True,
     ):
@@ -1050,6 +1091,7 @@ class MocEulerAmbientFirstWedgeEntropyCharacteristicRemeshFreeBoundaryResult:
           self.outgoing_frontier_bridge_enabled
         ),
         'allow_negative_turn': self.allow_negative_turn,
+        'use_frontier_midpoints': self.use_frontier_midpoints,
         'outgoing_frontier_bridge_verified': (
           self.outgoing_frontier_bridge_verified
         ),
@@ -1166,6 +1208,7 @@ class MocEulerAmbientFirstWedgeEntropyCharacteristicRemeshFreeBoundaryResult:
       'allow_zero_strength_attachment': self.allow_zero_strength_attachment,
       'allow_zero_strength_endpoints': self.allow_zero_strength_endpoints,
       'allow_negative_turn': self.allow_negative_turn,
+      'use_frontier_midpoints': self.use_frontier_midpoints,
       'shock_sample_count': self.shock_sample_count,
       'covered_sample_count': self.covered_sample_count,
       'first_missing_sample_index': self.first_missing_sample_index,
@@ -1216,6 +1259,7 @@ def _result(
   outgoing_frontier_layer_cells: Sequence[MocEulerAmbientFirstWedgeCellSample] = (),
   outgoing_frontier_layer_cell_euler_residuals: Sequence[float] = (),
   allow_negative_turn: bool = False,
+  use_frontier_midpoints: bool = False,
   message: str,
 ) -> MocEulerAmbientFirstWedgeEntropyCharacteristicRemeshFreeBoundaryResult:
   return MocEulerAmbientFirstWedgeEntropyCharacteristicRemeshFreeBoundaryResult(
@@ -1245,6 +1289,7 @@ def _result(
       outgoing_frontier_layer_cell_euler_residuals
     ),
     allow_negative_turn=allow_negative_turn,
+    use_frontier_midpoints=use_frontier_midpoints,
     message=message,
   )
 ####
@@ -1274,6 +1319,7 @@ def solve_euler_ambient_first_wedge_entropy_characteristic_remesh_free_boundary(
   allow_zero_strength_attachment: bool = False,
   allow_zero_strength_endpoints: bool = False,
   allow_negative_turn: bool = False,
+  use_frontier_midpoints: bool = False,
   zero_strength_start_trace: Sequence[MocChainBoundarySample] | None = None,
   use_outgoing_frontier_bridge: bool = False,
 ) -> MocEulerAmbientFirstWedgeEntropyCharacteristicRemeshFreeBoundaryResult:
@@ -1292,6 +1338,9 @@ def solve_euler_ambient_first_wedge_entropy_characteristic_remesh_free_boundary(
   if not isinstance(allow_negative_turn, bool):
     raise ValueError('allow_negative_turn must be a bool')
   ####
+  if not isinstance(use_frontier_midpoints, bool) or (use_frontier_midpoints and not use_outgoing_frontier_bridge):
+    raise ValueError('use_frontier_midpoints must be bool and requires the outgoing frontier bridge')
+  ####
   source_residual = None if remesh is None else remesh.maximum_cell_euler_residual
   source_euler_verified = bool(
     remesh is not None and remesh.cell_euler_residuals_verified
@@ -1306,6 +1355,7 @@ def solve_euler_ambient_first_wedge_entropy_characteristic_remesh_free_boundary(
       None,
       message='remesh must be a typed continuation remesh result',
       allow_negative_turn=allow_negative_turn,
+      use_frontier_midpoints=use_frontier_midpoints,
     )
   ####
   try:
@@ -1324,6 +1374,7 @@ def solve_euler_ambient_first_wedge_entropy_characteristic_remesh_free_boundary(
     'source_cell_euler_residuals_verified': source_euler_verified,
     'position_tolerance_m': position_tolerance_m,
     'allow_negative_turn': allow_negative_turn,
+    'use_frontier_midpoints': use_frontier_midpoints,
   }
   if any(not isinstance(sample, MocChainBoundarySample) for sample in handoff):
     return _result(
@@ -1499,6 +1550,7 @@ def solve_euler_ambient_first_wedge_entropy_characteristic_remesh_free_boundary(
       position_tolerance_m=tolerance,
       characteristic_residual_tolerance=pressure_tolerance,
       maximum_iterations=maximum_segment_iterations,
+      use_frontier_midpoints=use_frontier_midpoints,
     )
     bridge_segment = layer_segments[0] if layer_segments else None
     base['outgoing_frontier_bridge'] = bridge_segment

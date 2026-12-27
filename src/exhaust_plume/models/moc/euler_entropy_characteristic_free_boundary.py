@@ -498,6 +498,7 @@ def solve_euler_ambient_first_wedge_entropy_characteristic_free_boundary(
   maximum_shooting_iterations: int = 40,
   allow_zero_strength_attachment: bool = False,
   allow_zero_strength_endpoints: bool = False,
+  allow_negative_turn: bool = False,
   zero_strength_start_trace: Sequence[MocChainBoundarySample] | None = None,
 ) -> MocEulerAmbientFirstWedgeEntropyCharacteristicFreeBoundaryResult:
   """Attempt reflected ambient/centerline closure on a bounded entropy field.
@@ -506,6 +507,8 @@ def solve_euler_ambient_first_wedge_entropy_characteristic_free_boundary(
   this lane must not invent a plume environment or an attachment law.  The
   upstream callbacks are bounded samplers over ``field``; the wrapper returns
   ``UPSTREAM_FIELD_BOUNDARY`` as soon as the shock march leaves that domain.
+  A descending shock may use ``allow_negative_turn`` with an explicit bracket
+  on the inward side of the upstream flow direction.
   """
 
   if not isinstance(
@@ -659,6 +662,9 @@ def solve_euler_ambient_first_wedge_entropy_characteristic_free_boundary(
   if not isinstance(allow_zero_strength_attachment, bool):
     raise ValueError('allow_zero_strength_attachment must be a bool')
   ####
+  if not isinstance(allow_negative_turn, bool):
+    raise ValueError('allow_negative_turn must be a bool')
+  ####
   if not isinstance(allow_zero_strength_endpoints, bool):
     raise ValueError('allow_zero_strength_endpoints must be a bool')
   ####
@@ -779,6 +785,7 @@ def solve_euler_ambient_first_wedge_entropy_characteristic_free_boundary(
       allow_zero_strength_attachment=allow_zero_strength_attachment,
       zero_strength_start_trace=zero_strength_start_trace,
       allow_zero_strength_endpoints=allow_zero_strength_endpoints,
+      allow_negative_turn=allow_negative_turn,
       downstream_flow_angle_at=downstream_flow_angle_at,
     )
   except (ArithmeticError, FloatingPointError, TypeError, ValueError) as error:

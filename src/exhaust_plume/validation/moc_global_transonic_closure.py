@@ -245,6 +245,9 @@ class MocReflectedDomainGlobalTransonicClosureRequest:
   outlet_boundary_mode: MocReflectedDomainCoupledEulerOutletBoundaryMode = (
     MocReflectedDomainCoupledEulerOutletBoundaryMode.PRESSURE_GHOST_RUSANOV
   )
+  # A separate grid resolves the steep turn at the outer end of the
+  # reflected patch. The upstream and restart grids retain their counts.
+  terminal_patch_sample_count: int = 32
 
   def __post_init__(self) -> None:
     if not isinstance(
@@ -274,6 +277,13 @@ class MocReflectedDomainGlobalTransonicClosureRequest:
       or self.sample_count < 3
     ):
       raise ValueError('sample_count must be an integer greater than or equal to three')
+    ####
+    if (
+      isinstance(self.terminal_patch_sample_count, bool)
+      or not isinstance(self.terminal_patch_sample_count, int)
+      or self.terminal_patch_sample_count < 3
+    ):
+      raise ValueError('terminal_patch_sample_count must be an integer of at least three')
     ####
     post_shock_fraction = _finite_nonnegative(
       'post_shock_fraction',
@@ -390,6 +400,7 @@ class MocReflectedDomainGlobalTransonicClosureRequest:
       'ambient_pressure_Pa': self.ambient_pressure_Pa,
       'sample_count': self.sample_count,
       'post_shock_fraction': self.post_shock_fraction,
+      'terminal_patch_sample_count': self.terminal_patch_sample_count,
       'target_pressure_tolerance_fraction': (
         self.target_pressure_tolerance_fraction
       ),
@@ -1888,6 +1899,7 @@ def run_reflected_domain_global_transonic_expansion_attempt(
       boundary_states,
       boundary_pressures,
       request.ambient_pressure_Pa,
+      compression_turn_sign=-1,
     )
     mixed_wave_path_verified = mixed_wave_path.converged
   except (ArithmeticError, FloatingPointError, TypeError, ValueError):
@@ -1938,7 +1950,7 @@ def run_reflected_domain_global_transonic_expansion_attempt(
           mixed_wave_interface,
           terminal_probe,
           outer_flow_angle_bracket=angle_bracket,
-          sample_count=request.sample_count,
+          sample_count=request.terminal_patch_sample_count,
         )
       )
       terminal_patch_attempt_message = terminal_patch_physical_field.message
@@ -1964,6 +1976,7 @@ def run_reflected_domain_global_transonic_expansion_attempt(
         allow_zero_strength_attachment=True,
         allow_zero_strength_endpoints=True,
         use_outgoing_frontier_bridge=True,
+        use_frontier_midpoints=True,
         # This upper-half reflected research lane uses the documented
         # descending-shock sign convention. Generic continuation callers
         # keep negative turns disabled.

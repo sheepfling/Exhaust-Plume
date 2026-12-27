@@ -107,7 +107,7 @@ class MocMixedWaveSampleResult:
 
   The compression branch is an attached Rankine--Hugoniot shock and therefore
   loses total pressure.  The expansion branch preserves total pressure and
-  uses the ``C-`` compatibility invariant ``theta + nu``.  Both branches
+  preserves ``theta + nu`` on C- or ``theta - nu`` on C+. Both branches
   retain the source point and upstream state exactly; neither one constructs a
   global boundary or a shock-cell geometry.
   """
@@ -506,20 +506,28 @@ def _sample_failure(
 ####
 
 
+def _valid_turn_sign(value: object) -> bool:
+  return isinstance(value, int) and not isinstance(value, bool) and value in (-1, 1)
+####
+
+
 def solve_mixed_wave_sample(
   upstream: CharacteristicState,
   *,
   upstream_pressure_Pa: float,
   target_flow_angle_rad: float,
   branch: ShockBranch = ShockBranch.WEAK,
+  compression_turn_sign: int = 1,
   turn_tolerance_rad: float = 1.0e-12,
   residual_tolerance: float = 1.0e-10,
 ) -> MocMixedWaveSampleResult:
   """Solve one local compression, expansion, or zero-strength wave.
 
-  A positive signed turn selects an attached shock.  A negative signed turn
-  selects an isentropic ``C-`` expansion, with ``theta + nu`` conserved and
-  total pressure unchanged.  The zero-turn case is retained as a Mach-wave
+  The default uses positive compression and C- expansion. For an incident
+  shock directed inward from the upper boundary use compression_turn_sign=-1.
+  Then negative turns compress and positive turns expand on C+. The shock
+  law uses the magnitude. The reported angles and signed turn stay in the
+  physical frame. The zero-turn case is retained as a Mach-wave
   limit.  The function never converts a detached shock or an out-of-domain
   expansion into a fallback state.
   """
@@ -578,7 +586,7 @@ def solve_mixed_wave_sample(
       message='wave tolerances must be finite and positive',
     )
   ####
-  if not isinstance(branch, ShockBranch):
+  if not isinstance(branch, ShockBranch) or not _valid_turn_sign(compression_turn_sign):
     return _sample_failure(
       status=MocMixedWaveStatus.INVALID_INPUT,
       regime=None,
@@ -587,7 +595,7 @@ def solve_mixed_wave_sample(
       upstream_pressure=pressure,
       target_angle=target_angle,
       signed_turn=None,
-      message='branch must be a ShockBranch',
+      message='expected a ShockBranch and compression_turn_sign of +1 or -1',
     )
   ####
   gamma = upstream.gamma
@@ -620,13 +628,14 @@ def solve_mixed_wave_sample(
       compatibility_residual=0.0,
     )
   ####
-  if signed_turn > 0.0:
+  oriented_turn = compression_turn_sign * signed_turn
+  if oriented_turn > 0.0:
     try:
       compression = solve_attached_compression_to_turn(
         upstream_mach=mach,
         gamma=gamma,
         upstream_pressure_Pa=pressure,
-        target_turn_rad=signed_turn,
+        target_turn_rad=oriented_turn,
         branch=branch,
       )
     except (ArithmeticError, FloatingPointError, TypeError, ValueError) as error:
@@ -705,8 +714,9 @@ def solve_mixed_wave_sample(
       ),
     )
   ####
+  family = CharacteristicFamily.MINUS if compression_turn_sign == 1 else CharacteristicFamily.PLUS
   try:
-    target_nu = upstream.nu_rad - signed_turn
+    target_nu = upstream.nu_rad - oriented_turn
     inverse = inverse_prandtl_meyer_angle_rad(target_nu, gamma)
   except (ArithmeticError, FloatingPointError, TypeError, ValueError) as error:
     return _sample_failure(
@@ -718,7 +728,7 @@ def solve_mixed_wave_sample(
       target_angle=target_angle,
       signed_turn=signed_turn,
       upstream_total_pressure=upstream_total_pressure,
-      characteristic_family=CharacteristicFamily.MINUS,
+      characteristic_family=family,
       message=f'Prandtl--Meyer expansion inversion raised: {error}',
     )
   ####
@@ -732,7 +742,7 @@ def solve_mixed_wave_sample(
       target_angle=target_angle,
       signed_turn=signed_turn,
       upstream_total_pressure=upstream_total_pressure,
-      characteristic_family=CharacteristicFamily.MINUS,
+      characteristic_family=family,
       message=(
         'requested expansion is outside the finite supersonic '
         f'Prandtl--Meyer domain: {inverse.message}'
@@ -754,9 +764,9 @@ def solve_mixed_wave_sample(
   )
   compatibility_residual = abs(
     downstream_state.theta_rad
-    + downstream_state.nu_rad
+    + compression_turn_sign * downstream_state.nu_rad
     - upstream.theta_rad
-    - upstream.nu_rad
+    - compression_turn_sign * upstream.nu_rad
   )
   pressure_ratio = downstream_pressure / pressure
   total_pressure_ratio = 1.0
@@ -784,13 +794,13 @@ def solve_mixed_wave_sample(
     downstream_total_pressure=upstream_total_pressure,
     pressure_ratio=pressure_ratio,
     total_pressure_ratio=total_pressure_ratio,
-    characteristic_family=CharacteristicFamily.MINUS,
+    characteristic_family=family,
     turn_residual=0.0,
     compatibility_residual=compatibility_residual,
     message=(
       ''
       if valid
-      else 'isentropic expansion did not satisfy pressure or C- invariants'
+      else 'isentropic expansion did not satisfy pressure or characteristic invariants'
     ),
   )
 ####
@@ -802,6 +812,7 @@ def solve_mixed_wave_path(
   target_flow_angles_rad: Sequence[float],
   *,
   branch: ShockBranch = ShockBranch.WEAK,
+  compression_turn_sign: int = 1,
   turn_tolerance_rad: float = 1.0e-12,
   residual_tolerance: float = 1.0e-10,
   position_tolerance_m: float = 1.0e-12,
@@ -838,6 +849,7 @@ def solve_mixed_wave_path(
     or not isfinite(tolerance)
     or tolerance <= 0.0
     or not isinstance(branch, ShockBranch)
+    or not _valid_turn_sign(compression_turn_sign)
   ):
     return MocMixedWavePathResult(
       status=MocMixedWavePathStatus.INVALID_INPUT,
@@ -850,7 +862,7 @@ def solve_mixed_wave_path(
       regime_counts=(),
       message=(
         'path requires non-empty equal-length inputs, positive position '
-        'tolerance, and a ShockBranch'
+        'tolerance, a ShockBranch and compression_turn_sign of +1 or -1'
       ),
     )
   ####
@@ -900,6 +912,7 @@ def solve_mixed_wave_path(
       upstream_pressure_Pa=pressure,
       target_flow_angle_rad=target,
       branch=branch,
+      compression_turn_sign=compression_turn_sign,
       turn_tolerance_rad=turn_tolerance_rad,
       residual_tolerance=residual_tolerance,
     )
@@ -932,6 +945,7 @@ def solve_mixed_wave_pressure_target_path(
   target_pressure_Pa: float,
   *,
   branch: ShockBranch = ShockBranch.WEAK,
+  compression_turn_sign: int = 1,
   pressure_tolerance_fraction: float = 1.0e-10,
   turn_tolerance_rad: float = 1.0e-12,
   residual_tolerance: float = 1.0e-10,
@@ -941,8 +955,8 @@ def solve_mixed_wave_pressure_target_path(
 
   For each source state, a target above the source pressure selects an
   attached compression shock; a target below it derives the target Mach number
-  from the retained source total pressure and selects an isentropic ``C-``
-  expansion.  The resulting local wave samples are checked against the
+  from the retained source total pressure and selects an isentropic expansion
+  on the characteristic family corresponding to the compression side.  The resulting local wave samples are checked against the
   requested pressure; no global boundary shape is inferred.
   """
 
@@ -973,6 +987,7 @@ def solve_mixed_wave_pressure_target_path(
     or not isfinite(pressure_tolerance)
     or pressure_tolerance <= 0.0
     or not isinstance(branch, ShockBranch)
+    or not _valid_turn_sign(compression_turn_sign)
   ):
     return MocMixedWavePathResult(
       status=MocMixedWavePathStatus.INVALID_INPUT,
@@ -986,7 +1001,7 @@ def solve_mixed_wave_pressure_target_path(
       target_pressure_Pa=target_pressure,
       message=(
         'pressure-target path requires non-empty equal-length inputs, a '
-        'positive target/tolerance, and a ShockBranch'
+        'positive target/tolerance, a ShockBranch and compression_turn_sign of +1 or -1'
       ),
     )
   ####
@@ -1064,7 +1079,7 @@ def solve_mixed_wave_pressure_target_path(
           ),
         )
       ####
-      target_angles.append(state.theta_rad + compression.theta_rad)
+      target_angles.append(state.theta_rad + compression_turn_sign * compression.theta_rad)
       continue
     ####
     total_pressure = _total_pressure(
@@ -1082,7 +1097,7 @@ def solve_mixed_wave_pressure_target_path(
       ####
       target_nu = prandtl_meyer_angle_rad(inverse.value, state.gamma)
       target_angles.append(
-        state.theta_rad - (target_nu - state.nu_rad)
+        state.theta_rad - compression_turn_sign * (target_nu - state.nu_rad)
       )
     except (ArithmeticError, FloatingPointError, TypeError, ValueError) as error:
       return MocMixedWavePathResult(
@@ -1104,6 +1119,7 @@ def solve_mixed_wave_pressure_target_path(
     pressures,
     target_angles,
     branch=branch,
+    compression_turn_sign=compression_turn_sign,
     turn_tolerance_rad=turn_tolerance_rad,
     residual_tolerance=residual_tolerance,
     position_tolerance_m=position_tolerance_m,

@@ -456,6 +456,8 @@ def _boundary_state(
   first_pressure: float,
   second_pressure: float,
   fraction: float,
+  *,
+  state_fraction: float | None = None,
 ) -> tuple[tuple[float, float], CharacteristicState, float]:
   """Reconstruct the independent base-row state convention."""
 
@@ -463,8 +465,9 @@ def _boundary_state(
     first.x_m + fraction * (second.x_m - first.x_m),
     first.y_m + fraction * (second.y_m - first.y_m),
   )
-  theta = first.theta_rad + fraction * (second.theta_rad - first.theta_rad)
-  nu = first.nu_rad + fraction * (second.nu_rad - first.nu_rad)
+  weight = fraction if state_fraction is None else state_fraction
+  theta = first.theta_rad + weight * (second.theta_rad - first.theta_rad)
+  nu = first.nu_rad + weight * (second.nu_rad - first.nu_rad)
   inversion = inverse_prandtl_meyer_angle_rad(nu, first.gamma)
   if not inversion.converged or inversion.value is None:
     raise ValueError('base-row state left the supersonic Mach domain')
@@ -1078,17 +1081,90 @@ def _forward_margin_m(
 ####
 
 
+def _base_weights(
+  parent: MocEulerAmbientFirstWedgeCellSample,
+  parent_index: int,
+  edges: Sequence[MocEulerAmbientFirstWedgeEntropyCharacteristicRemeshEdge],
+  gradient: tuple[float, float],
+  n: int,
+) -> tuple[float, ...]:
+  """Independently reconstruct the two base traces by angle bisectors."""
+
+  indices = (0, 1, 2) if parent_index % 2 == 0 else (1, 2, 0)
+  first, last, apex = (parent.states[i] for i in indices)
+  linear = tuple(i / n for i in range(n + 1))
+  constant_theta = abs(first.theta_rad - last.theta_rad) <= 1.e-12
+  constant_mach = abs(first.mach - last.mach) <= 1.e-12
+  if n <= 2 or gradient != (0., 0.) or constant_theta == constant_mach:
+    return linear
+  ####
+
+  def fit(sign: int) -> tuple[float, ...]:
+    # sign +1 carries theta - nu along C+ from the right edge.
+    start, end = (apex, last) if sign == 1 else (first, apex)
+    edge_family = CharacteristicFamily.MINUS if sign == 1 else CharacteristicFamily.PLUS
+    trace: tuple[CharacteristicState, ...] = ()
+    for edge in edges:
+      if edge.family is not edge_family:
+        continue
+      ####
+      if (edge.start_state, edge.end_state) == (start, end):
+        trace = edge.states
+      elif (edge.start_state, edge.end_state) == (end, start):
+        trace = edge.states[::-1]
+      ####
+    ####
+    if len(trace) != n + 1:
+      raise ValueError('missing source edge for base verification')
+    ####
+    initial = first.theta_rad - sign * first.nu_rad
+    span = last.theta_rad - sign * last.nu_rad - initial
+    if abs(span) <= 1.e-12:
+      return linear
+    ####
+    projected = [(0., 0.)]
+    for node in trace[1:-1]:
+      weight = (node.theta_rad - sign * node.nu_rad - initial) / span
+      _, base, _ = _boundary_state(first, last, 1., 1., weight)
+      angle = .5 * (base.theta_rad + node.theta_rad + sign * (base.mu_rad + node.mu_rad))
+      d0 = (first.y_m - node.y_m) * cos(angle) - (first.x_m - node.x_m) * sin(angle)
+      d1 = (last.y_m - node.y_m) * cos(angle) - (last.x_m - node.x_m) * sin(angle)
+      x = d0 / (d0 - d1)
+      if not (projected[-1][0] < x < 1. and projected[-1][1] < weight < 1.):
+        raise ValueError('nonmonotone base trace')
+      ####
+      projected.append((x, weight))
+    ####
+    projected.append((1., 1.))
+    values = []
+    j = 1
+    for x in linear:
+      while projected[j][0] < x:
+        j += 1
+      ####
+      a, p = projected[j-1]
+      b, q = projected[j]
+      values.append(((b-x)*p + (x-a)*q) / (b-a))
+    ####
+    return tuple(values)
+  ####
+
+  return tuple((a + b) / 2 for a, b in zip(fit(1), fit(-1), strict=True))
+####
+
+
 def _intersection_metadata_verified(
   intersection: MocEulerAmbientFirstWedgeEntropyCharacteristicRemeshIntersection,
   source: MocEulerAmbientFirstWedgeEntropyCharacteristicContinuationResult,
   *,
+  base_weights: Sequence[tuple[float, ...]],
   subdivision_side_count: int,
   characteristic_tolerance: float,
   pressure_tolerance: float,
   position_tolerance_m: float,
 ) -> bool:
   if (
-    intersection.parent_cell_index >= len(source.cell_samples)
+    not 0 <= intersection.parent_cell_index < len(source.cell_samples)
     or intersection.plus_source_row_index < 1
     or intersection.minus_source_row_index >= subdivision_side_count
     or intersection.plus_source_row_index >= intersection.minus_source_row_index
@@ -1113,6 +1189,7 @@ def _intersection_metadata_verified(
     pressures[0],
     pressures[1],
     plus_fraction,
+    state_fraction=base_weights[intersection.parent_cell_index][intersection.plus_source_row_index],
   )
   _minus_point, minus_state, minus_pressure = _boundary_state(
     states[0],
@@ -1120,6 +1197,7 @@ def _intersection_metadata_verified(
     pressures[0],
     pressures[1],
     minus_fraction,
+    state_fraction=base_weights[intersection.parent_cell_index][intersection.minus_source_row_index],
   )
   expected_plus_sign = 1 if intersection.parent_cell_index % 2 == 0 else -1
   expected_minus_sign = -1 if intersection.parent_cell_index % 2 == 0 else 1
@@ -1537,6 +1615,10 @@ def measure_moc_euler_ambient_first_wedge_entropy_characteristic_continuation_re
     maximum_intersection_compatibility = 0.0
     maximum_intersection_pressure = 0.0
     try:
+      base_weights = tuple(
+        _base_weights(parent, i, result.characteristic_edges, gradient, result.subdivision_side_count)
+        for i, parent in enumerate(source.cell_samples)
+      )
       for intersection in intersections:
         (
           intersection_verified,
@@ -1553,6 +1635,7 @@ def measure_moc_euler_ambient_first_wedge_entropy_characteristic_continuation_re
         metadata_verified = _intersection_metadata_verified(
           intersection,
           source,
+          base_weights=base_weights,
           subdivision_side_count=result.subdivision_side_count,
           characteristic_tolerance=characteristic_tolerance,
           pressure_tolerance=pressure_tolerance,

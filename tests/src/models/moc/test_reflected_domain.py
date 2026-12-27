@@ -537,6 +537,9 @@ from exhaust_plume.validation.moc_global_transonic_closure import (
 from exhaust_plume.validation import (
   measure_global_transonic_source_expansion_seam,
 )
+from exhaust_plume.validation.moc_euler_entropy_characteristic_remesh_free_boundary import (
+  measure_moc_euler_ambient_first_wedge_entropy_characteristic_remesh_free_boundary,
+)
 from exhaust_plume.validation.moc_euler_entropy_characteristic_continuation_remesh import (
   MocEulerAmbientFirstWedgeEntropyCharacteristicContinuationRemeshAuditStatus,
   measure_moc_euler_ambient_first_wedge_entropy_characteristic_continuation_remesh,
@@ -2279,6 +2282,21 @@ def test_global_transonic_closure_separates_shock_and_ambient_pressure():
   assert continuation_closure.closure is not None
   assert continuation_closure.closure.allow_negative_turn is True
   assert continuation_closure.closure.as_report()['allow_negative_turn'] is True
+  layer = continuation_closure.closure
+  assert request.terminal_patch_sample_count == terminal_patch_field.sample_count == 32
+  assert layer.use_frontier_midpoints and layer.outgoing_frontier_layer_verified
+  assert len(layer.outgoing_frontier_layer_segments) == 64
+  assert len(layer.outgoing_frontier_layer_cells) == 127
+  assert max(layer.outgoing_frontier_layer_cell_euler_residuals) <= remesh.cell_residual_tolerance
+  assert layer.frontier_coverage is not None and layer.frontier_coverage.frontier is not None
+  original = layer.frontier_coverage.frontier.samples
+  assert len(original) == 33
+  assert tuple(s.start_state for s in layer.outgoing_frontier_layer_segments[1::2]) == tuple(
+    node.state for node in original[1:]
+  )
+  assert not replace(layer, use_frontier_midpoints=False).outgoing_frontier_layer_verified
+  audit_layer = measure_moc_euler_ambient_first_wedge_entropy_characteristic_remesh_free_boundary(layer)
+  assert audit_layer.converged and audit_layer.local_consistency_verified
   assert continuation_closure.closure.reflected_free_boundary_verified
   assert continuation_closure.closure.expansion_required is False
   assert continuation_closure.closure.shock is not None
@@ -2327,6 +2345,47 @@ def test_global_transonic_closure_separates_shock_and_ambient_pressure():
   assert result.production_claim_allowed is False
   assert 'joint downstream field did not close' in result.message
   assert result.as_report()['research_terminal_patch_field_attempted']
+####
+
+
+def test_global_transonic_continuation_resolution_limits():
+  """The 32-side local result alone cannot establish grid convergence."""
+
+  from exhaust_plume.models.moc.euler_entropy_characteristic_continuation_remesh import (
+    remesh_euler_ambient_first_wedge_entropy_characteristic_continuation,
+  )
+
+  closure = _global_physical_closure_for_mixed_regime()
+  attempt = run_reflected_domain_global_transonic_expansion_attempt(
+    MocReflectedDomainGlobalTransonicClosureRequest(
+      closure=closure,
+      reference_total_temperature_K=1500.0,
+      ambient_pressure_Pa=closure.source_band.ambient_boundary.ambient_pressure_Pa,
+    )
+  )
+  continuation = attempt.continuation_closure
+  assert continuation is not None
+  assert continuation.continuation is not None
+  assert continuation.remesh is not None
+  assert continuation.remesh.cell_euler_residuals_verified
+  assert continuation.chain_promotion_blocked
+  for n in (16, 64):
+    mesh = remesh_euler_ambient_first_wedge_entropy_characteristic_continuation(
+      continuation.continuation,
+      subdivision_side_count=n,
+    )
+    assert mesh.cell_count == 7 * n**2
+    assert mesh.topology_verified
+    assert mesh.maximum_cell_euler_residual is not None
+    assert mesh.maximum_cell_euler_residual > mesh.cell_residual_tolerance
+    assert not mesh.cell_euler_residuals_verified
+    audit = measure_moc_euler_ambient_first_wedge_entropy_characteristic_continuation_remesh(mesh)
+    assert audit.converged
+    assert audit.maximum_cell_euler_residual == pytest.approx(mesh.maximum_cell_euler_residual)
+    assert not audit.cell_euler_residuals_verified
+    assert audit.chain_promotion_blocked
+    assert not audit.production_claim_allowed
+  ####
 ####
 
 
@@ -3138,8 +3197,38 @@ def test_global_transonic_mixed_wave_interface_keeps_subsonic_reference_stop_typ
   assert interface.shock_ambient_strip is not None
   assert interface.shock_ambient_strip_verified
   assert interface.shock_ambient_strip.converged
-  assert interface.shock_ambient_strip.node_count == 45
-  assert interface.shock_ambient_strip.cell_count == 44
+  # The attachment C- points into the upstream domain. Only its shared
+  # corner belongs to this strip. The remaining eight C+ rows each lose
+  # one impossible intersection, with triangles closing the shock edge.
+  strip = interface.shock_ambient_strip
+  assert strip.node_count == 37
+  assert strip.cell_count == 43
+  assert {(node.centerline_index, node.boundary_index) for node in strip.nodes} == {
+    (0, 0), *((i, j) for i in range(1, 9) for j in range(1, i + 1)),
+  }
+  assert interface.mixed_wave_path is not None
+  corner = interface.mixed_wave_path.samples[0]
+  assert corner.signed_turn_rad is not None and corner.signed_turn_rad < 0.
+  assert corner.pressure_direction_verified and corner.entropy_direction_verified
+  assert corner.downstream_pressure_Pa == pytest.approx(ambient_pressure, rel=1.e-10)
+  assert interface.shock is not None
+  assert interface.shock.downstream_flow_angles_rad[0] == pytest.approx(corner.target_flow_angle_rad)
+  assert all(theta < state.theta_rad for theta, state in zip(
+    interface.shock.downstream_flow_angles_rad, interface.shock.upstream_states, strict=True,
+  ))
+
+  def area(points):
+    xy = np.asarray(points) - points[0]
+    return .5 * abs(sum(a[0]*b[1] - a[1]*b[0] for a, b in zip(xy, xy[1:])))
+  ####
+  perimeter = (
+    *strip.shock_boundary_points_m, *strip.terminal_trace_points_m[1:],
+    *reversed(strip.ambient_boundary_points_m[:-1]),
+  )
+  assert strip.topology.connected
+  assert sum(area(c.vertices_xr_m) for c in strip.cells) == pytest.approx(area(perimeter), rel=1.e-10, abs=0.)
+  assert strip.maximum_absolute_invariant_residual is not None
+  assert strip.maximum_absolute_invariant_residual <= 1.e-10
   assert interface.shock_ambient_strip.physical_closure_verified is False
   assert interface.shock_ambient_strip.chain_promotion_blocked
   assert interface.centerline_boundary_verified is False
@@ -3167,9 +3256,20 @@ def test_global_transonic_mixed_wave_physical_field_keeps_centerline_stop_typed(
     downstream_length_m=0.2,
   )
 
-  result = solve_reflected_domain_global_transonic_mixed_wave_physical_field(
+  outward = solve_reflected_domain_global_transonic_mixed_wave_physical_field(
     interface,
     outer_flow_angle_bracket=(0.01, 0.1),
+    sample_count=9,
+  )
+  assert outward.status is (
+    MocReflectedDomainGlobalTransonicMixedWavePhysicalFieldStatus
+    .CENTERLINE_BOUNDARY_FAILURE
+  )
+  assert 'toward the centerline' in outward.message
+  assert outward.chain_promotion_blocked
+  result = solve_reflected_domain_global_transonic_mixed_wave_physical_field(
+    interface,
+    outer_flow_angle_bracket=(-0.1, -0.01),
     sample_count=9,
   )
 
@@ -3215,7 +3315,7 @@ def test_global_transonic_mixed_wave_physical_field_keeps_centerline_stop_typed(
   )
   tampered = solve_reflected_domain_global_transonic_mixed_wave_physical_field(
     tampered_interface,
-    outer_flow_angle_bracket=(0.01, 0.1),
+    outer_flow_angle_bracket=(-0.1, -0.01),
     sample_count=9,
   )
   assert tampered.status is (
@@ -3247,12 +3347,21 @@ def test_global_transonic_mixed_wave_terminal_patch_passes_local_audit_but_block
   probe = probe_reflected_domain_global_transonic_mixed_wave_terminal_continuation(
     interface
   )
-  result = (
-    solve_reflected_domain_global_transonic_mixed_wave_terminal_patch_physical_field(
-      interface,
-      probe,
-      outer_flow_angle_bracket=(-0.05, 0.05),
+  solve_patch = solve_reflected_domain_global_transonic_mixed_wave_terminal_patch_physical_field
+  # The measured attachment heading is below -0.05. An invalid bracket
+  # and a grid which misses the leading turn must both fail closed.
+  narrow = solve_patch(interface, probe, outer_flow_angle_bracket=(-0.05, 0.05))
+  assert not narrow.converged and narrow.chain_promotion_blocked
+  assert 'zero-strength attachment' in narrow.message
+  for coarse in (7, 9):
+    unresolved = solve_patch(
+      interface, probe, outer_flow_angle_bracket=(-0.1, 0.1), sample_count=coarse,
     )
+    assert not unresolved.converged and unresolved.chain_promotion_blocked
+    assert 'tangent disagrees' in unresolved.message
+  ####
+  result = solve_patch(
+    interface, probe, outer_flow_angle_bracket=(-0.1, 0.1), sample_count=32,
   )
 
   assert result.status is (
@@ -3315,8 +3424,8 @@ def test_global_transonic_mixed_wave_terminal_patch_resolution_ladder_is_fresh_a
       case_id='mixed-terminal-resolution-9',
       interface=interface,
       terminal_probe=probe,
-      outer_flow_angle_bracket=(-0.05, 0.05),
-      sample_counts=(7, 9),
+      outer_flow_angle_bracket=(-0.1, 0.1),
+      sample_counts=(32, 48),
     )
   )
 
@@ -3351,15 +3460,15 @@ def test_global_transonic_mixed_wave_terminal_patch_cross_case_keeps_sources_dis
         case_id='mixed-terminal-case-a',
         interface=interface_a,
         terminal_probe=probe_a,
-        outer_flow_angle_bracket=(-0.05, 0.05),
-        sample_counts=(7, 9),
+        outer_flow_angle_bracket=(-0.1, 0.1),
+        sample_counts=(32, 48),
       ),
       MocReflectedDomainGlobalTransonicMixedWaveTerminalPatchCrossCase(
         case_id='mixed-terminal-case-b',
         interface=interface_b,
         terminal_probe=probe_b,
-        outer_flow_angle_bracket=(-0.05, 0.05),
-        sample_counts=(7, 9),
+        outer_flow_angle_bracket=(-0.1, 0.1),
+        sample_counts=(32, 48),
       ),
     )
   )
@@ -4160,6 +4269,20 @@ def test_solver_owned_two_sided_interface_law_builds_research_response():
   )
   assert report['physical_front_evolution_verified'] is False
   assert 'not a shock jump state' in report['message']
+  assert report['request']['anchored_endpoint_probe_mode'] == 'post-shock-boundary-trace'
+  assert law.probe_points_m[0] == law.response.prior_shock_boundary.shock_points_m[0]
+  assert law.interface_normal_speeds_m_s[0] == 0.0
+  for index in (0, len(law.probe_points_m) // 2):
+    displaced = list(law.probe_points_m)
+    x, y = displaced[index]
+    displaced[index] = (x + 2.0 * law.request.position_tolerance_m, y)
+    moved_sample = measure_moc_euler_two_sided_interface_law(
+      replace(law, probe_points_m=tuple(displaced)),
+    )
+    assert moved_sample.status is MocEulerTwoSidedInterfaceLawAuditStatus.DOWNSTREAM_PROBE_FAILURE
+    assert not moved_sample.converged
+    assert not moved_sample.downstream_probe_verified
+  ####
   assert report['chain_promotion_blocked']
   assert report['production_claim_allowed'] is False
 

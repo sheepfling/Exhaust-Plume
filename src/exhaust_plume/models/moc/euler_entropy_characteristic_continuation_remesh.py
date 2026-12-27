@@ -18,6 +18,7 @@ from enum import Enum
 from math import exp, hypot, isfinite, log, sqrt
 from typing import Any, Sequence
 
+import numpy as np
 from scipy.optimize import least_squares
 from scipy.spatial import Delaunay, QhullError
 
@@ -332,30 +333,27 @@ def _triangulate_characteristic_patch(
            or second_side[0] < -area_tolerance and second_side[1] > area_tolerance)
     )
   ####
+  # Most requested edges are already present. The connectivity changes
+  # only on a flip. Preserve the same triangle order for deterministic cuts.
+  owners = edge_owners()
+  node_by_point = {record[0]: i for i, record in enumerate(nodes)}
+
+  def endpoint(record: _RemeshNode) -> int | None:
+    index = node_by_point.get(record[0])
+    if index is not None:
+      return index
+    ####
+    x, y = record[0]
+    return next((
+      i for i, node in enumerate(nodes)
+      if hypot(x - node[0][0], y - node[0][1]) <= 1.e-12
+    ), None)
+  ####
+
   locked_edges = set(boundary_edges)
   for first_record, second_record in characteristic_segments:
-    first_index = next(
-      (
-        index
-        for index, node in enumerate(nodes)
-        if hypot(
-          first_record[0][0] - node[0][0],
-          first_record[0][1] - node[0][1],
-        ) <= 1.0e-12
-      ),
-      None,
-    )
-    second_index = next(
-      (
-        index
-        for index, node in enumerate(nodes)
-        if hypot(
-          second_record[0][0] - node[0][0],
-          second_record[0][1] - node[0][1],
-        ) <= 1.0e-12
-      ),
-      None,
-    )
+    first_index = endpoint(first_record)
+    second_index = endpoint(second_record)
     if first_index is None or second_index is None or first_index == second_index:
       raise _PatchTriangulationFailure(
         'a characteristic segment endpoint is absent from its patch'
@@ -367,7 +365,6 @@ def _triangulate_characteristic_patch(
       nodes[second_index][0],
     )
     for _ in range(max(64, 3 * len(triangle_indices))):
-      owners = edge_owners()
       if target_edge in owners:
         locked_edges.add(target_edge)
         break
@@ -452,6 +449,7 @@ def _triangulate_characteristic_patch(
             )
           ####
         ####
+        owners = edge_owners()
         flipped = True
         break
       ####
@@ -1422,13 +1420,16 @@ def _boundary_state(
   first_pressure: float,
   second_pressure: float,
   fraction: float,
+  *,
+  state_fraction: float | None = None,
 ) -> tuple[tuple[float, float], CharacteristicState, float]:
   point = (
     first.x_m + fraction * (second.x_m - first.x_m),
     first.y_m + fraction * (second.y_m - first.y_m),
   )
-  theta = first.theta_rad + fraction * (second.theta_rad - first.theta_rad)
-  nu = first.nu_rad + fraction * (second.nu_rad - first.nu_rad)
+  weight = fraction if state_fraction is None else state_fraction
+  theta = first.theta_rad + weight * (second.theta_rad - first.theta_rad)
+  nu = first.nu_rad + weight * (second.nu_rad - first.nu_rad)
   inversion = inverse_prandtl_meyer_angle_rad(nu, first.gamma)
   if not inversion.converged or inversion.value is None:
     raise ValueError('boundary remesh state left the supersonic Mach domain')
@@ -1447,6 +1448,76 @@ def _boundary_state(
     raise ValueError('boundary remesh pressure was not positive')
   ####
   return point, state, pressure
+####
+
+
+def _base_state_fractions(
+  first: CharacteristicState,
+  last: CharacteristicState,
+  left: _EdgeSolve,
+  right: _EdgeSolve,
+  gradient: tuple[float, float],
+) -> tuple[float, ...]:
+  """Recover the free base variable from both fitted characteristic edges.
+
+  On the symmetry axis theta is prescribed. On an isobaric boundary
+  with uniform total pressure nu is prescribed. In either case both
+  Riemann invariants are affine in the remaining variable, but *not*
+  generally in distance along the base. Shoot the opposite family back
+  from every edge node, then take the equal-weight least-squares fit to
+  the two estimates at each fixed base position. Keep the original
+  boundary interpolation for variable entropy or two changing variables.
+  The Euler audit still measures the mismatch on every resulting cell.
+  """
+
+  count = len(left.states) - 1
+  positions = tuple(j / count for j in range(count + 1))
+  fixed_angle = abs(first.theta_rad - last.theta_rad) <= 1.e-12
+  fixed_mach = abs(first.mach - last.mach) <= 1.e-12
+  if count <= 2 or gradient != (0., 0.) or fixed_angle == fixed_mach:
+    return positions
+  ####
+  dx, dy = last.x_m - first.x_m, last.y_m - first.y_m
+
+  def projected(edge: Sequence[CharacteristicState], family: CharacteristicFamily) -> tuple[float, ...]:
+    def invariant(state: CharacteristicState) -> float:
+      return state.k_plus if family is CharacteristicFamily.PLUS else state.k_minus
+    ####
+    low = invariant(first)
+    span = invariant(last) - low
+    if abs(span) <= 1.e-12:
+      return positions
+    ####
+    abscissae = [0.]
+    values = [0.]
+    for state in edge[1:-1]:
+      value = (invariant(state) - low) / span
+      if not values[-1] < value < 1.:
+        raise ValueError('opposite characteristic has no ordered base state')
+      ####
+      base = _boundary_state(first, last, 1., 1., value)[1]
+      u, v = state.direction(family)
+      a, b = base.direction(family)
+      # Intersect the averaged ray with the straight base using cross products.
+      denominator = dx * (v + b) - dy * (u + a)
+      if abs(denominator) <= 1.e-12 * hypot(dx, dy):
+        raise ValueError('opposite characteristic is parallel to the base')
+      ####
+      x = ((state.x_m - first.x_m) * (v + b) - (state.y_m - first.y_m) * (u + a)) / denominator
+      if not abscissae[-1] < x < 1.:
+        raise ValueError('opposite characteristic projections fold on the base')
+      ####
+      abscissae.append(x)
+      values.append(value)
+    ####
+    abscissae.append(1.)
+    values.append(1.)
+    return tuple(float(v) for v in np.interp(positions, abscissae, values))
+  ####
+
+  minus = projected(left.states, CharacteristicFamily.MINUS)
+  plus = projected(right.states[::-1], CharacteristicFamily.PLUS)
+  return tuple(.5 * (u + v) for u, v in zip(minus, plus, strict=True))
 ####
 
 
@@ -1834,6 +1905,45 @@ def _forward_margin_m(
 ####
 
 
+def _isentropic_intersection(
+  plus: CharacteristicState,
+  minus: CharacteristicState,
+) -> tuple[float, float, float, float]:
+  """Intersect the two averaged lines at constant total pressure.
+
+  One family runs backward from the base. The signed forward distances
+  are checked by the caller for both the direct and iterative solves.
+  """
+
+  theta = .5 * (plus.k_plus + minus.k_minus)
+  nu = .5 * (minus.k_minus - plus.k_plus)
+  inversion = inverse_prandtl_meyer_angle_rad(nu, plus.gamma)
+  mach = inversion.value
+  if (plus.gamma != minus.gamma or not inversion.converged or mach is None
+      or not 1.0001 <= mach <= 64. or abs(theta) > 3.):
+    raise ValueError('isentropic crossing outside the bounded supersonic domain')
+  ####
+  middle = CharacteristicState(x_m=0., y_m=0., theta_rad=theta, mach=mach, gamma=plus.gamma)
+  a, b = plus.direction(CharacteristicFamily.PLUS)
+  c, d = minus.direction(CharacteristicFamily.MINUS)
+  e, f = middle.direction(CharacteristicFamily.PLUS)
+  g, h = middle.direction(CharacteristicFamily.MINUS)
+  ux, uy = a + e, b + f
+  vx, vy = c + g, d + h
+  det = ux * vy - uy * vx
+  if abs(det) < 1.e-12:
+    raise ValueError('degenerate characteristic directions at an isentropic crossing')
+  ####
+  t = ((minus.x_m - plus.x_m) * vy - (minus.y_m - plus.y_m) * vx) / det
+  x, y = plus.x_m + t * ux, plus.y_m + t * uy
+  if (not min(plus.x_m, minus.x_m) - 100. <= x <= max(plus.x_m, minus.x_m) + 100.
+      or not min(plus.y_m, minus.y_m) - 100. <= y <= max(plus.y_m, minus.y_m) + 100.):
+    raise ValueError('isentropic intersection outside the bounded position domain')
+  ####
+  return x, y, theta, mach
+####
+
+
 def _solve_interior_intersection(
   intersection_index: int,
   parent_cell_index: int,
@@ -1853,33 +1963,6 @@ def _solve_interior_intersection(
   maximum_iterations: int,
 ) -> MocEulerAmbientFirstWedgeEntropyCharacteristicRemeshIntersection:
   """Solve a forward C+/C- crossing from two base-row source states."""
-
-  _point, boundary_guess, _guess_pressure = _boundary_state(
-    plus_source,
-    minus_source,
-    plus_pressure,
-    minus_pressure,
-    0.5,
-  )
-  source_span = hypot(
-    minus_source.x_m - plus_source.x_m,
-    minus_source.y_m - plus_source.y_m,
-  )
-  plus_direction = plus_source.direction(CharacteristicFamily.PLUS)
-  minus_direction = minus_source.direction(CharacteristicFamily.MINUS)
-  row_direction = (
-    plus_forward_direction_sign * plus_direction[0]
-    + minus_forward_direction_sign * minus_direction[0],
-    plus_forward_direction_sign * plus_direction[1]
-    + minus_forward_direction_sign * minus_direction[1],
-  )
-  guess = CharacteristicState(
-    x_m=boundary_guess.x_m + 0.25 * source_span * row_direction[0],
-    y_m=boundary_guess.y_m + 0.25 * source_span * row_direction[1],
-    theta_rad=boundary_guess.theta_rad,
-    mach=boundary_guess.mach,
-    gamma=boundary_guess.gamma,
-  )
 
   def compatibility(
     first: CharacteristicState,
@@ -1921,41 +2004,73 @@ def _solve_interior_intersection(
     )
   ####
 
-  try:
-    solved = least_squares(
-      residual,
-      (guess.x_m, guess.y_m, guess.theta_rad, guess.mach),
-      bounds=(
-        (
-          min(plus_source.x_m, minus_source.x_m) - 100.0,
-          min(plus_source.y_m, minus_source.y_m) - 100.0,
-          -3.0,
-          1.0001,
-        ),
-        (
-          max(plus_source.x_m, minus_source.x_m) + 100.0,
-          max(plus_source.y_m, minus_source.y_m) + 100.0,
-          3.0,
-          64.0,
-        ),
-      ),
-      max_nfev=max(128, maximum_iterations * 32),
-      xtol=1.0e-13,
-      ftol=1.0e-13,
-      gtol=1.0e-13,
-      x_scale='jac',
+  if gradient == (0., 0.):
+    vector = _isentropic_intersection(plus_source, minus_source)
+  else:
+    _point, boundary_guess, _guess_pressure = _boundary_state(
+      plus_source,
+      minus_source,
+      plus_pressure,
+      minus_pressure,
+      0.5,
     )
-  except (ArithmeticError, FloatingPointError, TypeError, ValueError) as error:
-    raise ValueError(f'interior characteristic intersection failed: {error}') from error
+    source_span = hypot(
+      minus_source.x_m - plus_source.x_m,
+      minus_source.y_m - plus_source.y_m,
+    )
+    plus_direction = plus_source.direction(CharacteristicFamily.PLUS)
+    minus_direction = minus_source.direction(CharacteristicFamily.MINUS)
+    row_direction = (
+      plus_forward_direction_sign * plus_direction[0]
+      + minus_forward_direction_sign * minus_direction[0],
+      plus_forward_direction_sign * plus_direction[1]
+      + minus_forward_direction_sign * minus_direction[1],
+    )
+    guess = CharacteristicState(
+      x_m=boundary_guess.x_m + 0.25 * source_span * row_direction[0],
+      y_m=boundary_guess.y_m + 0.25 * source_span * row_direction[1],
+      theta_rad=boundary_guess.theta_rad,
+      mach=boundary_guess.mach,
+      gamma=boundary_guess.gamma,
+    )
+
+    try:
+      solved = least_squares(
+        residual,
+        (guess.x_m, guess.y_m, guess.theta_rad, guess.mach),
+        bounds=(
+          (
+            min(plus_source.x_m, minus_source.x_m) - 100.0,
+            min(plus_source.y_m, minus_source.y_m) - 100.0,
+            -3.0,
+            1.0001,
+          ),
+          (
+            max(plus_source.x_m, minus_source.x_m) + 100.0,
+            max(plus_source.y_m, minus_source.y_m) + 100.0,
+            3.0,
+            64.0,
+          ),
+        ),
+        max_nfev=max(128, maximum_iterations * 32),
+        xtol=1.0e-13,
+        ftol=1.0e-13,
+        gtol=1.0e-13,
+        x_scale='jac',
+      )
+    except (ArithmeticError, FloatingPointError, TypeError, ValueError) as error:
+      raise ValueError(f'interior characteristic intersection failed: {error}') from error
+    ####
+    vector = tuple(float(v) for v in solved.x)
   ####
   candidate = CharacteristicState(
-    x_m=float(solved.x[0]),
-    y_m=float(solved.x[1]),
-    theta_rad=float(solved.x[2]),
-    mach=float(solved.x[3]),
+    x_m=float(vector[0]),
+    y_m=float(vector[1]),
+    theta_rad=float(vector[2]),
+    mach=float(vector[3]),
     gamma=plus_source.gamma,
   )
-  residuals = residual(solved.x)
+  residuals = residual(vector)
   plus_geometry_residual = abs(residuals[0])
   minus_geometry_residual = abs(residuals[1])
   plus_compatibility_residual = abs(residuals[2])
@@ -2342,6 +2457,7 @@ def remesh_euler_ambient_first_wedge_entropy_characteristic_continuation(
       else:
         left_edge, right_edge = _reverse_edge(local_edges[0]), local_edges[1]
       ####
+      fractions = _base_state_fractions(base_start, base_end, left_edge, right_edge, gradient)
       base_row = [
         _boundary_state(
           base_start,
@@ -2349,6 +2465,7 @@ def remesh_euler_ambient_first_wedge_entropy_characteristic_continuation(
           base_start_pressure,
           base_end_pressure,
           index / subdivision_side_count,
+          state_fraction=fractions[index],
         )
         for index in range(subdivision_side_count + 1)
       ]
