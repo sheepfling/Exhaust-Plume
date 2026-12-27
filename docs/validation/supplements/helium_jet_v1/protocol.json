@@ -1,0 +1,78 @@
+{
+  "schema": "helium-jet-v1",
+  "source": {
+    "authors": "N. R. Panchapakesan and J. L. Lumley",
+    "title": "Turbulence measurements in axisymmetric jets of air and helium. Part 2. Helium jet",
+    "journal": "Journal of Fluid Mechanics 246 (1993), 225–247",
+    "record": "https://doi.org/10.1017/S0022112093000102",
+    "locations": "Table 1, row Present, and §4.1. Centerline fits through the origin in figures 3 and 4. Radial half-widths in figures 9 and 10 and accompanying discussion. Use the mass fraction, physical exit diameter and distance downstream without a virtual origin."
+  },
+  "intent": "Independent laboratory geometry and gas at high dilution. The source fits and existing model limitations were known before specifying this study. No fitting, holdout claim or change to the default model.",
+  "jet": {
+    "diameter_m": 0.00612,
+    "speed_mps": 72.5,
+    "air_over_exit_density": 7.24,
+    "froude": 14000,
+    "axis_interval_D": [
+      50,
+      120
+    ],
+    "radial_interval_D": [
+      90,
+      120
+    ],
+    "inverse_fraction_slope": 0.73,
+    "inverse_speed_ratio_slope": 0.414,
+    "half_velocity_radius_over_x": 0.116,
+    "half_fraction_radius_over_x": 0.138
+  },
+  "assumptions": {
+    "ambient_Pa": 101325,
+    "ambient_K": 300,
+    "gas": "Dry air and monatomic helium at the same static pressure and temperature. Choose the ideal gas molar mass to reproduce the reported density ratio. The nominal room conditions and a uniform speed across the orifice are modeling assumptions.",
+    "limits": "The measured vertical jet is in transition to buoyant flow. The model omits the buoyancy force and all wind. These are comparisons with smooth published fits. No raw samples or independent measurement errors are inferred. Do not transfer a numerical correction to a hot jet."
+  },
+  "controls": {
+    "primary_shear": 0.06,
+    "shears": [
+      0.06,
+      0.07,
+      0.075,
+      0.105
+    ],
+    "radial_and_axial": [
+      [
+        32,
+        161
+      ],
+      [
+        64,
+        641
+      ],
+      [
+        128,
+        1281
+      ],
+      [
+        256,
+        2561
+      ]
+    ],
+    "rim_fraction": 0.01,
+    "axis_step_D": 10,
+    "concentrations": [
+      0.5,
+      0.1,
+      0.05,
+      0.025,
+      0.02,
+      0.015,
+      0.0125,
+      0.01
+    ],
+    "flux_limit": 1e-8
+  },
+  "score": "Compare the normalized centerline velocity, jet mass fraction and their ratio at ten-diameter intervals inside the reported span. Use velocity and mass fraction half-radii divided by axial distance only in the radial span. Compare model centerline crossing distances to the fitted ones only when bounded by the measured span. Report the predicted 1% distance without assigning it an experimental target. Keep the full extent and narrower thresholds distinct. Retain each grid, all four previous shear controls, conservation and thermodynamic checks.",
+  "diagnostic": "At these dilute stations, integrate area independently in cumulative mass. Keep the normalized velocity shape q in [0.01,1] and the same mass growth. Compare the standard concentration proportional to q with one proportional to q raised to the power 0.7. Normalize both by their mass-flow averages. The sensitivity exponent is motivated by the published width ratio and turbulent Schmidt estimate. It is a shape test, not a measured exponent. Check mass, jet mass, momentum and energy. Do not apply it to the atlas.",
+  "production_claim_allowed": false
+}
