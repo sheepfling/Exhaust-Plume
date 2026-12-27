@@ -1,0 +1,15 @@
+{
+  "id": "sonic-face-guide-v1",
+  "purpose": "Exploratory comparison on existing choked controls. The conditional isentropic start results and coarse cold-jet pilots were seen. No fitting or holdout claim.",
+  "controls": "protocol.json",
+  "controls_sha256": "c42bd95710921bab7d7490630fd70d286765e5a8ac5084a93eb291552f0a32f3",
+  "selection": "Use all choked controls in the guide with 1 < exit pressure / ambient pressure <= 4. This matches the upper pressure ratio of the mixed entrance atlas. Select by the actual discharge, without screening on any computed wave outcome.",
+  "maximum_exit_ratio": 4.0,
+  "sources": 30,
+  "conditions": 92,
+  "winds_mps": [0, 50],
+  "reservoir_winds_mps": [0, 1, 5, 50],
+  "trials": "Use the six radial and four sensitivity trials in mixed_start_v1, with unit handoff scale. Require every pressure trial to meet the same checks as the cold-jet study before testing the wind mappings. Keep a failed calculation or a withheld geometry in the ledger. Use the same 32 rings for the field, the physical nozzle, gas, ambient state and mixing controls of the original case, and all three aligned mixing resolutions.",
+  "comparison": "Compare dimensions, gas, pressure cycles and early and late endpoints against the original bulk controls and the three isentropic starts, keeping all variants separate. These guide cases carry no laboratory target.",
+  "production_claim_allowed": false
+}
