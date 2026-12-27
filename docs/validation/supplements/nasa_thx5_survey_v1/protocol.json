@@ -1,0 +1,198 @@
+{
+  "id": "thx5-air-surveys-v1",
+  "source": {
+    "authors": "Wernet, Georgiadis and Locke",
+    "report": "NASA/TM-20205007269",
+    "reference": "https://ntrs.nasa.gov/citations/20205007269",
+    "article": "https://ntrs.nasa.gov/citations/20210010691",
+    "table": "Table 2, p. 23, nominal operating conditions",
+    "report_pdf_sha256": "59e150b31afed4477b650e863a7a2587769f5d78e12454a36cfe8ad668480dab",
+    "archive": "https://ntrs.nasa.gov/api/citations/20205007269/downloads/THX5_Public_Data_metric_DVDv2.zip",
+    "members": 421,
+    "bytes": 1214054534,
+    "rights": "Public Use Permitted. The archive remains at NASA. See observations.json for the individual source members.",
+    "optics_notes": "The temperature path for 1405 says Temeprature. The stage issue puts a second 04 Nov centerline traverse in Centerline2. Preserve the distinct 05 Nov traverse at r/D = 0.5. No 2004 optical file is present.",
+    "velocity_notes": "No streamwise 1404 file. The note reports insufficient core seeding. For 2004 the field ends at 15.74 D. Omit the 16 and 20 D targets."
+  },
+  "diameter_mm": 50.8,
+  "points": {
+    "1401": {
+      "nozzle": "SMC015",
+      "design_Mach": 1.36,
+      "ideal_Mach": 1.36,
+      "delta_K": 0,
+      "ideal_static_K": 278,
+      "plenum_K": 396,
+      "plenum_Pa": 298750
+    },
+    "1402": {
+      "nozzle": "SMC015",
+      "design_Mach": 1.36,
+      "ideal_Mach": 1.36,
+      "delta_K": 233,
+      "ideal_static_K": 516,
+      "plenum_K": 715,
+      "plenum_Pa": 298750
+    },
+    "1403": {
+      "nozzle": "SMC015",
+      "design_Mach": 1.36,
+      "ideal_Mach": 1.36,
+      "delta_K": 333,
+      "ideal_static_K": 618,
+      "plenum_K": 852,
+      "plenum_Pa": 298750
+    },
+    "1404": {
+      "nozzle": "SMC015",
+      "design_Mach": 1.36,
+      "ideal_Mach": 1.63,
+      "delta_K": 233,
+      "ideal_static_K": 510,
+      "plenum_K": 799,
+      "plenum_Pa": 441240
+    },
+    "1405": {
+      "nozzle": "SMC015",
+      "design_Mach": 1.36,
+      "ideal_Mach": 1.36,
+      "delta_K": 133,
+      "ideal_static_K": 418,
+      "plenum_K": 578,
+      "plenum_Pa": 298750
+    },
+    "1661": {
+      "nozzle": "SMC017",
+      "design_Mach": 1.63,
+      "ideal_Mach": 1.63,
+      "delta_K": 0,
+      "ideal_static_K": 285,
+      "plenum_K": 442,
+      "plenum_Pa": 441240
+    },
+    "1662": {
+      "nozzle": "SMC017",
+      "design_Mach": 1.63,
+      "ideal_Mach": 1.63,
+      "delta_K": 233,
+      "ideal_static_K": 508,
+      "plenum_K": 799,
+      "plenum_Pa": 441240
+    },
+    "1664": {
+      "nozzle": "SMC017",
+      "design_Mach": 1.63,
+      "ideal_Mach": 1.36,
+      "delta_K": 233,
+      "ideal_static_K": 514,
+      "plenum_K": 715,
+      "plenum_Pa": 298750
+    },
+    "1665": {
+      "nozzle": "SMC017",
+      "design_Mach": 1.63,
+      "ideal_Mach": 1.63,
+      "delta_K": 133,
+      "ideal_static_K": 408,
+      "plenum_K": 657,
+      "plenum_Pa": 441240
+    },
+    "2001": {
+      "nozzle": "SMC020",
+      "design_Mach": 2,
+      "ideal_Mach": 2,
+      "delta_K": 0,
+      "ideal_static_K": 293,
+      "plenum_K": 520,
+      "plenum_Pa": 776850
+    },
+    "2002": {
+      "nozzle": "SMC020",
+      "design_Mach": 2,
+      "ideal_Mach": 2,
+      "delta_K": 133,
+      "ideal_static_K": 406,
+      "plenum_K": 760,
+      "plenum_Pa": 776850
+    },
+    "2003": {
+      "nozzle": "SMC020",
+      "design_Mach": 2,
+      "ideal_Mach": 2,
+      "delta_K": 233,
+      "ideal_static_K": 509,
+      "plenum_K": 940,
+      "plenum_Pa": 776850
+    },
+    "2004": {
+      "nozzle": "SMC020",
+      "design_Mach": 2,
+      "ideal_Mach": 2,
+      "delta_K": -128,
+      "ideal_static_K": 165,
+      "plenum_K": 289,
+      "plenum_Pa": 776850
+    }
+  },
+  "stations_D": [
+    1,
+    2,
+    4,
+    6,
+    8,
+    10,
+    12,
+    16,
+    20
+  ],
+  "controls": {
+    "gamma": 1.4,
+    "ambient_pressure": "Plenum pressure divided by the isentropic pressure ratio at M_ideal",
+    "ambient_temperature": "Median ambient K across all radial Raman samples at this setting. For 2004 only use ideal static temperature minus planned delta T.",
+    "shear": 0.06,
+    "initial_development": 0.1,
+    "development_diameters": 6,
+    "core_radius_exponent": 1,
+    "rim_fraction": 0.01,
+    "edges": [
+      0.5,
+      0.1,
+      0.05,
+      0.01
+    ],
+    "grids": [
+      [
+        32,
+        161
+      ],
+      [
+        64,
+        641
+      ],
+      [
+        128,
+        1281
+      ]
+    ],
+    "radial_relaxation": 0.25,
+    "pressure_tolerance": 0.01,
+    "persistence": 2,
+    "ring_checks": "64 primary plus 32, 96, 128, 192, 192 at half step, 256, 384 and 512 for off-design. No pressure count on a fallback.",
+    "allow_bulk": true,
+    "max_steps": 75000,
+    "max_cells": 64,
+    "max_PIV_x_D": 24,
+    "crossflow_coefficient": 1,
+    "edge_fraction": 0.5
+  },
+  "predeclared": [
+    "Use the 128-ring, 1281-station aligned calculation for principal scores. Repeat with both coarser grids. Keep all model inputs fixed across the settings except nozzle, reservoir and atmosphere.",
+    "Keep 2001 as a prior comparison. Report matched and off-design cases separately. Measurements, paper figures, archive notes and prior 2001 results were visible before calculation. This is a diagnostic comparison without fitting or a pass threshold.",
+    "Temperature and density at all listed Raman coordinates. Preserve separate centerline acquisitions, including Centerline2 at 1405. Use the printed coordinates in physical exit diameters. Keep the actual dates and both axial traverses of 1664.",
+    "Use nominal conditions in the calculations. Do not infer a dry-air pressure measurement from an instantaneous shock count. For the 20 November 1664 traverse only, compare a centerline pressure proxy from the product of mean density and mean temperature divided by the product of their tabulated ambient references. Include the product of both standard deviations in the same units as a covariance sensitivity.",
+    "Use the streamwise PIV plane nearest each requested station inside the field. Score all measured axial speeds with strictly positive sample count at the actual coordinates. Use the two rows bracketing zero to interpolate axial speed on the centerline when both have samples. Keep the exact plane spacing. Compare centerline samples up to 24 diameters.",
+    "Compare full width at half centerline axial speed. Use the outermost measured crossing on each side, interpolating linearly. Also compare the hot half-width from the nozzle axis to the outer half-temperature crossing relative to ambient in the positive-radius Raman traverse for positive planned heating. Use each profile’s own centerline value. Apply the same sample positions, ambient reference and crossing logic to both model and observations. Flag missing crossings and do not extrapolate.",
+    "Report root mean square error and signed model minus observation. For groups use the root mean square of the per-setting RMS values. Show in-sample units and counts. Compute location, width and pressure errors in exit diameters or ambient units as appropriate. Never promote a modeled exhaust endpoint on the basis of these finite surveys.",
+    "Require consecutive bracketing samples for each outer crossing. Report counts when the traverse ends before a crossing or has no positive excess. For a temperature width use the station’s tabulated ambient for the observed signal and the case ambient for the calculation. No mixing estimates outside the measured range enter the score."
+  ]
+}

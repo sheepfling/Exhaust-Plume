@@ -1,0 +1,410 @@
+{
+  "members": [
+    {
+      "path": "PIV_Processing_Results_THX19/SMC015/1401/Streamwise_PIV/smc015_1401_MN_99.dat",
+      "bytes": 37830112,
+      "sha256": "69c9b036d57b187345cdf73061a6800a458d29a44bc8075932b2c26c2d6a44e6"
+    },
+    {
+      "path": "PIV_Processing_Results_THX19/SMC015/1402/Streamwise_PIV/smc015_1402_MN_99.dat",
+      "bytes": 37712992,
+      "sha256": "827e9cf5fce4c456eac701c84ef99363061b755b6d01191cf158e9969a533c11"
+    },
+    {
+      "path": "PIV_Processing_Results_THX19/SMC015/1403/Streamwise_PIV/smc015_1403_MN_99.dat",
+      "bytes": 37634912,
+      "sha256": "900d86fc92f0862c15d4f76c09556dd50ad4af227bd739d8e974347793f27014"
+    },
+    {
+      "path": "PIV_Processing_Results_THX19/SMC015/1404/notes.txt",
+      "bytes": 215,
+      "sha256": "1a114c1e08588764e255af4042fe5d48860211cbb0838592e8659730b2a73948"
+    },
+    {
+      "path": "PIV_Processing_Results_THX19/SMC015/1405/Streamwise_PIV/smc015_1405_MN_99.dat",
+      "bytes": 37791072,
+      "sha256": "a05a62a351ff07a0811deaa39abcf6e084e96a39b8a12ff6fe2adbb994f6e51f"
+    },
+    {
+      "path": "PIV_Processing_Results_THX19/SMC017/1661/Streamwise_PIV/smc017_1661_MN_99.dat",
+      "bytes": 37791072,
+      "sha256": "1a3cd62e82eefdbd1af48912927185e51a28b75d05d85f1cd16bdedb1e41dd89"
+    },
+    {
+      "path": "PIV_Processing_Results_THX19/SMC017/1662/Streamwise_PIV/smc017_1662_MN_99.dat",
+      "bytes": 37712992,
+      "sha256": "e4d3e201485a0db2c308496b84e71fb6d6f431ff59388db79393fa541e431d72"
+    },
+    {
+      "path": "PIV_Processing_Results_THX19/SMC017/1664/Streamwise_PIV/smc017_1664_MN_99.dat",
+      "bytes": 37673952,
+      "sha256": "61f10757c8478831e688557bde949e4b3635f943fb5ce1dc1bc00f0bdeb8933f"
+    },
+    {
+      "path": "PIV_Processing_Results_THX19/SMC017/1665/Streamwise_PIV/smc017_1665_MN_99.dat",
+      "bytes": 37712992,
+      "sha256": "6a610d6b7047ebed8aef45c89e0978ae905a7b44f35159a01425b9f882826ea7"
+    },
+    {
+      "path": "PIV_Processing_Results_THX19/SMC020/2001/Streamwise_PIV/smc020_2001_MN_99.dat",
+      "bytes": 37908192,
+      "sha256": "fd8ea14d958e83c2cf01e66cf5270e82123098f043e47705248afe43be0c0d85"
+    },
+    {
+      "path": "PIV_Processing_Results_THX19/SMC020/2002/Streamwise_PIV/smc020_2002_MN_99.dat",
+      "bytes": 37830112,
+      "sha256": "4d3c0e096f85ad86c8b9a2a491fd8cd9feac2c645512b8bb68cd01f65bb1b683"
+    },
+    {
+      "path": "PIV_Processing_Results_THX19/SMC020/2003/Streamwise_PIV/smc020_2003_MN_99.dat",
+      "bytes": 37752032,
+      "sha256": "8363f0f53c6a60ec87257a5b01affa6500cef1efcc28ae3ef88e4896b53a9651"
+    },
+    {
+      "path": "PIV_Processing_Results_THX19/SMC020/2004/Streamwise_PIV/smc020_2004_MN_99.dat",
+      "bytes": 23580832,
+      "sha256": "66ac5150cf411e85a1dcff8c5a986df41a03f510bc43dd9238bb3bfe2c5a7845"
+    },
+    {
+      "path": "Raman_Processing_Results_THX19/SMC015/1401/Density/THX5_07Nov19_Centerline_Rho_stat.dat",
+      "bytes": 1255,
+      "sha256": "fa7117132773725cecceed3dc5c8672c667c5060b8dae1c13c3d727a65494c03"
+    },
+    {
+      "path": "Raman_Processing_Results_THX19/SMC015/1401/Density/THX5_07Nov19_Radial_Rho_all_stat.dat",
+      "bytes": 7097,
+      "sha256": "ac1bd9e0af76bb70a0329b3bd441e5a3190a52724ea0bfc704aad854eb599863"
+    },
+    {
+      "path": "Raman_Processing_Results_THX19/SMC015/1401/Temperature/THX5_07Nov19_Centerline_stat_c.dat",
+      "bytes": 1233,
+      "sha256": "276b59ee682d2f7282a04595aa78a90f3ba7c797c4bdcb531f1e8f2b6247750b"
+    },
+    {
+      "path": "Raman_Processing_Results_THX19/SMC015/1401/Temperature/THX5_07Nov19_Radial_stat_c.dat",
+      "bytes": 7067,
+      "sha256": "4b5bdfaf9037988e8daec6d02490610e7d55e585c426628e49fce9ea4adca61f"
+    },
+    {
+      "path": "Raman_Processing_Results_THX19/SMC015/1402/Density/THX5_05Nov19_Centerline_Rho_stat.dat",
+      "bytes": 1087,
+      "sha256": "19d612a27d854f68763bf05ccb9d5a0c7dd914be77ae3686e9486c96b1fb2371"
+    },
+    {
+      "path": "Raman_Processing_Results_THX19/SMC015/1402/Density/THX5_05Nov19_LipLine_Rho_stat.dat",
+      "bytes": 895,
+      "sha256": "a5865e9c21976b91330dba1c9318482e6e0e994ba8b8c7d39af92de1245c1cf1"
+    },
+    {
+      "path": "Raman_Processing_Results_THX19/SMC015/1402/Density/THX5_05Nov19_Radial_Rho_all_stat.dat",
+      "bytes": 5119,
+      "sha256": "ff2a3c27fe69a1daa38d75be082d0b958bcbbddd87b4f5b4aa65ac289e4956d7"
+    },
+    {
+      "path": "Raman_Processing_Results_THX19/SMC015/1402/Temperature/THX5_05Nov19_Centerline_stat_c.dat",
+      "bytes": 1072,
+      "sha256": "dca684453e278efdeedf4810807f1f6b70880dcca80a5de2035e8e2a0445869f"
+    },
+    {
+      "path": "Raman_Processing_Results_THX19/SMC015/1402/Temperature/THX5_05Nov19_LipLine_stat_c.dat",
+      "bytes": 880,
+      "sha256": "7f2e614a289477cfd752dbc0cdc6ca844ab64449a76fffbac1916ddf28e1664f"
+    },
+    {
+      "path": "Raman_Processing_Results_THX19/SMC015/1402/Temperature/THX5_05Nov19_Radial_stat_c.dat",
+      "bytes": 5095,
+      "sha256": "b55959c01720423313a1f879fa9a9872aeae95b3364b07bc5f65ce56b1366813"
+    },
+    {
+      "path": "Raman_Processing_Results_THX19/SMC015/1403/Density/THX5_06Nov19_Centerline_Rho_stat.dat",
+      "bytes": 1087,
+      "sha256": "7a5d39054e4eed6538c9d7ea89834460d72f10e61b63a20b50aa977fe2812360"
+    },
+    {
+      "path": "Raman_Processing_Results_THX19/SMC015/1403/Density/THX5_06Nov19_LipLine_Rho_stat.dat",
+      "bytes": 895,
+      "sha256": "2bba8567175c605e97f44e56104ed73efec0ffb7b2e40d1d85aee181a5ff12af"
+    },
+    {
+      "path": "Raman_Processing_Results_THX19/SMC015/1403/Density/THX5_06Nov19_Radial_Rho_all_stat.dat",
+      "bytes": 5119,
+      "sha256": "f9d855da5e7e47b590b8a2f91fc75600455b340b0ec4e89a4d2103e20b0d7925"
+    },
+    {
+      "path": "Raman_Processing_Results_THX19/SMC015/1403/Temperature/THX5_06Nov19_Centerline_stat_c.dat",
+      "bytes": 1072,
+      "sha256": "fff808fb13d4939cf3aa229345d45cfff47b2b20c461f3caf0a0821365715ac2"
+    },
+    {
+      "path": "Raman_Processing_Results_THX19/SMC015/1403/Temperature/THX5_06Nov19_LipLine_stat_c.dat",
+      "bytes": 880,
+      "sha256": "2060dd3624a9491ee179b14193d9c1e203ad60cc8687e6ae5c497dc556da92db"
+    },
+    {
+      "path": "Raman_Processing_Results_THX19/SMC015/1403/Temperature/THX5_06Nov19_Radial_stat_c.dat",
+      "bytes": 5095,
+      "sha256": "bc07bbbe993025d69df66780e15d5ee169ceebdbfc754ebd34e2b1d7aecfdc5f"
+    },
+    {
+      "path": "Raman_Processing_Results_THX19/SMC015/1404/Density/THX5_08Nov19_Centerline_Rho_stat.dat",
+      "bytes": 1955,
+      "sha256": "1906adf3ff28c3f503256987812fce0ee1a4bd306366e29f88b2a551232abfcc"
+    },
+    {
+      "path": "Raman_Processing_Results_THX19/SMC015/1404/Density/THX5_08Nov19_Radial_Rho_all_stat.dat",
+      "bytes": 5119,
+      "sha256": "c51035f1e7dd3b2a5b34b1bca9463a40185ca1ebf780e7c4c5d4698cf2ff1c73"
+    },
+    {
+      "path": "Raman_Processing_Results_THX19/SMC015/1404/Temperature/THX5_08Nov19_Centerline_stat_c.dat",
+      "bytes": 1940,
+      "sha256": "df77cc7849e34545a9d9d416791507f459a3a051294e04d43813249d61b2e5db"
+    },
+    {
+      "path": "Raman_Processing_Results_THX19/SMC015/1404/Temperature/THX5_08Nov19_Radial_stat_c.dat",
+      "bytes": 5095,
+      "sha256": "32ce0215d24a2482f55ff3f6abcae70888ded4c25fdfda8e2f53077b738721f0"
+    },
+    {
+      "path": "Raman_Processing_Results_THX19/SMC015/1405/Density/THX5_04Nov19_Centerline2_Rho_stat.dat",
+      "bytes": 901,
+      "sha256": "782851bedf4011e8fd02837779494cdf7f3d12c2b84648c2b455efe364e4293f"
+    },
+    {
+      "path": "Raman_Processing_Results_THX19/SMC015/1405/Density/THX5_04Nov19_Centerline_Rho_stat.dat",
+      "bytes": 1025,
+      "sha256": "1cb96fd69b9cd148a2c5a06ac9f4f2fe838cd4731422c291b67a18fbe8125173"
+    },
+    {
+      "path": "Raman_Processing_Results_THX19/SMC015/1405/Density/THX5_04Nov19_Radial_Rho_all_stat.dat",
+      "bytes": 5119,
+      "sha256": "84e7a4a87809f992e1332e1fdaa02985a9a862e222f47d82ffaeb9c856afb779"
+    },
+    {
+      "path": "Raman_Processing_Results_THX19/SMC015/1405/Density/THX5_05Nov19_LipLine_1405_Rho_stat.dat",
+      "bytes": 895,
+      "sha256": "b6d84b6e3e229f3527a1feecc11e53220ef49a523fa38a1e7cc509b3262b0920"
+    },
+    {
+      "path": "Raman_Processing_Results_THX19/SMC015/1405/Temeprature/THX5_04Nov19_Centerline2_stat_c.dat",
+      "bytes": 887,
+      "sha256": "fab695ab63295e5a3908bee55d505fe9df25fea7698756571d2bca4ec952ca47"
+    },
+    {
+      "path": "Raman_Processing_Results_THX19/SMC015/1405/Temeprature/THX5_04Nov19_Centerline_stat_c.dat",
+      "bytes": 1010,
+      "sha256": "64271d1a5fd46c906a10e7e0f3d8ffd4bcf2b61d564246e588a4c919f51bd287"
+    },
+    {
+      "path": "Raman_Processing_Results_THX19/SMC015/1405/Temeprature/THX5_04Nov19_Radial_stat_c.dat",
+      "bytes": 5095,
+      "sha256": "528ef3e1f26eea61a13770e7c66b2b4c7354b3dd133e184e5029be990193a042"
+    },
+    {
+      "path": "Raman_Processing_Results_THX19/SMC015/1405/Temeprature/THX5_05Nov19_LipLine_stat_c.dat",
+      "bytes": 885,
+      "sha256": "a1e8b7ea3f1ca2732409c3a6d51eb77bf991e5d46258854765bb195bd6eca6fb"
+    },
+    {
+      "path": "Raman_Processing_Results_THX19/SMC015/1405/Temeprature/notes.txt",
+      "bytes": 297,
+      "sha256": "65da838d8253b6567e48e23989363f3ec3a06b82b0497bf5aaf5fa97e6150eb8"
+    },
+    {
+      "path": "Raman_Processing_Results_THX19/SMC017/1661/Density/THX5_18Nov19b_19Nov19b_Radial_Rho_all_stat.dat",
+      "bytes": 8021,
+      "sha256": "5338602ace275b608ede6a9b61ff3e3c2fc37d1262bf6c2ecab3937b23a93112"
+    },
+    {
+      "path": "Raman_Processing_Results_THX19/SMC017/1661/Density/THX5_18Nov19b_Centerline_Rho_stat.dat",
+      "bytes": 1255,
+      "sha256": "fcf5b2728256c52e52e53091cc898ffe6b3117232dfaccbf740c48a28e607f03"
+    },
+    {
+      "path": "Raman_Processing_Results_THX19/SMC017/1661/Temperature/THX5_18Nov19b_19Nov19b_Radial_stat_c.dat",
+      "bytes": 7990,
+      "sha256": "557c06e9d80dc5ec2af94e817543df67c902320aa05e19edd505297b4c9aed26"
+    },
+    {
+      "path": "Raman_Processing_Results_THX19/SMC017/1661/Temperature/THX5_18Nov19b_Centerline_stat_c.dat",
+      "bytes": 1234,
+      "sha256": "0bfcdd35e8784f0e6267e66834e7ab9e0fe79044d265b4d37dcb1797f4e4c3f9"
+    },
+    {
+      "path": "Raman_Processing_Results_THX19/SMC017/1662/Density/THX5_14Nov19b_LipLine_Rho_stat.dat",
+      "bytes": 895,
+      "sha256": "c79c0dc3812990f01b82dac185c7f454649d99110557d5e9c1a7364b98b660a7"
+    },
+    {
+      "path": "Raman_Processing_Results_THX19/SMC017/1662/Density/THX5_15Nov19_Centerline_Rho_stat.dat",
+      "bytes": 1087,
+      "sha256": "295a94d0661604e9070ab9e9f08f1b2ae284030c953c7f8c66fd59cd7f5113e2"
+    },
+    {
+      "path": "Raman_Processing_Results_THX19/SMC017/1662/Density/THX5_15Nov19_Radial_Rho_all_stat.dat",
+      "bytes": 5119,
+      "sha256": "77eb0541fc8994f6af52e8a40f419bd78891d5e73ac4ccab45caf3032aeba194"
+    },
+    {
+      "path": "Raman_Processing_Results_THX19/SMC017/1662/Temperature/THX5_14Nov19b_LipLine_stat_c.dat",
+      "bytes": 881,
+      "sha256": "31dbdc11c53479d3cd29b9f401be77741e6b72d823d9300c371a3ec9218b4992"
+    },
+    {
+      "path": "Raman_Processing_Results_THX19/SMC017/1662/Temperature/THX5_15Nov19_Centerline_stat_c.dat",
+      "bytes": 1072,
+      "sha256": "74ccfdc4208ece0d128a0f6cad617cf671481f9d12c6d4883f0ae099f6d8ad02"
+    },
+    {
+      "path": "Raman_Processing_Results_THX19/SMC017/1662/Temperature/THX5_15Nov19_Radial_stat_c.dat",
+      "bytes": 5095,
+      "sha256": "343750c6694b98997ad67118c488a2c1b97f9e284d03756b605f7ac0fe5028b6"
+    },
+    {
+      "path": "Raman_Processing_Results_THX19/SMC017/1664/Density/THX5_18Nov19_15Nov19b_Radial_Rho_all_stat.dat",
+      "bytes": 5119,
+      "sha256": "c9ed090a07eaac1c598c4839c480ce829016f090c3ff8b6c6da630b7fb2074e7"
+    },
+    {
+      "path": "Raman_Processing_Results_THX19/SMC017/1664/Density/THX5_18Nov19_Centerline_Rho_stat.dat",
+      "bytes": 1707,
+      "sha256": "a64a8c9608b53bb934474e41fd0f7a7c8b7a5f4dc4b599a5752344518e811ea0"
+    },
+    {
+      "path": "Raman_Processing_Results_THX19/SMC017/1664/Density/THX5_20Nov19_Centerline_Rho_stat.dat",
+      "bytes": 4187,
+      "sha256": "94d8f33077956021e616d54b8ee4e426f4c282cf2b1ea87414fcf19162d6706d"
+    },
+    {
+      "path": "Raman_Processing_Results_THX19/SMC017/1664/Temperature/THX5_18Nov19_15Nov19b_Radial_stat_c.dat",
+      "bytes": 5104,
+      "sha256": "4602a5f104fbeff2d8edab82d0f1a783933804e539983565ed2093ca20ee6881"
+    },
+    {
+      "path": "Raman_Processing_Results_THX19/SMC017/1664/Temperature/THX5_18Nov19_Centerline_stat_c.dat",
+      "bytes": 1692,
+      "sha256": "2dfe47f50f1cfa055e8e9e25e47da7ac930a8504b12d758e6c4db342d8a986ee"
+    },
+    {
+      "path": "Raman_Processing_Results_THX19/SMC017/1664/Temperature/THX5_20Nov19_Centerline_stat_c.dat",
+      "bytes": 4238,
+      "sha256": "4119d8469b6ee061eea01c5b15f15dcc2cb0a0c487e950d9e64b1a9dedc23d0f"
+    },
+    {
+      "path": "Raman_Processing_Results_THX19/SMC017/1665/Density/THX5_14Nov19_Centerline_Rho_stat.dat",
+      "bytes": 1087,
+      "sha256": "282d09e0d2c6c0da7fcc1b5181bf1c2774139adbb70d32386077dd034ea61ff3"
+    },
+    {
+      "path": "Raman_Processing_Results_THX19/SMC017/1665/Density/THX5_14Nov19_LipLine_Rho_stat.dat",
+      "bytes": 895,
+      "sha256": "ff8395100c2d322892d44cb7862e6ee8ba3c6646acbed3f24eb409f39e2ad53d"
+    },
+    {
+      "path": "Raman_Processing_Results_THX19/SMC017/1665/Density/THX5_14Nov19_Radial_Rho_all_stat.dat",
+      "bytes": 5119,
+      "sha256": "235e2512ccacd385f8dcbb7ff599de64967170386e3a71b61f23b33e3f709cad"
+    },
+    {
+      "path": "Raman_Processing_Results_THX19/SMC017/1665/Temperature/THX5_14Nov19_Centerline_stat_c.dat",
+      "bytes": 1072,
+      "sha256": "740384341ba23bd2c11b4548a596c93eb06b4a144ae10008a2309f1a3fd228a7"
+    },
+    {
+      "path": "Raman_Processing_Results_THX19/SMC017/1665/Temperature/THX5_14Nov19_LipLine_stat_c.dat",
+      "bytes": 880,
+      "sha256": "c1a1b45e4c28926c519a5b87b7921efdfa4ad55265d637cbc16f1490154e5405"
+    },
+    {
+      "path": "Raman_Processing_Results_THX19/SMC017/1665/Temperature/THX5_14Nov19_Radial_stat_c.dat",
+      "bytes": 5095,
+      "sha256": "6dd4541d874ecc151b97b935fd4d5c9ea8c16fb1b3e35cd10856b25406123c81"
+    },
+    {
+      "path": "Raman_Processing_Results_THX19/SMC020/2001/Density/THX5_20Nov19b_21Nov19_Radial_Rho_all_stat.dat",
+      "bytes": 7284,
+      "sha256": "d46acf4cdf1913f9bb9255e0347025aafbf44f69dacc158115bc4301a8f71849"
+    },
+    {
+      "path": "Raman_Processing_Results_THX19/SMC020/2001/Density/THX5_20Nov19b_Centerline_Rho_stat.dat",
+      "bytes": 1235,
+      "sha256": "091399107f054a30210154dced5016f8ee1e9d57afa840f43eb6022245ec056a"
+    },
+    {
+      "path": "Raman_Processing_Results_THX19/SMC020/2001/Temperature/THX5_20Nov19b_21Nov19_Radial_stat_c.dat",
+      "bytes": 7254,
+      "sha256": "4fb119652f3dd80aea9dce711ea50188bf9c25e8594beee278f78ad295443005"
+    },
+    {
+      "path": "Raman_Processing_Results_THX19/SMC020/2001/Temperature/THX5_20Nov19b_Centerline_stat_c.dat",
+      "bytes": 1234,
+      "sha256": "808e2d2cecaccd5f7a4c1c0db612ce3fe58ffe1f16224214ffd18c400103fac4"
+    },
+    {
+      "path": "Raman_Processing_Results_THX19/SMC020/2002/Density/THX5_13Nov19_Centerline_Rho_stat.dat",
+      "bytes": 1087,
+      "sha256": "900f940206f5b4df257e77f4606704721e38e2aea1d241d924e253cf98c141b8"
+    },
+    {
+      "path": "Raman_Processing_Results_THX19/SMC020/2002/Density/THX5_13Nov19_LipLine_Rho_stat.dat",
+      "bytes": 895,
+      "sha256": "0dcba6569b31a3893fbc24d2c47bab92fba5f3baec6131204a16f51922b53ad0"
+    },
+    {
+      "path": "Raman_Processing_Results_THX19/SMC020/2002/Density/THX5_13Nov19_Radial_Rho_all_stat.dat",
+      "bytes": 5119,
+      "sha256": "8a82c4c4a65bbe2c55912fa2e0e68f05841c4f9e9b3d85921b4dc3e697f95cf6"
+    },
+    {
+      "path": "Raman_Processing_Results_THX19/SMC020/2002/Temperature/THX5_13Nov19_Centerline_stat_c.dat",
+      "bytes": 1072,
+      "sha256": "d5ea3b2bdafc1868e1d87b5fff4f27872d57be87bed275a7354e0049baa33213"
+    },
+    {
+      "path": "Raman_Processing_Results_THX19/SMC020/2002/Temperature/THX5_13Nov19_LipLine_stat_c.dat",
+      "bytes": 880,
+      "sha256": "7fa2b256c982b2ebd69f76267114ece17c74d62613abe278c49ace836bfe0592"
+    },
+    {
+      "path": "Raman_Processing_Results_THX19/SMC020/2002/Temperature/THX5_13Nov19_Radial_stat_c.dat",
+      "bytes": 5095,
+      "sha256": "74742088ffa78ec4ad391a819a463e85d7659ce272e75f69d90bed9d16a5470d"
+    },
+    {
+      "path": "Raman_Processing_Results_THX19/SMC020/2003/Density/THX5_12Nov19_Centerline_Rho_stat.dat",
+      "bytes": 1087,
+      "sha256": "9c97823e49facc356a434327f4faf888eb672ea2e0c48ed61635be113e1c2bd3"
+    },
+    {
+      "path": "Raman_Processing_Results_THX19/SMC020/2003/Density/THX5_12Nov19_LipLine_Rho_stat.dat",
+      "bytes": 895,
+      "sha256": "263aad787ed148e9c6490bc8c25d7ac94e29ea19c63d5af4fdb7675e57786544"
+    },
+    {
+      "path": "Raman_Processing_Results_THX19/SMC020/2003/Density/THX5_12Nov19_Radial_Rho_all_stat.dat",
+      "bytes": 5119,
+      "sha256": "b9d9ded45516822eec89265b746851cf90d8b87b23c6b9605ba2849e543ac4d4"
+    },
+    {
+      "path": "Raman_Processing_Results_THX19/SMC020/2003/Temperature/THX5_12Nov19_Centerline_stat_c.dat",
+      "bytes": 1072,
+      "sha256": "600cb89c433c86d115435739e2bdfc709292dad95fb3406d16560d5b704e744e"
+    },
+    {
+      "path": "Raman_Processing_Results_THX19/SMC020/2003/Temperature/THX5_12Nov19_LipLine_stat_c.dat",
+      "bytes": 880,
+      "sha256": "8d304c41801f812bf1680452b7c712838c6ab6ffae2f0cfbb25f25db331148e4"
+    },
+    {
+      "path": "Raman_Processing_Results_THX19/SMC020/2003/Temperature/THX5_12Nov19_Radial_stat_c.dat",
+      "bytes": 5095,
+      "sha256": "84e6ae790bed0d294fc4d8220e39144259b4981d7732aabd657a372043bd4ea8"
+    }
+  ],
+  "paired_raman_rows": 1364,
+  "velocity_rows": 48134,
+  "files": {
+    "raman.csv": "51e0137a306e7f343a1af596717ff2c78024fc4c44b1692005078847f032240b",
+    "velocity.csv": "61861c2067b486f3360215f828a2e4828635e66c2cf76a40bea5a700d886c7ca"
+  }
+}
