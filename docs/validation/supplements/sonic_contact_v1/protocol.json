@@ -1,0 +1,21 @@
+{
+  "schema": "sonic-contact-v1",
+  "entrance_sha256": "6c860fff374479b34fc571a26f733f276e7da66e773b2f169c684eea04a4b9b6",
+  "contact_sha256": "d88d676057ccfa1ebb87d31b8729acb83debe0b30eb694f54b768284d68b97b6",
+  "known": "63 of the 70 long-entrance trials were saved at design time. At a reservoir to ambient pressure ratio of 5, nine trials reached decay while the 64-ring calculation refused a contact. A separate no-ramp trial allowing temporary reversal on that grid is in progress. Other early inlet and gradual startup experiments have been inspected. None supplies a test value here.",
+  "selection": "For each of the seven long entrances, repeat a failed group if at least one of its ten pressure trials refused a forward contact. Test all ten grids including earlier successes and preserve the earlier results.",
+  "trigger": "contact",
+  "scheme": "two-sided",
+  "method": "Use the two-sided contact during inlet relaxation only and require the original forward-only operator at convergence. Keep the Mach 1 exit, 3D and 4.5D entrance lengths, downstream buffer and 60000 iteration budget. Approach the requested ambient pressure over 40 pseudo steps per ring with the high-mismatch log pressure ramp. Run independent slower startups over 100 steps per ring on the 12- and 32-ring trials and on every trial that refused a contact, even if the main tests fail.",
+  "steps_per_ring": 40,
+  "alternate_steps_per_ring": 100,
+  "checks": [
+    "radial-12",
+    "radial-32"
+  ],
+  "relative_endpoint_limit": 0.001,
+  "comparison": "Each main and slower trial must reach two consecutive complete cycles with all rings at or below 1% departure, satisfy every original pressure and balance check and have no local loss warning. Compare each slower startup to the corresponding main trial. Also compare each successful, unflagged parent trial to the new main trial on that grid. Require equal counts and a relative change in pressure distance of at most 0.1% for each of the four winds in every comparison.",
+  "selection_rule": "Keep original trials, checks and guides. Only when the full group and comparisons pass may the conditional 32-ring study supply lengths, gas properties and regions within the long-entrance comparison. Apply all geometry, balance and shared-section checks independently in each wind. Withhold nonqualifying fields. Count each setting once.",
+  "limits": "A passing comparison cannot validate pressure damping, mixing or the physical end of a train. Only an attached forward solution can be released. No new measurements or operating points.",
+  "production_claim_allowed": false
+}
