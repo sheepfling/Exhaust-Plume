@@ -9089,6 +9089,7 @@ def test_production_shock_cell_fit_refinement_runner_reexecutes_closure_ladder()
     source,
     (5, 9),
     start_x_m=0.5,
+    compression_turn_sign=-1,
     outer_source_indices=(2,),
     target_centerline_indices=(3,),
     compression_amplitude_lower_rad=0.007,
@@ -9100,6 +9101,10 @@ def test_production_shock_cell_fit_refinement_runner_reexecutes_closure_ladder()
 
   assert run.fresh_solver_invocation_verified
   assert run.local_physical_closure_verified
+  assert all(
+    c.global_remesh is not None and c.global_remesh.compression_turn_sign == -1
+    for c in run.closures
+  )
   assert run.fidelity_isolation_verified
   assert run.measurement.status is (
     MocProductionShockCellFitRefinementStatus
@@ -9267,6 +9272,7 @@ def test_global_mixed_regime_boundary_refinement_reexecutes_without_promotion():
   run = run_reflected_domain_mixed_regime_boundary_refinement(
     source,
     (5, 7, 9),
+    compression_turn_sign=-1,
     outer_source_indices=(2,),
     target_centerline_indices=(3,),
     compression_amplitude_lower_rad=0.007,
@@ -9283,6 +9289,10 @@ def test_global_mixed_regime_boundary_refinement_reexecutes_without_promotion():
   assert len(run.cases) == 3
   assert run.fresh_solver_invocation_verified
   assert run.upstream_global_physical_closure_verified
+  assert all(
+    c.global_remesh is not None and c.global_remesh.compression_turn_sign == -1
+    for c in run.closures
+  )
   assert run.fidelity_isolation_verified
   assert run.measurement.status is (
     MocReflectedDomainMixedRegimeBoundaryRefinementStatus.CONVERGED
@@ -9873,18 +9883,10 @@ def test_entropy_compatible_flux_does_not_amplify_roundoff_for_adjacent_states()
 ####
 
 
-def test_global_mixed_regime_fixed_flux_handoff_fails_closed_on_entropy_loss():
+def test_global_mixed_regime_fixed_flux_handoff_checks_frame_and_entropy():
   closure = _global_physical_closure_for_mixed_regime()
   mixed_request = build_reflected_domain_mixed_regime_boundary_request(closure)
-  downstream = solve_reflected_domain_global_coupled_downstream(
-    closure,
-    reference_total_temperature_K=1500.0,
-    ambient_pressure_Pa=mixed_request.control_section.samples[-1].static_pressure_Pa,
-    axial_cell_count=8,
-    transverse_cell_count=4,
-    max_pseudo_iterations=400,
-    max_shape_iterations=12,
-  )
+  downstream = _local_subsonic_downstream(closure, mixed_request)
   consumed = consume_reflected_domain_global_mixed_regime_state(
     closure,
     downstream,
@@ -9896,8 +9898,11 @@ def test_global_mixed_regime_fixed_flux_handoff_fails_closed_on_entropy_loss():
   )
 
   assert resolved.status is (
-    MocReflectedDomainGlobalMixedRegimeStateResolveStatus.FRESH_SOLVER_FAILURE
+    MocReflectedDomainGlobalMixedRegimeStateResolveStatus.CONVERGED_LOCAL_FIXED_FLUX
   )
+  assert resolved.fresh_field_lineage_verified
+  assert resolved.independent_audit_verified
+  assert not resolved.fresh_local_research_state_resolve_verified
   assert resolved.request is not None
   assert resolved.request.free_boundary_conservative_flux_profile is not None
   assert resolved.request.free_boundary_conservative_flux_profile_source == (
@@ -9907,15 +9912,34 @@ def test_global_mixed_regime_fixed_flux_handoff_fails_closed_on_entropy_loss():
   assert resolved.field.free_boundary_conservative_flux_profile_consumed
   assert resolved.field.free_boundary_conservative_flux_profile_frame_verified
   assert not resolved.field.free_boundary_conservative_state_profile_consumed
-  assert not resolved.field.entropy_transport_verified
+  assert resolved.field.entropy_transport_verified
   assert resolved.field_audit is not None
   assert resolved.field_audit.free_boundary_conservative_flux_profile_verified
   assert resolved.field_audit.residual_report_verified
+  assert resolved.field_audit.entropy_transport_verified
   assert resolved.field_audit.status is (
-    MocReflectedDomainCoupledEulerFreeBoundaryAuditStatus.ENTROPY_FAILURE
+    MocReflectedDomainCoupledEulerFreeBoundaryAuditStatus.CONVERGED_LOCAL_AUDIT
   )
   targets = resolved.request.free_boundary_conservative_flux_profile
   assert targets is not None
+  # Remove an extra 12 MW/m² of energy at the same face positions.
+  # A valid frame and a reproducible residual still permit an entropy loss.
+  cooling = tuple(
+    replace(target, flux=(*target.flux[:3], target.flux[3] + 12.e6))
+    for target in targets
+  )
+  cooled = solve_reflected_domain_coupled_euler_free_boundary(
+    replace(resolved.request, free_boundary_conservative_flux_profile=cooling)
+  )
+  rejected = measure_reflected_domain_coupled_euler_free_boundary(cooled)
+  assert not cooled.converged
+  assert not cooled.entropy_transport_verified
+  assert rejected.free_boundary_conservative_flux_profile_verified
+  assert rejected.residual_report_verified
+  assert not rejected.entropy_transport_verified
+  assert rejected.status is (
+    MocReflectedDomainCoupledEulerFreeBoundaryAuditStatus.ENTROPY_FAILURE
+  )
   shifted_target = replace(
     targets[0],
     midpoint_m=(targets[0].midpoint_m[0] + 1.0e-3, targets[0].midpoint_m[1]),

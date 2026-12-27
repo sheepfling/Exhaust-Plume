@@ -1054,6 +1054,7 @@ def run_reflected_domain_mixed_regime_boundary_refinement(
   compression_amplitude_lower_rad: float = 0.005,
   compression_amplitude_upper_rad: float = 0.05,
   compression_envelope_skews: Sequence[float] = (-0.75, 0.0, 0.75),
+  compression_turn_sign: int = 1,
   closure_tolerance_m: float = 1.0e-6,
   incoming_handoff: Sequence[Any] | None = None,
   branch: ShockBranch = ShockBranch.WEAK,
@@ -1150,6 +1151,13 @@ def run_reflected_domain_mixed_regime_boundary_refinement(
     ####
   ####
 
+  if (
+    isinstance(compression_turn_sign, bool)
+    or not isinstance(compression_turn_sign, int)
+    or compression_turn_sign not in (-1, 1)
+  ):
+    raise ValueError('compression_turn_sign must be either -1 or 1')
+  ####
   resolved_outer_indices = optional_tuple(
     outer_source_indices,
     'outer_source_indices',
@@ -1195,6 +1203,7 @@ def run_reflected_domain_mixed_regime_boundary_refinement(
     ),
     'compression_amplitude_lower_rad': compression_amplitude_lower_rad,
     'compression_amplitude_upper_rad': compression_amplitude_upper_rad,
+    'compression_turn_sign': compression_turn_sign,
     'compression_envelope_skews': (
       None if resolved_skews is None else list(resolved_skews)
     ),
@@ -1246,6 +1255,7 @@ def run_reflected_domain_mixed_regime_boundary_refinement(
         target_centerline_indices=resolved_centerline_indices,
         compression_amplitude_lower_rad=compression_amplitude_lower_rad,
         compression_amplitude_upper_rad=compression_amplitude_upper_rad,
+        compression_turn_sign=compression_turn_sign,
         compression_envelope_skews=(
           () if resolved_skews is None else resolved_skews
         ),

@@ -956,6 +956,7 @@ class MocReflectedDomainGlobalMixedRegimeStateResolveStatus(str, Enum):
     'converged-local-global-mixed-regime-state-resolve'
   )
   INVALID_INPUT = 'invalid_input'
+  CONVERGED_LOCAL_FIXED_FLUX = 'converged-local-global-mixed-regime-fixed-flux'
   CONSUMER_NOT_READY = 'global-mixed-regime-state-resolve-consumer-not-ready'
   REQUEST_FAILURE = 'global-mixed-regime-state-resolve-request-failure'
   FRESH_SOLVER_FAILURE = 'global-mixed-regime-state-resolve-solver-failure'
@@ -1440,19 +1441,31 @@ def solve_reflected_domain_global_mixed_regime_state_consumer(
       message=f'full-state coupled independent audit raised: {error}',
     )
   ####
-  field_lineage_verified = bool(
-    field.request is request
-    and request.free_boundary_flux_mode in (
-      MocReflectedDomainCoupledEulerFreeBoundaryFluxMode
-      .CONSERVATIVE_STATE_TRACE_RUSANOV,
-      MocReflectedDomainCoupledEulerFreeBoundaryFluxMode
-      .CONSERVATIVE_STATE_TRACE_ENTROPY_COMPATIBLE_RUSANOV,
+  # A fixed face flux overrides the live state law. Check its frame and
+  # the independently replayed fluxes, without crediting state feedback.
+  if apply_conservative_flux_profile:
+    consumed = bool(
+      request.free_boundary_conservative_flux_profile
+      and field.free_boundary_conservative_flux_profile_consumed
+      and field.free_boundary_conservative_flux_profile_frame_verified
+      and not field.free_boundary_conservative_state_profile_consumed
     )
-    and field.free_boundary_conservative_state_profile_consumed
-  )
+  else:
+    consumed = bool(
+      request.free_boundary_conservative_flux_profile is None
+      and request.free_boundary_flux_mode is trace_flux_mode
+      and field.free_boundary_conservative_state_profile_consumed
+      and not field.free_boundary_conservative_flux_profile_consumed
+    )
+  ####
+  field_lineage_verified = field.request is request and consumed
   audit_verified = bool(
     getattr(field_audit, 'converged', False)
     and getattr(field_audit, 'local_consistency_verified', False)
+    and (
+      not apply_conservative_flux_profile
+      or getattr(field_audit, 'free_boundary_conservative_flux_profile_verified', False)
+    )
   )
   local = bool(
     field.status
@@ -1462,19 +1475,33 @@ def solve_reflected_domain_global_mixed_regime_state_consumer(
     and field_lineage_verified
     and audit_verified
   )
+  status = MocReflectedDomainGlobalMixedRegimeStateResolveStatus
+  if local and apply_conservative_flux_profile:
+    outcome = status.CONVERGED_LOCAL_FIXED_FLUX
+    message = (
+      'Fixed interface fluxes passed the local solve and independent audit. '
+      'Live state feedback, global closure and production promotion remain open.'
+    )
+  elif local:
+    outcome = status.CONVERGED_LOCAL_RESEARCH_STATE_RESOLVE
+    message = (
+      'fresh coupled Euler solve consumed the full conservative downstream '
+      'trace; canonical global feedback, free-boundary closure, refinement, '
+      'external validation, and production promotion remain open'
+    )
+  elif not field.converged:
+    outcome = status.FRESH_SOLVER_FAILURE
+    message = f'Fresh coupled Euler solve failed ({field.status.value}) without fallback'
+  else:
+    outcome = status.INDEPENDENT_AUDIT_FAILURE
+    message = (
+      'Fresh coupled Euler solve failed the boundary profile identity check'
+      if not field_lineage_verified
+      else f'Fresh coupled Euler solve failed independent audit ({getattr(field_audit, "status", "unknown")})'
+    )
+  ####
   return MocReflectedDomainGlobalMixedRegimeStateResolveResult(
-    status=(
-      MocReflectedDomainGlobalMixedRegimeStateResolveStatus
-      .CONVERGED_LOCAL_RESEARCH_STATE_RESOLVE
-      if local
-      else (
-        MocReflectedDomainGlobalMixedRegimeStateResolveStatus
-        .FRESH_SOLVER_FAILURE
-        if not field.converged
-        else MocReflectedDomainGlobalMixedRegimeStateResolveStatus
-        .INDEPENDENT_AUDIT_FAILURE
-      )
-    ),
+    status=outcome,
     consumer=consumer,
     request=request,
     field=field,
@@ -1492,22 +1519,6 @@ def solve_reflected_domain_global_mixed_regime_state_consumer(
     fresh_solver_invoked=True,
     fresh_field_lineage_verified=field_lineage_verified,
     independent_audit_verified=audit_verified,
-    message=(
-      'fresh coupled Euler solve consumed the full conservative downstream '
-      'trace; canonical global feedback, free-boundary closure, refinement, '
-      'external validation, and production promotion remain open'
-    )
-    if local
-    else (
-      'fresh coupled Euler solve consumed the full conservative downstream '
-      f'trace but remained non-converged ({field.status.value}); no fallback '
-      'boundary law was attempted'
-      if not field.converged
-      else (
-        'fresh coupled Euler solve reported local closure, but its independent '
-        f'audit failed ({getattr(field_audit, "status", "unknown")}); no '
-        'fallback boundary law was attempted'
-      )
-    ),
+    message=message,
   )
 ####
