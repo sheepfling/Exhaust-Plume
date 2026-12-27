@@ -1,0 +1,14 @@
+{
+  "schema": "zero-damping-tail-v1",
+  "parent_sha256": "10112d94fa03d3c38fc66e826866c48a383fdc202363f9838928218eafac090f",
+  "known": "In the Mach 2, beta 1.85 trial without imposed transverse relaxation the largest departure during cycle 64 is still 18.52% on 32 rings. The original and extended histories are separate controls. The 256-cell outcomes are not yet known.",
+  "scope": "Run the same zero-relaxation pulse train on 32 and 64 rings with memory bounded by the pressure reconstruction blocks. Keep and check the end of each cycle. Retain the original grids, dimensions, handoff, tolerance and two-cycle rule. Compare all earlier cycles and aggregate checks against the stored field. Keep the safety limits visible if a calculation is incomplete.",
+  "rings": [
+    32,
+    64
+  ],
+  "max_cells": 16384,
+  "max_steps": 10000000,
+  "scope_limit": "This is an intentionally long numerical control. In the absence of explicit radial relaxation, shocks, mesh dissipation and mixing can still affect a pressure signal. A numerical disappearance on one grid is not evidence of an observed end. Do not promote these runs to the regional guide, pool them with the earlier comparisons or alter the default coefficient.",
+  "production_claim_allowed": false
+}
