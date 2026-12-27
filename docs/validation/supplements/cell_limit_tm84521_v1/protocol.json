@@ -1,0 +1,20 @@
+{
+  "schema": "cell-limit-tm-84521-v1",
+  "parent_sha256": "2d19bde5366701aff3d15363b67affe9c0cfe2bf5bb43a55b666c59d2973d7e3",
+  "known": "On the 32-ring Mach 2, beta 1.85 comparison, zero imposed relaxation hit the 64-cell limit. The three nonzero rates reached 25, 14 and 8 cycles respectively. These results motivated a separate numerical check. The 64-ring zero-rate trial was pending.",
+  "selection": "Retain the same oscillation threshold, weak count, discharge, grid, atmosphere, flux checks and zero relaxation. Run the same two controls with larger safety limits. Preserve every original decision. No substitution in the paired sensitivity comparison.",
+  "design_mach": 2,
+  "beta": 1.85,
+  "radial_relaxation": 0,
+  "rings": [
+    32,
+    64
+  ],
+  "original_cells": 64,
+  "original_steps": 75000,
+  "extended_cells": 256,
+  "extended_steps": 300000,
+  "comparison": "Recompute each original calculation. Require agreement with its registered pressure trial and identical geometry and gas values through every accepted station of the earlier run. Verify the prefix of completed cycles, their shared stations, pressure extrema, running weak count and loss checks. Allow a pressure endpoint only after two complete cycles within 1% of ambient on every ring.",
+  "limits": "An extension can locate decay at fixed resolution. It cannot establish the physical disappearance of waves. No result is a new guide field. Cell and step limits, sonic interruptions and local quality cautions leave no supported end.",
+  "production_claim_allowed": false
+}
