@@ -87,7 +87,7 @@ def _first_cell(n):
 ####
 
 
-def _outer_balance(cells):
+def _face_budget(cells):
   """Cancel paired faces and independently integrate the remaining physical perimeter.
 
   Use the same shared R*T0 and endpoint scale as the per-element Euler audit.
@@ -135,7 +135,7 @@ def _outer_balance(cells):
       pairs += 1
     elif len(faces) == 1 and a not in path:
       path[a] = b
-      outer.append((flux_a, scale_a))
+      outer.append((a, b, flux_a, scale_a))
     else:
       raise ValueError('Non-manifold control mesh')
     ####
@@ -150,16 +150,69 @@ def _outer_balance(cells):
   if path or node != start:
     raise ValueError('Disconnected or open perimeter')
   ####
+  return edges, outer, pairs
+####
+
+
+def _outer_balance(cells):
+  _, outer, pairs = _face_budget(cells)
   errors = []
   for k in range(4):
-    net = fsum(values[k] for values, _ in outer)
-    denominator = fsum(scales[k] for _, scales in outer)
+    net = fsum(values[k] for _, _, values, _ in outer)
+    denominator = fsum(scales[k] for _, _, _, scales in outer)
     if not isfinite(net) or not isfinite(denominator) or denominator <= 0.:
       raise ValueError('Invalid perimeter flux scale')
     ####
     errors.append(abs(net)/denominator)
   ####
   return errors, pairs, len(outer)
+####
+
+
+def _strip_limits(cells, points, states, pressures):
+  """Lower bounds on peak imbalance with the strip perimeter and reference scales fixed.
+
+  For component j the internal fluxes cancel, so |sum R_ij| / sum S_ij
+  is at most max_i |R_ij| / S_ij. Repeat with the upstream flux only on
+  the incident shock. Keep both sets of denominators at their original
+  values to isolate the change of boundary load.
+  """
+  from exhaust_plume.validation.moc_euler import _flux_dot_normal, _primitive
+
+  up = {pt: _primitive(state, p) for pt, state, p in zip(points, states, pressures, strict=True)}
+  if len(up) != len(points) or len(points) < 2 or len(cells) != len(points)-1:
+    raise ValueError('Expected one polygon per shock interval')
+  ####
+  incident = {tuple(sorted((a, b))) for a, b in zip(points[:-1], points[1:], strict=True)}
+  edges, outer, _ = _face_budget(cells)
+  original = []
+  replaced = []
+  for a, b, flux, _ in outer:
+    original.append(flux)
+    key = tuple(sorted((a, b)))
+    if key in incident:
+      incident.remove(key)
+      normal = (b[1]-a[1], a[0]-b[0])
+      flux = tuple(.5*(f+g) for f, g in zip(
+        _flux_dot_normal(up[a], *normal), _flux_dot_normal(up[b], *normal), strict=True,
+      ))
+    ####
+    replaced.append(flux)
+  ####
+  if incident:
+    raise ValueError('Missing shock face on the strip perimeter')
+  ####
+  scales = [
+    fsum(value[k] for faces in edges.values() for _, _, _, value in faces)
+    for k in range(4)
+  ]
+  if not all(isfinite(s) and s > 0. for s in scales):
+    raise ValueError('Invalid reference flux scale for the shock strip')
+  ####
+  return tuple(
+    tuple(abs(fsum(face[k] for face in boundary))/scale for k, scale in enumerate(scales))
+    for boundary in (original, replaced)
+  )
 ####
 
 
@@ -194,6 +247,14 @@ def _reflected_balance(field, audit, n, number):
     return max(1.e-11, ceil(value*scale)/scale)
   ####
 
+  def lower(value):
+    if not isfinite(value) or value < 0.:
+      raise ValueError('Invalid lower bound for the shock strip')
+    ####
+    scale = 10.**(4-floor(log10(max(value, 1.e-11))))
+    return floor(value*scale)/scale
+  ####
+
   if not audit.field_topology_verified or not audit.cell_euler_residuals_finite or len(field.shock_boundary_points_m) != n:
     raise ValueError('Incomplete reflected field for conservation study')
   ####
@@ -210,7 +271,18 @@ def _reflected_balance(field, audit, n, number):
   ####
   original = max(*audit.shock_jump_mass_residuals, *audit.shock_jump_momentum_residuals, *audit.shock_jump_energy_residuals)
   peaks = [max(values) for values in zip(*audit.cell_euler_equation_residuals, strict=True)]
-  net, pairs, exterior = _outer_balance(field.cell_state_samples())
+  sample = field.cell_state_samples()
+  net, pairs, exterior = _outer_balance(sample)
+  limits: dict[str, tuple[float, ...] | None] = {'strip': None, 'upstream': None}
+  if number > 1:
+    band = [
+      s for cell, s in zip(field.cells, sample, strict=True)
+      if cell.cell_kind == 'post-shock-shock-strip'
+    ]
+    limits['strip'], limits['upstream'] = _strip_limits(
+      band, points, field.upstream_shock_boundary_states, field.upstream_shock_boundary_total_pressure_Pa,
+    )
+  ####
   worst = max(range(len(field.cells)), key=audit.cell_euler_residuals.__getitem__)
   labels = ('mass', 'axial_momentum', 'transverse_momentum', 'energy')
   return dict(
@@ -218,6 +290,10 @@ def _reflected_balance(field, audit, n, number):
     peak_jump_bound=bound(original), five_point_jump_bound=bound(max(jumps)),
     **{'peak_'+name+'_bound': bound(value) for name, value in zip(labels, peaks, strict=True)},
     **{'net_'+name+'_bound': bound(value) for name, value in zip(labels, net, strict=True)},
+    **{
+      f'{mode}_{name}_bound': None if values is None else lower(values[k])
+      for mode, values in limits.items() for k, name in enumerate(labels)
+    },
     # Do not assign a significant location to floating-point noise.
     worst_polygon=worst if max(peaks) > 1.e-11 else None,
     worst_kind=field.cells[worst].cell_kind if max(peaks) > 1.e-11 else None,

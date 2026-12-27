@@ -250,6 +250,29 @@ def test_reflected_perimeter_requires_cancelling_internal_fluxes_and_one_loop():
 ####
 
 
+def test_strip_limit_uses_every_local_scale_and_replaces_only_the_shock_edge():
+  from exhaust_plume.models.moc import CharacteristicState
+  from scripts.coverage_first_cell import _strip_limits
+
+  a, b, c = (0., 0.), (1., 0.), (0., 1.)
+  states = [CharacteristicState(x, y, 0., 2., 1.4) for x, y in (a, b, c)]
+  pressure = 300000.
+  for vertices, gas in (((a, b, c), states), ((c, b, a), states[::-1])):
+    cell = vertices, gas, [pressure]*3
+    baseline, upstream = _strip_limits([cell], [b, a], states[1::-1], [2*pressure]*2)
+    assert max(baseline) < 1.e-14
+    # The horizontal shock adds one static pressure to a reference load of two.
+    assert upstream == pytest.approx((0., 0., .5, 0.), abs=1.e-14)
+  ####
+  with pytest.raises(ValueError, match='Missing shock face'):
+    _strip_limits([cell], [a, (1., 1.)], states[:2], [pressure]*2)
+  ####
+  with pytest.raises(ValueError, match='one polygon'):
+    _strip_limits([cell], [a, b, c], states, [pressure]*3)
+  ####
+####
+
+
 def test_reflected_ledger_keeps_the_original_jump_and_worst_polygon_separate():
   rows = _csv('reflected_balance_v1.csv')
   assert [(int(r['samples']), int(r['cell'])) for r in rows] == list(product((9, 17, 33, 65), (1, 2, 3)))
@@ -259,6 +282,7 @@ def test_reflected_ledger_keeps_the_original_jump_and_worst_polygon_separate():
     if r['cell'] == '1':
       assert r['jump_verified'] == r['local_check'] == 'True'
       assert not r['worst_polygon'] and not r['worst_kind']
+      assert not r['strip_mass_bound'] and not r['upstream_energy_bound']
     else:
       assert r['jump_verified'] == r['local_check'] == 'False'
       assert r['worst_kind'] == 'post-shock-shock-strip'
@@ -266,6 +290,11 @@ def test_reflected_ledger_keeps_the_original_jump_and_worst_polygon_separate():
       assert float(r['peak_jump_bound']) > 1.e-8
       assert float(r['peak_transverse_momentum_bound']) > 1.e-7
       assert float(r['peak_transverse_momentum_bound']) > float(r['net_transverse_momentum_bound'])
+      for equation in ('mass', 'axial_momentum', 'transverse_momentum', 'energy'):
+        assert 0. <= float(r[f'strip_{equation}_bound']) <= float(r[f'peak_{equation}_bound'])
+      ####
+      assert float(r['strip_transverse_momentum_bound']) > 1.e-7
+      assert float(r['upstream_transverse_momentum_bound']) > 1.e-7
       if int(r['samples']) >= 33:
         assert float(r['five_point_jump_bound']) < 1.e-8
       ####
