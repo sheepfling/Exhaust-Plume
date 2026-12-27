@@ -1,0 +1,28 @@
+{
+  "schema": "inlet-winds-v1",
+  "purpose": "Report how the path, width and gas in each region change when air also flows along the axis of a nozzle with a numerically complete experimental pressure solution.",
+  "selection": "All 21 by 21 standard reference pairs at 800 K, 2026500 Pa and gamma 1.4. At the same launch, include every mixed, extended cone, direct sonic or outer-pressure conditional solution admitted for both still air and 50 m/s transverse air. Retain the original decisions. No new operating points or pressure qualifications.",
+  "parents": {
+    "mixed_start_v1": "38e5c532576bdda6adf000bedf3a6e6f9938cfd51f7bb3e0398038181939afa6",
+    "mixed_cones_v1": "dec9e96d6f0cc9529051fb7b7d7df7ac6074cf2929cc2db7b3ae4c5b1c2a7d33",
+    "mixed_extremes_v1": "5ef9002bc3dbc1a7ee09bdc926033a15b26f774086bd69410f53a7529a33b245",
+    "sonic_extremes_v1": "1f5b115b339a6e0f3b8731b9b8dca6561889b59feabddda547008bbbdbb579b9",
+    "sonic_face_v1": "c42bd95710921bab7d7490630fd70d286765e5a8ac5084a93eb291552f0a32f3"
+  },
+  "winds_mps": [
+    [
+      50,
+      0,
+      0
+    ],
+    [
+      50,
+      50,
+      0
+    ]
+  ],
+  "pressure": "Hold the pressure solution in its original reference coordinates. Use the original ten trials (fifteen for the two longer cones). Require the same input hashes, cycle counts, pressure decay, local total pressure and flux tests. Map every trial endpoint to each new wind using that trial’s discharge. Compare both controls. Keep the original 32-ring field and the full range.",
+  "coupling": "Use the same three aligned mixing resolutions and conservation bounds. Reject overlapping turns and keep both added winds together only if both pass. Check all four balances on each cell and the exact identity of the shared section between adjacent cells. Keep reference pressure peaks and weak-cycle flags unchanged. Thermal and rarefaction cautions stay visible.",
+  "interpretation": "The entrainment model changes the physical distances along each trajectory. It does not calculate wind-induced changes to the axisymmetric pressure dynamics. The contraction law, degree of dilution and pressure cutoff are choices. No new measured evidence is claimed.",
+  "production_claim_allowed": false
+}
