@@ -1,0 +1,62 @@
+{
+  "schema": "radial-tm-84521-v1",
+  "objective": "Test radial pressure structure and attenuation on unmodified contoured nozzles. The earlier centerline results and these plotted curves are known. No optimization, blind holdout or change to the model.",
+  "source": "https://ntrs.nasa.gov/citations/19820025274",
+  "source_pdf_sha256": "f326d127617fada7f86680c0b58e4a1adc921b3135e8ccf6784413b8adf7f5c4",
+  "sha256": {
+    "mixed_tm84521_v1/protocol.json": "dc73e90e195d533adc22184d942031e052a945acdef14412a1274a3c242b958b",
+    "mixed_tm84521_v1/trials.csv": "28a09e3b8f2fab7bcd3f6f43ed1053454330496772a48165bd59c80ed18705f3"
+  },
+  "selection": "Every nonzero y/D in Appendix A, grouped by design Mach and beta. Use the same TM-84521 still air source as the centerline comparison, including the beta relation for reservoir pressure. Use its 1 m diameter for scaling only.",
+  "columns": [
+    "pdf_page",
+    "design_mach",
+    "beta",
+    "y_over_d",
+    "p_top",
+    "p_bottom"
+  ],
+  "panels": [
+    [13, 1, 0.8, 0.45, 1.8, 0.6],
+    [14, 1, 0.94, 0.45, 2, 0.6],
+    [15, 1, 1, 0.45, 2, 0.6],
+    [16, 1, 1.1, 0.45, 2, 0.6],
+    [16, 1, 1.34, 0.45, 1.8, 0.4],
+    [17, 1, 1.5, 0.45, 1.8, 0.2],
+    [17, 1, 1.72, 0.55, 1.8, 0.2],
+    [18, 1.5, 0.6, 0.25, 1.4, 0.4],
+    [19, 1.5, 0.7, 0.23, 1.6, 0.6],
+    [19, 1.5, 0.7, 0.45, 1.2, 0.6],
+    [20, 1.5, 0.8, 0.25, 1.4, 0.6],
+    [21, 1.5, 0.94, 0.3, 1.2, 0.6],
+    [21, 1.5, 0.94, 0.45, 1.2, 0.6],
+    [22, 1.5, 1.34, 0.45, 1.2, 0.6],
+    [23, 1.5, 1.5, 0.45, 1.6, 0.6],
+    [24, 1.5, 1.72, 0.42, 1.8, 0.4],
+    [25, 1.5, 1.85, 0.45, 1.8, 0.2],
+    [25, 1.5, 2, 0.51, 1.8, 0.2],
+    [26, 2, 0.7, 0.25, 1.4, 0.4],
+    [26, 2, 0.8, 0.25, 1.4, 0.6],
+    [26, 2, 0.94, 0.25, 1.6, 0.6],
+    [27, 2, 1.1, 0.25, 1.8, 0.6],
+    [28, 2, 1.34, 0.25, 1.6, 0.4],
+    [29, 2, 1.5, 0.38, 1.2, 0.6],
+    [30, 2, 1.6, 0.38, 1.2, 0.6],
+    [31, 2, 1.85, 0.38, 1.4, 0.6],
+    [31, 2, 1.85, 0.45, 1.4, 0.6],
+    [33, 2, 2, 0.25, 1.8, 0.4],
+    [33, 2, 2, 0.45, 1.4, 0.6]
+  ],
+  "trials": "Same ten inlet trials as mixed_tm84521_v1 on all 25 launches. Compare matching control rows to the parent study. Require all ten to reach decay and pass the parent checks before using a pressure profile. Score each of the four existing contraction exponents with fixed pressure histories. Use 32 rings as primary and retain the spread across the ten trials.",
+  "domain": "Same 180 dpi scan, pressure tick calibration and 0.1 D sampling. No alignment, no fitting, no truncation at 20 D. Take every matched column starting at x/D = 0.5 through the observed end. Also record a sensitivity score excluding columns with more than 8 pixels vertical ink. Use the centerline only for the paired radial contrast, up to the shorter observed end.",
+  "x_start_D": 0.5,
+  "span_limit_px": 8,
+  "operator": "Read the containing ring or mixed layer at the recorded x/D and y/D. Beyond the outer envelope, count each ambient assignment and use p/pa = 1. Reject an incomplete axial field. Report the state and the interpolated core boundary and outer radius along each retained survey.",
+  "scoring": "RMS error of p/pa, mean signed error, and RMS error of the radial difference (offset minus center) where both scans are present. Compare mean and population standard deviation about the local mean separately on the first and second half of each measured interval. Split at the interval midpoint, including the midpoint in the second half. Compare the last departures from ambient above 5% and 10% within each trace, flag a departure on the last sample as censored. Give equal weight to each survey when pooling mean squared errors. Include a common subset sensitive to radius by comparing to predictions at the axis. Never interpret the finite trace as observed full decay.",
+  "thresholds": [
+    0.05,
+    0.1
+  ],
+  "limits": "The probe and scan have limited resolution. These traces cannot validate the 1% termination rule, gas temperature, wind deflection or distant dilution. Keep the standard exponent equal to one.",
+  "production_claim_allowed": false
+}
