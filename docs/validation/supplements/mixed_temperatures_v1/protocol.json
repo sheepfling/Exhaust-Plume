@@ -1,0 +1,42 @@
+{
+  "id": "mixed-temperatures-v1",
+  "purpose": "Check the two other supply temperatures in every selected 800 K launch in the fixed-area gas and atmosphere sweep. Preserve the separate 800 K studies, including their failures. Some 800 K outputs were known at registration. No tuning.",
+  "numerics_sha256": "38e5c532576bdda6adf000bedf3a6e6f9938cfd51f7bb3e0398038181939afa6",
+  "selection_sha256": "a835e25e7d5b87b8118ff4e5090791045c7a5fa0b9dfc2aacd35a5ebbc9d1c69",
+  "selection": "Use all 21 geometries at every surrounding condition with the 0.01 square metre throat and 2026500 Pa reservoir. Recompute the exit for each gas and temperature. Apply the identical continuum, supersonic, pressure ratio [0.25,4] and lip criteria before comparing keys. Require the selected launches to match the three 800 K series at fixed gamma.",
+  "supplies": [
+    {
+      "gamma": 1.2,
+      "temperature_K": 500,
+      "launches": 136
+    },
+    {
+      "gamma": 1.2,
+      "temperature_K": 1500,
+      "launches": 136
+    },
+    {
+      "gamma": 1.4,
+      "temperature_K": 500,
+      "launches": 125
+    },
+    {
+      "gamma": 1.4,
+      "temperature_K": 1500,
+      "launches": 125
+    },
+    {
+      "gamma": 1.67,
+      "temperature_K": 500,
+      "launches": 136
+    },
+    {
+      "gamma": 1.67,
+      "temperature_K": 1500,
+      "launches": 136
+    }
+  ],
+  "controls": "Use all ten mixed_start_v1 sensitivity trials at their original iteration limit. Share the stationary dimensionless inlet solution only at exactly equal exit Mach number, gamma, pressure ratio, lip slope and all solver settings. Reconstruct dimensional face values for each exit, repeat the flux audit and subsequent march and retain all failures. Recompute the temperature, density, velocity, distance to pressure decay, mixing and core erosion under each wind and at each temperature. A cell number requires all ten trials and a valid geometry. Check the three aligned mixing resolutions separately at each wind.",
+  "comparison": "Match the standard settings using the complete physical input. At each temperature and wind keep the status, pressure evidence, 32-ring reference cell count, pressure distance and range, full and 10 percent dimensions, and mean gas properties. Check the conserved fluxes at every shared cell boundary. Compare accepted results across temperatures only on their intersection. Count the settings once in the main guide.",
+  "production_claim_allowed": false
+}
