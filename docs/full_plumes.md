@@ -5,6 +5,7 @@
 [Choked starts](coverage/sonic_shapes.html) · [Sharp turns](coverage/turn_shapes.html) ·
 [Explore original runs](coverage/full.html) ·
 [Pressure treatment](coverage/pressure_adjustment_v1.csv) · [Mixing limits](coverage/mixing_limits_v1.csv) ·
+[Measured widths and gas properties](coverage/thx5.html) ·
 [Air intake sensitivity](coverage/shear_sensitivity_v1.csv) · [Cold jets](coverage/round_jets.html) ·
 [Pressure limits](coverage/pressure_limits.html) ·
 [Overlay still air and wind](coverage/full.html#T2-A2-G2-under-wind?pair=10) ·
@@ -1947,6 +1948,23 @@ The radial solution reduces the root mean square error in all ten channels.
 In THX5 the speed error drops from 111.3 to 30.6 m/s and the temperature
 error from 23.4 to 12.1 K. Large local errors remain. Neither experiment
 tests curved plumes, the remote 1% limit or the low-density window.
+
+The [wider THX5 comparison](coverage/thx5.html#2003/velocity_width_D)
+checks three 50.8 mm nozzles at thirteen operating points. Near 20 exit
+diameters from the Mach 2 nozzle at 940 K supply, the gas is 2.11
+diameters wide at half centerline speed. The model gives 3.12.
+The [radius at half the temperature rise](coverage/thx5.html#2003/hot_radius_D)
+is 1.60 diameters in the survey and 1.71 in the calculation. Speed,
+heat and local exhaust fraction therefore need separate checks.
+Switch the units to millimetres to read the physical dimensions.
+
+On [the overexpanded jet](coverage/thx5.html#1664/pressure_ratio),
+the centerline pressure estimate from Raman density and temperature
+reaches 1.67 times ambient at 0.375 exit diameters. The bulk calculation
+gives 0.88. It misses later oscillations. On [the underexpanded jet](coverage/thx5.html#1404/axis_K),
+the pressure trials disagree on whether a train reaches decay.
+Both results keep the count blank. The [measurement record](validation/supplements/nasa_thx5_survey_v1/README.md)
+describes the model inputs, surveyed quantities and available distances.
 
 The [10% concentration comparison](coverage/mixing.html#dilution)
 uses two jets with exit speeds of 4.04 and 28.6 m/s. The estimated

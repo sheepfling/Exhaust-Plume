@@ -6,6 +6,21 @@ describe their respective candidates.
 
 ## Operating envelope results
 
+### 2026-12-26 — Gas and width checks at thirteen NASA Glenn settings
+
+The [THX5 profiles](coverage/thx5.html) compare three exit designs
+at the same 50.8 mm diameter. Use all 1,364 paired temperature and
+density positions and the registered velocity planes and axis samples.
+The [measurement record](validation/supplements/nasa_thx5_survey_v1/README.md)
+keeps the previous 2001 setting separate. All 39 modeled fields close
+their section balances to 10⁻¹¹. The two off-design settings need
+bulk pressure estimates. The high-resolution Raman comparison at
+1664 shows a missing pressure peak and later oscillations.
+
+Keep the guide counts unchanged. These are additional measurement
+checks only. Finite speed and temperature surveys do not verify the
+whole plume or the extent of the concentrated exhaust.
+
 ### 2026-12-26 — Size grid and colored solids from the same selection
 
 The [paired comparison](coverage/pairs.html) uses the same sampled

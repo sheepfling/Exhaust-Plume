@@ -157,6 +157,11 @@ include scripts/coverage_refined.py
 include tests/src/validation/test_refined_plumes.py
 include scripts/export_plume_regions.py
 include tests/src/validation/test_region_archive.py
+include scripts/extract_thx5_survey.py
+include scripts/validate_thx5_survey.py
+include scripts/coverage_thx5.html
+include tests/src/validation/test_thx5_survey.py
+recursive-include docs/validation/supplements/nasa_thx5_survey_v1 *.md *.json *.csv
 include scripts/validate_zaman_jets.py
 include scripts/coverage_round_jets.html
 include tests/src/validation/test_zaman_jets.py

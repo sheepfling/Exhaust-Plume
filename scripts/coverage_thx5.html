@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Measured plume size and gas properties · NASA Glenn THX5</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f0f5f6;color:#102f41;font:16px/1.48 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main,header>div{width:min(1140px,94%);margin:auto}header{background:#102f41;padding:23px 0;color:#fff}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(27px,4vw,39px);line-height:1.18;letter-spacing:-.035em;margin-top:6px}
+h2{font-size:21px;letter-spacing:-.02em}h3{font-size:16px}p{margin-top:8px;max-width:96ch}
+a{color:#00675e;font-weight:620;text-underline-offset:3px}header a{color:#a7ebe4}
+header p{color:#dcecef}.caps{font-size:12px;text-transform:uppercase;letter-spacing:.1em;font-weight:720}
+.row,nav,.controls,.keys{display:flex;align-items:center;flex-wrap:wrap;gap:10px 18px}
+.row{justify-content:space-between}button,select{font:inherit;font-size:14px;border:1px solid #a4bbc2;border-radius:6px;background:white;padding:8px 10px;color:#163d51;cursor:pointer;max-width:100%}
+button{font-weight:650;color:#00645e}button:hover,button[aria-pressed="true"]{color:white;background:#00685f;border-color:#00685f}
+:focus-visible{outline:3px solid #e2a028;outline-offset:3px}
+section{background:white;border:1px solid #d3dfe3;border-radius:13px;margin:18px 0;padding:clamp(14px,2vw,24px)}
+.controls{gap:12px;align-items:end}select{width:100%;min-width:0}label{display:grid;grid-template-columns:minmax(0,1fr);min-width:0;gap:5px;font-weight:630;font-size:13px;color:#365463}
+.controls label:first-child{flex:2 1 240px}label{flex:1 1 163px}.controls label:nth-child(2){flex-basis:232px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);background:#f1f7f8;border:1px solid #dce7ea;border-radius:9px;margin:15px 0}
+.stats div{display:flex;flex-direction:column;justify-content:space-between;gap:3px;padding:12px 15px;font-size:13px;color:#3b5a67}.stats strong{display:block;color:#133248;font-size:21px;letter-spacing:-.025em}
+.note,summary,.keys,nav,small{color:#405e6e;font-size:14px}.warn{border-left:4px solid #c6771b;background:#fff7e9;padding:12px 14px;border-radius:3px;color:#714318;margin:14px 0;max-width:none}
+.keys{gap:9px 20px;margin-top:10px}.dot{color:#ae500a}.line{color:#006b78}.keys b{font-weight:660}
+svg{width:100%;height:auto;display:block}svg text{font:14px system-ui,sans-serif;fill:#355565}
+#chart{margin-top:12px}.inside{display:flex;gap:7px;flex-wrap:wrap}
+table{width:100%;font-size:14px;white-space:nowrap;border-collapse:collapse;margin-top:12px}
+td,th{text-align:right;border-bottom:1px solid #e1e9ed;padding:8px}th{color:#405e6e}
+th:first-child,td:first-child{text-align:left}tr[aria-current="true"]{background:#e4f4f2}
+.scroll{overflow:auto}summary{color:#00665c;cursor:pointer;font-weight:660}details{margin-top:16px}
+#readings .scroll{max-height:320px}#readings th{position:sticky;top:0;background:#f1f6f7}
+.caption{margin:15px 0 2px;font-size:13px;color:#445f70}
+footer{margin:20px 0 40px}
+@media(max-width:735px){.stats{grid-template-columns:1fr 1fr}.stats div{padding:10px}.stats strong{font-size:18px}.controls label{flex:1 1 163px}.controls label:nth-child(2){flex-basis:232px}.controls label:first-child{flex:1 1 100%}h2{font-size:19px}body{font-size:15px}.note{font-size:13px}section{margin:12px 0}}
+[hidden]{display:none!important}
+</style></head>
+<body>
+<header><div>
+<div class="row"><span class="caps">Radiant Plume &nbsp; / &nbsp; NASA Glenn THX5</span>
+<nav><a href="pairs.html">Plume comparison</a><a href="index.html">Coverage</a></nav></div>
+<h1>How well do the sizes match measurements?</h1>
+<p>Compare the calculated gas with optical measurements in 13 straight jets. Three circular nozzles share a 50.8 mm exit. The test spans cold and heated flows in still air.</p>
+</div></header>
+<main>
+<section>
+<div class="controls">
+<label>Measured setting<select id="point"></select></label>
+<label>Property<select id="measure"></select></label>
+<label id="planeLabel">Measurement plane<select id="plane"></select></label>
+<label>Length unit<select id="unit"><option value="1">Exit diameters (D)</option><option value="50.8">Millimetres</option></select></label>
+</div>
+<div id="conditions" class="stats"></div>
+<div class="row"><h2 id="heading"></h2><div class="inside"><button id="zoom" aria-pressed="false" hidden>First 6 D</button><button id="save">Save plot CSV</button><button id="input">Save input JSON</button></div></div>
+<div class="keys"><b class="dot" id="observed">● NASA measurement</b><b class="line">━ Plume model</b><span id="summary"></span></div>
+<div id="chart"></div>
+<p id="plotNote" class="note"></p><p id="warning" class="warn" hidden></p>
+<details id="readings"><summary>Sample values and signed differences</summary><div class="scroll"><table id="values"></table></div></details>
+</section>
+<section>
+<h2>How far the observations reach</h2>
+<p id="span"></p>
+<p class="note">Lengths below are predictions along the straight axis. The 10% outline contains gas with at least 10% exhaust by mass. The whole plume stops when every ring contains at most 1% exhaust, stays within 10 K of the surrounding air and differs in speed by at most 20 m/s. The observations measure other properties and end upstream of those boundaries.</p>
+<div id="reach" class="scroll"></div><div id="pressure"></div>
+</section>
+<section>
+<div class="row"><h2>Compare operating points</h2><label style="flex:0 1 265px">Errors in<select id="family"><option value="size">Width and radius</option><option value="speed">Speed</option><option value="temperature">Temperature</option><option value="density">Density</option></select></label></div>
+<p class="note">Choose a setting to open its measurements. The table reports root mean square errors. A blank result means this channel was unavailable or no pair of crossings could be compared. Counts give paired samples out of requested samples.</p>
+<div class="scroll" id="scores"></div>
+<details><summary>Error by group and numerical resolution</summary><p class="note">Group values weight each setting equally. The Mach 2 comparison at 2001 was already known. Each resolution uses the same pressure solution. The finest calculation supplies the plotted values.</p><div id="groups" class="scroll"></div><div id="resolution" class="scroll"></div></details>
+</section>
+<section>
+<h2>Reading the checks</h2>
+<p>Temperatures and densities come from Raman measurements. Axial speed comes from particle image velocimetry (PIV). The two instruments can sample different days and positions. Each plot compares the model at the actual coordinates. The lines join samples for reading.</p>
+<p>The ideal gas calculation uses the nominal plenum conditions, a parallel exit and a uniform ambient temperature for each case. The rig used heated air with variable composition. The check cannot separate model error from the effect of idealizing those inputs.</p>
+<p class="note"><a href="https://ntrs.nasa.gov/citations/20205007269">NASA report and data</a> · <a href="https://ntrs.nasa.gov/citations/20210010691">Raman pressure comparison</a> · <a href="../validation/supplements/nasa_thx5_survey_v1/README.md">Method and limitations</a> · <a href="../validation/supplements/nasa_thx5_survey_v1/comparison.json">Scores and profiles</a></p>
+</section>
+<footer class="note">Exploratory model check. Data from Wernet, Georgiadis and Locke, NASA/TM-20205007269. Each D in the plots is the physical exit diameter.</footer>
+</main>
+<script id="thx-data" type="application/json">::THX5::</script>
+<script>
+"use strict";
+const report=JSON.parse(document.getElementById("thx-data").textContent);
+const $=id=>document.getElementById(id), all=report.cases, last=c=>c.runs.at(-1), f=(x,n=2)=>x==null?"—":Number(x.toFixed(n)).toLocaleString("en-US",{maximumFractionDigits:n});
+const opt=(k,t)=>'<option value="'+k+'">'+t+'</option>', tr=items=>'<tr>'+items.map(x=>'<td>'+x+'</td>').join('')+'</tr>';
+const tbl=(heads,rows)=>'<table><thead><tr>'+heads.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody></table>';
+const names={
+  velocity_width_D:["Full width at half speed","Width","D"],
+  hot_radius_D:["Hot half-radius","Radius","D"],
+  axis_mps:["Centerline speed","Axial speed","m/s"],
+  radial_mps:["Speed across the jet","Axial speed","m/s"],
+  axis_K:["Centerline temperature","Temperature","K"],
+  radial_K:["Temperature by radius","Temperature","K"],
+  lipline_K:["Lip line temperature","Temperature","K"],
+  axis_kgm3:["Centerline density","Density","kg/m³"],
+  radial_kgm3:["Density by radius","Density","kg/m³"],
+  lipline_kgm3:["Lip line density","Density","kg/m³"],
+  pressure_ratio:["Centerline pressure","Pressure / ambient","ratio"]
+};
+const fields={size:["velocity_width_D","hot_radius_D"],speed:["axis_mps","radial_mps"],temperature:["axis_K","radial_K","lipline_K"],density:["axis_kgm3","radial_kgm3","lipline_kgm3"]};
+const stat=(head,value)=>'<div>'+head+'<strong>'+value+'</strong></div>';
+const status=c=>c.route==="bulk"?"Bulk only":c.route==="train"?"Repeated cells":"Matched";
+const axisName=k=>k==="radial_mps"?"Transverse position":k.startsWith("radial")?"Radius":"Distance downstream";
+let c,data=[],key,xUnit,yUnit;
+const dim=()=>Number($("unit").value), lengthUnit=()=>dim()===1?"D":"mm", scale=k=>names[k][2]==="D"?dim():1;
+const label=k=>names[k][2]==="D"?lengthUnit():names[k][2];
+const charts=c=>Object.keys(names).filter(k=>last(c).scores[k]);
+function choose(point,measure,plane){
+  if(!c||point!==c.point||measure!==key)$("zoom").setAttribute("aria-pressed","false");
+  c=all.find(v=>v.point===point)||all.find(v=>v.point==="1664");
+  $("point").value=c.point;
+  const keys=charts(c);
+  $("measure").innerHTML=keys.map(k=>opt(k,names[k][0])).join("");
+  key=keys.includes(measure)?measure:keys[0];$("measure").value=key;
+  const p=c.profiles;
+  let choices=[];
+  if(key==="radial_mps")choices=p.velocity.map(v=>[v.target,v.x]);
+  else if(key.startsWith("radial"))choices=[...new Set(p.raman.filter(v=>v[1]==="radial").map(v=>v[2]))].map(x=>[x,x]);
+  else if(key==="axis_K"||key==="axis_kgm3")choices=[...new Set(p.raman.filter(v=>v[1].startsWith("centerline")).map(v=>v[0]+"/"+v[1]))].map(v=>[v.replace("/","-"),v.replace("/centerline2"," · repeat").replace("/centerline","")]);
+  $("planeLabel").hidden=choices.length<2;
+  $("plane").innerHTML=choices.map(([v,x])=>opt(v,typeof x==="number"?f(x*dim(),3)+" "+lengthUnit():x)).join("");
+  const preferred=key.startsWith("radial")?"8":"20Nov19-centerline";
+  const selected=[plane,preferred].find(v=>choices.some(a=>String(a[0])===String(v)));
+  if(selected)$("plane").value=selected;
+  draw();
+}
+function series(){
+  const p=c.profiles,plane=$("plane").value;
+  if(key==="velocity_width_D")return p.speed_width;
+  if(key==="hot_radius_D")return p.hot_radius;
+  if(key==="pressure_ratio")return $("zoom").getAttribute("aria-pressed")==="true"?p.pressure.filter(row=>row[0]<=6):p.pressure;
+  if(key==="axis_mps")return p.axis;
+  if(key==="radial_mps")return p.velocity.find(x=>String(x.target)===plane).samples;
+  const j=key.endsWith("kgm3")?6:4,radial=key.startsWith("radial");
+  return p.raman.filter(v=>radial?(v[1]==="radial"&&String(v[2])===plane):key.startsWith("lip")?v[1]==="lipline":v[0]+"-"+v[1]===plane).map(v=>[v[radial?3:2],v[j],v[j+1]]);
+}
+
+function chart(){
+  const w=Math.max(298,$("chart").clientWidth),h=w<620?306:345,l=w<620?59:82,r=20,b=57,t=29,
+        xs=data.map(a=>a[0]),ys=data.flatMap(a=>a.slice(1,3)).filter(Number.isFinite);
+  if(!ys.length){$("chart").textContent="No paired samples.";return}
+  const xmin=Math.min(...xs,0),xmax=Math.max(...xs),low=Math.min(...ys),high=Math.max(...ys),
+        pad=Math.max(.005,.08*(high-low)),ymin=low-pad<0?Math.min(0,low-pad):low-pad,ymax=high+pad,
+        X=x=>l+(x-xmin)/(xmax-xmin)*(w-l-r),Y=y=>t+(ymax-y)/(ymax-ymin)*(h-t-b),ticks=w<600?4:8;
+  let s='<svg viewBox="0 0 '+w+' '+h+'" role="img" aria-label="'+names[key][0]+' versus '+axisName(key)+'"><text x="4" y="15">'+names[key][1]+(yUnit==="ratio"?"":" ("+yUnit+")")+'</text>';
+  for(let i=0;i<=4;i++){
+    const y=ymin+(ymax-ymin)*i/4;
+    s+='<path d="M'+l+' '+Y(y)+'H'+(w-r)+'" stroke="#dbe7ec"/><text x="'+(l-9)+'" y="'+(Y(y)+4)+'" text-anchor="end">'+f(y,high>5?1:3)+'</text>';
+  }
+  for(let i=0;i<=ticks;i++){
+    const x=xmin+(xmax-xmin)*i/ticks;
+    s+='<text text-anchor="'+(i===ticks?'end':'middle')+'" x="'+X(x)+'" y="'+(h-34)+'">'+f(x,xUnit==="mm"?0:1)+'</text>';
+  }
+  if(key==="pressure_ratio")s+='<path d="M'+l+' '+Y(1)+'H'+(w-r)+'" stroke="#748790" stroke-dasharray="5 5"/>';
+  const dense=data.length>100;
+  for(let j of [1,2]){
+    let line="",dots="",pen=false;
+    data.forEach(a=>{
+      if(a[j]==null){pen=false;return}
+      const x=X(a[0]),y=Y(a[j]);
+      line+=(pen?"L":"M")+x.toFixed(2)+" "+y.toFixed(2);pen=true;
+      if(!dense||j===1&&data.length<400)dots+='<circle cx="'+x+'" cy="'+y+'" r="'+(j===1?dense?1.6:3.7:2.2)+'"><title>'+f(a[0],4)+' '+xUnit+' · '+f(a[j],4)+' '+yUnit+'</title></circle>';
+    });
+    s+='<g fill="'+(j===1?'#b7560e':'#006677')+'"><path fill="none" stroke="currentColor" style="color:'+(j===1?'#ba6218':'#006773')+'" stroke-width="'+(j===1?dense?1.9:1.1:2.4)+'" d="'+line+'"/>'+dots+'</g>';
+  }
+  $("chart").innerHTML=s+'<text x="'+((l+w-r)/2)+'" y="'+(h-5)+'" text-anchor="middle">'+axisName(key)+' ('+xUnit+')</text></svg>';
+}
+function scoreText(a,k){
+  if(!a)return "—";
+  return f(a.rms==null?null:a.rms*scale(k),k.endsWith("kgm3")?4:3)+' <small>('+a.pairs+'/'+a.requested+')</small>';
+}
+function scores(){
+  const keys=fields[$("family").value], heads=keys.map(k=>names[k][0]+' ('+label(k)+')');
+  const vals=a=>keys.map(k=>scoreText(a[k],k));
+  $("scores").innerHTML=tbl(["Setting","Design Mach","Ideal Mach","Plenum K","Pressure",...heads],all.map(o=>{
+    const v=o.condition;
+    const btn='<button data-point="'+o.point+'" aria-pressed="'+(o===c)+'">'+o.point+"</button>";
+    return tr([btn,f(v.design_Mach),f(v.ideal_Mach),v.plenum_K,status(o),...vals(last(o).scores)]).replace("<tr>",'<tr aria-current="'+(o===c)+'">');
+  }));
+  const namesOf={prior:"Earlier check · 2001",additional_matched:"Other matched settings",off_design:"Off design"};
+  $("groups").innerHTML=tbl(["Survey group",...heads],Object.entries(report.comparison).map(([k,v])=>tr([namesOf[k],...vals(v)])));
+  $("resolution").innerHTML=tbl([c.point+" · rings × stations",...heads],c.runs.map(v=>tr([v.nodes+" × "+v.stations,...vals(v.scores)])));
+}
+function description(){
+  const d=c.condition,g=last(c).geometry;
+  $("conditions").innerHTML=stat(d.nozzle+" · design Mach",f(d.design_Mach))+stat("Ideal expansion Mach",f(d.ideal_Mach))+
+    stat(f(d.plenum_Pa/1000,2)+" kPa supply",f(d.plenum_K,0)+" K")+stat(f(c.ambient_Pa/1000,2)+" kPa ambient",f(c.ambient_K,1)+" K");
+  const maxX=Math.max(...c.profiles.raman.map(r=>r[2]),...c.profiles.axis.filter(r=>r[1]!=null).map(r=>r[0]));
+  $("span").textContent="The selected surveys extend to "+f(maxX*dim())+" "+xUnit+". The modeled 10% exhaust region reaches "+f(g.ten_path_D*dim())+" "+xUnit+".";
+  const len=m=>f(m*1000*dim()/50.8,2);
+  $("reach").innerHTML=tbl(["Model boundary","Path ("+xUnit+")","Maximum width ("+xUnit+")","Path (m)","Maximum width (m)"],[
+    tr(["≥ 10% exhaust",len(g.ten_path_m),len(g.ten_width_m),f(g.ten_path_m,3),f(g.ten_width_m,3)]),
+    tr(["Whole plume",len(g.path_m),len(g.width_m),f(g.path_m,3),f(g.width_m,3)])
+  ]);
+  if(c.trials.length){
+    const trial=c.trials.map(v=>tr([v.rings+(v.step_divisor===2?" · half step":""),v.stop==="axial-sonic-limit"?"Axial sonic limit":v.stop==="pressure-oscillation-decayed"?"Pressure decay":v.stop,v.cells,f(v.last_reference_D*dim(),4),f(v.decay_reference_D==null?null:v.decay_reference_D*dim(),4)]));
+    $("pressure").innerHTML='<details><summary>Pressure trials · '+c.trials.length+' grids and steps</summary><p class="note">Reference distances use the unmixed pressure calculation. They differ from the path along the contracting core. A stopped march supplies no final count for the actual plume.</p><div class="scroll">'+tbl(["Rings","Stop","Completed cycles","Last reference ("+xUnit+")","Reference decay ("+xUnit+")"],trial)+'</div></details>';
+    const initial=c.initial.map(v=>tr([v.rings+(v.step_divisor===2?" · half step":""),v.stop==="axial-sonic-limit"?"Axial sonic limit":"Distance cap",f(v.last_reference_D*dim(),5),f(v.final_min_axial_mach,6),f(v.final_ring_mach,5),v.final_ring_from_axis,f(v.final_outer_r_over_R*100,3)+"%"]));
+    $("pressure").innerHTML+='<details id="firstInterval"><summary>What stopped the first cell? · '+initial.length+' shorter runs</summary><p class="note">Each check ends by '+f(c.initial[0].cap_D*dim(),2)+' '+xUnit+'. At the last accepted section, find the ring with the lowest axial Mach number. Ring 1 touches the axis. The final column gives its outer radius relative to the current jet radius. A distance cap ends only this check.</p><div class="scroll">'+tbl(["Rings","Stop","Last reference ("+xUnit+")","Axial Mach","Total Mach","Ring","Radius"],initial)+'</div></details>';
+  }else $("pressure").innerHTML='<p class="note">Nominal pressure match. This ideal exit requires no external pressure train.</p>';
+}
+function draw(){
+  xUnit=lengthUnit();yUnit=label(key);
+  $("zoom").hidden=key!=="pressure_ratio";
+  $("zoom").textContent=$("zoom").getAttribute("aria-pressed")==="true"?"All distances":"First "+f(6*dim(),1)+" "+xUnit;
+  data=series().map(a=>[a[0]*dim(),...a.slice(1,3).map(v=>v==null?null:v*scale(key)),a[3]]);
+  const err=data.filter(a=>a[1]!=null&&a[2]!=null).map(a=>a[2]-a[1]);
+  const rms=err.length?Math.sqrt(err.reduce((s,v)=>s+v*v,0)/err.length):null;
+  $("heading").textContent=c.point+" · "+names[key][0];
+  $("observed").textContent=key==="pressure_ratio"?"● Raman pressure estimate":key.endsWith("_D")?"● From measured profiles":"● NASA measurement";
+  $("summary").textContent=err.length+" of "+data.length+" compared · RMS error "+f(rms,4)+" "+(yUnit==="ratio"?"of ambient":yUnit);
+  const note=key==="pressure_ratio"?"The dashed line marks ambient pressure. The orange curve uses the product of the mean density and temperature relative to their ambient references. The pressure estimate assumes the same specific gas constant in the jet and ambient air. The table gives the largest correction from covariance alone using the reported standard deviations. This is a calculated quantity, with additional uncertainty from gas composition and measurement error.":
+    key==="velocity_width_D"?"Full transverse distance between the two outer half-speed crossings. Each profile uses half its own axial speed on the centerline. A missing bracket leaves a gap.":
+    key==="hot_radius_D"?"Distance from the axis to half the local centerline temperature rise above ambient. The measurements cover one side. This is a radius, and the velocity comparison uses a full width.":
+    key==="axis_mps"?"Axial speeds interpolated between two measured positions straddling the axis, on the centerline traverse to 24 D or the last covered position.":
+    key.startsWith("lipline")?"Samples on the lip line at half an exit diameter from the axis.":key==="radial_mps"?"Axial speed across the jet on the nearest measured PIV plane. Samples with no recorded velocities are excluded.":"The measurement and calculation use the same locations. Select a different plane or acquisition where available.";
+  $("plotNote").textContent=note;
+  const warn={
+    "1404":"The calculation with 512 rings stops before completing a single cell. Eight coarser trials reach decay after 18 or 19 cycles. The guide therefore reports bulk geometry and leaves the cell count open. The streamwise velocity survey was withdrawn for poor particle seeding.",
+    "1664":"All nine calculations hit the axial sonic limit before a complete cell. The bulk model misses the measured compression and the later oscillations. A blank cell count means unresolved pressure. The limit cannot locate the physical end of the shocks.",
+    "2004":"Only velocity data are available. The shorter field ends near 15.74 D. No measurements are extended to the two farther planes.",
+    "2001":"This setting was previously used to check mixing. The current comparison uses the aligned grid and the median radial ambient reference."
+  }[c.point];
+  $("warning").hidden=!warn;$("warning").textContent=warn||"";
+  $("values").innerHTML=tbl([axisName(key)+" ("+xUnit+")",key==="pressure_ratio"?"Raman estimate":"Observed","Model","Model − observed",...(key==="pressure_ratio"?["Covariance bound"]:[])],data.map(a=>tr([f(a[0],5),f(a[1],5),f(a[2],5),a[1]==null||a[2]==null?"—":f(a[2]-a[1],5),...(key==="pressure_ratio"?[f(a[3],6)]:[])])));
+  chart();description();scores();
+  const fragment=[c.point,key,$("plane").value,$("unit").value].join("/")+($("zoom").getAttribute("aria-pressed")==="true"?"/near":"");
+  if(location.hash!=="#"+fragment)history.replaceState(null,"","#"+fragment);
+}
+function save(name,type,body){
+  const link=document.createElement("a"),url=URL.createObjectURL(new Blob([body],{type}));
+  link.href=url;link.download="thx5-"+c.point+"-"+name;link.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
+}
+$("zoom").onclick=()=>{$("zoom").setAttribute("aria-pressed",String($("zoom").getAttribute("aria-pressed")!=="true"));draw()};
+$("save").onclick=()=>{
+  const cov=key==="pressure_ratio";
+  const h=["point","property","traverse","position_"+xUnit,"value_unit","observation","prediction","prediction_minus_observation",...(cov?["covariance_bound"]:[]),"pressure_treatment","production_allowed"];
+  const out=data.map(a=>[c.point,key,$("plane").value,a[0],yUnit,a[1],a[2],a[1]==null||a[2]==null?null:a[2]-a[1],...(cov?[a[3]]:[]),c.route,false]);
+  save(key+".csv","text/csv;charset=utf-8",[h,...out].map(r=>r.join(",")).join("\n")+"\n");
+};
+$("input").onclick=()=>save("input.json","application/json",JSON.stringify(c.input,null,2)+"\n");
+$("point").innerHTML=all.map(o=>opt(o.point,o.point+" · "+o.condition.nozzle+" · "+o.condition.plenum_K+" K")).join("");
+$("point").onchange=()=>choose($("point").value,key,$("plane").value);
+$("measure").onchange=()=>choose(c.point,$("measure").value);
+$("plane").onchange=draw;$("unit").onchange=()=>choose(c.point,key,$("plane").value);
+$("family").onchange=scores;
+$("scores").onclick=e=>{if(e.target.dataset.point){choose(e.target.dataset.point,key,$("plane").value);$("point").focus();$("point").scrollIntoView({block:"center"})}};
+function restore(){
+  const [point,metric,plane,unit,near]=location.hash.slice(1).split("/");
+  $("zoom").setAttribute("aria-pressed","false");
+  $("unit").value=unit==="50.8"?unit:"1";
+  choose(point,metric||"pressure_ratio",plane);
+  if(near==="near"&&key==="pressure_ratio")$("zoom").click();
+}
+window.addEventListener("hashchange",restore);
+window.addEventListener("resize",chart);restore();
+</script>
+</body></html>

@@ -83,6 +83,7 @@ when interpreting the dimensions.
   [thin air and vacuum](docs/coverage/expansion.html), select a density
   threshold and compare the [radial profile](docs/coverage/angular.html).
 - Check the measurements of [pressure and cell spacing](docs/coverage/shrinkage.html),
+  [measured widths and gas properties](docs/coverage/thx5.html),
   [mass and speed](docs/coverage/round_jets.html),
   [mixing](docs/coverage/mixing.html) and [dilution in wind](docs/coverage/wind_dilution.html).
   The model carries concentrated gas too far in the low-speed comparisons.

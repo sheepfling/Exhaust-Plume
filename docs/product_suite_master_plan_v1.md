@@ -4,6 +4,7 @@
 [More nozzle sizes and winds](coverage/shapes.html) · [Choked openings](coverage/sonic_shapes.html) ·
 [Sharp turns](coverage/turn_shapes.html) · [Pressure model comparison](coverage/pressure_adjustment_v1.csv) ·
 [Mixing limits](coverage/mixing_limits_v1.csv) · [Air intake](coverage/shear_sensitivity_v1.csv) ·
+[Measured widths and gas properties](coverage/thx5.html) ·
 [Mass flow and speed checks](coverage/round_jets.html) · [Full plume explorer](coverage/full.html) ·
 [Pressure limits](coverage/pressure_limits.html) ·
 [Supplemental conditions](coverage/additional_plumes_v1.csv) ·
@@ -388,6 +389,29 @@ the projecting pipe. [Keep the defaults](validation/supplements/su_mungal_crossw
 Resolve the near-field concentration plateau and the unequal wake
 and outer widths before fitting either. A single experiment at low
 speed cannot qualify the high-speed plumes or the 1% boundary.
+
+**WP2-F and WP3-T · Check speed, heat and pressure separately.**
+The [thirteen NASA Glenn settings](coverage/thx5.html#2003/velocity_width_D)
+add two nozzle designs and a range of supply temperatures to the
+earlier Mach 2 measurement check. On the ten additional matched
+settings, the RMS errors in full width at half speed and in radius
+at half the local temperature rise are 0.348 and 0.082 exit diameters,
+respectively. The average speed error on the axis is −48.07 m/s.
+Use the separate [measurement ranges and counts](validation/supplements/nasa_thx5_survey_v1/README.md).
+These observations reach at most 24 diameters in the selected data.
+The modeled 10% gas boundary is beyond 58 diameters in every case.
+
+At [1404](coverage/thx5.html#1404/axis_K) eight pressure trials reach
+18–19 cells but the 512-ring calculation stops before one cycle.
+At [1664](coverage/thx5.html#1664/pressure_ratio) the measured compression
+and later oscillations are absent from the bulk field. All nine pressure
+marches reach the axial sonic guard before a complete cell. Retain both
+as bulk calculations. The [22 short replays](validation/supplements/nasa_thx5_survey_v1/README.md#where-does-the-supersonic-calculation-break-down)
+isolate the loss of axial Mach near the centerline at 1404 and
+in an interior ring at 1664. Both persist at 1,024 rings.
+For the next pressure solver, test the first
+compression, subsequent oscillations and hot radius on the same nozzle.
+Keep this screen separate from the physical dissipation criterion.
 
 **Work next on the largest limits to sizing.** The
 [pressure limit study](coverage/pressure_limits.html) identifies
@@ -1606,6 +1630,8 @@ python3 -m scripts.coverage_refined --check
 python3 -m scripts.coverage_decay --check
 python3 -m scripts.validate_decay_coupling --check
 python3 -m scripts.export_plume_regions --output build/plume-regions.zip --check
+python3 -m scripts.extract_thx5_survey --check
+python3 -m scripts.validate_thx5_survey --check
 python3 -m scripts.validate_zaman_jets --check
 python3 -m scripts.validate_mixing_profiles --check
 python3 -m scripts.validate_sonic_crosswind --check
