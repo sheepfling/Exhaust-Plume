@@ -1,0 +1,22 @@
+{
+  "id": "mixed-supplies-v1",
+  "purpose": "Extend the mixed pressure calculations at 800 K to the two remaining gas settings across the nozzle and atmosphere comparison. Results at gamma 1.4 were seen in part. Keep the original pressure control and every failure. No tuning or substitution.",
+  "numerics_sha256": "38e5c532576bdda6adf000bedf3a6e6f9938cfd51f7bb3e0398038181939afa6",
+  "selection": "At a reservoir pressure of 2026500 Pa, 800 K and a throat of 0.01 square metres take all 21 nozzle designs and all 21 surrounding conditions. Hold the gas constant fixed and vary gamma. Recompute the discharge. Apply the original criterion of a supersonic mixed start at an exit to ambient pressure ratio in [0.25,4] with a continuum ambient. Include nonparallel matched lips and exclude matched parallel exits.",
+  "supplies": [
+    {
+      "gamma": 1.2,
+      "temperature_K": 800,
+      "launches": 136
+    },
+    {
+      "gamma": 1.67,
+      "temperature_K": 800,
+      "launches": 136
+    }
+  ],
+  "controls": "Use all 10 mixed_start_v1 atlas trials independently for each added launch. Recompute the handoff scale from the corresponding outlet Mach number. Preserve the 30000-iteration limit, local and integral checks, all pressure failures, 32-ring retained pressure field, three aligned mixing grids and two wind vectors. No inference from the other supplies.",
+  "geometry": "Retain valid fields in both winds. Include paired dimensions, gas properties, conservation across every pressure cycle, a replay input at the actual conditions and an explicit link to the matched standard setting. No count or pressure length is inferred for a stopped trial.",
+  "production_claim_allowed": false
+}
+
