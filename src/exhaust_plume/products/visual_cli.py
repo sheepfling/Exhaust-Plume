@@ -153,7 +153,7 @@ def main(argv: list[str] | None = None) -> int:
   parser.add_argument('--extended-pressure-checks', action='store_true', default=None,
                       help='With --full, include the standard and fine checks plus a 1024-ring pressure trial.')
   parser.add_argument('--mixed-start', nargs=2, type=float, metavar=('HANDOFF_D', 'BUFFER_D'),
-                      help='With --full, try a subsonic pocket after a supersonic nozzle. Supply handoff and buffer lengths in exit diameters.')
+                      help='With --full, resolve the entrance after a supersonic or choked exit. Supply handoff and buffer lengths in exit diameters.')
   parser.add_argument('--sonic-start', type=float, metavar='DROP',
                       help='With --full and an underexpanded convergent nozzle, use a short expansion (log density drop 0.001 to 0.004).')
   parser.add_argument('--minimum-bend-radii', type=float, metavar='NUMBER',

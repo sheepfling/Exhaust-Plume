@@ -8,7 +8,7 @@ from struct import pack
 
 import numpy as np
 
-from exhaust_plume.models.shock_train.mixed import MixedStart
+from exhaust_plume.models.shock_train.mixed import MixedStart, SonicFaceStart
 from exhaust_plume.products.full_regions import PlumeFlow, axis_and_rim, section_frame, state_ranges
 from exhaust_plume.products.plume_concentration import ConcentrationRegion, concentration_regions
 
@@ -265,6 +265,7 @@ def plume_glb(flow: PlumeFlow, *, channel: str = 'temperature', cutaway: bool = 
     np.column_stack((np.full(perimeter, len(positions)-1), end+a0, end+b0)),
   ))
   return _binary_mesh(positions, colors, faces, {
+    **({'sonic_inlet': True} if isinstance(flow.case.march, SonicFaceStart) else {}),
     **({'mixed_handoff_diameters': flow.case.march.mixed_handoff_diameters}
        if isinstance(flow.case.march, MixedStart) else {}),
     **({'bend_control': vars(flow.bend)} if flow.bend else {}),

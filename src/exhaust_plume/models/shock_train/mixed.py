@@ -11,14 +11,15 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from math import ceil
+from typing import Literal
 
 import numpy as np
-from pydantic import Field
+from pydantic import Field, field_validator
 
 from exhaust_plume.models.nozzle import NozzleExitState
 from exhaust_plume.models.shock_train.annular import (
   AnnularSections, AnnularSettings, AnnularStop, AnnularTrain, _advance, _areas, _audited_sections,
-  _cells, _matched_exit, audit_annular_fluxes, exit_rings,
+  SonicExit, _cells, _check_sonic_exit, _matched_exit, audit_annular_fluxes, exit_rings,
 )
 
 
@@ -37,6 +38,26 @@ class MixedStart(AnnularSettings):
   pseudo_cfl: float = Field(default=.42, gt=0, le=.5)
   accelerate: bool = True
   max_iterations: int = Field(default=30000, ge=1)
+####
+
+
+class SonicFaceStart(MixedStart):
+  """Apply the choked discharge on the inlet face, without a density drop.
+
+  The mixed domain can include the exactly sonic section. The outgoing
+  buffer has the same strictly supersonic requirement as a divergent jet.
+  """
+
+  sonic_inlet: Literal[True]
+
+  @field_validator('sonic_inlet', mode='before')
+  @classmethod
+  def _explicit(cls, value):
+    if value is not True:
+      raise ValueError('Direct sonic injection must be explicitly enabled')
+    ####
+    return value
+  ####
 ####
 
 
@@ -393,7 +414,7 @@ def _prefix(s: AnnularSections, end: int) -> AnnularSections:
 ####
 
 
-def _inlet(e: NozzleExitState, pa: float, options: MixedStart, lip_slope: float = 0.) -> _Entrance:
+def _inlet(e: NozzleExitState | SonicExit, pa: float, options: MixedStart, lip_slope: float = 0.) -> _Entrance:
   """Recover actual gas states on the axial faces, including transonic fans."""
   gamma = e.gas.gamma
   domain = _Domain(e.mach, gamma, e.static_pressure_Pa/pa, options, lip_slope)
@@ -428,14 +449,15 @@ def _inlet(e: NozzleExitState, pa: float, options: MixedStart, lip_slope: float 
   ####
   dm = rho*u*domain.weights
   mean = (stagnation*dm).sum(axis=1)/dm.sum(axis=1)
+  first = 1 if isinstance(e, SonicExit) else 0  # Exclude a prescribed sonic face from the interior count.
   check = MixedCheck(domain.columns, iterations, residual, error, float(abs(enthalpy-1.).max()),
                      max(0., float(stagnation.max()-1.)), float(x[domain.cut]), float(x[-1]), minimum,
-                     int((axial[:domain.cut+1].min(axis=1) <= 1.+1.e-12).sum()), float(np.max(mean[1:]/mean[:-1]-1.)))
+                     int((axial[first:domain.cut+1].min(axis=1) <= 1.+1.e-12).sum()), float(np.max(mean[1:]/mean[:-1]-1.)))
   return _Entrance(_prefix(s, domain.cut), check)
 ####
 
 
-def _continue(e: NozzleExitState, pa: float, options: MixedStart, s: AnnularSections, lip_slope: float = 0.) -> AnnularTrain:
+def _continue(e: NozzleExitState | SonicExit, pa: float, options: MixedStart, s: AnnularSections, lip_slope: float = 0.) -> AnnularTrain:
   """Use all accepted disks once, retaining the phase of any open cycle."""
   limit = options.max_axial_distance_m
   end = len(s.x_m)-1 if limit is None else int(np.searchsorted(s.x_m, limit, side='right'))-1
@@ -511,10 +533,17 @@ def _continue(e: NozzleExitState, pa: float, options: MixedStart, s: AnnularSect
 ####
 
 
-def solve_mixed_train(e: NozzleExitState, pa: float, settings: MixedStart,
+def solve_mixed_train(e: NozzleExitState | SonicExit, pa: float, settings: MixedStart,
                       *, exit_lip_slope: float = 0.) -> tuple[AnnularTrain, MixedCheck]:
   """Only a stationary, conservative start with an outgoing buffer may feed the march."""
-  if _matched_exit(e, pa, settings, 1.e-10, exit_lip_slope):
+  if isinstance(e, SonicExit):
+    if not isinstance(settings, SonicFaceStart) or exit_lip_slope != 0.:
+      raise ValueError('An axial sonic face requires explicit sonic inlet settings')
+    ####
+    _check_sonic_exit(e, pa)
+  elif isinstance(settings, SonicFaceStart):
+    raise ValueError('A sonic inlet requires a choked converging nozzle')
+  elif _matched_exit(e, pa, settings, 1.e-10, exit_lip_slope):
     raise ValueError('A pressure-matched parallel exit needs no mixed start')
   ####
   entrance = _inlet(e, pa, settings, exit_lip_slope)

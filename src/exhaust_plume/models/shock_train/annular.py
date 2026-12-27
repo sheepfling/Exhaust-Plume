@@ -742,6 +742,23 @@ def continue_sonic_expansion(
 ####
 
 
+def _check_sonic_exit(e: SonicExit, pa_si: float) -> None:
+  """Validate the actual face before either choked-jet entrance calculation."""
+  if not (isfinite(pa_si) and 0. < pa_si < e.static_pressure_Pa):
+    raise ValueError('Sonic continuation requires a positive, lower ambient pressure')
+  ####
+  if not all(isclose(left, right, rel_tol=1.e-9) for left, right in (
+    (e.mach, 1.), (e.area_m2, pi*e.radius_m**2), (e.mass_flow_rate_kgps, e.density_kgpm3*e.area_m2*e.velocity_mps),
+    (e.velocity_mps, e.gas.sound_speed_mps(e.static_temperature_K)),
+    (e.static_temperature_K, e.gas.static_temperature_from_total(1., e.total_temperature_K)),
+    (e.density_kgpm3, e.gas.density_from_pressure_temperature(e.static_pressure_Pa, e.static_temperature_K)),
+    (e.static_pressure_Pa, e.gas.static_pressure_from_total(1., e.total_pressure_Pa)),
+  )):
+    raise ValueError('Inconsistent choked nozzle conditions')
+  ####
+####
+
+
 def _sonic_launch(
   e: SonicExit, ambient_pressure_Pa: float, settings: AnnularSettings, entrance: AnnularSections,
 ) -> _InitialSection | AnnularTrain:
@@ -751,18 +768,7 @@ def _sonic_launch(
   the unit of length, mass and impulse and retain its pressure departure.
   """
   g, pa_si = e.gas.gamma, ambient_pressure_Pa
-  if not (isfinite(pa_si) and 0. < pa_si < e.static_pressure_Pa):
-    raise ValueError('Sonic continuation requires a positive, lower ambient pressure')
-  ####
-  if not all(isclose(left, right, rel_tol=1.e-9) for left, right in (
-    (e.area_m2, pi*e.radius_m**2), (e.mass_flow_rate_kgps, e.density_kgpm3*e.area_m2*e.velocity_mps),
-    (e.velocity_mps, e.gas.sound_speed_mps(e.static_temperature_K)),
-    (e.static_temperature_K, e.gas.static_temperature_from_total(1., e.total_temperature_K)),
-    (e.density_kgpm3, e.gas.density_from_pressure_temperature(e.static_pressure_Pa, e.static_temperature_K)),
-    (e.static_pressure_Pa, e.gas.static_pressure_from_total(1., e.total_pressure_Pa)),
-  )):
-    raise ValueError('Inconsistent choked nozzle conditions')
-  ####
+  _check_sonic_exit(e, pa_si)
   count = len(entrance.x_m)
   if count < 2 or entrance.x_m[0] != 0 or entrance.outer_radius_m.shape != (count, settings.rings):
     raise ValueError('Expected an expansion from the nozzle on the requested rings')

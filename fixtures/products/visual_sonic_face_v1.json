@@ -1,0 +1,95 @@
+{
+  "ambient_gas": {
+    "gamma": 1.4,
+    "model_kind": "calorically-perfect",
+    "molar_mass_kg_per_mol": 0.0289647,
+    "species_mass_fractions": [
+      {
+        "mass_fraction": 1.0,
+        "species": "dry-air"
+      }
+    ]
+  },
+  "ambient_pressure_Pa": 101325.0,
+  "ambient_temperature_K": 293.15,
+  "case_id": "sonic-face-3.67-mixed1.0-buffer0.5-mixed-radial-32",
+  "collision_diameter_m": 3.7e-10,
+  "contour": null,
+  "extent": {
+    "exhaust_fraction": 0.01,
+    "free_density_ratio": 0.0001,
+    "max_arc_length_m": null,
+    "relative_speed_mps": 20.0,
+    "temperature_difference_K": 10.0
+  },
+  "family": "round",
+  "frame_id": "nozzle-exit-xyz",
+  "gas": {
+    "gamma": 1.4,
+    "model_kind": "calorically-perfect",
+    "molar_mass_kg_per_mol": 0.0289647,
+    "species_mass_fractions": [
+      {
+        "mass_fraction": 1.0,
+        "species": "dry-air"
+      }
+    ]
+  },
+  "geometry": {
+    "family": "circular-convergent",
+    "geometry_id": "round-orifice",
+    "throat": {
+      "area_m2": 0.0011341149479459152,
+      "profile_id": "ideal-circular-sonic-throat",
+      "shape": "circular"
+    }
+  },
+  "knudsen_limit": 0.01,
+  "march": {
+    "accelerate": true,
+    "axial_refinement": 1.0,
+    "buffer_diameters": 0.5,
+    "cfl": 0.55,
+    "first_order_columns": 4,
+    "max_axial_distance_m": null,
+    "max_cells": 64,
+    "max_iterations": 30000,
+    "max_steps": 75000,
+    "mixed_handoff_diameters": 1.0,
+    "persistence_cells": 2,
+    "pressure_tolerance": 0.01,
+    "pseudo_cfl": 0.42,
+    "radial_relaxation": 0.25,
+    "rings": 32,
+    "sonic_inlet": true
+  },
+  "max_train_pressure_ratio": null,
+  "mixing": {
+    "core_radius_exponent": 1.0,
+    "crossflow_coefficient": 0.3,
+    "development_diameters": 6.0,
+    "initial_development": 0.1,
+    "shear_coefficient": 0.06
+  },
+  "profile": {
+    "concentration_edges": [
+      0.5,
+      0.1,
+      0.05,
+      0.01
+    ],
+    "local_limits": true,
+    "nodes": 128,
+    "rim_fraction": 0.01
+  },
+  "tail_stations": 1281,
+  "total_pressure_Pa": 371862.75,
+  "total_temperature_K": 303.15,
+  "unresolved_envelope": false,
+  "verification_rings": [],
+  "wind_mps": [
+    0.0,
+    0.0,
+    0.0
+  ]
+}

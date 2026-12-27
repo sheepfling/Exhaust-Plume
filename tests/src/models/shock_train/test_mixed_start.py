@@ -273,13 +273,14 @@ def test_unconfirmed_outlet_and_incompatible_launches_fail_closed(pocket):
   assert len(partial.sections.arc_m) == 5
 ####
 
-def test_mixed_export_includes_one_gas_state_and_conditional_mesh_metadata(tmp_path):
+@pytest.mark.parametrize('area', [4., 1.])
+def test_mixed_export_includes_one_gas_state_and_conditional_mesh_metadata(tmp_path, area):
   import json
   from struct import unpack_from
 
   from exhaust_plume.products import visual_cli
 
-  trial = _case(8, 1.2, 4.)
+  trial = _case(8, 1.2, area)
   original = trial.model_copy(update={'march': m.AnnularSettings(rings=8, radial_relaxation=.25)})
   config = tmp_path/'input.json'
   config.write_text(original.model_dump_json(), encoding='utf-8')
@@ -299,9 +300,98 @@ def test_mixed_export_includes_one_gas_state_and_conditional_mesh_metadata(tmp_p
     data = (out/f'visual_full{suffix}.glb').read_bytes()
     size, = unpack_from('<I', data, 12)
     gltf = json.loads(data[20:20+size])
+    assert all(mesh['extras'].get('sonic_inlet', False) == (area == 1.) for mesh in gltf['meshes'])
     assert all(mesh['extras']['mixed_handoff_diameters'] == 1. for mesh in gltf['meshes'])
     assert all(not mesh['extras']['production_claim_allowed'] for mesh in gltf['meshes'])
   ####
   assert 'pocketGrid' in (out/'visual_full.html').read_text(encoding='utf-8')
   assert 'subsonic pocket' in (out/'visual_full_parts.html').read_text(encoding='utf-8')
+####
+
+
+def test_direct_sonic_face_conserves_the_nozzle_state_and_reaches_decay_in_both_winds():
+  case = _case(8, 1.5, 1.).with_pressure_grids(8, 10)
+  assert isinstance(case.march, m.SonicFaceStart)
+  assert FullPlumeCase.model_validate_json(case.model_dump_json(), strict=True) == case
+  assert 'sonic_log_density_drop' not in case.march.model_dump()
+  e = design_exit(case)
+  assert isinstance(e, m.SonicExit)
+  wind = solve_full_plume(case)
+  core = wind.core
+  assert core.route == 'train' and core.stop == AnnularStop.DECAY.value and len(core.cells) > 2
+  s = core.sections
+  assert s is not None and s.x_m[0] == 0. and s.outer_radius_m[0, -1] == e.radius_m
+  for name in ('static_pressure_Pa', 'density_kgpm3', 'static_temperature_K', 'axial_velocity_mps', 'mach'):
+    np.testing.assert_allclose(getattr(s, name)[0], getattr(e, name), rtol=1.e-13)
+  ####
+  assert not np.any(s.radial_velocity_mps[0])
+  assert [grid.rings for grid in core.grids] == [8, 10]
+  for grid in core.grids:
+    assert grid.sonic is None and grid.mixed is not None and grid.mixed.minimum_outgoing_axial_mach > 1.001
+    assert grid.maximum_flux_error < 1.e-8
+  ####
+  check = core.grids[0].mixed
+  assert check is not None
+  cut, = np.flatnonzero(s.x_m == check.handoff_m)
+  assert cut == 16 and s.x_m[cut+1] < check.buffer_end_m
+  axial = s.axial_velocity_mps/np.sqrt(case.gas.gamma*s.static_pressure_Pa/s.density_kgpm3)
+  assert (axial[1:cut+1].min(axis=1) <= 1.+1.e-12).sum() == check.subsonic_stations
+  assert max(audit_annular_fluxes(s, e, case.ambient_pressure_Pa).max_relative_errors) < 1.e-8
+  assert [c.weak_count for c in core.cells[-3:]] == [0, 1, 2]
+  assert core.cells[0].start_station == 0 and core.cells[-1].end_station == len(s.x_m)-1
+  still = _couple(case.with_conditions(crosswind_mps=(0., 0.)), core)
+  assert still.shock_end_m > wind.shock_end_m > 0.
+  for flow in (still, wind):
+    assert flow.end_m > flow.shock_end_m and flow.audit.maximum_error < 1.e-8
+    balances = cell_balances(flow)
+    assert len(balances) == len(core.cells)
+    assert all(a['outlet'] is b['inlet'] for a, b in zip(balances, balances[1:]))
+    assert max(v for row in balances for k, v in row.items() if k.startswith('relative_')) < 1.e-8
+    assert 'Mach 1 at the nozzle face' in sizing_summary(full_record(flow))
+  ####
+####
+
+
+def test_sonic_face_refuses_bad_inputs_and_keeps_truncation_visible():
+  case = _case(8, 1.5, 1.)
+  e, march, pa = design_exit(case), case.march, case.ambient_pressure_Pa
+  assert isinstance(e, m.SonicExit) and isinstance(march, m.SonicFaceStart)
+  with pytest.raises(ValueError, match='underexpanded'):
+    case.with_conditions(ambient_pressure_Pa=e.static_pressure_Pa)
+  ####
+  with pytest.raises(ValueError, match='converging'):
+    case.with_nozzle(area_ratio=4.)
+  ####
+  with pytest.raises(ValueError, match='continuum'):
+    case.with_conditions(ambient_pressure_Pa=0., crosswind_mps=(0., 0.))
+  ####
+  with pytest.raises(ValueError, match='density drop'):
+    case.with_sonic_start()
+  ####
+  with pytest.raises(ValueError, match='density drop'):
+    case.model_copy(update={'march': m.AnnularSettings(radial_relaxation=.25)}).with_sonic_start().with_mixed_start(1.)
+  ####
+  for invalid in (False, 'true', 1):
+    with pytest.raises(ValueError):
+      m.SonicFaceStart.model_validate({**march.model_dump(), 'sonic_inlet': invalid})
+    ####
+  ####
+  with pytest.raises(ValueError, match='choked nozzle'):
+    m.solve_mixed_train(e.model_copy(update={'mass_flow_rate_kgps': 1.1*e.mass_flow_rate_kgps}), pa, march)
+  ####
+  with pytest.raises(ValueError, match='axial sonic'):
+    m.solve_mixed_train(e, pa, march, exit_lip_slope=.02)
+  ####
+  with pytest.raises(ValueError, match='explicit sonic'):
+    m.solve_mixed_train(e, pa, m.MixedStart(radial_relaxation=.25, mixed_handoff_diameters=1.))
+  ####
+  with pytest.raises(ValueError, match='choked converging'):
+    m.solve_mixed_train(_exit(_case()), pa, march)
+  ####
+  with pytest.raises(ValueError, match='iteration limit'):
+    solve_full_plume(_case(8, 1.5, 1., max_iterations=1))
+  ####
+  short = solve_full_plume(_case(8, 1.5, 1., max_cells=1))
+  assert short.core.route == 'partial' and short.core.stop == AnnularStop.CELLS.value
+  assert len(short.core.cells) == 1 and short.shock_end_m is None and short.end_m is None
 ####

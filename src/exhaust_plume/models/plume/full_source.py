@@ -17,7 +17,7 @@ from exhaust_plume.models.nozzle import (
   ThroatConfiguration, calc_mass_flow_rate, derive_nozzle_exit_from_geometry, derive_uniform_nozzle_exit, solve_mach_from_area_ratio,
 )
 from exhaust_plume.models.shock_train.annular import AnnularSettings, SonicExit, exit_momentum_speed, exit_rings
-from exhaust_plume.models.shock_train.mixed import MixedStart
+from exhaust_plume.models.shock_train.mixed import MixedStart, SonicFaceStart
 
 
 class _FiniteModel(ApiModel):
@@ -198,7 +198,7 @@ class FullPlumeCase(_FiniteModel):
   ambient_temperature_K: float = Field(gt=0)
   ambient_gas: CaloricallyPerfectGas = Field(default_factory=CaloricallyPerfectGas.dry_air)
   wind_mps: Vector3 = (0., 0., 0.)
-  march: MixedStart | SonicStart | AnnularSettings
+  march: SonicFaceStart | MixedStart | SonicStart | AnnularSettings
   mixing: BendLimitedMixing | PlumeMixing = Field(default_factory=PlumeMixing)
   profile: AlignedMixing | RadialMixing | None = None
   extent: AngularExtent | ExtentCriteria = Field(default_factory=ExtentCriteria)
@@ -236,7 +236,14 @@ class FullPlumeCase(_FiniteModel):
       raise ValueError('The extent study requires 1 < gamma <= 2')
     ####
     if isinstance(self.march, MixedStart):
-      if isinstance(self.geometry, ConvergentNozzle):
+      if isinstance(self.march, SonicFaceStart):
+        if not isinstance(self.geometry, ConvergentNozzle):
+          raise ValueError('A sonic inlet requires a choked converging nozzle')
+        ####
+        if self.ambient_pressure_Pa >= self.gas.static_pressure_from_total(1., self.total_pressure_Pa):
+          raise ValueError('A direct sonic inlet requires an underexpanded exit')
+        ####
+      elif isinstance(self.geometry, ConvergentNozzle):
         raise ValueError('A mixed start requires a supersonic nozzle outlet')
       ####
       kn = self.ambient_knudsen
@@ -437,7 +444,13 @@ class FullPlumeCase(_FiniteModel):
 
   def with_mixed_start(self, handoff_diameters: float, buffer_diameters: float = .5) -> FullPlumeCase:
     """Explicitly resolve a possible subsonic pocket upstream of a supersonic handoff."""
+    if isinstance(self.march, SonicStart):
+      raise ValueError('Choose either a density drop or a direct sonic face')
+    ####
     spec = self.model_dump()
+    if isinstance(self.geometry, ConvergentNozzle):
+      spec['march']['sonic_inlet'] = True
+    ####
     spec['march'].update(mixed_handoff_diameters=handoff_diameters, buffer_diameters=buffer_diameters)
     updated = FullPlumeCase.model_validate(spec)
     if updated.march == self.march:
@@ -449,6 +462,9 @@ class FullPlumeCase(_FiniteModel):
 
   def with_sonic_start(self, log_density_drop: float = .002) -> FullPlumeCase:
     """Request a conservative expansion just beyond a choked converging exit."""
+    if isinstance(self.march, MixedStart):
+      raise ValueError('A mixed start cannot use an imposed density drop')
+    ####
     spec = self.model_dump()
     if spec['march'].get('sonic_log_density_drop') != log_density_drop:
       spec['case_id'] += f'-sonic{log_density_drop}'

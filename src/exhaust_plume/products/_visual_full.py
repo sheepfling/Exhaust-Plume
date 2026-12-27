@@ -15,7 +15,7 @@ from scipy.constants import g
 from exhaust_plume.contracts import canonical_digest
 from exhaust_plume.models.plume.full_plume import coupled_decay_distance
 from exhaust_plume.models.plume.full_source import AlignedMixing, AngularExtent, SonicStart
-from exhaust_plume.models.shock_train.mixed import MixedStart
+from exhaust_plume.models.shock_train.mixed import MixedStart, SonicFaceStart
 from exhaust_plume.products._export_staging import stage_exports
 from exhaust_plume.products._full_mesh import CHANNELS, display_indices, plume_glb
 from exhaust_plume.products._plume_parts import parts_glb, parts_preview
@@ -187,6 +187,8 @@ def full_record(flow: PlumeFlow, *, regions=None, inventory: PlumeInventory | No
       'exhaust_fraction': float(s.layer_exhaust_fraction[-1]),
     } if mixed and not s.core_radius_m[-1] else None,
     'claim_limits': [
+      *(['Conditional Mach 1 inlet. The physical exit feeds the finite volume domain without an initial density drop.']
+        if isinstance(case.march, SonicFaceStart) else []),
       *(['Conditional subsonic pocket calculation. Test the outlet, grid and pressure peaks before interpreting the cells.']
         if isinstance(case.march, MixedStart) else []),
       *(['Conditional sonic start. A short isentropic expansion approximates the transonic region.']
@@ -294,6 +296,9 @@ def sizing_summary(record: dict) -> str:
     ####
     lines.append('Volume-weighted means.'+(' Each threshold includes all richer gas in the retained field.'
                                           if end is not None else ' Properties cover the retained segment only.'))
+  ####
+  if cfg['march'].get('sonic_inlet'):
+    lines.append('Mach 1 at the nozzle face. No initial density drop is imposed.')
   ####
   if 'mixed_handoff_diameters' in cfg['march']:
     lines.append('Conditional subsonic pocket calculation. Cell geometry and pressure peaks are experimental.')

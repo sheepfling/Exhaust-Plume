@@ -16,7 +16,7 @@ from exhaust_plume.models.shock_train.annular import (
   AnnularCell, AnnularSections, AnnularSettings, AnnularStop, AnnularTrain, _AnnularMarch, annular_march, exit_rings,
   _InitialSection, _Section, _audited_sections, _integrate, _launch, _matched_exit, _sonic_launch, _total_pressure, solve_annular_train, sonic_march,
 )
-from exhaust_plume.models.shock_train.mixed import MixedCheck, MixedStart, solve_mixed_train
+from exhaust_plume.models.shock_train.mixed import MixedCheck, MixedStart, SonicFaceStart, solve_mixed_train
 
 
 _SONIC_STATIONS = 9
@@ -555,8 +555,9 @@ def solve_core(case: FullPlumeCase, source: Discharge, *, reference: AnnularTrai
   pa = case.ambient_pressure_Pa
   kn = case.ambient_knudsen
   if isinstance(case.march, MixedStart):
-    if source.branch != 'supersonic' or kn is None or kn > case.knudsen_limit:
-      raise ValueError('A mixed start needs a supersonic discharge into continuum air')
+    expected = 'sonic' if isinstance(case.march, SonicFaceStart) else 'supersonic'
+    if source.branch != expected or kn is None or kn > case.knudsen_limit:
+      raise ValueError(f'A mixed start needs a {expected} discharge into continuum air')
     ####
     if reference is not None:
       raise ValueError('A mixed start must retain its own entrance and buffer audit')
@@ -579,7 +580,7 @@ def solve_core(case: FullPlumeCase, source: Discharge, *, reference: AnnularTrai
     return CoreFlow(source, 'matched', AnnularStop.MATCHED.value, None)
   ####
   sonic = isinstance(case.march, SonicStart)
-  if isinstance(source.design, SonicExit) and not sonic:
+  if isinstance(source.design, SonicExit) and not (sonic or isinstance(case.march, SonicFaceStart)):
     # Marching the supersonic equations directly from Mach 1 is singular.
     # Keep the external pressure adjustment separate from all wave claims.
     if reference is not None:
@@ -599,7 +600,7 @@ def solve_core(case: FullPlumeCase, source: Discharge, *, reference: AnnularTrai
     ####
   else:
     mixed = None
-    if isinstance(case.march, MixedStart) and isinstance(source.design, NozzleExitState):
+    if isinstance(case.march, MixedStart):
       result, mixed = solve_mixed_train(source.design, pa, case.march, exit_lip_slope=source.lip_slope)
     elif sonic:
       if reference is not None:
@@ -634,12 +635,11 @@ def solve_core(case: FullPlumeCase, source: Discharge, *, reference: AnnularTrai
         continue
       ####
       e = design_exit(case.model_copy(update={'march': settings}))
-      if isinstance(e, SonicExit):
-        raise ValueError('Reference nozzle changed to a sonic opening')
-      ####
       if isinstance(settings, MixedStart):
         trial, audit = solve_mixed_train(e, pa, settings, exit_lip_slope=source.lip_slope)
         check = replace(_grid(trial), mixed=audit)
+      elif isinstance(e, SonicExit):
+        raise ValueError('Reference nozzle changed to a sonic opening')
       else:
         check = _verify_grid(_GridLaunch(e, pa, settings, source.lip_slope))
       ####
