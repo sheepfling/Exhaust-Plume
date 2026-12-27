@@ -1,0 +1,15 @@
+{
+  "schema": "mixed-contact-v1",
+  "source": "All 221 large mismatches for the reference guide at 800 K and gamma 1.4. Follow mixed_ramp_v1 exactly where indicated.",
+  "parent_sha256": "478dcb29c1cd36418bb3e15d891884e9a6b8350cc15516e36c554a96fa6473de",
+  "known": "The first 15 ramped attempts include 17 forward contact refusals. A pilot on the 25 to 1 parallel nozzle at 5 km reached 11 cycles on the half axial spacing trial after allowing a negative contact within the iterative solve. This is a known diagnostic, not independent validation. Pilot runs also target other early contact failures and a separate high pressure ratio sonic test.",
+  "selection": "Test every unresolved ramp launch with at least one contact refusal on its main trials or slower repeats. Keep every earlier trial and all earlier successful geometries. Exclude failures confined to the downstream solver, invalid volumes and loss of sonic margin.",
+  "trigger": "contact",
+  "scheme": "two-sided",
+  "method": "During iterative relaxation only, solve both sides of the same ideal gas axial Riemann problem. At a negative contact sample the wave incident from the right by reflection, retaining the transverse velocity on that side. The converged stationary solution must have strictly forward flow. Re-evaluate the original forward operator at convergence and preserve its flux and outlet tests. Reject any failure. No absolute value or clipping of the physical flow.",
+  "controls": "Use the same pressure ramp, handoff, grid trials and order as the parent. Keep its 10 pressure tests, iteration budget, thresholds, two slow-start repeats and both wind checks. Start every trial from scratch, including those the forward-only solver passed. Only use a wind field if its 32-ring gas and cell audits also pass.",
+  "repeats": "Require the same count and at most 0.1% change in still and crosswind pressure distance at both 12 and 32 rings under the slower pressure startup, as in mixed_ramp_v1.",
+  "counts": "Report attempted and skipped pressure trials, both startup lengths and original outcomes separately. Retain at most one alternate per physical input. Recovery adds no operating points or standard passes.",
+  "limits": "The final solution is an attached forward discharge. The method cannot represent recirculation in a separated plume. It does not establish continuum validity, gas chemistry or physical attenuation.",
+  "production_claim_allowed": false
+}
