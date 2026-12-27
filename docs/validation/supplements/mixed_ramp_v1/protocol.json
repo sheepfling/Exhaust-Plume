@@ -1,0 +1,31 @@
+{
+  "schema": "mixed-ramp-v1",
+  "source": "The reference 800 K, gamma 1.4 guide at the same 221 high-mismatch pressure settings as the two parent surveys.",
+  "parents": {
+    "mixed_extremes_v1": "5ef9002bc3dbc1a7ee09bdc926033a15b26f774086bd69410f53a7529a33b245",
+    "sonic_extremes_v1": "1f5b115b339a6e0f3b8731b9b8dca6561889b59feabddda547008bbbdbb579b9",
+    "inlet_winds_v1": "dd4312864d488b92c19b060a446819d54589a2f40220730d0a1b0c3455abe87a"
+  },
+  "known": "All 14 Mach 1 screens and the first 90+ supersonic screens have been inspected. A pilot 12-ring log pressure ramp allowed runs for the 25 to 1 parallel exit at 5 km, 64 to 1 parallel exit at 10 kPa and 64 to 1 conical exit at 1 Pa to reach decay. The two overexpanded pilots reached the same counts with a longer ramp. Other exploratory starts include the 25 to 1 bell at 80 km, 4 to 1 parallel exit at 70 km, Mach 1.36 test and a Mach 1 discharge. The pilot does not establish convergence.",
+  "selection": "Repeat every launch with a failure during inlet relaxation on at least one attempted parent trial. Require one of the listed stops. Exclude admitted launches and failures confined to outlet qualification, downstream continuation or a local gain. Preserve both original studies.",
+  "stops": [
+    "invalid-volume",
+    "invalid-wave",
+    "contact",
+    "axial-wave",
+    "iteration-limit"
+  ],
+  "method": "Use the same physical inputs, grids, pseudo CFL, finite volume fluxes, continuation and convergence tests. Start relaxation with the ambient pressure moving from exit to prescribed ambient along a half cosine in log pressure. Complete the specified number of pseudo steps per ring, then discard all startup history. Count these steps in the unchanged iteration budget. Only the final requested pressure contributes to stationarity checks, balances, geometry and gas fields.",
+  "steps_per_ring": 40,
+  "order": "Repeat the parent screen and trial order. Both mandatory trials run. Stop at the same first later refusal. Only group decisions supported by all ten pressure and flux checks can advance to a second startup duration.",
+  "checks": [
+    "radial-12",
+    "radial-32"
+  ],
+  "alternate_steps_per_ring": 100,
+  "repeatability": "Rerun the two named radial trials with the longer startup. Both must reach decay with clear pressure checks, identical completed counts to their respective primary runs, and relative differences in coupled still and crosswind pressure endpoints no larger than 0.001. Preserve both repeat attempts even if the first fails. Withhold the output on disagreement.",
+  "relative_endpoint_limit": 0.001,
+  "product": "Use only qualified 32-ring fields at the three mixing resolutions. Track these as experimental alternatives in the high mismatch group. For paired winds repeat inlet_winds_v1 at the same two additional velocities. Keep both parent studies, the trial histories and the primary fields. Count each physical launch once.",
+  "limits": "A passing numerical result for an attached ideal discharge does not establish that a nozzle flows full, that an extreme expansion is a continuum throughout or that real gas temperatures and chemistry are represented.",
+  "production_claim_allowed": false
+}
