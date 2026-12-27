@@ -1,0 +1,20 @@
+{
+  "schema": "sonic-face-continuation-v1",
+  "purpose": "Identify budget stops at a Mach 1 entrance. Independently compare the contraction rule at the original cold-jet measurements. The first ten cold jets and some guide runs were inspected before these choices. These are exploratory checks with no blind validation or model selection.",
+  "production_claim_allowed": false,
+  "face_sha256": "c42bd95710921bab7d7490630fd70d286765e5a8ac5084a93eb291552f0a32f3",
+  "guide_sha256": "0bef93e3664331e260b191453164e8b54eddba1bc44c2164deab268bbad524bf",
+  "contraction_protocol_sha256": "2ef01d60d3e40b698a9dc558964eae7866769cf3b7b21a8b8a69b17f1d00ec9b",
+  "baseline_iteration_limit": 30000,
+  "iteration_limit": 60000,
+  "selection": "Repeat all ten cold jets and every guide source for which any registered pressure trial stopped at the iteration limit. Rerun all ten trials at each selected source. Use the original geometry, grid, time steps, residual, sonic, total pressure, conservation, spatial and decay tests. Do not move the sonic guard or count a failed trial as decay. Report every refusal. Preserve the original 30000-iteration rows, fields and denominators.",
+  "geometry": "Produce the same 32-ring, three-mixing-grid conditional fields at each admitted wind. Keep each solver input and digest. Compare cell counts and endpoints on every pressure trial that had already reached decay. Record any change to a previously completed trial as an error.",
+  "periods": "Use the original three or four periods at each matched setting. Score all currently supported settings and the subset that had already passed. Report the seven original and any newly admitted settings separately. Report unresolved pressure ratios and retain the unmatched 3.67 setting without an invented period.",
+  "core_radius_exponents": [
+    1,
+    0.5,
+    0.25,
+    1.5
+  ],
+  "contraction": "At all admitted cold settings, keep the same pressure solution and physical intake. Use the pre-existing core shrinkage exponents. Change only the mapping between physical length and pressure coordinate. Compare 0.5 with 1.0 and retain the other two sensitivity settings. For spacing use all ten numerical trials at each exponent and distinguish the unmixed reference. For plume regions use the same primary pressure trial and the two original wind speeds. Compare retained widths, volumes, mixture endpoints, peak Mach number and temperature. Report all failed fields. Leave the defaults unchanged."
+}
