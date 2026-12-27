@@ -1,0 +1,32 @@
+{
+  "schema": "off-axis-material-transfer-v1",
+  "objective": "Separate where the remaining core ends from what pressure the transferred exhaust carries. The original survey errors are known. Compare the alternatives on the same data without fitting any parameters.",
+  "source": "radial_tm84521_v1",
+  "comparison_sha256": "224acc807bdc3e467956aeb206a253723f663fe9d9d52ab9e6576fd92bc376ff",
+  "selection": "Use all 20 scored traverses from the 16 distinct sources that passed all ten pressure trials. Keep the other nine traces unresolved. The 32-ring field is primary. Repeat on 16 and 64 rings. Keep every observed column from x/D = 0.5, the published axis data, original locations and domain.",
+  "rings": [
+    32,
+    16,
+    64
+  ],
+  "methods": [
+    "standard",
+    "ordered",
+    "carried"
+  ],
+  "core_radius_exponent": 1,
+  "early_drop_allowed": false,
+  "standard": "Reference pressure field and centerline mapping. Contract the entire core, mix at ambient pressure.",
+  "ordered": "Keep inner reference streamtubes through the same retained exhaust mass, splitting a tube at that boundary. Transfer outer tubes into the existing concentration profile in order of cumulative exhaust mass. Use all transferred axial impulse as advective momentum. Keep the mixed gas at ambient pressure.",
+  "carried": "Use the same partition as ordered. Retain the transferred pressure impulse per unit mass, diluted by local exhaust mass fraction. Reconstruct axial velocity, temperature, static pressure, density and annulus area using the ideal gas law and conserved mass, impulse and total enthalpy. Both alternatives thermalize transferred radial motion and join the original mixed tail over the original weak interval.",
+  "checks": "Reject nonpositive states, folded sections, missing columns, or an unclosed disk. Record mass, net vector impulse, exhaust and energy defects in SI units normalized to discharge fluxes. Report the largest mixed pressure departure over the final weak interval, the largest local stagnation pressure rise relative to the supply and the changes in core and rim. Withhold a pressure endpoint if the final cycles fail the original pressure rule. The parent cycle boundaries and train length are inputs to this comparison.",
+  "flux_tolerance": 1e-7,
+  "stagnation_caution": 0.01,
+  "thresholds": [
+    0.05,
+    0.1
+  ],
+  "scores": "Use the same equal-traverse RMS errors in local p/pa and in offset minus axis, and the same first and second half statistics as the parent. Count threshold misses and extras at fixed locations grouped by the original owner. Also compare the same locations under the new owner. Give separate results by design Mach number. No shifting or fitting.",
+  "decision": "Do not prefer a new pressure treatment unless it beats both the original and its other control on local and contrast errors at each resolution without worsening any nozzle family's local error or violating the numerical checks. A pass still requires independent measurements. The study does not change the default field.",
+  "production_claim_allowed": false
+}
