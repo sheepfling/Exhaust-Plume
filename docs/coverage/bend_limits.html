@@ -63,6 +63,11 @@ details{margin-top:12px}summary{color:var(--teal);font-weight:600;cursor:pointer
 #inventoryBounds{grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line);padding-top:12px}
 #resValues{grid-template-columns:repeat(4,minmax(0,1fr))}
 #resTable th{white-space:nowrap}
+#radial th{white-space:normal;vertical-align:bottom;line-height:1.35}
+#radial table{min-width:58rem;font-variant-numeric:tabular-nums}
+#radial :is(th,td){padding:9px 8px}
+#radial td:first-child{position:sticky;left:0;background:#fff}
+#radial tr.current td:first-child{background:#e0f4f3}
 #resolution select{max-width:100%}
 @media(max-width:700px){
  #inventoryBounds{grid-template-columns:1fr}
@@ -390,6 +395,8 @@ body.sonic .multi:not(#turnComparison){display:none}
 <div class="scroll"><table id="grid"></table></div>
 <div id="launchChecks" hidden><p class="sub">The sonic expansion begins at Mach 1. Handoff gives the reference distance to the first marched section. A small local rise in total pressure is a numerical defect. The last column shows the largest mass-weighted change over a complete cell.</p>
 <div class="scroll"><table id="launchGrid"></table></div></div>
+<div id="pocketChecks" hidden><p class="sub">Upstream of the handoff, a steady calculation allows the gas to fall below axial Mach one. Each face carries one state per ring. The entire outlet buffer must be axially supersonic. Discard the buffer before continuing the cells. Any excess total pressure over the reservoir is a numerical defect.</p>
+<div class="scroll"><table id="pocketGrid"></table></div></div>
 </details>
 <details id="cycleList"><summary>Pressure and dimensions of each cell</summary><div class="scroll"><table id="cells"></table></div></details>
 </section>
@@ -3244,7 +3251,10 @@ function resizeCase(c,throat){
  for(const key of ['shock_end_m','plume_end_m'])if(c[key]!=null)resized[key]=c[key]*f;
  for(const key of ['retained','disturbance_limits','wind_control','decay_range','expansion','angular','bend_control','sonic_control'])if(c[key])resized[key]=distances(c[key]);
  for(const key of ['radial_checks','cells','dilution','concentration_regions'])resized[key]=c[key].map(distances);
- for(const g of resized.radial_checks)if(g.sonic)g.sonic=distances(g.sonic);
+ for(const g of resized.radial_checks){
+  if(g.sonic)g.sonic=distances(g.sonic);
+  if(g.mixed)g.mixed=distances(g.mixed);
+ }
  resized.exhaust_diameters=Object.fromEntries(Object.entries(c.exhaust_diameters).map(([key,val])=>[key,distances(val)]));
  if(c.inventory)resized.inventory=c.inventory.map(p=>({...distances(p),gas_mass_kg:p.gas_mass_kg*f*square,exhaust_mass_kg:p.exhaust_mass_kg*f*square}));
  if(c.angular)resized.angular.edge_knudsen=c.angular.edge_knudsen/f;
@@ -4011,6 +4021,17 @@ function shocks(){
    if(g.rings===rule.rings&&!g.step_divisor)tr.className='current';
   }
  }
+ const experiments=c.radial_checks.filter(g=>g.mixed);
+ $('pocketChecks').hidden=!experiments.length;
+ if(experiments.length){
+  const data=table('pocketGrid',['Rings','Handoff','Buffer end','Minimum outgoing axial Mach','Sonic or slower sections','Iterations','Residual','Local energy error','Peak local total pressure excess','Largest change in mean total pressure']);
+  for(const g of experiments){
+   const a=g.mixed;
+   const tr=item(data,[gridName(g),metres(a.handoff_m),metres(a.buffer_end_m),num(a.minimum_outgoing_axial_mach,5),a.subsonic_stations,
+    a.iterations,num(a.stationary_residual),num(a.maximum_local_enthalpy_deviation),pct(a.maximum_local_stagnation_excess),pct(a.maximum_mean_stagnation_change)]);
+   if(g.rings===rule.rings&&!g.step_divisor)tr.className='current';
+  }
+ }
  const candidates=c.radial_checks.map(g=>g.coupled_candidate_m),counts=c.radial_checks.map(g=>g.cells);
  const variation=decay&&candidates.length>1?' Across '+candidates.length+' trials, '+Math.min(...counts)+' to '+Math.max(...counts)+' cells give lengths from '+metres(Math.min(...candidates))+' to '+metres(Math.max(...candidates))+'. The spread is '+pct((Math.max(...candidates)-Math.min(...candidates))/c.shock_end_m)+' of the primary length. This grid comparison cannot establish the physical error.':'';
  $('radial').open=c.train_status==='grid-disagreement';
@@ -4220,21 +4241,24 @@ function windComparison(c){
 }
 function numbers(){
  const c=current,d=c.retained,open=c.plume_end_m==null,bulk=c.route==='bulk',crit=config.extent;
- const start=config.march.sonic_log_density_drop;
- const title=c.bend_control?'Conditional geometry'+(open?' · incomplete':''):open?(c.route==='free'?'Expansion window only':'Incomplete calculation'):bulk?'Bulk estimate · shock train unresolved':c.route==='train'?'Repeated cells and mixed plume':'Pressure-matched discharge and mixed plume';
+ const start=config.march.sonic_log_density_drop,pocket=config.march.mixed_handoff_diameters;
+ const title=(c.bend_control||pocket)?'Conditional geometry'+(open?' · incomplete':''):open?(c.route==='free'?'Expansion window only':'Incomplete calculation'):bulk?'Bulk estimate · shock train unresolved':c.route==='train'?'Repeated cells and mixed plume':'Pressure-matched discharge and mixed plume';
  const note=open?(config.ambient_pressure_Pa===0?'Vacuum has no ambient mixing endpoint.':c.route==='free'?'The expansion stops at a display or model limit. No crosswind coupling or plume end is predicted.':'The solver stopped before establishing the endpoint.'):
   bulk?'The near field uses an approximate pressure adjustment.':'The end is defined by the selected mixing thresholds.';
  const ratio=c.design_pressure_Pa/config.ambient_pressure_Pa;
  const strong=c.route==='train'&&(ratio>=5||ratio<.5);
  const thin=c.maximum_core_knudsen!=null&&c.maximum_core_knudsen>config.knudsen_limit;
  const upstream=d.bounds_min_m[0] < -1.e-8*d.maximum_diameter_m;
- $('status').className=(open||bulk||start||upstream||c.bend_control||c.uniform_atmosphere_caution||strong||thin)?'caution':'';
+ $('status').className=(open||bulk||start||pocket||upstream||c.bend_control||c.uniform_atmosphere_caution||strong||thin)?'caution':'';
  $('status').replaceChildren();line($('status'),'strong',title+'. ');$('status').append(note+(c.uniform_atmosphere_caution?' Size exceeds 10% of one atmospheric scale height. A uniform atmosphere is a strong assumption here.':''));
  if(c.bend_control){
   const b=c.bend_control;
   $('status').append(' Assumed minimum bend radius of '+num(b.minimum_bend_radii)+' times the widest upstream radius. '+
    (b.limited_intervals?'Air uptake falls to '+pct(b.minimum_uptake_ratio)+' of its reference value per metre. The change adds '+metres(b.extra_path_m)+' of path.':'The constraint was inactive in the displayed section.')+
    ' This assumption has no weak-jet calibration.');
+ }
+ if(pocket){
+  $('status').append(' Experimental calculation through a possible subsonic pocket. The switch to downstream marching is at '+num(pocket)+(pocket===1?' exit diameter':' exit diameters')+' in the unmixed reference. Check the outlet and grid sensitivity before using cell counts or peak pressures.');
  }
  if(start){
   $('status').append(' Conditional sonic start. An isentropic expansion with a '+pct(-Math.expm1(-start))+' density loss approximates the first interval. The shock count and spacing are unqualified.');
@@ -4689,6 +4713,7 @@ function mesh(cut){
  });
  const extras={case_id:current.case_id,model:current.model_id,channel:key,range:current.ranges[key],cutaway:cut,
   units:'m',frame_id:current.frame_id,route:current.route,stop:current.stop,source_digest_sha256:current.source_digest_sha256,
+  mixed_handoff_diameters:current.config.march.mixed_handoff_diameters,
   bend_control:current.bend_control,similarity:current.similarity,free_profile:current.route==='free'?(current.angular?'angular':'uniform'):null,
   mixing_profile:current.mixing_profile,displayed_length_m:(view.tip||view.at(-1)).s,extent_estimate_m:current.plume_end_m,
   minimum_exhaust_fraction:region?.mass_fraction??null,concentration_region:region,

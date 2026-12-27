@@ -6,6 +6,23 @@ describe their respective candidates.
 
 ## Operating envelope results
 
+### 2026-12-26 — Conditional pressure calculation across a sonic pocket
+
+The [mixed-flow example](mixed_pressure.md) uses a conservative
+reference field from a projected circular lip to a fully outgoing
+disk. The first 1664 experiment with an independent numerical
+energy variable conserved integrated energy to better than 10⁻⁸
+but missed local stagnation enthalpy by about 1%. Reject it. The
+stationary formulation constrains enthalpy in each flux evaluation.
+At 16 rings the dimensional flux error including the outlet buffer
+is below 3 × 10⁻¹⁰. The local energy error is below 10⁻¹⁴. A
+two-wave transverse flux produced over 1% excess in local total
+pressure near the lip. The contact-resolving flux removes this
+overshoot on that example. The smoother reconstruction stalled at
+48 rings. Minmod converged on the same domain. The change addresses
+numerical closure. Qualifying pressure peaks, spacing, damping and
+the mixed plume still requires independent physical evidence.
+
 ### 2026-12-26 — Gas and width checks at thirteen NASA Glenn settings
 
 The [THX5 profiles](coverage/thx5.html) compare three exit designs

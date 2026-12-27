@@ -7,7 +7,7 @@
 [Pressure treatment](coverage/pressure_adjustment_v1.csv) · [Mixing limits](coverage/mixing_limits_v1.csv) ·
 [Measured widths and gas properties](coverage/thx5.html) ·
 [Air intake sensitivity](coverage/shear_sensitivity_v1.csv) · [Cold jets](coverage/round_jets.html) ·
-[Pressure limits](coverage/pressure_limits.html) ·
+[Pressure limits](coverage/pressure_limits.html) · [Subsonic pockets](mixed_pressure.md) ·
 [Overlay still air and wind](coverage/full.html#T2-A2-G2-under-wind?pair=10) ·
 [Gas by region](coverage/full_regions_v1.csv) · [Dimensions and gas ranges](coverage/full_plumes_v1.csv) ·
 [Sonic exits](coverage/sonic.html) · [Conditional trains](coverage/sonic_v1.csv) ·

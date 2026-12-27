@@ -418,9 +418,18 @@ marches reach the axial sonic guard before a complete cell. Retain both
 as bulk calculations. The [22 short replays](validation/supplements/nasa_thx5_survey_v1/README.md#where-does-the-supersonic-calculation-break-down)
 isolate the loss of axial Mach near the centerline at 1404 and
 in an interior ring at 1664. Both persist at 1,024 rings.
-For the next pressure solver, test the first
-compression, subsequent oscillations and hot radius on the same nozzle.
-Keep this screen separate from the physical dissipation criterion.
+**WP3-T · Crossing an internal subsonic pocket.** The
+[experimental mixed-flow calculation](mixed_pressure.md) closes the local
+gas equations and conserves the three section fluxes in a 12-ring
+test near 1664. It retains the same disk at the start of the downstream
+march, continues the open cycle and checks each later boundary in
+still air and wind. Putting the handoff within the pocket fails the
+outlet check. The [regression cases](../tests/src/models/shock_train/test_mixed_start.py)
+also include a tilted lip and a truncated run. Keep these trials
+outside the main counts while testing sensitivity to the handoff,
+outlet and grid. Check the first compression, subsequent oscillations
+and hot radius against the existing observations. Treat numerical
+decay and physical dissipation as separate questions.
 
 **Work next on the largest limits to sizing.** The
 [pressure limit study](coverage/pressure_limits.html) identifies

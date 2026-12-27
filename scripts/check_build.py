@@ -40,6 +40,7 @@ PRODUCT_GUIDE_LINKED_DOCS = (
   'docs/interface_contracts_v1.md',
   'docs/validity_envelope.md',
   'docs/full_plumes.md',
+  'docs/mixed_pressure.md',
   'docs/api_008a_public_symbol_inventory.md',
   'docs/product_suite_master_plan_v1.md',
   'docs/product_suite_execution_roadmap_v1.md',
@@ -319,6 +320,7 @@ ROADMAP_VERIFICATION_FILES = (
   'tests/src/products/test_plume_cells.py',
   'tests/src/products/test_plume_parts.py',
   'tests/src/models/shock_train/test_annular.py',
+  'tests/src/models/shock_train/test_mixed_start.py',
   'docs/coverage/train.html',
   'docs/coverage/train_march_v1.csv',
   'docs/coverage/train_cycles_v1.csv',
@@ -348,6 +350,7 @@ PRODUCT_EXAMPLE_ASSETS = (
   'visual_washed_v1.json',
   'visual_train_v1.json',
   'visual_full_v1.json',
+  'visual_mixed_v1.json',
   'signature_asset_v1.json',
   'signature_request_v1.json',
   'signature_time_asset_v1.json',
@@ -389,6 +392,7 @@ REQUIRED_WHEEL_MODULES = (
   'exhaust_plume/models/plume/full_expansion.py',
   'exhaust_plume/models/plume/full_plume.py',
   'exhaust_plume/models/shock_train/annular.py',
+  'exhaust_plume/models/shock_train/mixed.py',
   'exhaust_plume/products/visual_cli.py',
   'exhaust_plume/products/signature_cli.py',
   'exhaust_plume/validation/cli.py',
@@ -552,7 +556,7 @@ def verify_source_contract_assets(archive_path: Path) -> None:
           raise ValueError(f'empty linked product document: {name}')
         ####
       ####
-      if name in ('docs/product_suite_master_plan_v1.md', 'docs/full_plumes.md'):
+      if name in ('docs/product_suite_master_plan_v1.md', 'docs/full_plumes.md', 'docs/mixed_pressure.md'):
         missing = sorted(_local_markdown_targets(name, content) - files.keys())
         if missing:
           raise ValueError(f'linked product document {name} references missing file: {missing[0]}')

@@ -14,6 +14,7 @@ from pathlib import Path
 import numpy as np
 
 from exhaust_plume.contracts import canonical_digest
+from exhaust_plume.models.shock_train.mixed import MixedStart
 from exhaust_plume.products._full_mesh import CHANNELS, _binary_parts, _colors, display_indices
 from exhaust_plume.products.full_regions import PlumeFlow, _layer_values, section_frame
 from exhaust_plume.products.plume_inventory import PlumeInventory, spatial_inventory
@@ -210,6 +211,8 @@ def parts_glb(flow: PlumeFlow, *, channel: str = 'temperature', segments: int = 
   normal, binormal = section_frame(s, flow.case.wind_mps)
   sampled = _stations(flow, parts, segments)
   info = {
+    **({'mixed_handoff_diameters': flow.case.march.mixed_handoff_diameters}
+       if isinstance(flow.case.march, MixedStart) else {}),
     'case_id': flow.case.case_id, 'source_digest_sha256': canonical_digest(flow.case),
     'units': 'm', 'frame_id': flow.case.frame_id, 'model': 'full-plume-v1', 'route': flow.core.route, 'stop': flow.stop,
     'channel': key, 'range': limits, 'cutaway': cutaway, 'sampled_preview': True,

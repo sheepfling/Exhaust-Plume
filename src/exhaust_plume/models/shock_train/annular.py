@@ -408,6 +408,7 @@ def _launch(options: AnnularSettings, gamma: float, mach: float, ratio: float, x
 
 def _advance(options: AnnularSettings, state: np.ndarray, dm: np.ndarray, pa: float, gamma: float,
              h0: float, impulse: float, start: float, xmax: float, phase: int, departure: float,
+             *, initial_moment: float = 0., initial_weak: int = 0,
              ) -> tuple[np.ndarray, np.ndarray, list[int], AnnularStop, int]:
   """Advance a strictly supersonic section in the original mass coordinates."""
   x = []
@@ -423,7 +424,8 @@ def _advance(options: AnnularSettings, state: np.ndarray, dm: np.ndarray, pa: fl
     ####
   ####
 
-  boundaries, stop, rejected = _integrate(options, state, dm, pa, gamma, h0, impulse, start, xmax, phase, departure, record)
+  boundaries, stop, rejected = _integrate(options, state, dm, pa, gamma, h0, impulse, start, xmax, phase, departure, record,
+                                           initial_moment=initial_moment, initial_weak=initial_weak)
   stations = np.asarray(x)
   data = np.frombuffer(history.getvalue(), dtype=np.float64).reshape(len(x), 4, options.rings)
   stations.flags.writeable = data.flags.writeable = False
@@ -433,7 +435,8 @@ def _advance(options: AnnularSettings, state: np.ndarray, dm: np.ndarray, pa: fl
 
 def _integrate(options: AnnularSettings, state: np.ndarray, dm: np.ndarray, pa: float, gamma: float,
                h0: float, impulse: float, start: float, xmax: float, phase: int, departure: float,
-               record: Callable[[float, _Section, bool], None]) -> tuple[list[int], AnnularStop, int]:
+               record: Callable[[float, _Section, bool], None], *, initial_moment: float = 0.,
+               initial_weak: int = 0) -> tuple[list[int], AnnularStop, int]:
   """Same RK2 march for a retained field and a bounded-memory verification.
 
   Emit only accepted disks. A completed cycle shares its last disk with
@@ -442,8 +445,8 @@ def _integrate(options: AnnularSettings, state: np.ndarray, dm: np.ndarray, pa: 
   position = start
   boundaries = [0]
   started = False
-  count = 0
-  moment = 0.
+  count = initial_weak
+  moment = initial_moment
   stop = AnnularStop.STEPS
   rejected = 0
   if impulse <= 0.:
@@ -681,6 +684,7 @@ def _audited_sections(
   e: NozzleExitState | SonicExit, ambient_pressure_Pa: float, settings: AnnularSettings,
   x: np.ndarray, radii: np.ndarray, u: np.ndarray, v: np.ndarray, pressure: np.ndarray, boundaries: list[int],
   exit_lip_slope: float, *, entrance: AnnularSections | None = None,
+  entrance_boundaries: tuple[int, ...] = (),
 ) -> tuple[AnnularSections, AnnularFluxes, tuple[AnnularCell, ...]]:
   """Restore SI sections and audit every disk, including any launch interval."""
   gas = e.gas
@@ -699,12 +703,12 @@ def _audited_sections(
     for name, field in vars(sections).items():
       prefix = getattr(entrance, name)
       if not np.allclose(field[0], prefix[-1], rtol=2.e-9, atol=1.e-13):
-        raise ValueError('Sonic expansion and supersonic march disagree at the interface')
+        raise ValueError('Entrance and supersonic march disagree at the interface')
       ####
       joined[name] = np.concatenate((prefix, field[1:]))
     ####
     sections = AnnularSections(**joined)
-    boundaries = [0, *(i+len(entrance.x_m)-1 for i in boundaries[1:])]
+    boundaries = [0, *entrance_boundaries, *(i+len(entrance.x_m)-1 for i in boundaries[1:])]
   ####
   fluxes = audit_annular_fluxes(sections, e, ambient_pressure_Pa, exit_lip_slope=exit_lip_slope)
   if max(fluxes.max_relative_errors) > 1.e-7:

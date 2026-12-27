@@ -15,6 +15,7 @@ from scipy.constants import g
 from exhaust_plume.contracts import canonical_digest
 from exhaust_plume.models.plume.full_plume import coupled_decay_distance
 from exhaust_plume.models.plume.full_source import AlignedMixing, AngularExtent, SonicStart
+from exhaust_plume.models.shock_train.mixed import MixedStart
 from exhaust_plume.products._export_staging import stage_exports
 from exhaust_plume.products._full_mesh import CHANNELS, display_indices, plume_glb
 from exhaust_plume.products._plume_parts import parts_glb, parts_preview
@@ -186,6 +187,8 @@ def full_record(flow: PlumeFlow, *, regions=None, inventory: PlumeInventory | No
       'exhaust_fraction': float(s.layer_exhaust_fraction[-1]),
     } if mixed and not s.core_radius_m[-1] else None,
     'claim_limits': [
+      *(['Conditional subsonic pocket calculation. Test the outlet, grid and pressure peaks before interpreting the cells.']
+        if isinstance(case.march, MixedStart) else []),
       *(['Conditional sonic start. A short isentropic expansion approximates the transonic region.']
         if isinstance(case.march, SonicStart) else []),
       *(['Conditional bend radius. The air uptake per metre is limited by geometry and has no weak-jet calibration.']
@@ -291,6 +294,9 @@ def sizing_summary(record: dict) -> str:
     ####
     lines.append('Volume-weighted means.'+(' Each threshold includes all richer gas in the retained field.'
                                           if end is not None else ' Properties cover the retained segment only.'))
+  ####
+  if 'mixed_handoff_diameters' in cfg['march']:
+    lines.append('Conditional subsonic pocket calculation. Cell geometry and pressure peaks are experimental.')
   ####
   if 'bend_control' in record or 'sonic_log_density_drop' in cfg['march']:
     lines.append('Conditional geometry. Check the assumed bend or sonic launch before using these results.')
@@ -435,7 +441,7 @@ def full_preview(flow: PlumeFlow, *, regions=None) -> dict:
   ####
   selected = ids[s.core_radius_m[ids] > 0]
   if native is not None and len(selected):
-    if isinstance(flow.case.extent, AngularExtent):
+    if isinstance(flow.case.extent, AngularExtent) or isinstance(flow.case.march, MixedStart):
       # Preserve all the irregular radial boundaries, even at the lip.
       # Encoding radii as a fraction of each section avoids
       # assigning the outermost gas to most of the profile.
@@ -475,6 +481,7 @@ def export_full(
   sample_xyz: tuple[float, float, float] | None = None, sample_sr_point: tuple[float, float] | None = None,
   channel: str = 'temperature', segments: int = 40, minimum_exhaust: float | None = None,
   minimum_bend_radii: float | None = None, sonic_start: float | None = None,
+  mixed_start: tuple[float, float] | None = None, pressure_grids: tuple[int, ...] | None = None,
   split_regions: bool = False, align_exhaust: bool = False, pressure_checks: bool = False,
   fine_pressure_checks: bool = False, extended_pressure_checks: bool = False,
   pressure_tolerance: float | None = None, persistence_cells: int | None = None,
@@ -514,6 +521,12 @@ def export_full(
   ####
   if sonic_start is not None:
     case = case.with_sonic_start(sonic_start)
+  ####
+  if mixed_start is not None:
+    case = case.with_mixed_start(*mixed_start)
+  ####
+  if pressure_grids is not None:
+    case = case.with_pressure_grids(*pressure_grids)
   ####
   case = case.with_pressure_decay(pressure_tolerance=pressure_tolerance, persistence_cells=persistence_cells)
   if pressure_checks or fine_pressure_checks or extended_pressure_checks:

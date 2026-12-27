@@ -16,6 +16,7 @@ from exhaust_plume.models.shock_train.annular import (
   AnnularCell, AnnularSections, AnnularSettings, AnnularStop, AnnularTrain, _AnnularMarch, annular_march, exit_rings,
   _InitialSection, _Section, _audited_sections, _integrate, _launch, _matched_exit, _sonic_launch, _total_pressure, solve_annular_train, sonic_march,
 )
+from exhaust_plume.models.shock_train.mixed import MixedCheck, MixedStart, solve_mixed_train
 
 
 _SONIC_STATIONS = 9
@@ -48,10 +49,14 @@ class ReferenceGrid:
   sonic: SonicCheck | None = None
   step_divisor: int = 1
   budget_multiplier: int = 1
+  mixed: MixedCheck | None = None
 
   def report(self) -> dict:
     """Keep standard grid evidence stable and include nondefault trial settings."""
     evidence = asdict(self)
+    if self.mixed is None:
+      del evidence['mixed']
+    ####
     if self.sonic is None:
       del evidence['sonic']
     ####
@@ -549,6 +554,20 @@ def solve_core(case: FullPlumeCase, source: Discharge, *, reference: AnnularTrai
   """Select the near field before solving both still and washed trajectories."""
   pa = case.ambient_pressure_Pa
   kn = case.ambient_knudsen
+  if isinstance(case.march, MixedStart):
+    if source.branch != 'supersonic' or kn is None or kn > case.knudsen_limit:
+      raise ValueError('A mixed start needs a supersonic discharge into continuum air')
+    ####
+    if reference is not None:
+      raise ValueError('A mixed start must retain its own entrance and buffer audit')
+    ####
+    if abs(source.pressure_Pa/pa-1.) <= 1.e-10 and not source.lip_slope:
+      raise ValueError('A pressure-matched parallel exit needs no mixed start')
+    ####
+    if case.max_train_pressure_ratio is not None and source.pressure_Pa/pa > case.max_train_pressure_ratio:
+      raise ValueError('Mixed start outside the configured pressure range')
+    ####
+  ####
   if kn is None or kn > case.knudsen_limit:
     return _window(case, source, 'vacuum' if kn is None else 'ambient-knudsen-limit')
   ####
@@ -579,7 +598,10 @@ def solve_core(case: FullPlumeCase, source: Discharge, *, reference: AnnularTrai
       return _window(case, source, reason)
     ####
   else:
-    if sonic:
+    mixed = None
+    if isinstance(case.march, MixedStart) and isinstance(source.design, NozzleExitState):
+      result, mixed = solve_mixed_train(source.design, pa, case.march, exit_lip_slope=source.lip_slope)
+    elif sonic:
       if reference is not None:
         raise ValueError('A sonic launch must retain its own initial expansion')
       ####
@@ -595,7 +617,7 @@ def solve_core(case: FullPlumeCase, source: Discharge, *, reference: AnnularTrai
     else:
       result = solve_annular_train(source.design, pa, case.march, pressure_match_rtol=1.e-10, exit_lip_slope=source.lip_slope)
     ####
-    checks = [_grid(result)]
+    checks = [replace(_grid(result), mixed=mixed)]
     for grid in case.verification_rings:
       if isinstance(grid, int):
         settings = case.march.model_copy(update={'rings': grid})
@@ -615,7 +637,12 @@ def solve_core(case: FullPlumeCase, source: Discharge, *, reference: AnnularTrai
       if isinstance(e, SonicExit):
         raise ValueError('Reference nozzle changed to a sonic opening')
       ####
-      check = _verify_grid(_GridLaunch(e, pa, settings, source.lip_slope))
+      if isinstance(settings, MixedStart):
+        trial, audit = solve_mixed_train(e, pa, settings, exit_lip_slope=source.lip_slope)
+        check = replace(_grid(trial), mixed=audit)
+      else:
+        check = _verify_grid(_GridLaunch(e, pa, settings, source.lip_slope))
+      ####
       checks.append(replace(check, step_divisor=divisor, budget_multiplier=multiplier))
     ####
     grids = tuple(sorted(checks, key=lambda item: (item.rings, item.step_divisor)))
@@ -630,7 +657,7 @@ def solve_core(case: FullPlumeCase, source: Discharge, *, reference: AnnularTrai
     ####
     # A budget or distance limit is always a truncated calculation. A
     # sonic or failed march can only feed a separately labeled estimate.
-    if not case.unresolved_envelope or stops - {AnnularStop.SONIC.value, AnnularStop.INVALID.value, AnnularStop.DECAY.value}:
+    if mixed or not case.unresolved_envelope or stops - {AnnularStop.SONIC.value, AnnularStop.INVALID.value, AnnularStop.DECAY.value}:
       return CoreFlow(source, 'partial', reason, result.sections, result.cells, grids=grids)
     ####
   ####

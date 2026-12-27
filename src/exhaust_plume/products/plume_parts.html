@@ -535,6 +535,7 @@ function initialize(){
  if(info.conditional_bend)msg.push('The bend limit reduces uptake through sharp turns. Extent depends on this assumption.');
  if(info.conditional_bend&&info.minimum_bend_radii)msg.push('Assumed minimum bend radius of '+fmt(info.minimum_bend_radii)+' times the widest plume radius so far.');
  if(info.conditional_bend&&info.upstream_m>0)msg.push('The envelope extends '+unit(info.upstream_m)+' behind the exit plane. The model omits hardware.');
+ if(info.mixed_handoff_diameters)msg.push('Experimental subsonic pocket calculation with a handoff at '+fmt(info.mixed_handoff_diameters)+(info.mixed_handoff_diameters===1?' exit diameter.':' exit diameters.'));
  if(info.sonic_start)msg.push('Conditional Mach 1 start with a log-density drop of '+fmt(info.sonic_start)+'.');
  if(info.conditional_launch)msg.push(info.decayed_trials+' of 27 pressure trials reach decay across the three starts.'+
   (info.decayed_trials===27?'':' The starts and grids do not establish a common decay distance.'));
@@ -577,7 +578,7 @@ function initialize(){
  selected=parts().findIndex(p=>p.key===key);
  if(selected>=0)mode=cellsOnly&&!location.hash?'all':'only';
  else if(key==='core'&&info.core){mode='only';selected=-2}
- if(!key&&info.region_palette&&(hasCore||bandView)){
+ if(!key&&(info.region_palette||info.mixed_handoff_diameters)&&(hasCore||bandView)){
   selected=bandView||info.completed_cells?-2:parts().findIndex(p=>p.key==='core');
   mode='near';
  }

@@ -119,7 +119,9 @@ The second viewer pairs 27 pressure-matched exits in still air and
 crosswind. Each integral region carries a uniform cross-sectional state.
 Follow the [straight shock trains](docs/coverage/train.html) to inspect
 cell boundaries, conservation and the modeled pressure-decay criterion.
-Their attenuation is uncalibrated.
+Their attenuation is uncalibrated. For a supersonic discharge that
+slows below axial Mach one in a small region, try the
+[conditional pressure calculation](docs/mixed_pressure.md).
 See the [visualization guide](docs/product_mvp.md#simple-spatial-regions)
 for point queries, exports and limits.
 

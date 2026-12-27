@@ -17,6 +17,7 @@ from exhaust_plume.models.nozzle import (
   ThroatConfiguration, calc_mass_flow_rate, derive_nozzle_exit_from_geometry, derive_uniform_nozzle_exit, solve_mach_from_area_ratio,
 )
 from exhaust_plume.models.shock_train.annular import AnnularSettings, SonicExit, exit_momentum_speed, exit_rings
+from exhaust_plume.models.shock_train.mixed import MixedStart
 
 
 class _FiniteModel(ApiModel):
@@ -157,8 +158,12 @@ class PressureTrial(_FiniteModel):
   budget_multiplier: int = Field(default=1, ge=1)
 
   def settings(self, march: AnnularSettings) -> AnnularSettings:
-    return march.model_copy(update={'rings': self.rings, 'cfl': march.cfl/self.step_divisor,
-                                     'max_steps': march.max_steps*self.budget_multiplier})
+    changes = {'rings': self.rings, 'cfl': march.cfl/self.step_divisor, 'max_steps': march.max_steps*self.budget_multiplier}
+    if isinstance(march, MixedStart):
+      changes.update(axial_refinement=march.axial_refinement*self.step_divisor,
+                     max_iterations=march.max_iterations*self.budget_multiplier)
+    ####
+    return march.model_copy(update=changes)
   ####
 ####
 
@@ -193,7 +198,7 @@ class FullPlumeCase(_FiniteModel):
   ambient_temperature_K: float = Field(gt=0)
   ambient_gas: CaloricallyPerfectGas = Field(default_factory=CaloricallyPerfectGas.dry_air)
   wind_mps: Vector3 = (0., 0., 0.)
-  march: SonicStart | AnnularSettings
+  march: MixedStart | SonicStart | AnnularSettings
   mixing: BendLimitedMixing | PlumeMixing = Field(default_factory=PlumeMixing)
   profile: AlignedMixing | RadialMixing | None = None
   extent: AngularExtent | ExtentCriteria = Field(default_factory=ExtentCriteria)
@@ -229,6 +234,15 @@ class FullPlumeCase(_FiniteModel):
     ####
     if self.gas.gamma > 2 or self.ambient_gas.gamma > 2:
       raise ValueError('The extent study requires 1 < gamma <= 2')
+    ####
+    if isinstance(self.march, MixedStart):
+      if isinstance(self.geometry, ConvergentNozzle):
+        raise ValueError('A mixed start requires a supersonic nozzle outlet')
+      ####
+      kn = self.ambient_knudsen
+      if kn is None or kn > self.knudsen_limit:
+        raise ValueError('A mixed start requires a continuum atmosphere')
+      ####
     ####
     if isinstance(self.march, SonicStart):
       if not isinstance(self.geometry, ConvergentNozzle):
@@ -394,6 +408,22 @@ class FullPlumeCase(_FiniteModel):
     return updated.model_copy(update={'case_id': self.case_id+tag})
   ####
 
+  def with_pressure_grids(self, *rings: int) -> FullPlumeCase:
+    """Choose the retained radial resolution followed by any independent checks."""
+    if not rings:
+      raise ValueError('Supply a primary pressure grid')
+    ####
+    spec = self.model_dump()
+    spec['march']['rings'] = rings[0]
+    spec['verification_rings'] = rings[1:]
+    updated = FullPlumeCase.model_validate(spec)
+    if updated == self:
+      return self
+    ####
+    tag = '-grids' + '-'.join(map(str, rings))
+    return updated.model_copy(update={'case_id': self.case_id+tag})
+  ####
+
   def with_pressure_checks(self, *, fine: bool = False, extended: bool = False) -> FullPlumeCase:
     """Add missing atlas pressure trials while respecting custom grids and budgets."""
     present = {(self.march.rings, 1), *map(_pressure_key, self.verification_rings)}
@@ -403,6 +433,18 @@ class FullPlumeCase(_FiniteModel):
       return self
     ####
     return self.model_copy(update={'verification_rings': (*self.verification_rings, *additions)})
+  ####
+
+  def with_mixed_start(self, handoff_diameters: float, buffer_diameters: float = .5) -> FullPlumeCase:
+    """Explicitly resolve a possible subsonic pocket upstream of a supersonic handoff."""
+    spec = self.model_dump()
+    spec['march'].update(mixed_handoff_diameters=handoff_diameters, buffer_diameters=buffer_diameters)
+    updated = FullPlumeCase.model_validate(spec)
+    if updated.march == self.march:
+      return self
+    ####
+    tag = f'-mixed{handoff_diameters}-buffer{buffer_diameters}'
+    return updated.model_copy(update={'case_id': self.case_id+tag})
   ####
 
   def with_sonic_start(self, log_density_drop: float = .002) -> FullPlumeCase:

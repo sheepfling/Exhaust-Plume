@@ -1,0 +1,287 @@
+"""Conditional transonic pocket between a supersonic nozzle and the continuing annular train."""
+
+from __future__ import annotations
+
+from math import pi
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from exhaust_plume.models.nozzle import NozzleExitState
+from exhaust_plume.models.plume.full_core import _grid
+from exhaust_plume.models.plume.full_plume import _couple, solve_full_plume
+from exhaust_plume.models.plume.full_source import FullPlumeCase, PressureTrial, design_exit
+from exhaust_plume.models.shock_train import mixed as m
+from exhaust_plume.models.shock_train.annular import AnnularStop, audit_annular_fluxes, solve_annular_train
+from exhaust_plume.products._visual_full import full_preview, full_record, sizing_summary
+from exhaust_plume.products.full_regions import sample_sr
+from exhaust_plume.products.plume_cells import cell_balances
+from exhaust_plume.products.plume_gas import audit_gas
+
+
+def _case(rings=12, pressure_ratio=.677, area_ratio=1.2750217, *, family='round', handoff=1., **opts):
+  """The round control is close to the THX5 overexpanded design Mach 1.63."""
+  base = Path(__file__).resolve().parents[4]/'fixtures/products/visual_full_v1.json'
+  c = FullPlumeCase.model_validate_json(base.read_bytes()).with_nozzle(family=family, area_ratio=area_ratio)
+  c = c.model_copy(update={'verification_rings': (), 'march': c.march.model_copy(update={'rings': rings})})
+  c = c.with_conditions(ambient_pressure_Pa=design_exit(c).static_pressure_Pa/pressure_ratio)
+  spec = c.with_mixed_start(handoff).model_dump()
+  spec['march'].update(opts)
+  return FullPlumeCase.model_validate(spec)
+####
+
+
+def _exit(c):
+  e = design_exit(c)
+  assert isinstance(e, NozzleExitState)
+  return e
+####
+
+
+def test_contact_flux_in_moving_frame_and_both_upwind_limits():
+  left = np.array([1., 2., .75, .8])[:, None]
+  right = np.array([.5, 1., .5, .8])[:, None]
+  # v - .25 u = .25 on both sides of a moving density and shear jump.
+  f = m._transverse(left, right, .25, .25, 1.4)
+  np.testing.assert_allclose(f[:, 0], [0., -.2, .8], atol=1.e-14)
+  for speed, state in ((5., right), (-5., left)):
+    moving = m._transverse(left, right, .25, speed, 1.4)
+    rho, u, v, p = state[:, 0]
+    mass = rho*(v-.25*u-speed)
+    np.testing.assert_allclose(moving[:, 0], (mass, mass*u-.25*p, mass*v+p))
+  ####
+####
+
+
+def test_stationary_normal_shock_and_transonic_rarefaction():
+  # Mach two normal shock at gamma 1.4 with unchanged tangential speed.
+  g = 1.4
+  left = np.array([1., 2., .1, 1./g])[:, None]
+  right = np.array([8./3., .75, .1, 4.5/g])[:, None]
+  h = 1./(g-1.)+.5*(2.**2+.1**2)
+  face = m._trace(m._axial_face(left, right, g), g, h)
+  for w in (left, right, face):
+    rho, u, v, p = w[:, 0]
+    assert (rho*u, rho*u*u+p, rho*u*v) == pytest.approx((2., 4.+1./g, .2))
+    assert g*p/(rho*(g-1.))+.5*(u*u+v*v) == pytest.approx(h)
+  ####
+  # Along this expansion the local sound speed falls from 1 to .7.
+  # Its left-running characteristic is stationary at a = u = 11/12.
+  left = np.array([1., .5, 0., 1./g])[:, None]
+  right = np.array([.7**5, 2., 0., .7**7/g])[:, None]
+  raw = m._axial_face(left, right, g)
+  np.testing.assert_allclose(raw[:, 0], [(11/12)**5, 11/12, 0., (11/12)**7/g], rtol=1.e-11)
+  physical = m._trace(raw, g, 2.625)
+  rho, u, v, p = physical[:, 0]
+  assert u**2 == pytest.approx(g*p/rho)
+  assert g*p/(rho*(g-1.))+.5*(u*u+v*v) == pytest.approx(2.625)
+  assert (rho*u*u, p) == pytest.approx((raw[0, 0]*raw[1, 0]**2, raw[3, 0]))
+####
+
+
+def test_constant_field_is_stationary_on_a_cylinder():
+  grid = m._Domain(1.6, 1.4, 1., m.MixedStart(rings=8, mixed_handoff_diameters=1., radial_relaxation=.25))
+  rhs, growth, dt, faces, areas = grid.residual(grid.q, grid.area)
+  np.testing.assert_allclose(rhs, 0., atol=1.e-13)
+  np.testing.assert_allclose(growth, 0., atol=1.e-13)
+  assert np.min(dt) > 0.
+  np.testing.assert_allclose(faces, np.broadcast_to(grid.inlet[:, :, None], faces.shape))
+  np.testing.assert_allclose(areas, 1.)
+####
+
+
+@pytest.fixture(scope='module')
+def pocket():
+  c = _case().with_concentration_edges((.01, .1, .5))
+  return solve_full_plume(c)
+####
+
+
+def test_cross_a_sonic_pocket_then_monitor_the_first_two_weak_cycles(pocket):
+  c, core = pocket.case, pocket.core
+  e = _exit(c)
+  ref = m.AnnularSettings(rings=c.march.rings, radial_relaxation=c.march.radial_relaxation)
+  control = solve_annular_train(e, c.ambient_pressure_Pa, ref)
+  assert control.stop == AnnularStop.SONIC
+  assert not control.cells and _grid(control).mixed is None and 'mixed' not in _grid(control).report()
+  assert core.route == 'train' and core.stop == AnnularStop.DECAY.value
+  grid, = core.grids
+  audit = grid.mixed
+  assert audit and 0. < grid.minimum_axial_mach < .9 and audit.subsonic_stations > 0
+  assert audit.minimum_outgoing_axial_mach > 1.001
+  assert audit.maximum_flux_error < 1.e-8 and audit.maximum_local_enthalpy_deviation < 1.e-12
+  assert audit.stationary_residual <= 1.e-8 and audit.maximum_local_stagnation_excess < 1.e-6
+  assert audit.maximum_mean_stagnation_change <= 0.
+  assert audit.buffer_end_m > audit.handoff_m == pytest.approx(2.*e.radius_m)
+  s = core.sections
+  assert s is not None and np.all(np.diff(s.x_m) > 0.)
+  i, = np.flatnonzero(s.x_m == audit.handoff_m)
+  assert i == 2*c.march.rings and s.x_m[i+1] < audit.buffer_end_m
+  assert np.min(s.axial_velocity_mps[i:]/np.sqrt(1.4*s.static_pressure_Pa[i:]/s.density_kgpm3[i:])) > 1.001
+  flux = audit_annular_fluxes(s, e, c.ambient_pressure_Pa)
+  assert max(flux.max_relative_errors) < 1.e-8
+  for field in vars(s).values():
+    assert not field.flags.writeable
+  ####
+  assert len(core.cells) > 5 and core.cells[0].start_station == 0
+  assert core.cells[-1].end_station == len(s.x_m)-1
+  assert [v.weak_count for v in core.cells[-3:]] == [0, 1, 2]
+  for cell in core.cells:
+    pressure = s.static_pressure_Pa[cell.start_station:cell.end_station+1]
+    assert cell.peak_departure_ratio == pytest.approx(np.max(abs(pressure/c.ambient_pressure_Pa-1.)))
+    assert cell.outlet_total_pressure_Pa <= cell.inlet_total_pressure_Pa
+  ####
+  for left, right in zip(core.cells, core.cells[1:]):
+    assert left.end_station == right.start_station and left.outlet_total_pressure_Pa == right.inlet_total_pressure_Pa
+  ####
+  assert core.fade_start_m == core.cells[-2].start_x_m
+####
+
+def test_pocket_ownership_local_energy_and_coupled_balances_in_both_winds(pocket):
+  still = _couple(pocket.case.with_conditions(crosswind_mps=(0., 0.)), pocket.core)
+  assert still.shock_end_m > pocket.shock_end_m > 0.
+  for flow in (still, pocket):
+    assert flow.end_m > flow.shock_end_m
+    assert flow.audit.maximum_error <= 1.e-8
+    audit = audit_gas(flow)
+    assert audit.pop('occupied_states') > 100
+    assert max(audit.values()) < 1.e-10
+    cells = cell_balances(flow)
+    assert len(cells) == len(flow.core.cells)
+    assert max(v for row in cells for k, v in row.items() if k.startswith('relative_')) < 1.e-8
+    for a, b in zip(cells, cells[1:]):
+      assert a['outlet'] is b['inlet']
+      state = sample_sr(flow, b['inlet']['arc_m'], 0.)
+      assert state and state.cell == b['cell']
+    ####
+    s = flow.sections
+    core = flow.core.sections
+    for i in (8, 2*flow.case.march.rings, 2*flow.case.march.rings+1):
+      for j, r in enumerate(core.outer_radius_m[i]*s.core_scale[i]):
+        zone = sample_sr(flow, s.arc_m[i], r)
+        assert zone and zone.station == i and zone.ring == j
+        assert zone.pressure_Pa == core.static_pressure_Pa[i, j]
+      ####
+    ####
+  ####
+  report = full_record(pocket)
+  assert report['radial_checks'][0]['mixed']['subsonic_stations'] > 0
+  assert 'subsonic pocket' in sizing_summary(report)
+  assert 'radial' in full_preview(pocket)
+####
+
+
+def test_handoff_after_a_completed_cycle_and_strict_budget_inside_the_pocket():
+  c = _case(handoff=2.)
+  e = _exit(c)
+  assert isinstance(c.march, m.MixedStart)
+  inlet = m._inlet(e, c.ambient_pressure_Pa, c.march)
+  s = inlet.sections
+  train = m._continue(e, c.ambient_pressure_Pa, c.march, s)
+  assert train.stop == AnnularStop.DECAY and len(train.cells) > 4
+  assert train.cells[0].end_station < len(s.x_m)-1
+  np.testing.assert_array_equal(train.sections.x_m[:len(s.x_m)], s.x_m)
+  np.testing.assert_array_equal(train.sections.static_pressure_Pa[:len(s.x_m)], s.static_pressure_Pa)
+  for updates, reason in (({'max_cells': 1}, AnnularStop.CELLS), ({'max_steps': 4}, AnnularStop.STEPS),
+                          ({'max_axial_distance_m': float(s.x_m[5])}, AnnularStop.DOMAIN),
+                          ({'max_steps': len(s.x_m)}, AnnularStop.STEPS)):
+    options = c.march.model_copy(update=updates)
+    short = m._continue(e, c.ambient_pressure_Pa, options, s)
+    assert short.stop == reason and short.shock_train_end_x_m is None
+    assert short.cells == train.cells[:len(short.cells)]
+    np.testing.assert_array_equal(short.sections.x_m, train.sections.x_m[:len(short.sections.x_m)])
+  ####
+####
+
+
+def test_projected_lip_shares_one_wind_independent_grid_and_preserves_area():
+  c = _case(8, 1., 4., family='cone', handoff=.75)
+  trial = PressureTrial(rings=8, step_divisor=2, budget_multiplier=2)
+  c = c.model_copy(update={'verification_rings': (trial,)})
+  assert c == FullPlumeCase.model_validate_json(c.model_dump_json())
+  assert c.with_mixed_start(.75) is c
+  changed = c.with_pressure_grids(16, 8, 12)
+  assert changed.march.rings == 16 and isinstance(changed.march, m.MixedStart)
+  assert changed.verification_rings == (8, 12)
+  assert changed.with_pressure_grids(16, 8, 12) is changed
+  with pytest.raises(ValueError):
+    c.with_pressure_grids(16, 16)
+  ####
+  with pytest.raises(ValueError):
+    c.with_pressure_grids()
+  ####
+  adjusted = trial.settings(c.march)
+  assert isinstance(adjusted, m.MixedStart) and adjusted.axial_refinement == 2.
+  assert adjusted.cfl*2. == c.march.cfl
+  flow = solve_full_plume(c)
+  a, b = flow.core.grids
+  assert a.mixed and b.mixed and a.mixed.axial_columns*2 == b.mixed.axial_columns
+  assert b.step_divisor == 2 and flow.core.route == 'train'
+  s = flow.core.sections
+  assert s is not None and s.radial_velocity_mps[0, -1] > 0.
+  assert pi*s.outer_radius_m[0, -1]**2 == pytest.approx(c.geometry.exit_area_m2)
+  audit = audit_annular_fluxes(s, _exit(c), c.ambient_pressure_Pa, exit_lip_slope=c.lip_slope)
+  assert max(audit.max_relative_errors) < 1.e-8
+  assert full_record(flow)['decay_range']['earliest_m'] > 0.
+####
+
+
+def test_unconfirmed_outlet_and_incompatible_launches_fail_closed(pocket):
+  c = pocket.case
+  with pytest.raises(ValueError, match='supersonic handoff'):
+    solve_full_plume(c.with_mixed_start(.25))
+  ####
+  with pytest.raises(ValueError, match='iteration limit'):
+    solve_full_plume(_case(max_iterations=1))
+  ####
+  with pytest.raises(ValueError, match='continuum'):
+    c.with_conditions(ambient_pressure_Pa=.001)
+  ####
+  with pytest.raises(ValueError, match='supersonic nozzle'):
+    c.with_nozzle(area_ratio=1.)
+  ####
+  with pytest.raises(ValueError, match='pressure-matched'):
+    solve_full_plume(_case(pressure_ratio=1.))
+  ####
+  with pytest.raises(ValueError, match='supersonic discharge'):
+    solve_full_plume(c.with_conditions(ambient_pressure_Pa=1.99e6))
+  ####
+  close = _case(8, 1.2, 4., max_steps=4)
+  partial = solve_full_plume(close)
+  assert partial.core.route == 'partial' and partial.shock_end_m is None and partial.end_m is None
+  assert len(partial.sections.arc_m) == 5
+####
+
+def test_mixed_export_includes_one_gas_state_and_conditional_mesh_metadata(tmp_path):
+  import json
+  from struct import unpack_from
+
+  from exhaust_plume.products import visual_cli
+
+  trial = _case(8, 1.2, 4.)
+  original = trial.model_copy(update={'march': m.AnnularSettings(rings=8, radial_relaxation=.25)})
+  config = tmp_path/'input.json'
+  config.write_text(original.model_dump_json(), encoding='utf-8')
+  out = tmp_path/'out'
+  args = ['--config', str(config), '--output-dir', str(out), '--mixed-start', '1', '.5', '--pressure-grids', '8', '10']
+  with pytest.raises(SystemExit):
+    visual_cli.main(['--train', *args])
+  ####
+  assert visual_cli.main(['--full', *args, '--ring-segments', '12', '--sample-sr', '.05', '0',
+                          '--summary', '--split-regions', '--channel', 'pressure']) == 0
+  record = json.loads((out/'visual_full.json').read_bytes())
+  assert [item['rings'] for item in record['radial_checks']] == [8, 10]
+  assert record['route'] == 'train' and record['sample']['zone']['region'] == 'core'
+  assert record['radial_checks'][0]['mixed']['handoff_m'] == pytest.approx(2.*original.geometry.exit_radius_m)
+  assert any('subsonic pocket' in note for note in record['claim_limits'])
+  for suffix in ('', '_cutaway', '_parts', '_parts_cutaway'):
+    data = (out/f'visual_full{suffix}.glb').read_bytes()
+    size, = unpack_from('<I', data, 12)
+    gltf = json.loads(data[20:20+size])
+    assert all(mesh['extras']['mixed_handoff_diameters'] == 1. for mesh in gltf['meshes'])
+    assert all(not mesh['extras']['production_claim_allowed'] for mesh in gltf['meshes'])
+  ####
+  assert 'pocketGrid' in (out/'visual_full.html').read_text(encoding='utf-8')
+  assert 'subsonic pocket' in (out/'visual_full_parts.html').read_text(encoding='utf-8')
+####
