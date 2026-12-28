@@ -1,0 +1,33 @@
+{
+  "source": "H. Tsunoda, Transactions of the Japan Society of Mechanical Engineers, Series B 77 (775), 2011. DOI 10.1299/kikaib.77.529",
+  "url": "https://doi.org/10.1299/kikaib.77.529",
+  "observer": "Uniform round water jet in an opposing stream. Centerline means only.",
+  "wind_magnitude_mps": 0.17,
+  "diameter_m": 0.005,
+  "speed_ratios": [
+    2.4,
+    3.4,
+    5.5,
+    7.8
+  ],
+  "observed_zero_D": [
+    4.9,
+    7.4,
+    14.1,
+    18.4
+  ],
+  "signals": {
+    "velocity": "Fig. 3 axial mean U_c divided by the magnitude of the opposing velocity vs x/D.",
+    "concentration": "Fig. 7(a) mean centerline C_c/C_j. Multiply x/l_p by the observed l_p/D, never a distance predicted by the model."
+  },
+  "model": "Same cold equal-density limit, shear, initial development and development length as the Bernero comparison. No separate pressure core, origin shift or fit. At each station b is entrained mass divided by source mass. Compare F = min(1,2/[(1+rim)(1+b)]) and (ratio-b)F.",
+  "regimes": [
+    "default",
+    "developed"
+  ],
+  "domain": "Use the full set of recoverable plotted markers. Evaluate in the forward model only, to the earlier of measured centerline stagnation or the bulk cut at the wind speed for each law. For paired differences, also restrict both laws to their common forward domain.",
+  "error": "Group by speed ratio and signal. Report the number inside and outside the domain, signed mean residual, mean absolute residual and peak absolute residual. Normalize velocity errors by exit speed and concentration errors by exit concentration. Do not pool staggered profiles or interpolate measured data.",
+  "sensitivity": "Check how plot reading error in both coordinates affects the discrepancies. Use symbol size and the displayed precision of the measured stagnation position as scales.",
+  "claim": "Diagnostic. Neither a fitted model nor independent qualification. Water cannot test hot gases, thermodynamics or pressure cells.",
+  "production_claim_allowed": false
+}

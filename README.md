@@ -14,17 +14,145 @@ identified in the [product map](docs/README.md#product-map).
 
 ## How big is the full plume?
 
+Start with the [sizing overview](docs/coverage/overview.html). It
+compares straight and wind-bent plumes, shows the pressure end
+beside the mixing end and reports gas properties for the region
+you pick. On the **Operating map** select any of 21 nozzles and
+21 atmospheres. Switch from cell count to size, temperature,
+pressure, Mach or speed. Save a dimensioned SVG or a CSV. The
+[reading guide](docs/full_plumes.md#what-is-the-size) explains
+the symbols, caution filter and experimental options.
+
 Open the [straight and curved plume comparison](docs/coverage/pairs.html).
 Choose a circular nozzle and an atmosphere. **Compare all 21 nozzles**
 shows the [size and gas grid](docs/full_plumes.md#compare-a-range-of-nozzles-and-atmospheres).
 Select any value to open its plume. The drawing overlays still
 air and a 50 m/s wind, starting with the region containing at least
-10% exhaust by mass. Choose **Whole** for the dilute plume. Choose
+10% exhaust by mass. Choose **Whole** for the dilute plume. Open
+[Space occupied](docs/full_plumes.md#how-much-space-does-a-curved-plume-occupy)
+to see both edges of the gas along each coordinate axis. Choose
 **See pressure cells** where available, then select a bar for that
 cycle’s dimensions, temperature, pressure and Mach. Enter an **exit
 diameter in metres** to estimate the size of both plumes at fixed
 area ratio. The [sizing notes](docs/full_plumes.md#use-a-different-exit-diameter)
-explain when to run the solver again.
+explain when to run the solver again. **Run this setting and save the
+full gas field** gives a JSON input and command for each available
+wind, including the selected diameter.
+
+[Compare three wind directions in 3D](docs/coverage/wind_models.html).
+Pick the vehicle and ground wind speeds, then turn the models together.
+Choose a temperature, pressure or Mach color scale and save a GLB of
+each solid or cutaway. An open cut marks the last modeled section.
+[Use your own nozzle or wind speeds](docs/full_plumes.md#rotate-the-same-plume-in-three-wind-directions)
+with the same comparison.
+
+[Air from ahead or behind](docs/coverage/counterflow.html#round-9-0/under/50/2/50)
+compares opposing and following air at 10, 25, 50 or 100 m/s with
+zero axial wind. Repeat the comparison with 50 m/s across the jet.
+For an aft-facing nozzle, a headwind follows the exhaust. A
+tailwind opposes it only if the air overtakes the vehicle. Use
+velocity relative to the nozzle. A **+** after a size means the region still reaches
+the last section. In the [size overview](docs/coverage/overview.html#alongAxis),
+**Air from ahead or behind** compares the same gas level across
+three winds. Select **None** across the jet to see the opposing
+speed at which the forward cut meets that level.
+[Compare the same settings in all three winds](docs/coverage/overview.html#mapwind/-25/0/2/end_m/cut/compare/filtered).
+The same 43 unflagged settings have a closed 10% region for
+all six winds below. The table gives the median path of gas with
+at least 10% exhaust by mass.
+
+| Air across the nozzle | Against at 25 m/s | Zero axial wind | Following at 25 m/s |
+| --- | ---: | ---: | ---: |
+| None | 29.50 m | 33.88 m | 37.95 m |
+| 50 m/s | 13.82 m | 16.43 m | 19.38 m |
+
+At 50 m/s directly against the exhaust, all 49 standard pressure
+trains reach decay, yet the 10% gas still reaches the cut in all
+369 coupled settings. The [comparison guide](docs/full_plumes.md#compare-the-same-nozzles-in-three-winds)
+explains the filter, the two downloads and the symbols.
+
+The [model and measurements](docs/full_plumes.md#air-blowing-back-toward-the-nozzle)
+explain the limit for directly opposing air.
+The [water-jet comparison](docs/coverage/counter_profiles.html) shows
+why the model can overstate the concentration even before the cut.
+At four labelled sections, [predicted widths](docs/coverage/counter_profiles.html#opposedWidths)
+average 61% below the 20% dye measurements.
+
+For a single data table, [download the wind comparison](docs/coverage/wind_sizes_v1.csv).
+It includes the pressure endpoint, retained and final lengths,
+widths, gas states and coordinate bounds for each wind. Use
+[the column guide](docs/full_plumes.md#read-the-wind-comparison-table)
+to distinguish completed plumes, open cuts and failed turns.
+Filter `compare_at_25_mps` to `True` for the table above.
+
+For a moving nozzle, [enter air and vehicle velocities](docs/coverage/overview.html#velocity)
+in m/s. The guide subtracts nozzle velocity along all three axes.
+An aft-facing engine moving forward at 30 m/s still sees air
+following its exhaust at 10 m/s in a 20 m/s tailwind. See the
+[command and sign convention](docs/full_plumes.md#air-speed-when-the-nozzle-is-moving)
+for `--air-velocity` and `--nozzle-velocity`.
+
+You can also [enter the ground wind and vehicle speed](docs/coverage/overview.html#from/round-9-0/under/30/100/120/2)
+or use [`--wind-from 100 120 --vehicle-speed 30`](docs/full_plumes.md#change-the-wind-direction-at-a-fixed-ground-speed).
+The [direction sweep](docs/coverage/wind_angles.html) holds the
+wind speed fixed as you turn it from ahead (0°) to across (90°)
+to behind (180°). See the 10% exhaust contour, pressure-cell
+boundaries and whole-plume dimensions for the selected direction.
+Each available field includes gas properties and 3D downloads.
+You can also [sweep your own nozzle and wind speeds](docs/full_plumes.md#sweep-your-own-nozzle-and-wind-speeds)
+and [compare nozzle geometries and atmospheres](docs/full_plumes.md#compare-the-same-wind-across-nozzles-and-atmospheres)
+for the same wind.
+
+Try [air from ahead](docs/coverage/overview.html#velocity/ahead)
+or [air from behind](docs/coverage/overview.html#velocity/behind).
+Choose **Inspect this speed** for a straight jet. The slider
+updates cell boundaries and the chosen exhaust contour. Click the
+gas after the core to read temperature, pressure, density, Mach,
+speed and exhaust fraction at that point. See the
+[straight wind calculation](docs/full_plumes.md#straight-wind-between-the-listed-speeds)
+for its limits and numerical checks.
+
+With both opposing and transverse air, [follow the plume through
+the turn](docs/coverage/turnback.html#round-9-0/under/25/0/1)
+when its disks stay separate. The [worked example](docs/full_plumes.md#when-the-plume-turns-back-in-crosswind)
+shows how to generate the returning path with `--allow-turn`.
+The free plume excludes recirculation and contact with the vehicle.
+Choose [Inspect in 3D](docs/full_plumes.md#inspect-the-gas-in-three-dimensions)
+to export colored GLBs and inspect the gas in each complete or partial cell.
+
+[Compare four winds](docs/coverage/coflow.html#round-9-0/under/2/3?model=standard&range=end_m&air=all&cut=2&change=absolute&omit=1)
+shows how changes along and across the axis affect the same set of
+nozzles and atmospheres. The [size and gas tables](docs/full_plumes.md#what-does-a-change-of-wind-do-to-the-size)
+compare the 10% region with the whole plume.
+
+[Compare gas by region](docs/coverage/pairs.html#round-9-0/under/0.1?sections=exhaust-bands&property=volume_mean_temperature_K)
+puts the straight and curved sections on a common length and color
+scale. Choose a property to see the concentration bands or
+[pressure cells](docs/coverage/pairs.html#round-9-0/under/0.1?sections=pressure-cells&property=peak_departure).
+Save a vector drawing or the gas values for each region.
+
+Use [local gas regions](docs/coverage/local.html) to find the
+supersonic, hot, cold or compressed gas. The side section keeps
+cavities and gaps. Each selection gives width, volume, gas and
+exhaust mass, and the [last position along the path](docs/full_plumes.md#which-gas-meets-a-local-condition).
+[Compare local gas in headwinds and tailwinds](docs/full_plumes.md#locate-gas-pockets-in-headwinds-and-tailwinds)
+to see which pockets close before the forward cut. Save the gas
+measurements for each direction and a colored GLB of the selected gas.
+
+For the [4∶1 nozzle at sea-level pressure](docs/coverage/pairs.html#round-4-0/pa-101325/0.1?pressure=mixed),
+switch between **Standard** and **Experimental pressure**. The latter
+allows a small region of subsonic flow before continuing the pressure
+cycles. Check [where the method works](docs/mixed_pressure.md) and how
+it compares with measurements before using its gas properties.
+
+See [how supply temperature changes plume size](docs/coverage/supply.html).
+Compare 500, 800 and 1,500 K at the same pressure. In 55 of 79
+settings without warnings, hotter gas has a shorter 10% exhaust
+region and a longer dilute tail in both winds.
+
+For a choked converging nozzle, [compare the direct Mach 1 inlet](docs/coverage/sonic_face.html)
+with three assumed expansions. The [38 mm example](docs/validation/supplements/sonic_face_v1/README.md#reading-a-38-mm-example)
+shows how far the mixed gas continues beyond the pressure cells.
 
 Choose **Inspect in 3D** to rotate the plume and read the gas properties
 of each region. Switch between exhaust bands, the core and layer, or the
@@ -54,7 +182,7 @@ diameter. Temperatures are volume means.
 | [Still air](docs/coverage/sizes.html#T2-A2-G2-under-still?min=10) | 9.31–10.01 m | 36.92 × 2.94 m | 358 K | 368.45 × 135.74 m |
 | [50 m/s wind](docs/coverage/sizes.html#T2-A2-G2-under-wind?min=10) | 8.46–9.04 m | 18.09 × 2.90 m | 361 K | 156.98 × 29.60 m |
 
-The pressure range spans nine numerical trials, all reaching decay in
+The pressure range spans ten numerical trials, all reaching decay in
 14–16 cycles. The 10% region contains at least 10% exhaust by mass.
 The much larger whole plume extends until every ring is at most 1%
 exhaust, within 10 K of ambient and within 20 m/s of the wind.
@@ -63,10 +191,10 @@ These are model estimates. None defines visibility or a safety boundary.
 ### What the model covers
 
 [Across 9,732 settings](docs/product_suite_master_plan_v1.md#current-coverage),
-7,826 reach the mixing endpoint. Of these, **1,384 have repeated pressure
-cells** on all nine trials, 916 need no external train and 5,526 use
-bulk pressure adjustment with no reliable count. The [two finest grids](docs/coverage/fine_pressure_v1.csv)
-ruled out 610 of the original 1,994 candidate trains. The guide gives
+7,826 reach the mixing endpoint. Of these, **956 have repeated pressure
+cells** on all ten trials, 916 need no external train and 5,954 use
+bulk pressure adjustment with no reliable count. The [three finest grids](docs/coverage/fine_pressure_v1.csv)
+ruled out 1,038 of the original 1,994 candidate trains. The guide gives
 initial expansion only for 1,221 settings and withholds size for 685
 turns where sections could overlap.
 
@@ -95,13 +223,13 @@ when interpreting the dimensions.
 
 [Change the nozzle](docs/full_plumes.md#change-the-nozzle-design),
 [set the operating conditions](docs/full_plumes.md#run-a-new-operating-point)
-or use the input JSON saved by the size guide. This command uses the
-guide's 128 aligned rings, four concentration levels and nine pressure
+or use an input saved by either the comparison or the size guide.
+This command uses 128 aligned rings, four concentration levels and ten pressure
 trials. It writes closed regions, a 3D inspector and the detailed gas field.
 
 ```bash
 exhaust-plume-visualize --full --config fixtures/products/visual_full_v1.json \
-  --align-exhaust --mixing-resolution 128 1281 --fine-pressure-checks \
+  --align-exhaust --mixing-resolution 128 1281 --extended-pressure-checks \
   --summary --split-regions --channel temperature --output-dir full-output
 ```
 

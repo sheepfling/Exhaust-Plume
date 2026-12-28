@@ -8,7 +8,9 @@ sections from the gas viewer without a new fit or a second rounding.
 from __future__ import annotations
 
 import argparse
+from base64 import b64encode
 import json
+import zlib
 from collections import defaultdict
 from itertools import product
 from math import isclose, isfinite, pi, sqrt
@@ -16,8 +18,11 @@ from pathlib import Path
 
 from scipy.constants import g
 
+from exhaust_plume.contracts import canonical_digest
+from exhaust_plume.models.plume.full_source import FullPlumeCase
 from exhaust_plume.util.physical_constants import R_GAS_CONSTANT
 from scripts import coverage_gas as gas
+from scripts.nozzle_attachment import notice
 from scripts.coverage_density import BOUNDS
 from scripts.coverage_expansion import RATIOS
 from scripts.coverage_fine_pressure import DECAY
@@ -69,6 +74,18 @@ def _profile(name, meta, data, item):
   result = dict(guide_id=name, **{k: data[k] for k in KEYS})
   route = data['route']
   source = meta['bases'][item['anchor']]
+  # The pressure review replaces both the field and its solver input.
+  # Verify that the browser can restore the exact pressure grid list.
+  config: dict = gas._restore(source, data)
+  reviewed = data['case_id'] in meta.get('review', {}).get('changes', {})
+  if reviewed:
+    config['verification_rings'] = [*source['verification_rings'], *meta['review']['additional']]
+  ####
+  cfg = FullPlumeCase.model_validate_json(json.dumps(config), strict=True)
+  if canonical_digest(cfg) != data['input_digest_sha256']:
+    raise ValueError('Mismatched replay input at '+name)
+  ####
+  result.update(anchor=item['anchor'], reviewed=reviewed, attachment=notice(cfg))
   geometry = source['geometry']
   area = geometry.get('exit_area_m2') or geometry['throat']['area_m2']
   diameter = 2.*sqrt(area/pi)
@@ -85,6 +102,11 @@ def _profile(name, meta, data, item):
   if route == 'free':
     if not data['crosswind_mps']:
       result['windows'] = list(_windows(meta, item))
+      for ratio, point in zip(RATIOS, result['windows'], strict=True):
+        if canonical_digest(cfg.with_density_window(ratio)) != point['digest']:
+          raise ValueError('Changed expansion input at '+name)
+        ####
+      ####
     ####
     return result
   ####
@@ -97,6 +119,13 @@ def _profile(name, meta, data, item):
   if data['status'] != 'modeled' or route not in ('train', 'bulk', 'subsonic', 'matched'):
     raise ValueError('Unknown flow at '+name)
   ####
+  return retained(name, data, item, result, [g[:2] for g in gas.FINE_GRIDS], 1)
+####
+
+
+def retained(name, data, item, result, controls, primary):
+  """Reconcile the same shell and cycle inventories for each pressure model."""
+  route = data['route']
   metrics, cuts = [], []
   for key in LEVEL_KEYS:
     span = item['readings'][key][1]
@@ -112,8 +141,9 @@ def _profile(name, meta, data, item):
     trials = item['trials']
     counts = [t[3] for t in trials]
     distances = [t[4] for t in trials]
-    if (len(trials) != 9 or any(t[2] != DECAY for t in trials) or len(item['cells']) != data['complete_cells']
-        or data['complete_cells'] != counts[1] or data['shock_end_m'] != distances[1]
+    if ([(t[0], t[1]) for t in trials] != controls
+        or any(t[2] != DECAY for t in trials) or len(item['cells']) != data['complete_cells']
+        or data['complete_cells'] != counts[primary] or data['shock_end_m'] != distances[primary]
         or (min(counts), max(counts)) != (data['decay_minimum_cells'], data['decay_maximum_cells'])
         or (min(distances), max(distances)) != (data['decay_earliest_m'], data['decay_latest_m'])):
       raise ValueError('Incomplete evidence for pressure decay at '+name)
@@ -174,11 +204,62 @@ def _profile(name, meta, data, item):
 ####
 
 
-def study(records, gamma, temperature):
-  designs, pairs = {}, {}
+def _templates(meta):
+  """Store one set of exact nozzle and air inputs across all nine supplies."""
+  bases = meta['bases']
+  first = next(iter(bases.values()))
+  common = {k: v for k, v in first.items() if all(k in base and base[k] == v for base in bases.values())}
+  changing = {name: {k: v for k, v in base.items() if k not in common} for name, base in bases.items()}
+  return dict(common=common, settings=changing, additional=meta.get('review', {}).get('additional', []))
+####
+
+
+def _pressure_trials(pair, raw_still, raw_wind):
+  """Keep single-grid candidates separate from supported plume endpoints."""
+  still, wind = pair[0], pair[50]
+  if not raw_still and not raw_wind:
+    if still['route'] == 'train' or still['route'] == 'bulk' and still['train_status'] != 'sonic-exit':
+      raise ValueError('Missing pressure trials at '+still['case_id'])
+    ####
+    return []
+  ####
+  grids = gas.FINE_GRIDS if still['reviewed'] else gas.GRIDS
+  if (still['route'] != wind['route'] or still['train_status'] != wind['train_status']
+      or wind['reviewed'] != still['reviewed'] or len(raw_still) != len(grids) or len(raw_wind) != len(grids)):
+    raise ValueError('Mismatched pressure decisions at '+still['case_id'])
+  ####
+  rows = []
+  for a, b, (rings, divisor, budget) in zip(raw_still, raw_wind, grids, strict=True):
+    n, step, stop, count, x, mach = a
+    y = b[4]
+    if ((n, step) != (rings, divisor) or a[:4] != b[:4] or mach != b[5] or not isfinite(mach) or mach <= 0.
+        or not isinstance(count, int) or count < 0
+        or (stop == DECAY and (not count or any(v is None or not isfinite(v) or v <= 0. for v in (x, y))))
+        or (stop != DECAY and (x is not None or y is not None))):
+      raise ValueError('Invalid standard pressure trial at '+still['case_id'])
+    ####
+    rows.append([rings, divisor, budget, stop, count, x, y, mach])
+  ####
+  if (still['route'] == 'train') != all(r[3] == DECAY for r in rows):
+    raise ValueError('Inconsistent pressure outcome at '+still['case_id'])
+  ####
+  return rows
+####
+
+
+def reference_study(records, gamma, temperature, *, include_transfers=False) -> dict:
+  designs, pairs, controls = {}, {}, {}
+  sources = None
   for name, meta, data, item in records:
     if data['gamma'] != gamma or data['reservoir_K'] != temperature:
       continue
+    ####
+    if sources is None:
+      sources = _templates(meta)
+    ####
+    if (dict(sources['common'], **sources['settings'][item['anchor']]) != meta['bases'][item['anchor']]
+        or sources['additional'] != meta.get('review', {}).get('additional', [])):
+      raise ValueError('Changed solver template at '+name)
     ####
     key, condition, speed = item['design'], item['condition'], data['crosswind_mps']
     signature = tuple(data[k] for k in ('nozzle', 'area_ratio', 'lip_angle_deg', 'exit_diameter_m'))
@@ -188,11 +269,16 @@ def study(records, gamma, temperature):
       raise ValueError('Repeated or incompatible profile at '+name)
     ####
     pair[int(speed)] = _profile(name, meta, data, item)
+    if include_transfers and data['route'] not in ('free', 'rejected'):
+      pair[int(speed)].update(cell_transfers=[c[2] for c in item['cells']], recovery=item['recovery'])
+    ####
+    controls[key+'/'+condition, int(speed)] = item['trials']
   ####
   conditions = {k.split('/')[1] for k in pairs}
   if len(designs) != 21 or len(conditions) != 21 or len(pairs) != 441 or 'vacuum' not in conditions:
     raise ValueError('Incomplete nozzle and atmospheric coverage')
   ####
+  pressure = {}
   for key, pair in pairs.items():
     if key.endswith('/vacuum'):
       if set(pair) != {0} or pair[0]['route'] != 'free':
@@ -209,8 +295,294 @@ def study(records, gamma, temperature):
         [a[2:] for a in pair[0]['cycles']] != [a[2:] for a in pair[50]['cycles']]):
       raise ValueError('Wind changed the peak departures at '+key)
     ####
+    if checks := _pressure_trials(pair, controls[key, 0], controls[key, 50]):
+      pressure[key] = checks
+    ####
   ####
-  return dict(gamma=gamma, temperature=temperature, levels=LEVELS, ratios=RATIOS, tip=TIP, columns=COLUMNS, designs=designs, pairs=pairs)
+  data = dict(gamma=gamma, temperature=temperature, levels=LEVELS, ratios=RATIOS,
+              tip=TIP, columns=COLUMNS, designs=designs, pairs=pairs, sources=sources, pressure=pressure)
+  return data
+####
+
+
+def study(records, gamma, temperature):
+  return _with_trials(reference_study(records, gamma, temperature))
+####
+
+
+def _check_inlet(data, name, original, fields, trials, plan):
+  group = plan['atlas']
+  if not fields:
+    return
+  ####
+  ref, = (t for t in trials if t['trial'] == 'radial-'+str(group['field_rings']))
+  for w, current in fields.items():
+    reference = original[w]
+    if (current['input']['total_temperature_K'] != data['temperature'] or current['input']['gas']['gamma'] != data['gamma']
+        or any(current[k] != reference[k] for k in ('guide_id', 'crosswind_mps', 'nozzle', 'area_ratio',
+                                                 'lip_angle_deg', 'exit_diameter_m', 'ambient_Pa', 'ambient_K'))
+        or current['route'] != 'train' or current['discharge'] != reference['discharge']
+        or current['mixed_rings'] != group['field_rings'] or current['mixed_handoff_diameters'] != ref['handoff_D']
+        or current['complete_cells'] != len(current['cycles']) or current['cell_error_bound'] > plan['controls']['flux_limit']):
+      raise ValueError('Mismatched atmosphere or nozzle at '+name)
+    ####
+    path = 'wind_decay_m' if w else 'still_decay_m'
+    values = [t[path] for t in trials]
+    counts = [t['completed_cycles'] for t in trials]
+    if (current['shock_end_m'] != ref[path] or current['complete_cells'] != ref['completed_cycles']
+        or (min(values), max(values)) != (current['decay_earliest_m'], current['decay_latest_m'])
+        or (min(counts), max(counts)) != (current['decay_minimum_cells'], current['decay_maximum_cells'])):
+      raise ValueError('Mismatched conditional endpoint at '+name)
+    ####
+  ####
+####
+
+
+def bind_mixed(data, saved, *, complete=True):
+  """Pair the conditional runs only with identical nozzles, ambient states and supply."""
+  from scripts.mixed_trials import protocol
+
+  plan = protocol()
+  group = plan['atlas']
+  supply = saved.get('supply', group)
+  if ((data['gamma'], data['temperature']) != (supply['gamma'], supply['temperature_K'])
+      or saved['protocol_sha256'] != plan['digest']
+      or (complete and len(saved['launches']) != supply['launches'])):
+    raise ValueError('Wrong supply, protocol or number of mixed starts')
+  ####
+  linked = {}
+  names = {pair[0]['guide_id']: key for key, pair in data['pairs'].items()}
+  order = ['radial-'+str(n) for n in group['rings']]+[r[0] for r in group['changes']]
+  for name, study in saved['launches'].items():
+    targets = study.get('guide_ids', {'0': name+'-still', '50': name+'-wind'})
+    key = names[targets['0']]
+    original = data['pairs'][key]
+    trials, state = study['trials'], study['status']
+    if (key in linked or set(original) != {0, 50} or original[50]['guide_id'] != targets['50']
+        or any(t['source_id'] != name or t['gamma'] != data['gamma'] for t in trials) or [v['trial'] for v in trials] != order):
+      raise ValueError('Changed mixed launch at '+name)
+    ####
+    passed = all(t['stop'] == DECAY for t in trials)
+    caution = any(t['caution'] for t in trials)
+    expected = 'incomplete-pressure' if not passed else 'local-pressure-gain' if caution else 'conditional'
+    fields = {int(w): item for w, item in study['fields'].items()}
+    if state != expected or (state == 'conditional' and set(fields) not in ({0}, {0, 50})) or (
+        state != 'conditional' and fields):
+      raise ValueError('Unsupported mixed geometry at '+name)
+    ####
+    if fields and fields[0]['mixed_handoff_diameters'] != study['scale']:
+      raise ValueError('Changed pressure handoff at '+name)
+    ####
+    _check_inlet(data, name, original, fields, trials, plan)
+    linked[key] = dict(study, fields=fields)
+  ####
+  return dict(data, mixed=linked)
+####
+
+
+def _verify_start(name, study, fields, expected):
+  start = study['startup']
+  method = start['selected']
+  contact = start['contact']
+  candidates = ['original', 'ramp']+(['contact'] if contact is not None else [])
+  if (method not in candidates or start['used'] != bool(fields) or start['used'] != (method != 'original')
+      or start['steps_per_ring'] != 40 or start['alternate_steps_per_ring'] != 100
+      or start[method]['trials'] != study['trials'] or start[method]['unattempted'] != study['unattempted']
+      or start[method]['status'] != study['status']):
+    raise ValueError('Unrelated pressure startup at '+name)
+  ####
+  labels = None
+  for key in candidates:
+    attempt = start[key]
+    rows, pending, checks = attempt['trials'], attempt['unattempted'], attempt['checks']
+    order = [r['trial'] for r in rows]+pending
+    if labels is None:
+      labels = order
+    ####
+    good = attempt['status'] == 'conditional'
+    valid = not pending and all(t['stop'] == DECAY and t['caution'] is False for t in rows)
+    if (len(order) != expected or len(rows) < 2 or order != labels or len(set(order)) != expected
+        or any(r['source_id'] != name or r['production_allowed'] != 'no' for r in rows+checks)
+        or good != (key == method and start['used']) or (checks and key == 'original')
+        or (valid != bool(checks)) or (checks and [r['trial'] for r in checks] != ['radial-12', 'radial-32'])
+        or (valid and good != all(r['repeatable'] for r in checks))):
+      raise ValueError('Incomplete startup evidence at '+name)
+    ####
+  ####
+  if contact is not None and not any(r['stop'] == 'contact' for r in start['ramp']['trials']+start['ramp']['checks']):
+    raise ValueError('No reversing contact for this retry')
+  ####
+  for field in fields.values():
+    settings = field['input']['march']
+    if (settings.get('pressure_ramp_steps_per_ring') != start['steps_per_ring']
+        or settings.get('axial_relaxation') != ('two-sided' if method == 'contact' else None)):
+      raise ValueError('Changed pressure ramp evidence for '+name)
+    ####
+  ####
+####
+
+
+def _verify_history(name, study, fields, expected):
+  """Match a longer march to the exact earlier pressure and startup records."""
+  tail = study.get('march_tail')
+  if tail:
+    from scripts import validate_march_tail
+
+    if 'restart' in study:
+      raise ValueError('Competing pressure continuations at '+name)
+    ####
+    previous = dict(tail['previous'], budget=study['budget'])
+    if 'startup' in study:
+      previous['startup'] = study['startup']
+    ####
+    _verify_history(name, previous, {}, expected)
+    validate_march_tail.verify(name, previous, tail, fields, expected)
+    selected = tail if tail['used'] else previous
+    if any(selected[k] != study[k] for k in ('status', 'trials', 'unattempted')):
+      raise ValueError('Wrong 64-ring continuation selected at '+name)
+    ####
+    return
+  ####
+  retry = study.get('restart')
+  if retry:
+    from scripts import validate_inlet_restart
+
+    previous = dict(retry['previous'])
+    for key in ('startup', 'budget'):
+      if key in study:
+        previous[key] = study[key]
+      ####
+    ####
+    _verify_history(name, previous, {}, expected)
+    validate_inlet_restart.verify(name, previous, retry, fields, expected)
+    selected = retry if retry['used'] else previous
+    if any(selected[k] != study[k] for k in ('status', 'trials', 'unattempted')):
+      raise ValueError('Incorrect inlet restart selected at '+name)
+    ####
+    return
+  ####
+  extension = study.get('budget')
+  if extension is None:
+    if 'startup' in study:
+      _verify_start(name, study, fields, expected)
+    ####
+    return
+  ####
+  from scripts import validate_march_budget as longer
+
+  previous = extension['previous']
+  startup = study.get('startup')
+  if startup:
+    _verify_start(name, dict(previous, startup=startup), {}, expected)
+  ####
+  method = 'contact' if startup and startup['contact'] else 'ramp' if startup else 'original'
+  parent = startup[method] if startup else previous
+  spec = longer.specification()
+  if (extension['protocol_sha256'] != spec['digest'] or extension['max_steps'] != spec['extended_steps']
+      or extension['method'] != method or not any(v['stop'] == spec['trigger'] for v in parent['trials']+parent['checks'])):
+    raise ValueError('Unrelated march extension at '+name)
+  ####
+  selected = extension if extension['used'] else previous
+  rows, pending, checks = extension['trials'], extension['unattempted'], extension['checks']
+  complete = not pending and all(t['stop'] == DECAY and t['caution'] is False for t in rows)
+  accepted = complete and all(t['repeatable'] for t in checks)
+  if (any(selected[k] != study[k] for k in ('status', 'trials', 'unattempted'))
+      or extension['used'] != bool(fields) or extension['used'] != accepted
+      or accepted != (extension['status'] == 'conditional') or len(rows)+len(pending) != expected
+      or [r['trial'] for r in rows]+pending != [r['trial'] for r in parent['trials']]+parent['unattempted']
+      or any(r['source_id'] != name or r['production_allowed'] != 'no' for r in rows+checks)
+      or [r['trial'] for r in checks] != (['radial-12', 'radial-32'] if complete and startup else [])):
+    raise ValueError('Incomplete longer march evidence at '+name)
+  ####
+  longer.check_previous(dict(previous=parent, march_extension=spec), dict(extension, startup_checks=checks))
+  for field in fields.values():
+    settings = field['input']['march']
+    if (settings['max_steps'] != spec['extended_steps'] or settings['max_cells'] != spec['cell_limit']
+        or settings.get('pressure_ramp_steps_per_ring') != (40 if startup else None)
+        or settings.get('axial_relaxation') != ('two-sided' if method == 'contact' else None)):
+      raise ValueError('Changed march settings for '+name)
+    ####
+  ####
+####
+
+
+def bind_inlets(data, outside, cones, choked, *, complete=True):
+  """Join the remaining pressure trials without replacing the two original cone failures."""
+  from scripts.mixed_trials import protocol
+
+  plan = protocol()
+  if (data['gamma'], data['temperature']) != (1.4, 800.):
+    raise ValueError('Supplementary inlets require the reference supply')
+  ####
+  names = {pair[0]['guide_id']: key for key, pair in data['pairs'].items()}
+  extra = {}
+  for model, entries in (('outer', outside), ('extended', cones), ('sonic', choked)):
+    for name, study in entries.items():
+      key = names[name+'-still']
+      original = data['pairs'][key]
+      previous = data['mixed'].get(key)
+      trials = study['trials']
+      pending = study.get('unattempted', [])
+      expected = 15 if model == 'extended' else 10
+      if (key in extra or set(original) != {0, 50} or original[50]['guide_id'] != name+'-wind'
+          or (previous is not None) != (model == 'extended') or (previous and previous['fields'])
+          or (model == 'outer' and study['reference']['exit_mach'] != original[0]['exit_mach'])
+          or len(trials)+len(pending) != expected or len(trials) < 2 or (pending and model != 'outer')
+          or len(set([r['trial'] for r in trials]+pending)) != expected
+          or any(t['source_id'] != name or t['gamma'] != data['gamma'] or t['production_allowed'] != 'no'
+                 or any(t[k] != original[0][k] for k in ('ambient_Pa', 'area_ratio', 'nozzle'))
+                 for t in trials)):
+        raise ValueError('Invalid supplementary inlet at '+name)
+      ####
+      valid = all(t['stop'] == DECAY and t['caution'] is False for t in trials)
+      fields = {int(speed): f for speed, f in study['fields'].items()}
+      if ((valid and pending) or valid != (study['status'] == 'conditional')
+          or (valid and set(fields) not in ({0}, {0, 50})) or (not valid and fields)):
+        raise ValueError('Unsupported supplementary field at '+name)
+      ####
+      _check_inlet(data, name, original, fields, trials, plan)
+      profiles = {w: dict(f, pressure_study=model, pressure_trial_count=len(trials)) for w, f in fields.items()}
+      extra[key] = dict(model=model, status=study['status'], trials=trials, unattempted=pending, fields=profiles,
+                        scale=trials[0]['handoff_D'])
+      if any(k in study for k in ('startup', 'budget', 'restart', 'march_tail')):
+        if model != 'outer':
+          raise ValueError('Inapplicable pressure follow-up for '+name)
+        ####
+        _verify_history(name, study, fields, expected)
+        for record in ('startup', 'budget', 'restart', 'march_tail'):
+          if record in study:
+            extra[key][record] = study[record]
+          ####
+        ####
+      ####
+    ####
+  ####
+  if complete:
+    selected = {k for k, pair in data['pairs'].items() if pair[0]['route'] in ('train', 'bulk')}
+    if (len(selected) != 347 or len(outside) != 221 or len(choked) != 1 or len(cones) != 2
+        or set(extra) | set(data['mixed']) != selected):
+      raise ValueError('Missing pressure controls for the reference nozzles')
+    ####
+  ####
+  return dict(data, inlets=extra)
+####
+
+
+def _with_trials(data):
+  from scripts import coverage_mixed, coverage_mixed_supplies as extra
+
+  supply = data['gamma'], data['temperature']
+  if supply == (1.4, 800.):
+    from scripts import coverage_sonic_face, validate_mixed_cones, validate_mixed_extremes
+    middle = bind_mixed(data, coverage_mixed.read_study())
+    direct = coverage_sonic_face.read_study()[0]
+    return bind_inlets(middle, validate_mixed_extremes.available()[1], validate_mixed_cones.read_study()['launches'],
+                       {'T2-sonic-G2-under': direct['T2-sonic-G2-under']})
+  ####
+  if extra.supply_config(*supply):
+    return bind_mixed(data, extra.read_study(*supply))
+  ####
+  return data
 ####
 
 
@@ -219,8 +591,32 @@ def _payload(data):
 ####
 
 
+def render_winds(template, data):
+  """Share section cuts, color scales and the self-contained 3D inspector."""
+  inspector = TEMPLATE.resolve().parents[1]/'src/exhaust_plume/products/plume_parts.html'
+  page = with_section_geometry(template.read_text(encoding='utf-8'))
+  for marker, replacement in (
+      ('/* WIND_STYLES */', TEMPLATE.with_name('coverage_winds.css').read_text(encoding='utf-8').rstrip()),
+      ('/* WIND_CONTROLS */', TEMPLATE.with_name('coverage_winds.js').read_text(encoding='utf-8').rstrip()),
+      ('/* SECTION_COMPARISON */', TEMPLATE.with_name('coverage_slices.js').read_text(encoding='utf-8').rstrip()),
+      ('/* REGION_VIEWER */', _payload(inspector.read_text(encoding='utf-8'))),
+      ('/* WIND_DATA */', _payload(data))):
+    if page.count(marker) != 1:
+      raise ValueError('Expected one '+marker+' marker')
+    ####
+    page = page.replace(marker, replacement)
+  ####
+  return page
+####
+
+
 def render(data, others=()):
   template = with_section_geometry(TEMPLATE.read_text(encoding='utf-8'))
+  section = '/* SECTION_COMPARISON */'
+  if template.count(section) != 1:
+    raise ValueError('Expected one section comparison marker')
+  ####
+  template = template.replace(section, TEMPLATE.with_name('coverage_slices.js').read_text(encoding='utf-8').rstrip())
   marker = '/* PAIRED_PLUMES */'
   extra = '<!-- SUPPLY_CASES -->'
   if template.count(marker) != 1 or template.count(extra) != 1:
@@ -233,7 +629,7 @@ def render(data, others=()):
   for choice in others:
     key = (choice['gamma'], choice['temperature'])
     if (key in seen or choice['designs'] != data['designs'] or choice['pairs'].keys() != data['pairs'].keys()
-        or any(choice[k] != data[k] for k in ('levels', 'ratios', 'tip', 'columns'))):
+        or any(choice[k] != data[k] for k in ('levels', 'ratios', 'tip', 'columns', 'sources'))):
       raise ValueError('Incompatible supply comparison')
     ####
     seen.add(key)
@@ -242,10 +638,11 @@ def render(data, others=()):
         raise ValueError('Changing the supply changed the surrounding air at '+case)
       ####
     ####
-    tag = f'<script type="application/json" data-supply="{key[0]:g}-{key[1]:g}">'
-    pages.append(tag+_payload(choice)+'</script>')
+    tag = f'<script type="application/octet-stream" data-supply="{key[0]:g}-{key[1]:g}">'
+    other = _payload({k: v for k, v in choice.items() if k != 'sources'}).encode('utf-8')
+    pages.append(tag+b64encode(zlib.compress(other, 6)).decode('ascii')+'</script>')
   ####
-  if pages and seen != set(product(gas.GAMMAS, gas.TEMPERATURES)):
+  if pages and seen not in (set(product(gas.GAMMAS, gas.TEMPERATURES)), set(product(gas.GAMMAS, [800.]))):
     raise ValueError('Incomplete gas and temperature comparison')
   ####
   inspector = Path(__file__).resolve().parents[1]/'src/exhaust_plume/products/plume_parts.html'
@@ -258,14 +655,16 @@ def render(data, others=()):
 ####
 
 
-def comparison(gamma, temperature, *, all_gases=False):
-  if not all_gases:
+def comparison(gamma, temperature, *, all_gases=False, all_ratios=False):
+  if not (all_gases or all_ratios):
     return render(study(_records(SOURCE), gamma, temperature))
   ####
   groups = defaultdict(list)
   for record in _records(SOURCE):
     data = record[2]
-    groups[data['gamma'], data['reservoir_K']].append(record)
+    if all_gases or data['reservoir_K'] == temperature:
+      groups[data['gamma'], data['reservoir_K']].append(record)
+    ####
   ####
   first = study(groups.pop((gamma, temperature)), gamma, temperature)
   return render(first, (study(groups.pop(key), *key) for key in sorted(groups)))
@@ -282,10 +681,11 @@ def main():
   args = parser.parse_args()
   dest = args.output.resolve()
   if (dest.suffix != '.html' or dest in (SOURCE.resolve(), TEMPLATE.resolve())
-      or (dest == OUTPUT.resolve() and (args.all_gases or (args.gamma, args.temperature) != (1.4, 800.)))):
+      or (dest == OUTPUT.resolve() and (args.gamma, args.temperature) != (1.4, 800.))):
     parser.error('Use a separate HTML file for additional gases or a different default.')
   ####
-  page = comparison(args.gamma, args.temperature, all_gases=args.all_gases)
+  all_gases = args.all_gases or dest == OUTPUT.resolve()
+  page = comparison(args.gamma, args.temperature, all_gases=all_gases)
   if args.check:
     if dest.read_text(encoding='utf-8') != page:
       raise ValueError('Outdated wind comparison')
@@ -295,7 +695,7 @@ def main():
       tmp.write_text(page, encoding='utf-8')
     ####
   ####
-  scale = 9 if args.all_gases else 1
+  scale = 9 if all_gases else 1
   print(f'Compared {420*scale:,} wind pairs and {21*scale} vacuum launches in {dest.name}.')
 ####
 

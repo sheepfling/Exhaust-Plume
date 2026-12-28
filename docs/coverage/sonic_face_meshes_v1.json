@@ -1,0 +1,32 @@
+{
+  "data_sha256": "0a4b4d38fa0ae084ca40f7cae69dbbea5a73b826b3d9a889e269828faf823606",
+  "launches": 40,
+  "withheld": 52,
+  "fields": 60,
+  "files": 240,
+  "meshes": 3072,
+  "components": 3128,
+  "triangles": 31265432,
+  "cells": 1176,
+  "shared_faces": 2232,
+  "inventory_error": 7.009e-8,
+  "partition_error": 1e-11,
+  "mirror_error": 1e-11,
+  "volumes": {
+    "band": {
+      "meshes": 600,
+      "peak": 0.00296948,
+      "case_id": "sonic-face-3.67-mixed1.0-buffer0.5-mixed-radial-32-wy0.0-wz0.0"
+    },
+    "layer": {
+      "meshes": 120,
+      "peak": 0.000745676,
+      "case_id": "T2-sonic-G2-under-g1.4-t1500-mixed-radial-32-wy50.0-wz0.0"
+    },
+    "cell": {
+      "meshes": 2352,
+      "peak": 0.00378249,
+      "case_id": "T2-sonic-G2-under-g1.4-t500-mixed-radial-32-wy0.0-wz0.0"
+    }
+  }
+}

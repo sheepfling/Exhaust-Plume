@@ -313,7 +313,7 @@ def reviewed(inputs, checks):
     name = row['guide_case_id']
     entry, trials = entries[name], checks[name]
     retained = fine.accepted(trials)
-    cfg = FullPlumeCase.model_validate_json(json.dumps(entry['input']), strict=True).with_pressure_checks(fine=True)
+    cfg = FullPlumeCase.model_validate_json(json.dumps(entry['input']), strict=True).with_pressure_checks(extended=True)
     for _, _, _, _, arc, _ in trials:
       if arc is not None and not 0. < arc < entry['regions'][0][0]:
         raise ValueError('Pressure arc outside the plume at '+name)
@@ -323,10 +323,11 @@ def reviewed(inputs, checks):
     if retained:
       quantities = (3, 3, 4, 4)
       for key, index, compare in zip(SPREAD, quantities, (min, max, min, max), strict=True):
-        spread[key] = compare(entry[key], trials[0][index], trials[1][index])
+        spread[key] = compare(entry[key], *(trial[index] for trial in trials))
       ####
     ####
-    yield dict(row, **{'guide_'+key: v for key, v in spread.items()}, stop_384=trials[0][2], stop_512=trials[1][2],
+    yield dict(row, **{'guide_'+key: v for key, v in spread.items()},
+               **{f'stop_{trial[0]}': trial[2] for trial in trials},
                guide_pressure_trials=row['pressure_trials']+len(trials),
                guide_selected_digest_sha256=canonical_digest(cfg),
                guide_result='train' if retained else 'bulk',
@@ -337,7 +338,7 @@ def reviewed(inputs, checks):
 
 
 def confirm(rows, fine_trials, estimates):
-  """Join the nine-trial decision to each published size, including disputed trains."""
+  """Join the ten-trial decision to each published size, including disputed trains."""
   decisions = {row['guide_case_id']: row for row in rows}
   remaining = {(k, n) for k in decisions for n in fine.FINE}
   worst = {k: v['trial_flux_error_bound'] for k, v in decisions.items()}
@@ -366,7 +367,7 @@ def confirm(rows, fine_trials, estimates):
     ####
     row, level = decisions[key], float(item['at_least'])
     retained = row['guide_result'] == 'train'
-    expected = 'nine-trial-decay' if retained else 'lost-on-refinement'
+    expected = 'ten-trial-decay' if retained else 'lost-on-refinement'
     if ((key, level) not in pending or item['fine_pressure'] != expected or item['route'] != row['guide_result']
         or item['input_digest_sha256'] != row['guide_selected_digest_sha256']
         or item['source_digest_sha256'] != row['guide_selected_digest_sha256']

@@ -213,8 +213,8 @@ function inspect(page) {
       }
       const revised={...c,case_id:name,trials:[...c.trials],route:'train'};
       viewer.applyReview(revised,review);
-      assert.equal(revised.trials.length,9);
-      assert.deepEqual(revised.trials.slice(-2).map(t=>t[0]),[384,512]);
+      assert.equal(revised.trials.length,10);
+      assert.deepEqual(revised.trials.slice(-3).map(t=>t[0]),[384,512,1024]);
       checked++;
       if (revised.route==='train') {
         assert(revised.trials.every(t=>t[2]==='pressure-oscillation-decayed' && t[4]>0));

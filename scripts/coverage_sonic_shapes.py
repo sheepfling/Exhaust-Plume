@@ -1,8 +1,8 @@
 """Explore pressure waves after a choked opening across the entire size guide.
 
 Keep each original pressure-adjustment estimate. For the identical source
-and wind, compare three assumed starts on nine pressure trials apiece.
-Only report a cross-start decay range when all 27 trials reach decay.
+and wind, compare three assumed starts on ten pressure trials apiece.
+Only report a cross-start decay range when all 30 trials reach decay.
 """
 
 from __future__ import annotations
@@ -27,7 +27,7 @@ from scripts.coverage_sections import SURFACES
 from scripts.coverage_sizes import COLUMNS
 from scripts.coverage_sonic import DROPS, PRIMARY, sonic_case
 
-PRESSURE_KEYS = (*ORIGINAL_KEYS, 384, 512)
+PRESSURE_KEYS = (*ORIGINAL_KEYS, 384, 512, 1024)
 DECAY = 'pressure-oscillation-decayed'
 LAUNCH = ('interface_m', 'interface_min_axial_mach', 'maximum_local_stagnation_excess', 'maximum_cycle_stagnation_change')
 EXTRA = ('original_case_id', 'original_input_sha256', 'sonic_log_density_drop', 'conditional_launch',
@@ -36,8 +36,8 @@ EXTRA = ('original_case_id', 'original_input_sha256', 'sonic_log_density_drop', 
          'bulk_ten_percent_path_m', 'bulk_ten_percent_width_m', 'bulk_ten_percent_volume_m3')
 
 
-def cases():
-  rows = [r for r in shapes.guide() if r['train_status'] == 'sonic-exit']
+def cases(inputs=None):
+  rows = [r for r in (shapes.guide() if inputs is None else inputs) if r['train_status'] == 'sonic-exit']
   if (len(rows) != 376 or sum(r['suite'] != 'gas' for r in rows) != 130
       or any(r['status'] != 'modeled' or r['route'] != 'bulk' or r['discharge'] != 'sonic' for r in rows)):
     raise ValueError('Incomplete set of sonic controls')
@@ -95,8 +95,8 @@ def _resolve(row, seed, core):
 
 
 def refined_start(base, drop):
-  """Keep the original seven trials and require decay at 384 and 512 rings too."""
-  return sonic_case(base, drop).with_pressure_checks(fine=True)
+  """Keep the original seven trials and require decay at 384, 512 and 1024 rings too."""
+  return sonic_case(base, drop).with_pressure_checks(extended=True)
 ####
 
 

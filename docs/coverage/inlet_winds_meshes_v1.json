@@ -1,0 +1,33 @@
+{
+  "data_sha256": "1d88c2ea881fbf6ca403f854275830236388b39148eb3ced7c4f9e82bd32a5a3",
+  "launches": 232,
+  "withheld": 0,
+  "fields": 928,
+  "files": 3712,
+  "meshes": 44856,
+  "components": 45784,
+  "triangles": 654471244,
+  "cells": 16860,
+  "shared_faces": 31864,
+  "inventory_error": 9.138e-8,
+  "partition_error": 1e-11,
+  "mirror_error": 1e-11,
+  "volumes": {
+    "band": {
+      "meshes": 9280,
+      "peak": 0.00341154,
+      "case_id": "geometry-2-pressure-3-mixed-radial-32-wy0.0-wz0.0"
+    },
+    "layer": {
+      "meshes": 1856,
+      "peak": 0.00111403,
+      "case_id": "T2-round64-G2-P4-mixed-radial-32-wy0.0-wz0.0-wx50.0"
+    },
+    "cell": {
+      "meshes": 33720,
+      "peak": 0.00368998,
+      "case_id": "T2-roundM136-G2-under-mixed-radial-32-wy0.0-wz0.0-wx50.0"
+    }
+  },
+  "windows": 0
+}

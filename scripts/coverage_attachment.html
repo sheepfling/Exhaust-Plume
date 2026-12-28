@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Does the flow fill the exit? · Radiant Plume</title>
+<style>
+:root{--ink:#102f43;--sub:#466075;--sea:#006957;--line:#d4dfe4;--sky:#2167a3;--flag:#934009}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);background:#eff4f5;font:16px/1.45 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main,.inside{width:min(94%,1160px);margin:auto}header{padding:24px 0;background:var(--ink);color:white}
+header strong{font-size:12px;letter-spacing:.15em;color:#9be1d5}header p{max-width:77ch;color:#deedf6}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(29px,4vw,45px);letter-spacing:-.04em;line-height:1.12;margin:7px 0}h2{font-size:21px;letter-spacing:-.025em}h3{font-size:16px}
+section{border-radius:13px;background:white;border:1px solid var(--line);padding:20px;margin:15px 0}small,.note,dt,.info,label{font-size:14px;color:var(--sub)}
+a{color:var(--sea);font-weight:650;text-underline-offset:3px}select,input,button,.link{display:block;color:var(--ink);border:1px solid #9cb3c1;background:white;border-radius:6px;font:600 14px system-ui;padding:9px 10px;max-width:100%;min-height:40px}
+select,input{width:100%;margin-top:5px}label{font-weight:650;min-width:0}input[type=search]{font-weight:450}
+button,.link{cursor:pointer;text-decoration:none}button:hover,.link:hover{background:#e7f2f1}button:disabled{cursor:default;color:#758493;background:#f7f9f9}
+.filters,.metrics,.two{display:grid;gap:12px;align-items:start;grid-template-columns:repeat(4,minmax(0,1fr))}
+.two>*,.row>*{min-width:0;max-width:100%}.two{grid-template-columns:1.14fr 1fr;gap:22px}.row{display:flex;justify-content:space-between;flex-wrap:wrap;gap:9px;align-items:center}
+.note{margin:8px 0}.note:last-child{margin-bottom:0}.alert{border-left:4px solid var(--sea);margin:14px 0;padding:11px 14px;background:#e7f4f1;border-radius:4px;font-size:15px}
+.caution{border-color:var(--flag);background:#fff2e5}.metrics{margin:11px 0 0;gap:8px}.metrics div{background:#f3f7f8;border-radius:8px;padding:11px 12px;min-width:0}
+dd{font-weight:680;font-size:clamp(17px,2vw,22px);margin:2px 0;letter-spacing:-.03em}dt{font-size:13px}dd,td:first-child{overflow-wrap:anywhere}
+.visual{width:100%;background:#f6f9fa;border:1px solid #e4ebee;border-radius:8px;display:block;margin:10px 0}
+svg text{font:14px system-ui;fill:var(--ink)}.strong{font-weight:700}table{width:100%;font-size:14px;border-collapse:collapse;white-space:nowrap;text-align:right}
+th,td{padding:8px 9px;border-bottom:1px solid var(--line)}th{font-size:13px;color:var(--sub)}th:first-child,td:first-child{text-align:left}
+.scroll{overflow:auto;margin:10px 0}#catalogue tbody tr[aria-current=true]{background:#e2f3ef}#catalogue button{font-size:13px;border:0;text-align:left;color:var(--sea);background:none;text-decoration:underline;padding:2px;min-height:31px}
+section p+p{margin-top:9px}section h2+p{margin-top:7px}summary{font-weight:700;cursor:pointer}.source{overflow-wrap:anywhere;margin-top:14px}
+[hidden]{display:none!important}.case{font-weight:600;font-size:13px;overflow-wrap:anywhere}
+:focus-visible{outline:3px solid #ac610c;outline-offset:3px}
+@media(max-width:850px){.filters,.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.two{grid-template-columns:minmax(0,1fr);gap:13px}section{padding:15px}svg.visual{max-width:550px;margin:10px auto}}
+@media(max-width:480px){body{font-size:14px}section{padding:12px;margin:10px 0}.filters{gap:10px}.metrics div{padding:8px}h2{font-size:19px}.note,.alert{font-size:13px}dt{font-size:12px}button,select,.link{padding:8px;font-size:13px}}
+</style></head>
+<body>
+<header><div class="inside"><strong>RADIANT PLUME &nbsp; / &nbsp; NOZZLE PRESSURE</strong>
+<h1>Does the gas fill the nozzle exit?</h1>
+<p>In a strongly overexpanded nozzle the flow can leave the wall early. Check that assumption before using the size, temperature or shock cells of a plume calculated with the full exit area.</p>
+</div></header>
+<main>
+<section aria-label="Selected operating point">
+<div class="row"><div><h2 id="heading"></h2><p class="case" id="case"></p></div>
+<div class="row"><button id="other">Compare wind</button><a id="guide" class="link">Open size guide ↗</a><button id="change">Change case ↓</button></div></div>
+<div id="status" class="alert" role="status"></div>
+<dl class="metrics" id="setup"></dl><p class="note" id="context"></p>
+</section>
+<section><div class="two">
+<div><h2>Possible separation along the wall</h2>
+<svg class="visual" id="geometry" viewBox="0 0 508 278" role="img" aria-label="Axial section of the contoured nozzle"></svg>
+<p id="point" class="note"></p>
+<div class="scroll"><table id="at" aria-label="Ideal upstream state"></table></div></div>
+<div><h2>Exit pressure limit</h2>
+<svg class="visual" id="pressure" viewBox="0 0 508 278" role="img" aria-label="Comparison of total pressure ratios with the empirical exit limit"></svg>
+<p class="note" id="test"></p>
+<div class="scroll"><table id="limit" aria-label="Exit pressure ratios"></table></div>
+</div></div>
+<p class="note">Both checks assume turbulent flow. They use different measurements and have different ranges. Neither supplies a separated plume or certifies attachment.</p>
+</section>
+<section><div class="row"><h2>Plume with the original discharge</h2><label>Local exhaust by mass<select id="level"></select></label></div>
+<p id="basis" class="note"></p><dl class="metrics" id="plume"></dl>
+<p id="warnings" class="note"></p>
+</section>
+<section id="browse">
+<div class="row"><h2>Browse the operating conditions</h2><button id="save">Save selection · CSV</button></div>
+<p class="note" id="total"></p>
+<div class="filters">
+<label>Exit check<select id="check"></select></label>
+<label>Nozzle<select id="family"></select></label>
+<label>Area ratio<select id="ratio"></select></label>
+<label>Find by case ID<input type="search" id="query" placeholder="e.g. bell25"></label>
+</div>
+<p id="hits" class="note" role="status"></p>
+<div class="scroll"><table id="catalogue"><thead><tr>
+<th>Open case</th><th>Area ratio</th><th>Air, kPa</th><th>Wind, m/s</th><th>Exit check</th><th>Wall</th><th>Length, m</th><th>Width, m</th><th>Mean K</th>
+</tr></thead><tbody></tbody></table></div>
+<div class="row"><button id="clear">Clear filters</button><div class="row"><button id="prev">← Previous</button><button id="next">Next →</button></div></div>
+</section>
+<section><details><summary>How to interpret the two checks</summary>
+<p class="note">NASA TP-1207, equation 9 and figure 7, relate the minimum ratio of total pressure to ambient pressure to the design ratio. The limit is 1 + 0.39 times the ratio of total to design exit pressure. The study compares the modeled design with the parallel, one-dimensional design at the same area ratio. Both must be within the chosen interval of 4 to 300. Both must exceed the limit to be above the curve.</p>
+<p class="note">The wall check uses the fitted contoured nozzle relation in equation 10 only between Mach 2.4 and 4.5. It assumes an isentropic one-dimensional approach to the separation point. The throat area and actual wall curve locate that section. Equation 8 excludes the near-exit interval. Conditions on a real wall may differ from that ideal state.</p>
+<p class="note">The checks cover still air, γ = 1.4 and a choked, divergent, overexpanded design. The wall calculation is restricted to contoured bells. The working range of figure 7 is an analysis choice inside the plotted data. There is no extrapolation for high area ratios or for the wind cases. Some catalogue entries share physical conditions.</p>
+<p id="example" class="note"></p>
+<p class="source"><a href="https://ntrs.nasa.gov/citations/19780022611">NASA TP-1207 · Morrisette and Goldberg</a> · <a id="rules" href="../validation/supplements/nozzle_attachment_v1/README.md">Study and raw tables</a></p></details>
+</section>
+</main>
+<script id="study" type="application/json">/* ATTACHMENT */</script>
+<script>
+'use strict';
+const $=s=>document.getElementById(s), set=(id,str)=>$(id).textContent=str;
+const data=JSON.parse($('study').textContent),{columns,levels,report,fields}=data;
+const names={bell:'Short bell',wide:'Wide bell',round:'Circular exit',cone:'Cone'};
+const codes={above:'Above limit',possible:'Possible separation',disagree:'Designs disagree','outside-design-range':'Design outside range','other-gamma':'Other γ','no-wall':'No wall', 'not-overexpanded':'No overexpansion',vacuum:'Vacuum',unchoked:'Unchoked','no-divergence':'No divergence','external-flow':'Wind'};
+const reasons={
+ above:'Both design estimates lie above the empirical exit limit. The estimate still assumes that the flow fills the exit.',
+ possible:'Both estimates lie at or below the empirical limit for attached flow at the exit.',
+ disagree:'The modeled and parallel exits fall on opposite sides of the pressure limit. Check the nozzle flow before using the sizes.',
+ 'outside-design-range':'The design pressure ratio falls outside the selected data range. The exit check gives no answer.',
+ 'external-flow':'This check only covers still air. Use the still-air partner to see its own result. Wind can change the pressure around the nozzle.',
+ 'other-gamma':'The gas has a different heat capacity ratio from the γ = 1.4 study. The correlations are withheld.',
+ 'no-divergence':'A simple opening has no divergent wall to assess.',
+ 'not-overexpanded':'The design is matched to the surrounding pressure or underexpanded. This overexpansion screen does not apply.',
+ vacuum:'There is no ambient pressure. Only an initial expansion window is available.',
+ unchoked:'The assumed discharge is unchoked. The supersonic pressure check does not apply.'
+};
+const noPoint={'ineligible':'Outside the selected flow conditions.','no-wall':'The equivalent circular opening has no specified wall.','not-contoured':'A conical nozzle lies outside the contoured wall fit.',
+ 'outside-fit':'The operating pressure ratio gives no wall point in the fitted Mach interval.','past-exit':'The fit would place the point at or beyond the exit.','exit-deviation':'The fit reaches the excluded interval near the exit.'};
+const rows=data.rows.map(([entry,gas,trace])=>Object.assign(Object.fromEntries(columns.map((k,i)=>[k,entry[i]])),{entry,gas,trace}));
+const store=new Map(rows.map(r=>[r.case_id,r]));
+const fm=new Intl.NumberFormat('en-US',{maximumSignificantDigits:4});
+const n=(v,u='')=>Number.isFinite(v)?fm.format(v)+(u?' '+u:''):'—';
+const pc=v=>n(100*v)+'%';
+function add(el,tag,value){const t=document.createElement(tag);if(value!==undefined)t.textContent=value;el.append(t);return t}
+function card(id,vals){const base=$(id);base.replaceChildren();for(const [k,v] of vals){const item=add(base,'div');add(item,'dt',k);add(item,'dd',v)}}
+function table(id,header,body){const tab=$(id);tab.replaceChildren();for(const [i,row] of [header,...body].entries()){const tr=add(tab,'tr');for(const v of row)add(tr,i?'td':'th',v)}}
+function svg(root,tag,attrs,txt){
+ const e=document.createElementNS('http://www.w3.org/2000/svg',tag);root.append(e);
+ for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);if(txt!==undefined)e.textContent=txt;return e
+}
+const blue='#2167a3',amber='#9c470e',teal='#006957';
+function line(root,x1,y1,x2,y2,color='#8ba2af',dashed=false){svg(root,'line',{x1,x2,y1,y2,stroke:color,'stroke-dasharray':dashed?'5 4':'none','stroke-width':1.5})}
+function txt(root,x,y,value,pos='middle',bold=false){svg(root,'text',{x,y,'text-anchor':pos,class:bold?'strong':''},value)}
+function sketch(r){
+ const g=$('geometry'),tab=$('at'),here=r.wall_check==='candidate';
+ g.replaceChildren();g.toggleAttribute('hidden',!here);tab.hidden=!here;
+ if(!here){set('point',noPoint[r.wall_check]+' No wall station or local gas state is inferred.');return}
+ const L=r.wall_from_throat_m/r.wall_length_fraction,R=r.exit_diameter_m/2;
+ const s=Math.min(390/L,94/R),base=241-s*L/2;
+ const x=t=>base+s*L*t,y=v=>133-s*v;
+ const px=x(r.wall_length_fraction),pr=r.wall_diameter_m/2;
+ const side=h=>r.trace.map(([t,v])=>[x(t),y(h*v)].join(','));
+ svg(g,'polygon',{points:[...side(1),...side(-1).reverse()].join(' '),fill:'#e2eaef'});
+ const path=[[x(0),y(0)],...r.trace.filter(z=>z[0]<r.wall_length_fraction).map(([t,v])=>[x(t),y(v)]),[px,y(pr)],[px,y(-pr)],...r.trace.filter(z=>z[0]<r.wall_length_fraction).reverse().map(([t,v])=>[x(t),y(-v)])];
+ svg(g,'polygon',{points:path.map(q=>q.join(',')).join(' '),fill:'#b9e0dc'});
+ for(const h of [1,-1])svg(g,'polyline',{points:side(h).join(' '),stroke:'#11354c',fill:'none','stroke-width':2.5});
+ line(g,x(0),y(0),x(1),y(0),'#637d90',true);
+ line(g,px,y(pr),px,y(-pr),amber);
+ for(const h of [1,-1])svg(g,'circle',{cx:px,cy:y(h*pr),r:4.4,fill:amber});
+ line(g,px,y(pr),px,31,amber,true);txt(g,px,21,'Possible separation','middle',true);
+ line(g,x(0),243,x(1),243);
+ for(const t of [0,1])line(g,x(t),237,x(t),249);
+ txt(g,x(0),265,'Throat','start');txt(g,x(1),265,'Exit','end');
+ txt(g,240,265,n(L,'m'));
+ txt(g,x(1)+10,129,'Exit Ø','start');txt(g,x(1)+10,149,n(r.exit_diameter_m,'m'),'start');
+ set('point','The candidate lies '+n(r.wall_from_throat_m,'m')+' after the throat, '+pc(r.wall_length_fraction)+' of the nozzle length. The gray zone shows the remaining wall. Gas downstream of this point is unresolved.');
+ table('at',['Ideal gas upstream','Value'],[
+ ['Section diameter',n(r.wall_diameter_m,'m')],['Area / throat area',n(r.wall_area_ratio)],['Wall angle',n(r.wall_angle_deg)+'°'],
+ ['Mach',n(r.wall_mach)],['Temperature',n(r.wall_temperature_K,'K')],['Pressure',n(r.wall_pressure_Pa/1000,'kPa')],
+ ['Density',n(r.wall_density_kgpm3,'kg/m³')],['Speed',n(r.wall_speed_mps,'m/s')]]);
+}
+function curve(r){
+ const g=$('pressure'),has=r.margin!==null;
+ g.replaceChildren();g.toggleAttribute('hidden',!has);$('limit').hidden=r.design_ratio===null;
+ set('test',has?'A ratio above 1 in the last column is above the exit limit for that design. Both estimates use the same surrounding pressure.':'The study withholds the pressure limit outside the selected conditions. '+(r.design_ratio===null?'':'Both design ratios must be between 4 and 300.'));
+ if(r.design_ratio!==null){
+  table('limit',['Design','Total / exit','Total / air','Ratio to limit'],[['Modeled',n(r.design_ratio),n(r.operating_ratio),n(r.margin)],['Parallel',n(r.axial_ratio),n(r.operating_ratio),n(r.axial_margin)]]);
+ }
+ if(!has)return;
+ const x=u=>51+429*Math.log(u/4)/Math.log(75), y=v=>225-185*Math.log(v)/Math.log(350);
+ for(const t of [1,3,10,30,100,300]){
+  line(g,51,y(t),480,y(t),'#d3dfe4');txt(g,43,y(t)+5,n(t),'end');
+ }
+ for(const t of [4,10,30,100,300]){
+  line(g,x(t),225,x(t),231);txt(g,x(t),248,n(t));
+ }
+ txt(g,51,21,'Total / ambient pressure','start',true);txt(g,255,270,'Total / design exit pressure');
+ const pts=Array.from({length:151},(_,i)=>4*75**(i/150)).map(u=>x(u)+','+y(1+.39*u));
+ svg(g,'polyline',{points:pts.join(' '),fill:'none',stroke:teal,'stroke-width':2.6});
+ for(const [d,rad,color] of [[r.axial_ratio,7,amber],[r.design_ratio,3.5,blue]]){
+  svg(g,'circle',{cx:x(d),cy:y(r.operating_ratio),r:rad,fill:rad===7?'none':color,stroke:color,'stroke-width':2})
+ }
+ txt(g,82,72,'Above limit','start');txt(g,447,210,'Below limit','end')
+ set('test','The green curve is the empirical exit limit on log scales. The blue dot uses the modeled exit and the orange ring the parallel exit. A ratio above one in the last column is above the limit.');
+}
+const branches={supersonic:'Supersonic discharge','internal-shock':'Normal shock inside the nozzle',sonic:'Sonic opening',unchoked:'Unchoked flow'};
+const air=r=>!r.ambient_Pa?'Vacuum':r.geopotential_altitude_km!==null?n(r.geopotential_altitude_km,'km'):n(r.ambient_Pa/1e3,'kPa');
+const wind=r=>r.crosswind_mps?n(r.crosswind_mps,'m/s across'):'still air';
+const view=location.pathname.endsWith('/attachment.html');
+$('rules').hidden=$('guide').hidden=!view;
+const recentWind=new Map();
+const half=new Map(rows.map(r=>[[r.source_id,r.gamma,r.reservoir_K,r.reservoir_Pa,r.crosswind_mps].join('|'),r]));
+function pair(r){
+ if(!r.ambient_Pa)return null;
+ if(r.crosswind_mps)recentWind.set(r.source_id,r.crosswind_mps);
+ const q=half.get([r.source_id,r.gamma,r.reservoir_K,r.reservoir_Pa,r.crosswind_mps?0:recentWind.get(r.source_id)??50].join('|'));
+ return q&&q.ambient_Pa===r.ambient_Pa&&q.nozzle===r.nozzle&&q.area_ratio===r.area_ratio&&q.throat_m2===r.throat_m2?q:null;
+}
+let choice,pool=[],page=0;const per=18;
+const level=()=>+$('level').value;
+const getGas=r=>r.gas[level()]||[];
+function draw(r){
+ choice=r;
+ set('heading',names[r.nozzle]+' · '+n(r.area_ratio)+'∶1 · '+air(r)+' · '+wind(r));set('case',r.case_id);
+ const point=r.wall_check==='candidate',other=pair(r);
+ $('other').hidden=!other;
+ if(other){set('other',other.crosswind_mps?'See '+n(other.crosswind_mps,'m/s wind'):'See still air');$('other').onclick=()=>pick(other)}
+ const detail=(point?(r.conflict?'The two checks conflict. ':'')+'The wall fit gives a possible early separation. ':'')+reasons[r.exit_check];
+ set('status',detail);
+ $('status').classList.toggle('caution',point||['possible','disagree','outside-design-range','external-flow','other-gamma'].includes(r.exit_check));
+ card('setup',[['Exit diameter',n(r.exit_diameter_m,'m')],['Design pressure',n(r.design_pressure_Pa/1e3,'kPa')],['Ambient pressure',n(r.ambient_Pa/1e3,'kPa')],['Design Mach',n(r.design_mach)]]);
+ set('context','Supply at '+n(r.reservoir_Pa/1e6,'MPa')+' and '+n(r.reservoir_K,'K')+' · γ = '+n(r.gamma)+' · Ambient air at '+n(r.ambient_K,'K')+'.');
+ sketch(r);curve(r);
+ const z=getGas(r),unit=levels[level()],has=!!z.length;
+ $('level').disabled=!has;
+ $('guide').href='sizes.html#'+r.case_id+'?min='+(100*unit);
+ set('basis',branches[r.discharge]+'. Modeled exit at Mach '+n(r.exit_mach)+' and '+n(r.exit_pressure_Pa/1000,'kPa')+'. '+(
+  has?(unit?'The region contains at least '+pc(unit)+' exhaust by mass. ':'The whole plume ends at the study mixing thresholds. ')+
+   'Lengths follow the centerline. Gas values are volume means.':
+  r.status==='window'?'Only the early expansion is modeled. There is no final size.':'This turn would overlap itself. No regional dimensions or states are available.'));
+ $('plume').hidden=!has;
+ if(has)card('plume',[['Path',n(z[0],'m')],['Maximum diameter',n(z[1],'m')],['Volume',n(z[2],'m³')],['Mach',n(z[5])],['Temperature',n(z[3],'K')],['Pressure',n(z[4]/1000,'kPa')],['Density',n(z[6],'kg/m³')],['Speed',n(z[7],'m/s')]]);
+ const extra=[];
+ if(has){
+  if(r.route==='train')extra.push(n(r.complete_cells)+' pressure cycles end at '+n(r.shock_end_m,'m')+' on the reference grid.');
+  if(r.route==='bulk')extra.push('Pressure adjustment only. Cell count and train length are unresolved.');
+  if(r.complete_cells===0)extra.push('This discharge has no external pressure train in the model.');
+  if(r.discharge==='internal-shock'||r.design_pressure_Pa<r.ambient_Pa*.9999)extra.push('The sizes assume flow over the entire exit. No separated region is modeled.');
+  if(r.low_temperature_caution)extra.push('Some gas falls below 100 K.');
+  if(r.uniform_atmosphere_caution)extra.push('Air properties are held fixed over a long path.');
+ }
+ set('warnings',extra.join(' '));
+}
+function fill(id,pairs){for(const [v,t]of pairs)$(id).add(new Option(t,v))}
+fill('level',levels.map((v,i)=>[i,v?'≥ '+pc(v):'Whole plume']));
+fill('check',[['','Any result'],['candidate','Wall point'],['scope','Both pressure ratios in range'],...Object.keys(report.exit).map(k=>[k,codes[k]])]);
+fill('family',[['','All nozzles'],...Object.entries(names)]);
+fill('ratio',[['','Any ratio'],...[...new Set(rows.map(r=>r.area_ratio))].sort((a,b)=>a-b).map(v=>[v,n(v)+'∶1'])]);
+function list(rowIndex){
+ const filter=$('check').value,family=$('family').value,ar=$('ratio').value,q=$('query').value.trim().toLowerCase();
+ pool=rows.filter(r=>(!filter||(filter==='candidate'?r.wall_check==='candidate':filter==='scope'?r.margin!==null:r.exit_check===filter))&&(!family||r.nozzle===family)&&(!ar||r.area_ratio===+ar)&&r.case_id.toLowerCase().includes(q));
+ page=rowIndex?Math.floor(Math.max(0,pool.indexOf(rowIndex))/per):0;
+ show();
+}
+function show(){
+ const b=$('catalogue').tBodies[0];b.replaceChildren();const begin=page*per,end=Math.min(pool.length,begin+per);
+ set('hits',pool.length?n(begin+1)+'–'+n(end)+' of '+n(pool.length)+' conditions. '+(level()?'Gas at or above '+pc(levels[level()])+' exhaust.':'Whole plume.'):'No matches. Clear the filters to see all conditions.');
+ $('prev').disabled=begin===0;$('next').disabled=end===pool.length;$('save').disabled=!pool.length;
+ for(const r of pool.slice(begin,end)){
+  const tr=add(b,'tr'),btn=add(add(tr,'td'),'button',r.case_id);btn.onclick=()=>pick(r);
+  tr.setAttribute('aria-current',String(choice===r));const z=getGas(r);
+  for(const v of [n(r.area_ratio),n(r.ambient_Pa/1000),n(r.crosswind_mps),codes[r.exit_check],r.wall_check==='candidate'?pc(r.wall_length_fraction):'—',n(z[0]),n(z[1]),n(z[3])])add(tr,'td',v)
+ }
+}
+const update=()=>{try{history.replaceState(null,'','#'+choice.case_id+'?min='+(100*levels[level()]))}catch{}};
+function pick(r){
+ if(!pool.includes(r))$('clear').click();draw(r);list(r);update();window.scrollTo({top:0,behavior:'instant'})
+}
+for(const k of ['check','family','ratio','query'])$(k).oninput=()=>list();
+$('level').onchange=()=>{draw(choice);show();update()};
+$('prev').onclick=()=>{page--;show()};$('next').onclick=()=>{page++;show()};
+$('clear').onclick=()=>{for(const k of ['check','family','ratio','query'])$(k).value='';list()};
+$('change').onclick=()=>$('browse').scrollIntoView({block:'start'});
+$('save').onclick=()=>{
+ const field=v=>v==null?'':'"'+String(v).replaceAll('"','""')+'"';
+ const csv=[[...columns,'at_least',...fields],...pool.map(r=>[...r.entry,r.gas.length?levels[level()]:null,...(r.gas.length?getGas(r):fields.map(()=>null))])];
+ const file=URL.createObjectURL(new Blob([csv.map(line=>line.map(field).join(',')).join('\r\n')+'\r\n'],{type:'text/csv;charset=utf-8'}));
+ const a=add(document.body,'a');a.download='nozzle-attachment.csv';a.href=file;a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(file),30000)
+};
+function load(){
+ const [id,q]=location.hash.slice(1).split('?'),idx=levels.indexOf(Number(new URLSearchParams(q).get('min')??10)/100);
+ $('level').value=String(idx<0?2:idx);
+ const r=store.get(id)||store.get('alt-bell-00km-still')||rows[0];
+ draw(r);$('check').value=r.wall_check==='candidate'?'candidate':'';
+ for(const k of ['family','ratio','query'])$(k).value='';
+ list(r);update();
+}
+set('example','The 15° example in the appendix gives '+n(report.reference.exit_limit)+' for the pressure ratio at point B. The plotted value is about 40.');
+set('total',n(rows.length)+' conditions. '+n(rows.filter(r=>r.margin!==null).length)+' meet the exit check limits. '+n(report.wall.candidate)+' have a possible wall point. Select a row to see its assumptions.');
+window.addEventListener('hashchange',load);
+load();
+</script></body></html>

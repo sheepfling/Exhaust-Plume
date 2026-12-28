@@ -7,11 +7,13 @@ import csv
 from itertools import groupby, product
 import json
 from math import isclose
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
 
 from exhaust_plume.contracts import canonical_digest
+from exhaust_plume.models.plume.full_plume import PlumeSections
 from exhaust_plume.models.plume.full_source import FullPlumeCase, discharge
 from exhaust_plume.products._visual_full import full_record, inventory_rows
 from exhaust_plume.products.full_regions import solve_full_plume
@@ -175,6 +177,111 @@ def test_rim_simplification_preserves_extrema_and_accounts_for_both_sides():
   with pytest.raises(ValueError, match='intersecting'):
     sections.decode_sections(sections._encode(malformed))
   ####
+####
+
+
+def test_decoded_rim_limit_restores_an_almost_straight_interval_for_all_surfaces():
+  # A 0.1 m radius rounds up in binary32. Both endpoint disks are
+  # admissible in double precision, but their stored chord is just too far.
+  arc = np.arange(3.)
+  radius = np.array([.1, .1-.0002999999, .1])
+  center = np.column_stack((arc, np.zeros((3, 2))))
+  tangent = np.tile([1., 0., 0.], (3, 1))
+  field = PlumeSections(arc, center, tangent, radius, radius, np.ones(3), *(np.zeros(3) for _ in range(5)),
+                        np.zeros((3, 3)), np.zeros(3))
+  cell = SimpleNamespace(start_station=0, end_station=2)
+  flow = SimpleNamespace(sections=field, core=SimpleNamespace(cells=[cell]), end_m=2.,
+                         completed_cells=1, stop='mixed-to-thresholds')
+  mid = .5*(radius[1:]+radius[:-1])
+  cuts = [SimpleNamespace(mass_fraction=q, radius_m=radius, downstream_mid_radius_m=mid,
+                          upstream_mid_radius_m=mid) for q in sections.CONCENTRATIONS]
+  coarse, _, _, initial = sections.sample_sections(flow, cuts)
+  assert coarse[0] == 2 and sections.TOLERANCE < initial < 1.1*sections.TOLERANCE
+  saved, outlines, cycles, error = sections.sample_sections(flow, cuts, strict_rims=True)
+  assert saved[0] == 3 and error < sections.TOLERANCE
+  assert all(end == 2 for _, _, end in outlines.values())
+  assert cycles == [([0, 0, 2], error)]
+  assert np.all(sections.decode_sections(saved)[:, 3:] == radius[:, None].astype('<f4'))
+####
+
+
+def test_thin_band_contact_preserves_the_first_distinct_station_when_two_radii_round_together():
+  # First resolvable edge of the 1% surface for the wide 40 km inlet
+  # at a 130 degree bearing. These radii differ by 78 nanometres.
+  radius = np.array([3.6849788633711924, 3.687167723983675, 3.6894573530428327])
+  inner = np.array([3.6849788633711924, 3.687167645939638, 3.689348248000484])
+  assert radius[1] > inner[1] and np.float32(radius[1]) == np.float32(inner[1])
+  arc = np.arange(3.)
+  center = np.column_stack((arc, np.zeros((3, 2))))
+  tangent = np.tile([1., 0., 0.], (3, 1))
+  field = PlumeSections(arc, center, tangent, radius, inner, np.ones(3), *(np.zeros(3) for _ in range(5)),
+                        np.zeros((3, 3)), np.zeros(3))
+  flow = SimpleNamespace(sections=field, core=SimpleNamespace(cells=[]), end_m=None,
+                         case=SimpleNamespace(wind_mps=(-34., 76., 0.)), completed_cells=0, stop='counterflow-speed-limit')
+  mid = .5*(inner[1:]+inner[:-1])
+  cuts = [SimpleNamespace(mass_fraction=q, radius_m=inner, downstream_mid_radius_m=mid,
+                          upstream_mid_radius_m=mid) for q in sections.CONCENTRATIONS]
+  saved, _, _, error = sections.sample_sections(flow, cuts, retain=(1,), strict_rims=True)
+  assert saved[2].startswith('!') and error < sections.TOLERANCE
+  data = sections.decode_sections(sections.compact_sections(saved))
+  assert np.array_equal(data[:, -2:], np.column_stack((inner, radius)))
+  assert sections._openings(data[:, -1], data[:, -2]) == [(0, 2)]
+####
+
+
+def test_compact_sections_preserve_binary32_coordinates_and_reject_bad_prefixes():
+  # Exercise the boundary of each code width and the two's complement wrap.
+  codes = np.array([0, 1, 2, 0xbfff, 0xc000, 0xc001, 0x3ffeff, 0x3fff00,
+                    0x3fff01, 0x80000000, 0xfffffffe, 0xffffffff], dtype='<u4')
+  diff = (codes >> 1) ^ -(codes & 1)
+  words = diff.cumsum(dtype=np.uint32).cumsum(dtype=np.uint32).astype('<u4')
+  x = words.view('<f4')
+  buf = sections._compact_words(x)
+  assert sections._expand_words(buf, len(x)).tobytes() == words.tobytes()
+  for invalid in (buf[:-1], buf[:5], buf+b'x', b'\x00\xc0\x00', b'\xff\xff'+b'\x00'*4):
+    with pytest.raises(ValueError):
+      sections._expand_words(invalid, 1 if len(invalid) in (3, 6) else len(x))
+    ####
+  ####
+  rows = np.zeros((400, 9), dtype='<f4')
+  rows[:, 0] = np.linspace(.1, 5., len(rows))
+  rows[:, 2] = np.linspace(-.6, .8, len(rows))
+  rows[:, 3:] = np.linspace(.04, .2, len(rows))[:, None]
+  original = sections._encode(rows)
+  short = sections.compact_sections(original)
+  assert short[2].startswith('~') and len(short[2]) < len(original[2])
+  assert sections.compact_sections(short) == short
+  assert np.array_equal(sections.decode_sections(short), rows)
+####
+
+
+def test_browser_reads_smooth_coordinates_and_large_jumps_bit_for_bit():
+  from base64 import b64encode
+  from pathlib import Path
+  import shutil
+  import subprocess
+
+  node = shutil.which('node')
+  if not node:
+    pytest.skip('Node.js is required to exercise the section reader')
+  ####
+  x = np.concatenate((np.linspace(.1, .7, 1024),
+                      [-.5, -0., 0., np.finfo(np.float32).tiny, -1., 1., 1.e-11, 4., 4096.])).astype('<f4')
+  packed = b64encode(sections._pack(x)).decode('ascii')
+  short = '~'+b64encode(sections._compact_words(x)).decode('ascii')
+  template = Path(sections.__file__).with_suffix('.js').read_text(encoding='utf-8')
+  program = template+"""
+const [n,expected,original,short]=JSON.parse(require('node:fs').readFileSync(0,'utf8'));
+const assert=require('node:assert/strict');
+for(const data of [original,short]){
+  const words=sectionWords(data,n);
+  assert.equal(Buffer.from(words.buffer).toString('base64'),expected);
+  assert.throws(()=>sectionWords(data.slice(0,-4),n));
+}
+assert.throws(()=>sectionWords('~AMD/',1));
+"""
+  args = [len(x), b64encode(x.tobytes()).decode('ascii'), packed, short]
+  subprocess.run([node, '-e', program], input=json.dumps(args), text=True, check=True)
 ####
 
 

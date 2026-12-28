@@ -13,6 +13,7 @@ from exhaust_plume.contracts import canonical_digest
 from exhaust_plume.models.plume.full_source import FullPlumeCase, choking_back_pressure_Pa, discharge
 from exhaust_plume.util.atmosphere.pdas_atmosphere_interpolator import calculateAtmosphereStateFromGeopotentialAltitude as atmosphere
 from scripts.coverage_full import _round
+from scripts.nozzle_attachment import notice
 from scripts.coverage_resolution import LEVELS, METRICS, TRIALS, trial_case
 
 SOURCE = (
@@ -165,6 +166,7 @@ def pressure_landmarks(row):
   choke = choking_back_pressure_Pa(case)
   shock = source.normal_shock_pressure_Pa
   return {
+    'attachment': notice(case, source),
     'choking_Pa': _round(choke), 'choking_km': _crossing_km(choke),
     'exit_shock_Pa': _round(shock), 'exit_shock_km': _crossing_km(shock) if shock else None,
     'design_km': _crossing_km(source.design.static_pressure_Pa),
@@ -276,7 +278,7 @@ def design_summary(results):
     'γ is 1.4 and the throat is 0.01 m². Whole is the path to all three mixing limits. The '
     'other columns describe gas containing at least 10% exhaust by mass. Width is the greatest '
     'diameter normal to the path. Temperature is a volume mean. Select either 10% size for the '
-    'gas ranges and geometry. The cell column spans all nine trials when supported.',
+    'gas ranges and geometry. The cell column spans all ten trials when supported.',
     '',
     '**Hold air at 101,325 Pa and 300 K.** Each row changes the exit geometry. At 64∶1 the '
     'internal shock model gives a subsonic exit. It makes these contours equivalent at discharge.',
@@ -459,7 +461,7 @@ def survey_overview(results, bands):
     '',
     f'**{len(covered):,} of {total:,} distinct settings reach the chosen end of mixing.** '
     'The three columns after Endpoints show how the model treats their pressure waves.',
-    'Resolved trains reach decay on all nine pressure trials. Zero means an external train is',
+    'Resolved trains reach decay on all ten pressure trials. Zero means an external train is',
     'unnecessary at a matched or subsonic exit. Bulk retains a size estimate with no cell count.',
     'The last two columns have no full size. Windows show only initial expansion. Withheld',
     'turns fail the unique-section check. Wind rows include the auxiliary weak-jet sweeps.',
@@ -536,8 +538,8 @@ def size_summary(results):
     note = [
       f'Across {len(results):,} distinct settings there are {len(trains):,} repeated trains. '
       f'On the 64-ring grid they contain {sum(cycles):,} complete pressure cycles, '
-      f'from {min(cycles)} to {max(cycles)} per train. Counts change across the nine trials for '
-      f'{varying:,} trains. All nine reach the pressure threshold in every train listed here.',
+      f'from {min(cycles)} to {max(cycles)} per train. Counts change across the ten trials for '
+      f'{varying:,} trains. All ten reach the pressure threshold in every train listed here.',
       '',
     ]
   ####
@@ -575,7 +577,7 @@ def size_summary(results):
     '',
     'The guide uses 128 mixed rings with boundaries at all four exhaust fractions and 1,281 requested tail stations. '
     'The gas study shows these aligned measurements. The original geometry viewer retains its 32-ring mixing profile. '
-    'The original study uses seven pressure trials. The guide also requires the two finer trials for trains. '
+    'The original study uses seven pressure trials. The guide also requires three finer trials for trains. '
     'The guide preserves all open windows and rejected turns outside the size ranges. '
     'These are sample ranges under chosen mixing limits. They carry no probability or qualification claim.',
     '',

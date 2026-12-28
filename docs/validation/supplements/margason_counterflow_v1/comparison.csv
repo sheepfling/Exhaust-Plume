@@ -1,0 +1,8 @@
+mark,effective_ratio,jet_over_wind,visible_advance_D,default_forward_limit_D,default_zero_impulse_D,relative_difference,forward_before_observed,min_advance_D,max_advance_D,min_forward_D,max_forward_D,min_zero_D,max_zero_D,zero_sensitivity,production_claim_allowed
+1,0.0836,11.9617,32.63,23.73139,36.05026,0.10482,True,32.4947,32.7653,22.4562,25.1725,34.1028,38.2572,longer,False
+2,0.1559,6.4144,23.59,13.46975,20.64145,-0.124991,True,23.4547,23.7253,12.9081,14.0825,19.8247,21.5372,shorter,False
+3,0.1971,5.0736,16.27,10.83348,16.84701,0.035464,True,16.1347,16.4053,10.4027,11.2992,16.2376,17.5096,overlap,False
+4,0.3541,2.8241,12.07,5.969,10.20806,-0.154261,True,11.9347,12.2053,5.7223,6.2313,9.8896,10.5492,shorter,False
+5,0.4776,2.0938,9.06,4.11828,7.88529,-0.129659,True,8.9247,9.1953,3.9204,4.327,7.6477,8.1386,shorter,False
+6,0.6074,1.6464,4.81,2.82037,6.38069,0.326546,True,4.6747,4.9453,2.6463,3.0024,6.1904,6.583,longer,False
+7,0.8077,1.2381,1.04,1.37015,4.92688,3.737383,False,0.9047,1.1753,1.1966,1.5458,4.7792,5.0836,longer,False

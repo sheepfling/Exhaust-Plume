@@ -157,6 +157,14 @@ def _errors(values: list[float]) -> dict:
 
 
 def score(flow: PlumeFlow, tables: dict) -> dict:
+  if flow.end_m is None:
+    raise ValueError('Expected a complete reference solution')
+  ####
+  return score_window(flow, tables)
+####
+
+
+def score_window(flow: PlumeFlow, tables: dict) -> dict:
   """Score the reported positions once per observable and survey family."""
   e, case = flow.core.source, flow.case
   d = e.diameter_m
@@ -168,7 +176,7 @@ def score(flow: PlumeFlow, tables: dict) -> dict:
     index = CHANNELS.index(channel)
     group = ('axis_' if tag == 'ax' else 'radial_')+channel
     for x, y, observation in rows:
-      if flow.end_m is None or not 0. <= x*d <= flow.end_m:
+      if not 0. <= x*d <= flow.sections.arc_m[-1]:
         raise ValueError('An observation falls outside the retained plume length')
       ####
       value = sample_sr(flow, float(x*d), abs(float(y*d)))

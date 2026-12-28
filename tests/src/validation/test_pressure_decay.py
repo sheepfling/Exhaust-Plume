@@ -32,7 +32,7 @@ def test_whole_cycles_count_and_an_intermediate_peak_restarts_the_test():
 
 @pytest.fixture(scope='module')
 def extension():
-  base = FullPlumeCase.model_validate_json(FIXTURE.read_bytes(), strict=True).with_pressure_checks(fine=True)
+  base = FullPlumeCase.model_validate_json(FIXTURE.read_bytes(), strict=True).with_pressure_checks(extended=True)
   rows = []
   for speed, name, end in zip((0., 50.), paired.PAIR, (9.3080401, 8.4644055), strict=True):
     cfg = base.model_copy(update=dict(wind_mps=(0., speed, 0.), case_id=name))
@@ -104,11 +104,15 @@ def test_all_pressure_rules_use_the_published_inputs_and_verify_the_coupled_exam
   assert comparison == size['decayStudy']['coupled']
   for name in paired.PAIR:
     trials = comparison[name]
-    assert [t['cells'] for t in trials] == [[9, 11], [12, 13], [13, 15], [14, 16], [15, 17], [16, 18], [21, 24]]
+    # Only the 1,024-ring repeat adds a fourteenth cell at the two-cycle, 2% threshold.
+    assert [t['cells'] for t in trials] == [[9, 11], [12, 14], [13, 15], [14, 16], [15, 17], [16, 18], [21, 24]]
     assert len({t['regions'][0]['end_m'] for t in trials}) == len({t['regions'][2]['end_m'] for t in trials}) == 1
     assert trials[0]['regions'][1]['end_m'] < trials[3]['regions'][1]['end_m'] < trials[-1]['regions'][1]['end_m']
   ####
-  for k, bad, message in [('path_512_m', 'NaN', 'Inconsistent pressure'), ('cells_384', '42', 'Inconsistent pressure'),
+  two_percent = [q for q in controls if float(q['pressure_tolerance']) == .02]
+  assert len(two_percent) == 10
+  assert {(q['cells_512'], q['cells_1024']) for q in two_percent} == {('13', '14')}
+  for k, bad, message in [('path_1024_m', 'NaN', 'Inconsistent pressure'), ('path_512_m', 'NaN', 'Inconsistent pressure'), ('cells_384', '42', 'Inconsistent pressure'),
                           ('gas_mass_kg', '-1', 'Invalid gas'), ('crosswind_mps', '15', 'Inconsistent pressure')]:
     altered = [*controls[:-1], dict(controls[-1], **{k: bad})]
     with pytest.raises(ValueError, match=message):

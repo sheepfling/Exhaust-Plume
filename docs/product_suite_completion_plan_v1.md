@@ -6,6 +6,767 @@ describe their respective candidates.
 
 ## Operating envelope results
 
+### 2026-12-28 — Local regions under axial and transverse wind
+
+The [wind and gas comparison](full_plumes.md#locate-gas-pockets-in-headwinds-and-tailwinds)
+runs the same pressure checks on calm ground air, headwind, crosswind
+and tailwind. A 30 m/s vehicle and 80 m/s wind give 29 occupied
+selections among 36 conditions. The 137 closed meshes have paired
+edges and a maximum volume error under 0.296%. Each of the three
+windy cases agrees with the corresponding ten-trial bearing sweep
+on the width, length, volume, gas masses and state ranges of both
+the retained field and the 10% region. The tailwind cut remains
+open even though the pressure train and hot pocket close. A separate
+calculation at 120 m/s against a stationary 9∶1 nozzle interrupts
+the pressure train. No pressure length or mixing endpoint is assigned.
+
+Across the [local guide](coverage/local.html), 60,274 connected
+volumes reproduce the volume, mass and exhaust mass of their parent
+selections within 8.6 × 10⁻⁸ relative. The 48-segment surfaces
+have 2,097,257,856 triangles across 2,476 wind fields. The largest
+volume difference is below 0.311% for an alternative 64∶1 cone
+at 50 km. The downloadable geometry includes the two extra cone
+studies and their 382 connected volumes. The coverage matrix
+excludes them from the main counts.
+
+The first combined viewer exceeded the distribution limit.
+Storing successive coordinate differences separately on each
+outline restored all 20,847,192 coordinate pairs and every
+component assignment in the browser decoder. The single file is
+90.8 MiB. A separate export check found 381 paired expansion
+fields with different storage formats for identical section
+coordinates. The exporter now checks every coordinate exactly
+after decoding. A changed rim still fails the check.
+
+### 2026-12-28 — How far do the gas and pressure cycles travel in opposing air?
+
+The [wind comparison](coverage/wind_sizes_v1.csv) joins retained gas,
+10% exhaust regions and pressure decisions by input identity. There
+are 14,806 settings and paths. Of these 12,000 have coupled fields.
+The other 2,806 preserve an open expansion, vacuum or refusal. No
+open 10% region has a final 10% length. No early cut has a final
+mixing length. The 21 by 21 standard study and the 232 alternatives
+stay separate. Across the two studies 5,021 fields have a pressure
+endpoint on every trial and 35 have one on the primary grid with
+other checks interrupted. Another 564 stop before primary decay.
+Bulk adjustments keep their unknown cell counts.
+
+At ±25 m/s there are 43 standard settings with six usable 10%
+contours and no caution flags. They span ten designs and six
+atmospheric settings. Compare each nozzle with and without 50 m/s
+across, including the accepted turn when the wind opposes the jet.
+Every setting has a shorter 10% path in crosswind at all three
+axial speeds. At zero axial velocity the median path drops from
+33.88 m to 16.43 m. The median local diameter changes from 2.70 m
+to 2.66 m while the median furthest gas in the wind direction
+moves from 1.35 m to 4.72 m. These are separate sample medians.
+
+For the [conditional inlets](validation/supplements/signed_inlets_v1/README.md),
+81,093 completed cycles have all four relative handoff errors below
+10⁻¹⁰. Recombining the five bands or the core and layer reproduces
+the retained volume, gas and exhaust masses, enthalpy and energy
+within 10⁻⁷ after export. The 137,248 rows include 475 unfinished
+core intervals. An initial mesh check expected a partial cell at
+each of the 478 interrupted trains. The last retained section
+coincides with a completed disk in three cases. The geometry and
+viewer now check the last occupied core disk before calling a cell
+partial. The [wind viewer](coverage/signed_inlets.html) passed a
+browser check of all 4,640 fields, including the three exceptions.
+The [mesh audit](coverage/signed_inlet_meshes_v1.json) compared
+18,560 solids and cutaways with their numerical regions, including
+153,856 shared faces. The largest relative volume differences were
+0.450% for bands, 0.244% for layers, 0.437% for completed cells and
+0.445% for remainders, rounded up to 0.001 percentage points.
+
+The next check needs independent evidence for the pressure and
+mixing response of the nozzle in opposing flow. Completing the
+reference pressure train cannot qualify the forward distance or
+the turning stream.
+
+### 2026-12-28 — Repeat the three-speed comparison through 1,024 rings
+
+The [moving nozzle example](full_plumes.md#sweep-your-own-nozzle-and-wind-speeds)
+uses 13 bearings for each of three wind speeds. All 39 forward
+calculations and two successful turns have endpoints on ten pressure
+trials. Two turn attempts fail on overlapping sections. The original
+64-ring fields have 574 complete cells. All 1,066 inventory rows
+and 574 handoffs reproduce the corresponding region measurements
+from the single-grid calculation. The two runs have different input
+digests. All 164 exported solids and cutaways passed the volume
+checks with less than 0.345% error. A second run reproduced all
+seven sweep files byte for byte.
+
+### 2026-12-28 — Follow all nine interrupted 64-ring pressure calculations
+
+The [longer 64-ring calculation](validation/supplements/mixed_march_tail_v1/README.md)
+reproduced the 75,000 and 300,000 step checkpoints and all earlier
+completed trials. Seven reach 20 cycles and two reach 21 on that
+grid. All 18 slower startup checks pass. The 32-ring fields in
+still air and 50 m/s crosswind have 360 pressure cycles. The largest
+relative error bound at a cell handoff is 1 × 10⁻¹¹. All nine settings
+give gas below 6 K in both winds, so these are numerical comparisons.
+Of 221 outer cases, 106 provide conditional fields, 104 fail the
+screen and 11 have unresolved pressure.
+
+### 2026-12-28 — View three directions on a single scale
+
+The [three-wind comparison](coverage/wind_models.html) reads the
+three cardinal bearings for each vehicle and wind speed. All 72
+triples preserve the thermodynamic inventories, cell endpoints and
+cuts from the angular sweep. The [custom export](full_plumes.md#rotate-the-same-plume-in-three-wind-directions)
+also keeps stationary windows separate. In the 30 m/s vehicle example,
+the 72 full and cutaway GLBs for three speeds and four partitions
+match all 468 shared cell faces. Against each original gas volume
+the greatest difference after accounting for the cut plane is 0.345%
+or less. This checks the sampled geometry. Measured penetration and
+dilution remain separate tests.
+
+### 2026-12-28 — Complete the undamped controls beyond 64 cells
+
+The [longer calculation](coverage/undamped.html) reproduces the
+first 64 cycles and reaches the pressure threshold in all 28
+extended runs. Across 35,978 cycles the largest station flux error
+is below 8.48 × 10⁻¹⁰. The ten pairs without pressure warnings
+give a median distance ratio of 2.005 on doubling the number of
+rings. The [trial register](validation/supplements/cell_limit_tm84521_v1/undamped.csv)
+retains two pressure warnings and 22 earlier stops. None of these
+50 calculations contributes a sizing length.
+
+### 2026-12-28 — Keep the concentrated gas separate from an unfinished tail
+
+In the [216 principal directions](validation/supplements/wind_angles_v1/cardinal_winds.csv)
+the full path, pressure endpoint, retained path and closed 10%
+length have separate columns. At 30 m/s vehicle speed the 9∶1
+example gives a 33.18 m closed 10% region in a 50 m/s tailwind
+with a cut at 44.69 m. At 100 m/s the field cuts at 13.18 m
+with the 10% region still present. The 14 pressure cycles finish
+in both.
+
+All 72 common controls match the fixed signed winds, including
+the pressure trials. A 40 km, 64∶1 case revealed a band that
+binary32 rounding had shortened by one section. The preview now
+checks the support of each band and retries at full precision.
+All 37 bearings for this setting at 30 m/s vehicle speed and
+100 m/s ground wind give 44 accepted fields across the forward
+and turn calculations. The 176 full and cutaway GLBs cover 834
+pressure cycles.
+
+### 2026-12-28 — One wind across six designs and six atmospheres
+
+The [setting comparison](full_plumes.md#compare-the-same-wind-across-nozzles-and-atmospheres)
+keeps the wind direction, speed, vehicle speed and gas threshold
+fixed across designs. The 64-ring study uses a vehicle speed of
+30 m/s, three ground wind speeds of 20, 30 and 80 m/s and seven
+bearings per speed. Of 36 settings, 25 supported wind coupling.
+Their 525 bearings gave 472 mixing endpoints, 51 forward cuts and
+two unavailable fields. At 180° from the nose all 25 settings
+reach the mixing thresholds at each of the two lower wind speeds.
+All 25 fields at the highest speed remain open at 10%. The other
+11 settings gave six vacuum and five rarefied windows.
+
+The comparison has 11,492 region records and 4,928 completed
+pressure cycles. The 2,210 full and cutaway GLBs passed the volume,
+surface and cap checks. The inventory discrepancy was below 10⁻⁷
+relative. These are single-grid results.
+
+The vacuum, 80 km and four-cell pressure windows from the 9∶1
+example reproduced 110 retained measurements across 11 native
+regions to within one part in ten million. The four-cell example
+used a deliberately low cell budget. No window has a wind-driven
+mixing endpoint or a reported pressure decay length.
+
+### 2026-12-28 — Ground wind and vehicle speed
+
+The [custom sweep](full_plumes.md#sweep-your-own-nozzle-and-wind-speeds)
+now compares any eligible nozzle input across bearings at fixed speed.
+The 9∶1 example uses a single 64-ring pressure grid, 30 m/s vehicle
+speed and 20, 30 and 80 m/s ground wind. Of 39 bearings, 34 meet the
+local limits on the forward path. The free-turn calculation completes
+two more. Three remain open. Across all 41 fields the check covers
+574 pressure-cell transfers and 164 GLB exports. For the three
+tailwinds, the modeled path of gas containing at least 10% exhaust
+is 38.71 m, 36.92 m and at least 18.21 m along the forward part.
+All three have 14 completed pressure cells. The last tailwind
+opposes the jet at 50 m/s and the returning branch is unresolved.
+The custom result stays separate from the fixed direction study.
+At 80 m/s from ahead, across and behind the widths of the 10%
+regions are respectively 2.24, 2.61 and 4.12 m. The
+[three-direction drawing](full_plumes.md#sweep-your-own-nozzle-and-wind-speeds)
+uses the same spatial scale in every row. It marks the forward cut
+where the tailwind overtakes the vehicle.
+
+### 2026-12-28 — Compare the whole plume at three supply temperatures
+
+The [new view](coverage/supply.html) joins each of 397 pressure settings
+across three temperatures and two winds. All 11,910 pressure inputs are
+distinct. All three temperatures pass for 354 settings and none pass
+for 43. The 2,124 released fields include all three crossing distances
+and 36,006 cell balances. In 79 settings without a warning, dilution
+sets the endpoint at both cooler temperatures. At 1,500 K temperature
+sets it in 76. The 10% region shortens in every case on heating from
+500 to 1,500 K. The full path lengthens in 55 cases under each wind.
+These comparisons use the same inlet model and an attached exit.
+
+### 2026-12-28 — Require both an axial profile and a measured width
+
+Check [opposed width](coverage/counter_profiles.html#opposedWidths)
+as well as concentration on the axis. In a second water study the
+forward model gives 20% diameters 61% below the readings on average
+at four labelled sections. All four lower reading bounds exceed the
+largest diameter the existing profile permits. Two exceed even the
+[bound for arbitrary concentration profiles](validation/supplements/takei_width_v1/README.md)
+under the current velocity rule. Compare time-averaged coverage,
+including wandering of the jet and returning tracer, before treating
+a computed contour as a physical width.
+
+### 2026-12-28 — Compare the same 441 settings under signed winds
+
+The [map](coverage/overview.html#mapwind/-25/0/2/end_m/cut/compare/filtered)
+uses identical discharge, crosswind and concentration choices in
+all columns. The individual map and three-wind export keep all
+441 keys. At −25 m/s with no transverse wind, 254 of 369 finite
+sources close at 10% and 115 reach the cut. Seventy-two expansions
+remain open. Removing settings that raise a warning under any
+of the three winds leaves 43 complete cases. Median changes from
+still air are −13.21% against and +12.21% with the exhaust.
+Requiring the final mixing thresholds under direct opposition
+leaves no complete triplets. With 50 m/s transverse wind the
+−25 m/s runs can follow the turn in 357 settings. The corresponding
+110 unflagged triplets give a median path change of +0.22 m under
+opposition. Differences use each setting's own reference.
+
+`node scripts/check_wind_map.cjs` reads the packed fields and
+checks the map and both download tables against the input vectors
+and gas measurements. Use `--all` to extend the check over every
+speed, transverse choice, turn mode and quantity. Retained lengths
+and interrupted pressure trains stay out of the comparisons.
+
+**WP3-W · Opposed centerline profiles.** In [four water jets](coverage/counter_profiles.html),
+204 velocity markers and 193 concentration markers supply independent
+tests of the one-way assumption. With default mixing, 134 and 143
+markers respectively lie inside the earlier of the bulk speed cut
+and measured stagnation. The mean absolute differences in concentration
+are 31.1% to 35.5% of the exit value. Fully developed shear from
+the lip reaches only 77 velocity and 75 concentration markers.
+The [paired comparison](validation/supplements/tsunoda_counterflow_v1/summary.csv)
+reports the errors on those same stations for both assumptions.
+The [minimum-value check](validation/supplements/tsunoda_counterflow_v1/README.md)
+was added after inspecting the residuals. It leaves the default
+model and the operating counts unchanged.
+
+**WP3-W · Continuous straight wind.** For the 369 continuum
+settings the [velocity view](coverage/overview.html#velocity/slower)
+accepts arbitrary relative axial speeds within the forward model.
+The [calculation](full_plumes.md#straight-wind-between-the-listed-speeds)
+tracks pressure cells, selected gas boundaries and local gas after
+core transfer. The [check](coverage/axial_balance_v1.json) covers
+3,321 fields, 1,208,935 radii and 7,334 cell ends. It separates
+36 cut locations inside a pressure core from the last stored disk.
+No final size is assigned to a direct counterflow.
+
+Three [additional speeds](coverage/axial_profiles_v1.json) give
+1,107 more fields. Of 738 opposing runs, 355 reach the still-air
+dilution used as a comparison limit and 383 reach the axial speed
+cut first. All 2,478 cycle ends and 5,535 gas lengths agree with
+the native solver to within 0.000005% relative error. The 38,745
+local state comparisons use equal exhaust fraction.
+
+In the moving-nozzle example the wind is (−25, 30, 40) m/s in the
+nozzle frame. Rotating the reference solution in the transverse
+plane reproduces all 9,811 section centers and tangents to within
+10⁻⁸ absolute plus 10⁻⁸ relative tolerance. The two calculations
+give the same 14 primary cycles, gas state arrays and 155.39 m path.
+The still-air comparison retains 9,809 sections.
+
+**WP3-W · Frame and speed checks.** The [speed panel](coverage/overview.html#velocity)
+subtracts the nozzle velocity before looking up a wind. The 369
+continuum points carry their original still-air inputs. Across all
+18 sampled velocity combinations and five choices of gas, the panel
+returns 33,210 results. Of these, 3,590 selections can follow a
+returning plume. The [component tests](../tests/src/products/test_visual_pair.py)
+cover opposing and following air, a turn in a rotated plane and
+zero relative speed. Every size uses the nozzle frame.
+
+**WP3-W · Resolution of the returning plume.** Among the
+[three mixing grids](coverage/turnback_resolution_v1.csv), all
+acceptance decisions agree. The peak change in 10% width is
+0.00171% from coarse to fine. The [mesh audit](coverage/turnback_meshes_v1.json)
+checks 13,112 solids. The [eight photographs](validation/supplements/margason_counterflow_v1/turnback_comparison.csv)
+constrain spray reach only. The returning branch remains exploratory.
+
+**WP3-W · Passing the maximum axial reach.** The
+[turn comparison](coverage/turnback.html#round-9-0/under/25/0/1)
+retains 718 complete fields across the two lower opposing speeds.
+It closes 115 previously open 10% contours. The 603 earlier closed
+paths are unchanged at table precision. Nine fields contain 10%
+exhaust past the turn and 377 of the final centers lie behind the
+exit plane. The [two partitions](coverage/turnback_regions_v1.csv)
+agree on inventory. Keep the 1,652 complete [pressure handoffs](coverage/turnback_handoffs_v1.csv)
+and 980 [pressure trials](coverage/turnback_pressure_v1.csv) together
+with these dimensions. The opposing case at zero transverse wind
+still lacks a complete return geometry.
+
+**WP3-T · Damping check.** The 200 [trials](validation/supplements/relaxation_tm84521_v1/trials.csv)
+include 50 reference runs matching the earlier pressure results. No case
+qualified at all four rates. Restrict the [additional comparison](validation/supplements/relaxation_tm84521_v1/positive_rates.csv)
+to the 15 that passed the positive-rate checks on both grids. The
+19 eligible pressure traverses still show much stronger late
+oscillations than the calculations.
+
+**WP3-W · Signed air velocity.** The [comparison](coverage/counterflow.html#round-9-0/under/50/2/50)
+uses 441 source settings and 18 air vectors. The [case list](coverage/counterflow_cases_v1.csv)
+keeps the 1,296 uncoupled requests separate. Of 2,952 opposing
+fields, 389 reach a geometric limit before the speed limit. The
+[pressure checks](coverage/counterflow_pressure_v1.csv) keep 306
+primary endpoints in opposing flow. Of those, 293 complete all
+ten checks. No [handoff](coverage/counterflow_handoffs_v1.csv)
+is credited for a partial cycle. At −50 m/s along the nozzle
+and 50 m/s across, only the round 9∶1 at 20 km loses its primary
+endpoint. The forward cut alone leaves the final size open.
+
+The [regional table](coverage/counterflow_regions_v1.csv) separates
+arc, axial travel, lateral drift and the largest projection against
+oncoming air. The upstream edge accounts for tilted disk radii as
+well as center displacement. Compare the 21 [stagnation points](validation/supplements/bernero_counterflow_v1/README.md)
+and the [photographed wakes](validation/supplements/margason_counterflow_v1/README.md)
+separately. The one-way field is an illustration of the advancing
+gas. A two-way calculation with pressure feedback is still needed.
+
+The 3D downloads use the same boundaries as the section drawing.
+A test against the integrated gas volumes found 104 fields with
+at least one mesh more than 0.5% off. Refining 166 fields at a
+0.45% threshold retains thin shells near the cut. The measured
+gas properties always come from the native disks.
+
+**WP3-T · Inlet checks across all settings.** The [gradual starts](validation/supplements/mixed_ramp_v1/settings.csv)
+cover 106 settings. Of 1,060 planned pressure trials, 613 ran and
+486 reached the decay criterion. Fourteen settings passed every trial
+and both [slower repeats](validation/supplements/mixed_ramp_v1/repeatability.csv).
+For 39 settings testing stopped at one of the two initial controls.
+Another 49 stopped on a later trial. Four reached all ten trials
+with at least one failure.
+
+For the [two-sided startup](validation/supplements/mixed_contact_v1/settings.csv),
+122 of 192 attempted trials reached decay across 44 settings. None
+passed the full set. A single grid can produce a train even when the
+other grids cannot establish its length.
+
+**WP3-T · Pressure in the layer.** The [transport comparison](coverage/pressure_transfer.html)
+audits 144 combinations of inlet, resolution and treatment. On the
+64-ring grid the alternative carrying pressure into mixed gas
+reduces missed 5% departures by 209 among 2,396 measured positions.
+Local pressure error rises from 10.165% to 10.260% of ambient. Keep
+the original treatment. A closed energy or momentum budget alone
+cannot establish the correct pressure pattern.
+
+The [reflected-cell audit](coverage/reflected_balance_v1.csv)
+isolates the strip adjacent to each continuing shock. For each of
+the eight strips, the net transverse load exceeds the sum permitted
+at the 1e-7 local tolerance. This holds both with the post-shock
+states and with the upstream flux integrated over the same incident
+faces, using the original local scales. The synthetic planar chain
+remains open. No operating point inherits a pass from this test.
+
+The [planar wedge comparison](coverage/wedge_balance_v1.csv) retains
+all four original triangles and all six characteristic equations.
+On 16, 64, 256 and 1,024 triangles, compare cellwise interpolation
+against a pressure solve on the symmetry line. All 12 corrected
+trials pass both 1% diagnostics. None of the 12 interpolated cases
+passes the perimeter comparison. For the 33-sample source with 64
+triangles the computed centerline pressure adjustment peaks at
+−2.89 kPa. The independent transverse momentum error falls below
+1e-11 while the relative mass and energy errors stay near 0.0067.
+Neither result qualifies a downstream handoff. The 65-sample source
+stops before the wedge at ambient sample 63.
+
+**WP2-F · Nozzle attachment**. [Study](validation/supplements/nozzle_attachment_v1/README.md)
+and [conditions](validation/supplements/nozzle_attachment_v1/conditions.csv).
+Use the reviewed size rows, including withheld pressure counts. Of
+421 overexpanded, choked, divergent designs in still air at γ = 1.4,
+163 meet the exit pressure range and 258 do not. The pressure test
+indicates possible separation in 72 cases. The independent wall
+calculation gives 28 candidate sections, including 20 outside that
+pressure range. All upstream states preserve the ideal mass flow and
+total enthalpy. The appendix exit limit reproduces 40.06 against about
+40 in Figure A3 of NASA TP-1207. This checks the implementation only.
+No plume size, cycle decision or production eligibility changes.
+
+**WP2-F · Separate velocity and composition profiles**. The
+[profile comparison](validation/supplements/scalar_profile_v1/README.md)
+recomputes 16 measured sources and a four-wind pressure train on
+three grids with three radial distributions. All 180 profiles pass
+the state and flux checks. Of 720 regions, 120 still meet their
+threshold at the window end. The broader composition profile
+improves 21 of 21 tracer or concentration errors and worsens 222
+of 327 other comparisons against the better control. Keep the
+current model. At 128 mixing nodes the alternative shortens the
+10% region by 9–17% across the four wind directions. The same
+pressure core gives 14 cycles with either profile.
+
+**WP3-T · Gradual startup for longer inlets**. The
+[five eligible entries](validation/supplements/mixed_guard_start_v1/README.md)
+give 24 trials. Twenty reach decay, including two with a local
+stagnation pressure warning (1.65%) at Mach 1.36 and 5 km. The
+sea-level Mach 1.36 and 1.63 cases occur in both catalogues and
+reach the stationary iteration limit on 16 and 24 rings respectively.
+Retain the bulk estimates for all five. The 19 cycles in each
+warning case do not qualify as pressure trains.
+
+**WP3-T · Follow pressure through the final two weak cycles.**
+The [Mach 2 check at β = 1.85](validation/supplements/cell_limit_tm84521_v1/README.md)
+reached the 1% rule with zero imposed radial damping. On 32 rings
+this took 565 cycles over 129.97 exit diameters. On 64 rings it
+took 2,261 cycles over 260.75 diameters. All changes in mass flow,
+axial thrust and energy flow between consecutive cycle outlets were
+under 2 × 10⁻¹⁵ relative to the first outlet. The two counts are
+numerical sensitivity results. Neither supplies a sizing field.
+The [seven extended pressure inlets](validation/supplements/mixed_guard_v1/README.md)
+added 42 trials, with 35 reaching decay. Two of those exceeded the
+stagnation pressure allowance. No launch passed every check.
+
+The [radial pressure comparison](coverage/radial.html) now covers
+all 250 trials and 29 surveyed traces. Twenty traces pass all
+ten pressure checks. Keep measured pressure error beside the
+numerical decay result, particularly in mixed gas, where the
+primary model assigns ambient pressure.
+
+A [paired operating point](full_plumes.md#compare-your-nozzle-in-still-air-and-wind)
+now exports both native fields, gas inventories, color meshes and a
+shared view. The test compares the straight geometry against a fresh
+solve, checks the two sets of bounds and verifies that a failure
+publishes neither member. Retain a single expansion window in vacuum.
+
+Compare coordinate spans in the [nozzle map](coverage/pairs.html#round-9-0/under/0?grid=span_y_m&flow=50)
+and [four winds](coverage/coflow.html#round-9-0/under/0/1). Check
+the bounds from the full section geometry against the saved
+coordinates for each selected gas region. Keep expansion windows
+and unavailable turns distinct in the comparison.
+
+The [extended march](validation/supplements/mixed_march_v1/README.md)
+recovers T2-wide-G2-P4. At 48 rings the cycle count increases from
+15 to 20 in 95,313 accepted steps. At 64 it increases from 10 to
+20 in 139,475 steps. The 12- and 32-ring startup repeats match their
+18 and 20 cycles. This model reaches 2.33 K. All 60 extra outer cases
+found so far (55 direct, four from gradual startup and one with the
+extended march) have gas below 100 K. Treat the extra trains as
+numerical comparisons. The progress count is for 183 direct sources
+plus the completed retries.
+
+With no imposed damping the 32-ring Mach 2, β = 1.85 trial hits
+the 64-cell limit. It has no pressure endpoint. The [longer
+comparison](validation/supplements/cell_limit_tm84521_v1/README.md)
+repeats the original trial on 32 and 64 rings. It compares every
+original gas and geometry value and allows up to 256 cells or
+300,000 steps on each grid. Keep this separate from the paired
+survey statistics.
+
+### Test the dimensions, shape and pressure at different thresholds
+
+The standard set covers 441
+settings and 1,548 fields including 72 open expansions. The
+[closed solids](full_plumes.md#rotate-and-save-local-gas-volumes)
+cover 11,383 nonempty selections. Another 2,444 contain no gas
+meeting the chosen condition. Checking the directed edges and
+volume of 18,111 meshes gives a maximum volume discrepancy of
+0.307% against the gas calculation. A pressure threshold can split
+one continuous plume into separate pieces. Keep empty selections,
+separate pieces and unfinished expansions distinct.
+
+The [four-wind filter](full_plumes.md#what-does-a-change-of-wind-do-to-the-size)
+leaves 53 reference settings when all three cautions are excluded.
+These include 33 bulk adjustments. Check the 10% region and the whole
+envelope separately. Including the dilute tail increases the median
+still-air width from 1.51 m to 69.13 m.
+
+A fourth gradual startup recovers the 64∶1 wide bell at 15 km.
+The 32-ring pressure calculation gives 18 cycles, with a range of
+10 to 20 over the ten trials. The pressure end lies at 10.97 m
+in still air and 8.96 m in wind. The 10% paths are 38.19 m and
+16.44 m. This example has cold gas and strong overexpansion.
+The assumed attached flow needs independent checks. In a separate
+test, use the [relaxation protocol](validation/supplements/relaxation_tm84521_v1/protocol.json)
+to hold the launch list, geometry and contraction fixed while
+comparing different rates of decay.
+
+### Separate the end of the shock train from the rest of the exhaust
+
+At 25 km the 9∶1 parallel outlet gives 19 cycles in the experimental
+32-ring calculation. The ten trials span 16–19 cycles. Both winds
+share that pressure calculation. The predicted distances follow
+the path. Width is the maximum diameter normal to it.
+
+| Air | Pressure end | 10% exhaust path | 10% width | Mixing limit |
+| --- | ---: | ---: | ---: | ---: |
+| Still | 24.81 m | 75.02 m | 6.24 m | 747.44 m |
+| 50 m/s across | 21.69 m | 36.31 m | 6.15 m | 313.02 m |
+
+Keep the low-temperature and uniform-atmosphere warnings on these
+values. The long dilute tail especially depends on the intake law
+and the assumption that the air stays the same along the path.
+
+The first 146 direct supersonic trials by source give 42 qualifying
+settings. The gradual startup also recovers three 64∶1 designs at
+10 kPa. The repeat at 100 startup steps per ring agrees with the
+40-step count on both control grids for all three. The original
+discharge and atmosphere are unchanged.
+
+At the [seven remaining guide ratios](validation/supplements/sonic_entrance_v1/README.md),
+67 of 70 pressure trials reach decay with longer entrances. Ratios
+3.8, 4, 4.2 and 4.4 qualify on all ten. This gives 27 of 30 controls
+with at least one pressure solution. At 4.6 the finest trial reaches
+a sonic limit at 3.73 exit diameters. At 4.8 and 5 the finest trial
+fails at a contact during iteration. The [contact test](validation/supplements/sonic_contact_v1/README.md)
+passes 20 of 26 trials. All four 64-ring runs exhaust the iteration
+budget. At 48 rings the 4.8 case still loses contact and the 5 case
+also runs out of iterations.
+
+The [later transfer](validation/supplements/sonic_transfer_v1/README.md)
+at 4.5 diameters gives 31 decays in 39 trials. Both 64-ring
+startups at each of the three ratios hit the iteration limit. The
+48-ring failures at 4.8 and 5 persist. Across 25 grids that reach
+decay with both transfer positions, moving the transfer changes
+the count by zero or one and the end distance by up to 3.38%.
+The matrix retains 27 of 30 qualifying pressure sources. Keep
+4.6, 4.8 and 5 open in all four winds.
+
+The Mach 2.22 case at 100 Pa reaches 18 cycles on the smaller
+marching step, up from 11 at step 75,000. The Mach 2 case at
+40 km reaches 20 cycles on the 32-ring grid, up from 17. Finer
+inlets still fail at 32 and 48 rings respectively. Neither result
+is sufficient for a size estimate. The [inlet restart](validation/supplements/mixed_restart_v1/README.md)
+retains both numerical budgets and requires agreement with every
+earlier successful result on the same grid. Continue to withhold
+any setting with an unresolved sonic or outlet limit.
+
+**WP3-T · Preserve the cycles up to a numerical stop.** The
+[longer pressure march](validation/supplements/mixed_march_v1/protocol.json)
+tests whether an insufficient step allowance left the end of the train
+open. In the first 138 direct supersonic launches and 22 gradual
+startup checks, seven reached the step guard. This is a numerical
+limit. Keep the earlier histories and stop any extension on a failed
+balance, flow limit or insufficient evidence of decay. The
+[two-sided iteration](validation/supplements/mixed_contact_v1/protocol.json)
+at 5 km with the 25∶1 parallel exit reached 5 to 11 cycles on the
+first seven trials. Its 32-ring failure still withholds both fields.
+
+**WP3-T · Initialization and the 64∶1 case at 10 kPa.** Both
+[direct trials](validation/supplements/mixed_extremes_v1/settings.csv)
+and all [gradual starts](validation/supplements/mixed_ramp_v1/settings.csv)
+retain the same nozzle prescription, including supersonic discharge.
+When testing a gradual startup the number of steps before the final
+pressure is 40 times the radial resolution. At the parallel 64∶1 exit,
+13, 15, 17, 18, 19 and 19 complete cycles are found on 12, 16, 24, 32,
+48 and 64 rings. A longer entrance, longer buffer, finer axial mesh
+and half march step give 14, 15, 17 and 15. With 100 startup steps per
+ring the two [repeat calculations](validation/supplements/mixed_ramp_v1/repeatability.csv)
+give 13 and 18 on the 12 and 32 ring meshes. All four pressure endpoints
+match within 0.1% at those resolutions. The remaining resolution spread
+and the 90 K exit temperature limit this comparison to an illustrative
+full-discharge scenario.
+
+### 2026-12-27 — A single view of repeated pressure cells
+
+The first [combined grid](coverage/pairs.html#round-9-0/alt-20/0.1?grid=complete_cells&method=combined&flow=50)
+contains 81 of the 207 outer supersonic comparisons. At the reference
+supply, 49 standard and 101 additional experimental solutions provide
+cell ranges in the 50 m/s crosswind. Of the 420 nonvacuum conditions,
+another 22 require no train, 197 have only bulk pressure and 51 give
+open expansion. The 21 vacuum cases add 21 expansion windows.
+The experimental solutions include 78 mixed entrances, 20 outer
+cases, two delayed cone transfers and one direct sonic inlet.
+The counts use one method per setting. The original standard
+classifications and denominators are unchanged.
+
+### 2026-12-27 — Check individual pressure and mixing volumes
+
+In the [3D gas guide](full_plumes.md#rotate-and-save-local-gas-volumes)
+pilot, use the standard fields for the 9∶1 round underexpanded and vacuum
+launches, 4∶1 at sea level, the wide 64∶1 at 60 km, and a matched 1∶1.
+The 17 fields have 109 occupied and 39 empty selections. Rebuild every
+occupied selection with each of the six colors and each component
+separately. All 264 components close. Their 6,552,576 triangles
+give a maximum absolute volume error of 0.3063% relative to the
+sampled annuli. The largest difference occurs on the supersonic
+selection of the matched control with axial wind. This comparison
+measures the surface approximation only.
+
+### 2026-12-27 — Resolve iteration stops at the Mach 1 face
+
+The [budget repeat](validation/supplements/sonic_face_v1/continuation_trials.csv)
+resolves every one of the 180 pressure trials. Ten of the 18 launches
+had no complete field at the lower budget. Those ten add 24 wind fields
+with 400 cycles. Across the two studies, taking the longer run where
+available and counting each setting once, 33 of 40 launches supply
+84 fields with 1,576 cycles and 1,492 shared boundaries. The other
+seven have sonic, contact or outlet failures. Their [entrance plan](validation/supplements/sonic_entrance_v1/protocol.json)
+moves the handoff downstream without changing axial mesh spacing.
+
+The two cold cases that now finish have measured spacing. On all nine
+measured settings, mean absolute relative error ranges from 1.91% to
+7.14% across the four registered contraction choices. A change selected
+on these same data would need a fresh validation set. Keep the default.
+
+### 2026-12-27 — Separate strong choked exits from the moderate case
+
+All 14 [strongly underexpanded sonic exits](validation/supplements/sonic_extremes_v1/settings.csv)
+stop after their first two checks. Keep the 13 sonic limits, 10 volume
+failures, three outlet failures and two iteration limits in the
+[trial ledger](validation/supplements/sonic_extremes_v1/trials.csv).
+The regional and transfer tables are empty. Preserve the moderate
+choked solution in its own pressure study. The next test is whether
+a longer entrance and a converged coarse starting field can survive
+refinement at high exit pressure.
+
+### 2026-12-27 — Four wind vectors and the limits of repeated cells
+
+The [following-air study](coverage/coflow.html) adds 738 coupled
+fields to 738 controls. Its [cell ledger](coverage/coflow_handoffs_v1.csv)
+contains 1,652 pressure cells and 1,554 internal transfers in 98 new
+trains. Relative balance bounds are at most 10⁻¹¹. The 10% path
+and width changes appear in the [sizing guide](full_plumes.md).
+Keep the 596 bulk pressure histories unresolved and distinguish
+them from the 44 cases with zero cells.
+
+The [comparison against measured pressures](validation/supplements/mixed_tm84521_v1/README.md)
+retains 18 of 20 sources. Two iterations hit their limits and one
+contact failed. All 197 other trials reached decay. On the eight
+common surveys the new inlet changes the all-column pressure error
+from 0.243 to 0.235 times ambient. At the reference contraction on
+all 18 surveys, 30 of 42 calculated peak intervals are shorter than
+measured. Each of the four contractions has missed and extra peaks.
+Keep the default setting. These pressure observations give no
+accuracy bound for the end of the dilute plume.
+
+### 2026-12-27 — Test the remaining reference pressure settings
+
+Of 441 combinations
+at γ = 1.4 and 800 K, 332 supersonic exits need a pressure adjustment
+or a change of flow direction. Another 15 have an underexpanded sonic
+exit. Nine are matched with an axial exit, 13 are subsonic at discharge
+and 72 have only an open expansion. The latter cannot establish the
+outer boundary of the plume. The [pressure tests](coverage/index.html#outer)
+include all 207 supersonic and 14 choked exits outside the initial
+pressure interval. Record both mandatory trials, the first reason to
+stop, and any unattempted settings. Distinguish a missing endpoint from
+a measured zero.
+
+The first large-ratio case to pass all ten tests, a 64∶1 wide bell
+at 60 km, gives 19–20 complete cycles. The 32-ring pressure contours
+form 27 separate pockets at the 1% threshold in still air and in
+crosswind. Maximum pressure-grid flux error stays below 1.02 × 10⁻¹¹.
+Keep the [supersonic](validation/supplements/mixed_extremes_v1/protocol.json)
+and [sonic](validation/supplements/sonic_extremes_v1/protocol.json)
+protocols separate, including all unattempted trials.
+
+### 2026-12-27 — Check both cones beyond the first compression
+
+The [extended inlet trials](validation/supplements/mixed_cones_v1/README.md)
+resolve the two earlier cone failures at longer transfer distances.
+All 30 reach two weak cycles with a worst flow balance error below
+6.76 × 10⁻¹⁰. At 48 and 64 rings both cones give 19 cycles for
+both inlet lengths. Across all trials the 9∶1 cone gives 16–19
+and the 4∶1 cone 17–19. All 72 transfers pass the geometry
+and four flux checks. Keep the original 123 of 125 result. These
+two selected follow-ups remain separate in the local gas guide.
+
+**WP2-F · Connected volumes**. The [local gas guide](coverage/local.html#round-9-0/under/pressure/still/standard)
+now separates path intervals from connected 3D gas volumes. In the 9∶1
+example there are 23 pressure pockets over 13 intervals. All 23 solids
+in still air and all 23 under combined 50 m/s following and 50 m/s
+crosswind have paired edges and positive signed volume. The native
+annular sums remain the measurement reference. Check the
+[pocket table](coverage/pockets_v1.csv) alongside the whole-selection
+table. A void or a touching circle cannot merge two gas pockets.
+
+### 2026-12-27 — Measure local gas conditions within the existing fields
+
+The [local gas comparison](coverage/local.html) preserves hollow
+shells and separate path intervals. The geometry integrates both
+halves of each station interval and checks their total against the
+gas inventory. At the 9∶1 underexpanded example, pressure exceeds
+1.08 times ambient over 1.88 m of path with a last occurrence at
+5.20 m. All 14 still-air cells extend to 9.31 m, and supersonic gas
+persists to 10.17 m. The 50 m/s crosswind gives 8.46 m for both
+the end of the cells and the last supersonic section. Keep these
+distances distinct from dilution and from one another.
+
+### 2026-12-27 — Apply a Mach 1 exit directly to the first cell
+
+In the [30,000 iteration study](validation/supplements/sonic_face_v1/README.md),
+370 of 400 trials reach two quiet cycles. All ten pass for 15 of
+30 size guide sources and eight of ten 38 mm jets. The 60 retained
+fields include 1,176 cells and 1,116 conservative transfers. No
+relative balance error exceeds 4.45 × 10⁻¹¹. At seven observed
+settings the predicted early periods with mixing are 5.26% short
+on average. None spans the observation across the ten trials. Keep
+the 11 iteration stops distinct from the 19 other failed checks
+when testing a larger budget.
+
+### 2026-12-27 — Resolve the pressure entrance before continuing the cycles
+
+Of the 125 reference launches at γ = 1.4, 123 pass all ten trials
+and both winds. The [size ranges](mixed_pressure.md#how-far-does-the-reference-sweep-extend)
+cover 4,184 cells and 3,938 transfers with every cell balance below
+9.37 × 10⁻¹¹. The 9∶1 cone at 10 kPa and 4∶1 cone at 10 km hit
+the axial sonic limit before the first cycle on at least one grid.
+Keep those fields on bulk pressure. Among the 246 conditional plumes,
+156 add a train to a standard bulk estimate. For the other 90 the
+pressure endpoint changes by up to 7.98%. The 10% path changes by
+less than 0.001% across the 246. Air uptake is common to both methods.
+All 11,320 meshes in 984 GLBs pass the geometric and volume checks.
+
+### 2026-12-27 — How far can dilute gas persist?
+
+For the 6.12 mm [still helium jet](validation/supplements/helium_jet_v1/README.md),
+the 1.25% boundary reaches 249.16 exit diameters in the calculation
+and 109.59 in the fitted measurements. The 1% experimental crossing
+is outside the survey. Sixteen grid and shear settings retain mass
+and energy balance but cannot resolve the different spreads of
+velocity and concentration. Separating the radial profiles in a
+section calculation improves their width ratio while both predicted
+widths remain too small. Keep the uncertainty beside the size readout.
+
+### 2026-12-27 — Verify the selected and alternative geometries
+
+The [mesh audit](coverage/mesh_checks_v1.json) checks 302,606
+surfaces from the four main studies and 21,798 replacement meshes.
+The preferred set contains 202,552 surfaces. There are 63,898 more
+for the three alternatives per choked exit or withheld turn.
+The remaining 57,954 surfaces belong to superseded fields. The
+largest relative difference between a mesh and its modeled volume
+is 0.477% rounded up. The 15,898 selected pressure cells have
+14,942 internal faces shared across successive cycles.
+
+### 2026-12-27 — Recheck cell decay on the 1,024-ring grid
+
+Among 1,994 [pressure candidates](coverage/fine_pressure_v1.csv),
+1,602 survived 384 rings, 1,384 survived 512 rings and **956 survived
+1,024 rings**. On the finest grid, 213 more straight and 215 more
+washed launches reached the axial sonic guard before a complete cycle.
+Recompute all 1,038 disputed plumes with bulk pressure adjustment and
+omit unsupported cell counts and endpoints. These [preferred results](coverage/plume_estimates_v1.csv)
+retain 7,826 mixing endpoints in 9,732 distinct settings. Of those,
+956 have pressure cycles, 916 need none and 5,954 use a bulk estimate.
+The remaining 1,221 settings have open expansions and 685 lack unique
+circular sections.
+
+Of the 956 [retained trains](coverage/train_balance_v1.csv), 820
+give the same count on the last two grids. The maximum change is one
+cycle and 9.807% in pressure distance. The 64-ring reference fields have
+15,898 cells and 14,942 internal transfers. The native section checks
+bound relative flux imbalance at 10⁻¹¹. The entire reconstructed
+pressure history remains available at that resolution.
+
+Extend those launches until the [pressure rule](coverage/decay_limits_v1.csv)
+stays within 0.1% of ambient for two complete cycles in every ring.
+All 956 reach that limit. Against the default 1% threshold, the median
+count rises from 17 to 24 and the median distance change is +19.4%.
+In the [coupled 9∶1 example](coverage/decay_coupled_v1.csv), the 50%
+exhaust boundary in wind moves from 8.46 m to 10.49 m. The 10% boundary
+stays at 18.09 m. These are sensitivities to modeled attenuation.
+The measurements available so far do not establish the last physical
+shock or the full extent of the mixed gas.
+
 ### 2026-12-26 — Check the experimental pressure field against both off-design jets
 
 Compare the [bulk and mixed-flow starts](coverage/mixed.html) with

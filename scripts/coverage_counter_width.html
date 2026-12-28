@@ -1,0 +1,119 @@
+<section id="opposedWidths" aria-labelledby="owTitle">
+<style>
+#opposedWidths{--ow-blue:#136ba2;--ow-green:#006b60;--ow-rust:#a34517;--ow-line:#d2e0e6;margin:16px 0;padding:clamp(12px,2vw,22px);background:#fff;border:1px solid var(--ow-line);border-radius:13px;font:15px/1.5 system-ui,sans-serif;color:#173448;font-variant-numeric:tabular-nums;min-width:0}
+#opposedWidths *{box-sizing:border-box}
+#opposedWidths h2,#opposedWidths h3,#opposedWidths p{margin:0 0 9px}
+#opposedWidths h2{font-size:clamp(21px,3.5vw,29px);line-height:1.25;letter-spacing:-.025em}
+#opposedWidths h3{font-size:16px;line-height:1.3}
+#opposedWidths a{color:var(--ow-green);text-decoration:underline}
+#opposedWidths .ow-label{color:var(--ow-green);font-size:12px;font-weight:730;text-transform:uppercase;letter-spacing:.1em;margin-bottom:5px}
+#opposedWidths .ow-bar{display:flex;align-items:center;flex-wrap:wrap;gap:8px 20px;margin:14px 0;font-size:14px}
+#opposedWidths label{display:inline-flex;gap:7px;align-items:center;margin:0;font:inherit;color:inherit;flex-wrap:wrap}
+#opposedWidths select,#opposedWidths button{color:#075e55;background:white;border:1px solid #aec6cd;border-radius:6px;font:600 14px system-ui;padding:8px 11px;min-height:39px;width:auto;max-width:100%}
+#opposedWidths button{cursor:pointer}
+#opposedWidths input{accent-color:var(--ow-green);width:17px;height:17px;margin:0}
+#owMessage{border-left:3px solid var(--ow-rust);padding:10px 14px;background:#fff3e6;color:#713310}
+#owLegend span{display:flex;gap:7px;align-items:center}
+#owLegend i{width:18px;height:9px;background:var(--ow-green);display:inline-block;border-radius:1px}
+#owLegend i.model{background:var(--ow-blue)}
+#owLegend i.limit{border-left:2px dashed var(--ow-rust);width:1px;background:none;height:16px}
+#owPanels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin:12px 0}
+#owPanels>div{border:1px solid var(--ow-line);border-radius:9px;padding:13px}
+#owPanels .ow-line{display:grid;grid-template-columns:4.6em minmax(40px,1fr) 5.8em;align-items:center;gap:8px;font-size:14px;padding:7px 0;border-top:1px solid #e4ebee}
+#owPanels .ow-line b{font-weight:600}
+#owPanels small{display:block;font-size:12px;color:#486478}
+#owPanels .ow-numbers{text-align:right;line-height:1.3;color:var(--ow-green)}
+#owPanels .ow-numbers span{display:block;color:var(--ow-blue)}
+#owPanels .ow-numbers .ow-missing{color:#805332;font-size:12px}
+#owPanels .ow-plot{height:34px;position:relative;border-left:1px solid #cad9df;background:repeating-linear-gradient(to left,#e2eaec 0 1px,transparent 1px calc(100% / 6))}
+#owPanels .ow-plot i{position:absolute;left:0;height:8px;top:4px;border-radius:0 2px 2px 0;background:var(--ow-green)}
+#owPanels .ow-plot .ow-model{background:var(--ow-blue);top:22px}
+#owPanels .ow-plot .ow-band{top:1px;height:14px;background:#62c8b9aa;border-left:1px solid #006055;border-right:1px solid #006055}
+#owPanels .ow-plot .ow-max{height:34px;border-left:2px dashed var(--ow-rust);top:0;background:none}
+#opposedWidths .ow-fine{color:#465e70;font-size:13px}
+#opposedWidths details{border:0;margin:14px 0 0;background:#f4f8fa;box-shadow:none;padding:12px;border-radius:7px}
+#opposedWidths summary{font-size:15px;cursor:pointer}
+#opposedWidths details p{margin:10px 0 0}
+@media(max-width:830px){#owPanels{grid-template-columns:minmax(0,1fr);gap:12px}}
+@media(max-width:480px){#owPanels>div{padding:10px 8px}#owPanels .ow-line{grid-template-columns:4em minmax(30px,1fr) 4.6em;font-size:13px;gap:4px}#owPanels .ow-numbers .ow-missing{font-size:11px}}
+</style>
+<div class="ow-label">Wind against the jet · Cross-section check</div>
+<h2 id="owTitle">How wide is the 20% region?</h2>
+<p>A water jet carried dye upstream into a current. The green bars show the diameter of a disk with the same area as the dye above 20% of its exit concentration. Each bar pair compares one section of the experiment and the model in nozzle diameters (D). The nozzle was 5 mm across.</p>
+<div class="ow-bar">
+ <label>Mixing <select id="owMix"><option value="default">Default uptake</option><option value="full-uptake">Full uptake from exit</option></select></label>
+ <label><input type="checkbox" id="owCommon">Same stations for both models</label>
+ <button type="button" id="owSave">Width data CSV</button>
+</div>
+<p id="owMessage" role="status"></p>
+<div id="owLegend" class="ow-bar">
+ <span><i></i>Measured width</span><span><i class="model"></i>Predicted width</span><span><i class="limit"></i>Largest width before the speed cut</span>
+</div>
+<div id="owPanels"></div>
+<p class="ow-fine">Each division is 1 D. The green band shows sensitivity to reading the figure. The dashed limit uses the current radial profile. The speed ratio is exit speed divided by opposing speed. “Past cut” means the calculation ended before the station. “Past zero” is beyond measured stagnation.</p>
+<p class="ow-fine">* The 20% value in panels 6a and 6c is inferred from the neighboring panels. Neither enters the reported errors. Near the nozzle, optical interference may increase the width at 2 D.</p>
+<details id="owDetails"><summary>Why changing the mixing rate alone falls short</summary>
+ <p id="owExplain"></p>
+ <p>Changing how fast the jet takes up fluid moves the speed cut. Every allowed section in this calculation is still subject to the same concentration and velocity relation. At speed ratio 2.9, even replacing the radial profile while keeping that relation cannot account for the labelled sections at 4 D and 6 D.</p>
+ <p>These are time averages in water. The camera includes wandering of the jet and returning dye. The model carries only the forward stream. This experiment cannot set a correction factor for hot exhaust.</p>
+ <p>Source · <a href="https://doi.org/10.1299/jfst.1.105">Tsunoda and Takei, 2006, figures 5 and 6</a>.</p>
+</details>
+<script id="owPayload" type="application/json">/* WIDTH_TRIALS */</script>
+<script>
+(()=>{
+ const id=s=>document.getElementById('ow'+s);
+ const data=JSON.parse(id('Payload').textContent);
+ const fmt=n=>n.toFixed(2),pct=n=>(100*n).toFixed(1)+'%';
+ function element(parent,tag,cls,text){
+  const node=document.createElement(tag);
+  if(cls)node.className=cls;
+  if(text)node.textContent=text;
+  parent.append(node);
+  return node
+ }
+ function plot(parent,r){
+  const line=element(parent,'div','ow-line');
+  const title=element(line,'div');
+  element(title,'b','',r.x_D+' D'+(r.labelled?'':'*'));
+  element(title,'small','','Fig. '+r.panel);
+  const scale=element(line,'div','ow-plot');
+  function bar(name,x,w){
+   const s=element(scale,'i',name);
+   s.style.width=(100*w/6)+'%';s.style.left=(100*x/6)+'%'
+  }
+  bar('',0,r.observed_D);bar('ow-band',r.lower_D,r.upper_D-r.lower_D);
+  if(r.inside)bar('ow-model',0,r.predicted_D);
+  bar('ow-max',r.ceiling_D,0);
+  const numbers=element(line,'div','ow-numbers',fmt(r.observed_D));
+  const result=r.inside?fmt(r.predicted_D):r.x_D>r.observed_zero_D?'Past zero':'Past cut';
+  element(numbers,'span',r.inside?'':'ow-missing',result);
+  line.title='Measured '+fmt(r.lower_D)+' to '+fmt(r.upper_D)+' D. Model '+result+(r.inside?' D.':'');
+  line.setAttribute('aria-label',r.x_D+' diameters from nozzle. '+line.title)
+ }
+ function draw(){
+  const mode=id('Mix').value,shared=id('Common').checked,host=id('Panels');
+  const stats=key=>data.summary.find(r=>r.uptake===mode&&r.selection===key);
+  const s=stats(shared?'shared-labels':'labelled'),strict=stats('without-outlet-hump');
+  id('Message').textContent='At '+s.stations+' labelled stations the model gives diameters '+pct(-s.mean_relative_error)+' smaller on average. The mean absolute difference is '+fmt(s.mean_abs_error_D)+' D. '+s.overlaps+' predictions fall inside the reading bands.';
+  host.replaceChildren();
+  for(const ratio of [2.9,5.1]){
+   const rows=data.rows.filter(r=>r.uptake===mode&&r.jet_over_wind===ratio&&(!shared||r.labelled&&r.shared)),r=rows[0];
+   const block=element(host,'div');
+   element(block,'h3','','Speed ratio '+ratio+' · width limit '+fmt(r.ceiling_D)+' D');
+   element(block,'p','ow-fine','Cut '+fmt(r.speed_cut_D)+' D from the nozzle. Observed mean stagnation '+r.observed_zero_D+' D.');
+   for(const row of rows)plot(block,row)
+  }
+  id('Explain').textContent='Across all labelled stations reached with this uptake, excluding the 2 D images leaves '+strict.stations+(strict.stations===1?' station. Its predicted width is ':' stations. Their average predicted shortfall is ')+pct(-strict.mean_relative_error)+(strict.stations===1?' smaller.':'.')
+ }
+ id('Save').onclick=()=>{
+  const names=Object.keys(data.rows[0]);
+  const source=[names.join(','),...data.rows.map(r=>names.map(k=>r[k]??'').join(',')),''].join('\r\n');
+  const url=URL.createObjectURL(new Blob([source],{type:'text/csv;charset=utf-8'}));
+  const a=document.createElement('a');a.href=url;a.download='opposed-jet-width.csv';a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),10000)
+ };
+ id('Mix').onchange=id('Common').onchange=draw;
+ draw()
+})()
+</script>
+</section>

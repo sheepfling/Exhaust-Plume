@@ -418,13 +418,13 @@ footer{margin-top:16px}
    <p id="decayExample"></p>
    <p class="small">Each complete cycle must stay within the listed percentage of ambient pressure in every ring. Consecutive cycles count toward confirmation. The pressure path ends when the last required cycle finishes.</p>
    <div class="scroll"><table id="decayTable" aria-label="Effect of the pressure cutoff on the last cell"></table></div>
-   <p class="small">The highlighted rule is the guide setting. Alternatives use one extended 64-ring calculation. Change compares pressure path with the highlighted row. The drawings keep the guide setting. Save a row’s input to rerun the full model with all nine pressure checks.</p>
+   <p class="small">The highlighted rule is the guide setting. Alternatives use one extended 64-ring calculation. Change compares pressure path with the highlighted row. The drawings keep the guide setting. Save a row’s input to rerun the full model with all ten pressure checks.</p>
    <div id="coupledDecay" hidden>
     <h3>How much does the gas region change?</h3>
     <p id="coupledLabel" class="small"></p>
     <label>Compare this property<select id="coupledMeasure"></select></label>
     <div class="scroll"><table id="coupledTable" aria-label="Pressure trials and the corresponding full gas regions"></table></div>
-    <p class="small">Each row uses a fresh mixing calculation. The pressure columns span all nine trials. Dimensions and gas properties use the 64-ring reference. Change the exhaust fraction above to compare a different part of the plume.</p>
+    <p class="small">Each row uses a fresh mixing calculation. The pressure columns span all ten trials. Dimensions and gas properties use the 64-ring reference. Change the exhaust fraction above to compare a different part of the plume.</p>
     <button id="saveCoupled">Save all regions and limits CSV</button>
    </div>
    <p class="small" id="singleDecay">Only the pressure stop was varied here. The guide keeps the original gas regions and mixing endpoint.</p>
@@ -435,7 +435,7 @@ footer{margin-top:16px}
    <div class="scroll"><table id="effectTable" aria-label="Sensitivity to the pressure adjustment"></table></div>
    <p id="effectBasis" class="small">Change is the difference from the train as a percentage of the train value. A dash means the reference is zero. Both fields use the same nozzle, wind and mixing grid. This is a model comparison.</p>
   </details>
-  <p id="dilutionLimit" class="small"><b>Mixing uncertainty.</b> In low-speed tests, the model placed the 10% mass boundary 79–85% too far downstream in still air and the 10% tracer signal 20–26% too far in wind. Other conditions need separate checks. <a href="mixing.html#dilution">Still-air tests</a> <a href="wind_dilution.html">Wind tests</a></p>
+  <p id="dilutionLimit" class="small"><b>Mixing uncertainty.</b> In low-speed tests, the model placed the 10% mass boundary 79–85% too far downstream in still air and the 10% tracer signal 20–26% too far in wind. A helium jet’s 1.25% mass boundary was 2.27 times the fitted distance. Other conditions need separate checks. <a href="mixing.html#dilution">Still-air tests</a> <a href="wind_dilution.html">Wind tests</a></p>
   <details id="nozzleExit">
    <summary id="outlet"></summary>
    <div class="scroll"><table id="discharge"></table></div>
@@ -478,7 +478,7 @@ footer{margin-top:16px}
  <summary>What counts as the end?</summary>
  <p>After the unmixed core transfers to the surrounding gas, every ring must stay at or below 1% exhaust by mass, within 10 K of ambient temperature and within 20 m/s of ambient velocity. A richer region ends where that local concentration disappears or the calculation stops. Path follows the centerline. Width is the largest diameter perpendicular to it. A shock train can fade much earlier.</p>
  <p>A scale caution marks a path length or width greater than one tenth of the local atmospheric scale height calculated for the ambient gas. A cold caution marks gas below 100 K. These screening choices flag extrapolations in the full field, even if the selected concentration is warmer or shorter.</p>
- <p>The pressure calculation passes the full profile from one cell to the next. Pressure in every core ring must stay within 1% of ambient for two cycles. Both the core erosion and the rate of radial damping are prescribed. The first seven trials go up to 256 rings. Candidates face two further trials at 384 and 512 rings. A failed check removes the cell count and triggers a new bulk calculation. A bulk estimate gives a plume size without claiming repeated cells. In thin air or vacuum only the retained launch window is shown. A turn with overlapping sections has no published volume.</p>
+ <p>The pressure calculation passes the full profile from one cell to the next. Pressure in every core ring must stay within 1% of ambient for two cycles. Both the core erosion and the rate of radial damping are prescribed. The first seven trials go up to 256 rings. Candidates face three further trials at 384, 512 and 1,024 rings. A failed check removes the cell count and triggers a new bulk calculation. A bulk estimate gives a plume size without claiming repeated cells. In thin air or vacuum only the retained launch window is shown. A turn with overlapping sections has no published volume.</p>
  <p>This guide uses the finest aligned mixing calculation. The two 3D links open simplified surfaces of the aligned calculation. The original study viewers use their own grid. The guide counts each setting once, including the gas study, extra wind speeds and unmodified choked openings. Alternate starts and bend assumptions remain separate. In the Study filter, the gas comparison includes the repeated controls. Choose added gas settings to see only the new cases. Use <b>Save input JSON</b> with <code>exhaust-plume-visualize --full --config case.json --output-dir output --split-regions</code> to export the selected field. Add <code>--minimum-exhaust 0.1</code> for a 10% surface.</p>
  <p id="referenceFiles"><a href="../full_plumes.md">Model and limits</a> · <a href="fine_pressure_v1.csv" download>Fine pressure trials CSV</a> · <a href="plume_sizes_v1.csv" download>Seven-trial controls CSV</a> · <a href="size_checks_v1.csv" download>Main mixing checks CSV</a> · <a href="additional_size_checks_v1.csv" download>Supplemental mixing checks CSV</a> · <a href="angular.html">Thin air and vacuum</a> · <a href="wind_limits.html">Strong turns</a> · <a href="sonic.html">Sonic exits</a></p>
 </details>
@@ -497,11 +497,11 @@ if(review?.adjustment){
 }
 if(review)for(const c of cases){
  const change=review.changes[c.case_id];
- c.fine_pressure='';c.stop_384=null;c.stop_512=null;
+ c.fine_pressure='';c.stop_384=null;c.stop_512=null;c.stop_1024=null;
  if(!change)continue;
  const {fine_trials,...update}=change;
  Object.assign(c,update);
- c.fine_pressure=c.route==='train'?'nine-trial-decay':refinedMark;
+ c.fine_pressure=c.route==='train'?'ten-trial-decay':refinedMark;
  for(const [n,,stop] of fine_trials)c['stop_'+n]=stop;
  Object.defineProperty(c,'fineTrials',{value:fine_trials});
  c.input.verification_rings.push(...review.additional);
@@ -1029,7 +1029,7 @@ function compareRegions(c){
   }
  }
  label('waveExtent',c.route==='train'?decay(c)+' pressure cycles reach the 1% pressure criterion at '+
-  rangeText(c.decay_earliest_m,c.decay_latest_m,metres)+' along the path across '+(c.fineTrials?'nine':'seven')+' trials.':'');
+  rangeText(c.decay_earliest_m,c.decay_latest_m,metres)+' along the path across '+(c.fineTrials?'ten':'seven')+' trials.':'');
  $('waveExtent').hidden=c.route!=='train';
 }
 // Keep the selected plume as a reference, even across geometry studies.
@@ -1475,7 +1475,7 @@ function pressureComparison(c){
   return
  }
  const accepted=c.route==='train';
- label('effectNote',region()+' · '+(accepted?'All '+(c.fineTrials?'nine':'seven')+' trials reached decay. Compare the 64-ring train with the smooth adjustment used when shocks cannot be resolved.':
+ label('effectNote',region()+' · '+(accepted?'All '+(c.fineTrials?'ten':'seven')+' trials reached decay. Compare the 64-ring train with the smooth adjustment used when shocks cannot be resolved.':
   'The pressure grids disagree. Only the bulk result is used for sizing. This train is one 64-ring trial and gives no reliable cell count.'));
  const head=table.createTHead().insertRow();
  for(const [i,t] of ['Property','Train','Bulk','Change'].entries())put(head,'th',t,i===(accepted?1:2)?'active':'');
@@ -1546,6 +1546,7 @@ function detail(){
  }else if(c.route==='bulk')warn.push('Shocks remain unresolved. Sizing uses a bulk pressure adjustment.');
  if(c.discharge==='internal-shock'||(c.discharge==='supersonic'&&c.exit_pressure_Pa<c.ambient_Pa))
   warn.push((c.discharge==='internal-shock'?'Internal shock.':'Overexpanded exit.')+' The nozzle model omits wall separation.');
+ if(landmarks[c.case_id]?.attachment)warn.push(landmarks[c.case_id].attachment);
  if(c.low_temperature_caution)warn.push('Some gas falls below 100 K. Check the gas model.');
  if(c.uniform_atmosphere_caution)warn.push('Large relative to the local scale height. Uniform air may be a poor approximation.');
  $('flag').hidden=!warn.length;label('flag',warn.join(' '));

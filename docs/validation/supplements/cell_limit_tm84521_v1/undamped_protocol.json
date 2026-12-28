@@ -1,0 +1,9 @@
+{
+  "schema": "undamped-trains-v1",
+  "tail_sha256": "637b9986fb71cc6b22fe21d8e5247f816eaa9645b553e7008bcb7b9b36275b36",
+  "earlier_sha256": "9f5d29a665bba3abaef48d0ed4dc1172d6518ad5e3b199b83c77406df0b5721a",
+  "known": "All 28 undamped calculations stopped at the original 64-cycle limit are selected, including the Mach 2, beta 1.85 control already studied at higher limits. That case took 565 and 2261 cycles on the two grids. The strong grid dependence motivates a check of every other such stop. The other 22 undamped calculations stopped for reasons that a longer domain cannot address.",
+  "selection": "Keep each original inlet, gas, radial mesh, pressure accuracy, core contraction and mixing model. Increase cell and step limits to the values in the parent tail study. Recompute the original field and check the first 64 cycles against the longer calculation. Audit every station and cell. Retain every stop. Only a completed two-cycle decay free of local pressure warnings can contribute an endpoint.",
+  "comparison": "Keep one row per undamped trial. Report ratios of end distance and completed cycle count only for complete pairs at 32 and 64 rings. Include missing partners and preserve every original status. Do not add numerical tails to the sizing catalogue or to the planned damping comparison.",
+  "production_claim_allowed": false
+}

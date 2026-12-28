@@ -22,7 +22,7 @@ from exhaust_plume.contracts import canonical_digest
 from exhaust_plume.models.plume.full_core import solve_core
 from exhaust_plume.models.plume.full_plume import SweepOverlapError, _couple
 from exhaust_plume.models.plume.full_source import (
-    FINE_PRESSURE_TRIALS, PRESSURE_RINGS, PRESSURE_TRIALS, FullPlumeCase, discharge,
+    EXTENDED_PRESSURE_TRIALS, PRESSURE_RINGS, PRESSURE_TRIALS, FullPlumeCase, discharge,
 )
 from exhaust_plume.products._visual_full import full_record, inventory_rows, source_record
 from exhaust_plume.products.full_regions import dimensions, sample_sr, sample_xyz
@@ -35,7 +35,7 @@ from scripts.coverage_full import FIXTURE, _round, _source_columns, full_cases
 from scripts.coverage_matrix import COVERAGE, group_key
 from scripts.coverage_recovery import LOCATIONS, RECOVERY, recoveries
 from scripts.coverage_resolution import LEVELS, METRICS, TRIALS, trial_case
-from scripts.coverage_sections import SURFACES, sample_sections, with_section_geometry
+from scripts.coverage_sections import SURFACES, compact_sections, sample_sections, with_section_geometry
 from scripts.coverage_sizes import COLUMNS, SOURCE
 
 GAMMAS = (1.2, 1.4, 1.67)
@@ -43,7 +43,7 @@ TEMPERATURES = (500., 800., 1500.)
 WINDS = ((0., 'still'), (50., 'wind'))
 GRIDS = ([(n, 1, 1) for n in PRESSURE_RINGS]
          + [(g.rings, g.step_divisor, g.budget_multiplier) for g in PRESSURE_TRIALS])
-FINE_GRIDS = GRIDS + [(g.rings, g.step_divisor, g.budget_multiplier) for g in FINE_PRESSURE_TRIALS]
+FINE_GRIDS = GRIDS + [(g.rings, g.step_divisor, g.budget_multiplier) for g in EXTENDED_PRESSURE_TRIALS]
 
 
 def anchor_cases():
@@ -83,7 +83,7 @@ def gas_case(ref, gamma, temperature):
 
 def _cycles(flow, traces):
   """Keep the actual eroded core geometry and audited shared sections for each cycle."""
-  if flow.core.route != 'train':
+  if flow.core.route not in ('train', 'partial'):
     return []
   ####
   near = flow.core.sections
@@ -121,11 +121,11 @@ def _cycles(flow, traces):
 ####
 
 
-def sampled_regions(flow, regions, inventory):
+def sampled_regions(flow, regions, inventory, *, strict_rims=False):
   """Reduce the display only. Compute every property from the native owners."""
   detail = audit_gas(flow)
   errors = {key: max(value, 1.e-11) for key, value in detail.items() if key != 'occupied_states'}
-  sections, previews, traces, worst = sample_sections(flow, regions)
+  sections, previews, traces, worst = sample_sections(flow, regions, strict_rims=strict_rims)
   contents = []
   for item in inventory.regions:
     gas = region_gas(flow.case, item)
@@ -193,7 +193,7 @@ def _point(config, core):
 ####
 
 
-def resolved_record(flow, regions):
+def resolved_record(flow, regions, *, strict_rims=False):
   """Check the native field and collect the geometry with its gas measurements."""
   case, core = flow.case, flow.core
   s = flow.sections
@@ -219,7 +219,7 @@ def resolved_record(flow, regions):
     raise ValueError('Incomplete pressure evidence for '+case.case_id)
   ####
   record['peak_flux_error'] = max(flow.audit.maximum_error, 1.e-11)
-  extra = sampled_regions(flow, regions, inventory)
+  extra = sampled_regions(flow, regions, inventory, strict_rims=strict_rims)
   extra.update(core_knudsen=_round(record['maximum_core_knudsen']))
   return record, extra
 ####
@@ -690,6 +690,11 @@ def _assemble(batches, *, complete=True, controls_only=False):
           raise ValueError('Repeated control for '+packed['existing'])
         ####
         tracked.add(packed['existing'])
+      ####
+      # Compact only the complete gas-study geometry. Expansion windows
+      # keep their shared trace with the corresponding primary launch.
+      if packed['sections'] and not packed['windows']:
+        packed['sections'] = compact_sections(packed['sections'])
       ####
       records.append(_encode(packed))
     ####

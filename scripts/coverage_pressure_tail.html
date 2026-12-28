@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>When does a shock train end?</title>
+<style>
+/* PRESSURE_CONTROLS */
+.bar>div{display:flex;gap:7px;flex-wrap:wrap}
+#position{display:block}
+#plot{margin-top:12px}
+#readouts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:10px;margin-block:8px 14px}
+#readouts div{padding:8px 11px;border-left:4px solid var(--ink);background:#f4f8fa;font-size:15px}
+#readouts strong{display:block}
+#legend{font-weight:650}
+#jump{align-items:center}
+#jump button{padding:6px 9px;min-height:35px}
+#jump select{font-size:14px}
+p+p{margin-top:10px}
+</style>
+</head>
+<body>
+<header><div><b>RADIANT PLUME &nbsp; / &nbsp; PRESSURE DECAY</b>
+<h1>When does a shock train end?</h1>
+<p>Follow the same Mach 2 jet with the numerical limits extended. The model requires two complete cycles in a row with pressure within 1% of ambient on every ring.</p></div></header>
+<main>
+<section>
+<div class="bar">
+<h2>Peak pressure departure per cycle</h2>
+<div id="jump"><label for="extent">Show</label><select id="extent"><option value="all">All computed cycles</option><option value="64">First 64 cycles</option><option value="256">First 256 cycles</option></select><button id="saveChart">Save plot</button></div>
+</div>
+<div class="legend" id="legend"></div>
+<svg role="img" id="plot" aria-label="Largest pressure difference from ambient, by cycle and grid"></svg>
+<label for="position" id="probe"></label>
+<input id="position" aria-describedby="readouts" type="range" min="1" value="1">
+<div id="readouts" aria-live="polite"></div>
+<p class="small">The logarithmic scale shows the largest absolute departure anywhere in a full cycle as a percentage of ambient pressure. Select a point or move the slider. The distance follows the plume centerline from the exit in exit diameters (D). A cycle can end while the train continues.</p>
+<p id="decision"></p>
+</section>
+<section>
+<div class="bar"><h2>Did the limit stop the calculation?</h2><button id="download">All cycles CSV</button></div>
+<p class="small">The three runs on each grid use zero imposed radial damping. Only the maximum numbers of cycles and accepted steps change. The comparison checks the earlier gas states and every completed cycle that the runs share.</p>
+<div class="scroller"><table id="caps"></table></div>
+<p class="small">A safety stop leaves the pressure endpoint blank. The path to the last complete cycle only describes progress. A finer grid can change how quickly small pressure waves fade in the calculation.</p>
+</section>
+<section>
+<h2>Does the gas balance from cycle to cycle?</h2>
+<p class="small">For each extended run, compare successive cycle outlets before rounding the fluxes. Each change is relative to the first outlet. The last column checks all reference sections against the discharge. Differences near machine precision are sensitive to rounding.</p>
+<div class="scroller"><table id="flux"></table></div>
+<p class="small">Each new cycle begins on the disk that ended the previous one. These checks measure drift in mass flow, axial thrust including pressure, and energy flux. Good conservation can coexist with a strong dependence of the predicted decay distance on grid size.</p>
+</section>
+<section>
+<h2>What if the jet loses radial motion faster?</h2>
+<p class="small">The usual coefficient is 0.25. These separate calculations all keep the original 64-cycle and 75,000-step limits. The last two columns measure the region with at least 10% exhaust by mass. Width is its largest diameter normal to the path.</p>
+<div class="scroller"><table id="rates"></table></div>
+<p class="small">A change in pressure damping affects the core. Farther downstream, the same mixing law can give very similar lengths even when the pressure cells look different. These values describe individual trials. The full comparison requires every trial to pass before including a launch.</p>
+</section>
+<section>
+<h2>How to read the result</h2>
+<div class="details">
+<div><h3>One launch in still air</h3>Design Mach 2, β = 1.85, γ = 1.4. The fully expanded Mach number is √(1 + β²), about 2.10. The launch matches one of the conditions in <a href="https://ntrs.nasa.gov/citations/19820025274">NASA TM-84521</a>. The curves here are computed. They extend beyond the available measurements.</div>
+<div><h3>Limits of a numerical endpoint</h3>With zero imposed damping, shock losses and numerical diffusion can still weaken the pressure pattern. The finite grid can set part of the apparent length. Neither the final pressure cycle nor an imposed limit gives the end of mixing. The zero-damping runs supply no new sizing estimates.</div>
+</div>
+</section>
+</main>
+<script type="application/json" id="tail-data">/* PRESSURE_TAIL */</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),D=JSON.parse($('tail-data').textContent);
+const series=D.runs.map((r,i)=>({...r,ink:i?'#ad4a20':'#115f8c',rows:D.cycles.filter(c=>c.rings===r.rings)}));
+const max=Math.max(...series.map(s=>s.rows.length));
+const fmt=(v,n=2)=>Number.isFinite(v)?v.toFixed(n):'—';
+const integer=n=>n.toLocaleString('en-US');
+const why=(stop,caution)=>caution?'Pressure caution':({
+ 'step-limit':'Step limit','max-cell-limit':'Cell limit','pressure-oscillation-decayed':'Decay',
+ 'axial-sonic-limit':'Sonic limit','nonphysical-state':'Invalid state','iteration-limit':'Inlet limit'
+}[stop]||stop);
+const swatch=n=>series.find(s=>s.rings===n).ink;
+function table(id,labels,rows){
+ const t=$(id),h=t.createTHead().insertRow(),body=t.createTBody();
+ for(const txt of labels){
+  const c=document.createElement('th');c.scope='col';c.textContent=txt;h.append(c)
+ }
+ for(const row of rows){
+  const line=body.insertRow();line.style.setProperty('--ink',swatch(row[0]));
+  row.forEach((txt,i)=>{
+   const c=document.createElement(i?'td':'th');if(!i)c.scope='row';c.textContent=txt??'—';line.append(c)
+  })
+ }
+}
+table('caps',['Rings','Cycle limit','Step limit','Accepted steps','Complete cycles','Stop','Last peak','Pressure end'],
+ D.stops.map(r=>[r.rings,integer(r.cell_limit),integer(r.step_limit),integer(r.stations-1),integer(r.completed_cycles),
+  why(r.stop,r.caution),fmt(100*r.last_peak,3)+'%',r.decay_D?fmt(r.decay_D)+' D':'—']));
+table('flux',['Rings','Outlet pairs','Max mass change','Max thrust change','Max energy change','All sections'],
+ D.runs.map(r=>[r.rings,integer(r.completed_cycles-1),
+  ...['max_mass_change','max_thrust_change','max_energy_change','maximum_flux_error'].map(k=>Number.isFinite(r[k])?r[k].toExponential(2):'—')]));
+table('rates',['Rings','Coefficient','Complete cycles','Stop','Pressure end','10% path','10% width'],
+ D.rates.map(r=>[r.rings,r.rate===.25?'0.25 · usual':r.rate,r.cycles,why(r.stop,r.caution),
+  ...['decay_D','ten_D','ten_width_D'].map(key=>r.sizes?fmt(r.sizes[key])+' D':'—')]));
+for(const r of series){
+ const el=document.createElement('span'),swatch=document.createElement('i');
+ swatch.style.setProperty('--ink',r.ink);el.append(swatch,document.createTextNode(r.rings+' rings'));$('legend').append(el)
+}
+$('legend').append(document.createTextNode('Zero imposed damping'));
+$('decision').textContent=series.map(r=>r.rings+' rings · '+(r.decay_D?
+ 'Pressure decay at '+fmt(r.decay_D)+' D after '+integer(r.completed_cycles)+' cycles.':
+ why(r.stop,r.caution)+' after '+integer(r.completed_cycles)+' cycles. No supported pressure endpoint.')).join('  ');
+$('decision').classList.toggle('held',series.some(r=>!r.decay_D));
+let graph;
+function detail(){
+ const j=Number($('position').value),x=graph.sx(j);
+ $('probe').textContent='Inspect cycle '+integer(j)+' of '+integer(graph.count);
+ $('position').setAttribute('aria-valuetext',$('probe').textContent);
+ $('marker').setAttribute('x1',x);$('marker').setAttribute('x2',x);
+ $('readouts').replaceChildren();
+ for(const r of series){
+  const item=r.rows[j-1],point=$('p'+r.rings),box=document.createElement('div');
+  const h=document.createElement('strong');box.style.setProperty('--ink',r.ink);
+  h.textContent=r.rings+' rings';box.append(h);
+  point.setAttribute('visibility',item?'visible':'hidden');
+  if(item){
+   point.setAttribute('cx',x);point.setAttribute('cy',graph.sy(item.peak));
+   const state=item.weak_count===2?'second weak cycle':item.weak_count===1?'first weak cycle':'above cutoff';
+   h.textContent+=' · '+fmt(100*item.peak,3)+'% · '+state;
+   box.append('Path to cycle end '+fmt(item.path_D)+' D · Pressure '+fmt(item.minimum_p_over_pa,4)+' to '+fmt(item.maximum_p_over_pa,4)+' × ambient')
+  }else{
+   box.append('Last complete cycle '+integer(r.completed_cycles)+'. '+why(r.stop,r.caution)+'.')
+  }
+  $('readouts').append(box)
+ }
+ history.replaceState(null,'','#'+$('extent').value+'/'+j)
+}
+function plot(){
+ const root=$('plot');root.replaceChildren();
+ const W=Math.max(260,Math.round(root.clientWidth)),H=W<480?292:344;
+ root.setAttribute('viewBox',[0,0,W,H].join(' '));
+ const draw=(type,props,text)=>{
+  const el=document.createElementNS(root.namespaceURI,type);
+  for(const [k,v]of Object.entries(props))el.setAttribute(k,v);
+  if(text!=null)el.textContent=text;root.append(el);return el
+ };
+ const label=(x,y,text,anchor='middle',color='#3a5769')=>draw('text',{x,y,fill:color,'font-family':'system-ui, sans-serif','font-size':12,'text-anchor':anchor},text);
+ const count=Math.min(max,Number($('extent').value)||max);
+ $('position').max=count;
+ const l=45,t=29,r=W-12,b=H-43;
+ const shown=series.map(s=>s.rows.slice(0,count));
+ const peaks=shown.flatMap(rows=>rows.map(q=>q.peak));
+ const limit=Math.min(.005,...peaks);
+ if(!(limit>0))throw Error('A nonpositive peak has no logarithm');
+ const lo=Math.floor(2*Math.log10(limit))/2,hi=Math.ceil(2*Math.log10(Math.max(.3,...peaks)))/2;
+ const sx=i=>l+(r-l)*(i-1)/Math.max(1,count-1),sy=p=>t+(b-t)*(hi-Math.log10(p))/(hi-lo);
+ graph={sx,sy,count,W,l,r};
+ draw('title',{},'Peak pressure difference by cycle at zero imposed radial damping');
+ draw('rect',{width:W,height:H,fill:'#fff'});
+ draw('rect',{x:l,y:sy(.01),width:r-l,height:b-sy(.01),fill:'#e4f4ef'});
+ label(l,16,'Departure from ambient','start');
+ for(const v of [.0005,.001,.002,.005,.01,.02,.05,.1,.2,.5,1,2]){
+  const y=sy(v);if(y<t-1||y>b+1)continue;
+  draw('line',{x1:l,x2:r,y1:y,y2:y,stroke:v===.01?'#066854':'#dce5e8','stroke-dasharray':v===.01?'6 4':'none'});
+  label(l-7,y+4,+(100*v).toPrecision(3)+'%','end')
+ }
+ label(l+5,sy(.01)+15,'1% cutoff','start','#076350');
+ const n=W<480?4:8;
+ for(let k=0;k<=n;k++){
+  const i=Math.max(1,Math.round(k*count/n)),x=sx(i);
+  draw('line',{x1:x,x2:x,y1:b,y2:b+5,stroke:'#78909a'});
+  label(x,b+19,integer(i),k===n?'end':'middle')
+ }
+ label((l+r)/2,H-4,'Complete cycle');
+ for(const [i,rows]of shown.entries()){
+  const points=rows.map(c=>fmt(sx(c.index))+','+fmt(sy(c.peak))).join(' ');
+  draw('polyline',{points,fill:'none',stroke:series[i].ink,'stroke-width':1.8,'stroke-linejoin':'round'})
+ }
+ draw('line',{id:'marker',y1:t,y2:b,stroke:'#486775','stroke-width':1,'stroke-dasharray':'3 2'});
+ for(const s of series)draw('circle',{id:'p'+s.rings,r:4.7,fill:s.ink,stroke:'#fff','stroke-width':1.4});
+ detail()
+}
+function save(name,data,type){
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));a.download=name;
+ a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+}
+$('download').onclick=()=>save('zero-damping-cycles.csv',D.csv,'text/csv;charset=utf-8');
+$('saveChart').onclick=()=>{
+ const src=$('plot'),svg=src.cloneNode(true),ns=src.namespaceURI,{width:w,height:h}=src.viewBox.baseVal;
+ const extra=24*(series.length+2);
+ svg.setAttribute('width',w);svg.setAttribute('height',h+extra);svg.setAttribute('viewBox',[0,0,w,h+extra].join(' '));
+ const bg=document.createElementNS(ns,'rect');bg.setAttribute('y',h);bg.setAttribute('height',extra);bg.setAttribute('width',w);bg.setAttribute('fill','white');svg.append(bg);
+ const lines=['Mach 2  ·  β 1.85  ·  Zero damping  ·  Cycle '+$('position').value,
+  ...series.map(r=>{const c=r.rows[$('position').value-1];return r.rings+' rings  ·  '+(c?fmt(c.peak*100,3)+'%  ·  '+fmt(c.path_D)+' D':'past last cycle')}),
+  'Computed jet  ·  Diagnostic only'];
+ lines.forEach((s,j)=>{
+  const line=document.createElementNS(ns,'text');line.setAttribute('font-family','system-ui,sans-serif');
+  line.setAttribute('x',5);line.setAttribute('y',h+16+24*j);line.setAttribute('font-size',12);
+  line.setAttribute('fill',series[j-1]?.ink||'#183346');line.textContent=s;svg.append(line)
+ });
+ save('pressure-decay-'+graph.count+'.svg',new XMLSerializer().serializeToString(svg),'image/svg+xml')
+};
+function openSelection(){
+ const [extent,j]=location.hash.slice(1).split('/');
+ $('extent').value=['64','256'].includes(extent)?extent:'all';
+ $('position').max=max;
+ $('position').value=Number.isInteger(+j)&&+j>=1?+j:Math.min(64,max);
+ plot()
+}
+$('plot').onclick=e=>{
+ const rect=$('plot').getBoundingClientRect(),x=(e.clientX-rect.left)*graph.W/rect.width;
+ $('position').value=Math.round(1+(graph.count-1)*(x-graph.l)/(graph.r-graph.l));detail()
+};
+$('position').oninput=detail;
+$('extent').onchange=plot;
+addEventListener('resize',plot);addEventListener('hashchange',openSelection);openSelection()
+</script>
+</body>
+</html>

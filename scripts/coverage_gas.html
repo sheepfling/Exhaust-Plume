@@ -180,7 +180,7 @@ body.inset #stage svg{width:100%;height:100%;max-height:none}
 <p class="sub" id="sonicTransition"></p>
 <p class="sub">The temperature limit includes gas hotter or colder than ambient. Relative speed uses the local velocity minus the wind vector. These criteria describe the model and carry no safety or visibility guarantee.</p>
 </details>
-<p class="sub" id="dilutionLimit"><b>Mixing uncertainty.</b> In low-speed tests, the model placed the 10% mass boundary 79–85% too far downstream in still air and the 10% tracer signal 20–26% too far in wind. Other conditions need separate checks. <a href="mixing.html#dilution">Still-air tests</a> <a href="wind_dilution.html">Wind tests</a></p>
+<p class="sub" id="dilutionLimit"><b>Mixing uncertainty.</b> In low-speed tests, the model placed the 10% mass boundary 79–85% too far downstream in still air and the 10% tracer signal 20–26% too far in wind. A helium jet’s 1.25% mass boundary was 2.27 times the fitted distance. Other conditions need separate checks. <a href="mixing.html#dilution">Still-air tests</a> <a href="wind_dilution.html">Wind tests</a></p>
 </article>
 <article class="panel">
 <div class="flex"><h2 id="variation">Gas and temperature</h2><span id="gasReadout"></span></div>
@@ -523,12 +523,12 @@ function turnSettings(){
 const launchColumns=['original_case_id','original_input_sha256','sonic_log_density_drop','conditional_launch','decayed_trials','decayed_starts','agreement',
  'all_minimum_cells','all_maximum_cells','all_earliest_decay_m','all_latest_decay_m','bulk_path_m','bulk_width_m','bulk_volume_m3',
  'bulk_ten_percent_path_m','bulk_ten_percent_width_m','bulk_ten_percent_volume_m3'];
-const launchNames={'all-trials':'All 27 reach decay','start-dependent':'Depends on start','grid-dependent':'Depends on grid',
+const launchNames={'all-trials':'All 30 reach decay','start-dependent':'Depends on start','grid-dependent':'Depends on grid',
  'axial-sonic-limit':'Axial sonic limit',unresolved:'Unresolved'};
 function launchText(c){
- if(c.agreement!=='all-trials')return launchNames[c.agreement]+'. '+c.decayed_trials+' of 27 trials reach decay. No common decay distance.';
+ if(c.agreement!=='all-trials')return launchNames[c.agreement]+'. '+c.decayed_trials+' of 30 trials reach decay. No common decay distance.';
  const range=(a,b)=>a===b?num(a):num(a)+'–'+num(b);
- return 'All 27 trials reach modeled decay. '+range(c.all_minimum_cells,c.all_maximum_cells)+' cycles end at '+
+ return 'All 30 trials reach modeled decay. '+range(c.all_minimum_cells,c.all_maximum_cells)+' cycles end at '+
   range(c.all_earliest_decay_m,c.all_latest_decay_m)+' m across the three starts.'
 }
 function startSettings(){
@@ -543,7 +543,7 @@ function startSettings(){
   tr.insertCell().textContent=num(c.complete_cells);
   tr.insertCell().textContent=num(c.shock_end_m)
  }
- put('trend',launchText(selected)+' Cycles and end are from the 64-ring grid when all nine trials for that start reach decay.');
+ put('trend',launchText(selected)+' Cycles and end are from the 64-ring grid when all ten trials for that start reach decay.');
  const set=list.map(c=>{
   const series=sources.get(c.condition);
   const ref=series.find(r=>r.crosswind_mps===selected.crosswind_mps);
@@ -555,7 +555,7 @@ function startSettings(){
   const tr=table.insertRow(),c=row[0];
   if(c.condition===selected.condition)tr.className='current';
   node(tr,'th',pressure(c.ambient_Pa)+' · '+(finite(c.geopotential_altitude_km)?fmt(c.geopotential_altitude_km,'km'):fmt(c.ambient_K,'K'))).scope='row';
-  for(const v of [pressure(c.reservoir_Pa),c.gamma,num(c.reservoir_K),c.decayed_trials+' / 27'])tr.insertCell().textContent=v;
+  for(const v of [pressure(c.reservoir_Pa),c.gamma,num(c.reservoir_K),c.decayed_trials+' / 30'])tr.insertCell().textContent=v;
   for(const point of row)cell(tr,point,colors,true)
  }
  put('held',[familyName(selected),wind(selected.crosswind_mps),label,comparisonLabel()].join(' · '));
@@ -570,7 +570,7 @@ if(startStudy){
  put('pageTitle','Which pressure cells persist across starts?');
  put('intro','The pressure calculation needs a supersonic starting state. At Mach 1, compare three short assumed expansions before the first wave.');
  put('jump','Compare pressures ↓');put('variation','Changing the starting expansion');
- put('toggleNote','Log drop is the assumed decrease in log density from the exit. Each value has nine numerical checks. A failure leaves the original bulk size in place.');
+ put('toggleNote','Log drop is the assumed decrease in log density from the exit. Each value has ten numerical checks. A failure leaves the original bulk size in place.');
  put('mapTitle','Pressure, temperature and launch assumptions');
  put('mapNote','Select a result to inspect it. Dashed outlines indicate a bulk estimate. Amber underlines flag cold gas or a long extrapolation in uniform air.');
  put('mapExport','All three starts and all studied winds at this throat size.');
@@ -837,7 +837,7 @@ function detail(){
  properties(display);
  const range=(a,b)=>a===b?num(a):num(a)+'–'+num(b);
  const train=c.route==='train';
- put('shock',train?num(c.complete_cells)+' pressure cycles end at '+fmt(c.shock_end_m,'m')+' on the 64-ring pressure grid. The '+(c.refined||startStudy?'nine':'seven')+' trials span '+range(c.decay_minimum_cells,c.decay_maximum_cells)+' cycles and '+range(c.decay_earliest_m,c.decay_latest_m)+' m.':
+ put('shock',train?num(c.complete_cells)+' pressure cycles end at '+fmt(c.shock_end_m,'m')+' on the 64-ring pressure grid. The '+(c.refined||startStudy?'ten':'seven')+' trials span '+range(c.decay_minimum_cells,c.decay_maximum_cells)+' cycles and '+range(c.decay_earliest_m,c.decay_latest_m)+' m.':
   c.refined?'A finer grid stopped before decay. The first seven trials gave a candidate train. Only the bulk estimate is used here.':
   c.route==='bulk'?'A separate bulk adjustment gives a size estimate. The unresolved pressure calculation has no qualified endpoint.':
   c.route==='free'?'The launch window ends before a full train can be established.':

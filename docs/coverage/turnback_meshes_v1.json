@@ -1,0 +1,46 @@
+{
+  "data_sha256": "10c8725b6494f17efca87af4414522bb4eca8fc82a1a13bae958d4f3718bdf06",
+  "geometry_sha256": "05bc38a9c5dba5f99f1ef7ee925eec5c8bf28f15b08d7860a9a58d55c09a6066",
+  "fields": 718,
+  "forward": 0,
+  "open_ten": 0,
+  "partial": 0,
+  "complete_cells": 1652,
+  "shared_faces": 3108,
+  "files": 2872,
+  "components": 13830,
+  "annular_ends": 0,
+  "triangles": 422796492,
+  "meshes": 13112,
+  "max_inventory_error": 8.45607838195761e-8,
+  "max_mirror_gap": 1.887379141862766e-14,
+  "max_partition_gap": 1.709743457922741e-14,
+  "volumes": {
+    "band": {
+      "meshes": 7180,
+      "peak": 0.0020929643715009716,
+      "case_id": "T2-slender64-G2-P3-still-g1.4-t800-turn--10.0-50.0-0.0"
+    },
+    "layer": {
+      "meshes": 1436,
+      "peak": 0.0007656676212652869,
+      "case_id": "alt-cone64-05km-still-g1.4-t800-turn--10.0-50.0-0.0"
+    },
+    "core": {
+      "meshes": 1192,
+      "peak": 0.003108654314866066,
+      "case_id": "T2-cone-G2-matched-still-g1.4-t800-turn--10.0-50.0-0.0"
+    },
+    "cell": {
+      "meshes": 3304,
+      "peak": 0.003469025909350165,
+      "case_id": "T2-roundM136-G2-under-still-g1.4-t800-turn--25.0-50.0-0.0"
+    }
+  },
+  "outcomes": {
+    "mixed-to-thresholds": 718,
+    "section-overlap": 724,
+    "turn-before-transfer": 22,
+    "reverse-ring-risk": 12
+  }
+}

@@ -34,7 +34,7 @@ def test_every_pressure_trial_and_start_is_traceable_to_a_choked_control():
     header = next(line for line in stream if 'id="gas-data">' in line)
     meta = json.loads(header.split('id="gas-data">')[1].split(',"records":[')[0]+'}')['meta']
     assert meta['sonic'] and list(DROPS) == meta['starts'] and PRIMARY == meta['primary']
-    assert meta['originals'] == len(controls) and meta['trials'] == 27*len(controls)
+    assert meta['originals'] == len(controls) and meta['trials'] == 30*len(controls)
     for line in stream:
       if not line.startswith('{'):
         break
@@ -57,7 +57,7 @@ def test_every_pressure_trial_and_start_is_traceable_to_a_choked_control():
       assert cfg.case_id == row['case_id']
       assert canonical_digest(cfg) == row['input_digest_sha256'] == case['source_digest_sha256']
       assert cfg.model_dump(mode='json') == study.gas._restore(meta['bases'][item['anchor']], row)
-      assert len(item['trials']) == 9
+      assert len(item['trials']) == 10
       values = []
       for seq, expected in zip(item['trials'], study.gas.FINE_GRIDS, strict=True):
         grid = next(trials)
@@ -134,12 +134,26 @@ def test_every_pressure_trial_and_start_is_traceable_to_a_choked_control():
   assert Counter(prior[n] for n in references) == {
     'all-trials': 18, 'start-dependent': 4, 'grid-dependent': 20, 'axial-sonic-limit': 88,
   }
-  assert Counter(outcomes[n][0] for n in references) == {'all-trials': 18, 'grid-dependent': 24, 'axial-sonic-limit': 88}
-  assert Counter(v[0] for v in outcomes.values()) == {'all-trials': 28, 'grid-dependent': 24, 'axial-sonic-limit': 324}
+  assert Counter(outcomes[n][0] for n in references) == {
+    'all-trials': 14, 'start-dependent': 4, 'grid-dependent': 24, 'axial-sonic-limit': 88,
+  }
+  assert Counter(v[0] for v in outcomes.values()) == {
+    'all-trials': 24, 'start-dependent': 4, 'grid-dependent': 24, 'axial-sonic-limit': 324,
+  }
   changed = {name for name, old in prior.items() if old != outcomes[name][0]}
-  assert changed == {r['case_id'] for r in rows if r['source_id'] == 'npr-sonic-3'}
-  assert len(changed) == 4
-  for name in changed:
+  sensitive = {r['case_id'] for r in rows if r['source_id'] == 'npr-sonic-2.8'}
+  disputed = {r['case_id'] for r in rows if r['source_id'] == 'npr-sonic-3'}
+  assert len(sensitive) == len(disputed) == 4
+  assert changed == sensitive | disputed
+  for name in sensitive:
+    assert prior[name] == 'all-trials'
+    assert outcomes[name][:3] == ('start-dependent', 29, 2)
+    worst = checked[name, DROPS[-1]]
+    assert all(g['stop'] == study.DECAY for g in worst[:-1])
+    assert int(worst[-1]['rings']) == 1024
+    assert worst[-1]['stop'] == 'axial-sonic-limit' and int(worst[-1]['cells']) == 0
+  ####
+  for name in disputed:
     assert prior[name] == 'start-dependent' and outcomes[name][0] == 'grid-dependent'
     for drop in DROPS[:2]:
       assert all(g['stop'] == study.DECAY for g in checked[name, drop][:7])
@@ -152,17 +166,17 @@ def test_every_pressure_trial_and_start_is_traceable_to_a_choked_control():
 def test_success_on_one_launch_or_one_grid_cannot_establish_a_common_endpoint():
   def attempt(n):
     passed = [dict(stop=study.DECAY, cells=15, coupled_candidate_m=2.) for _ in range(n)]
-    failed = [dict(stop='axial-sonic-limit', cells=1, coupled_candidate_m=None) for _ in range(9-n)]
-    return dict(route='train' if n == 9 else 'bulk', grids=passed+failed)
+    failed = [dict(stop='axial-sonic-limit', cells=1, coupled_candidate_m=None) for _ in range(10-n)]
+    return dict(route='train' if n == 10 else 'bulk', grids=passed+failed)
   ####
 
-  for counts, expected in [((9, 9, 8), 'start-dependent'), ((0, 1, 7), 'grid-dependent'), ((0, 0, 0), 'axial-sonic-limit')]:
+  for counts, expected in [((10, 10, 9), 'start-dependent'), ((0, 1, 7), 'grid-dependent'), ((0, 0, 0), 'axial-sonic-limit')]:
     evidence = study._agreement([attempt(n) for n in counts])
     assert evidence['agreement'] == expected and evidence['decayed_trials'] == sum(counts)
     assert evidence['all_minimum_cells'] is evidence['all_latest_decay_m'] is None
   ####
   with pytest.raises(ValueError, match='Incomplete'):
-    study._agreement([attempt(9), attempt(9)])
+    study._agreement([attempt(10), attempt(10)])
   ####
 ####
 

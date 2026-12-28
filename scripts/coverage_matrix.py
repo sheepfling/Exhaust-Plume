@@ -205,9 +205,19 @@ def component_checks():
 ####
 
 
-def summary(plan, probes, rows, checks, flow, washed, train, plume, balances):
+def summary(plan, probes, rows, checks, flow, washed, train, plume, balances, wedges):
   from scripts.coverage_adjustment import summary as adjustment_summary
+  from scripts.coverage_coflow import summary as coflow_summary
+  from scripts.coverage_counterflow import summary as counterflow_summary
+  from scripts.coverage_turnback import summary as turnback_summary
+  from scripts.coverage_signed_inlets import summary as signed_summary
+  from scripts.coverage_wind_angles import summary as wind_summary
+  from scripts.coverage_local import summary as local_summary
   from scripts.coverage_decay import summary as decay_summary
+  from scripts.coverage_mixed import summary as mixed_summary
+  from scripts.validate_mixed_cones import summary as cone_summary
+  from scripts.validate_mixed_extremes import summary as outer_summary
+  from scripts.coverage_sonic_face import summary as inlet_summary
   from scripts.coverage_extent import summary as extent_summary
   from scripts.coverage_fine_pressure import summary as fine_summary
   from scripts.coverage_refined import replacement_summary
@@ -244,6 +254,16 @@ def summary(plan, probes, rows, checks, flow, washed, train, plume, balances):
     *fine_summary(plume[6], plume[7]),
     *replacement_summary(plume[6], plume[2]),
     *decay_summary(plume[8]),
+    *mixed_summary(plume[9]),
+    *cone_summary(),
+    *outer_summary(plume[13]),
+    *inlet_summary(*plume[10]),
+    *coflow_summary(plume[11]),
+    *counterflow_summary(plume[14]),
+    *turnback_summary(plume[14]),
+    *signed_summary(plume[14]),
+    *wind_summary(plume[14]),
+    *local_summary(plume[12], rows),
     *size_summary(plume[2]),
     '### Seven-trial controls and sensitivity studies',
     '',
@@ -302,6 +322,36 @@ def summary(plan, probes, rows, checks, flow, washed, train, plume, balances):
     '',
     *wrap(plan['flow_limits'], width=96, break_on_hyphens=False),
     '',
+    '#### Can the first wedge conserve transverse momentum?',
+    '',
+    'Compare the [same wedge meshes](coverage/wedge_balance_v1.csv) at four',
+    'refinements. Each step bisects the characteristic edges and solves',
+    'both halves of their compatibility equations. Interpolation alone can',
+    'reduce the largest local error while increasing the net transverse',
+    'momentum error on the perimeter.',
+    '',
+    '| Samples | Triangles | Pressure treatment | Worst triangle | Net mass | Net axial momentum | Net transverse momentum | Net energy |',
+    '| ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: |',
+    *[f"| {r['samples']} | {r['triangles']:,} | {r['treatment']} | {r['local_peak']:.4g} | "
+      f"{r['net_mass']:.4g} | {r['net_axial_momentum']:.4g} | "
+      f"{r['net_transverse_momentum']:.4g} | {r['net_energy']:.4g} |"
+      for r in wedges if r['samples'] == 33],
+    '',
+    'The centerline calculation solves for the pressure needed to balance',
+    'transverse momentum. The correction varies quadratically across the',
+    'two triangles that touch the axis. It vanishes at the original nodes',
+    'and along every characteristic. Total pressure and flow direction',
+    'are fixed. Recompute the Mach number and independently audit all faces',
+    'and the complete perimeter. Values below 1e-11 appear at that floor.',
+    '',
+    f"Of {len(wedges)//2} corrected cases, "
+    f"{sum(r['local_check'] == r['perimeter_check'] == 'pass' for r in wedges if r['treatment'] == 'centerline')} "
+    'meet 1% on both comparisons.',
+    'The nominal gate applies to individual triangles. The additional',
+    'perimeter test uses the same numerical threshold. Nonzero mass, axial',
+    'momentum and energy errors remain. The original four triangles keep',
+    'their own result. No refined field can supply a chain handoff here.',
+    '',
     '#### Which part of the reflected chain fails?',
     '',
     'The [per-cell balances](coverage/reflected_balance_v1.csv) follow a separate planar test',
@@ -324,6 +374,14 @@ def summary(plan, probes, rows, checks, flow, washed, train, plume, balances):
     'the 1e-7 polygon limit. It occurs beside the shock at the centerline. The 65-sample',
     'calculation is an additional diagnostic. It leaves the count of twelve checks above',
     'unchanged. This planar study does not qualify the circular plumes.',
+    '',
+    'For the adjacent strip of 64 polygons, hold the perimeter loads and the original',
+    'flux scales fixed. The magnitude of each net load divided by the sum of the 64',
+    'local scales is a lower bound on the worst normalized error in that equation.',
+    'Shared faces cancel in the sum. In both continued cells the transverse bound',
+    'exceeds 4.6e-7. Substituting the upstream load only on the incident shock',
+    'raises it above 5.1e-7. The next check must vary the strip perimeter loads.',
+    'Both comparisons retain the original conservation gate.',
     '',
     '### Shock-train continuation and decay (WP3-T)',
     '',
@@ -526,9 +584,9 @@ def build(plan, probes, *, refresh_sizes=False):
   from exhaust_plume.products._visual_train import render_train_html
   from exhaust_plume.products._visual_washed import render_washed_html, washed_rows
   from scripts.coverage_annular import march_summary, run_annular_study
-  from scripts.coverage_first_cell import run_first_cell_checks
+  from scripts.coverage_first_cell import run_first_cell_checks, wedge_handoffs
   from scripts import coverage_adjustment, coverage_extent, coverage_fine_pressure as fine, coverage_refined as refined
-  from scripts import coverage_decay, coverage_resolution, coverage_shear, validate_decay_coupling as coupled
+  from scripts import coverage_decay, coverage_mixed, coverage_resolution, coverage_shear, validate_decay_coupling as coupled
   from scripts.coverage_additional import additional
   from scripts.coverage_gas import combined
   from scripts.coverage_sizes import record_coverage, render_sizes, size_rows, sizes as size_guide
@@ -607,15 +665,31 @@ def build(plan, probes, *, refresh_sizes=False):
   ####
   stops['coupled'] = coupled.guide_data(estimates, csv.DictReader(io.StringIO(stop_table)), csv.DictReader(io.StringIO(controls_text)))
   record_coverage(rows, estimates)
-  plume = (full_runs, full_controls, estimates, adjustment, limits, shear, guide, challenges, stops)
+  from scripts import coverage_coflow, coverage_counterflow, coverage_local, coverage_opposing_limits, coverage_sonic_face, coverage_turnback
+  from scripts import coverage_signed_inlets, coverage_wind_angles, coverage_wind_models, coverage_wind_sizes
+  from scripts import pack_plume_overview, validate_mixed_extremes
+  variants = coverage_mixed.roadmap(rows, estimates)
+  supplies = list(coverage_mixed.temperature_comparison(variants))
+  inlets = coverage_sonic_face.roadmap(rows, estimates)
+  following = coverage_coflow.roadmap(rows, estimates)
+  opposed = coverage_counterflow.roadmap(rows, following)
+  coverage_turnback.roadmap(rows, opposed)
+  coverage_signed_inlets.roadmap(rows, opposed)
+  coverage_wind_angles.roadmap(rows, opposed)
+  coverage_opposing_limits.roadmap(opposed)
+  sections = coverage_local.roadmap(rows, estimates)
+  outer = validate_mixed_extremes.roadmap(rows, estimates, following)
+  plume = (full_runs, full_controls, estimates, adjustment, limits, shear, guide, challenges, stops, variants, inlets,
+           following, sections, outer, opposed)
   train = {
     'summary': train_summary(handoffs), 'cutoffs': list(cutoff_checks()),
     'march_summary': march_summary(marches), 'controls': controls, 'runs': marches, 'refinement': refinement,
   }
   balances = []
-  flow = run_first_cell_checks(balances=balances)
+  wedges = []
+  flow = run_first_cell_checks(balances=balances, wedges=wedges)
   checks = component_checks()
-  master = master.split(START)[0] + summary(plan, points, rows, checks, flow, washed, train, plume, balances) + master.split(END)[1]
+  master = master.split(START)[0] + summary(plan, points, rows, checks, flow, washed, train, plume, balances, wedges) + master.split(END)[1]
   # The offline viewer uses the same row data as the CSV, including all unrun groups.
   fields = list(rows[0])
   def encode(value):
@@ -625,9 +699,11 @@ def build(plan, probes, *, refresh_sizes=False):
   # One record per line keeps changes to the self-contained viewer reviewable.
   payload = (
     '{"plan":' + encode(plan) + ',"checks":' + encode(checks) +
-    ',"full":' + encode(overview(full_runs, full_controls)) +
-    ',"train":' + encode(train) + ',"flow":' + encode(flow) + ',"fields":' + encode(fields) +
-    ',"balances":' + encode(balances) + ',"points":[\n' + ',\n'.join(map(encode, points)) +
+    ',"full":' + encode(overview(full_runs, full_controls)) + ',"variants":' + encode(variants) +
+    ',"inlets":' + encode(inlets[0]) + ',"following":' + encode(following) + ',"local":' + encode(sections) +
+    ',"opposed":' + encode(opposed) +
+    ',"outer":' + encode(outer) + ',"train":' + encode(train) + ',"flow":' + encode(flow) + ',"fields":' + encode(fields) +
+    ',"wedges":' + encode(wedges) + ',"balances":' + encode(balances) + ',"points":[\n' + ',\n'.join(map(encode, points)) +
     '\n],"rows":[\n' + ',\n'.join(encode(list(row.values())) for row in rows) + '\n]}'
   )
   template = (ROOT / 'scripts/coverage_matrix.html').read_text(encoding='utf-8')
@@ -642,6 +718,12 @@ def build(plan, probes, *, refresh_sizes=False):
   region_payload = '[\n' + ',\n'.join(map(encode, region_cases)) + '\n]'
   return {
     MASTER: master,
+    COVERAGE / 'overview.html': pack_plume_overview.render(coverage_coflow.OUTPUT),
+    COVERAGE / 'wind_models.html': coverage_wind_models.build(),
+    coverage_wind_sizes.OUTPUT: coverage_wind_sizes.build(),
+    coverage_mixed.COMPARISON: csv_text(variants),
+    coverage_mixed.THERMAL: csv_text(supplies),
+    coverage_mixed.SUPPLY: coverage_mixed.render_supply(supplies),
     **supplementary,
     **({coverage_resolution.RESULT: sizes, coverage_adjustment.OUTPUT: effects, coverage_extent.OUTPUT: recovery,
         coverage_shear.OUTPUT: uptake, fine.OUTPUT: evidence, coverage_decay.HISTORY: history, **refined_files} if refresh_sizes else {}),
@@ -654,6 +736,8 @@ def build(plan, probes, *, refresh_sizes=False):
     COVERAGE / 'probes_v1.csv': csv_text(points),
     COVERAGE / 'first_cell_v1.csv': csv_text(flow),
     COVERAGE / 'reflected_balance_v1.csv': csv_text(balances),
+    COVERAGE / 'wedge_balance_v1.csv': csv_text(wedges),
+    COVERAGE / 'wedge_boundaries_v1.csv': csv_text(list(wedge_handoffs())),
     COVERAGE / 'train_cutoffs_v1.csv': csv_text(train['cutoffs']),
     COVERAGE / 'train_handoffs_v1.csv': csv_text(handoffs),
     COVERAGE / 'full.html': render_full_html(full_cases, full_plots),

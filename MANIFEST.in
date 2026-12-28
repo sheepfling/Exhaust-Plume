@@ -69,6 +69,8 @@ include src/exhaust_plume/products/coverage_full.html
 include src/exhaust_plume/products/plume_parts.html
 include src/exhaust_plume/products/plume_pair.html
 include tests/src/models/plume/test_full_plume.py
+include tests/src/models/plume/test_pressure_transfer.py
+include tests/src/models/plume/test_scalar_profile.py
 include tests/src/products/test_full_regions.py
 include tests/src/products/test_visual_pair.py
 include tests/src/products/test_plume_concentration.py
@@ -98,10 +100,214 @@ include scripts/coverage_sections.js
 include scripts/coverage_solids.js
 include scripts/coverage_pairs.py
 include scripts/coverage_pairs.html
+include scripts/coverage_slices.js
+include scripts/coverage_paired_parts.js
+include scripts/coverage_bounds.js
+include scripts/coverage_bounds.css
+include scripts/coverage_mixed.py
+include scripts/coverage_supply.html
+include scripts/check_mixed_meshes.cjs
+include tests/src/validation/test_mixed_shapes.py
+include scripts/validate_mixed_cones.py
+include tests/src/validation/test_mixed_cones.py
+include scripts/validate_mixed_extremes.py
+include tests/src/validation/test_mixed_extremes.py
+include docs/validation/supplements/mixed_extremes_v1/README.md
+include docs/validation/supplements/mixed_extremes_v1/protocol.json
+include docs/validation/supplements/mixed_extremes_v1/comparison.json
+include docs/validation/supplements/mixed_extremes_v1/trials.csv
+include docs/validation/supplements/mixed_extremes_v1/settings.csv
+include docs/validation/supplements/mixed_extremes_v1/regions.csv
+include docs/validation/supplements/mixed_extremes_v1/handoffs.csv
+include docs/validation/supplements/mixed_extremes_v1/guard_stations.csv
+include scripts/validate_mixed_guard.py
+include tests/src/validation/test_mixed_guard.py
+include docs/validation/supplements/mixed_guard_v1/README.md
+include docs/validation/supplements/mixed_guard_v1/protocol.json
+include docs/validation/supplements/mixed_guard_v1/comparison.json
+include docs/validation/supplements/mixed_guard_v1/trials.csv
+include docs/validation/supplements/mixed_guard_v1/settings.csv
+include docs/validation/supplements/mixed_guard_v1/placements.csv
+include docs/validation/supplements/mixed_guard_v1/regions.csv
+include docs/validation/supplements/mixed_guard_v1/handoffs.csv
+include scripts/validate_guard_start.py
+include tests/src/validation/test_guard_start.py
+include docs/validation/supplements/mixed_guard_start_v1/README.md
+include docs/validation/supplements/mixed_guard_start_v1/protocol.json
+include docs/validation/supplements/mixed_guard_start_v1/comparison.json
+include docs/validation/supplements/mixed_guard_start_v1/trials.csv
+include docs/validation/supplements/mixed_guard_start_v1/settings.csv
+include docs/validation/supplements/mixed_guard_start_v1/earlier.csv
+include docs/validation/supplements/mixed_guard_start_v1/repeatability.csv
+include docs/validation/supplements/mixed_guard_start_v1/regions.csv
+include docs/validation/supplements/mixed_guard_start_v1/handoffs.csv
+include docs/validation/supplements/sonic_extremes_v1/README.md
+include docs/validation/supplements/sonic_extremes_v1/protocol.json
+include docs/validation/supplements/sonic_extremes_v1/comparison.json
+include docs/validation/supplements/sonic_extremes_v1/trials.csv
+include docs/validation/supplements/sonic_extremes_v1/settings.csv
+include docs/validation/supplements/sonic_extremes_v1/regions.csv
+include docs/validation/supplements/sonic_extremes_v1/handoffs.csv
+include docs/validation/supplements/mixed_cones_v1/README.md
+include docs/validation/supplements/mixed_cones_v1/protocol.json
+include docs/validation/supplements/mixed_cones_v1/comparison.json
+include docs/validation/supplements/mixed_cones_v1/trials.csv
+include docs/validation/supplements/mixed_cones_v1/regions.csv
+include docs/validation/supplements/mixed_cones_v1/handoffs.csv
 include tests/src/validation/test_plume_pairs.py
 include scripts/coverage_gas.py
 include scripts/coverage_gas.html
 include tests/src/validation/test_gas_study.py
+include scripts/coverage_coflow.py
+include scripts/check_counterflow_meshes.cjs
+include scripts/coverage_counterflow_parts.js
+include scripts/coverage_opposing_limits.py
+include scripts/coverage_turnback.html
+include scripts/coverage_turnback.py
+include scripts/validate_turnback.py
+include tests/src/models/plume/test_oblique_turn.py
+include tests/src/validation/test_oblique_turn_study.py
+include tests/src/validation/test_opposing_limits.py
+include scripts/coverage_inlet_winds.py
+include tests/src/validation/test_inlet_winds.py
+recursive-include docs/validation/supplements/inlet_winds_v1 *.md *.json *.csv
+include scripts/coverage_counterflow.py
+include scripts/coverage_counterflow.html
+include scripts/coverage_wind_view.js
+include scripts/coverage_wind_tools.js
+include scripts/coverage_signed_inlets.py
+include scripts/coverage_wind_sizes.py
+include docs/coverage/wind_sizes_v1.csv
+include scripts/coverage_signed_inlets.html
+include tests/src/validation/test_signed_inlets.py
+recursive-include docs/validation/supplements/signed_inlets_v1 *.md *.json *.csv
+include scripts/sweep_plume_wind.py
+include tests/src/validation/test_sweep_wind.py
+include scripts/coverage_wind_angles.py
+include scripts/coverage_wind_angles.html
+include scripts/coverage_wind_models.py
+include scripts/coverage_wind_models.html
+include tests/src/validation/test_wind_angles.py
+recursive-include docs/validation/supplements/wind_angles_v1 *.md *.json *.csv
+include scripts/validate_counterflow.py
+include scripts/digitize_bernero_counterflow.py
+include scripts/digitize_takei_width.py
+include scripts/validate_counterflow_width.py
+include scripts/coverage_counter_width.html
+recursive-include docs/validation/supplements/takei_width_v1 *.md *.csv *.json
+include scripts/digitize_tsunoda_counterflow.py
+include scripts/validate_counterflow_profiles.py
+include scripts/coverage_counter_profiles.html
+include tests/src/validation/test_counter_profiles.py
+recursive-include docs/validation/supplements/tsunoda_counterflow_v1 *.md *.csv *.json
+include scripts/digitize_margason_counterflow.py
+include scripts/validate_oblique_counterflow.py
+include tests/src/models/plume/test_counterflow.py
+include tests/src/validation/test_counterflow_study.py
+recursive-include docs/validation/supplements/bernero_counterflow_v1 *.md *.csv
+recursive-include docs/validation/supplements/margason_counterflow_v1 *.md *.csv
+include scripts/coverage_coflow.html
+include scripts/coverage_winds.js
+include scripts/coverage_wind_ranges.js
+include scripts/coverage_wind_drawing.js
+include scripts/coverage_axial_balance.js
+include scripts/coverage_wind_map.js
+include scripts/check_axial_balance.cjs
+include scripts/check_wind_map.cjs
+include scripts/validate_axial_profiles.py
+include scripts/coverage_winds.css
+include tests/src/validation/test_coflow_study.py
+include scripts/coverage_local.py
+include scripts/coverage_local.html
+include tests/src/validation/test_local_plumes.py
+include scripts/coverage_pockets.py
+include scripts/coverage_pockets.html
+include tests/src/validation/test_pocket_export.py
+include scripts/coverage_surfaces.py
+include scripts/coverage_surfaces.js
+include scripts/coverage_surface_view.js
+include scripts/coverage_surface_view.html
+include scripts/check_gas_surfaces.cjs
+include tests/src/validation/test_local_surfaces.py
+include scripts/validate_sonic_continuation.py
+include tests/src/validation/test_sonic_continuation.py
+include scripts/validate_mixed_pressure.py
+include tests/src/validation/test_mixed_pressure.py
+include scripts/validate_sonic_entrance.py
+include scripts/validate_sonic_contact.py
+include tests/src/validation/test_sonic_contact.py
+recursive-include docs/validation/supplements/sonic_contact_v1 *.md *.csv *.json
+include scripts/validate_sonic_transfer.py
+include tests/src/validation/test_sonic_transfer.py
+recursive-include docs/validation/supplements/sonic_transfer_v1 *.md *.csv *.json
+include tests/src/validation/test_sonic_entrance.py
+include scripts/validate_pressure_ramp.py
+include tests/src/validation/test_pressure_ramp.py
+include scripts/validate_relaxation_contact.py
+include tests/src/validation/test_relaxation_contact.py
+recursive-include docs/validation/supplements/mixed_contact_v1 *.md *.json *.csv
+include scripts/validate_march_budget.py
+include scripts/validate_march_tail.py
+include tests/src/validation/test_march_tail.py
+recursive-include docs/validation/supplements/mixed_march_tail_v1 *.md *.json *.csv
+include tests/src/validation/test_march_budget.py
+recursive-include docs/validation/supplements/mixed_march_v1 *.md *.json *.csv
+include scripts/validate_inlet_restart.py
+include tests/src/validation/test_inlet_restart.py
+recursive-include docs/validation/supplements/mixed_restart_v1 *.md *.json *.csv
+include scripts/digitize_nasa_tm_84521_offsets.py
+include scripts/validate_radial_pressure.py
+include scripts/validate_pressure_transfer.py
+include scripts/validate_scalar_profiles.py
+include scripts/validate_nozzle_attachment.py
+include scripts/nozzle_attachment.py
+include tests/src/validation/test_radial_pressure.py
+include tests/src/validation/test_pressure_transfer_study.py
+include tests/src/validation/test_scalar_profiles.py
+include tests/src/validation/test_nozzle_attachment.py
+include scripts/coverage_radial.html
+include scripts/coverage_pressure_transfer.html
+include scripts/coverage_scalar_profiles.html
+include scripts/coverage_attachment.html
+include scripts/validate_pressure_relaxation.py
+include tests/src/validation/test_pressure_relaxation.py
+include scripts/coverage_relaxation.html
+recursive-include docs/validation/supplements/relaxation_tm84521_v1 *.md *.csv *.json
+include scripts/validate_cell_limit.py
+include tests/src/validation/test_cell_limit.py
+recursive-include docs/validation/supplements/cell_limit_tm84521_v1 *.md *.csv *.json
+include scripts/validate_undamped_trains.py
+include scripts/coverage_undamped.html
+include tests/src/validation/test_undamped_trains.py
+include scripts/validate_pressure_tail.py
+include scripts/coverage_pressure_tail.html
+include scripts/coverage_pressure_controls.css
+include tests/src/validation/test_pressure_tail.py
+recursive-include docs/validation/supplements/sonic_entrance_v1 *.md *.json *.csv
+recursive-include docs/validation/supplements/mixed_ramp_v1 *.md *.json *.csv
+recursive-include docs/validation/supplements/radial_tm84521_v1 *.md *.json *.csv
+recursive-include docs/validation/supplements/transport_tm84521_v1 *.md *.json *.csv
+recursive-include docs/validation/supplements/scalar_profile_v1 *.md *.json *.csv
+recursive-include docs/validation/supplements/nozzle_attachment_v1 *.md *.json *.csv
+include scripts/coverage_mixed_supplies.py
+include tests/src/validation/test_mixed_supplies.py
+recursive-include docs/validation/supplements/mixed_tm84521_v1 *.md *.json *.csv
+recursive-include docs/validation/supplements/mixed_supplies_v1 *.md *.json *.csv
+recursive-include docs/validation/supplements/mixed_temperatures_v1 *.md *.json *.csv
+include scripts/validate_coflow.py
+include tests/src/models/plume/test_coflow.py
+include tests/src/validation/test_sandia_coflow.py
+include scripts/validate_helium_jet.py
+include tests/src/validation/test_helium_jet.py
+include docs/validation/supplements/helium_jet_v1/README.md
+include docs/validation/supplements/helium_jet_v1/protocol.json
+include docs/validation/supplements/helium_jet_v1/comparison.json
+include docs/validation/supplements/helium_jet_v1/stations.csv
+include docs/validation/supplements/helium_jet_v1/profiles.csv
+include docs/validation/supplements/helium_jet_v1/regions.csv
+include docs/validation/supplements/sandia_coflow_v1/README.md
+include docs/validation/supplements/sandia_coflow_v1/protocol.json
+include docs/validation/supplements/sandia_coflow_v1/comparison.json
 include scripts/coverage_shapes.py
 include tests/src/validation/test_plume_shapes.py
 include scripts/coverage_turn_shapes.py
@@ -110,6 +316,10 @@ include scripts/coverage_sonic_shapes.py
 include tests/src/validation/test_sonic_shapes.py
 include scripts/pack_plume_guide.py
 include scripts/pack_plume_guide.html
+include scripts/pack_axial_sizes.py
+include tests/src/validation/test_plume_overview.py
+include scripts/pack_plume_overview.py
+include scripts/pack_plume_overview.html
 include scripts/portable_navigation.html
 include tests/src/validation/test_portable_plumes.py
 include tests/src/validation/test_plume_sizes.py
@@ -120,6 +330,11 @@ include tests/src/validation/test_pressure_limits.py
 include tests/src/validation/test_coverage_resolution.py
 include tests/src/validation/test_sonic_starts.py
 include scripts/validate_sonic_spacing.py
+include scripts/validate_sonic_face.py
+include scripts/coverage_sonic_face.py
+include scripts/coverage_sonic_face.html
+include tests/src/validation/test_sonic_face.py
+recursive-include docs/validation/supplements/sonic_face_v1 *.md *.json *.csv
 include scripts/digitize_nasa_tm_84521_nozzles.py
 include scripts/validate_core_shrinkage.py
 include scripts/coverage_shrinkage.html

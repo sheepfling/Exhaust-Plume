@@ -1,0 +1,32 @@
+{
+  "data_sha256": "0a4b4d38fa0ae084ca40f7cae69dbbea5a73b826b3d9a889e269828faf823606",
+  "launches": 7,
+  "withheld": 12,
+  "fields": 16,
+  "files": 64,
+  "meshes": 832,
+  "components": 848,
+  "triangles": 9156900,
+  "cells": 320,
+  "shared_faces": 608,
+  "inventory_error": 6.175e-8,
+  "partition_error": 1e-11,
+  "mirror_error": 1e-11,
+  "volumes": {
+    "band": {
+      "meshes": 160,
+      "peak": 0.00295968,
+      "case_id": "npr-sonic-4.4-long-mixed-radial-32-wy0.0-wz0.0"
+    },
+    "layer": {
+      "meshes": 32,
+      "peak": 0.000731671,
+      "case_id": "npr-sonic-3.8-long-mixed-radial-32-wy50.0-wz0.0"
+    },
+    "cell": {
+      "meshes": 640,
+      "peak": 0.00355544,
+      "case_id": "npr-sonic-4-long-mixed-radial-32-wy0.0-wz0.0"
+    }
+  }
+}

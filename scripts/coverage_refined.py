@@ -14,7 +14,7 @@ import os
 from statistics import median
 
 from exhaust_plume.contracts import canonical_digest
-from exhaust_plume.models.plume.full_source import FINE_PRESSURE_TRIALS, AlignedMixing, FullPlumeCase, RadialMixing
+from exhaust_plume.models.plume.full_source import EXTENDED_PRESSURE_TRIALS, AlignedMixing, FullPlumeCase, RadialMixing
 from exhaust_plume.products._visual_full import inventory_rows
 from scripts import coverage_adjustment as adjustment
 from scripts import coverage_extent as extent
@@ -41,7 +41,7 @@ def configuration(row):
       or config.profile.nodes != 128 or config.tail_stations != 1281):
     raise ValueError('Incompatible fine pressure control at '+row['case_id'])
   ####
-  return config.with_pressure_checks(fine=True)
+  return config.with_pressure_checks(extended=True)
 ####
 
 
@@ -229,7 +229,7 @@ def apply(rows, checks, fields):
     if fine.accepted(evidence):
       updated = _train_row(row, cfg, evidence)
       if field['shape'] is not None or _delta(row, updated) != update:
-        raise ValueError('Inconsistent nine-trial train at '+name)
+        raise ValueError('Inconsistent ten-trial train at '+name)
       ####
     else:
       updated = dict(row, **update, input=raw, regions=_regions(field['shape']))
@@ -254,7 +254,7 @@ def apply(rows, checks, fields):
 
 
 def additional_trials():
-  return [trial.model_dump(mode='json') for trial in FINE_PRESSURE_TRIALS]
+  return [trial.model_dump(mode='json') for trial in EXTENDED_PRESSURE_TRIALS]
 ####
 
 
@@ -328,7 +328,7 @@ def estimates(rows, checks):
     trials = checks.get(entry['case_id'])
     state = ''
     if trials:
-      state = 'nine-trial-decay' if fine.accepted(trials) else 'lost-on-refinement'
+      state = 'ten-trial-decay' if fine.accepted(trials) else 'lost-on-refinement'
     ####
     table.append(dict(entry, fine_pressure=state, **{f'stop_{g[0]}': g[2] for g in trials or []}))
   ####
@@ -382,7 +382,7 @@ def inspector_review(meta, records, fields):
     if canonical_digest(cfg) != data['input_digest_sha256'] or len(record['trials']) != 7:
       raise ValueError('Changed viewer input at '+name)
     ####
-    new = cfg.with_pressure_checks(fine=True)
+    new = cfg.with_pressure_checks(extended=True)
     digest = canonical_digest(new)
     if (new.model_dump(mode='json')['verification_rings'] !=
         [*cfg.model_dump(mode='json')['verification_rings'], *additional_trials()]):

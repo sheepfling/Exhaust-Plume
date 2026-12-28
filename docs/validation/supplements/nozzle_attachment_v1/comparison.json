@@ -1,0 +1,50 @@
+{
+  "protocol_sha256": "aff63451a7a8e4436433ac30ea6d2ee7797cc343fcfe6e4010593a14282687fb",
+  "source": {
+    "title": "Turbulent-Flow Separation Criteria for Overexpanded Supersonic Nozzles",
+    "report": "NASA TP-1207",
+    "date": "1978",
+    "catalogue": "https://ntrs.nasa.gov/citations/19780022611",
+    "pdf": "https://ntrs.nasa.gov/api/citations/19780022611/downloads/19780022611.pdf",
+    "pdf_sha256": "1c640e790279031a817a39633c79c2df3813c2888f3d9fb15f5a97a3c228677e",
+    "controls": "Equations 8, 9 and 10, Figures 6, 7 and 10, and the appendix with Figures A1 to A3. The exit pressure is the design value, even if the model later inserts a normal shock."
+  },
+  "estimates_sha256": "0191c65c111330a0c1b66c1e89bf2d2b4dba20df0ccf445074fc2b259670386e",
+  "sha256": {
+    "conditions.csv": "ead21573993c691b1f46b2acbf78dd7e4126491476d8c14cf796a6e844deaca4",
+    "wall_points.csv": "f1361322e066af06866eb678c47d643a1fd5644f155813c223cfffd0723c16ea"
+  },
+  "production_claim_allowed": false,
+  "reference": {
+    "mach": 3.6941064,
+    "design_ratio": 100.15883,
+    "exit_limit": 40.061945,
+    "read_from_figure_A3": 40.0
+  },
+  "cases": 9732,
+  "exit": {
+    "other-gamma": 759,
+    "external-flow": 2297,
+    "not-overexpanded": 5514,
+    "above": 91,
+    "possible": 72,
+    "outside-design-range": 258,
+    "no-divergence": 492,
+    "vacuum": 217,
+    "unchoked": 32
+  },
+  "wall": {
+    "ineligible": 9311,
+    "no-wall": 169,
+    "not-contoured": 164,
+    "candidate": 28,
+    "outside-fit": 48,
+    "past-exit": 12
+  },
+  "statuses": {
+    "modeled": 7826,
+    "window": 1221,
+    "rejected": 685
+  },
+  "conflicts": 0
+}

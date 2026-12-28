@@ -1,0 +1,183 @@
+<section id="opposedProfiles" aria-labelledby="opHead">
+<style>
+#opposedProfiles{background:#fff;font:15px/1.5 system-ui,sans-serif;color:#173448;min-width:0;padding:clamp(10px,2vw,22px);border-radius:13px;border:1px solid #d1dee4;margin:16px 0;font-variant-numeric:tabular-nums}
+#opposedProfiles *{box-sizing:border-box}
+#opposedProfiles h2,#opposedProfiles h3,#opposedProfiles p{margin:0}
+#opposedProfiles h2{font-size:clamp(21px,3.5vw,29px);letter-spacing:-.025em;line-height:1.2;margin:6px 0 8px}
+#opposedProfiles h3{font-size:16px;font-weight:650}
+#opposedProfiles p{margin-top:8px}
+#opposedProfiles a{color:#00665e;text-decoration:underline}
+#opposedProfiles .opRow{display:flex;align-items:center;flex-wrap:wrap;gap:9px 20px}
+#opposedProfiles .opSpace{justify-content:space-between}
+#opposedProfiles .opTag{color:#0e6966;font-size:12px;letter-spacing:.12em;text-transform:uppercase;font-weight:720}
+#opposedProfiles .opSmall{font-size:13px;color:#485f70}
+#opposedProfiles .opLegend{font-size:14px;margin:14px 0}
+#opposedProfiles .opLegend span{display:flex;align-items:center;gap:6px}
+#opposedProfiles .opLegend i{display:inline-block;width:24px;border-bottom:3px solid #136aa2}
+#opposedProfiles .opLegend .opD{border-color:#ba5507;border-bottom-style:dashed}
+#opposedProfiles .opLegend .opZero{width:2px;height:15px;border:none;border-left:2px dashed #755391}
+#opposedProfiles .opLegend .opObs{width:9px;height:9px;border:1.5px solid #203344;border-radius:50%}
+#opposedProfiles .opLegend .opBound{background:#fff1dc;width:21px;height:14px;border:none;border-bottom:1px solid #d29543}
+#opposedProfiles label{display:flex;align-items:center;flex-wrap:wrap;gap:5px;font-weight:580;font-size:14px;color:#304e5d}
+#opposedProfiles input{accent-color:#116e73;margin-right:2px}
+#opposedProfiles select,#opposedProfiles button{padding:7px 10px;border-radius:7px;background:white;color:#174052;cursor:pointer;border:1px solid #a9c1cc;font-size:14px;font-weight:600}
+#opposedProfiles button:hover,#opposedProfiles select:hover{background:#e8f2f1}
+#opposedProfiles :focus-visible{outline:3px solid #16828b;outline-offset:2px}
+#opposedProfiles .opWays{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(405px,100%),1fr));gap:14px}
+#opposedProfiles .opWays>div{border:1px solid #d6e2e8;border-radius:8px;min-width:0;padding:11px}
+#opposedProfiles svg{display:block;width:100%;height:auto;max-width:none;background:#fff}
+#opposedProfiles text{font:12px system-ui,sans-serif;fill:#314d5c}
+#opposedProfiles .opFlag{margin:16px 0;background:#fdf3e5;border-left:4px solid #be6219;padding:10px 13px;color:#4e351c}
+#opposedProfiles .opFlag b{font-size:16px}
+#opposedProfiles .opError{border-top:1px solid #dce6ea;display:grid;grid-template-columns:minmax(0,1fr) min-content min-content;gap:3px 13px;padding-top:8px;margin-top:8px;font-size:14px;line-height:1.35}
+#opposedProfiles .opError div:nth-child(3n+2),#opposedProfiles .opError div:nth-child(3n){text-align:right;white-space:nowrap}
+#opposedProfiles .opError div:nth-child(-n+3){font-size:12px;color:#48616c}
+#opposedProfiles .opError div:nth-child(3n+4){font-weight:600}
+#opposedProfiles .opBody{padding:2px 0 13px}
+#opposedProfiles .opControl{border-top:1px solid #dce6ea;padding-top:14px}
+#opposedProfiles .opDownloads{border-top:1px solid #dce6ea;margin-top:14px;padding-top:14px}
+@media(max-width:540px){
+ #opposedProfiles .opRow{gap:6px 12px}
+ #opposedProfiles .opWays>div{padding:8px}
+ #opposedProfiles .opError{gap:5px;font-size:13px}
+}
+</style>
+<div class="opTag">Opposing flow &nbsp; / &nbsp; Experiment</div>
+<h2 id="opHead">How quickly does the jet slow and dilute?</h2>
+<p class="opBody">A 5 mm water jet met a current of about 0.17 m/s flowing directly against it. The experiment recorded axial velocity and dye concentration along the centerline. Both graphs use the measured distance from the nozzle in exit diameters, D.</p>
+<div class="opRow opControl opSpace">
+ <label>Jet speed ÷ current speed
+  <select id="opRatio"><option>2.4</option><option>3.4</option><option selected>5.5</option><option>7.8</option></select>
+ </label>
+ <label><input type="checkbox" id="opCompare" checked>Compare uptake models at shared stations</label>
+ <label><input type="checkbox" id="opBars">Show reading ranges</label>
+</div>
+<div class="opRow opLegend">
+ <span><i class="opObs"></i>Measured</span><span><i></i>Default uptake</span>
+ <span><i class="opD"></i>Full uptake from exit</span><span><i class="opZero"></i>Measured zero velocity</span>
+ <span><i class="opBound"></i>Below model minimum</span>
+</div>
+<div class="opWays">
+ <div>
+  <h3>Velocity as % of exit speed</h3>
+  <svg id="opV" role="img" aria-label="Measured and calculated centerline velocity"></svg>
+  <div class="opError" id="opVTable"></div>
+ </div>
+ <div>
+  <h3>Dye as % of exit concentration</h3>
+  <svg id="opC" role="img" aria-label="Measured and calculated centerline dye fraction"></svg>
+  <div class="opError" id="opCTable"></div>
+ </div>
+</div>
+<p class="opSmall" id="opDomain"></p>
+<div class="opFlag" aria-live="polite"><b id="opConclusion"></b><p id="opReason"></p></div>
+<h3>Why the lines stop</h3>
+<p id="opLimit"></p>
+<p>The default calculation increases mixing gradually over the first several diameters. The dashed line starts with the full shear coefficient. The shaded band is below the smallest centerline value either model can give before its own speed cut. Its horizontal span follows the default curve. Velocity was also measured in the reversing flow.</p>
+<p class="opSmall">Reading ranges cover the plotted symbol and rounding of the measured stagnation position. They do not quantify experimental uncertainty. These tests concern the mean flow of cold water. They cannot determine the temperature, pressure or final extent of a hot plume.</p>
+<div class="opRow opDownloads opSpace">
+ <a href="https://doi.org/10.1299/kikaib.77.529" target="_blank" rel="noopener">H. Tsunoda (2011) · Figures 3 and 7a</a>
+ <div class="opRow">
+  <button id="opCSV" type="button">All profiles CSV</button>
+  <button id="opSummary" type="button">Error table CSV</button>
+ </div>
+</div>
+</section>
+<script>
+(()=>{
+ const book=/* JET_PROFILES */;
+ const $=id=>document.getElementById('op'+id);
+ const pct=x=>(x*100).toFixed(1)+'%';
+ function chart(code,signal,q,cols,counts){
+  const svg=$(code),table=$(code+'Table'),isV=code==='V';
+  const observations=book.pairs.filter(p=>p.jet_over_wind===q&&p.signal===signal&&p.uptake==='default');
+  const both=$('Compare').checked,bars=$('Bars').checked;
+  const summary=counts.filter(v=>v.domain===(both?'common':'forward')&&v.signal===signal);
+  const edge=counts.find(v=>v.domain==='forward'&&v.signal===signal&&v.uptake==='default');
+  const width=Math.max(210,Math.round(svg.clientWidth||440)),height=239,T=12,B=height-42,L=34,R=width-13;
+  const span=Math.max(...book.pairs.filter(r=>r.jet_over_wind===q).map(r=>r.x_D+r.x_allowance_D));
+  const step=span<11?(width<315?4:2):span<17?4:5;
+  const end=Math.ceil(span/step)*step,lo=isV?-.52:-.04,hi=1.13;
+  const X=x=>L+(R-L)*x/end,Y=y=>T+(B-T)*(hi-y)/(hi-lo);
+  svg.setAttribute('viewBox','0 0 '+width+' '+height);svg.replaceChildren();
+  const tag=(name,key,txt)=>{
+   const n=document.createElementNS('http://www.w3.org/2000/svg',name);
+   for(const [k,v]of Object.entries(key))n.setAttribute(k,v);
+   if(txt!=null)n.textContent=txt;
+   svg.append(n);return n
+  };
+  const label=(x,y,txt,anchor='middle')=>tag('text',{x,y,'text-anchor':anchor},txt);
+  const line=(x1,y1,x2,y2,stroke,dash='')=>tag('line',{x1,y1,x2,y2,stroke,'stroke-dasharray':dash});
+  const mark=Y(edge.floor_over_exit);
+  tag('rect',{x:L,y:mark,width:X(Math.min(edge.speed_cut_D,edge.observed_zero_D))-L,
+              height:B-mark,fill:'#fff1dc'});
+  for(const y of (isV?[-.5,0,.5,1]:[0,.25,.5,.75,1])){
+   line(L,Y(y),R,Y(y),y?'#d9e4ea':'#819ba7');
+   label(L-5,Y(y)+4,String(100*y),'end')
+  }
+  for(let tick=0;tick<=end;tick+=step){
+   const x=X(tick);line(x,B,x,B+3,'#819ba7');
+   label(x,B+16,String(tick))
+  }
+  line(L,T,L,B,'#97aeb8');line(L,B,R,B,'#97aeb8');
+  line(X(edge.observed_zero_D),T,X(edge.observed_zero_D),B,'#755391','5 3');
+  label((L+R)/2,height-4,'Distance from exit · D');
+  if(bars)for(const a of observations){
+   const x=X(a.x_D),y=Y(a.observed_over_exit);
+   line(X(a.x_D-a.x_allowance_D),y,X(a.x_D+a.x_allowance_D),y,'#8c9da2');
+   line(x,Y(a.observed_over_exit-a.y_allowance_over_exit),x,Y(a.observed_over_exit+a.y_allowance_over_exit),'#8c9da2')
+  }
+  for(const a of cols){
+   const color=a.uptake==='default'?'#136aa2':'#ba5507';
+   tag('path',{d:a.points.map((p,i)=>(i?'L':'M')+X(p.x_D)+','+Y(p[signal])).join(' '),
+    fill:'none',stroke:color,'stroke-width':2.6,'stroke-dasharray':a.uptake==='default'?'':'7 4'});
+   const tip=a.points.at(-1);
+   tag('circle',{cx:X(tip.x_D),cy:Y(tip[signal]),r:3.5,fill:color,stroke:'white'})
+  }
+  for(const a of observations){
+   const node=tag('circle',{cx:X(a.x_D),cy:Y(a.observed_over_exit),r:width<310?2.15:2.6,
+    stroke:'#243849',fill:'white','stroke-width':1.15});
+   const title=document.createElementNS(svg.namespaceURI,'title');
+   title.textContent=a.x_D.toFixed(2)+' D · measured '+pct(a.observed_over_exit);node.append(title)
+  }
+  table.replaceChildren();
+  function row(...values){for(const text of values){
+   const cell=document.createElement('div');cell.textContent=text;table.append(cell)
+  }}
+  row('Uptake','Used','Mean abs. error');
+  for(const a of summary)row(a.uptake==='default'?'Default':'Full at exit',a.paired+' / '+a.markers,pct(a.mean_absolute));
+  return edge
+ }
+ function paint(){
+  const ratio=Number($('Ratio').value);
+  const a=book.curves.filter(r=>r.jet_over_wind===ratio);
+  const rows=book.summaries.filter(r=>r.jet_over_wind===ratio);
+  const v=chart('V','velocity',ratio,a,rows),c=chart('C','concentration',ratio,a,rows);
+  const common=Math.min(a[0].speed_cut_D,a[1].speed_cut_D,a[0].observed_zero_D);
+  const line=$('Compare').checked?'Errors include only measurements within both curves, up to '+common.toFixed(2)+' D.':
+    'Errors use the available observations along each curve. The shorter curve covers fewer stations.';
+  $('Domain').textContent=line+' Errors are shown as percentages of the respective exit value. The two instruments sampled different positions.';
+  $('Conclusion').textContent='The default jet stays too concentrated.';
+  const minimum=c.floor_over_exit===1?'The modeled centerline stays at the exit concentration until its speed cut.':
+   'The model keeps at least '+pct(c.floor_over_exit)+' of the exit concentration on the axis until its speed cut.';
+  $('Reason').textContent=minimum+' Of '+c.fully_inside+' dye markers fully inside the default comparison interval, '+
+    c.below_floor+' lie below that minimum even allowing for plot resolution. The corresponding count for speed is '+v.below_floor+' of '+v.fully_inside+'.';
+  $('Limit').textContent='The observed mean velocity reaches zero at '+v.observed_zero_D.toFixed(1)+
+   ' D. The model stops when the section mean reaches the opposing speed. That happens at '+a[0].speed_cut_D.toFixed(2)+
+   ' D with default uptake and '+a[1].speed_cut_D.toFixed(2)+' D with full uptake from the exit. The lines end at the earlier of the measured and calculated limits.';
+ }
+ function save(rows,name){
+  const keys=Object.keys(rows[0]);
+  const csv=[keys.join(','),...rows.map(r=>keys.map(k=>r[k]??'').join(','))].join('\n')+'\n';
+  const u=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');
+  a.href=u;a.download=name+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(u),5000)
+ }
+ for(const id of ['Ratio','Compare','Bars'])$(id).addEventListener('change',paint);
+ $('CSV').onclick=()=>save(book.pairs,'counterflow-profiles');
+ $('Summary').onclick=()=>save(book.summaries,'counterflow-errors');
+ const pane=$('V').parentElement;
+ if('ResizeObserver' in window)new ResizeObserver(paint).observe(pane);
+ else window.addEventListener('resize',paint);
+ paint()
+})();
+</script>

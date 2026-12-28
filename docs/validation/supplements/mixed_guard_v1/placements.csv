@@ -1,0 +1,8 @@
+source_id,scale_D,last_station_D,minimum_K,stops,transfer_D,farther_D,production_allowed
+T2-roundM136-G2-P1,1,3.9710306,133.98186,2,4.5,5.0,no
+T2-roundM163-G2-P1,1,3.6988695,141.60951,1,4.5,5.0,no
+alt-roundM136-00km,1,3.9710306,133.98186,2,4.5,5.0,no
+alt-roundM136-05km,1,5.6745993,102.12791,2,6.5,7.0,no
+alt-roundM163-00km,1,3.6988695,141.60951,1,4.5,5.0,no
+alt-roundM163-05km,1,5.3197465,104.04938,1,6.0,6.5,no
+alt-roundM200-05km,2,4.6417072,107.26001,1,6.0,7.0,no

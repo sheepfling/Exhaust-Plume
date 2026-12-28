@@ -1,0 +1,9 @@
+rings,relaxation,launches,profiles,columns,production_allowed,cycles_min,cycles_median,cycles_max,cycle_change_min,cycle_change_median,cycle_change_max,decay_D_min,decay_D_median,decay_D_max,relative_decay_change_min,relative_decay_change_median,relative_decay_change_max,ten_D_min,ten_D_median,ten_D_max,relative_ten_change_min,relative_ten_change_median,relative_ten_change_max,ten_width_D_min,ten_width_D_median,ten_width_D_max,relative_ten_width_change_min,relative_ten_width_change_median,relative_ten_width_change_max,whole_D_min,whole_D_median,whole_D_max,relative_whole_change_min,relative_whole_change_median,relative_whole_change_max,width_D_min,width_D_median,width_D_max,relative_width_change_min,relative_width_change_median,relative_width_change_max,rms,early_rms,late_rms,early_observed_sd,early_modeled_sd,late_observed_sd,late_modeled_sd
+32,0,0,0,0,no,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+32,0.125,0,0,0,no,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+32,0.25,0,0,0,no,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+32,0.5,0,0,0,no,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+64,0,0,0,0,no,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+64,0.125,0,0,0,no,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+64,0.25,0,0,0,no,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+64,0.5,0,0,0,no,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,

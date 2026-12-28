@@ -572,7 +572,7 @@ function initialize(){
   msg.push('Forward portion in opposing air. A flat cap marks a cut through the jet. The turn and returning gas are unresolved.');
   if(info.minimum_exhaust_fraction&&info.reaches_retained_edge)msg.push('This concentration is still present at the cut.');
   if(route==='train'&&!info.shock_end_m)msg.push(info.completed_cells+' complete cycles fit. Pressure decay remains unresolved.'+
-    (info.partition==='exhaust-bands'?'':' The partial cell is separate from the count.'))
+    (parts().some(p=>p.key==='remainder')?' The partial cell is separate from the count.':''))
  }
  if(info.overexpanded)msg.push('The model assumes an attached, overexpanded discharge.');
  if(info.censored_pressure_trials)msg.push(info.censored_pressure_trials+' of '+info.pressure_trial_count+' pressure checks end early.');

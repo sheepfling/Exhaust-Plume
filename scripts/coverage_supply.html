@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Plume size at three supply temperatures</title>
+<style>
+*{box-sizing:border-box}
+:root{--navy:#122f42;--green:#00645e;--faint:#f0f6f6;--line:#cedee2;--quiet:#46616e;--rust:#9d451a}
+body{color:var(--navy);margin:0;background:#f2f6f7;font:15px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main,header>div{margin:0 auto;width:min(1170px,95%)}
+header{background:var(--navy);color:white}
+header>div,.row{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+header>div{padding:14px 0;justify-content:space-between;font-size:14px}
+header span{color:#c5e8eb}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(26px,4vw,39px);line-height:1.12;letter-spacing:-.035em;margin:25px 0 9px}
+h2{line-height:1.25;font-size:21px;letter-spacing:-.012em}
+h3,summary{font-size:16px;line-height:1.3}
+p{margin:8px 0;color:#314f60}
+a{color:var(--green)}
+header a{color:#deffff;margin-left:16px}
+main>p{max-width:85ch}
+select,button,input{min-height:39px;border:1px solid #acc1ca;border-radius:7px;padding:7px 9px;font:600 14px system-ui;background:white;color:var(--navy);min-width:0;max-width:100%}
+button{cursor:pointer;color:var(--green)}
+button:hover{background:#e6f2f0}
+input:focus-visible,select:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid #1381aa}
+label{display:grid;gap:4px;color:var(--quiet);font-size:13px;font-weight:620;min-width:0}
+label select{width:100%}
+.controls{display:grid;grid-template-columns:1fr 1fr 1.1fr 1.2fr 1.45fr;gap:11px;margin:18px 0 10px}
+section,details{margin:14px 0;border-radius:12px;border:1px solid var(--line);padding:clamp(12px,2vw,21px);background:white;min-width:0}
+.fine,small{font-size:13px;color:var(--quiet)}
+.between{justify-content:space-between}
+.pill{font-weight:650;color:#005e58;background:#e7f5f2;border-radius:16px;padding:4px 11px;font-size:13px}
+.panels{display:grid;grid-template-columns:1fr 1fr;gap:15px;margin:12px 0 6px}
+.panel{padding:15px;border:1px solid var(--line);border-radius:8px;min-width:0}
+.panel>div{display:grid;grid-template-columns:57px minmax(40px,1fr) 104px;gap:10px;align-items:center;margin:10px 0;font-size:14px}
+.track{height:17px;border-radius:2px;background:#e9f0f2}
+.bar{height:100%;border-radius:2px;background:#096c64}
+.washed .bar{background:#265d98}
+.end{text-align:right}
+.delta{border-top:1px solid var(--line);padding-top:9px;margin:11px 0 0;font-size:14px}
+.note{background:#f0f7f8;border-left:3px solid #147a76;color:#1f4e57;padding:9px 12px}
+.caution{background:#fff5e8;color:#723814;border-left-color:#cc621e}
+.scroll{overflow-x:auto;margin:11px 0 5px}
+table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:14px}
+th,td{text-align:right;vertical-align:middle;border-bottom:1px solid #d9e5e8;padding:9px 8px}
+thead th{font-size:13px;color:#395a6a;background:#eef5f6}
+tr th:first-child,tr td:first-child{text-align:left;position:sticky;left:0;background:white}
+thead th:first-child{background:#eef5f6!important}
+tr.washed th,tr.washed td{background:#f3f8fb}
+strong{font-weight:670}
+tbody th{font-weight:600}
+th small,td small{display:block;font-size:12px}
+.primary{font-weight:670;color:#005954}
+tr.washed .primary{color:#264f88}
+#case{min-width:min(345px,100%);max-width:100%}
+#detail{scroll-margin-top:10px}
+#guides>a{margin-right:16px}
+summary{cursor:pointer;font-weight:640}
+footer{font-size:13px;color:var(--quiet);margin:20px 0 40px}
+@media(max-width:900px){.controls{grid-template-columns:repeat(3,minmax(0,1fr))}.controls label:last-child{grid-column:span 2}}
+@media(max-width:720px){.panels{grid-template-columns:minmax(0,1fr);gap:8px}.controls{grid-template-columns:1fr 1fr;gap:9px}.panel{padding:12px}header a{margin:0 14px 0 0}header>div{gap:5px}.panel>div{grid-template-columns:51px minmax(20px,1fr) 86px;gap:6px}th,td{padding:7px 6px}h2{font-size:18px}}
+@media(max-width:500px){.panel>div{font-size:13px}label{font-size:12px}select,button{font-size:13px;padding:7px 4px}table{font-size:13px}}
+[hidden]{display:none!important}
+</style></head>
+<body>
+<header><div><b>Radiant Plume &nbsp; / &nbsp; <span>Supply conditions</span></b>
+<nav id="links" hidden><a href="overview.html">Sizing</a><a href="gas.html">Gas study</a><a href="index.html">Coverage</a></nav></div></header>
+<main>
+<h1>How does hotter exhaust change plume size?</h1>
+<p>Three supply temperatures, one pressure and two winds. Follow the same nozzle and atmosphere from the last pressure cell through the 10% exhaust region to the end of the dilute tail.</p>
+<div class="controls">
+ <label>Gas ratio γ<select id="gas"><option value="all">All three</option><option>1.2</option><option>1.4</option><option>1.67</option></select></label>
+ <label>Nozzle<select id="design"><option value="all">All nozzles</option></select></label>
+ <label>Atmosphere<select id="air"><option value="all">All settings</option></select></label>
+ <label>Coverage<select id="scope"><option value="clear">No warnings</option><option value="accepted">All complete</option><option value="all">All attempted</option></select></label>
+ <label>Compare<select id="metric"></select></label>
+</div>
+<section id="summary">
+ <div class="row between"><h2 id="measure"></h2><span class="pill" id="total"></span></div>
+ <p id="coverage" class="fine" role="status"></p>
+ <div id="charts" class="panels"></div>
+ <p id="trend" class="note" aria-live="polite"></p>
+ <p id="drivers" class="fine"></p>
+ <p class="fine">Bars show medians on one scale. The percentage is the median of changes from 500 K to 1,500 K computed separately for each setting. Each setting gets one vote. The 10% region contains at least 10% exhaust by mass.</p>
+ <div class="row between"><button id="save">Save matching cases CSV</button><button id="reset">Reset filters</button></div>
+</section>
+<section id="detail">
+ <div class="row between"><h2>One nozzle and atmosphere</h2><label>Choose a setting<select id="case"></select></label></div>
+ <div id="chosen">
+  <p id="facts"></p>
+  <p id="flags" class="note"></p>
+  <div class="scroll" tabindex="0">
+  <table aria-label="Pressure adjustment, 10 percent region and final mixing endpoint">
+   <thead><tr><th scope="col">Air</th><th scope="col">Supply<br>K</th><th scope="col">Cycles<br><small>trial range</small></th><th scope="col">Pressure end<br>m</th>
+   <th scope="col">10% path<br>m</th><th scope="col">10% width<br>m</th><th scope="col">Mean T<br>K</th><th scope="col">Mean p<br>Pa</th>
+   <th scope="col">Mean Mach</th><th scope="col">Full path, m<br><small>Last limit</small></th><th scope="col">Full width<br>m</th></tr></thead>
+   <tbody id="body"></tbody>
+  </table></div>
+  <p class="fine">Cycle counts and endpoints use 32 pressure rings. Smaller numbers give the range across all ten trials. The means are volume weighted within the 10% region. Path length follows the centerline. Width is maximum diameter normal to that line. The full path ends when every ring is within 1% exhaust, 10 K and 20 m/s of ambient. The last condition reached appears below the length. Choose a limit under Compare to see its distance.</p>
+  <div id="specific" class="panels"></div>
+  <div class="row between"><div id="guides"></div><button id="oneCsv">Save this setting CSV</button></div>
+ </div>
+</section>
+<details><summary>What qualifies for comparison?</summary>
+ <p>Each setting holds geometry, gas, ambient pressure and temperature fixed. The reservoir pressure is 2.0265 MPa and the throat area is 0.01 m². The supplies are 500, 800 and 1,500 K. The transverse flow is 0 or 50 m/s relative to the nozzle. The inlet allows subsonic regions inside the first cell.</p>
+ <p>The study covers 397 combinations of nozzle, atmosphere and gas with a moderate pressure adjustment. Some nozzles have no such case for a given gas. Only settings with a field in all six conditions enter the medians. All ten numerical trials must meet the decay criterion. A dash means no supported value for this pressure model.</p>
+ <p><b>No warnings</b> removes a setting if any of its six fields has gas below 100 K, a long path in a uniform atmosphere or an overexpanded outlet. The guide still assumes an attached exit. The perfect gas and mixing laws remain estimates even after filtering.</p>
+ <p>The last pressure cycle ends after two full cycles within 1% of ambient pressure. The dilute tail ends when every ring meets the 1% exhaust, 10 K temperature and 20 m/s relative speed limits together. These are separate physical questions. This is an experimental comparison with no production claim.</p>
+</details>
+<footer>Calculated sizes are for exploring the model. Use the full gas study for pressure-matched settings, strong pressure mismatches and rarefied expansion windows.</footer>
+</main>
+<script id="supplyRows" type="application/json">/* SUPPLY_MATRIX */</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const {rows,linked}=JSON.parse($('supplyRows').textContent);
+const specs={
+ ten_end_m:['Path at 10%','m'],ten_maximum_diameter_m:['Width at 10%','m'],
+ ten_volume_m3:['Volume at 10%','m³'],ten_end_x_m:['Forward reach at 10%','m'],
+ ten_end_drift_m:['Drift at 10%','m'],ten_volume_mean_temperature_K:['Mean temperature at 10%','K'],
+ ten_volume_mean_pressure_Pa:['Mean pressure at 10%','Pa'],ten_volume_mean_mach:['Mean Mach at 10%',''],
+ ten_volume_mean_speed_mps:['Mean speed at 10%','m/s'],ten_volume_mean_density_kgpm3:['Mean density at 10%','kg/m³'],
+ complete_cells:['Pressure cycles',''],shock_end_m:['Pressure end','m'],
+ whole_end_m:['Full path','m'],whole_maximum_diameter_m:['Full width','m'],
+ exhaust_limit_m:['Distance to 1% exhaust','m'],temperature_limit_m:['Distance to 10 K of ambient','m'],
+ relative_speed_limit_m:['Distance to 20 m/s of ambient','m']
+};
+const units=[500,800,1500],winds=['Still air','50 m/s across'];
+const decimals=[1,2,3,4,5,6].map(n=>new Intl.NumberFormat('en-US',{maximumSignificantDigits:n}));
+const fmt=(n,k=5)=>Number.isFinite(n)?decimals[k-1].format(n):'—';
+const pc=v=>(v>0?'+':'')+fmt(v,4)+'%';
+const median=values=>{
+ const a=[...values].sort((p,q)=>p-q);
+ return a.length?(a[(a.length-1)>>1]+a[a.length>>1])/2:null
+};
+const at=(r,t,k)=>r['t'+t+(k.endsWith('_limit_m')||k==='last_limit'?'_':'_mixed_')+k];
+const driver=k=>k.split('+').map(x=>({temperature:'Temperature',exhaust:'Dilution',relative_speed:'Speed'})[x]).join(' + ');
+function drivers(items){
+ if(!items.length)return '';
+ const texts=[0,1].map(w=>units.map(t=>{
+  const counts=new Map;
+  for(const g of items){
+   const v=driver(at(g.rows[w],t,'last_limit'));
+   counts.set(v,(counts.get(v)||0)+1)
+  }
+  return [...counts].sort().map(([name,n])=>name.toLowerCase()+' in '+n).join(', ')+' at '+fmt(t)+' K'
+ }).join(' · '));
+ return texts[0]===texts[1]?'Last limit in both winds by count — '+texts[0]+'.':
+    'Last limit in still air — '+texts[0]+'. In crosswind — '+texts[1]+'.'
+}
+function name(d){
+ const s=d.setting.split('/')[0].split('-')[0];
+ return ({bell:'Bell',round:'Round',cone:'Cone',wide:'Wide bell'}[s]||s)+' '+fmt(d.area_ratio)+'∶1'+(d.lip_angle_deg?' · '+fmt(d.lip_angle_deg)+'°':'')
+}
+function air(k){
+ return {under:'Underexpanded',matched:'At design',over:'Overexpanded'}[k]||
+  (k.startsWith('alt-')?k.slice(4)+' km':k.startsWith('pa-')?fmt(Number(k.slice(3)),6)+' Pa':k)
+}
+const byId=new Map();
+for(const r of rows){
+ const key=r.gamma+'/'+r.setting;
+ if(!byId.has(key)){
+  const [design,condition]=r.setting.split('/');
+  byId.set(key,{key,design,condition,ref:r,rows:[],title:name(r)+' · '+air(condition)+' · γ '+r.gamma})
+ }
+ byId.get(key).rows[r.shape==='straight'?0:1]=r
+}
+const groups=[...byId.values()].sort((a,b)=>a.ref.area_ratio-b.ref.area_ratio||a.ref.lip_angle_deg-b.ref.lip_angle_deg||
+  a.design.localeCompare(b.design)||b.ref.ambient_Pa-a.ref.ambient_Pa||a.ref.gamma-b.ref.gamma);
+const designs=[...new Map(groups.map(g=>[g.design,name(g.ref)])).entries()];
+const conditions=[...new Set(groups.map(g=>g.condition))].sort((a,b)=>a.localeCompare(b,'en',{numeric:true}));
+for(const [d,label]of designs)$('design').add(new Option(label,d));
+for(const a of conditions)$('air').add(new Option(air(a),a));
+for(const [k,v]of Object.entries(specs))$('metric').add(new Option(v[0],k));
+$('links').hidden=!linked;
+const match=g=>($('gas').value==='all'||g.ref.gamma===+$('gas').value)&&
+ ($('design').value==='all'||g.design===$('design').value)&&($('air').value==='all'||g.condition===$('air').value);
+function add(parent,tag,text='',cls=''){
+ const node=document.createElement(tag);
+ node.textContent=text;node.className=cls;parent.append(node);return node
+}
+function changes(group,k){
+ const out=[];
+ for(const r of group){
+  const first=at(r,500,k),last=at(r,1500,k);
+  if(Number.isFinite(first)&&first!==0&&Number.isFinite(last))out.push((last/first-1)*100)
+ }
+ return out
+}
+function plot(target,items,detail=false){
+ target.replaceChildren();
+ if(!items.length)return;
+ const k=$('metric').value,[label,suffix]=specs[k];
+ const pairs=[0,1].map(i=>items.map(g=>g.rows[i]));
+ const series=pairs.map(p=>units.map(t=>{
+  const v=p.map(r=>at(r,t,k)).filter(Number.isFinite);
+  return v.length===p.length?median(v):null
+ }));
+ const largest=Math.max(0,...series.flat().filter(Number.isFinite));
+ for(const [i,values]of series.entries()){
+  const panel=add(target,'div','','panel'+(i?' washed':''));
+  add(panel,'h3',winds[i]+(detail?' · '+label:''));
+  for(const [j,v]of values.entries()){
+   const line=add(panel,'div');add(line,'span',fmt(units[j])+' K');
+   const track=add(line,'div','','track');
+   if(v!=null)add(track,'div','','bar').style.width=(largest?100*v/largest:0)+'%';
+   add(line,'strong',v==null?'—':fmt(v,4)+(suffix?' '+suffix:''),'end')
+  }
+  const relative=changes(pairs[i],k);
+  const note=relative.length===pairs[i].length?'500 to 1,500 K · '+pc(median(relative))+(detail?'':' median change'):
+     values.every(v=>v===0)?'Zero at all three supplies.':'Change unavailable.';
+  add(panel,'p',note,'delta')
+ }
+}
+function fact(s){return s.accepted_all_six?'':'One or more pressure checks are incomplete.'}
+function status(s){
+ const flags=[fact(s),s.overexpanded?'Overexpanded exit.':'',s.any_cold?'Gas below 100 K.':'',
+  s.any_long?'Long path in a uniform atmosphere.':''];
+ return flags.filter(Boolean).join(' ')
+}
+function drawCase(){
+ const g=byId.get($('case').value);
+ $('chosen').hidden=!g;
+ if(!g){saveState();return}
+ const s=g.ref;
+ $('facts').textContent=fmt(s.exit_diameter_m,5)+' m exit · '+fmt(s.exit_pressure_Pa,6)+' Pa at exit · '+
+  fmt(s.ambient_Pa,6)+' Pa ambient · '+fmt(s.ambient_K)+' K ambient · γ '+s.gamma+'.';
+ const note=status(s);
+ $('flags').textContent=note||'All six fields available. No temperature, atmosphere or overexpansion flag.';
+ $('flags').classList.toggle('caution',!!note);
+ const table=$('body');table.replaceChildren();
+ for(const [i,r]of g.rows.entries())for(const t of units){
+  const line=table.insertRow(),m=k=>at(r,t,k);
+  if(i)line.className='washed';
+  const first=add(line,'th',i?'Across':'Still');first.scope='row';
+  add(line,'td',fmt(t));
+  const cycles=add(line,'td',fmt(m('complete_cells')));
+  if(m('complete_cells')!==null)add(cycles,'small',m('decay_minimum_cells')+'–'+m('decay_maximum_cells'));
+  else add(cycles,'small',r['t'+t+'_trials_decayed']+'/10 decayed');
+  const endpoint=add(line,'td',fmt(m('shock_end_m'),4));
+  if(m('shock_end_m')!=null)add(endpoint,'small',fmt(m('decay_earliest_m'),3)+'–'+fmt(m('decay_latest_m'),3));
+  for(const key of ['ten_end_m','ten_maximum_diameter_m','ten_volume_mean_temperature_K','ten_volume_mean_pressure_Pa',
+     'ten_volume_mean_mach','whole_end_m','whole_maximum_diameter_m']){
+   const cell=add(line,'td',fmt(m(key),4),key==='ten_end_m'||key==='whole_end_m'?'primary':'');
+   if(key==='whole_end_m'&&m('last_limit'))add(cell,'small',driver(m('last_limit')))
+  }
+ }
+ const guides=$('guides');guides.replaceChildren();
+ if(linked)for(const t of units){
+  add(guides,'a',fmt(t)+' K '+(at(s,t,'complete_cells')===null?'checks':'geometry')).href=s['t'+t+'_comparison']
+ }
+ plot($('specific'),[g],true);saveState()
+}
+let selected=[];
+function update(preferred){
+ const k=$('metric').value,scope=$('scope').value;
+ const matchAll=groups.filter(match);
+ selected=matchAll.filter(g=>scope==='all'||(scope==='accepted'?g.ref.accepted_all_six:g.ref.unflagged_all_six));
+ const kept=selected.filter(g=>g.ref.accepted_all_six);
+ const clear=matchAll.filter(g=>g.ref.unflagged_all_six).length,complete=matchAll.filter(g=>g.ref.accepted_all_six).length;
+ $('total').textContent=kept.length+(kept.length===1?' shared setting':' shared settings');
+ $('coverage').textContent=matchAll.length+' attempted · '+complete+' complete · '+clear+' without warnings · '+
+   selected.length+' in the selector and CSV. The medians require complete results for all six conditions.';
+ $('measure').textContent=specs[k][0];
+ $('drivers').textContent=drivers(kept);
+ const old=preferred||$('case').value,picker=$('case');
+ picker.replaceChildren();
+ for(const g of selected)picker.add(new Option(g.title+(g.ref.accepted_all_six?'':' · incomplete'),g.key));
+ if(selected.some(g=>g.key===old))picker.value=old;
+ picker.disabled=$('save').disabled=!selected.length;
+ plot($('charts'),kept);
+ const counts=wind=>{
+  const pairs=kept.map(g=>g.rows[wind]);
+  const n=key=>pairs.filter(r=>at(r,1500,key)>at(r,500,key)).length;
+  const short=pairs.filter(r=>at(r,1500,'ten_end_m')<at(r,500,'ten_end_m')).length;
+  return short+' shorter at 10%, '+n('whole_end_m')+' longer at the full mixing limit'
+ };
+ $('trend').textContent=!matchAll.length?'No moderate pressure cases for this selection. Try another nozzle or atmosphere.':
+  !kept.length?'No complete comparison under these filters. Select All attempted to inspect incomplete cases.':
+  'Out of '+kept.length+' settings from 500 to 1,500 K, still air gives '+counts(0)+'. In crosswind, '+counts(1)+'.';
+ drawCase()
+}
+function csv(items,name){
+ const data=items.flatMap(g=>g.rows);
+ if(!data.length)return;
+ const names=Object.keys(data[0]);
+ const escape=v=>v==null?'':'"'+String(v).replaceAll('"','""')+'"';
+ const content=[names.join(','),...data.map(r=>names.map(k=>escape(r[k])).join(',')),''].join('\r\n');
+ const url=URL.createObjectURL(new Blob([content],{type:'text/csv;charset=utf-8'}));
+ const a=document.createElement('a');a.href=url;a.download=name+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000)
+}
+const controls=['gas','design','air','scope','metric'];
+function saveState(){
+ const tags=controls.map(k=>$(k).value);
+ const hash='#'+tags.concat($('case').value).join('/');
+ if(location.hash!==hash)history.replaceState(null,'',hash)
+}
+function restore(){
+ const tags=location.hash.substring(1).split('/');
+ controls.forEach((k,i)=>{
+  const o=$(k);o.selectedIndex=0;
+  if(Array.from(o.options).some(opt=>opt.value===tags[i]))o.value=tags[i]
+ });
+ update(tags.slice(controls.length).join('/')||'1.4/round-4-0/under')
+}
+for(const k of controls)$(k).onchange=()=>update();
+$('case').onchange=drawCase;
+$('save').onclick=()=>csv(selected,'plume-supplies');
+$('oneCsv').onclick=()=>csv([byId.get($('case').value)],'plume-'+$('case').value.replaceAll('/','-'));
+$('reset').onclick=()=>{for(const k of controls)$(k).selectedIndex=0;update('1.4/round-4-0/under')};
+window.addEventListener('hashchange',restore);
+restore()
+</script>
+</body></html>

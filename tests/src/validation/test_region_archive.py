@@ -9,16 +9,18 @@ from io import StringIO
 import json
 from zipfile import ZipFile
 
+import numpy as np
 import pytest
 
 from exhaust_plume.models.plume.full_source import FullPlumeCase, discharge
-from scripts import export_plume_regions as archive
+from scripts import coverage_sections as sections, export_plume_regions as archive
 
 
 @pytest.fixture(scope='module')
 def sample():
-  ids = {'T2-A2-G2-under-wind', 'T1-A1-G1-over-still', 'alt-round64-30km-wind-g1.67-t1500',
-         'T2-A1-G1-P4-still', 'T2-A1-G1-P4-wind', 'npr-round-1.02-wind', 'T2-sonic-G2-under-wind'}
+  ids = {'T2-A1-G2-P1-wind', 'T2-A2-G2-under-wind', 'T1-A1-G1-over-still', 'alt-round64-30km-wind-g1.67-t1500',
+         'T2-A1-G1-P4-still', 'T2-A1-G1-P4-wind', 'npr-round-1.02-wind', 'T2-sonic-G2-under-wind',
+         'T2-round64-G2-P2-wind', 'T2-cone9-G2-P2-wind', 'alt-round25-05km-still', 'npr-sonic-4-wind'}
   selected = {}
   for case in archive.documents():
     if case['case_id'] in ids or case['route'] not in selected:
@@ -61,7 +63,7 @@ def test_exit_properties_match_the_discharge_even_when_the_geometry_is_withheld(
 
 def test_pressure_and_concentration_partitions_share_the_same_centers(sample):
   case = sample['T2-A2-G2-under-wind']
-  assert len(case['pressure_trials']) == 9
+  assert len(case['pressure_trials']) == 10
   sections = case['geometry']
   assert tuple(sections['columns']) == archive.COLUMNS
   assert len(sections['rows']) > case['complete_cells']
@@ -99,7 +101,7 @@ def test_export_distinguishes_bulk_absent_and_withheld_results(sample):
     case = sample[key]
     assert case['route'] == 'bulk' and case['complete_cells'] is case['shock_end_m'] is None
     assert case['partitions']['core_and_layer'] == ['core', 'layer']
-    assert len(case['pressure_trials']) == 9 and case['pressure_trials'][-1]['stop'] == 'axial-sonic-limit'
+    assert len(case['pressure_trials']) == 10 and case['pressure_trials'][-1]['stop'] == 'axial-sonic-limit'
     assert not any(k.startswith('cell-') for k in case['regions'])
   ####
   for key in ('matched', 'subsonic'):
@@ -121,6 +123,20 @@ def test_wind_and_still_share_one_straight_launch_with_separate_density_requests
   history = left['initial_expansion']
   assert history == right['initial_expansion']
   assert history['still_case_id'] == left['case_id'] and not history['wind_coupled']
+  # Two encodings of the same disk coordinates must match exactly.
+  # A single changed rim still invalidates the link to the launch.
+  rows = np.asarray(left['geometry']['rows'])
+  entry = {'input': right['input']}
+  key = archive.gas._key(dict(right['input'], wind_mps=(0., 0., 0.)))
+  previous = key, sections._encode(rows, precise=True), history
+  item = dict(windows=[], sections=sections._encode(rows))
+  assert item['sections'] != previous[1]
+  assert archive._launch(entry, {}, right, item, previous) is previous
+  rows[-1, -1] *= 1.01
+  item['sections'] = sections._encode(rows, precise=True)
+  with pytest.raises(ValueError, match='matching straight launch'):
+    archive._launch(entry, {}, right, item, previous)
+  ####
   requests = history['windows']
   assert requests[-1]['retained_length_m'] == left['window_path_m'] == right['window_path_m']
   assert requests[-1]['max_diameter_m'] == left['window_width_m'] == right['window_width_m']
@@ -145,7 +161,28 @@ def test_wind_and_still_share_one_straight_launch_with_separate_density_requests
 
 
 def test_alternatives_preserve_the_limits_of_the_original_solution(sample):
-  assert 'conditional_models' not in sample['T2-A2-G2-under-wind']
+  assert 'conditional_models' not in sample['matched']
+  main = sample['T2-A1-G2-P1-wind']
+  assert main['route'] == 'bulk' and main['complete_cells'] is None
+  assert main['mixed_start']['status'] == 'conditional'
+  exp, = main['conditional_models']
+  assert exp['route'] == 'train' and exp['complete_cells'] == 16
+  assert exp['assumptions']['conditional_pressure'] and exp['assumptions']['pressure_rings'] == 32
+  assert exp['assumptions']['original_input_sha256'] == main['input_digest_sha256']
+  assert exp['input_digest_sha256'] == archive.canonical_digest(archive.FullPlumeCase.model_validate_json(
+    json.dumps(exp['input']), strict=True))
+  assert main['mixed_start']['pressure_trials'] == exp['pressure_trials'] and len(exp['pressure_trials']) == 10
+  assert exp['regions']['cell-16']['weak_count'] == 2
+  assert exp['regions']['cell-16']['last'] == exp['regions']['core']['last']
+  for i in range(1, 16):
+    left, right = exp['regions'][f'cell-{i}'], exp['regions'][f'cell-{i+1}']
+    assert left['last'] == right['first'] and left['end_m'] == right['start_m']
+  ####
+  for keys in exp['partitions'].values():
+    for k in archive.TOTALS:
+      assert sum(exp['regions'][i][k] for i in keys) == pytest.approx(exp['regions']['all'][k], rel=2.e-7)
+    ####
+  ####
   bent = sample['npr-round-1.02-wind']
   assert bent['end_m'] is bent['geometry'] is None
   variants = bent['conditional_models']
@@ -158,13 +195,26 @@ def test_alternatives_preserve_the_limits_of_the_original_solution(sample):
   ####
   start = sample['T2-sonic-G2-under-wind']
   assert start['route'] == 'bulk' and start['complete_cells'] is None
-  variants = start['conditional_models']
+  direct = start['mixed_start']
+  assert direct['sonic_inlet'] and len(direct['pressure_trials']) == 10
+  faces = [q for q in start['conditional_models'] if q['assumptions'].get('sonic_inlet')]
+  controls = {q['iteration_limit']: q for q in (direct, start.get('mixed_continuation'), start.get('mixed_entrance')) if q}
+  assert len(faces) == sum(c['status'] == 'conditional' for c in controls.values())
+  for field in faces:
+    assert field['input']['march']['sonic_inlet'] and 'sonic_log_density_drop' not in field['assumptions']
+    budget = field['assumptions']['iteration_limit']
+    assert field['input']['march']['max_iterations'] == budget
+    assert field['pressure_trials'] == controls[budget]['pressure_trials']
+    assert field['assumptions']['original_input_sha256'] == start['input_digest_sha256']
+    assert len(field['partitions']['core_and_layer']) == field['complete_cells']+1
+  ####
+  variants = [q for q in start['conditional_models'] if q['assumptions'].get('conditional_launch')]
   assert [q['assumptions']['sonic_log_density_drop'] for q in variants] == list(archive.sonic.DROPS)
   assert [q['complete_cells'] for q in variants] == [21, 21, 22]
   for q in variants:
     assert q['assumptions']['original_input_sha256'] == start['input_digest_sha256']
     assert q['assumptions']['conditional_launch'] and q['assumptions']['agreement'] == 'all-trials'
-    assert len(q['pressure_trials']) == 9
+    assert len(q['pressure_trials']) == 10
     assert len(q['partitions']['core_and_layer']) == q['complete_cells']+1
   ####
 ####
@@ -220,15 +270,20 @@ def test_indexed_archive_and_standalone_case_are_identical_and_reproducible(tmp_
 
 
 def test_regions_table_preserves_nested_summaries_and_separates_assumptions(sample):
-  cases = [sample[name] for name in ('T2-A2-G2-under-wind', 'T2-sonic-G2-under-wind', 'npr-round-1.02-wind')]
+  cases = [sample[name] for name in ('T2-A2-G2-under-wind', 'T2-sonic-G2-under-wind',
+                                     'npr-round-1.02-wind', 'T2-A1-G2-P1-wind')]
   files = dict(archive.members(cases))
   primary = list(csv.DictReader(StringIO(files['regions.csv'].decode())))
   other = list(csv.DictReader(StringIO(files['conditional_regions.csv'].decode())))
-  assert {row['guide_case_id'] for row in primary} == {case['case_id'] for case in cases[:2]}
-  assert {row['guide_case_id'] for row in other} == {case['case_id'] for case in cases[1:]}
+  assert {row['guide_case_id'] for row in primary} == {case['case_id'] for case in cases if case['end_m']}
+  variants = {case['case_id']: case['conditional_models'] for case in cases if 'conditional_models' in case}
+  assert {row['guide_case_id'] for row in other} == variants.keys()
   assert all(row['conditional'] == 'True' for row in other)
-  assert len({row['case_id'] for row in other}) == 6
-  assert all(bool(row['minimum_bend_radii']) != bool(row['sonic_log_density_drop']) for row in other)
+  assert {row['case_id'] for row in other} == {v['case_id'] for group in variants.values() for v in group}
+  knobs = ('minimum_bend_radii', 'sonic_log_density_drop', 'mixed_handoff_diameters')
+  assert all(sum(bool(row[k]) for k in knobs) == 1 for row in other)
+  experimental = [r for r in other if r['guide_case_id'] == cases[-1]['case_id']]
+  assert len(experimental) == 28 and all(r['mixed_pressure_rings'] == '32' for r in experimental)
   train = cases[0]
   included = [row for row in primary if row['case_id'] == train['case_id']]
   cells = [r for r in included if r['cell']]
@@ -247,5 +302,53 @@ def test_regions_table_preserves_nested_summaries_and_separates_assumptions(samp
     if row['partition'] == 'summary' and row['at_least']:
       assert row['at_least'] == row['region_key']
     ####
+  ####
+####
+
+
+def test_delayed_cone_and_pressure_startup_keep_the_earlier_failures(sample):
+  cone = sample['T2-cone9-G2-P2-wind']
+  assert cone['mixed_start']['status'] == 'incomplete-pressure'
+  assert len(cone['mixed_start']['pressure_trials']) == 10
+  trial = cone['mixed_entrance']
+  assert trial['status'] == 'conditional' and trial['model'] == 'extended'
+  alternate, = cone['conditional_models']
+  assert len(alternate['pressure_trials']) == 15 and alternate['pressure_trials'] == trial['pressure_trials']
+  assert alternate['assumptions']['protocol_sha256'] == trial['protocol_sha256']
+  assert alternate['complete_cells'] == 19 and alternate['shock_end_m'] == pytest.approx(11.770094)
+  assert alternate['regions']['cell-19']['end_m'] == alternate['shock_end_m']
+  with pytest.raises(ValueError, match='pressure input'):
+    archive._mixed_variant(cone, dict(alternate, guide_id=cone['case_id']),
+                           dict(trial, pressure_trials=trial['pressure_trials'][:10]))
+  ####
+  parallel = sample['T2-round64-G2-P2-wind']
+  info = parallel['mixed_start']['startup']
+  assert info['selected'] == 'ramp' and info['original']['unattempted']
+  assert [r['repeatable'] for r in info['ramp']['checks']] == [True, True]
+  alternate, = parallel['conditional_models']
+  assert alternate['assumptions']['pressure_ramp_steps_per_ring'] == 40
+  assert alternate['pressure_trials'] == info['ramp']['trials']
+  assert alternate['complete_cells'] == 18 and alternate['shock_end_m'] == pytest.approx(11.258895)
+  rows = list(archive.region_rows(parallel))
+  assert {r['pressure_model'] for r in rows if r['conditional']} == {'outer'}
+  assert {r['pressure_ramp_steps_per_ring'] for r in rows if r['conditional']} == {40}
+  failed = sample['alt-round25-05km-still']
+  history = failed['mixed_start']['startup']
+  assert history['contact']['trials'][-1]['stop'] == 'contact'
+  assert not history['used'] and not failed.get('conditional_models')
+####
+
+
+def test_longer_sonic_entrance_has_independent_diagnostics(sample):
+  direct = sample['npr-sonic-4-wind']
+  assert direct['mixed_start']['sonic_inlet'] and direct['mixed_start']['status'] != 'conditional'
+  extension = direct['mixed_entrance']
+  assert extension['sonic_inlet'] and extension['path_column'] == 'wind_decay_m'
+  assert {t['handoff_D'] for t in extension['pressure_trials']} == {3., 4.5}
+  fields = [v for v in direct.get('conditional_models', []) if v['assumptions'].get('pressure_model') == 'entrance']
+  assert len(fields) == int(extension['status'] == 'conditional')
+  for field in fields:
+    assert field['input']['march']['mixed_handoff_diameters'] == 3.
+    assert field['pressure_trials'] == extension['pressure_trials']
   ####
 ####

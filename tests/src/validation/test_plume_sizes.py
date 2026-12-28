@@ -41,6 +41,9 @@ const guide=require('node:fs').readFileSync(process.argv[1],'utf8');
 const {cases,levels,columns,adjustment,limitsStudy,shearStudy,review}=JSON.parse(guide.split('id="sizes-data">')[1].split('</script>')[0]);
 """+template[template.index('const refinedMark='):template.index('const sourceFamilies=')]+"""
 assert.equal(cases.filter(c=>c.fineTrials).length,1994);
+assert.ok(cases.filter(c=>c.fineTrials).every(c=>c.fineTrials.length===3 && c.stop_1024===c.fineTrials[2][2]));
+assert.ok(cases.some(c=>c.fine_pressure==='ten-trial-decay'&&c.stop_1024==='pressure-oscillation-decayed'));
+assert.ok(cases.some(c=>c.fine_pressure===refinedMark&&c.complete_cells===null&&c.stop_512==='pressure-oscillation-decayed'&&c.stop_1024==='axial-sonic-limit'));
 assert.ok(cases.some(c=>c.fine_pressure===refinedMark&&c.complete_cells===null&&c.stop_512==='axial-sonic-limit'));
 const compared=new Set();
 const finite=Number.isFinite,val=(c,k,i)=>c.regions[i][columns.indexOf(k)];

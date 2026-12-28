@@ -166,6 +166,10 @@ def pressure(config: FullPlumeCase, plan):
     previous = (plan.get('march_extension') or plan['restart'])['original_steps']
     result['accepted_steps'] = len(core.x_m)-1
     result['earlier_completed_cycles'] = sum(int(c.end_station <= previous) for c in core.cells)
+    if 'first_steps' in plan.get('march_extension', {}):
+      first = plan['march_extension']['first_steps']
+      result['initial_completed_cycles'] = sum(int(c.end_station <= first) for c in core.cells)
+    ####
   ####
   if core.route == 'train':
     result['path_m'] = [coupled_decay_distance(wind_case(config, speed), m.rings, core.x_m[-1])

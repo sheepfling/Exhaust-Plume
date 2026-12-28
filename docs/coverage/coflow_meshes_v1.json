@@ -1,0 +1,43 @@
+{
+  "data_sha256": "7c2ac99e32a5a3e79f76da99aabdbeba87877288a956b60ff4518349185dd742",
+  "launches": 441,
+  "withheld": 0,
+  "fields": 1476,
+  "files": 6768,
+  "meshes": 27568,
+  "components": 29044,
+  "triangles": 612809836,
+  "cells": 3304,
+  "shared_faces": 6216,
+  "inventory_error": 8.634e-8,
+  "partition_error": 1e-11,
+  "mirror_error": 1e-11,
+  "volumes": {
+    "band": {
+      "meshes": 14760,
+      "peak": 0.00339406,
+      "case_id": "alt-bell25-25km-still-g1.4-t800"
+    },
+    "layer": {
+      "meshes": 2952,
+      "peak": 0.00111522,
+      "case_id": "T2-cone25-G2-matched-still-g1.4-t800-wx50.0"
+    },
+    "core": {
+      "meshes": 2384,
+      "peak": 0.00338702,
+      "case_id": "T2-cone9-G2-matched-still-g1.4-t800-wx50.0"
+    },
+    "cell": {
+      "meshes": 6608,
+      "peak": 0.00350707,
+      "case_id": "T2-A1-G2-under-still-g1.4-t800"
+    },
+    "window": {
+      "meshes": 864,
+      "peak": 0.00476656,
+      "case_id": "T2-bell-G2-vacuum-still-g1.4-t800"
+    }
+  },
+  "windows": 432
+}

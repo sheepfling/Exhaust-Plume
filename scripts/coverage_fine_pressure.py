@@ -1,4 +1,4 @@
-"""Challenge every seven-trial pressure train on 384 and 512 rings.
+"""Challenge every seven-trial pressure train on 384, 512 and 1024 rings.
 
 Use identical dimensionless launches only once. The pressure history
 depends on Mach number, gamma, exit to ambient pressure ratio, slope
@@ -21,19 +21,19 @@ from statistics import median
 from exhaust_plume.contracts import canonical_digest
 from exhaust_plume.models.plume.full_core import _GridLaunch, _verify_grid
 from exhaust_plume.models.plume.full_plume import coupled_decay_distance
-from exhaust_plume.models.plume.full_source import FINE_PRESSURE_TRIALS, FullPlumeCase, design_exit
+from exhaust_plume.models.plume.full_source import EXTENDED_PRESSURE_TRIALS, FullPlumeCase, design_exit
 from exhaust_plume.models.shock_train.annular import AnnularStop, SonicExit
 from scripts.coverage_full import _round
 from scripts.coverage_matrix import COVERAGE, csv_text
 from scripts.coverage_shapes import guide
 
 OUTPUT = COVERAGE/'fine_pressure_v1.csv'
-FINE = tuple(g.rings for g in FINE_PRESSURE_TRIALS)
+FINE = tuple(g.rings for g in EXTENDED_PRESSURE_TRIALS)
 DECAY = AnnularStop.DECAY.value
 
 
 def launch(config, rings):
-  settings = next(g for g in FINE_PRESSURE_TRIALS if g.rings == rings).settings(config.march)
+  settings = next(g for g in EXTENDED_PRESSURE_TRIALS if g.rings == rings).settings(config.march)
   e = design_exit(config.model_copy(update={'march': settings}))
   if isinstance(e, SonicExit) or settings.max_axial_distance_m is not None:
     raise ValueError('Need a supersonic launch without a distance cap')
@@ -118,7 +118,7 @@ def build(rows):
 
 
 def bind(rows, text):
-  """Require the same two extra trials on every previously supported train."""
+  """Require the same three extra trials on every previously supported train."""
   expected = {(name, grid.settings.rings): (digest, group[0][0], grid)
               for group in jobs(rows) for name, digest, _, grid in group}
   results, reference = defaultdict(dict), {}
@@ -179,14 +179,14 @@ def accepted(trials):
 
 def _variation(verified, table):
   """Separate successful stopping from agreement on the cycle or its location."""
-  trains = [(r, *table[r['case_id']]) for r in verified if accepted(table[r['case_id']])]
+  trains = [(r, table[r['case_id']]) for r in verified if accepted(table[r['case_id']])]
   if not trains:
     return []
   ####
   lines = [
-    'For the surviving settings, compare the 512-ring trial with the displayed 64-ring field',
-    'and with its nearest check. Each path change is the absolute difference in pressure decay',
-    'distance divided by the distance on the coarser grid. The comparison includes both winds.',
+    'Compare only the trains that pass all ten tests. Each path change is the absolute',
+    'difference in pressure decay distance divided by the distance on the coarser grid.',
+    'The 64-ring run supplies the displayed field. The comparison includes both winds.',
     '',
     '| Rings | Same cell count | Largest count difference | Median path change | Largest path change |',
     '| --- | ---: | ---: | ---: | ---: |',
@@ -195,48 +195,57 @@ def _variation(verified, table):
     return '<0.001%' if 0. < fraction < .00001 else f'{fraction:.3%}'
   ####
 
-  for coarse in (64, 384):
+  for coarse, finer in ((64, 512), (384, 512), (64, 1024), (512, 1024)):
     counts, paths = [], []
-    for row, left, right in trains:
-      count, end = (row['complete_cells'], row['shock_end_m']) if coarse == 64 else left[3:5]
-      counts.append(abs(right[3]-count))
-      paths.append(abs(right[4]-end)/end)
+    for row, trials in trains:
+      results = {g[0]: g[3:5] for g in trials}
+      results[64] = (row['complete_cells'], row['shock_end_m'])
+      count, end = results[coarse]
+      other_count, other_end = results[finer]
+      counts.append(abs(other_count-count))
+      paths.append(abs(other_end-end)/end)
     ####
-    lines.append(f'| {coarse} to 512 | {counts.count(0):,} of {len(counts):,} | {max(counts)} | '
+    lines.append(f'| {coarse} to {finer} | {counts.count(0):,} of {len(counts):,} | {max(counts)} | '
                  f'{percent(median(paths))} | {percent(max(paths))} |')
   ####
-  return [*lines, '', 'The guide shows the full nine-trial range. Each exported cell belongs to the 64-ring field.',
+  return [*lines, '', 'The guide shows the full ten-trial range. Each exported cell belongs to the 64-ring field.',
           'The spread measures numerical sensitivity. It does not bound error against measurements.', '']
 ####
 
 
 def summary(rows, table):
   verified = [r for r in rows if r['case_id'] in table]
-  totals = Counter(tuple(g[2] == DECAY for g in table[r['case_id']]) for r in verified)
-  retired = len(verified)-totals[True, True]
+  retired = sum(not accepted(table[r['case_id']]) for r in verified)
   lines = [
     '#### Which trains survive further pressure refinement?',
     '',
-    'The [fine-grid audit](coverage/fine_pressure_v1.csv) repeats the pressure march at 384 and 512 rings',
+    'The [fine-grid audit](coverage/fine_pressure_v1.csv) repeats the pressure march at 384, 512 and 1,024 rings',
     'where the seven trials through 256 rings all reached decay. A valid distance requires',
-    'two entire cycles within 1% of ambient in every ring. No distance is assigned at a sonic stop.',
+    'two entire cycles within 1% of ambient in every ring on every trial. Each column below',
+    'retains only the settings that passed all preceding checks. The last column counts',
+    'cases that passed through 512 rings and then stopped before one complete cell.',
     '',
-    '| Wind | Seven trials | Both finer grids | Only 384 | Only 512 | Neither |',
+    '| Wind | Seven trials | Through 384 | Through 512 | Through 1,024 | New first-cell stops |',
     '| --- | ---: | ---: | ---: | ---: | ---: |',
   ]
   for moving in (False, True, None):
-    selected = [r for r in verified if moving is None or bool(r['crosswind_mps']) == moving]
-    pairs = Counter(tuple(g[2] == DECAY for g in table[r['case_id']]) for r in selected)
+    selected = [table[r['case_id']] for r in verified if moving is None or bool(r['crosswind_mps']) == moving]
     label = 'All' if moving is None else 'Crosswind' if moving else 'Still air'
-    counts = (len(selected), pairs[True, True], pairs[True, False], pairs[False, True], pairs[False, False])
+    counts = [len(selected)]
+    for i in range(1, len(FINE)+1):
+      counts.append(sum(all(g[2] == DECAY for g in trials[:i]) for trials in selected))
+    ####
+    counts.append(sum(all(g[2] == DECAY for g in trials[:-1]) and trials[-1][3] == 0 for trials in selected))
     lines.append('| '+label+' | '+' | '.join(f'{n:,}' for n in counts)+' |')
   ####
+  reasons = Counter(g[2] for trials in table.values() for g in trials[-1:] if g[2] != DECAY)
   lines.extend([
     '',
     f'Of the {len(verified):,} candidate trains, {retired:,} lose support on further refinement.',
-    'A bulk estimate supplies their size without a shock count.',
-    'The surviving cases pass these numerical tests. Neither the attenuation coefficient',
-    'nor the contraction of the pure core follows from grid agreement.',
+    f'On the 1,024-ring grid alone, {reasons[AnnularStop.SONIC.value]:,} hit the axial sonic guard and',
+    f'{reasons[AnnularStop.INVALID.value]:,} lose a physical state. This includes earlier failures.',
+    'A bulk estimate supplies size without a shock count for every disputed train.',
+    'Numerical agreement cannot establish the attenuation coefficient or rate of core contraction.',
     '',
   ])
   return [*lines, *_variation(verified, table)]

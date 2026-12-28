@@ -2,7 +2,7 @@
 
 The 64-ring survey holds the rest of the solution fixed. This separate
 check changes the actual length of the reference core and reruns the
-moving geometry, all nine pressure tests and the full mixing field.
+moving geometry, all ten pressure tests and the full mixing field.
 """
 
 from __future__ import annotations
@@ -26,7 +26,7 @@ from scripts.coverage_shapes import guide
 
 PAIR = ('T2-A2-G2-under-still', 'T2-A2-G2-under-wind')
 OUTPUT = COVERAGE/'decay_coupled_v1.csv'
-TRIALS = (*PRESSURE_KEYS, 384, 512)
+TRIALS = (*PRESSURE_KEYS, *decay.fine.FINE)
 
 
 def calculate(sources, rule):
@@ -39,7 +39,7 @@ def calculate(sources, rule):
   ####
   cases = [v.with_pressure_decay(pressure_tolerance=tolerance, persistence_cells=persistence) for v in sources]
   core = solve_core(cases[0], discharge(cases[0]))
-  if (core.route != 'train' or len(core.grids) != 9 or any(
+  if (core.route != 'train' or len(core.grids) != len(TRIALS) or any(
       g.stop != decay.fine.DECAY or g.minimum_axial_mach <= 1. or g.maximum_flux_error > 1.e-7 for g in core.grids)):
     raise ValueError(f'Example pressure claims incomplete at {rule}')
   ####
@@ -82,7 +82,7 @@ def inputs(rows):
     entry = records[name]
     cfg = FullPlumeCase.model_validate_json(json.dumps(entry['input']), strict=True)
     if (entry['route'] != 'train' or canonical_digest(cfg) != entry['input_digest_sha256']
-        or cfg.with_pressure_checks(fine=True) != cfg or len(cfg.verification_rings) != 8
+        or cfg.with_pressure_checks(extended=True) != cfg or len(cfg.verification_rings) != len(TRIALS)-1
         or cfg.profile is None or cfg.profile.nodes != 128 or cfg.tail_stations != 1281):
       raise ValueError('Invalid full plume control at '+name)
     ####
@@ -150,7 +150,7 @@ def confirm(rows, limits, trials):
 
 
 def guide_data(rows, limits, trials):
-  """Bind the nine trial ranges and each concentration to the corresponding full run."""
+  """Bind the ten trial ranges and each concentration to the corresponding full run."""
   trials = list(trials)
   confirm(rows, limits, trials)
   by_case = {(v['case_id'], float(v['pressure_tolerance']), int(v['persistence_cells']), float(v['at_least'])): v for v in trials}

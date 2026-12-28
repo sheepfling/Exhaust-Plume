@@ -20,17 +20,23 @@ iframe{border:0;height:100%;width:100%;position:absolute;inset:0}
 #loading{position:absolute;inset:0;display:grid;align-content:center;justify-items:center;background:#f2f6f7;padding:18px}
 [hidden]{display:none!important}#loading p{max-width:33em;text-align:center;font-size:16px}
 #progress{accent-color:#087962;width:12em}button{font:inherit;background:white;color:#176059;border-color:#8faab1;cursor:pointer}
-@media(max-width:940px){#menu{display:block}nav{display:none}.bar{gap:7px;min-height:52px}}
+@media(max-width:1130px){#menu{display:block}nav{display:none}.bar{gap:7px;min-height:52px}}
 </style>
 </head>
 <body>
 <header><div class="bar"><b>Radiant Plume</b>
 <nav aria-label="Plume studies">
+<a href="#pairs">Compare plumes</a>
+<a href="#local">Local gas</a>
+<a href="#coflow">Air motion</a>
+<a href="#sonic_face">Mach 1 inlet</a>
+<!-- EXTENDED -->
 <a href="#sizes">Size guide</a>
-<a href="#gas">Nozzles and gases</a>
-<a href="#shapes">Other sizes and winds</a>
-<a href="#sonic_shapes">Choked exits</a>
-<a href="#turn_shapes">Conditional turns</a>
+<a href="#gas">Gas and cells</a>
+<a href="#shapes">More winds</a>
+<a href="#sonic_shapes">Choked starts</a>
+<a href="#turn_shapes">Sharp turns</a>
+<!-- END EXTENDED -->
 </nav>
 <select id="menu" aria-label="Plume study"></select>
 </div></header>
@@ -47,7 +53,13 @@ const el=id=>document.getElementById(id);
 const menu=el('menu'),links=[...document.querySelectorAll('nav a')];
 const names=new Map(links.map(a=>[a.hash.slice(1),a.textContent]));
 for(const [k,v] of names)menu.add(new Option(v,k));
-const urls=new Map();
+const urls=new Map(),positions=new Map();
+function route(key){return '#'+key+(positions.get(key)||'')}
+function remember(key,hash){
+ positions.set(key,hash?'/'+hash.replace(/^#/,''):'');
+ for(const a of links)if(a.dataset.key===key)a.href=route(key)
+}
+for(const a of links)a.dataset.key=a.hash.slice(1);
 let active=null,turn=0,current='';
 async function inflate(key){
  const data=el('payload-'+key).textContent;
@@ -76,17 +88,20 @@ function fail(e){
  el('status').textContent='The study could not open. '+e.message
 }
 function replaceHash(hash){
- const fragment='#'+current+(hash?'/' +hash.replace(/^#/,''):'');
+ remember(current,hash);
+ const fragment=route(current);
  if(location.hash!==fragment)history.replaceState(null,'',fragment)
 }
 async function show(){
  const ticket=++turn;
- const [page,id]=location.hash.slice(1).split('/',2);
- const key=names.has(page)?page:'sizes';
- const target=names.has(page)?id:page;
+ const fragment=location.hash.slice(1);
+ const page=fragment.split('/',1)[0];
+ const key=names.has(page)?page:(page&&names.has('sizes')?'sizes':'pairs');
+ const target=names.has(page)?fragment.slice(page.length+1):page;
+ remember(key,target);
  current=key;
  for(const link of links){
-  if(link.hash==='#'+current)link.setAttribute('aria-current','page');
+  if(link.dataset.key===current)link.setAttribute('aria-current','page');
   else link.removeAttribute('aria-current')
  }
  menu.value=key;
@@ -111,7 +126,7 @@ window.addEventListener('message',async event=>{
  const data=event.data;
  if(!data||typeof data.value!=='string')return;
  if(data.action==='position'){
-  if(/^#[a-zA-Z0-9_.?%&=+-]+$/.test(data.value))replaceHash(data.value);
+  if(/^#[a-zA-Z0-9_.?%&=+\/-]+$/.test(data.value))replaceHash(data.value);
   return
  }
  const ref=destination(data.value);
@@ -127,7 +142,7 @@ window.addEventListener('message',async event=>{
  }
 });
 window.addEventListener('hashchange',show);
-menu.onchange=()=>{location.hash=menu.value};
+menu.onchange=()=>{location.hash=route(menu.value)};
 el('retry').onclick=show;
 show()
 </script>

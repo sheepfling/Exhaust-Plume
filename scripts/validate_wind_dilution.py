@@ -86,6 +86,17 @@ def _curves(p, flow):
       or flow.shock_end_m != 0. or np.any(s.core_radius_m) or np.any(np.diff(s.center_m[:, 1]) <= 0)):
     raise ValueError('Inconsistent pressure-matched wind control')
   ####
+  return signal_curves(p, flow)
+####
+
+
+def signal_curves(p, flow):
+  """Read the optical proxy within the supplied window without extrapolating beyond it."""
+  s, layer, e = flow.sections, flow.profile, flow.core.source
+  jet = p['observed']
+  if layer is None or np.any(s.core_radius_m) or np.any(np.diff(s.center_m[:, 1]) <= 0.):
+    raise ValueError('Expected mixed gas along the observed transverse trajectory')
+  ####
   edges = layer.outer_radius_m
   occupied = np.diff(edges, axis=1, prepend=0.) > 0.
   # An inert tracer has a fixed mass per unit nozzle mass. Divide its

@@ -1,5 +1,5 @@
 <style>
-body>header,footer a,#original,#catalog a[download],#referenceFiles,#dilutionLimit a,#shearCheck a{display:none!important}
+body:not(.compare-plumes)>header,footer a,#original,#catalog a[download],#referenceFiles,#dilutionLimit a,#shearCheck a{display:none!important}
 </style>
 <script>
 'use strict';
@@ -7,6 +7,7 @@ body>header,footer a,#original,#catalog a[download],#referenceFiles,#dilutionLim
  function send(action,value){window.parent.postMessage({action,value},'*')}
  window.plumeBundle={
   replace:hash=>send('position',hash),
+  open:link=>send('open',link),
   profile:link=>send('profile',link)
  };
  document.addEventListener('click',e=>{

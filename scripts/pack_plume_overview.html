@@ -1,0 +1,1474 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Full plume sizing · Radiant Plume</title>
+<style>
+:root{--paper:#eef3f4;--ink:#142e40;--muted:#445f70;--sea:#00695e;--rust:#8a4414;--line:#d6e2e6;--blue:#185680}
+*{box-sizing:border-box}
+body{background:var(--paper);margin:0;color:var(--ink);font:15px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+[hidden]{display:none!important}
+main,.wrap{width:min(1220px,95%);margin:auto}
+header{background:#102f41;color:#fff;padding:12px 0}
+.row,nav,.actions{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+.row{justify-content:space-between}
+header .row{min-height:28px}
+header a{color:#ceefe8}
+a{color:var(--sea);font-weight:650;text-underline-offset:3px}
+p,h1,h2,h3{margin:0}
+h1{font-size:clamp(32px,4.8vw,52px);letter-spacing:-.048em;line-height:1.1}
+h2,summary{font-size:21px;line-height:1.35;letter-spacing:-.025em;font-weight:670}
+h3{font-size:16px}
+header,.label{font-size:13px;letter-spacing:.07em;font-weight:680}
+.label{text-transform:uppercase;color:var(--sea);font-size:12px}
+header nav{letter-spacing:0;font-weight:500}
+.intro{margin:22px 0 19px}
+.intro p{font-size:16px;margin-top:7px}
+.muted,.intro p,.note,footer{color:var(--muted)}
+.note,footer{font-size:14px}
+section,details{padding:22px;border-radius:14px;border:1px solid var(--line);background:#fff;margin:0 0 16px}
+summary{cursor:pointer}
+summary::marker{color:var(--sea)}
+.controls{display:grid;grid-template-columns:1.35fr 1.05fr 1fr 1.07fr 1fr;gap:12px}
+label{display:grid;min-width:0;gap:5px;font-size:13px;color:var(--muted);font-weight:640}
+select,button{background:#fff;color:var(--ink);font:inherit;font-size:14px;padding:8px 10px;border:1px solid #aac1ca;border-radius:6px;max-width:100%;min-height:40px;cursor:pointer}
+select{width:100%;text-overflow:ellipsis}
+button{font-weight:640;color:var(--sea)}
+button.primary,button:hover{background:var(--sea);color:#fff;border-color:var(--sea)}
+:focus-visible{outline:3px solid #ee9c4c;outline-offset:2px}
+#source{padding:13px 0 10px}
+#warning{color:#76380d;background:#fef5e8;padding:8px 12px;border-left:3px solid #d68734;margin:0 0 8px}
+#outputs{margin-top:9px;border-top:1px solid var(--line);padding-top:15px}
+.plots{display:grid;grid-template-columns:1.12fr 1fr;gap:20px;align-items:start}
+.art{background:#f5f9fa;border-radius:10px;padding:10px 14px}
+.art svg{display:block;width:100%;height:auto}
+#outlines text{font:14px system-ui,sans-serif;fill:var(--muted)}
+#outlines .key{font-size:16px;font-weight:650}
+#indicator{padding:9px 0 5px}
+#pressure{margin:10px 0 5px}
+#meaning{margin:10px 0}
+.scroll{overflow:auto;max-width:100%;overscroll-behavior:contain}
+table{font-size:14px;width:100%;border-collapse:collapse;line-height:1.26}
+td,th{text-align:right;padding:6px 4px;border-bottom:1px solid #e5edef}
+td:first-child,th:first-child{text-align:left;color:var(--muted)}
+th{font-size:14px}
+#data th:nth-child(2){color:var(--blue)}
+#data th:nth-child(3){color:var(--rust)}
+#data tr.accent{background:#e6f3f0;font-weight:700}
+#data tr.accent td{color:#004f48}
+#data td:not(:first-child){white-space:nowrap}
+#data tr:last-child td{border:0}
+#comparison{padding-top:10px}
+#comparison .row{gap:8px}
+#comparison select{width:auto;min-width:100px;min-height:30px;padding:4px 7px}
+#comparison label{display:flex;align-items:center}
+#scaleRead{padding:8px 3px}
+#mapBody{margin-top:14px}
+#triples{border:1px solid #c8d9df;padding:11px 13px;margin:10px 0;border-radius:9px;background:#f7fafb}
+#tripleHead{font-size:15px}
+#tripleNote,#tripleExplain,#tripleSave{margin:9px 0 4px}
+#tripleTable{min-width:470px;max-width:790px;background:white}
+#tripleTable .accent{color:#004b41;background:#dff1eb;font-weight:700}
+#tripleTable th:first-child{text-align:left}
+#tripleTable tbody th{font-weight:520}
+#tripleTable th,#tripleTable td{font-size:14px;white-space:nowrap}
+@media(max-width:560px){#triples{padding:8px}#tripleTable td,#tripleTable th{font-size:12px;padding:6px 3px}#tripleTable th:first-child{white-space:normal}#tripleTable{min-width:0;width:100%}#mapTools label:nth-child(-n+2){width:100%}#mapTools select{font-size:13px;padding-left:5px}}
+#mapTools{display:flex;flex-wrap:wrap;gap:14px;align-items:end}
+#mapTools label{width:min(100%,200px)}
+#mapTools .box{display:flex;width:auto;align-items:center;min-height:40px}
+#mapTools input{accent-color:var(--sea);width:17px;height:17px}
+#matrix{border-collapse:separate;border-spacing:2px;table-layout:fixed;min-width:980px}
+#matrix th{font-size:12px;white-space:nowrap;padding:3px 5px;border:0;background:white}
+#matrix th:first-child{width:158px;text-align:left;position:sticky;left:0;z-index:2}
+#matrix thead th{position:sticky;top:0;z-index:3;height:75px;vertical-align:bottom;text-align:center}
+#matrix thead th:first-child{z-index:4}
+#matrix th span{writing-mode:vertical-rl;transform:rotate(180deg)}
+#matrix td{padding:0;border:0;text-align:center}
+#matrix button{border:0;border-radius:4px;display:block;min-height:26px;width:100%;padding:3px 0;font-size:12px;font-weight:650}
+#matrix button[aria-pressed=true]{box-shadow:inset 0 0 0 2px #112b3b,inset 0 0 0 4px #f9c875}
+#matrix button:focus-visible,#matrix button:hover{outline:2px solid #a14010;outline-offset:0}
+#mapWindow{max-height:70vh;margin-top:10px}
+#legend{display:flex;flex-wrap:wrap;gap:5px 14px;margin:9px 0;color:var(--muted)}
+#legend span{display:inline-flex;align-items:center;font-size:13px}
+#legend i{display:inline-block;width:13px;height:13px;border:1px solid #1e5e7730;margin-right:6px;border-radius:3px}
+#inspect{background:#f3f7f8;height:78px;padding:8px 12px;border-radius:6px;overflow:auto}
+@media(max-width:900px){#inspect{height:100px}}
+@media(max-width:580px){#inspect{height:126px}}
+#range{margin:9px 0}
+#bottom{padding:0 6px 28px}
+#bottom p{margin:8px 0}
+#help p{max-width:88ch;margin:10px 0}
+#more{padding-top:10px}
+@media(max-width:1060px){.controls{grid-template-columns:repeat(3,minmax(0,1fr))}.plots{grid-template-columns:1fr 1fr}}
+@media(max-width:840px){.plots{grid-template-columns:minmax(0,1fr)}.controls{grid-template-columns:repeat(2,minmax(0,1fr))}main,.wrap{width:min(700px,96%)}section,details{padding:15px}}
+@media(max-width:560px){#mapTools{gap:7px}#mapTools label{width:calc(50% - 5px)}#mapTools .box{width:100%}body{font-size:14px}.intro p{font-size:14px}.intro{margin:16px 0}.label{font-size:11px}.controls{gap:9px}.controls label:first-child{grid-column:1/-1}.controls select,button{padding:7px 5px;font-size:13px;min-height:39px}.actions,.row{gap:8px}.art{padding:6px}.note,footer{font-size:13px}td,th{font-size:13px;padding:6px 3px}.plots{gap:6px}h2,summary{font-size:18px}#matrix th:first-child{width:126px;font-size:11px}#matrix th{white-space:normal}section,details{padding:12px}}
+#velocity{background:#f5f9f9;border:1px solid #c9dcdb;min-width:0;margin:16px 0 0;padding:16px}
+#velocity summary{font-size:17px}
+#velocity p,#velocity .actions{margin:10px 0}
+#velocity h3{margin:12px 0 4px}
+#velocity button{font-size:14px}
+#velocity .plots>div{min-width:0}
+#bearingInputs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 7px;margin:14px 0 0}
+#bearingInputs label,.motionControl label{min-width:0}
+#bearingInputs input{display:block;font:inherit;width:100%;padding:9px;border-radius:6px;border:1px solid #96b3bb;color:var(--ink)}
+#motionMode{width:100%;margin-top:3px}
+#motionValues input[readonly]{display:none}
+#motionValues input:not([readonly])+.inputReadout{display:none}
+#motionValues .inputReadout{font-weight:520;min-width:0;line-height:1.3;overflow-wrap:anywhere;color:var(--ink)}
+#headingGuide{font-weight:620;display:inline-block;margin-bottom:10px}
+#velocity [hidden]{display:none!important}
+@media(max-width:460px){
+ #bearingInputs{grid-template-columns:1fr 1fr}
+ #bearingInputs label:last-child{grid-column:1/-1}
+ #bearingInputs input{font-size:16px}
+}
+#motionValues{display:grid;grid-template-columns:auto repeat(3,minmax(0,1fr));gap:7px;align-items:center;font-variant-numeric:tabular-nums;margin:14px 0}
+#motionValues span,#motionValues strong{font-size:14px}
+#motionValues input{min-width:0;width:100%;font:inherit;padding:8px;border:1px solid #a5bfbe;border-radius:6px;background:white;color:var(--ink)}
+#motionValues output{font-weight:650;color:#00655f;overflow-wrap:anywhere}
+#motionResult{padding:1px 12px;margin:14px 0 10px;border-left:3px solid var(--sea);background:white}
+#motionCommand{padding:12px;border-radius:7px;white-space:pre-wrap;overflow-wrap:anywhere;user-select:all;color:#edfbfc;background:#173544;font:13px/1.55 ui-monospace,monospace}
+#motionChoice,#motionVerify{display:flex;align-items:center;gap:8px;width:fit-content;cursor:pointer}
+#motionTurn,#motionRepeat{margin:0;accent-color:var(--sea);width:17px;height:17px}
+#motionResult h3{font-size:16px}
+#motionSet:disabled,#motionInput:disabled{opacity:.55;cursor:default}
+@media(max-width:540px){
+ #velocity{padding:10px}
+ #motionValues{gap:5px}
+ #motionValues input{padding:6px 2px;font-size:16px}
+ #motionValues strong,#motionValues span{font-size:12px}
+ #motionValues output{font-size:13px}
+}
+#axTools{margin:14px 0}
+#alongAxis .art{margin:12px 0}
+#axSpan text{fill:var(--ink);font:14px system-ui,sans-serif}
+#axSpan text.axStrong{font-size:16px;font-weight:660}
+#axDecision{border-left:3px solid var(--sea);padding:8px 12px;background:#edf7f4}
+#axDecision.held{border-color:var(--rust);background:#fff4e7}
+#axLimit,#axCaution,#axLegend,#axExport,#axLinks{margin-top:12px}
+#axTable td{white-space:nowrap}
+#axTable th:first-child,#axTable td:first-child{text-align:left}
+#axTable tr.accent{background:#e6f3f0;color:#004f48;font-weight:660}
+#axExport label{display:flex;align-items:center}
+#axExport select{width:auto}
+@media(max-width:620px){
+ #axOptions{display:grid;grid-template-columns:1fr 1fr;width:100%;gap:8px}
+ #axOptions label{font-size:12px}
+ #axTable td,#axTable th{font-size:12px}
+ #axSpan text{font-size:18px}
+ #axSpan text.axStrong{font-size:19px}
+ #alongAxis .art{padding:7px 3px}
+}
+#straightResult{margin-top:18px;padding:15px;background:#fff;border:1px solid #c7dada;border-radius:9px;min-width:0}
+#straightResult h3{margin:0}
+#straightResult select{width:100%}
+#straightResult .row{align-items:center;margin-bottom:12px}
+#straightResult .row>label{min-width:144px;max-width:100%;flex:0 1 170px}
+#straightResult label{font-size:14px}
+#straightResult input[type=range]{display:block;accent-color:#00756c;height:30px;width:100%;min-width:0;margin:0}
+#straightPlot,#pressureScale{display:block;width:100%;height:auto;color:#254657;touch-action:pan-y}
+#straightPlot{cursor:crosshair}
+#straightPlot text,#pressureScale text{font:12.5px system-ui;fill:#1d404f;font-variant-numeric:tabular-nums}
+#straightResult .readout{padding:12px 14px;border-radius:8px;background:#eaf6f4;min-height:68px}
+#straightResult .readout p{margin:0}
+#straightResult .readout p+p{margin-top:4px}
+#straightResult .readout.hold{background:#fff0de}
+#straightStats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:12px 0}
+#straightStats div{min-width:0;font-variant-numeric:tabular-nums}
+#straightStats dt{font-size:13px;color:#4a606b}
+#straightStats dd{font-size:17px;font-weight:700;margin:0;overflow-wrap:anywhere}
+#directProbe{padding-top:8px}
+#straightResult .meter{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+#directStops{font-size:14px;margin:8px 0}
+#directStops summary{font-size:14px}
+#directStops ol{padding-left:2em;column-width:166px;column-gap:34px;font-variant-numeric:tabular-nums}
+#directStops li{padding:2px 0;break-inside:avoid}
+#straightResult .row>.heading{min-width:0;flex:1 1 296px}
+#straightResult .muted{font-size:13px;color:#486370}
+#straightResult .heading p{margin:4px 0 0}
+#directSpeed{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;margin:6px 0}
+#directSpeed input{flex:1 1 170px}
+#directSpeed label{color:#1b4b56}
+@media(max-width:800px){#straightStats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){#straightResult{padding:10px}#straightStats{grid-template-columns:repeat(2,minmax(0,1fr))}#straightResult .meter{grid-template-columns:1fr;gap:2px}#straightResult .row>label{flex:auto}}
+</style>
+</head>
+<body>
+<header><div class="wrap row">RADIANT PLUME &nbsp; / &nbsp; SIZE GUIDE
+<nav id="top"><a href="#alongAxis">Ahead or behind</a><a href="#velocity">Vehicle speed</a><a href="#map">Operating map</a><a href="#help">How to read it</a></nav></div></header>
+<main>
+<div class="intro row">
+ <div><h1>How big is the plume?</h1>
+ <p>Compare the pressure cells, the exhaust-rich gas and the full mixing region.</p></div>
+ <span class="label">21 nozzles &nbsp; × &nbsp; 21 atmospheres</span>
+</div>
+<section id="sizing">
+<div class="controls">
+ <label>Nozzle · area ratio<select id="design"></select></label>
+ <label>Atmosphere<select id="air"></select></label>
+ <label id="windLabel">Compare still air with<select id="wind"></select></label>
+ <label id="levelLabel">Exhaust by mass<select id="cut"></select></label>
+ <label id="rhoLabel" hidden>Retained density<select id="rho"></select></label>
+ <label id="methodLabel">Pressure model<select id="mode">
+  <option value="standard">Standard</option><option value="combined">Add missing trains</option>
+  <option value="experimental">Prefer experimental</option>
+ </select></label>
+</div>
+<p id="source" class="note"></p>
+<p id="warning" class="note" role="status" hidden></p>
+<div class="plots" id="outputs">
+ <div>
+  <div class="row"><h2 id="shapeTitle"></h2><span id="method" class="label"></span></div>
+  <p id="indicator" class="note"></p>
+  <div class="art">
+   <svg viewBox="0 0 580 318" role="img" aria-label="Section in the wind plane with equal scales on both axes" id="outlines"></svg>
+   <p class="note" id="scaleRead"></p>
+  </div>
+  <p id="pressure"></p><p class="note" id="inlet"></p>
+ </div>
+ <div>
+  <div class="scroll">
+   <table id="data" aria-label="Plume measurements" aria-live="polite"><thead></thead><tbody></tbody></table>
+  </div>
+  <div id="comparison"><div class="row">
+    <label>Gas values<select id="stat"><option value="volume_mean_">Volume mean</option><option value="min_">Minimum</option><option value="max_">Maximum</option></select></label>
+    <div class="actions"><button class="primary" id="drawing">Drawing SVG</button><button id="save">Sizes CSV</button></div>
+  </div></div>
+ </div>
+</div>
+<p class="note" id="meaning"></p>
+<nav id="more" hidden></nav>
+</section>
+<details id="alongAxis" open>
+ <summary>Air from ahead or behind</summary>
+ <div id="axTools" class="row">
+  <div><h3 id="axCase"></h3><p class="note" id="axNote"></p></div>
+  <div class="actions" id="axOptions">
+   <label>Along the nozzle<select id="axSpeed"></select></label>
+   <label>Across the jet<select id="axAcross"><option value="0">None</option><option value="50">50 m/s</option></select></label>
+   <label id="axModeLabel">Against the exhaust<select id="axMode"><option value="turn">Follow if possible</option><option value="cut">Forward only</option></select></label>
+   <label>Gas to measure<select id="axCut"></select></label>
+  </div>
+ </div>
+ <div id="axResults">
+  <div class="plots">
+   <div>
+    <p class="note">For an aft-facing nozzle, a headwind follows the exhaust. A tailwind opposes it only if the air overtakes the vehicle. Arrows show air relative to the nozzle.</p>
+    <div class="art">
+     <svg id="axSpan" role="img" aria-label="Extent of selected gas projected on the nozzle axis" viewBox="0 0 552 268"></svg>
+     <p class="note">Bar ends show the two outermost edges along the nozzle axis. A dot marks the last center. The vertical line is the nozzle exit.</p>
+    </div>
+    <p id="axDecision" aria-live="polite"></p>
+    <p id="axLimit" class="note"></p>
+    <p class="note" id="axCaution"></p>
+   </div>
+   <div>
+    <div class="scroll" tabindex="0"><table id="axTable" aria-label="Selected region in opposing, neutral and following air"><thead></thead><tbody></tbody></table></div>
+    <div class="row" id="axExport">
+     <label>Gas values<select id="axStat"></select></label>
+     <button class="primary" id="windMap">Map these winds ↓</button>
+     <button id="axCsv">Wind CSV</button>
+    </div>
+   </div>
+  </div>
+  <p class="note" id="axLegend">A plus sign marks the portion measured up to a cut. Gas beyond the cut is unknown. A pressure count followed by a plus includes only completed cycles. The CSV includes both crosswind settings, all signed speeds and every turn attempt for this nozzle and atmosphere.</p>
+  <nav id="axLinks" hidden></nav>
+  <details id="velocity">
+   <summary>Air and vehicle speeds</summary>
+   <p class="note">Positive X points out of the nozzle. The vehicle moves forward along −X. The nozzle sees air velocity minus nozzle velocity. Enter each velocity in m/s or choose the direction the wind comes from.</p>
+   <div class="plots">
+    <div class="motionControl">
+     <div class="row">
+      <label>Set air motion
+       <select id="motionMode"><option value="vectors">Velocity components</option><option value="bearing">Wind from a direction</option></select>
+      </label>
+      <button id="headingDemo">Try 120° from the nose</button>
+     </div>
+     <div id="headingBox" hidden>
+      <div id="bearingInputs">
+       <label>Wind, m/s<input id="bearingAir" type="number" min="0" step="any" value="100"></label>
+       <label>From, degrees<input id="bearingAngle" type="number" min="0" max="360" step="any" value="120"></label>
+       <label>Vehicle, m/s<input id="bearingVehicle" type="number" min="0" step="any" value="30"></label>
+      </div>
+      <div id="bearingChoices" class="actions">
+       <button data-deg="0">Ahead</button><button data-deg="90">Across +Y</button>
+       <button data-deg="180">Behind</button><button data-deg="270">Across −Y</button>
+      </div>
+      <p class="note">Wind speed is relative to the ground. Measure the source direction from the nose.</p>
+      <p id="headingNote"></p>
+     </div>
+     <div id="motionValues">
+      <span>m/s</span><span>X · axial</span><span>Y</span><span>Z</span>
+      <strong>Air</strong>
+      <input aria-label="Air X" type="number" step="any" value="-55" id="uAirX"><span class="inputReadout"></span>
+      <input aria-label="Air Y" type="number" step="any" value="30" id="uAirY"><span class="inputReadout"></span>
+      <input aria-label="Air Z" type="number" step="any" value="40" id="uAirZ"><span class="inputReadout"></span>
+      <strong>Nozzle</strong>
+      <input aria-label="Nozzle X" type="number" step="any" value="-30" id="uJetX"><span class="inputReadout"></span>
+      <input aria-label="Nozzle Y" type="number" step="any" value="0" id="uJetY"><span class="inputReadout"></span>
+      <input aria-label="Nozzle Z" type="number" step="any" value="0" id="uJetZ"><span class="inputReadout"></span>
+      <strong>Relative</strong><output id="rX"></output><output id="rY"></output><output id="rZ"></output>
+     </div>
+     <div id="presets" class="actions">
+      <button id="windFront">From ahead</button><button id="windSlow">Slower tailwind</button>
+      <button id="windMatch">Matching speed</button><button id="windRear">From behind</button>
+      <button id="windSlant">Across and back</button>
+     </div>
+     <div id="motionResult" aria-live="polite">
+      <h3 id="motionLabel"></h3>
+      <p id="motionMatch"></p>
+      <p id="motionLimits" class="note"></p>
+      <a id="headingGuide" hidden></a>
+     </div>
+     <div class="actions"><button id="motionSet">Show in comparison ↑</button><button id="motionInspect" hidden>Inspect this speed ↓</button></div>
+    </div>
+    <div>
+     <h3 id="motionCase"></h3>
+     <p class="note">Download the still-air input. Run the command in the same directory with the project installed. It sets both velocities and uses the selected inlet. The command keeps the pressure model and wind in the selected case.</p>
+     <label id="motionVerify" class="box" hidden><input type="checkbox" id="motionRepeat"><span id="motionVerifyText"></span></label>
+     <p class="note" id="motionBudget" hidden></p>
+     <label id="motionChoice" class="box"><input type="checkbox" checked id="motionTurn">Try to follow the turn</label>
+     <pre id="motionCommand" tabindex="0"></pre>
+     <div class="actions"><button id="motionInput">Still-air input JSON</button><button id="motionSave">Command TXT</button></div>
+     <p id="motionHint" class="note"></p>
+    </div>
+   </div>
+   <div id="straightResult" hidden>
+    <div class="row">
+     <div class="heading">
+      <h3>Straight plume at this speed</h3>
+      <p class="muted" id="straightName"></p>
+     </div>
+     <label>Gas to measure<select id="directCut"></select></label>
+    </div>
+    <div class="readout" id="straightEnd">
+     <p><b id="liveReach"></b></p>
+     <p id="liveDecision"></p>
+    </div>
+    <div id="directSpeed">
+     <label for="straightSpeed" id="directSweep"></label>
+     <input type="range" id="straightSpeed" min="-100" max="100" step="0.25" value="0">
+    </div>
+    <div class="plots">
+     <div>
+      <h3 id="leadTitle"></h3>
+      <svg id="pressureScale" role="img" aria-label="Distance from the nozzle to the end of the core or the forward limit"></svg>
+      <p class="note" id="leadNote"></p>
+      <details id="directStops">
+       <summary id="directSummary"></summary>
+       <ol id="directList"></ol>
+      </details>
+     </div>
+     <div id="tailPlot">
+      <h3>Gas after the core</h3>
+      <svg id="straightPlot" role="img" aria-label="Selected gas after the core, from the first fully mixed section to the last selected section"></svg>
+      <p class="note" id="layerNote"></p>
+     </div>
+    </div>
+    <div id="directProbe">
+     <div class="meter">
+      <div><label for="directX" id="readStation">Distance from nozzle</label>
+       <input type="range" id="directX" min="0" max="1000" value="500"></div>
+      <div><label for="directR" id="readRadius">Radius from axis</label>
+       <input type="range" id="directR" min="0" max="1000" value="0"></div>
+     </div>
+     <dl id="straightStats"></dl>
+     <span class="muted">Local gas at the marked point in a circular section. The width spans the selected gas there. Both axes in the drawing have their own scale.</span>
+    </div>
+    <p class="note" id="liveWarning"></p>
+    <div class="actions">
+     <button id="liveCsv">Sections CSV</button>
+     <button id="liveCells">Pressure cells CSV</button>
+    </div>
+   </div>
+  </details>
+ </div>
+</details>
+<details id="map" open><summary>Operating map</summary>
+<div id="mapBody">
+ <div id="mapTools"><label>Color and values<select id="measure"></select></label>
+ <label>Air motion<select id="direction"></select></label>
+ <label id="mapSpeedLabel" hidden>Along the nozzle<select id="mapSpeed"></select></label>
+ <label id="mapAcrossLabel" hidden>Across the jet<select id="mapAcross"></select></label>
+ <label id="mapTurnLabel" hidden>Against the exhaust<select id="mapTurn"></select></label>
+ <label id="mapPressureLabel">Pressure model<select id="mapMode"></select></label><label id="mapCutLabel">Exhaust by mass<select id="mapCut"></select></label>
+ <label class="box"><input type="checkbox" id="omit">Exclude flagged settings</label>
+ <button id="sheet">Map CSV</button><button id="read">View selected plume ↑</button></div>
+ <p class="note" id="range"></p>
+ <p class="note" id="windKey" hidden></p>
+ <details id="triples" hidden>
+  <summary id="tripleHead">Compare all three winds</summary>
+  <p class="note" id="tripleNote"></p>
+  <div id="tripleData">
+   <div class="scroll" tabindex="0"><table id="tripleTable" aria-label="Measurements at the same settings in all three winds"></table></div>
+   <p class="note" id="tripleExplain"></p>
+  </div>
+  <button id="tripleSave">Three winds CSV</button>
+ </details>
+ <div id="legend"></div>
+ <div id="inspect" tabindex="0" role="status" class="note"></div>
+ <div id="mapWindow" class="scroll" tabindex="0"><table id="matrix" aria-label="Operating cases by nozzle and atmosphere"></table></div>
+ <p class="note" id="mapHint">Select a square or move with the arrow keys. Press Enter to see the plume. The outline marks the selected case. Excluding flagged settings hides values if any compared wind has a warning. You can still select them to see why.</p>
+</div></details>
+<details id="help"><summary>What does each size mean?</summary>
+<p><b>Wind map.</b> Select <b>Change · against</b> or <b>Change · with</b> to subtract the case with zero axial wind. Both calculations keep the same crosswind and use the same inlet. An asterisk identifies experimental results. A region must end in both calculations for its change to be shown. The CSV keeps measurements at a cut in their own column.</p>
+<p><b>Pressure cells.</b> Radial motion in the reference core reverses and returns to its original direction to complete a cycle. The model stops after two complete cycles with pressure everywhere in the core within 1% of ambient. The last mark locates that confirming cycle. Counts refer to the selected calculation. The trial range shows how much the count changes across the numerical checks.</p>
+<p><b>Exhaust by mass.</b> Each percentage keeps only the part of each section with at least that much local exhaust. These regions are nested. Adding their volumes would count gas more than once. The filled shapes follow the selected region.</p>
+<p><b>Whole plume.</b> The calculated path ends once every ring has at most 1% exhaust and stays within 10 K and 20 m/s of ambient air. Air intake changes this distance. The limits define a numerical mixing endpoint. Temperature, visibility and safe distance require their own criteria.</p>
+<p><b>Coordinate limits.</b> The path follows the centerline. Forward and sideways give the coordinates of its end. Width is the greatest local diameter normal to the path. Spans include the edges of tilted sections along the nozzle (x), across the wind plane (y) and out of that plane (z). Use those dimensions for sizing. The preview uses fewer sections.</p>
+<p><b>Wind direction.</b> Use the air velocity relative to the nozzle. Along means air moving with the exhaust. On an aft-facing nozzle this is a vehicle headwind. Flow from behind the vehicle can oppose the exhaust. With crosswind the jet may keep moving through its turn. The comparison keeps the forward portion wherever a continuation is unavailable.</p>
+<p><b>Open expansion.</b> In vacuum or thin air, only the initial expansion is modeled. The chosen fraction refers to exit density. Pressure balance or a local continuum limit can end the drawing earlier. There is no calculated final size, wind trajectory or pressure count.</p>
+<p><b>Pressure options.</b> Standard keeps the main survey. Add missing trains uses a separate experimental solution only where standard waves are unresolved. Prefer experimental also replaces resolved standard pressure fields where the alternative exists. If unavailable, the standard result remains. Every experimental estimate is marked. Passing the numerical checks does not establish physical accuracy.</p>
+<p><b>Applicability.</b> The sample holds throat area at 0.010 m², reservoir pressure at 2.0265 MPa, temperature at 800 K and heat capacity ratio at 1.4. The angles refer to the lip. Wind speeds are in m/s. Combined wind adds 50 m/s along the nozzle to 50 m/s across it. Wind changes mixing and transport. The pressure reference remains axisymmetric.</p>
+<p><b>Evidence.</b> Low-speed measurements showed the 10% contour extending 79–85% too far in two still-air cases and the tracer signal reaching 20–26% too far in two crosswind cases. These comparisons do not supply a universal correction. Model warnings flag gas below 100 K, a long path in a uniform atmosphere or a supersonic overexpanded discharge where internal separation may matter.</p>
+</details>
+<footer id="bottom"><p>Exploratory sizing estimates. The map separates unresolved pressure, modeled absence of external cells and open expansion. Open windows have no mixing endpoint.</p></footer>
+</main>
+<script type="application/json" id="payload">/* SIZING_DATA */</script>
+<script>
+'use strict';
+/* DRAWING */
+const atlas=/* ATLAS */;
+const $=id=>document.getElementById(id);
+const {standard,alternatives,columns,levels,axisWind}=JSON.parse($('payload').textContent);
+const formats=[0,1,2,3,4,5,6].map(n=>new Intl.NumberFormat('en-US',{maximumSignificantDigits:n||1}));
+const fmt=(v,n=4)=>!Number.isFinite(v)?'—':v===0?'0':Math.abs(v)<.001||Math.abs(v)>=1e6?v.toExponential(n-1):formats[n].format(v);
+const metres=v=>fmt(v)+' m',pct=v=>fmt(100*v,3)+'%';
+const pressure=v=>v>=1e6?fmt(v/1e6,5)+' MPa':v>=1000?fmt(v/1000,5)+' kPa':fmt(v,5)+' Pa';
+const labels={standard:'Standard',mixed:'Mixed-flow inlet',sonic:'Direct Mach 1 inlet',extended:'Longer cone entrance',outer:'Large pressure mismatch'};
+const wind=['Still air','Across 50','Along 50','Along 50 + across 50'];
+const cuts=['Whole plume','≥50% exhaust','≥10% exhaust','≥5% exhaust','≥1% exhaust'];
+const airName=k=>({under:'Underexpanded',over:'Overexpanded',matched:'Design pressure',vacuum:'Vacuum'}[k]||
+ (k.startsWith('alt-')?k.slice(4)+' km':k.slice(3)+' Pa'));
+const nozzle=c=>({cone:'Cone',round:c.area_ratio===1?'Converging':'Round',bell:'Bell',wide:'Wide bell'}[c.nozzle]||c.nozzle)+
+ ' '+fmt(c.area_ratio,5)+'∶1'+(c.lip_angle_deg?' · '+fmt(c.lip_angle_deg)+'°':'');
+const lead=d=>standard[d+'/vacuum'].source;
+const keys=Object.keys(standard);
+const designs=[...new Set(keys.map(k=>k.split('/')[0]))].sort((a,b)=>
+ lead(a).area_ratio-lead(b).area_ratio||lead(a).lip_angle_deg-lead(b).lip_angle_deg);
+const position=a=>a.startsWith('alt-')?Number(a.slice(4)):a.startsWith('pa-')?200-Math.log10(Number(a.slice(3))):
+ ({over:-3,matched:-2,under:-1,vacuum:300})[a];
+const airs=[...new Set(keys.map(k=>k.split('/')[1]))].sort((a,b)=>position(a)-position(b));
+const windows=standard[designs[0]+'/vacuum'].windows;
+const stopping={'density-window':'Density target','jet-knudsen-limit':'Local continuum limit','ambient-pressure':'Ambient pressure'};
+const value=(id,text)=>$(id).textContent=text;
+const option=(id,title,code)=>$(id).add(new Option(title,code));
+const measure={
+ status:['Pressure result',''],complete_cells:['Pressure cycles',''],shock_end_m:['Pressure end','m'],
+ end_m:['Path length','m'],maximum_diameter_m:['Maximum width','m'],volume_m3:['Gas volume','m³'],
+ end_x_m:['End along axis','m'],max_x_m:['Furthest gas along axis','m'],min_x_m:['Minimum x of gas','m'],end_drift_m:['Sideways drift','m'],span_x_m:['Occupied x','m'],
+ span_y_m:['Occupied y','m'],span_z_m:['Occupied z','m'],exhaust_mass_kg:['Exhaust mass','kg'],
+ volume_mean_temperature_K:['Mean temperature','K'],volume_mean_pressure_Pa:['Mean pressure','Pa'],
+ volume_mean_mach:['Mean Mach',''],volume_mean_speed_mps:['Mean speed','m/s'],
+ volume_mean_density_kgpm3:['Mean density','kg/m³'],volume_mean_exhaust_fraction:['Mean exhaust content','%']
+};
+for(const d of designs)option('design',nozzle(lead(d)),d);
+for(const a of airs)option('air',airName(a),a);
+for(const [i,w] of wind.entries()){
+ option('direction',w,i);
+ if(i)option('wind',w,i)
+}
+for(const [i,title]of cuts.entries())option('cut',title,i);
+for(const [i,w]of windows.entries())option('rho',pct(w.target)+' of exit',i);
+for(const [k,[title]]of Object.entries(measure))option('measure',title,k);
+const key=()=>$('design').value+'/'+$('air').value;
+function choose(id,mode){
+ const base=standard[id],alt=alternatives[id];
+ return alt&&(mode==='experimental'||mode==='combined'&&base.fields[0].route==='bulk')?alt:base
+}
+function selection(){
+ const id=key(),mode=$('mode').value,g=choose(id,mode),cut=+$('cut').value,ri=+$('rho').value;
+ const w=g.windows?.[ri],source=g.source,idx=+$('wind').value;
+ const all=w?[{...source,route:'free',window:w}]:g.fields.map(c=>({...source,...c,
+  cycles:c.cycle_ends_m.map(v=>[0,[v]])}));
+ const target=w?all:[all[0],all[idx]];
+ const cases=target.map(c=>({c,m:regionMeasures(columns,w?w.fields:c.fields[cut])}));
+ const title=nozzle(source)+' · '+airName($('air').value);
+ const notice=w?'Retained '+pct(w.density)+' of exit density':cuts[cut];
+ const method=g.model||'standard';
+ const desc={title,source:'Exit Ø '+metres(source.exit_diameter_m)+'   /   Supply 2.0265 MPa · 800 K · γ 1.4   /   Ambient '+
+  (source.ambient_Pa?pressure(source.ambient_Pa)+' at '+fmt(source.ambient_K,5)+' K':'Vacuum'),
+  exit:'Exit   '+source.discharge+'   /   '+fmt(source.exit_mass_flow_kgps)+' kg/s   /   Mach '+fmt(source.exit_mach)+
+   '   /   '+fmt(source.exit_speed_mps)+' m/s   /   '+fmt(source.exit_temperature_K)+' K   /   '+pressure(source.exit_pressure_Pa),
+  model:labels[method].toUpperCase()+(method==='standard'?'':'   ·   EXPERIMENTAL'),conditional:method!=='standard',stop:w?stopping[w.status]:''};
+ return {id,g,mode,w,source,idx,cut,ri,all,cases,title,notice,method,desc}
+}
+const emit=(text,type,name)=>{
+ const a=document.createElement('a'),url=URL.createObjectURL(new Blob([text],{type}));
+ a.href=url;a.download=name;document.body.append(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),3000)
+};
+function csv(rows,name){
+ const quote=v=>v==null?'':'"'+String(v).replaceAll('"','""')+'"';
+ const names=Array.from(new Set(rows.flatMap(r=>Object.keys(r))));
+ const line=r=>names.map(k=>quote(r[k])).join(',');
+ emit([names.join(','),...rows.map(line),''].join('\r\n'),'text/csv;charset=utf-8',name+'.csv')
+}
+function warnings(g,c,w){
+ const s=g.source;
+ return [
+  s.discharge==='supersonic'&&s.exit_pressure_Pa<s.ambient_Pa*.9999?'Overexpanded outlet. Internal separation could change the exit area.':'',
+  s.exit_temperature_K<100?'Below 100 K at discharge.':w?.cold||c?.low_temperature_caution?'Gas below 100 K in the flow.':'',
+  c?.uniform_atmosphere_caution?'Long path in a uniform atmosphere.':''
+ ].filter(Boolean)
+}
+function chart(s){
+ const src=$('outlines');src.replaceChildren();
+ const {panels}=windDrawingPanels(s.all,columns,levels,s.cut);
+ const pair=s.w?panels:[panels[0],panels[s.idx]];
+ const bounds=dir=>[Math.min(...pair.map(v=>v[dir][0])),Math.max(...pair.map(v=>v[dir][1]))];
+ const [x0,x1]=bounds('x'),[y0,y1]=bounds('y');
+ const scale=Math.min(515/(x1-x0),210/(y1-y0));
+ const xy=([x,y])=>[(290+scale*(x-(x0+x1)/2)).toFixed(3),(147-scale*(y-(y0+y1)/2)).toFixed(3)];
+ const mark=(type,atts,txt)=>{
+  const e=document.createElementNS('http://www.w3.org/2000/svg',type);
+  for(const [k,v]of Object.entries(atts))e.setAttribute(k,v);
+  if(txt!=null)e.textContent=txt;
+  src.append(e);return e
+ };
+ const [ox,oy]=xy([0,0]);
+ mark('path',{d:'M24 '+oy+'H556 M'+ox+' 31V261',stroke:'#9fb6bd','stroke-dasharray':'4 4',fill:'none'});
+ for(const [j,p]of pair.entries()){
+  const color=j?'#a14412':'#155a85';
+  const rep=s.w?'Early expansion':j?wind[s.idx]+' m/s':wind[0];
+  mark('text',{x:j?164:21,y:21,class:'key',style:'fill:'+color},rep);
+  mark('polygon',{points:p.layers[0].rim.map(xy).join(' '),stroke:color,'stroke-width':1.45,'stroke-linejoin':'round',fill:color,'fill-opacity':.22});
+  mark('polyline',{points:p.axis.map(xy).join(' '),stroke:color,'stroke-dasharray':'3 2','stroke-width':1.1,fill:'none'});
+  for(const [i,point]of p.caps.entries()){
+   const [cx,cy]=xy(point),end=i===p.caps.length-1;
+   mark('circle',{cx,cy,r:end?4:1.45,stroke:color,fill:end?'white':color,'stroke-width':end?2:.6})
+  }
+ }
+ mark('circle',{cx:ox,cy:oy,r:2.7,fill:'#142e40'});
+ const base=10**Math.floor(Math.log10(125/scale));
+ const unit=base*[5,2,1].find(n=>base*n<=125/scale);
+ mark('path',{d:'M24 282v8h'+(unit*scale)+'v-8',stroke:'#37596d','stroke-width':1.8,fill:'none'});
+ mark('text',{x:30+unit*scale,y:295},metres(unit));
+ mark('text',{x:556,y:295,'text-anchor':'end'},s.w?'Nozzle axis →':'Wind plane ↑   ·   Nozzle axis →')
+}
+function readings(s){
+ const table=$('data'),head=table.tHead,body=table.tBodies[0];
+ head.replaceChildren();body.replaceChildren();
+ const values=(row,labels,tag='td')=>{for(const v of labels){
+  const cell=document.createElement(tag);cell.textContent=v;row.append(cell)
+ }};
+ values(head.insertRow(),s.w?['Region','Expansion']:['Region','Still air',wind[s.idx]],'th');
+ function row(title,f,accent=false){
+  const line=body.insertRow();
+  if(accent)line.className='accent';
+  values(line,[title,...s.cases.map(({c,m})=>f(m,c))])
+ }
+ if(!s.w){
+  row('Pressure cells',(m,c)=>c.complete_cells??'Unresolved');
+  row('Pressure end',(m,c)=>c.route==='train'?metres(c.shock_end_m):c.route==='bulk'?'Unresolved':'None');
+  if(s.cut!==0)row('Whole path',(m,c)=>metres(c.fields[0][0]))
+ }
+ row(s.w?'Retained path':s.cut?pct(levels[s.cut])+' path':'Whole path',m=>metres(m.end_m),true);
+ row('Maximum width',m=>metres(m.maximum_diameter_m),true);
+ row('Forward reach',m=>metres(m.end_x_m));
+ if(!s.w)row('Sideways drift',m=>metres(m.end_drift_m));
+ row('Gas volume',m=>fmt(m.volume_m3)+' m³');
+ row('Exhaust mass',m=>fmt(m.exhaust_mass_kg)+' kg');
+ const read=(m,k)=>m[$('stat').value+k];
+ row('Temperature',m=>fmt(read(m,'temperature_K'))+' K');
+ row('Pressure',m=>pressure(read(m,'pressure_Pa')));
+ row('Mach number',m=>fmt(read(m,'mach')));
+ row('Speed',m=>fmt(read(m,'speed_mps'))+' m/s');
+ row('Density',m=>fmt(read(m,'density_kgpm3'))+' kg/m³');
+ row('Exhaust content',m=>pct(read(m,'exhaust_fraction')))
+}
+function record(id,g,c,idx,cut,w){
+ const base=g.source;
+ const raw=w?w.fields:c.fields[cut],m=regionMeasures(columns,raw);
+ return {setting:id,model:g.model||'standard',case_id:c?.case_id,route:c?.route||'free',
+  input_sha256:w?.digest??c?.input_digest_sha256,...base,
+  along_mps:w?null:idx>=2?50:0,across_mps:w?null:idx%2===1?50:0,
+  minimum_exhaust:w?null:levels[cut],retained_density_target:w?.target,actual_density:w?.density,window_stop:w?.status,
+  complete_cells:c?.complete_cells,shock_end_m:c?.shock_end_m,minimum_cells:c?.decay_minimum_cells,
+  maximum_cells:c?.decay_maximum_cells,earliest_pressure_end_m:c?.decay_earliest_m,latest_pressure_end_m:c?.decay_latest_m,
+  ...m,warning:warnings(g,c,w).join(' '),production_claim_allowed:false}
+}
+function saveSelection(){
+ const {g,id}=selection();
+ const rows=g.windows?g.windows.map(w=>record(id,g,null,0,0,w)):
+  g.fields.flatMap((c,i)=>levels.map((_,j)=>record(id,g,c,i,j,null)));
+ csv(rows,(id+'-'+(g.model||'expansion')+'-sizes').replace('/','-'))
+}
+function detail(){
+ const s=selection(),first=s.cases[0].c;
+ $('windLabel').hidden=$('levelLabel').hidden=!!s.w;
+ $('rhoLabel').hidden=!s.w;
+ value('source',s.desc.source+'  ·  Throat 0.010 m²');
+ value('shapeTitle',s.notice);
+ value('inlet',s.desc.exit);
+ value('method',s.desc.model);
+ value('indicator',s.w?'Initial expansion only. Final size unknown.':
+  first.route==='train'?'Pressure cycles end before mixing stops. Open circles mark the last confirming cycle.':
+   first.route==='bulk'?'Pressure waves unresolved. The plotted flow uses a bulk pressure adjustment.':
+   'The discharge model predicts no external pressure train.');
+ const warn=[...new Set(s.cases.flatMap(({c})=>warnings(s.g,c,s.w)))];
+ if(s.desc.conditional)warn.unshift('Experimental pressure field.');
+ else if(s.mode!=='standard'&&!alternatives[s.id]&&!s.w)warn.unshift('No experimental train here. Showing the standard calculation.');
+ value('warning',warn.join(' '));$('warning').hidden=!warn.length;
+ value('scaleRead',s.w?'Uniform expansion · The drawing ends at the retained section.':
+  'Equal axis scales · Dashed lines follow each centerline. Air speeds are in m/s.');
+ const test=s.w?s.desc.stop+' · Requested '+pct(s.w.target)+' of exit density.':
+  first.route==='train'?'The numerical trials give '+first.decay_minimum_cells+'–'+first.decay_maximum_cells+' cycles. The pressure end ranges from '+
+   s.cases.map(({c},i)=>fmt(c.decay_earliest_m)+' to '+metres(c.decay_latest_m)+(i?' in wind':' in still air')).join(' and ')+'.':
+   first.route==='bulk'?'There is no supported cell count at this setting.':'The discharge is '+first.discharge+'.';
+ value('pressure',test);
+ const advice=s.w?'The density windows show one launch without wind. The CSV includes each retained window.':
+  'A percentage selects gas with at least that much exhaust by mass. The whole plume ends at the chosen mixing limits. The drawing and CSV include all four winds.';
+ value('meaning',advice);
+ value('drawing',s.w?'Expansion SVG':'Four winds SVG');
+ chart(s);readings(s);axDetail(s);
+ if(atlas){
+  const hash=s.id+'/'+s.cut+'/'+s.idx+'/'+s.ri;
+  $('more').hidden=false;$('more').replaceChildren();
+  const links=[['Size and 3D','docs/coverage/coflow.html#'+hash+(s.desc.conditional?'?pressure=mixed':'')],
+    ['Local gas','docs/coverage/local.html#'+s.id+'/exhaust/'+(s.w?'still':['still','cross','following','oblique'][s.idx])+'/'+s.method],
+    ['All supplies','plume-pairs.html#'+s.id+'/'+(s.w?levels[s.cut]+'/density/'+s.w.target:levels[s.cut]||'0')+(s.desc.conditional?'?pressure=mixed':'')],
+    ['Opposing air · reference','docs/coverage/counterflow.html#'+s.id+'/50/'+s.cut+'/'+(s.idx%2?50:0)],
+    ['Follow a turn','docs/coverage/turnback.html#'+s.id+'/25/'+s.cut+'/1'],
+    ['Examples','examples/index.html']];
+  for(const [title,path]of links){
+   const a=document.createElement('a');a.textContent=title+' ↗';a.href=path;$('more').append(a)
+  }
+ }
+}
+const codes={
+ interrupted:['#f9c49b','#583109','Interrupted train'],limited:['#526381','#fff','Incomplete trial range'],
+ retained:['#fae2c7','#613000','Retained gas at a cut'],
+ train:['#17665d','#fff','Standard train'],experimental:['#4e448d','#fff','Experimental train'],
+ bulk:['#fae0bd','#673d1a','Unresolved cells'],absent:['#d6e8ef','#00354c','No external cells'],
+ open:['#e5eaec','#374550','Open expansion'],exclude:['#fbf7f4','#8c7563','Flagged setting']
+};
+const ramp=[['#dbf0ec','#124845'],['#accecc','#0a3740'],['#72aaa9','#052b3c'],['#376f81','white'],['#123d5a','white']];
+const short=v=>{
+ const a=Math.abs(v);
+ if(v===0)return '0';
+ return a>=10000||a<.01?v.toExponential(1).replace('e+','e'):String(+v.toPrecision(2))
+};
+function mapRows(){
+ const col=windColumn();
+ if(col>=0)return signedPoints($('measure').value,+$('cut').value,col);
+ const mode=$('mode').value,metric=$('measure').value,i=+$('direction').value,cut=+$('cut').value;
+ let points=[];
+ for(const d of designs)for(const a of airs){
+  const id=d+'/'+a,g=choose(id,mode),w=!!g.windows,alt=g.model&&g.model!=='standard';
+  const c=w?null:g.fields[i];
+  const caution=w?'':[...new Set(g.fields.flatMap(v=>warnings(g,v,null)))].join(' ');
+  const hidden=$('omit').checked&&!!caution;
+  const status=hidden?'exclude':w?'open':alt?'experimental':c.route==='train'?'train':c.route==='bulk'?'bulk':'absent';
+  let v=null;
+  if(c&&!hidden){
+   const m=regionMeasures(columns,c.fields[cut]);
+   if(metric==='status')v=c.complete_cells;
+   else if(metric==='shock_end_m')v=c.route==='train'?c.shock_end_m:null;
+   else v=metric==='complete_cells'?c.complete_cells:m[metric];
+   if(metric==='volume_mean_exhaust_fraction')v*=100
+  }
+  const unit=measure[metric][1];
+  const verdict=codes[status][2];
+  const result=v==null?'':metric==='status'?v+' cycles':measure[metric][0]+' '+fmt(v,5)+' '+unit;
+  const alert=hidden?caution:w?'':warnings(g,c,null).join(' ');
+  const full=[nozzle(lead(d)),airName(a),w?'':wind[i],verdict,result,alert].filter(Boolean).join(' · ');
+  const text=hidden?'·':w?'↗':v==null?status==='bulk'?'?':'—':(alt?'*':'')+short(v);
+  points.push({id,d,a,status,v,full,text,alert,alt,g,c})
+ }
+ return points
+}
+function color(points,metric){
+ if(signedControls()>=0)return windPalette(points,metric);
+ const sorted=points.map(p=>p.v).filter(Number.isFinite).sort((a,b)=>a-b);
+ const bands=[1,2,3,4].map(i=>sorted[Math.floor(i*sorted.length/5)]);
+ const rank=v=>bands.filter(b=>v>=b).length;
+ const tags=metric==='status'?Object.values(codes).filter(code=>points.some(p=>codes[p.status]===code)):[];
+ if(metric!=='status'){
+  for(let i=0;i<ramp.length;i++){
+   const vals=sorted.filter(v=>rank(v)===i);
+   if(vals.length)tags.push([...ramp[i],fmt(vals[0],3)+(vals[0]===vals.at(-1)?'':' – '+fmt(vals.at(-1),3))])
+  }
+  for(const k of ['bulk','absent','open','exclude'])if(points.some(p=>p.status===k&&p.v==null))tags.push(codes[k])
+ }
+ $('legend').replaceChildren();
+ for(const [background,,name] of tags){
+  const tag=document.createElement('span'),swatch=document.createElement('i');
+  swatch.style.background=background;tag.append(swatch,name);$('legend').append(tag)
+ }
+ const [name,unit]=measure[metric];
+ const group=points.filter(p=>p.status==='train'||p.status==='experimental');
+ const extra=group.filter(p=>p.alt).length;
+ const status=group.length+' trains ('+extra+' experimental), '+points.filter(p=>p.status==='bulk').length+
+  ' unresolved, '+points.filter(p=>p.status==='absent').length+' without external cells and '+points.filter(p=>p.status==='open').length+' open expansions.';
+ const n=sorted.length;
+ const counts=['status','shock_end_m','complete_cells'].includes(metric);
+ $('mapCutLabel').hidden=counts;
+ const context=counts?'':cuts[+$('cut').value]+' · ';
+ const omitted=points.filter(p=>p.status==='exclude').length;
+ const med=n?fmt(.5*(sorted[Math.floor((n-1)/2)]+sorted[Math.floor(n/2)])):'—';
+ const stats=n+' values. Median '+med+(unit?' '+unit:'')+'. Colors group the estimates by rank.';
+ value('range',context+(metric==='status'?'Numbers give complete cycles. '+status:name+' · '+stats)+(omitted?' '+omitted+' flagged settings excluded.':'')+(extra?' * marks an experimental result.':''));
+ return p=>metric==='status'||p.v==null?codes[p.status]:ramp[rank(p.v)]
+}
+function drawMap(){
+ const id=key(),table=$('matrix'),metric=$('measure').value,pts=mapRows();
+ const paint=color(pts,metric),previous=table.parentElement.scrollLeft;
+ table.replaceChildren();
+ table.style.minWidth=windColumn()>=0?(metric==='status'?'1110px':'1580px'):metric==='status'?'980px':'1320px';
+ const head=table.createTHead().insertRow(),body=table.createTBody();
+ function title(line,t,side=false){
+  const th=document.createElement('th');th.scope=side?'row':'col';
+  if(side)th.textContent=t;
+  else{const span=document.createElement('span');span.textContent=t;th.append(span)}
+  line.append(th)
+ }
+ title(head,'Exit / throat',true);
+ for(const a of airs)title(head,airName(a).replace('Underexpanded','Under').replace('Overexpanded','Over').replace('Design pressure','Design'));
+ const buttons=[];
+ let row;
+ for(const [i,p] of pts.entries()){
+  if(i%airs.length===0){row=body.insertRow();title(row,nozzle(lead(p.d)),true)}
+  const box=row.insertCell(),btn=document.createElement('button');
+  const [bg,ink]=paint(p);
+  btn.type='button';btn.title=p.full;btn.dataset.key=p.id;
+  btn.setAttribute('aria-label',p.full);
+  btn.style.background=bg;btn.style.color=ink;btn.textContent=p.text;
+  btn.setAttribute('aria-pressed',String(p.id===id));btn.tabIndex=p.id===id?0:-1;
+  const info=()=>value('inspect',p.full);
+  btn.onfocus=btn.onmouseenter=info;
+  if(p.id===id)info();
+  btn.onclick=()=>{
+   $('design').value=p.d;$('air').value=p.a;
+   if(+$('direction').value)$('wind').value=$('direction').value;
+   for(const e of buttons){
+    e.tabIndex=e===btn?0:-1;e.setAttribute('aria-pressed',String(e===btn))
+   }
+   detail();link();info();
+   readSelection()
+  };
+  btn.onkeydown=e=>{
+   const j={ArrowUp:i-airs.length,ArrowDown:i+airs.length,ArrowLeft:i-1,ArrowRight:i+1}[e.key];
+   if(j!=null){e.preventDefault();buttons[j]?.focus()}
+  };
+  box.append(btn);buttons.push(btn)
+ }
+ table.parentElement.scrollLeft=previous
+}
+function saveMap(){
+ if(windColumn()>=0)return signedSheet($('measure').value,+$('cut').value,windColumn());
+ const chosen=$('measure').value,i=+$('direction').value,cut=+$('cut').value;
+ csv(mapRows().map(p=>({
+  setting:p.id,model:p.g.model||'standard',decision:p.status,air:p.c?wind[i]:'',region:p.c?cuts[cut]:'',
+  measure:chosen,unit:chosen==='status'?'cycles':measure[chosen][1],value:p.v,warning:p.alert,
+  ...p.g.source,case_id:p.c?.case_id,input_sha256:p.c?.input_digest_sha256,excluded:p.status==='exclude',production_claim_allowed:false
+ })),'plume-map-'+chosen+'-'+$('mode').value)
+}
+const againstReasons={
+ 'section-overlap':'The turn would let disks overlap.',
+ 'turn-before-transfer':'The turn would interrupt pressure transfer.',
+ 'reverse-ring-risk':'A ring could reverse relative to its own section.'
+};
+function currentAxis(id){
+ return choose(id,$('mode').value)===standard[id]?axisWind.cases[id]:axisWind.alternatives[id]
+}
+function windFile(s){
+ return s.id.replace('/','-')+(s.desc.conditional?'-'+s.method:'')
+}
+function axSelection(s){
+ const u=+$('axSpeed').value,cross=+$('axAcross').value,name=cross?'crossed':'fields';
+ const group=currentAxis(s.id),i=axisWind.speeds.indexOf(u);
+ const at=v=>group[name][axisWind.vectors.indexOf(v)];
+ const extra=cross?group.turns[i]:null;
+ const use=$('axMode').value==='turn'&&!!extra?.fields;
+ const cases=[use?extra:at(-u),at(0),at(u)].map((r,k)=>({
+  r,m:regionMeasures(columns,r.fields[s.cut]),v:(k-1)*u,
+  open:!r.final_length_m&&(!s.cut||r.through[s.cut])
+ }));
+ return {u,cross,extra,use,cases}
+}
+function reachBars({u,cross,cases}){
+ const svg=$('axSpan');svg.replaceChildren();
+ const mark=(type,attrs,text)=>{
+  const node=document.createElementNS('http://www.w3.org/2000/svg',type);
+  for(const [k,v]of Object.entries(attrs))node.setAttribute(k,v);
+  if(text!=null)node.textContent=text;
+  svg.append(node);return node
+ };
+ const min=Math.min(0,...cases.map(q=>q.m.min_x_m)),max=Math.max(...cases.map(q=>q.m.max_x_m));
+ const scale=482/(max-min),x=a=>35+(a-min)*scale;
+ const rule=(x1,x2,y1,y2,stroke,width=1)=>mark('line',{x1,x2,y1,y2,stroke,'stroke-width':width});
+ mark('text',{x:12,y:22,class:'axStrong'},'Reach along the nozzle axis');
+ mark('text',{x:540,y:22,'text-anchor':'end'},cross?'50 m/s across':'No crosswind');
+ const colors=['#a74410','#215b88','#086a62'];
+ for(const [i,{m,v,open}]of cases.entries()){
+  const y=70+66*i,ink=colors[i],l=x(m.min_x_m),r=x(m.max_x_m);
+  // The interval guard can pad a disk at the nozzle by a few
+  // nanometres. Keep the conservative bound in the CSV.
+  const left=Math.abs(m.min_x_m)<1e-7*Math.max(m.maximum_diameter_m,m.end_m)?0:m.min_x_m;
+  const span=fmt(left,4)+' to '+metres(m.max_x_m)+(open?' +':'');
+  mark('text',{x:46,y:y-16},[u+' m/s against','No axial wind',u+' m/s with'][i]);
+  mark('text',{x:540,y:y-16,'text-anchor':'end'},span);
+  if(v||cross){
+   const a=Math.atan2(-cross,v)*180/Math.PI;
+   mark('path',{d:'M-11 0h22m-6-5 6 5-6 5',stroke:ink,'stroke-width':2.5,fill:'none',transform:'translate(24 '+(y-21)+')rotate('+a+')'})
+  }else mark('circle',{cx:24,cy:y-21,r:3,fill:ink});
+  rule(15,537,y,y,'#dde8ed',1.4);
+  mark('rect',{x:l,y:y-9,width:r-l,height:18,fill:ink,'fill-opacity':.19,stroke:ink,'stroke-width':1.4,rx:2,'stroke-dasharray':open?'5 3':'none'});
+  mark('circle',{cx:x(m.end_x_m),cy:y,r:5,stroke:'#fff','stroke-width':1.6,fill:ink})
+ }
+ rule(x(0),x(0),60,82,'#183d52',1.8);
+ rule(x(0),x(0),126,148,'#183d52',1.8);
+ rule(x(0),x(0),192,214,'#183d52',1.8);
+ const unit=10**Math.floor(Math.log10(120/scale)),d=unit*[5,2,1].find(n=>unit*n*scale<=120);
+ mark('path',{d:'M18 238v7h'+(d*scale)+'v-7',stroke:'#36586d','stroke-width':1.6,fill:'none'});
+ mark('text',{x:27+d*scale,y:249},metres(d));
+ mark('text',{x:539,y:249,'text-anchor':'end'},'Exhaust direction  →')
+}
+function axReadings({cases}){
+ const t=$('axTable'),h=t.tHead,b=t.tBodies[0];h.replaceChildren();b.replaceChildren();
+ const row=(title,read,accent=false)=>{
+  const line=(read?b:h).insertRow();
+  const values=read?[title,...cases.map(read)]:title;
+  if(accent)line.className='accent';
+  for(const v of values){
+   const cell=document.createElement(read?'td':'th');cell.textContent=v;line.append(cell)
+  }
+ };
+ row(['Region','Against','No axial','With']);
+ const plus=open=>open?' +':'';
+ row('Selected path',({m,open})=>metres(m.end_m)+plus(open),true);
+ row('Max width',({m,open})=>metres(m.maximum_diameter_m)+plus(open),true);
+ row('End along axis',({m})=>metres(m.end_x_m));
+ row('End drift',({m})=>metres(m.end_drift_m));
+ row('Gas volume',({m,open})=>fmt(m.volume_m3)+' m³'+plus(open));
+ row('Exhaust mass',({m,open})=>fmt(m.exhaust_mass_kg)+' kg'+plus(open));
+ for(const [label,name,f]of [
+  ['Temperature','temperature_K',v=>fmt(v)+' K'],['Pressure','pressure_Pa',pressure],
+  ['Mach number','mach',v=>fmt(v)],['Speed','speed_mps',v=>fmt(v)+' m/s'],
+  ['Density','density_kgpm3',v=>fmt(v)+' kg/m³'],['Exhaust','exhaust_fraction',pct]
+ ])row(label,({m})=>f(m[$('stat').value+name]));
+ row('Pressure cycles',({r})=>r.retained_cells==null?'Unknown':r.retained_cells+plus(r.pressure==='train'&&!r.shock_end_m));
+ row('Pressure end',({r})=>r.pressure==='bulk'?'Unknown':r.pressure!=='train'?'None':r.shock_end_m?metres(r.shock_end_m):'Cut early');
+ row('Whole path',({r})=>r.final_length_m?metres(r.final_length_m):'Open');
+}
+const motionInputs=['uAirX','uAirY','uAirZ','uJetX','uJetY','uJetZ'];
+const motionName=s=>windFile(s)+'-still.json';
+function motionDecimal(v){
+ // Keep negative small values as decimals so command-line parsers can read them.
+ const [m,e]=String(Math.abs(v)).split('e');
+ if(e==null)return String(v);
+ const digits=m.replace('.',''),k=1+Number(e);
+ return (v<0?'-':'')+(k<=0?'0.'+'0'.repeat(-k)+digits:k>=digits.length?
+  digits+'0'.repeat(k-digits.length):digits.slice(0,k)+'.'+digits.slice(k))
+}
+const headingInputs=['bearingAir','bearingAngle','bearingVehicle'];
+function headingVectors(speed,theta,vehicle){
+ if(![speed,theta,vehicle].every(Number.isFinite)||speed<0||theta<0||theta>360||vehicle<0)return null;
+ const angle=theta<=180?theta:360-theta,acute=angle<=90?angle:180-angle;
+ // Match WindFrame.from_heading, including exact axial and crossflow cancellation.
+ const x=acute===90?0:acute===60?.5:Math.cos(acute*(Math.PI/180));
+ const y=acute===30?.5:Math.sin(acute*(Math.PI/180));
+ return [speed*(angle<=90?x:-x),speed*(theta<=180?y:-y),0,-vehicle,0,0]
+}
+function bearingMatch(s,[speed,theta,vehicle]){
+ const group=axisWind.bearings?.cases[s.id],angle=theta<=180?theta:360-theta;
+ if(!group||group.model!==s.method||!Number.isInteger(angle/group.step))return null;
+ const fields=group.series[vehicle+'/'+speed]?.[angle/group.step];
+ if(!fields)return null;
+ return {angle,theta,vehicle,speed,forward:fields[0],turn:fields[1]}
+}
+function setMotionMode(bearing){
+ $('motionMode').value=bearing?'bearing':'vectors';
+ $('headingBox').hidden=!bearing;
+ $('presets').hidden=bearing;
+ for(const id of motionInputs)$(id).readOnly=bearing
+}
+function oppositionAngles(w,v){
+ if(w===0)return v?'In calm air, vehicle speed gives the following wind.':'No relative wind.';
+ if(w<v)return 'The vehicle outruns the wind at every angle.';
+ if(w===v)return 'Air matches the vehicle at 180°. Other angles give a following component.';
+ const edge=Math.acos(-v/w)*180/Math.PI;
+ const show=n=>Number(n.toFixed(2))+'°';
+ return 'Air opposes the exhaust between '+show(edge)+' and '+show(360-edge)+'.'
+}
+function bearingFrame(){
+ const raw=headingInputs.map(id=>$(id).valueAsNumber),frame=headingVectors(...raw);
+ value('headingNote',frame?oppositionAngles(raw[0],raw[2]):'');
+ motionInputs.forEach((name,i)=>{
+  const el=$(name),view=el.nextElementSibling;
+  el.value=frame?motionDecimal(frame[i]):'';
+  view.textContent=frame?fmt(frame[i],6):'—';view.title=el.value
+ });
+ return frame?raw:null
+}
+function describeDirection(s,match,turn){
+ const r=turn?match.turn:match.forward;
+ const forwardTip=match.turn&&!match.turn.fields?againstReasons[match.turn.status]+' ':'';
+ if(!r.fields){
+  return forwardTip+(r.status==='section-overlap'?'The first pair of sections overlaps.':'This speed is outside the modeled range.')+' No dimensions are available here.'
+ }
+ const m=Object.fromEntries(axisWind.bearings.columns.map((k,i)=>[k,r.fields[s.cut][i]]));
+ const partial=!r.final_length_m&&(!s.cut||r.through[s.cut]);
+ const where=fmt(m.end_x_m)+' m along X and '+fmt(match.theta>180?-m.end_drift_m:m.end_drift_m)+' m along Y';
+ const extent=partial?'Retained length '+metres(m.end_m)+'+. ':'Path '+metres(m.end_m)+'. ';
+ const pressureEnd=r.retained_cells==null?'Pressure cells unresolved.':r.shock_end_m===0?'No external cells.':
+  r.shock_end_m?r.retained_cells+' cells to '+metres(r.shock_end_m)+'.':r.retained_cells+' complete cells before the cut.';
+ const full=r.final_length_m?'Whole plume to mixing limits '+metres(r.final_length_m)+'.':
+  partial?'Gas reaches the cut. Final size unknown.':'This gas level ends before the forward cut.';
+ return cuts[s.cut]+' · '+extent+'Maximum width '+metres(m.maximum_diameter_m)+'. Center ends '+where+
+  '. Mean '+fmt(m.volume_mean_temperature_K)+' K, '+pressure(m.volume_mean_pressure_Pa)+' and Mach '+fmt(m.volume_mean_mach)+
+  '. '+pressureEnd+(r.censored_pressure_trials?' Some pressure trials are incomplete.':'')+' '+
+  (r.turn_m?'Center turns after '+metres(r.turn_m)+'. ':'')+full+
+  (r.cold||r.scale_caution||r.overexpanded?' Check the sizing cautions for this setting.':'')
+}
+function headingLink(s,match,turn){
+ const li=$('headingGuide');
+ li.hidden=!(match&&atlas);
+ if(!li.hidden){
+  li.href='docs/coverage/wind_angles.html#'+[s.id,match.vehicle,match.speed,match.angle,s.cut,turn?'turn':'cut','end_m','gas'].join('/');
+  li.textContent=(match.theta>180&&match.theta<360?'Open mirrored direction':'Open direction and 3D regions')+' ↗'
+ }
+}
+function motion(s){
+ directHide();
+ const g=currentAxis(s.id);
+ if(!g)return;
+ const heading=$('motionMode').value==='bearing';
+ const raw=heading?bearingFrame():null;
+ const matchBearing=raw?bearingMatch(s,raw):null;
+ $('headingGuide').hidden=true;
+ $('motionVerify').hidden=$('motionBudget').hidden=true;
+ const inputs=motionInputs.map(id=>$(id).valueAsNumber),air=inputs.slice(0,3),nozzle=inputs.slice(3);
+ const relative=air.map((q,k)=>q-nozzle[k]),[x,y,z]=relative,c=Math.hypot(y,z),total=Math.hypot(x,c);
+ const valid=inputs.every(Number.isFinite)&&Number.isFinite(total);
+ ['rX','rY','rZ'].forEach((id,k)=>value(id,valid?fmt(relative[k],6):'—'));
+ value('motionCase',s.title+' · '+(valid?cuts[s.cut]:'')+(s.desc.conditional?' · '+s.desc.model:''));
+ $('motionInput').disabled=$('motionSave').disabled=!valid;
+ $('motionSet').disabled=true;
+ $('motionChoice').hidden=true;
+ if(!valid){
+  value('motionLabel',heading?'Use finite nonnegative speeds and a direction from 0° to 360°.':'Enter all six finite velocities.');
+  for(const id of ['motionMatch','motionLimits','motionHint','motionCommand'])value(id,'');
+  return
+ }
+ const sign=x<0?'against the exhaust':x>0?'with the exhaust':'along the axis';
+ value('motionLabel',total?fmt(Math.abs(x))+' m/s '+sign+' · '+fmt(c)+' m/s across':'Still air at the nozzle');
+ const match=(a,b)=>a===b||(b!==0&&Math.abs(a-b)<1e-12*Math.abs(b));
+ const i=axisWind.vectors.findIndex(v=>match(x,v)),j=axisWind.speeds.findIndex(v=>match(Math.abs(x),v));
+ const known=i>=0&&(c===0||match(c,axisWind.transverse));
+ const attempt=matchBearing?matchBearing.turn:known&&x<0&&c>0?g.turns[j]:null;
+ const mayTurn=x<0&&c>0&&(!attempt||!!attempt.fields);
+ const turn=mayTurn&&$('motionTurn').checked;
+ headingLink(s,matchBearing,turn);
+ if(matchBearing&&!(turn?matchBearing.turn:matchBearing.forward).fields){
+  $('motionInput').disabled=$('motionSave').disabled=true;
+  value('motionSet','No geometry');
+  value('motionMatch',describeDirection(s,matchBearing,turn));
+  $('motionChoice').hidden=!mayTurn;
+  for(const id of ['motionLimits','motionHint','motionCommand'])value(id,'');
+  return
+ }
+ const tooFast=x>=g.balance.impulse_mps||(x<0&&-x>=g.balance.impulse_mps&&!turn);
+ if(tooFast){
+  $('motionInput').disabled=$('motionSave').disabled=true;
+  value('motionSet','Beyond the available range');
+  value('motionMatch','No '+(x>0?'following':'forward')+' solution at that speed. The axial component must be below '+
+   fmt(g.balance.impulse_mps,6)+' m/s in magnitude for this calculation.');
+  for(const id of ['motionLimits','motionHint','motionCommand'])value(id,'');
+  return
+ }
+ const axial=c?null:straightBalance(g,x);
+ if(axial)straightView(s,g,axial);
+ $('motionChoice').hidden=!mayTurn;
+ let hint=attempt&&!attempt.fields?againstReasons[attempt.status]+' The command keeps only the forward portion.':
+  turn?'The free plume omits the vehicle and recirculation. If the sections overlap, clear the turn option to keep the forward gas.':
+  x<0?'The forward cut excludes the return flow.':'The solver uses uniform air and the velocity relative to the nozzle.';
+ if(known){
+  const r=turn?attempt:(c?g.crossed:g.fields)[i],m=regionMeasures(columns,r.fields[s.cut]);
+  const partial=!r.final_length_m&&(!s.cut||r.through[s.cut]);
+  const gas='Mean '+fmt(m.volume_mean_temperature_K)+' K, '+pressure(m.volume_mean_pressure_Pa)+' and Mach '+fmt(m.volume_mean_mach)+'.';
+  const measured=metres(m.end_m)+' along the plume, '+metres(m.maximum_diameter_m)+' maximum width.';
+  value('motionMatch',cuts[s.cut]+' · '+measured+' '+gas+
+   (partial?' Gas at this level remains at the cut. All values cover the retained part only.':''));
+  if(c&&(z||y<0))hint+=' The table uses the same crosswind magnitude. The command rotates the plume into the entered direction.';
+  if(r.pressure==='bulk')hint+=' This setting has no resolved pressure train.';
+  if(r.cold||r.scale_caution||r.overexpanded)hint+=' Check the cautions in the comparison before using the dimensions.';
+  const field=x<0?'Against':x>0?'With':'No axial';
+  $('motionSet').disabled=false;
+  value('motionSet','Show “'+field+'” column ↑');
+  $('motionSet').onclick=()=>{
+   if(j>=0)$('axSpeed').value=String(axisWind.speeds[j]);
+   $('axAcross').value=String(c?axisWind.transverse:0);
+   if(x<0&&c)$('axMode').value=turn?'turn':'cut';
+   axDetail(selection());if(windColumn()>=0)drawMap();link();$('axTools').scrollIntoView()
+  };
+ }else{
+  value('motionSet','Outside sampled speeds');
+  if(axial){
+   const live=axial.region(levels[s.cut]);
+   value('motionMatch',cuts[s.cut]+' · '+metres(live.end)+(live.open?' to the forward limit.':' from the exit.')+
+    ' See the live calculation below. Run the command for the full geometry and gas fields.')
+  }else value('motionMatch','Run the command for dimensions and gas properties at these speeds. The comparison above uses only its listed speeds.')
+ }
+ if(matchBearing){
+  value('motionMatch',describeDirection(s,matchBearing,turn));
+  if(!known)value('motionSet','Bearing study only');
+  if(matchBearing.theta>180&&matchBearing.theta<360&&!known)hint+=' The sizes use the mirrored circular jet. The command preserves the negative Y component.'
+ }
+ const limits=[];
+ if(x<0&&!c){
+  const limit=g.limits['exhaust_'+Math.round(levels[s.cut]*100)+'_limit_mps'];
+  if(limit)limits.push('Forward cut meets this gas level at about '+fmt(limit)+' m/s against the jet.');
+  const boundary=g.limits.all_grids_limit_mps;
+  if(boundary)limits.push('First pressure grid reaches its cut at about '+fmt(boundary)+' m/s.')
+ }
+ value('motionLimits',limits.join(' '));
+ value('motionHint',hint);
+ const cmd=['exhaust-plume-visualize','--full','--config',motionName(s)];
+ // The primary grid can be replayed alone only where all stored reference
+ // grids support the same train. A bulk estimate can depend on disagreement.
+ const extra=g.input.verification_rings?.length||0;
+ const primary=s.g?.fields[0].route==='train'&&extra>0;
+ if(primary){
+  $('motionVerify').hidden=$('motionBudget').hidden=false;
+  value('motionVerifyText','Repeat all '+extra+' pressure checks');
+  const quick=!$('motionRepeat').checked;
+  const rings=g.input.march.rings;
+  value('motionBudget',quick?'Quick geometry runs the '+rings+'-ring primary grid. The saved input retains the verification grids.':
+   'Full verification reruns all stored pressure grids and may take much longer.');
+  if(quick)cmd.push('--pressure-grids',String(rings))
+ }else if(extra&&s.g?.fields[0].route==='bulk'){
+  $('motionBudget').hidden=false;
+  value('motionBudget','This estimate keeps the stored checks because grid disagreement can affect the pressure decision.')
+ }
+ if(raw)cmd.push('--wind-from',motionDecimal(raw[0]),motionDecimal(raw[1]),'--vehicle-speed',motionDecimal(raw[2]));
+ else cmd.push('--air-velocity',...air.map(motionDecimal),'--nozzle-velocity',...nozzle.map(motionDecimal));
+ if(turn)cmd.push('--allow-turn');
+ if(total)cmd.push('--compare-still');
+ if(s.cut)cmd.push('--minimum-exhaust',String(levels[s.cut]));
+ cmd.push('--summary','--split-regions','--channel','temperature','--output-dir','plume-motion');
+ value('motionCommand',cmd.join(' '))
+}
+$('motionMode').onchange=()=>{
+ setMotionMode($('motionMode').value==='bearing');motion(selection());link()
+};
+$('headingDemo').onclick=()=>{
+ headingInputs.forEach((id,i)=>$(id).value=[100,120,30][i]);
+ setMotionMode(true);$('motionTurn').checked=true;motion(selection());link()
+};
+for(const button of $('bearingChoices').querySelectorAll('button')){
+ button.onclick=()=>{$('bearingAngle').value=button.dataset.deg;motion(selection());link()}
+}
+for(const id of [...motionInputs,...headingInputs])$(id).oninput=()=>motion(selection());
+$('motionRepeat').onchange=()=>motion(selection());
+$('motionTurn').onchange=()=>{motion(selection());link()};
+for(const k of [...motionInputs,...headingInputs,'directX','directR','straightSpeed'])$(k).onchange=link;
+$('motionSave').onclick=()=>{
+ const s=selection();
+ if(!s.w)emit($('motionCommand').textContent+'\n','text/plain;charset=utf-8',s.id.replace('/','-')+'-motion.txt')
+};
+$('motionInput').onclick=()=>{
+ const s=selection();
+ if(!s.w)emit(JSON.stringify(currentAxis(s.id).input,null,2)+'\n','application/json',motionName(s))
+};
+for(const [id,preset]of [['windFront',[20,0,0,-30,0,0]],['windSlow',[-20,0,0,-30,0,0]],['windMatch',[-30,0,0,-30,0,0]],['windRear',[-80,0,0,-30,0,0]],['windSlant',[-55,30,40,-30,0,0]]]){
+ $(id).onclick=()=>{
+  setMotionMode(false);
+  motionInputs.forEach((name,i)=>$(name).value=preset[i]);
+  motion(selection());link()
+ }
+}
+// The numeric wind inputs, straight-wind plots and point readout use
+// the same source as the signed table. No interpolation between fields.
+let directState=null,drawRequest=0;
+function directHide(){
+ directState=null;
+ $('motionInspect').hidden=$('straightResult').hidden=true
+}
+function straightView(s,g,a){
+ const level=levels[s.cut],region=a.region(level),primary=g.fields[0],j=g.balance.impulse_mps;
+ const active=primary.pressure==='train',bulk=primary.pressure==='bulk',ended=a.transfer!==null;
+ const wet=ended&&region.end>a.transfer+1e-10*Math.max(1,region.end);
+ directState={s,g,a,region,level,wet,active};
+ $('motionInspect').hidden=$('straightResult').hidden=false;
+ $('directCut').value=String(s.cut);
+ value('straightName',s.title+' · '+cuts[s.cut]+' · '+(s.desc.conditional?s.desc.model:'standard inlet'));
+ const lead=ended?metres(region.end)+' from the nozzle':'Forward limit at '+metres(a.stop);
+ value('liveReach',lead+' · '+(region.open?'open':level?'concentration limit':'mixing limits reached'));
+ $('straightEnd').classList.toggle('hold',region.open);
+ let reason;
+ if(!ended)reason='The cut interrupts the core. The mesh stops at the last complete section before that cut. No final length is known.';
+ else if(a.comparison&&region.open)reason='The calculation stops at the still-air dilution. There is no computed end to the returning flow.';
+ else if(region.open)reason='The mean speed has fallen to the opposing air speed. Gas at this level still reaches the cut. The return flow is unresolved.';
+ else if(!wet)reason='The last pure core reaches this distance. Beyond it the mixed gas is already below the selected fraction.';
+ else if(a.axial<0)reason='The forward gas drops below this level before the cut. The calculation omits returning gas.';
+ else if(!level)reason='All rings reach 1% exhaust or less, within 10 K and 20 m/s of the surrounding air.';
+ else reason='The peak exhaust fraction falls to '+pct(level)+' here. The more dilute gas can extend farther.';
+ value('liveDecision',reason);
+ const speed=$('straightSpeed'),bound=Math.max(100,Math.abs(a.axial));
+ speed.min=String(-bound);speed.max=String(bound);speed.step='any';speed.value=String(a.axial);
+ value('directSweep','Relative air · '+(a.axial>0?'+':'')+fmt(a.axial)+' m/s');
+ $('tailPlot').hidden=$('directProbe').hidden=$('liveCsv').hidden=!wet;
+ $('directStops').hidden=$('liveCells').hidden=!a.ends.length;
+ value('leadTitle',active?(a.ends.length+' of '+primary.retained_cells+' pressure cycles'):
+   bulk?'Approximate pressure recovery':'No external pressure train');
+ let core;
+ if(active){
+  core=ended?'The last two cycles satisfy the 1% pressure test by '+metres(a.transfer)+'.':
+   'The primary grid loses its decay endpoint before the pressure waves fade.';
+  core+=' Cycle positions use the stored pressure solution and the air entering at this speed.';
+  if(a.axial<0&&-a.axial>=g.limits.all_grids_limit_mps)core+=' Some pressure grids lose their endpoint at this speed.';
+ }else if(bulk){
+  core='Pressure waves are unresolved. The bulk calculation '+(ended?'completes its assumed recovery by '+metres(a.transfer)+'.':'stops during its assumed recovery.');
+ }else core=primary.pressure==='matched'?'The exit pressure matches ambient. Mixing begins at the exit.':'The modeled outlet is subsonic. Mixing begins at the exit.';
+ if(!wet&&ended)core+=' Use the full calculation for local states inside the core.';
+ value('leadNote',core);
+ value('directSummary','Cycle ends and peak pressure departures · '+a.ends.length);
+ const tags=a.ends.map((x,i)=>{const li=document.createElement('li');li.textContent=metres(x)+' · '+pct(g.balance.peak_departures[i]);return li});
+ $('directList').replaceChildren(...tags);
+ value('layerNote','Only the selected gas is shaded. Click the shape or move the sliders to sample it.');
+ const warns=['Assumes a free jet in uniform air.'];
+ if(a.axial<0)warns.push('Cold water tests showed faster centerline dilution. At four labelled 20% dye contours the model underestimated width by 61% on average. This test does not calibrate hot exhaust.');
+ if(primary.overexpanded)warns.push('The attached exit may overestimate the flowing area.');
+ if(primary.cold)warns.push('Very low temperatures put the perfect gas assumption in doubt.');
+ if(primary.scale_caution||a.stop>10000)warns.push('The uniform atmosphere may be unrealistic over the full path.');
+ if(Math.abs(a.axial)>100)warns.push('Beyond the ±100 m/s survey. The air model omits compressible wind effects.');
+ if(Math.abs(a.axial)>.9*j)warns.push('Close to the model speed limit of '+fmt(j)+' m/s. Small wind changes matter.');
+ value('liveWarning',warns.join(' '));
+ if(!drawRequest)drawRequest=requestAnimationFrame(()=>{drawRequest=0;straightDraw()})
+}
+function directCanvas(id,h){
+ const svg=$(id),width=Math.max(226,Math.round(svg.clientWidth||460));
+ svg.replaceChildren();svg.setAttribute('viewBox','0 0 '+width+' '+h);
+ const mark=(k,attributes,text)=>{
+  const node=document.createElementNS('http://www.w3.org/2000/svg',k);
+  for(const [name,v]of Object.entries(attributes))node.setAttribute(name,v);
+  if(text!=null)node.textContent=text;
+  svg.append(node);return node
+ };
+ const word=(x,y,t,anchor='start')=>mark('text',{x,y,'text-anchor':anchor},t);
+ return {width,mark,word}
+}
+function straightDraw(){
+ const live=directState;
+ if(!live||$('straightResult').hidden||!$('velocity').open)return;
+ const {a,region,level,wet,active}=live;
+ const {width,mark,word}=directCanvas('pressureScale',82);
+ const span=a.transfer===null?a.stop:a.transfer||region.end;
+ const axis=x=>9+(width-18)*x/span;
+ word(9,16,'Exit');word(width-9,16,metres(span),'end');
+ mark('rect',{x:9,y:26,width:width-18,height:27,fill:a.transfer===null?'#f7dfc5':'#e1ecf2'});
+ let left=9;
+ a.ends.forEach((end,i)=>{
+  const x=axis(end);
+  const box=mark('rect',{x:left,y:26,width:x-left,height:27,fill:i%2?'#4682a4':'#226080'});
+  const title=document.createElementNS('http://www.w3.org/2000/svg','title');
+  title.textContent='Cycle '+(i+1)+' ends at '+metres(end)+' · peak pressure departure '+pct(live.g.balance.peak_departures[i]);box.append(title);
+  if(x-left>(i<9?12:17))word((x+left)/2,44,String(i+1),'middle').style.fill='white';
+  left=x
+ });
+ mark('line',{x1:9,x2:9,y1:22,y2:58,stroke:'#143748','stroke-width':2});
+ mark('line',{x1:width-9,x2:width-9,y1:22,y2:58,stroke:a.transfer===null?'#b35314':'#143748','stroke-width':2});
+ word(9,74,a.transfer===null?'Forward cut':!a.transfer?'Mixed flow from exit':active?'Pressure end':'Core end');
+ if(!wet)return;
+ const graph=directCanvas('straightPlot',175),w=graph.width;
+ const far=region.end,first=a.transfer,mid=85;
+ const sample=t=>t===1?far:first+t*(far-first);
+ const points=Array.from({length:161},(_,i)=>{
+  const x=sample(i/160);
+  return {x,d:a.section(x).diameter(level)}
+ });
+ const max=Math.max(...points.map(pt=>pt.d));
+ const sx=x=>9+(w-18)*(x-first)/(far-first),sy=r=>mid-106*r/max;
+ const edge=(arr,sign)=>arr.map(pt=>sx(pt.x)+','+sy(sign*.5*pt.d)).join(' ');
+ graph.mark('polygon',{points:edge(points,1)+' '+edge(points.slice().reverse(),-1),fill:'#96d4c5',stroke:'#00635e','stroke-width':1.4});
+ graph.mark('line',{x1:9,x2:w-9,y1:mid,y2:mid,stroke:'#267972','stroke-dasharray':'3 4'});
+ graph.word(9,16,metres(first));graph.word(w-9,16,metres(far),'end');
+ graph.word(9,164,'Distance from exit');
+ if(region.open)graph.word(w-9,164,'Open cut','end');
+ const line=graph.mark('line',{stroke:'#163448','stroke-width':1.5});
+ const pin=graph.mark('circle',{r:5,fill:'#ad4018',stroke:'#fff','stroke-width':2});
+ live.graph={w,sample,sx,sy,pin,line,max,mid,points};
+ directRead()
+}
+function directRead(){
+ const live=directState;
+ if(!live?.graph)return;
+ const {a,graph,level}=live;
+ const x=graph.sample(+$('directX').value/1000),station=a.section(x),d=station.diameter(level);
+ const radius=.5*d*(+$('directR').value/1000),t=station.atRadius(radius);
+ const px=graph.sx(x),top=graph.sy(.5*d),bottom=graph.sy(-.5*d);
+ for(const [k,v]of Object.entries({x1:px,x2:px,y1:top,y2:bottom}))graph.line.setAttribute(k,v);
+ graph.pin.setAttribute('cx',px);graph.pin.setAttribute('cy',graph.sy(radius));
+ value('readStation','Distance from exit · '+metres(x));
+ value('readRadius','Radius from axis · '+metres(radius));
+ $('directR').disabled=!d;
+ $('directX').setAttribute('aria-valuetext',metres(x));
+ $('directR').setAttribute('aria-valuetext',metres(radius));
+ $('straightStats').replaceChildren();
+ for(const [k,v]of [['Width here',metres(d)],['Exhaust by mass',pct(t.fraction)],['Temperature',fmt(t.temperature)+' K'],
+    ['Pressure',pressure(t.pressure)],['Speed',fmt(t.velocity)+' m/s'],['Mach',fmt(t.mach)],['Density',fmt(t.density)+' kg/m³'],['Whole width here',metres(station.diameter(0))]]){
+  const group=document.createElement('div'),title=document.createElement('dt'),entry=document.createElement('dd');
+  title.textContent=k;entry.textContent=v;group.append(title,entry);$('straightStats').append(group)
+ }
+}
+$('straightPlot').onclick=e=>{
+ const live=directState;if(!live?.graph)return;
+ const {a,graph,level}=live,box=$('straightPlot').getBoundingClientRect();
+ const ratio=Math.max(0,Math.min(1,((e.clientX-box.left)*graph.w/box.width-9)/(graph.w-18)));
+ $('directX').value=String(Math.round(ratio*1000));
+ const x=graph.sample(+$('directX').value/1000);
+ const d=a.section(x).diameter(level);
+ const radial=Math.abs((e.clientY-box.top)*175/box.height-graph.mid)*graph.max/106;
+ $('directR').value=String(d?Math.min(1000,Math.round(2000*radial/d)):0);directRead();link()
+};
+$('directR').oninput=$('directX').oninput=directRead;
+$('straightSpeed').oninput=()=>{
+ const nozzle=$('uJetX').valueAsNumber;
+ const v=+$('straightSpeed').value;
+ setMotionMode(false);
+ $('uAirX').value=motionDecimal(nozzle+Math.round(v*100)/100);
+ motion(selection())
+};
+$('velocity').addEventListener('toggle',()=>{straightDraw();link()});
+window.addEventListener('resize',straightDraw);
+function directExport(cells){
+ if(!directState)return;
+ const {a,s,g,region,level,graph}=directState;
+ const clean=windFile(s)+'-axial-'+motionDecimal(a.axial);
+ const header={setting:s.id,parent_sha256:g.limits.parent_sha256,axial_mps:a.axial,
+  air_x_mps:$('uAirX').valueAsNumber,nozzle_x_mps:$('uJetX').valueAsNumber,crosswind_mps:0,
+  model:s.method,pressure_model:g.limits.pressure,core_end_m:a.transfer,forward_only:a.axial<0,
+  reference_cycles:g.fields[0].retained_cells,completed_cycles:a.ends.length,
+  production_claim_allowed:false};
+ if(cells){
+  csv(a.ends.map((end,i)=>({...header,cell:i+1,start_m:a.ends[i-1]||0,end_m:end,
+    reference_end_m:g.balance.cycle_ends_m[i],peak_pressure_departure:g.balance.peak_departures[i],
+    consecutive_weak_cycles:g.balance.weak_counts[i]})),clean+'-cells');
+  return
+ }
+ if(!graph)return;
+ const radiusShare=+$('directR').value/1000;
+ const rows=graph.points.map(({x,d})=>{
+  const station=a.section(x),radius=.5*d*radiusShare,t=station.atRadius(radius);
+  return {...header,minimum_fraction:level,open:region.open,distance_m:x,width_m:d,
+   full_width_m:station.diameter(0),radius_share:radiusShare,radius_m:radius,local_exhaust_fraction:t.fraction,
+   temperature_K:t.temperature,pressure_Pa:t.pressure,density_kgpm3:t.density,speed_mps:t.velocity,
+   mach:t.mach,section_mass_flow_kgps:station.mass}
+ });
+ csv(rows,clean+'-'+Math.round(100*level)+'-sections')
+}
+$('motionInspect').onclick=()=>$('straightResult').scrollIntoView();
+$('liveCsv').onclick=()=>directExport(false);
+$('liveCells').onclick=()=>directExport(true);
+function axDetail(s){
+ $('axOptions').hidden=$('axResults').hidden=!!s.w;
+ $('axCut').value=String(s.cut);$('axStat').value=$('stat').value;
+ value('axCase',s.title+(s.w?'':' · '+cuts[s.cut]));
+ if(s.w){
+  value('axNote',s.source.ambient_Pa?'This thin-air expansion has no wind entrainment calculation.':'There is no air to carry an axial wind in vacuum.');
+  return
+ }
+ value('axNote',(s.desc.conditional?s.desc.model:'Standard pressure result')+' · air velocity relative to the nozzle');
+ const a=axSelection(s),{u,cross,extra,use,cases}=a;
+ $('axModeLabel').hidden=!cross;
+ const {m,r,open}=cases[0];
+ let text;
+ if(use)text=(s.cut?'The selected gas '+(m.end_m<r.turn_m?'ends before':'extends past')+' the turn. ':'')+'In opposing air the center turns back at '+metres(r.turn_m)+' along the path. '+
+  'The mixed plume reaches all three local limits at '+metres(r.final_length_m)+'.';
+ else{
+  const why=!cross?'In directly opposing air the model cannot carry the jet through zero speed.':
+   $('axMode').value==='cut'?'Only the advancing part is shown.':againstReasons[extra.status];
+  text=why+' The forward calculation stops at '+metres(r.fields[0][0])+'. '+
+   (open?'The selected gas still reaches that cut.':'The selected gas ends earlier, at '+metres(m.end_m)+'.')
+ }
+ if(r.pressure==='bulk')text+=' The bulk model leaves shock cells unresolved.';
+ if(r.pressure==='train'&&r.pressure_trials){
+  const n=r.pressure_trials;
+  text+=' '+(n-r.censored_pressure_trials)+' of '+n+' pressure checks reach decay in the opposing field.'
+ }
+ value('axDecision',text);$('axDecision').classList.toggle('held',!use);
+ const limits=currentAxis(s.id).limits;
+ $('axLimit').hidden=!!cross;
+ if(!cross){
+  const cut=limits['exhaust_'+Math.round(levels[s.cut]*100)+'_limit_mps'];
+  const gas=cut?pct(levels[s.cut])+' gas reaches the forward cut at '+fmt(cut)+' m/s. ':'';
+  const cells=limits.all_grids_limit_mps?'The first pressure grid loses its endpoint at '+
+   fmt(limits.all_grids_limit_mps)+' m/s. ':'';
+  value('axLimit',gas+cells+(gas||cells?'These speeds depend on the reporting rule.':''))
+ }
+ const flags=[cases.some(q=>q.r.cold)&&'low gas temperature',cases.some(q=>q.r.scale_caution)&&'long paths in uniform air',
+              r.overexpanded&&'possible nozzle separation'].filter(Boolean);
+ value('axCaution','The model excludes obstacles and recirculation.'+(!cross?' Cold water tests showed faster centerline dilution. At four labelled 20% dye contours the model underestimated width by 61% on average. This test does not calibrate hot exhaust.':'')+(flags.length?' Check '+flags.join(' and ')+'.':''));
+ reachBars(a);axReadings(a);motion(s);
+ if(atlas){
+  const links=$('axLinks');links.hidden=false;links.replaceChildren();
+  const pages=s.desc.conditional?
+   [['Inspect this inlet','signed_inlets.html#'+[s.id,u,s.cut,cross,use?'turn':'cut',0,'same'].join('/')],
+    ['Compare standard speeds','counterflow.html#'+s.id+'/'+u+'/'+s.cut+'/'+cross]]:
+   [['Compare all speeds','counterflow.html#'+s.id+'/'+u+'/'+s.cut+'/'+cross]];
+  if(!cross)pages.push(['Check measured profiles','counter_profiles.html'],['Check measured widths','counter_profiles.html#opposedWidths']);
+  if(cross&&!s.desc.conditional)pages.push(['Inspect the turn','turnback.html#'+s.id+'/'+u+'/'+s.cut+'/'+(use?1:0)]);
+  for(const [label,path]of pages){
+   const link=document.createElement('a');link.textContent=label+' ↗';link.href='docs/coverage/'+path;links.append(link)
+  }
+ }
+}
+function axExport(){
+ const s=selection(),g=currentAxis(s.id);
+ if(!g)return;
+ const rows=[];
+ for(const [name,cross,follow]of [['fields',0,false],['crossed',axisWind.transverse,false],['turns',axisWind.transverse,true]]){
+  for(const [i,r]of g[name].entries()){
+   const {fields,through,...meta}=r,axial=follow?-axisWind.speeds[i]:axisWind.vectors[i];
+   const base={setting:s.id,axial_mps:axial,crosswind_mps:cross,follow_turn:follow,pressure_model:s.method,
+    ...meta,...(!cross&&axial<0?g.limits:{}),production_claim_allowed:false};
+   if(!fields){rows.push(base);continue}
+   for(const [k,arr] of fields.entries()){
+    rows.push({...base,exhaust_at_least:levels[k],open:!r.final_length_m&&(!k||through[k]),...regionMeasures(columns,arr)})
+   }
+  }
+ }
+ csv(rows,windFile(s)+'-signed-wind')
+}
+for(const n of axisWind.speeds)option('axSpeed',n+' m/s',n);
+for(const [id,other]of [['axStat','stat'],['axCut','cut'],['directCut','cut']]){
+ for(const o of $(other).options)option(id,o.text,o.value);
+ $(id).onchange=()=>{$(other).value=$(id).value;$(other).onchange()}
+}
+$('axCsv').onclick=axExport;
+const signedGroup=document.createElement('optgroup');
+signedGroup.label='Ahead or behind';
+for(const [id,label]of [['against','Against exhaust'],['zero','No axial motion'],['with','With exhaust'],
+ ['against-change','Change · against'],['with-change','Change · with']]){
+ signedGroup.append(new Option(label,id))
+}
+$('direction').append(signedGroup);
+for(const [target,id]of [['mapSpeed','axSpeed'],['mapAcross','axAcross'],['mapTurn','axMode']]){
+ for(const o of $(id).options)option(target,o.text,o.value);
+ $(target).onchange=()=>{$(id).value=$(target).value;$(id).onchange()}
+}
+$('windMap').onclick=showWindMap;
+for(const id of ['axSpeed','axAcross','axMode'])$(id).onchange=()=>{
+ axDetail(selection());if(windColumn()>=0)drawMap();link()
+};
+for(const [source,target] of [['cut','mapCut'],['mode','mapMode']]){
+ for(const opt of $(source).options)option(target,opt.text,opt.value);
+ $(target).onchange=()=>{$(source).value=$(target).value;$(source).onchange()}
+}
+$('omit').onchange=()=>{drawMap();link()};
+const state=['design','air','cut','wind','mode','rho','stat','measure','direction'];
+function motionRestore(tags){
+ const at=state.length+4;
+ const bearing=tags[at]==='bearing',ids=bearing?headingInputs:motionInputs;
+ if(!bearing&&tags[at]!=='velocity')return false;
+ const raw=tags.slice(at+1);
+ if(raw.length!==ids.length+3||!raw.every(v=>v.trim()!==''&&Number.isFinite(Number(v))))return false;
+ if(bearing&&!headingVectors(...raw.slice(0,3).map(Number)))return false;
+ const [follow,axis,radius]=raw.slice(ids.length).map(Number);
+ if(![0,1].includes(follow)||![axis,radius].every(n=>Number.isInteger(n)&&n>=0&&n<=1000))return false;
+ const active=currentAxis(key());
+ if(!active)return false;
+ setMotionMode(bearing);
+ ids.forEach((id,i)=>$(id).value=motionDecimal(Number(raw[i])));
+ $('motionTurn').checked=!!follow;
+ $('directX').value=String(axis);$('directR').value=String(radius);
+ $('velocity').open=$('alongAxis').open=true;
+ return true
+}
+function link(){
+ const parts=state.map(id=>$(id).value).concat($('omit').checked?1:0,$('axSpeed').value,$('axAcross').value,$('axMode').value);
+ if($('velocity').open&&$('alongAxis').open&&currentAxis(key())&&motionInputs.every(k=>Number.isFinite($(k).valueAsNumber))){
+  const bearing=$('motionMode').value==='bearing';
+  parts.push(bearing?'bearing':'velocity',...(bearing?headingInputs:motionInputs).map(k=>motionDecimal($(k).valueAsNumber)),$('motionTurn').checked?1:0,$('directX').value,$('directR').value)
+ }
+ if(windColumn()>=0&&$('triples').open)parts.push('compare');
+ const url='#'+parts.join('/');
+ if(location.hash!==url)history.replaceState(null,'',url)
+}
+function windEntry(){
+ const parts=location.hash.slice(1).split('/');
+ const [prefix,design,ambient,air,cut]=parts;
+ if(prefix==='mapwind')return presetMap(parts);
+ if(prefix==='from'&&axisWind.cases[design+'/'+ambient]){
+  const [,,,vehicle,speed,theta,level,inlet,follow]=parts;
+  if([speed,theta,vehicle].every(x=>x?.trim())&&headingVectors(+speed,+theta,+vehicle))
+   return [design,ambient,level||'2','1',inlet||'standard','2','volume_mean_','status','1','0',
+    '25','0','cut','bearing',speed,theta,vehicle,follow==='cut'?'0':'1','500','0']
+ }
+ if(prefix!=='wind'||!axisWind.cases[design+'/'+ambient]||!air?.trim()||!Number.isFinite(Number(air)))return parts;
+ const speed=Math.abs(Number(air));
+ return [design,ambient,cut||'2','1','standard','2','volume_mean_','status','1','0',
+     axisWind.speeds.includes(speed)?String(speed):'25','0','cut','velocity',air,'0','0','0','0','0','0','500','0']
+}
+function locate(){
+ const goMap=location.hash.startsWith('#mapwind/');
+ const compare=location.hash.split('/').includes('compare');
+ const tags=windEntry();
+ if(tags.at(-1)==='compare')tags.pop();
+ $('triples').open=compare;
+ if(tags[0]==='velocity'){setMotionMode(false);$('alongAxis').open=true}
+ if(['map','help','alongAxis','velocity'].includes(tags[0])){
+  $(tags[0]).open=true;
+ }
+ const fallback=['round-9-0','under','2','1','standard','2','volume_mean_','status','1'];
+ for(const [i,id]of state.entries()){
+  const field=$(id);
+  field.value=Array.from(field.options).some(o=>o.value===tags[i])?tags[i]:fallback[i]
+ }
+ $('omit').checked=tags[state.length]==='1';
+ for(const [i,id]of ['axSpeed','axAcross','axMode'].entries()){
+  const v=tags[state.length+i+1];
+  $(id).value=Array.from($(id).options).some(o=>o.value===v)?v:['25','50','turn'][i]
+ }
+ $('mapCut').value=$('cut').value;$('mapMode').value=$('mode').value;
+ const vehicle=motionRestore(tags);
+ detail();drawMap();link();
+ if(tags[0]==='velocity'){
+  const name=new Map([['ahead','windFront'],['behind','windRear'],['slower','windSlow'],['matched-speed','windMatch'],['across','windSlant']]).get(tags[1]);
+  if(name)$(name).click()
+ }
+ if(goMap||compare&&!vehicle){$('map').open=true;$('map').scrollIntoView()}
+ else if(vehicle)$('velocity').scrollIntoView();
+ else if(['map','help','alongAxis','velocity'].includes(tags[0]))$(tags[0]).scrollIntoView()
+}
+for(const id of state)$(id).onchange=()=>{
+ $('mapCut').value=$('cut').value;$('mapMode').value=$('mode').value;
+ if(id==='wind')$('direction').value=$('wind').value;
+ if(id!=='measure'&&id!=='direction')detail();
+ if(id!=='stat')drawMap();
+ link()
+};
+$('save').onclick=saveSelection;
+$('sheet').onclick=saveMap;
+$('drawing').onclick=()=>{
+ const s=selection();
+ const svg=windDrawingSVG(s.all,columns,levels,s.cut,s.desc);
+ emit(svg,'image/svg+xml;charset=utf-8',s.id.replace('/','-')+'-'+s.method+'-'+(s.w?'rho'+s.w.target:'min'+levels[s.cut])+'.svg')
+};
+$('read').onclick=readSelection;
+if(atlas){
+ const menu=$('top');
+ const links=[['All tools','explore.html'],['Sizing PDF','plume-sizing.pdf'],['Wind from','docs/coverage/wind_angles.html'],['Signed wind','docs/coverage/counterflow.html'],['All supplies','plume-pairs.html'],['Size guide','docs/coverage/sizes.html'],['Evidence','docs/coverage/index.html']];
+ for(const [title,path]of links){
+  const a=document.createElement('a');a.textContent=title;a.href=path;menu.append(a)
+ }
+}
+document.querySelector('a[href="#velocity"]').onclick=e=>{
+ e.preventDefault();
+ $('alongAxis').open=true;
+ const target=selection().w?$('alongAxis'):$('velocity');
+ target.open=true;target.scrollIntoView()
+};
+for(const id of ['map','help','alongAxis']){
+ const a=document.querySelector('a[href="#'+id+'"]');
+ a.onclick=e=>{e.preventDefault();$(id).open=true;$(id).scrollIntoView()}
+}
+$('triples').addEventListener('toggle',link);
+window.addEventListener('hashchange',locate);
+locate()
+</script>
+</body>
+</html>

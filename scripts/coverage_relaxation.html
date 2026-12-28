@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pressure damping and plume length</title>
+<style>
+/* PRESSURE_CONTROLS */
+</style>
+</head>
+<body>
+<header><div>
+<b>EXHAUST PLUME &nbsp; / &nbsp; PRESSURE SENSITIVITY</b>
+<h1>How much does damping change the length?</h1>
+<p>Compare four rates of radial velocity relaxation on the same unheated jet. Each run keeps its own shock sequence. The pressure cells and the surrounding exhaust can end at very different distances.</p>
+</div></header>
+<main>
+<section>
+<div class="options">
+<label id="nozzles">Nozzle Mach · expansion parameter β<select id="launch"></select></label>
+<label>Probe offset<select id="offset"></select></label>
+<label>Radial grid<select id="rings"><option value="32">32 rings</option><option value="64">64 rings</option></select></label>
+<label>Trace<select id="rate"><option value="all">All rates</option><option>0</option><option>0.125</option><option>0.25</option><option>0.5</option></select></label>
+</div>
+<p id="decision" role="status"></p>
+</section>
+<section>
+<div class="bar"><h2>Pressure at the probe</h2><button id="saveChart">Save plot</button></div>
+<p class="small" id="origin"></p>
+<div id="legend" class="legend"></div>
+<svg id="plot" xmlns="http://www.w3.org/2000/svg" aria-label="Measured and predicted pressure by distance, in exit diameters" role="img"></svg>
+<div class="bar"><label for="position">Read pressure at one station</label><output for="position" id="probe"></output></div>
+<input id="position" type="range" min="0" value="0" step="1">
+<p class="small">The horizontal line is ambient pressure. The shaded half gives the downstream variation in the table. Pressure at one offset can return to ambient while stronger waves persist closer to the axis. A measurement that ends inside a train cannot locate its end.</p>
+<div class="scroller"><table id="variation"></table></div>
+<p class="small">Pressure variation is the standard deviation in each half about its own mean. Error is the root mean square difference from the measured curve. Both are percentages of ambient pressure. A blank prediction indicates an unfinished or withheld trial.</p>
+</section>
+<section>
+<h2>Where the pressure cells and gas end</h2>
+<p class="small">All distances and maximum widths are multiples of the nozzle exit diameter D. The 10% region contains at least 10% exhaust by mass at each point. The whole envelope includes the dilute tail down to the mixing limits.</p>
+<div class="scroller"><table id="sizes"></table></div>
+<p id="sensitivity" class="small"></p>
+<div id="exports"><button id="saveSizes">All trials CSV</button><button id="saveProfile">Selected survey CSV</button></div>
+</section>
+<section>
+<div class="bar"><h2>The same jets under every assumption</h2><button id="savePairs">Paired results CSV</button></div>
+<p class="small" id="paired"></p>
+<div class="scroller"><table id="summary"></table></div>
+<div class="bar"><h2>Three positive rates</h2><button id="savePositive">Positive rates CSV</button></div>
+<p class="small" id="positive"></p>
+<div class="scroller"><table id="subset"></table></div>
+<p class="small">Sizes and changes are medians by launch. Each change compares the same nozzle on the same grid with the 0.25 calculation. The pressure statistics give each measured curve equal weight, using root mean squares across curves. These known measurements cannot independently validate the 1% pressure endpoint.</p>
+<details id="compare">
+<summary>How much did the lengths and widths change?</summary>
+<p class="small">The table gives the smallest to the largest percentage change from the reference at each resolution, calculated on the same launches. Very small changes can reflect sampling or rounding.</p>
+<h3>All four rates</h3>
+<div class="scroller"><table id="changes"></table></div>
+<h3>Three positive rates</h3>
+<div class="scroller"><table id="positiveChanges"></table></div>
+<p class="small">The core and the mixing boundary respond differently. The model uses the discharge and the surrounding air to calculate how fast air enters the jet. Once the pure core has mixed away, a later concentration crossing follows that same mixing law. Close agreement on the dilute tail across damping rates is expected in those cases. It gives no independent check of the tail length.</p>
+</details>
+</section>
+<section>
+<h2>What stays fixed?</h2>
+<div class="details">
+<div><h3>Numerical checks</h3>Only the coefficient opposing transverse motion changes at each resolution. Zero still allows shock losses, mixing and numerical dissipation. Each solution must retain forward flow, a supersonic transfer, local gas checks and flux balances. Two successive complete cycles must keep all core rings within 1% of ambient.</div>
+<div><h3>Physical limits</h3>The comparison uses the same mixing law and core contraction throughout. The whole envelope ends when the remaining exhaust fraction, temperature difference and speed relative to air are within 1%, 10 K and 20 m/s. The tests supply no new sizing fields. They do not measure wind effects, hot gas or the final extent of mixing.</div>
+</div>
+<p class="small">Data from <a href="https://ntrs.nasa.gov/citations/19820025274">Norum and Seiner, NASA TM-84521, Appendix A</a>. All 29 off-axis curves for 25 settings of the unmodified contoured nozzles. β is the square root of the fully expanded Mach number squared minus one. Points are read from published plots every 0.1 D, starting at 0.5 D. Scan and probe resolution limit the comparison.</p>
+</section>
+</main>
+<script type="application/json" id="relaxation-data">/* RELAXATION_DATA */</script>
+<script>
+'use strict';
+const $=key=>document.getElementById(key),C=JSON.parse($('relaxation-data').textContent);
+const colors=new Map([[null,'#183346'],[0,'#3670b3'],[.125,'#8d53a6'],[.25,'#008271'],[.5,'#c3561a']]);
+const fmt=(value,n=2)=>Number.isFinite(value)?value.toFixed(n):'—';
+const pct=v=>Number.isFinite(v)?fmt(Math.abs(v)<.00005?0:v*100)+'%':'—';
+const title=r=>r===null?'Measured':String(r)+(r===C.reference?' · standard':'');
+const spread=a=>{const avg=a.reduce((s,x)=>s+x,0)/a.length;return Math.sqrt(a.reduce((s,x)=>s+(x-avg)**2,0)/a.length)};
+const key=a=>'M'+a.design_mach+'-'+a.beta;
+let selected;
+function state(){
+ const launch=C.launches[+$('launch').value],index=+$('offset').value,n=+$('rings').value,rate=$('rate').value;
+ const measured=launch.measured[index],runs=launch.runs.filter(r=>r.rings===n);
+ return {launch,index,measured,runs,n,rate};
+}
+function table(id,header,records){
+ const el=$(id);el.replaceChildren();
+ const headings=el.createTHead().insertRow();
+ for(const k of header){
+  const h=document.createElement('th');h.textContent=k;h.scope='col';headings.append(h)
+ }
+ const body=el.createTBody();
+ for(const [color,active,values] of records){
+  const row=body.insertRow();
+  row.style.setProperty('--ink',colors.get(color));if(active)row.className='selected';
+  values.forEach((v,i)=>{
+   const cell=document.createElement(i?'td':'th');if(!i)cell.scope='row';
+   cell.textContent=v??'—';row.append(cell)
+  })
+ }
+}
+function detail(){
+ const {launch,index,measured:m,runs,n,rate}=state();
+ const j=+$('position').value,x=m.x_D[j];
+ $('probe').textContent=fmt(x,1)+' D from the exit';
+ $('position').setAttribute('aria-valuetext',$('probe').textContent);
+ const a=m.p_over_pa,mid=Math.floor(a.length/2);
+ const rows=[[null,false,['Measured',fmt(a[j],3),pct(spread(a.slice(0,mid))),pct(spread(a.slice(mid))),'—']]];
+ for(const r of runs){
+  const q=r.scores[index];
+  rows.push([r.rate,String(r.rate)===rate,[title(r.rate),fmt(r.profiles[index]?.p_over_pa[j],3),
+    pct(q?.early_modeled_sd),pct(q?.late_modeled_sd),pct(q?.rms)]])
+ }
+ table('variation',['Rate','p / ambient at '+fmt(x,1)+' D','First half','Last half','Error'],rows);
+ const marker=$('marker');
+ if(marker&&selected){marker.setAttribute('x1',selected.scale(x));marker.setAttribute('x2',selected.scale(x))}
+ history.replaceState(null,'','#'+[key(launch),m.y_D,n,rate,j].join('/'))
+}
+function plot(){
+ const {launch,index,measured:m,runs,n,rate}=state();
+ const traces=[{rate:null,p:m.p_over_pa}];
+ for(const r of runs)if(r.sizes&&(rate==='all'||+rate===r.rate))traces.push({rate:r.rate,p:r.profiles[index].p_over_pa});
+ const root=$('plot'),legend=$('legend');root.replaceChildren();legend.replaceChildren();
+ const W=Math.max(300,Math.round(root.clientWidth)),H=W<520?295:342;
+ root.setAttribute('viewBox',[0,0,W,H].join(' '));
+ const draw=(name,attrs,label)=>{
+  const a=document.createElementNS(root.namespaceURI,name);
+  for(const [k,v]of Object.entries(attrs))a.setAttribute(k,v);
+  if(label!=null)a.textContent=label;root.append(a);return a
+ };
+ const note=(x,y,text,anchor='middle')=>draw('text',{x,y,fill:'#3a5769','font-family':'system-ui, sans-serif','font-size':12,'text-anchor':anchor},text);
+ const x=m.x_D,start=x[0],end=x[x.length-1],mid=x[Math.floor(x.length/2)];
+ const values=traces.flatMap(r=>r.p),lo=Math.floor(10*Math.min(.97,...values))/10,hi=Math.ceil(10*Math.max(1.03,...values))/10;
+ const l=45,right=W-12,t=33,b=H-43;
+ const sx=v=>l+(right-l)*(v-start)/(end-start),sy=v=>t+(b-t)*(hi-v)/(hi-lo);
+ selected={scale:sx,left:l,right,W,count:x.length};
+ draw('title',{},'Mach '+launch.design_mach+' · β '+launch.beta+' · y/D '+m.y_D+' · '+n+' rings');
+ draw('rect',{x:0,y:0,width:W,height:H,fill:'white'});
+ draw('rect',{x:sx(mid),y:t,width:right-sx(mid),height:b-t,fill:'#eff5f6'});
+ const lines=W<620?4:6;
+ for(let k=0;k<=lines;k++){
+  const v=lo+(hi-lo)*k/lines,y=sy(v);
+  draw('line',{x1:l,x2:right,y1:y,y2:y,stroke:'#d8e2e4'});
+  note(l-7,y+4,fmt(v,2),'end')
+ }
+ for(let i=0;i<=lines;i++){
+  const v=x[Math.round((x.length-1)*i/lines)],u=sx(v);note(u,b+17,fmt(v,1),i===lines?'end':'middle')
+ }
+ note(l,18,'Pressure / ambient','start');note(right,18,n+' rings','end');note((l+right)/2,H-4,'Distance from exit (D)');
+ draw('line',{x1:l,x2:right,y1:sy(1),y2:sy(1),stroke:'#8197a4','stroke-dasharray':'4 3'});
+ for(const q of traces){
+  const ink=colors.get(q.rate),data=q.p.map((v,i)=>fmt(sx(x[i]))+','+fmt(sy(v))).join(' ');
+  const attrs={points:data,fill:'none',stroke:ink,'stroke-linejoin':'round','stroke-width':q.rate===null?1.8:2.1};
+  if(q.rate===0||q.rate===.5)attrs['stroke-dasharray']=q.rate===0?'7 3':'3 2';
+  draw('polyline',attrs);
+  const span=document.createElement('span'),swatch=document.createElement('i');swatch.style.setProperty('--ink',ink);
+  if(attrs['stroke-dasharray'])swatch.style.borderTopStyle='dashed';
+  span.append(swatch,document.createTextNode(title(q.rate)));legend.append(span)
+ }
+ draw('line',{id:'marker',x1:l,x2:l,y1:t,y2:b,stroke:'#546b78','stroke-width':1.1});
+ detail()
+}
+const decision=r=>r.sizes?'Decay':r.caution?'Pressure gain':r.stop;
+function refresh(){
+ const {launch,index,measured:m,runs,n,rate}=state();
+ $('position').max=m.x_D.length-1;
+ const passed=launch.runs.filter(r=>r.sizes).length;
+ const msg=launch.paired?'Included in the paired comparison.':
+  launch.parent_status!=='conditional'?'The original ten trials did not qualify. Excluded from the paired comparison.':
+  launch.positive_rates_paired?'Only the three positive rates qualify together.':
+  'One or more positive rates failed. Excluded from both comparisons.';
+ $('decision').textContent=passed+' of 8 trials usable. '+msg+' Individual results are diagnostic.';
+ $('decision').classList.toggle('held',!launch.paired);
+ $('origin').textContent='NASA TM-84521 · PDF page '+m.page+' · Mach '+launch.design_mach+' · β '+launch.beta+
+  ' · offset '+m.y_D+' D · '+m.x_D.length+' measured points.';
+ const records=launch.runs.map(r=>{
+  const row=r.sizes;
+  return [r.rate,r.rings===n&&(rate==='all'||+rate===r.rate),
+    [r.rate+' / '+r.rings,decision(r),r.cycles,fmt(row?.decay_D),fmt(row?.ten_D),fmt(row?.ten_width_D),
+     fmt(row?.whole_D),fmt(row?.width_D)]]
+ });
+ table('sizes',['Rate / rings','Outcome','Cycles','Pressure end','10% path','10% width','Whole path','Whole width'],records);
+ const paths=runs.map(r=>r.sizes?.decay_D).filter(Number.isFinite);
+ $('sensitivity').textContent=(paths.length===4?'The four pressure distances at '+n+' rings span '+fmt(Math.min(...paths))+' to '+fmt(Math.max(...paths))+' D. ':
+   'The four trials at '+n+' rings do not give a complete range of decay distances. ')+
+   'A cycle count at an early stop records progress only. A dash means no supported value.';
+ const sample=C.summary[0];
+ $('paired').textContent=sample.launches+' of '+C.launches.length+' launches with '+sample.profiles+' measured curves pass all ten original checks and all eight damping trials. D is one exit diameter. See the launch menu for excluded cases.';
+ const q=C.positive_rates[0],limited=C.launches.flatMap(s=>s.runs).filter(r=>r.rate===0&&r.stop==='max-cell-limit').length;
+ $('positive').textContent='Supplementary comparison chosen after the runs. '+limited+
+  ' zero-rate trials hit the original cell limit. Keeping all three positive rates on both grids gives '+q.launches+
+  ' launches and '+q.profiles+' measured curves. All ten original checks still apply. No zero-rate results enter this table.';
+ for(const [series,id,spreads]of [[C.summary,'summary','changes'],[C.positive_rates,'subset','positiveChanges']]){
+  table(id,['Rate / rings','Cycles','Pressure end (D)','Change','10% path (D)','Whole path (D)','Error','Late model','Late measured'],
+   series.map(r=>[r.relaxation,r.rings===n&&(rate==='all'||+rate===r.relaxation),
+     [r.relaxation+' / '+r.rings,fmt(r.cycles_median,1),fmt(r.decay_D_median),pct(r.relative_decay_change_median),
+      fmt(r.ten_D_median),fmt(r.whole_D_median),pct(r.rms),pct(r.late_modeled_sd),pct(r.late_observed_sd)]]));
+  const change=(row,name)=>{
+   const key='relative_'+name+'_change_',a=row[key+'min'],b=row[key+'max'];
+   if(!Number.isFinite(a)||!Number.isFinite(b))return '—';
+   return pct(a)===pct(b)?pct(a):pct(a)+' to '+pct(b)
+  };
+  table(spreads,['Rate / rings','Pressure end','10% path','10% width','Whole path','Whole width'],
+   series.map(r=>[r.relaxation,r.rings===n&&(rate==='all'||+rate===r.relaxation),
+     [r.relaxation+' / '+r.rings,...['decay','ten','ten_width','whole','width'].map(key=>change(r,key))]]));
+ }
+ plot()
+}
+function choose(offset,index){
+ const launch=C.launches[+$('launch').value];
+ $('offset').replaceChildren();
+ for(const [i,m]of launch.measured.entries())$('offset').add(new Option(m.y_D+' D',i));
+ $('offset').value=String(Math.max(0,launch.measured.findIndex(m=>m.y_D===offset)));
+ const count=launch.measured[+$('offset').value].x_D.length;
+ $('position').max=count-1;
+ $('position').value=Number.isInteger(index)&&index>=0&&index<count?index:Math.floor(count/2);
+ refresh()
+}
+function save(name,text,type){
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;
+ a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+}
+function csv(name,items){
+ const columns=Object.keys(items[0]);
+ const quote=v=>'"'+String(v??'').replaceAll('"','""')+'"';
+ save(name,[columns,...items.map(q=>columns.map(k=>q[k]))].map(row=>row.map(quote).join(',')).join('\r\n')+'\r\n','text/csv;charset=utf-8')
+}
+$('savePositive').onclick=()=>csv('positive-rates.csv',C.positive_rates);
+$('savePairs').onclick=()=>csv('paired-pressure.csv',C.summary);
+$('saveSizes').onclick=()=>csv('pressure-trials.csv',C.launches.flatMap(s=>s.runs.map(r=>({
+ source:s.source,design_mach:s.design_mach,beta:s.beta,paired:s.paired,positive_rates_paired:s.positive_rates_paired,parent_status:s.parent_status,
+ rate:r.rate,rings:r.rings,input_sha256:r.input_sha256,stop:r.stop,caution:r.caution,cycles:r.cycles,
+ decay_D:r.sizes?.decay_D,ten_D:r.sizes?.ten_D,ten_width_D:r.sizes?.ten_width_D,
+ whole_D:r.sizes?.whole_D,width_D:r.sizes?.width_D,flux_bound:r.sizes?.flux_bound,production_allowed:'no'
+}))));
+$('saveProfile').onclick=()=>{
+ const {launch:q,index,measured:m}=state();
+ csv(key(q)+'-offset-'+m.y_D+'.csv',q.runs.flatMap(r=>m.x_D.map((x,j)=>({
+   source:q.source,design_mach:q.design_mach,beta:q.beta,y_D:m.y_D,pdf_page:m.page,paired:q.paired,positive_rates_paired:q.positive_rates_paired,rate:r.rate,
+   rings:r.rings,input_sha256:r.input_sha256,stop:r.stop,caution:r.caution,x_D:x,
+   measured_p_over_ambient:m.p_over_pa[j],predicted_p_over_ambient:r.profiles[index]?.p_over_pa[j],production_allowed:'no'
+ }))))
+};
+$('saveChart').onclick=()=>{
+ const {launch,index,measured:m,n}=state(),src=$('plot'),svg=src.cloneNode(true);
+ const ns=src.namespaceURI,{width:w,height:h}=src.viewBox.baseVal;
+ const entries=[...$('legend').children],gap=20,extra=gap*(entries.length+2);
+ svg.setAttribute('viewBox',[0,0,w,h+extra].join(' '));svg.setAttribute('width',w);svg.setAttribute('height',h+extra);
+ const rect=document.createElementNS(ns,'rect');rect.setAttribute('y',h);rect.setAttribute('height',extra);rect.setAttribute('width',w);rect.setAttribute('fill','#fff');svg.append(rect);
+ const add=(s,y,color)=>{
+  const label=document.createElementNS(ns,'text');label.setAttribute('font-family','system-ui,sans-serif');label.setAttribute('font-size','12');
+  label.setAttribute('fill',color);label.setAttribute('x','5');label.setAttribute('y',y);label.textContent=s;svg.append(label)
+ };
+ add('Mach '+launch.design_mach+' · β '+launch.beta+' · y/D '+m.y_D+' · '+n+' rings',h+16,'#183346');
+ entries.forEach((e,i)=>add(e.textContent,h+16+gap*(i+1),e.firstElementChild.style.getPropertyValue('--ink')));
+ add('NASA TM-84521 · PDF page '+m.page+' · diagnostic',h+extra-6,'#183346');
+ save(key(launch)+'-'+index+'-'+n+'.svg',new XMLSerializer().serializeToString(svg),'image/svg+xml')
+};
+$('position').oninput=detail;
+$('plot').onclick=e=>{
+ const bounds=$('plot').getBoundingClientRect();
+ const x=(e.clientX-bounds.left)*selected.W/bounds.width;
+ $('position').value=Math.round((x-selected.left)/(selected.right-selected.left)*(selected.count-1));
+ detail()
+};
+$('launch').onchange=()=>choose();
+$('offset').onchange=()=>choose(state().measured.y_D);
+$('rings').onchange=$('rate').onchange=refresh;
+for(const [i,s]of C.launches.entries())$('launch').add(new Option('Mach '+s.design_mach+' · β '+s.beta+(s.paired?'':s.positive_rates_paired?' · positive rates':' · excluded'),i));
+function openSelection(){
+ const [id,y,n,rate,j]=location.hash.slice(1).split('/');
+ const preferred=C.launches.find(s=>s.positive_rates_paired&&s.design_mach===2&&s.beta===1.85)||C.launches.find(s=>s.positive_rates_paired)||C.launches[0];
+ $('launch').value=String(C.launches.indexOf(C.launches.find(v=>key(v)===id)||preferred));
+ $('rings').value=n==='64'?'64':'32';
+ $('rate').value=[...$('rate').options].some(o=>o.value===rate)?rate:'all';
+ choose(+y,+j)
+}
+openSelection();addEventListener('hashchange',openSelection);addEventListener('resize',plot)
+</script>
+</body>
+</html>

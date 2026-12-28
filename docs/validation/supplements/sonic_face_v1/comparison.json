@@ -1,0 +1,88 @@
+{
+  "schema": "sonic-face-comparison-v1",
+  "production_claim_allowed": false,
+  "protocol_sha256": "c42bd95710921bab7d7490630fd70d286765e5a8ac5084a93eb291552f0a32f3",
+  "guide_sha256": "0bef93e3664331e260b191453164e8b54eddba1bc44c2164deab268bbad524bf",
+  "source_sha256": "7e89cdd77bd0463ec656f62fb0fb7e4c03b8bd2c1fd838e188364e63dcf466eb",
+  "control_predictions_sha256": "5151847dfd11ed0d1e386c549b32d298f7d1ac8e2d9407e2f787c77eb9ca0563",
+  "solver_outputs": {
+    "fields.json": "462571baeb5a887984403a6ebc7a131b5240ba1751ef7fd9e058dc8445955780",
+    "trials.csv": "4450f6c1bb823d8c6358fdfee4488d9d5babcf9d887376b82201f882bed25b25",
+    "regions.csv": "b82b3cb8e60140506d895eed1e39d43ff7277d94d35d6e73132c7c3e885d78bd",
+    "handoffs.csv": "ff5927b4217dad6dc8c2746afc618c3c78d0f1d4c1ee44425a06058a49b2ecfc"
+  },
+  "matched_settings": 9,
+  "scored_ratios": [
+    2.22,
+    2.27,
+    2.52,
+    2.84,
+    2.97,
+    3.05,
+    3.42
+  ],
+  "shared_ratios": [
+    2.27,
+    2.52,
+    2.84,
+    2.97
+  ],
+  "unresolved_ratios": [
+    2.06,
+    2.14
+  ],
+  "direct": {
+    "unmixed": {
+      "mean_error_D": 0.027123091,
+      "rms_error_D": 0.028316437,
+      "mean_absolute_relative_error": 0.028585447,
+      "shorter": 0,
+      "longer": 7,
+      "inside_numerical_span": 0
+    },
+    "coupled": {
+      "mean_error_D": -0.061165694,
+      "rms_error_D": 0.073825377,
+      "mean_absolute_relative_error": 0.052610138,
+      "shorter": 7,
+      "longer": 0,
+      "inside_numerical_span": 0
+    }
+  },
+  "shared_direct": {
+    "unmixed": {
+      "mean_error_D": 0.031546015,
+      "rms_error_D": 0.032477855,
+      "mean_absolute_relative_error": 0.03490618,
+      "shorter": 0,
+      "longer": 4,
+      "inside_numerical_span": 0
+    },
+    "coupled": {
+      "mean_error_D": -0.05566215,
+      "rms_error_D": 0.071598818,
+      "mean_absolute_relative_error": 0.049822689,
+      "shorter": 4,
+      "longer": 0,
+      "inside_numerical_span": 0
+    }
+  },
+  "shared_control": {
+    "unmixed": {
+      "mean_error_D": 0.027011813,
+      "rms_error_D": 0.027767898,
+      "mean_absolute_relative_error": 0.02963715,
+      "shorter": 0,
+      "longer": 4,
+      "inside_numerical_span": 0
+    },
+    "coupled": {
+      "mean_error_D": -0.059447757,
+      "rms_error_D": 0.073613094,
+      "mean_absolute_relative_error": 0.054258267,
+      "shorter": 4,
+      "longer": 0,
+      "inside_numerical_span": 0
+    }
+  }
+}

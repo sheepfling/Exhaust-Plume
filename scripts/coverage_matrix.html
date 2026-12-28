@@ -34,7 +34,14 @@ label{display:block;color:#46606f}select{font:14px -apple-system,BlinkMacSystemF
 button:disabled{opacity:.45;cursor:default}article{padding:16px 18px;margin:12px 0;background:white;border:1px solid #cfdbdf;border-radius:8px}
 article p{margin:7px 0;color:#385467}article a{font-size:13px;margin-right:14px;overflow-wrap:anywhere}.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px}
 .code{color:#006c63}
-#detail{margin:14px 0}.subhead{margin:24px 0 6px}footer{margin-top:25px;border-top:1px solid #ccdadf;padding:14px 0;display:flex;flex-wrap:wrap;gap:18px;font-size:13px}
+#detail{margin:14px 0;min-width:0;overflow-wrap:anywhere}
+#detail .frame{max-height:420px}#detail .frame th{position:sticky;top:0;z-index:1}
+#detail details{margin:12px 0}#detail summary{cursor:pointer;color:#154459;font-weight:650}
+:is(#experimentalCases,#inletCases) :is(td,th):nth-child(n+5){text-align:right}
+:is(#experimentalCases,#inletCases) :is(td,th):first-child{position:sticky;left:0;background:#fff;z-index:1}
+:is(#experimentalCases,#inletCases) th:first-child{z-index:2;background:#edf2f3}
+:is(#experimentalCases,#inletCases) b{color:#00695e}
+.subhead{margin:24px 0 6px}footer{margin-top:25px;border-top:1px solid #ccdadf;padding:14px 0;display:flex;flex-wrap:wrap;gap:18px;font-size:13px}
 [hidden]{display:none!important}@media(max-width:700px){.cards{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}.stat strong{display:block}nav{gap:4px 10px}nav button{font-size:14px}main,.wrap{padding:20px 14px}#metric{max-width:100%}}
 </style>
 <header><div class="wrap">
@@ -45,11 +52,11 @@ article p{margin:7px 0;color:#385467}article a{font-size:13px;margin-right:14px;
 </div></header>
 <main>
 <nav id="tabs" aria-label="Roadmap views">
-<a href="pairs.html">Straight and curved ↗</a><a href="sizes.html">Size guide ↗</a><a href="gas.html">Nozzles and gases ↗</a><a href="full.html">Full plumes ↗</a><a href="regions.html">First cells ↗</a><a href="train.html">Shock trains ↗</a><a href="washed.html">Straight &amp; washed ↗</a><button data-view="matrix">Coverage matrix</button><button data-view="probes">Operating points</button>
+<a href="pairs.html">Straight and curved ↗</a><a href="sizes.html">Size guide ↗</a><a href="gas.html">Nozzles and gases ↗</a><a href="supply.html">Supply temperature ↗</a><a href="full.html">Full plumes ↗</a><a href="regions.html">First cells ↗</a><a href="train.html">Shock trains ↗</a><a href="washed.html">Straight &amp; washed ↗</a><button data-view="matrix">Coverage matrix</button><button data-view="probes">Operating points</button>
 <button data-view="flow">Shock cells &amp; conservation</button><button data-view="evidence">Product evidence</button><button data-view="work">Work plan</button>
 </nav>
 <section id="matrix">
-<div class="row"><h2>Pressure and expansion</h2><select id="metric" aria-label="Product shown in pressure table"><option value="size">Visualization · all plume sizes</option><option value="full">Visualization · main sweep</option><option value="partition">Visualization · first cell</option><option value="march">Visualization · shock train</option><option value="bulk">Visualization · integral regions</option><option value="regions">Visualization · raw regions</option><option value="visual">Visualization · tube</option><option value="signature">Signature</option><option value="fpa">Focal-plane array</option></select></div>
+<div class="row"><h2>Pressure and expansion</h2><select id="metric" aria-label="Product shown in pressure table"><option value="size">Visualization · all plume sizes</option><option value="mixed">Visualization · experimental pressure</option><option value="outer">Visualization · large pressure mismatch</option><option value="face">Visualization · direct sonic inlet</option><option value="local">Visualization · local gas regions</option><option value="opposed">Visualization · opposing air</option><option value="coflow">Visualization · following air</option><option value="full">Visualization · main sweep</option><option value="partition">Visualization · first cell</option><option value="march">Visualization · shock train</option><option value="bulk">Visualization · integral regions</option><option value="regions">Visualization · raw regions</option><option value="visual">Visualization · tube</option><option value="signature">Signature</option><option value="fpa">Focal-plane array</option></select></div>
 <p class="note">Select a cell to inspect its groups. The full plume, first-cell, shock-train and integral studies have separate denominators. The overview follows the shape, nozzle, gas and time filters. A dash marks an inapplicable pressure ratio.</p>
 <div class="frame"><table id="heat" aria-label="Local product outputs over sampled points"></table></div>
 <div id="interpret" class="note"></div>
@@ -70,24 +77,45 @@ article p{margin:7px 0;color:#385467}article a{font-size:13px;margin-right:14px;
 <h2>Full plume size and sensitivity · WP2-F</h2>
 <p class="note">T2-A2-G2-under, with one change per run. The baseline has 32 mixed rings, 50 m/s wind, 0.06 shear and 1.0 crossflow entrainment, core exponent 1, radial relaxation 0.25, and local limits of 1% exhaust, 10 K and 20 m/s. Length follows the centerline. All widths are maximum diameters.</p>
 <div class="frame"><table id="fullControls" aria-label="Full plume sensitivity"></table></div>
-<p class="note"><a href="sizes.html">Compare plume sizes ↗</a> &nbsp; <a href="gas.html">Vary gas and temperature ↗</a> &nbsp; <a href="shapes.html">Additional 3D regions ↗</a> &nbsp; <a href="plume_estimates_v1.csv">Sizes and properties · CSV</a> &nbsp; <a href="full.html">Inspect geometry ↗</a> &nbsp; <a href="sonic_shapes.html">Choked exits in 3D ↗</a> &nbsp; <a href="sonic.html">Fixed grid comparison ↗</a> &nbsp; <a href="expansion.html">Thin air and vacuum ↗</a> &nbsp; <a href="angular.html">Radial expansion ↗</a> &nbsp; <a href="expansion_reference.html">Free-jet comparison ↗</a> &nbsp; <a href="expansion_v1.csv">Density windows · CSV</a> &nbsp; <a href="wind_limits.html">Weak jets · 0–50 m/s ↗</a> &nbsp; <a href="wind_limits_v1.csv">Wind limits · CSV</a> &nbsp; <a href="turn_shapes.html">Conditional bends in 3D ↗</a> &nbsp; <a href="bend_limits.html">Original turn study ↗</a> &nbsp; <a href="bend_limits_v1.csv">Bend sensitivity · CSV</a> &nbsp; <a href="full_plumes_v1.csv">Dimensions and gas ranges · CSV</a> &nbsp; <a href="full_regions_v1.csv">Gas by region · CSV</a> &nbsp; <a href="full_sensitivity_v1.csv">Sensitivity · CSV</a> &nbsp; <a href="pressure.html">Pressure measurements ↗</a> &nbsp; <a href="mixing.html">Velocity and temperature ↗</a> &nbsp; <a href="thx5.html">Measured jet widths ↗</a> &nbsp; <a href="crosswind.html">Crosswind trajectories ↗</a> &nbsp; <a href="wind_dilution.html">Dilution in wind ↗</a> &nbsp; <a href="round_jets.html">Air intake and speed ↗</a> &nbsp; <a href="shear_sensitivity_v1.csv">Air intake sensitivity · CSV</a></p>
+<p class="note"><a href="sizes.html">Compare plume sizes ↗</a> &nbsp; <a href="gas.html">Vary gas and temperature ↗</a> &nbsp; <a href="supply.html">Three supplies ↗</a> &nbsp; <a href="shapes.html">Additional 3D regions ↗</a> &nbsp; <a href="plume_estimates_v1.csv">Sizes and properties · CSV</a> &nbsp; <a href="full.html">Inspect geometry ↗</a> &nbsp; <a href="sonic_shapes.html">Choked exits in 3D ↗</a> &nbsp; <a href="sonic.html">Fixed grid comparison ↗</a> &nbsp; <a href="expansion.html">Thin air and vacuum ↗</a> &nbsp; <a href="angular.html">Radial expansion ↗</a> &nbsp; <a href="expansion_reference.html">Free-jet comparison ↗</a> &nbsp; <a href="expansion_v1.csv">Density windows · CSV</a> &nbsp; <a href="wind_limits.html">Weak jets · 0–50 m/s ↗</a> &nbsp; <a href="wind_limits_v1.csv">Wind limits · CSV</a> &nbsp; <a href="turn_shapes.html">Conditional bends in 3D ↗</a> &nbsp; <a href="bend_limits.html">Original turn study ↗</a> &nbsp; <a href="bend_limits_v1.csv">Bend sensitivity · CSV</a> &nbsp; <a href="full_plumes_v1.csv">Dimensions and gas ranges · CSV</a> &nbsp; <a href="full_regions_v1.csv">Gas by region · CSV</a> &nbsp; <a href="full_sensitivity_v1.csv">Sensitivity · CSV</a> &nbsp; <a href="pressure.html">Pressure measurements ↗</a> &nbsp; <a href="mixing.html">Velocity and temperature ↗</a> &nbsp; <a href="thx5.html">Measured jet widths ↗</a> &nbsp; <a href="mixed.html">Off-design pressure ↗</a> &nbsp; <a href="crosswind.html">Crosswind trajectories ↗</a> &nbsp; <a href="wind_dilution.html">Dilution in wind ↗</a> &nbsp; <a href="round_jets.html">Air intake and speed ↗</a> &nbsp; <a href="shear_sensitivity_v1.csv">Air intake sensitivity · CSV</a></p>
 <div class="row"><h2>First cell and conservation</h2><strong class="code" id="flowCount"></strong></div>
 <p class="note">These synthetic cases test the flow solvers. Each row reports the largest normalized cell residual at one source resolution. A pass also requires the applicable geometry, shock jump and transport checks. No row qualifies a product.</p>
 <div class="frame"><table id="flowTable" aria-label="First-cell and conservation checks"></table></div>
+<details id="wedge">
+<summary>First wedge · local error and net flux</summary>
+<p class="note">Both treatments use the same mesh. Compare interpolation with a pressure solve on the centerline that keeps every characteristic state fixed. The original gate applies to each triangle. A separate 1% comparison tests the entire perimeter after internal faces cancel.</p>
+<label>Source samples <select id="wedgeSamples"><option>9</option><option>17</option><option selected>33</option></select></label>
+<div class="frame"><table id="wedgeTable" aria-label="Local and net wedge errors"></table></div>
+<p class="note"><a href="wedge_balance_v1.csv">Wedge balances · CSV</a> &nbsp; <a href="wedge_boundaries_v1.csv">Boundary tests · CSV</a> &nbsp; Each pair uses the same source, vertices and total pressures. The centerline offset is the peak static pressure correction in Pa. Net errors below 1e-11 are shown at the reporting floor. All 24 calculations stay outside the operating totals.</p>
+</details>
 <details id="reflected">
 <summary>Three-cell planar test · individual balances</summary>
 <p class="note">Choose the worst polygon in each cell or the imbalance around its entire perimeter. Shared edges cancel. Values below 1e-11 are shown at that reporting floor. The five-point tangent check is independent of the original pass decision.</p>
-<label>Scale <select id="balanceScale"><option value="peak">Peak in a polygon</option><option value="net">Whole perimeter</option></select></label>
+<label>Scale <select id="balanceScale"><option value="peak">Peak in a polygon</option><option value="net">Whole perimeter</option><option value="strip">Lower bound · fixed shock strip</option><option value="upstream">Lower bound · upstream shock load</option></select></label>
+<p class="note" id="stripInfo" hidden>For each equation at least one polygon behind the shock must have this much error if the outer loads and original flux scales stay fixed. The upstream option exchanges just the shock face load for the incident flow on the same segments. The first cell is the reference. The verdict stays with the original calculation.</p>
 <div class="frame"><table id="balances" aria-label="Planar balances by shock cell"></table></div>
 <p class="note"><a href="reflected_balance_v1.csv">Per-cell balances · CSV</a> &nbsp; Original jump and local polygon limits are 1e-8 and 1e-7. The additional 65-sample diagnostic is outside the twelve original checks.</p>
 </details>
+<h3 class="subhead">Air along and across the exhaust · WP3-W</h3>
+<p class="note">Choose <a href="wind_angles.html">wind from ahead, across or behind</a> at a fixed ground speed for a stationary or moving nozzle. <a href="wind_models.html">Rotate the three models together</a> to inspect matching gas regions or export GLBs. The <a href="counterflow.html">axial comparison</a> shows the forward part of the jet against 10, 25, 50 and 100 m/s, alongside zero axial wind and following air. Compare the same nozzle <a href="counterflow.html#round-9-0/under/50/2/0">without crosswind</a> and <a href="counterflow.html#round-9-0/under/50/2/50">with 50 m/s across</a>. The <a href="#opposed" id="opposedLink">opposing-air matrix</a> reports where the 10% region reaches the last section. For an oblique stream, <a href="turnback.html">follow the turn</a> only after pressure transfer and only through separated sections. Directly opposing wind has no modeled final length. The <a href="signed_inlets.html">experimental inlets</a> repeat the same speeds with a separately checked pressure train. In the <a href="counter_profiles.html">four water jets</a> the model leaves too much tracer on the axis.</p>
+<p class="note">The <a href="local.html">gas regions</a> show where temperature, Mach, pressure and exhaust fraction meet local limits. Choose <b>Local gas regions</b> to count occupied selections in each group and open individual sections. A volume can include separate pockets and hollow shells.</p>
+<p class="note"><a href="wind_sizes_v1.csv">Download the wind comparison</a> for the retained gas and 10% region. Filter by nozzle, atmosphere, inlet, axial velocity and crosswind. Blank end lengths identify unresolved cases. Each turn is a separate attempt.</p>
+<p class="note">Open the <a href="overview.html">sizing overview</a> for the 21 by 21 map, paired plume outlines and dimensioned drawings.</p>
+<p class="note">The <a href="coflow.html">four-wind view</a> compares 369 paired nozzle and atmosphere settings at 800 K and γ = 1.4. It adds 738 calculations with 50 m/s along +x. The 72 open launches keep their expansion limits. Compare the <a href="coflow_sizes_v1.csv">sizes and gas properties</a>, <a href="coflow_cases_v1.csv">recovery events</a> and <a href="coflow_handoffs_v1.csv">cell balances</a>. The <a href="../validation/supplements/sandia_coflow_v1/README.md">Sandia comparison</a> finds excess centerline concentration in a low-speed coflow.</p>
 <h3 class="subhead">Shock-train continuation and decay · WP3-T</h3>
 <p class="note" id="marchResults"></p>
 <p class="note">The <a href="train_balance_v1.csv">train ledger</a> checks exported transfers in <a href="gas_cells_v1.csv">the nozzle and gas survey</a> and <a href="shapes_cells_v1.csv">the remaining designs</a>. Each section includes the core, the mixed layer and the air they have taken up. Cell inventories must also add up to each core.</p>
 <p class="note">In the <a href="../validation/supplements/annular_modes_v1/README.md">weak-wave test</a> at Mach 2, a single smooth mode meets the test limit in eight cycles. A uniform exit needs 14 on the finer grids. The <a href="annular_modes_v1.csv">38 cycle histories</a> also show the effect of removing damping.</p>
-<p class="note">The original sweep uses seven pressure trials for divergent supersonic exits. The <a href="sizes.html">size guide</a> also requires decay at <a href="fine_pressure_v1.csv">384 and 512 rings</a> before showing a train. Check the <a href="train_balance_v1.csv">cell transfers</a>. <a href="pressure_limits.html">Inspect where a march stops</a> and <a href="pressure_limits_v1.csv">download the three finest checks</a>. A rejected trial withholds shock decay across the wind cases for that source.</p>
-<p class="note"><a href="shrinkage.html">How the core contracts</a> affects where the cells fall. In the 9∶1 example, changing the exponent from 1 to 0.5 moves pressure decay 45% farther downstream. Early spacing improves on four qualifying sonic settings, while most of the new pressure curves get worse. The contraction rate remains unqualified.</p>
-<p class="note">At Mach 1 the <a href="sonic_shapes.html">conditional comparison</a> tests three initial expansions on eight radial grids and a half-step repeat at 376 settings. All 27 trials reach decay for 28 settings. The grids disagree at every start for 24 settings and reach the sonic limit throughout for 324. The <a href="sonic_shapes.html#npr-sonic-3-wind">3∶1 case</a> loses the earlier trains at 384 and 512 rings. Review the <a href="sonic_balance_v1.csv">conservation checks</a> for each supported start. The guide retains the bulk estimates.</p>
+<p class="note">The original sweep uses seven pressure trials for divergent supersonic exits. The <a href="sizes.html">size guide</a> also requires decay at <a href="fine_pressure_v1.csv">384, 512 and 1,024 rings</a> before showing a train. Check the <a href="train_balance_v1.csv">cell transfers</a>. <a href="pressure_limits.html">Inspect where a march stops</a> and <a href="pressure_limits_v1.csv">download the three finest checks</a>. A rejected trial withholds shock decay across the wind cases for that source.</p>
+<p class="note">At zero imposed damping, the <a href="pressure_tail.html">extended pressure histories</a> reach two consecutive cycles within 1% of ambient after 565 cycles on 32 rings and 2,261 on 64. The cycle balances close on both. The large difference in length keeps those results out of the sizing estimates. Check all <a href="relaxation.html">damping settings</a> against measurements.</p>
+<p class="note">None of the <a href="../validation/supplements/mixed_guard_v1/README.md">seven longer inlet tests</a> meets every check. In the Mach 2 case at 5 km the transfer passes through 32 rings. The 48-ring trial reaches the axial sonic limit during the second cycle. A numerical stop leaves the count and decay distance open.</p>
+<p class="note">The <a href="attachment.html">nozzle pressure check</a> covers 163 conditions inside the selected exit pressure range. Of these, 72 show possible separation. The wall fit gives 28 candidate locations on contoured nozzles. The guide still assumes flow across the entire exit.</p>
+<p class="note">The <a href="pressure_transfer.html">probe comparisons</a> separate the pressure assigned to mixed gas from the location of the core boundary. The <a href="scalar_profiles.html">gas and speed comparison</a> keeps the pressure solution fixed. Broader gas profiles improve tracer readings in the Stanford crosswind and increase width errors in both arrangements. Keep the reference model.</p>
+<p class="note"><a href="radial.html">Pressure away from the axis</a> can persist after a point enters the modeled mixing layer. <a href="shrinkage.html">How the core contracts</a> affects where the cells fall. In the 9∶1 example, changing the exponent from 1 to 0.5 moves pressure decay 45% farther downstream. Early spacing improves on four qualifying sonic settings, while most of the new pressure curves get worse. The contraction rate remains unqualified.</p>
+<p class="note">At supersonic exits from 0.25 to 4 times ambient pressure, the <a href="mixed_comparison_v1.csv">experimental comparison</a> revisits 2,382 settings in the guide. Choose an entry to inspect both pressure treatments at the same gas, temperature, nozzle and atmosphere. Each accepted result uses all ten pressure checks and a separate check on the shape in each wind. The <a href="mixed_temperatures_v1.csv">temperature table</a> compares 500, 800 and 1,500 K at each of 794 fixed gas, nozzle and wind settings.</p>
+<p class="note">At γ = 1.4 and 800 K, the <a href="../validation/supplements/mixed_extremes_v1/settings.csv">outer pressure study</a> tests 207 supersonic and <a href="../validation/supplements/sonic_extremes_v1/settings.csv">14 choked launches</a> with exit pressure below ¼ or above 4 times ambient. Select <b>Large pressure mismatch</b> to inspect the first failed check or open a supported result. The <a href="../validation/supplements/mixed_ramp_v1/settings.csv">pressure ramp study</a> repeats numerical startup failures at the same launches. When a contact reverses during iteration, the <a href="../validation/supplements/mixed_contact_v1/settings.csv">two-sided start</a> still requires forward flow throughout the stationary solution.</p>
+<p class="note">The <a href="sonic_face.html">direct inlet comparison</a> tests 92 of the existing choked controls at exit pressure up to four times ambient. Compare a Mach 1 inlet with the bulk estimate and three assumed expansions. The <a href="sonic_face_v1.csv">original comparison</a> includes ten additional cold jets in still air and wind. The <a href="sonic_continuation_v1.csv">longer runs</a> retain every cold jet and every guide source that hit an iteration limit. Only the first few cycles in still air have spacing measurements at some settings.</p>
+<p class="note">At Mach 1 the <a href="sonic_shapes.html">conditional comparison</a> tests three initial expansions on nine radial grids and a half-step repeat at 376 settings. All 30 trials reach decay for 24 settings. At <a href="sonic_shapes.html#npr-sonic-2.8-wind">2.8∶1</a>, four more lose one start at 1,024 rings. The grids disagree at every start for 24 settings and reach the sonic limit throughout for 324. The <a href="sonic_shapes.html#npr-sonic-3-wind">3∶1 case</a> loses the earlier trains on the finer grids. Review the <a href="sonic_balance_v1.csv">conservation checks</a> for each supported start. The guide retains the bulk estimates.</p>
 <p class="note">The <a href="sonic.html">original Mach 1 study</a> compares 78 original controls and 52 new settings. All three starts and seven pressure trials reach decay at 18 of 130 settings. Another four depend on the initial expansion, 20 have conflicting grids at every start and 88 consistently encounter the sonic limit. In the <a href="../validation/supplements/mercier_sonic_spacing_v1/README.md">early spacing check</a>, four of nine measurements have predictions on every grid and start. All four predicted periods are short.</p>
 <p class="note">The annular march starts at the nozzle and passes full profiles between cells. All rings must stay within 1% of ambient pressure for two cycles. Sonic and numerical limits leave the endpoint open. This comparison varies radial relaxation for T2-A2-G2-under. Its value is uncalibrated.</p>
 <div class="frame"><table id="marchTable" aria-label="Sensitivity to radial relaxation"></table></div>
@@ -112,7 +140,7 @@ article p{margin:7px 0;color:#385467}article a{font-size:13px;margin-right:14px;
 </main>
 <script>
 "use strict";
-const {plan,checks,flow,train,full,fields,rows,points,balances}=/* COVERAGE_DATA */;
+const {plan,checks,flow,train,full,fields,rows,points,balances,wedges,variants,inlets,following,opposed,local,outer}=/* COVERAGE_DATA */;
 const $=id=>document.getElementById(id);
 const escapeText=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmt=n=>n.toLocaleString("en-US");
@@ -128,7 +156,7 @@ const unique=field=>Object.fromEntries([...new Set(points.map(p=>p[field]))].sor
 const probeFilters={suite:{baseline:"Original 15",crossed:"Crossed inputs",ratio:"Target ratios"},throat_area_m2:unique("throat_area_m2"),area_ratio:unique("area_ratio"),
 profile:Object.fromEntries(points.map(p=>[p.gamma,p.gamma+" / "+p.total_temperature_K])),pressure:{fixed:"Fixed only",...Object.fromEntries(points.filter(p=>p.suite==="baseline").map(p=>[p.ambient_pressure_Pa,p.ambient_pressure_Pa+" Pa"]))},
 expansion:axes.expansion,regions:unique("regions"),partition:unique("partition"),solver_status:unique("solver_status"),signature:unique("signature")};
-const matrixFilters={...axes,sample:{sized:"All size studies",gasStudy:"Gas comparison",endpoint:"Mixing endpoint",repeated:"Repeated cells",estimate:"Bulk estimate",window:"Expansion window",rejected:"Withheld turn",full:"Main sweep",complete:"Main · resolved exit or train",sampled:"Shock study",march:"Train study",bulk:"Integral study",unrun:"Unrun",failed:"Any numerical failure"}};
+const matrixFilters={...axes,sample:{sized:"All size studies",gasStudy:"Gas comparison",endpoint:"Mixing endpoint",repeated:"Repeated cells",estimate:"Bulk estimate",outer:"Large pressure mismatch",outerReady:"With alternate geometry",local:"Local gas regions",pockets:"Separate path intervals",opposed:"Opposing air",open10:"Still open at 10%",interrupted:"Interrupted pressure train",turnCut:"Early cut at a tight turn",turnComplete:"Oblique mixing endpoints",turnHeld:"Unresolved oblique turns",coflow:"Following air",coTrains:"Trains in following air",coBulk:"Bulk in following air",face:"Sonic inlet tests",sonicField:"Sonic inlet fields",sonicHeld:"Sonic inlet withheld",mixed:"Pressure experiments",filled:"Trains from bulk",lost:"Experiment withheld",window:"Expansion window",rejected:"Withheld turn",full:"Main sweep",complete:"Main · resolved exit or train",sampled:"Shock study",march:"Train study",bulk:"Integral study",unrun:"Unrun",failed:"Any numerical failure"}};
 const filters={matrix:{},probes:{}};
 let view="matrix", page=0, selected=[], pointGroup="";
 const size=15;
@@ -146,6 +174,12 @@ function fullLink(id,label){
 }
 const guideLink=(g,text)=>'<a href="sizes.html#?group='+encodeURIComponent(g.id)+'">'+text+'</a>';
 function productStatus(r,k){
+ if(k==="outer")return r.outer_attempts?tag(r.outer_outputs+" / "+r.outer_attempts+" · "+r.outer_cells+" cells","mix"):tag("—");
+ if(k==="local")return r.local_fields?tag(r.local_fields+" fields · "+r.local_gaps+" cuts with gaps","mix"):tag("—");
+ if(k==="opposed")return r.opposed_attempts?tag(r.opposed_outputs+" · "+r.opposed_open+" open","mix"):tag("—");
+ if(k==="coflow")return r.coflow_attempts?tag(r.coflow_outputs+" · "+r.coflow_trains+" trains","mix"):tag("—");
+ if(k==="face")return r.face_attempts?tag(r.face_outputs+"/"+r.face_attempts,"mix"):tag("—");
+ if(k==="mixed")return r.mixed_attempts?tag(r.mixed_outputs+"/"+r.mixed_attempts,"mix"):tag("—");
  if(k==="size"){
   if(!r.size_attempts)return tag("Unrun");
   const reached=r.size_endpoints;
@@ -161,7 +195,7 @@ function productStatus(r,k){
 function same(row,filter){return Object.entries(filter).every(([k,v])=>{
  if(!v)return true;
  if(k==="sample"){
-  const field={sampled:"points",failed:"failures",march:"march_attempts",bulk:"bulk_outputs",full:"full_attempts",complete:"full_outputs",sized:"size_attempts",gasStudy:"size_gas_study",endpoint:"size_endpoints",repeated:"size_train",estimate:"size_bulk",window:"size_windows",rejected:"size_withheld"}[v];
+  const field={sampled:"points",failed:"failures",march:"march_attempts",bulk:"bulk_outputs",full:"full_attempts",complete:"full_outputs",sized:"size_attempts",gasStudy:"size_gas_study",endpoint:"size_endpoints",repeated:"size_train",estimate:"size_bulk",outer:"outer_attempts",outerReady:"outer_outputs",local:"local_fields",pockets:"local_gaps",opposed:"opposed_attempts",open10:"opposed_open",interrupted:"opposed_interrupted",turnCut:"opposed_geometry",turnComplete:"turn_endpoints",turnHeld:"turn_held",coflow:"coflow_attempts",coTrains:"coflow_trains",coBulk:"coflow_bulk",face:"face_attempts",sonicField:"face_outputs",sonicHeld:"face_withheld",mixed:"mixed_attempts",filled:"mixed_from_bulk",lost:"mixed_withheld",window:"size_windows",rejected:"size_withheld"}[v];
   return field?row[field]>0:!row.points&&!row.bulk_outputs&&!row.size_attempts;
  }
  if(k==="pressure")return row.suite!=="ratio"&&(v==="fixed"||row.ambient_pressure_Pa===v);
@@ -172,8 +206,21 @@ function same(row,filter){return Object.entries(filter).every(([k,v])=>{
 function heat(){
  const f={...filters.matrix};delete f.ambient;delete f.expansion;delete f.sample;
  const scope=groups.filter(r=>same(r,f)),k=$("metric").value;
- $("fullSummary").hidden=k!=="full"&&k!=="size";
+ $("fullSummary").hidden=!["size","full","mixed","face","coflow","opposed","local","outer"].includes(k);
  $("fullSummary").innerHTML='<a href="sizes.html">All studies</a> · '+num(scope,"size_attempts")+' settings · '+num(scope,"size_endpoints")+' endpoints including '+num(scope,"size_bulk")+' bulk estimates · '+num(scope,"size_windows")+' windows · '+num(scope,"size_withheld")+' turns withheld. <a href="gas.html">Gas comparison</a> · '+num(scope,"size_gas_study")+' of these settings.<br><a href="full.html">Main sweep</a> · '+num(scope,"full_attempts")+' runs · '+num(scope,"full_outputs")+' train or no-wave endpoints · '+num(scope,"full_bulk")+' bulk estimates · '+num(scope,"full_windows")+' windows without a plume end · '+num(scope,"full_rejected")+' rejected turns. <a href="full_plumes_v1.csv">Main sweep CSV</a>';
+ if(k==="mixed")$("fullSummary").innerHTML=fmt(num(scope,"mixed_outputs"))+' of '+fmt(num(scope,"mixed_attempts"))+' trial settings have geometry · '+num(scope,"mixed_from_bulk")+' of those have only bulk size in the standard calculation · '+num(scope,"mixed_withheld")+' withheld. <a href="mixed_comparison_v1.csv">Both calculations · CSV</a> · <a href="mixed_trials_v1.csv">All pressure checks · CSV</a> · <a href="mixed.html">Compare with measurements</a>.';
+ if(k==="face")$("fullSummary").innerHTML=fmt(num(scope,"face_outputs"))+' of '+fmt(num(scope,"face_attempts"))+' settings have direct inlet geometry at 30,000 iterations · '+fmt(num(scope,"face_cells"))+' cells · '+num(scope,"face_withheld")+' withheld. At 60,000 iterations, '+num(scope,"face_recovered")+' of '+num(scope,"face_repeated")+' repeated cases add geometry. The longer entrance adds '+num(scope,"face_long_outputs")+' of '+num(scope,"face_long_attempts")+' cases. <a href="sonic_face.html">Compare starts</a> · <a href="sonic_face_v1.csv">Original CSV</a> · <a href="sonic_continuation_v1.csv">Follow-up CSV</a> · <a href="sonic_entrance_v1.csv">Long entrance CSV</a>.';
+ if(k==="outer")$("fullSummary").innerHTML=fmt(num(scope,"outer_outputs"))+' / '+fmt(num(scope,"outer_attempts"))+' wind settings retain alternate geometry · '+fmt(num(scope,"outer_cells"))+' cells · '+fmt(num(scope,"outer_from_bulk"))+' fields with only bulk sizes in the standard calculation. Of these alternate geometries, '+fmt(num(scope,"ramp_outputs"))+' use gradual startup with forward contacts and '+fmt(num(scope,"contact_outputs"))+' use two-sided iteration. Another '+fmt(num(scope,"extended_march_outputs"))+' required a 300,000-step budget. A further '+fmt(num(scope,"march_tail_outputs"))+' passed with a 900,000-step budget. The joint retry of inlet and march limits added '+fmt(num(scope,"outer_restart_outputs"))+' fields. <a href="../validation/supplements/mixed_restart_v1/settings.csv">Inlet restarts</a> · <a href="../validation/supplements/mixed_march_v1/settings.csv">Longer marches</a> · <a href="../validation/supplements/mixed_contact_v1/settings.csv">Two-sided starts</a> · <a href="../validation/supplements/mixed_ramp_v1/settings.csv">Ramp trials</a> · <a href="../validation/supplements/mixed_extremes_v1/settings.csv">Supersonic exits</a> · <a href="../validation/supplements/sonic_extremes_v1/settings.csv">Mach 1 exits</a>.';
+ if(k==="local")$("fullSummary").innerHTML=fmt(num(scope,"local_outputs"))+' occupied / '+fmt(num(scope,"local_attempts"))+' evaluated selections · '+fmt(num(scope,"local_gaps"))+' with gaps · '+fmt(num(scope,"local_components"))+' pockets · '+fmt(num(scope,"local_fields"))+' fields including '+fmt(num(scope,"local_alternatives"))+' pressure alternatives. Empty selections are valid. <a href="local.html">Compare gas sections</a> · <a href="local_v1.csv">Measurements · CSV</a> · <a href="pockets_v1.csv">Pockets · CSV</a>.';
+ if(k==="opposed")$("fullSummary").innerHTML=fmt(num(scope,"opposed_outputs"))+' forward fields · '+fmt(num(scope,"opposed_geometry"))+' early cuts at a tight turn · '+fmt(num(scope,"opposed_open"))+' open at 10% · '+fmt(num(scope,"opposed_trains"))+' trains through decay on all grids · '+fmt(num(scope,"opposed_primary"))+' on the primary grid · '+fmt(num(scope,"opposed_interrupted"))+' interrupted on the primary grid · '+fmt(num(scope,"opposed_cells"))+' cells · '+fmt(num(scope,"opposed_bulk"))+' bulk estimates. <a href="counterflow.html">Compare axial winds</a> · <a href="counterflow_cases_v1.csv">Limits · CSV</a> · <a href="counterflow_regions_v1.csv">Gas · CSV</a> · <a href="counterflow_handoffs_v1.csv">Cycles · CSV</a> · <a href="counterflow_pressure_v1.csv">Pressure checks · CSV</a>.'+
+  '<br><a href="turnback.html">Free plume in oblique wind</a> · '+fmt(num(scope,"turn_endpoints"))+' mixing endpoints in '+fmt(num(scope,"turn_attempts"))+' attempts · '+
+  fmt(num(scope,"turn_trains"))+' trains with ten pressure checks · '+fmt(num(scope,"turn_held"))+' withheld. '+
+  '<a href="turnback_cases_v1.csv">Sizes · CSV</a> · <a href="turnback_regions_v1.csv">Gas · CSV</a> · <a href="turnback_resolution_v1.csv">Resolution · CSV</a>.'+
+  '<br><a href="signed_inlets.html">Experimental inlets</a> · '+fmt(num(scope,"signed_fields"))+' forward alternatives · '+fmt(num(scope,"signed_complete"))+' trains on all trials · '+
+  fmt(num(scope,"signed_additions"))+' over bulk estimates · '+fmt(num(scope,"signed_open"))+' open at 10% · '+fmt(num(scope,"signed_returned"))+' of '+fmt(num(scope,"signed_turns"))+' turns reach mixing limits.'+
+  '<br><a href="wind_angles.html">Wind directions</a> · '+fmt(num(scope,"angle_sampled"))+' bearings · '+fmt(num(scope,"angle_complete"))+' to mixing limits · '+
+  fmt(num(scope,"angle_retained"))+' forward cuts · '+fmt(num(scope,"angle_held"))+' without a field · '+fmt(num(scope,"angle_ten_closed"))+' closed at 10%.';
+ if(k==="coflow")$("fullSummary").innerHTML=fmt(num(scope,"coflow_outputs"))+' additional following streams · '+fmt(num(scope,"coflow_trains"))+' trains · '+fmt(num(scope,"coflow_cells"))+' cells · '+fmt(num(scope,"coflow_bulk"))+' bulk estimates. <a href="coflow.html">Compare four winds</a> · <a href="coflow_sizes_v1.csv">Sizes and gas properties · CSV</a>.';
  const summary=$("regionSummary");
  summary.hidden=k!=="regions"&&k!=="partition";
  summary.textContent=k==="partition"
@@ -196,13 +243,18 @@ function heat(){
    const style=!total?"idle":out===total&&!bulk?"pass":"mix";
    return '<td><button data-band="'+a+'" data-regime="'+e+'" class="'+style+'" aria-label="'+escapeText(label+" "+axes.expansion[e]+" "+text+" "+sub)+'">'+text+(sub?"<small>"+sub+"</small>":"")+'</button></td>';
   }
+  if(k==="mixed"||k==="face"||k==="opposed"||k==="coflow"||k==="outer"||k==="local"){
+   const n=num(members,k+"_attempts"),m=num(members,k+"_outputs"),b=num(members,k==="outer"?"outer_from_bulk":k==="local"?"local_gaps":k==="opposed"?"opposed_open":k==="coflow"?"coflow_trains":k==="face"?"face_cells":"mixed_from_bulk");
+   const text=n?m+" / "+n:"Unrun",sub=b?b+(k==="local"?" with gaps":k==="opposed"?" open":k==="coflow"?" trains":k==="face"?" cells":" from bulk"):"";
+   return '<td><button data-band="'+a+'" data-regime="'+e+'" class="'+(n?"mix":"idle")+'" aria-label="'+escapeText(label+" "+axes.expansion[e]+" "+text+" "+sub)+'">'+text+(sub?"<small>"+sub+"</small>":"")+'</button></td>';
+  }
   const total=num(members,k==="full"?"full_attempts":k==="bulk"?"bulk_outputs":k==="march"?"march_attempts":"points"),out=num(members,k+"_outputs");
   const style=!total||k==="fpa"?"idle":k==="full"&&out<total?"mix":!out?"fail":out===total?"pass":"mix";
   const text=k==="full"&&total?(out+" / "+total+(num(members,"full_bulk")?" · "+num(members,"full_bulk")+" bulk":"")+(num(members,"full_windows")?" · "+num(members,"full_windows")+" open":"")+(num(members,"full_rejected")?" · "+num(members,"full_rejected")+" rejected":"")):total?(k==="fpa"?"No rays":k==="bulk"?out+" maps":out+" / "+total):k==="march"&&num(members,"points")?(e==="matched"?"No waves":"Blocked"):"Unrun";
   return '<td><button data-band="'+a+'" data-regime="'+e+'" class="'+style+'" aria-label="'+escapeText(label+" "+axes.expansion[e]+" "+text)+'">'+text+'</button></td>';
  }).join("")+"</tr>");
  $("heat").innerHTML=table(head,body);
- $("interpret").textContent=({size:"The fraction counts mixing endpoints among distinct conditions. They include repeated trains, pressure-matched or subsonic exits and bulk estimates with unresolved waves. Open windows and withheld turns have no complete size. Select a group and follow its size fraction to inspect the individual operating points.",full:"The numerator counts mixing endpoints after pressure decay on every grid or after a matched or subsonic exit. Bulk estimates leave the shocks unresolved. Windows have no plume end. Rejected turns have no spatial field. Select a group to compare cases. The ratio uses design pressure before any internal shock.",march:"The fraction counts pressure-decay stops among eligible straight annular marches. No waves marks a matched exit. A blocked source lacks a clean first cell. Open an operating point for its pressure history.",bulk:"Each matched exit drives one straight integral run and one washed run. Select a group to open its swept regions. The four prescribed controls are separate.",partition:"The derived first cell assigns one state per point. Select a group, then an operating point to sample the map or compare the original polygons.",regions:"A map requires actual source polygons. Matched tubes supply none. Select an operating point to inspect its regions.",visual:"Matched tubes use the requested display length. Cases with shock zones stopped at the one-cell limit.",signature:"Synthetic gray profiles supply the optical properties. Matched tubes have no shock zones for this bridge.",fpa:"This sweep supplies no resolved ray grids. Detector fixtures are listed under Product evidence."})[k]+" Pe/Pa uses exit pressure divided by ambient pressure. The 0.5 and 5 splits organize tests only. They cannot identify separation or a Mach disk.";
+ $("interpret").textContent=({local:"Occupied selections out of all local gas conditions tested. The second line counts selections with more than one interval along the path. A single interval can contain several separate pockets. Select a group to inspect the gas.",outer:"Fields with conditional pressure trains out of the large mismatch cases tested. The second line counts trials that add a train where the standard result gives a bulk estimate. Choose a group for the limits and warnings.",opposed:"Forward portions out of four opposing speeds per coupled setting, with 0 or 50 m/s of crosswind. The second line counts 10% exhaust regions still open at the cut. Separate oblique extensions require positive ring speeds after the turn. No head-on return flow is modeled.",coflow:"Additional fields at 50 m/s along the nozzle axis. Straight cases have no transverse wind. Curved cases have another 50 m/s across the nozzle. The second line counts resolved pressure trains. Choose a group for the paired sizes.",face:"Direct sonic inlet fields use the exact Mach 1 nozzle exit. The fraction counts fields admitted after ten pressure trials and three mixing grids. These tests revisit existing bulk sizes. Select a cell, then a shape to see each wind and pressure setting.",mixed:"The experimental calculation checks a possible subsonic pocket. The fraction counts complete 32-ring fields after ten pressure checks. From bulk marks a train where the standard model supplies only size. These settings are already in All sizes. Select a cell and then a shape to open the individual comparisons.",size:"The fraction counts mixing endpoints among distinct conditions. They include repeated trains, pressure-matched or subsonic exits and bulk estimates with unresolved waves. Open windows and withheld turns have no complete size. Select a group and follow its size fraction to inspect the individual operating points.",full:"The numerator counts mixing endpoints after pressure decay on every grid or after a matched or subsonic exit. Bulk estimates leave the shocks unresolved. Windows have no plume end. Rejected turns have no spatial field. Select a group to compare cases. The ratio uses design pressure before any internal shock.",march:"The fraction counts pressure-decay stops among eligible straight annular marches. No waves marks a matched exit. A blocked source lacks a clean first cell. Open an operating point for its pressure history.",bulk:"Each matched exit drives one straight integral run and one washed run. Select a group to open its swept regions. The four prescribed controls are separate.",partition:"The derived first cell assigns one state per point. Select a group, then an operating point to sample the map or compare the original polygons.",regions:"A map requires actual source polygons. Matched tubes supply none. Select an operating point to inspect its regions.",visual:"Matched tubes use the requested display length. Cases with shock zones stopped at the one-cell limit.",signature:"Synthetic gray profiles supply the optical properties. Matched tubes have no shock zones for this bridge.",fpa:"This sweep supplies no resolved ray grids. Detector fixtures are listed under Product evidence."})[k]+" Pe/Pa uses exit pressure divided by ambient pressure. The 0.5 and 5 splits organize tests only. They cannot identify separation or a Mach disk.";
 }
 function configure(){
  const opts=view==="matrix"?matrixFilters:probeFilters;
@@ -214,12 +266,12 @@ function render(){
  const matrix=view==="matrix";
  if(matrix)heat();
  selected=(matrix?groups:points).filter(r=>(matrix||!pointGroup||r.group===pointGroup)&&same(r,filters[view]));
- if(matrix)selected.sort((a,b)=>{const key=$("metric").value==="size"?"size_attempts":$("metric").value==="full"?"full_attempts":$("metric").value==="bulk"?"bulk_outputs":$("metric").value==="march"?"march_attempts":"points";return Number(!!b[key])-Number(!!a[key])});
+ if(matrix)selected.sort((a,b)=>{const key=$("metric").value==="outer"?"outer_attempts":$("metric").value==="local"?"local_fields":$("metric").value==="opposed"?"opposed_attempts":$("metric").value==="coflow"?"coflow_attempts":$("metric").value==="face"?"face_attempts":$("metric").value==="mixed"?"mixed_attempts":$("metric").value==="size"?"size_attempts":$("metric").value==="full"?"full_attempts":$("metric").value==="bulk"?"bulk_outputs":$("metric").value==="march"?"march_attempts":"points";return Number(!!b[key])-Number(!!a[key])});
  const visible=selected.slice(page*size,page*size+size);
  $("results").textContent=fmt(selected.length)+(matrix?" groups · "+num(selected,"points")+" original points · "+num(selected,"failures")+" original failures · "+num(selected,"size_attempts")+" settings · "+num(selected,"size_endpoints")+" endpoints":" points · "+selected.filter(p=>p.solver_status==="numerical_failure").length+" failures"+(pointGroup?" · "+pointGroup:""));
- const headers=matrix?["Shape","Nozzle","Ambient","Expansion","Gas","Operation","All sizes","Main sweep","First cell","Train","Integral","Raw","Tube","Signature","FPA","Source gate"]:["Case","Throat m²","Ae/At","γ","T₀ K","Ambient Pa","Pe/Pa","Solver","Applicability","Full plume","Clean","Train","Raw","Tube","Signature"];
+ const headers=matrix?["Shape","Nozzle","Ambient","Expansion","Gas","Operation","All sizes","Experimental","Outer range","Sonic inlet","Following air","Opposing air","Local gas","Main sweep","First cell","Train","Integral","Raw","Tube","Signature","FPA","Source gate"]:["Case","Throat m²","Ae/At","γ","T₀ K","Ambient Pa","Pe/Pa","Solver","Applicability","Full plume","Clean","Train","Raw","Tube","Signature"];
  const body=visible.map((r,i)=>{
-  const cells=matrix?Object.keys(axes).map(k=>escapeText(axes[k][r[k]])).concat(["size","full","partition","march","bulk","regions","visual","signature","fpa"].map(k=>productStatus(r,k)),[r.next_gate]):[r.case_id,r.throat_area_m2,r.area_ratio,r.gamma,r.total_temperature_K,r.ambient_pressure_Pa,r.exit_to_ambient_pressure_ratio,tag(r.solver_status,r.solver_status==="numerical_failure"?"fail":"pass"),r.validity_status,fullLink(r.case_id+"-still","Still")+" · "+fullLink(r.case_id+"-wind","Wind"),'<a href="regions.html#'+encodeURIComponent(r.case_id)+'">'+(r.partition==="unique"?r.partition_zone_count+" zones":escapeText(r.partition))+'</a>',trainLink(r),r.regions==="mapped"?r.zone_count+" zones":escapeText(r.regions),r.visual,r.signature];
+  const cells=matrix?Object.keys(axes).map(k=>escapeText(axes[k][r[k]])).concat(["size","mixed","outer","face","coflow","opposed","local","full","partition","march","bulk","regions","visual","signature","fpa"].map(k=>productStatus(r,k)),[r.next_gate]):[r.case_id,r.throat_area_m2,r.area_ratio,r.gamma,r.total_temperature_K,r.ambient_pressure_Pa,r.exit_to_ambient_pressure_ratio,tag(r.solver_status,r.solver_status==="numerical_failure"?"fail":"pass"),r.validity_status,fullLink(r.case_id+"-still","Still")+" · "+fullLink(r.case_id+"-wind","Wind"),'<a href="regions.html#'+encodeURIComponent(r.case_id)+'">'+(r.partition==="unique"?r.partition_zone_count+" zones":escapeText(r.partition))+'</a>',trainLink(r),r.regions==="mapped"?r.zone_count+" zones":escapeText(r.regions),r.visual,r.signature];
   cells[0]='<button class="link" data-open="'+(page*size+i)+'">'+cells[0]+'</button>';
   return "<tr>"+cells.map(v=>"<td>"+v+"</td>").join("")+"</tr>";
  });
@@ -237,27 +289,138 @@ function show(name){
  $("browser").hidden=!["matrix","probes"].includes(name);
  if(!$("browser").hidden)configure();
 }
+function outerTable(g){
+ const checks=outer.filter(r=>r.group===g.id).sort((a,b)=>a.ratio-b.ratio);
+ if(!checks.length)return "";
+ const value=x=>x==null?"—":Number(x.toPrecision(5));
+ const stage={initial:"initial stop",later:"later stop",last:"last stop",passed:"all passed"};
+ const rows=checks.map(r=>{
+  const base="local.html#"+r.source+"/pressure/"+(r.wind==="wind"?"cross":"still")+"/";
+  const note=r.march_retained?"Longer march confirmed":r.contact_retained?"Two-sided start confirmed":r.ramp_retained?"Ramp confirmed":r.first_issue?r.issue_tag+" · "+r.first_issue:r.retained?"All ten pass":"Turn withheld";
+  const ramp=r.ramp_count?r.ramp_count+" / 10 · "+stage[r.ramp_stage]+" · "+r.repeat_count+" slower · "+r.ramp_status:"—";
+  const contact=r.contact_count?r.contact_count+" / 10 · "+stage[r.contact_stage]+" · "+r.contact_checks+" slower · "+r.contact_status:"—";
+  const more=r.march_count?r.march_count+" / 10 · "+stage[r.march_stage]+" · "+r.march_checks+" slower · "+r.march_status:"—";
+  const result=r.retained?'<a href="'+base+'outer">'+value(r.stop_m)+'</a>':"—";
+  return '<tr><td><a href="'+base+'standard">'+escapeText(r.source)+'</a></td><td>'+escapeText(r.discharge)+'</td><td>'+value(r.ratio)+'</td><td>'+
+   r.direct_count+' / 10 · '+stage[r.direct_stage]+'</td><td>'+escapeText(ramp)+'</td><td>'+escapeText(contact)+'</td><td>'+escapeText(more)+'</td><td>'+escapeText(note)+'</td><td>'+escapeText(r.route)+'</td><td>'+value(r.primary_cells)+
+   '</td><td>'+value(r.primary_end_m)+'</td><td>'+value(r.cells)+'</td><td>'+result+'</td></tr>'
+ });
+ return '<details'+($("metric").value==="outer"?" open":"")+'><summary>Large pressure mismatch · '+g.outer_outputs+' / '+g.outer_attempts+' with alternate geometry</summary>'+
+  '<p class="note">For γ = 1.4 and 800 K. Both winds use the same pressure trials. After the first two, the next trial runs only if all previous checks pass. Gradual startup must also pass two slower repeats. A dash means there is no supported endpoint in that calculation. The setting opens the original pressure section. The last column opens the alternate field.</p>'+
+  '<div class="frame" tabindex="0" aria-label="Outer pressure trials"><table id="outerCases">'+table(
+    ["Source","Exit","Pe / Pa","Direct","Ramp","Two-sided","300,000 steps","First issue or result","Standard","Cells","Decay, m","Trial cells","Trial decay, m"],rows)+'</table></div></details>'
+}
+function localTable(g){
+ const selected=local.filter(v=>v.group===g.id);
+ if(!selected.length)return "";
+ const rows=selected.map(r=>{
+  const link="local.html#"+r.setting+"/mach/"+r.wind+"/"+r.model;
+  const label={still:"Still",cross:"Across",following:"Along",oblique:"Along + across"}[r.wind];
+  const values=[r.mach_m,r.warm_m,r.pressure_m,r.peak_temperature_K,r.peak_mach,r.max_intervals];
+  const pockets="local.html#"+r.setting+"/"+r.pocket_cut+"/"+r.wind+"/"+r.model;
+  return '<tr><td><a href="'+link+'">'+escapeText(r.setting)+'</a></td><td>'+label+'</td><td>'+escapeText(r.model)+'</td><td>'+escapeText(r.route)+'</td>'+
+   values.map(v=>'<td>'+(v==null?"—":Number(v.toPrecision(5)))+'</td>').join("")+
+   '<td><a href="'+pockets+'">'+r.max_pockets+'</a></td></tr>'
+ });
+ return '<details'+($("metric").value==="local"?" open":"")+'><summary>Local gas · '+g.local_fields+' fields, including '+g.local_alternatives+' pressure alternatives</summary>'+
+  '<p class="note">Each distance follows the path to the last section meeting the condition. The hot cut is at least 100 K above ambient. Pressure differs from ambient by more than 1%. A dash means an empty selection or no ambient reference. Peaks refer to the entire field. The final two columns give the largest counts of intervals and connected gas pockets in any selection. The pocket count links to that condition.</p>'+
+  '<div class="frame" tabindex="0" aria-label="Local gas conditions"><table id="localCases">'+table(
+   ["Source","Wind","Model","Route","Mach > 1, m","Hot, m","Pressure, m","Peak K","Peak Mach","Intervals","Pockets"],rows)+'</table></div></details>'
+}
+function opposingTable(group){
+ const tests=opposed.filter(r=>r.group===group.id);
+ if(!tests.length)return "";
+ const value=v=>v==null?"—":Number(v.toPrecision(4));
+ const rows=tests.map(r=>{
+  const dial=r.angle_page?'<br><a href="'+escapeText(r.angle_page)+'">Change direction'+(r.angle_inlet==="standard"?"":" · "+escapeText(r.angle_inlet))+'</a>':"";
+  const link='<a href="'+escapeText(r.comparison)+'">'+escapeText(r.source)+'</a>'+dial;
+  const cells=r.route==="bulk"?"Unresolved":r.route==="train"?r.cells+" / "+r.source_cells:"None";
+  const label=({"mixed-to-thresholds":"Follow turn","section-overlap":"Overlap risk","turn-before-transfer":"Active core","reverse-ring-risk":"Reverse flow risk"})[r.turn_status];
+  const after=r.turn_page?'<a href="'+escapeText(r.turn_page)+'">'+label+'</a>':
+   '<a href="overview.html#wind/'+escapeText(r.source)+'/'+(-r.speed)+'/2">Vary speed</a>';
+  const alt=r.signed;
+  const compare=alt?'<a href="'+escapeText(alt.page)+'">'+escapeText(alt.inlet)+' · '+alt.cells+'/'+alt.source_cells+' cells · '+alt.closed+'/'+alt.trials+' checks</a>':"—";
+  const extended=alt?.turn_page?'<a href="'+escapeText(alt.turn_page)+'">'+(alt.length_m?value(alt.length_m)+' m':"Withheld")+'</a>':"—";
+  return "<tr>"+[link,r.cross,r.speed,compare,alt?value(alt.path_m)+(alt.open?"+":""):"—",extended,after,value(r.turn?.turn_m),value(r.turn?.final_length_m),value(r.turn?.maximum_edge_x_m),r.geometry_limit?"Section overlap":"Speed",cells,value(r.pressure_end_m),r.route==="train"?(10-r.censored)+" / 10":"—",value(r.reference_path_m),
+   value(r.ten_end_m)+(r.open?"+":""),value(r.ten_width_m),value(r.retained_m),value(r.upwind_center_m),value(r.upwind_total_edge_m),value(100*r.last_axis_fraction),value(r.zero_impulse_m),value(r.ten_limit_mps),value(r.all_grids_limit_mps)]
+   .map(v=>"<td>"+v+"</td>").join("")+"</tr>"
+ });
+ return '<details'+($("metric").value==="opposed"?" open":"")+'><summary>Opposing air · '+tests.length+
+  ' forward fields · '+group.opposed_open+' open at 10% · '+group.turn_endpoints+' oblique endpoints</summary>'+
+  '<p class="note">Change direction opens the same wind on a stationary vehicle where the bearing study covers the setting. The mixed inlet link opens that experimental pressure solution. The three experimental columns give the alternative pressure solution, its forward 10% distance and the length through a turn if available. The remaining results keep the standard inlet. Cells count completed cycles out of the original train. Checks count the numerical grids that reach decay before the cut. Hold the across-wind speed fixed and compare the 10% path with and without opposing air. A + means that region still touches the forward cut. Upwind measurements project the full retained centerline and the entire outer layer into the air. At a tight turn we stop before two gas sections can overlap. Only a straight jet has a zero of total momentum. That estimate overpredicted mean stagnation distance in all 21 comparable cold tests. The continuation column tests the same two wind components after pressure transfer. Turn path is the distance along the center to maximum x. Mixing length and furthest x include the extended field. Axial opposition alone leaves the returning gas unresolved. For direct opposition, choose Vary speed to inspect the gas downstream of the core. The final two columns apply only to directly opposing air. They show the speed that brings the cut onto the 10% endpoint or the earliest loss of a pressure endpoint on any of ten grids. See <a href="opposing_limits_v1.csv">speed limits</a> and <a href="opposing_pressure_limits_v1.csv">pressure limits by grid</a>.</p>'+
+  '<div class="frame" tabindex="0" aria-label="Opposing air"><table id="opposedCases">'+table(
+   ["Source","Across, m/s","Against, m/s","Experimental inlet","Exp. 10%, m","Exp. turn","Continuation","Turn path, m","Mixing length, m","Furthest x, m","Cut set by","Cells","Primary end, m","Checks","Zero axial, m","Against, m","Width, m","Forward cut, m","Center upwind, m","Edge upwind, m","Axis % at cut","Zero impulse, m","10% cut, m/s","First pressure cut, m/s"],rows)+'</table></div></details>'
+}
+function windTable(group){
+ const tests=following.filter(r=>r.group===group.id);
+ if(!tests.length)return "";
+ const value=n=>n==null?"—":Number(n.toPrecision(5));
+ const rows=tests.map(r=>{
+  const link='<a href="'+escapeText(r.comparison)+'">'+escapeText(r.source)+'</a>';
+  const cells=r.route==="bulk"?"Unresolved":r.complete_cells;
+  const caution=[r.uniform_caution?"Scale":"",r.cold?"Cold":""].filter(Boolean).join(", ")||"—";
+  return "<tr>"+[link,cells,value(r.shock_end_m),value(r.reference_path_m),value(r.end_m),value(r.maximum_diameter_m),
+   value(r.volume_mean_temperature_K),value(r.volume_mean_pressure_Pa),value(r.max_mach),value(r.whole_path_m),caution]
+   .map(v=>"<td>"+v+"</td>").join("")+"</tr>"
+ });
+ return '<details'+($("metric").value==="coflow"?" open":"")+'><summary>Following air · '+tests.length+
+  ' additional flows · '+group.coflow_trains+' trains</summary>'+
+  '<p class="note">All rows add 50 m/s along the axis. Curved flows keep 50 m/s transverse air. Compare the path at 10% exhaust with and without the following stream. Width and gas properties cover that same 10% region. Select a source to inspect all four flows.</p>'+
+  '<div class="frame" tabindex="0" aria-label="Following air"><table id="windCases">'+table(
+   ["Source","Cells","Pressure end, m","Before, m","After, m","Width, m","Mean K","Mean Pa","Max Mach","Whole, m","Caution"],rows)+'</table></div></details>'
+}
+function experimentalTable(group,face=false){
+ const tests=(face?inlets:variants).filter(r=>r.group===group.id);
+ if(!tests.length)return "";
+ const value=v=>v==null?"—":Number(v.toPrecision(4));
+ const status={"incomplete-pressure":"Stopped","local-pressure-gain":"Pressure gain","overlap":"Turn withheld",conditional:"Conditional"};
+ if(!face)tests.sort((a,b)=>a.area_ratio-b.area_ratio||a.lip_angle_deg-b.lip_angle_deg||a.ambient_Pa-b.ambient_Pa||
+  a.ambient_K-b.ambient_K||a.gamma-b.gamma||a.reservoir_K-b.reservoir_K);
+ const lines=tests.map(r=>{
+  const yes=r.experimental==="conditional",cells=yes?(r.mixed_decay_minimum_cells===r.mixed_decay_maximum_cells?r.mixed_complete_cells:r.mixed_decay_minimum_cells+"–"+r.mixed_decay_maximum_cells):"—";
+  const pair=key=>{
+   const f=n=>n==null?'—':key==='volume_mean_pressure_Pa'?Number(n.toPrecision(5)):value(n);
+   return f(r["standard_ten_"+key])+' / <b>'+f(r["mixed_ten_"+key])+'</b>'
+  };
+  const angle=r.nozzle==="cone"?" · "+r.lip_angle_deg+"°":"";
+  const air=r.geopotential_altitude_km==null?value(r.ambient_Pa/1000)+" kPa":r.geopotential_altitude_km+" km";
+  const link='<a title="'+escapeText(r.guide_id)+'" href="'+escapeText(r.comparison)+'">'+(face?value(r.exit_diameter_m*1000)+" mm · "+value(r.reservoir_Pa/r.ambient_Pa)+" NPR · "+value(r.crosswind_mps)+" m/s":value(r.area_ratio)+'∶1'+angle+' · γ '+value(r.gamma)+' · '+r.reservoir_K+' K')+" · "+air+'</a>';
+  const extra=face&&r.entrance_link?'<br><a href="'+escapeText(r.entrance_link)+'">3 diameters · '+r.entrance_decayed+'/10 · '+(r.entrance_complete_cells?r.entrance_complete_cells+' cells · '+value(r.entrance_10pct_m)+' m at 10%':status[r.entrance])+'</a>':
+    face&&r.continuation_link?'<br><a href="'+escapeText(r.continuation_link)+'">60k · '+r.continuation_decayed+'/10 · '+(r.continuation_complete_cells?r.continuation_complete_cells+' cells · '+value(r.continuation_10pct_m)+' m at 10%':status[r.continuation])+'</a>':'';
+  return '<tr>'+[link+extra,r.standard==="bulk"?"Bulk":r.standard_complete_cells,r.trials_decayed+"/10",status[r.experimental],cells,
+    value(r.mixed_shock_end_m),pair("end_m"),pair("maximum_diameter_m"),pair("max_mach"),pair("volume_mean_temperature_K"),
+    pair("volume_mean_pressure_Pa")].map(v=>"<td>"+v+"</td>").join("")+"</tr>"
+ });
+ return '<details'+($("metric").value===(face?"face":"mixed")?" open":"")+'><summary>'+(face?'Direct sonic inlet · '+group.face_outputs+' / '+group.face_attempts:'Experimental pressure · '+group.mixed_outputs+' / '+group.mixed_attempts)+' with geometry</summary>'+
+  '<p class="note">Select a setting to compare still air and wind. '+(face?'NPR is reservoir pressure divided by ambient pressure. The table uses a 30,000 iteration limit. The second link opens the same case at 60,000 where repeated. ':'')+'Cell ranges span ten trials. The last cell uses the 32-ring experimental field. Gas values for at least 10% exhaust appear in pairs, standard / <b>experimental</b>. Temperature and pressure are volume means.</p>'+
+  '<div class="frame" tabindex="0" aria-label="'+(face?'Sonic inlet':'Experimental pressure')+' comparisons"><table id="'+(face?'inletCases':'experimentalCases')+'">'+table(["Nozzle and air","Std. cells","Decay","Result","Test cells","Last cell, m","Path, m","Width, m","Peak Mach","Temp., K","Pressure, Pa"],lines)+'</table></div></details>'
+}
 function detail(i){
  const r=selected[i],g=view==="matrix"?r:byID.get(r.group),gate=plan.gates[g.next_gate];
  const matches=view==="matrix"?full.runs.filter(o=>o.group===g.id):full.runs.filter(o=>o.case_id===r.case_id+"-still"||o.case_id===r.case_id+"-wind");
  const sizes=view==="matrix"&&g.size_attempts?'<p>'+guideLink(g,'Compare '+g.size_attempts+' settings')+' · '+g.size_endpoints+' endpoints including '+g.size_train+' trains and '+g.size_bulk+' bulk estimates · '+g.size_windows+' open windows · '+g.size_withheld+' withheld turns.</p>':'';
- const extent=matches.length?'<details open><summary>'+matches.length+' main sweep runs</summary><div class="frame">'+table(["Case","Route","Cells","Shock end","Plume end","Max width"],matches.map(o=>
-  "<tr><td>"+fullLink(o.case_id,escapeText(o.case_id))+"</td><td>"+o.route+"</td><td>"+(o.complete_cells??"—")+"</td>"+[o.shock_end_m,o.plume_end_m,o.plume_end_m?o.max_diameter_m:null].map(v=>"<td>"+(v==null?"—":Number(v.toPrecision(4))+" m")+"</td>").join("")+"</tr>"))+"</div></details>":"";
+ const extent=matches.length?'<details'+($("metric").value==="mixed"&&view==="matrix"?"":" open")+'><summary>'+matches.length+' main sweep '+(matches.length===1?'run':'runs')+'</summary><div class="frame"><table id="sweepCases">'+table(["Case","Route","Cells","Shock end","Plume end","Max width"],matches.map(o=>
+  "<tr><td>"+fullLink(o.case_id,escapeText(o.case_id))+"</td><td>"+o.route+"</td><td>"+(o.complete_cells??"—")+"</td>"+[o.shock_end_m,o.plume_end_m,o.plume_end_m?o.max_diameter_m:null].map(v=>"<td>"+(v==null?"—":Number(v.toPrecision(4))+" m")+"</td>").join("")+"</tr>"))+"</table></div></details>":"";
  const pairLinks=p=>['still','wind'].map(mode=>'<a href="washed.html#'+encodeURIComponent(p.case_id)+'-'+mode+'">'+(mode==='still'?'Still air':'Crosswind')+'</a>').join(' ');
  const trains=view==="matrix"?(g.march_attempts?'<p>Train endpoints · '+g.march_outputs+' of '+g.march_attempts+' marches</p>':''):marchById.has(r.case_id)?'<p>Straight shock train · '+trainLink(r)+'</p>':'';
  const runs=view==="matrix"&&g.bulk_outputs?points.filter(p=>p.group===g.id.replace(/^curved\./,'straight.')):[];
  const bulk=runs.length?'<details open><summary>'+runs.length+' matched exits · integral regions</summary>'+runs.map(p=>'<p>'+escapeText(p.case_id)+' &nbsp; '+pairLinks(p)+'</p>').join('')+'</details>':view==="probes"&&r.regime==="matched"?'<p>Integral regions &nbsp; '+pairLinks(r)+'</p>':'';
  const item=view==="matrix"?"<p>"+escapeText(plan.nozzles[g.nozzle][1])+"</p>":"<p>"+escapeText(r.case_id+" · Pe "+r.exit_static_pressure_Pa+" Pa · Mach "+r.exit_mach+" · "+r.zone_count+" raw zones · "+r.partition_zone_count+" clean zones · "+r.termination_reason+" · FPA "+r.fpa)+'</p><p><a href="regions.html#'+encodeURIComponent(r.case_id)+'">'+(r.regions==="mapped"?"Open region map":"Review missing regions")+'</a></p><p>' +escapeText(r.reasons||"Inside the basic study bounds.")+"</p>";
- $("detail").innerHTML='<article><div class="row"><strong>'+escapeText(g.id)+'</strong><button id="dismiss">Close</button></div>'+item+sizes+extent+trains+bulk+'<p>'+escapeText(g.source_gap+" · "+g.next_gate+" — "+gate[0])+'</p><p>'+escapeText(gate[2])+'</p>'+sourceLink(gate[3])+(g.points&&view==="matrix"?'<button class="link" id="drill">Inspect '+g.points+' points</button>':'')+'</article>';
+ $("detail").innerHTML='<article><div class="row"><strong>'+escapeText(g.id)+'</strong><button id="dismiss">Close</button></div>'+item+sizes+(view==="matrix"?outerTable(g)+localTable(g)+windTable(g)+opposingTable(g)+($("metric").value==="face"?experimentalTable(g,true)+experimentalTable(g):experimentalTable(g)+experimentalTable(g,true)):"")+extent+trains+bulk+'<p>'+escapeText(g.source_gap+" · "+g.next_gate+" — "+gate[0])+'</p><p>'+escapeText(gate[2])+'</p>'+sourceLink(gate[3])+(g.points&&view==="matrix"?'<button class="link" id="drill">Inspect '+g.points+' points</button>':'')+'</article>';
  $("detail").hidden=false;$("dismiss").onclick=()=>$("detail").hidden=true;
  if($("drill"))$("drill").onclick=()=>{pointGroup=g.id;filters.probes={};show("probes");$("tabs").scrollIntoView()};
  $("detail").scrollIntoView({block:"nearest"});
 }
 $("filters").onchange=e=>{filters[view][e.target.dataset.filter]=e.target.value;page=0;render()};
 $("tabs").onclick=e=>{if(e.target.dataset.view){pointGroup="";show(e.target.dataset.view)}};
-$("metric").onchange=()=>{page=0;render()};
+$("metric").onchange=()=>{
+ const sample=filters.matrix.sample,k=$("metric").value;
+ if((["mixed","filled","lost"].includes(sample)&&k!=="mixed")||(["face","sonicField","sonicHeld"].includes(sample)&&k!=="face")||(["opposed","open10","interrupted","turnCut","turnComplete","turnHeld"].includes(sample)&&k!=="opposed")||(["coflow","coTrains","coBulk"].includes(sample)&&k!=="coflow")||(["outer","outerReady"].includes(sample)&&k!=="outer")||(["local","pockets"].includes(sample)&&k!=="local")){
+  filters.matrix.sample=["face","mixed","coflow","opposed","local"].includes(k)?k:"";configure()
+ }else{page=0;render()}
+};
 $("reset").onclick=()=>{filters[view]={};pointGroup="";configure()};
-$("heat").onclick=e=>{const el=e.target.closest("button");if(el?.dataset.band){Object.assign(filters.matrix,{ambient:el.dataset.band,expansion:el.dataset.regime,sample:""});configure();$("filters").scrollIntoView({block:"nearest"})}};
+$("heat").onclick=e=>{const el=e.target.closest("button");if(el?.dataset.band){Object.assign(filters.matrix,{ambient:el.dataset.band,expansion:el.dataset.regime,sample:["face","mixed","coflow","opposed","local"].includes($("metric").value)&&el.className!=="idle"?$("metric").value:""});configure();$("filters").scrollIntoView({block:"nearest"})}};
 $("list").onclick=e=>{if(e.target.dataset.open!==undefined)detail(Number(e.target.dataset.open))};
 $("prev").onclick=()=>{page--;render()};$("next").onclick=()=>{page++;render()};
 $("download").onclick=()=>{
@@ -269,11 +432,25 @@ $("fullControls").innerHTML=table(["Parameter","Value","Cells","Shock end","Plum
  "<tr><td>"+escapeText(r.changed_parameter.replaceAll("_"," "))+"</td><td>"+r.value+"</td><td>"+r.cells+"</td>"+[r.shock_end_m,r.plume_end_m,r.axial_m,r.crosswind_drift_m,r.max_diameter_m,r.max_diameter_at_least_1pct_m].map(v=>"<td>"+(v==null?"—":v.toFixed(2)+" m")+"</td>").join("")+"<td>"+r.volume_at_least_1pct_m3.toLocaleString("en-US",{maximumSignificantDigits:5})+" m³</td><td>"+escapeText(r.extent_driver)+"</td></tr>"));
 function showBalances(){
  const mode=$("balanceScale").value,quantities=["mass","axial_momentum","transverse_momentum","energy"];
+ const lower=mode==="strip"||mode==="upstream";
+ $("stripInfo").hidden=!lower;
  const error=value=>value<=1e-11?"≤1e-11":value.toExponential(2);
+ const reported=value=>value==null?"—":lower?"≥"+value.toExponential(4):error(value);
  $("balances").innerHTML=table(["Samples","Cell","Shared faces","Original jump","Five-point jump","Mass","Axial momentum","Transverse momentum","Energy","Local check"],balances.map(r=>
   "<tr><td>"+r.samples+"</td><td>"+r.cell+"</td><td>"+fmt(r.shared_faces)+"</td><td>"+error(r.peak_jump_bound)+"</td><td>"+error(r.five_point_jump_bound)+"</td>"+
-  quantities.map(k=>"<td>"+error(r[mode+"_"+k+"_bound"])+"</td>").join("")+"<td>"+tag(r.local_check?"pass":"open",r.local_check?"pass":"fail")+"</td></tr>"));
+  quantities.map(k=>"<td>"+reported(r[mode+"_"+k+"_bound"])+"</td>").join("")+"<td>"+tag(r.local_check?"pass":"open",r.local_check?"pass":"fail")+"</td></tr>"));
 }
+function showWedges(){
+ const pct=n=>n<=1e-11?"≤1e-9%":(n*100).toFixed(3)+"%";
+ const check=v=>tag(v,v==="pass"?"pass":"fail");
+ const selected=wedges.filter(r=>r.samples===Number($("wedgeSamples").value));
+ $("wedgeTable").innerHTML=table(["Triangles","Pressure","Offset (Pa)","Local peak","Net mass","Net axial momentum","Net transverse momentum","Net energy","Local","Perimeter"],selected.map(r=>
+  "<tr><td>"+fmt(r.triangles)+"</td><td>"+escapeText(r.treatment)+"</td><td>"+(r.centerline_offset_Pa===""?"—":r.centerline_offset_Pa.toFixed(1))+"</td>"+
+  ["local_peak","net_mass","net_axial_momentum","net_transverse_momentum","net_energy"].map(k=>"<td>"+pct(r[k])+"</td>").join("")+
+  "<td>"+check(r.local_check)+"</td><td>"+check(r.perimeter_check)+"</td></tr>"));
+}
+$("wedgeSamples").onchange=showWedges;
+showWedges();
 $("balanceScale").onchange=showBalances;
 showBalances();
 $("flowCount").textContent=flow.filter(r=>r.local_check==="pass").length+" of "+flow.length+" local checks pass";
@@ -292,6 +469,30 @@ $("productCards").innerHTML=Object.values(plan.products).map(p=>'<h3 class="subh
 }).join("")+'</div>').join("");
 $("families").innerHTML=Object.entries(plan.nozzles).map(([id,[tier,desc,ref]])=>'<article><strong>'+axes.nozzle[id]+'</strong> &nbsp; '+tag(tier)+'<p>'+escapeText(desc)+'</p>'+sourceLink(ref)+'</article>').join("");
 $("gates").innerHTML=Object.entries(plan.gates).map(([id,[name,stage,exit,file]])=>'<article><div class="row"><h3><span class="code">'+id+'</span> &nbsp; '+name+'</h3>'+tag(stage,stage==="Now"||stage==="First"?"pass":stage==="Blocked"?"fail":stage==="Partial"?"mix":"idle")+'</div><p>'+escapeText(exit)+'</p>'+sourceLink(file)+'</article>').join("");
+if(location.hash==="#outer"){
+ $("metric").value="outer";
+ filters.matrix.sample="outer"
+}
+if(location.hash==="#local"){
+ $("metric").value="local";
+ filters.matrix.sample="local"
+}
+$("opposedLink").onclick=()=>{
+ $("metric").value="opposed";filters.matrix={sample:"opposed"};show("matrix");$("filters").scrollIntoView({block:"nearest"})
+};
+if(location.hash==="#opposed"){
+ $("metric").value="opposed";
+ filters.matrix.sample="opposed"
+}else if(location.hash==="#coflow"){
+ $("metric").value="coflow";
+ filters.matrix.sample="coflow"
+}else if(location.hash==="#inlet"){
+ $("metric").value="face";
+ filters.matrix.sample="face"
+}else if(location.hash==="#experimental"){
+ $("metric").value="mixed";
+ filters.matrix.sample="mixed"
+}
 show("matrix");
 </script>
 </html>

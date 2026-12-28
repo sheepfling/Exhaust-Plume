@@ -1,0 +1,30 @@
+{
+  "inputs_sha256": "a2029bf951fdd18d3cae9991c84e7523096272bd7dee5a74aba0cda7770c42ae",
+  "calculation_sha256": "3613223a58211e4cd1182945b44b76f9df06639e5a01fa0c71afdabcf9e697fc",
+  "production_claim_allowed": false,
+  "velocities_mps": [
+    37.5,
+    -37.5,
+    -0.75
+  ],
+  "settings": 232,
+  "fields": 696,
+  "comparison_cuts": 232,
+  "speed_cuts": 232,
+  "cycles": 12645,
+  "regions": 3480,
+  "disks": 4872,
+  "radii": 24360,
+  "probes": 24360,
+  "max_transfer_error": 4.314147727946249e-08,
+  "max_cell_error": 4.9812136415638975e-08,
+  "max_reach_error": 4.314147727946249e-08,
+  "max_entrainment_error": 5.295599514454352e-10,
+  "max_radius_error": 2.855233095407532e-06,
+  "max_fraction_error": 6.77366496226739e-11,
+  "max_temperature_error": 5.399192204436076e-11,
+  "max_density_error": 5.399169999975584e-11,
+  "max_mach_error": 1.2341383470726441e-10,
+  "max_velocity_error": 1.5040990675174726e-10,
+  "max_cut_error": 7.771561172376096e-16
+}

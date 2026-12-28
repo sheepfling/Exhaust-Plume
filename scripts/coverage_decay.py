@@ -1,6 +1,6 @@
 """Vary only the pressure stopping rule on extended 64-ring reference histories.
 
-This diagnostic is confined to trains supported by all nine pressure trials
+This diagnostic is confined to trains supported by all ten pressure trials
 at the guide's original criterion. The additional distances describe the
 pressure calculation alone. They are not recoupled full-plume estimates.
 """
@@ -44,7 +44,7 @@ def jobs(rows):
     march = config.march
     if (canonical_digest(config) != item['input_digest_sha256'] or item['train_status'] != fine.DECAY
         or march.rings != 64 or (march.pressure_tolerance, march.persistence_cells) != REFERENCE
-        or march.max_axial_distance_m is not None or config.with_pressure_checks(fine=True) != config):
+        or march.max_axial_distance_m is not None or config.with_pressure_checks(extended=True) != config):
       raise ValueError('Expected a reviewed reference train at '+item['case_id'])
     ####
     source = design_exit(config)
@@ -256,7 +256,7 @@ def summary(study):
   lines = [
     '### How much does the pressure cutoff change the train?', '',
     'The guide requires a pressure departure of at most 1% in every ring for two complete cycles.',
-    f'For the {len(cases):,} settings that meet this criterion on nine trials, extend the 64-ring',
+    f'For the {len(cases):,} settings that meet this criterion on ten trials, extend the 64-ring',
     'reference to test seven ways of declaring decay. The table gives medians over the settings',
     'that reach each limit. Each percentage compares the same setting with its guide value.', '',
     '| All rings within | Consecutive cycles | Reached | Cells | Path (m) | Change |',

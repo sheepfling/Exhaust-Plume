@@ -1,0 +1,32 @@
+{
+  "data_sha256": "086521622a7fe843b77685f8d56d7f30b7045710e639b72338b31b1ac8fcac04",
+  "launches": 125,
+  "withheld": 4,
+  "fields": 246,
+  "files": 984,
+  "meshes": 11320,
+  "components": 11566,
+  "triangles": 155376060,
+  "cells": 4184,
+  "shared_faces": 7876,
+  "inventory_error": 8.806e-8,
+  "partition_error": 1e-11,
+  "mirror_error": 1e-11,
+  "volumes": {
+    "band": {
+      "meshes": 2460,
+      "peak": 0.00336387,
+      "case_id": "alt-cone25-15km-mixed-radial-32-wy0.0-wz0.0"
+    },
+    "layer": {
+      "meshes": 492,
+      "peak": 0.000741139,
+      "case_id": "T2-roundM136-G2-over-mixed-radial-32-wy50.0-wz0.0"
+    },
+    "cell": {
+      "meshes": 8368,
+      "peak": 0.00366782,
+      "case_id": "alt-slender-10km-mixed-radial-32-wy0.0-wz0.0"
+    }
+  }
+}

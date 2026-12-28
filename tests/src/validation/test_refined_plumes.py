@@ -1,4 +1,4 @@
-"""Check the nine-trial estimates, independent bulk controls and both region viewers."""
+"""Check the ten-trial estimates, independent bulk controls and both region viewers."""
 
 from __future__ import annotations
 

@@ -1,10 +1,10 @@
 # Product suite candidate reconciliation v1
 
-Historical inventory started on 2026-12-15. Integration updated on 2026-12-25.
+Historical inventory started on 2026-12-15. Integration updated on 2026-12-28.
 
-Purpose: map the current integration work to product contracts, fidelity
-lanes, validation evidence, and remaining handoffs. This is an integration
-inventory, not a release audit.
+This inventory maps the integration work to product contracts, fidelity
+lanes, validation evidence and remaining handoffs. The release audit is
+separate.
 
 ## Unified local branch — 2026-12-25
 
@@ -24,27 +24,30 @@ December worktree. The original checkout is backed up locally in stash
 `76158b5d`, including its index and untracked files. Generated review PDFs
 remain outside the source tree. The original branches and tags are unchanged.
 
-### Checks and outstanding work
+### Local integration checks on December 28
 
-- Build the distributions and exercise the installed wheel with
-  `python3 -m scripts.check_build --offline --source-commit HEAD`.
-- Check the partition with `python3 -m scripts.test_lanes --check` and
-  run the local product checks with `python3 -m scripts.validate_product_lanes`.
-  Independent comparisons remain pending. Production release remains blocked.
+The [master matrix](product_suite_master_plan_v1.md) tracks the current
+plume coverage and remaining physical evidence. The counts below describe
+checks on the integrated work. The December 16 inventory is historical.
+
+- `python3 -m scripts.test_lanes --check` assigns 324 modules to 13
+  lanes. The local product checks pass with independent comparisons
+  still pending. Run them with `python3 -m scripts.validate_product_lanes`.
+- The earlier planar and reflected failures have been investigated.
+  All 975 other tests in the planar solver group and all 395 reflected
+  cases passed in the integration runs. The [global coupling study](design/moc_all_subsonic_global_coupling_adr_v1.md)
+  records the unresolved physical limits.
+- The [whitepaper figures](whitepaper/REPRODUCING.md) now reproduce
+  the decreasing conservative residual. The failed remesh remains in
+  the decision history. Its proposed vertices stay outside the accepted
+  solution. The sensitivity study regenerates separately.
 - Rebuild the interactive demo with
   `python3 scripts/generate_visualization_demo.py --skip-stills`.
   Open `build/visualization-demo/index.html` locally.
-- Eleven lanes passed together on Python 3.12 with 1,146 tests. The remaining
-  lanes are `planar-moc-primitives-v1` and `governance-and-validation-v1`.
-  Eight targeted planar solver modules reproduced 90 failures on the December
-  checkpoint. The reflected-domain suite was only partially run. Keep signed
-  shock geometry, conservation thresholds and the physical admission gates
-  intact when investigating the remaining cases.
-- The archived whitepaper figure payloads match their historical manifest.
-  Reproduction with the merged sources stops when the moving-interface solver
-  rejects the expected residual update. The archived source hashes therefore
-  differ from this checkout. Use an isolated output directory for experiments.
-  The sensitivity study has its own regenerated manifest.
+- To verify the source distribution and installed wheel for an exact
+  committed candidate, run
+  `python3 -m scripts.check_build --offline --source-commit HEAD`.
+  Provider comparisons and the release audit remain open.
 
 ## Inventory refresh — 2026-12-16
 

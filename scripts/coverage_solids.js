@@ -6,8 +6,11 @@ function shade(f){
 function solid(ref,segments=96,inside=null,half=false){
  const vertices=[],indices=[],spans=[];
  const outside=disks(ref),inner=inside?disks(inside):[];
- if(inside&&(ref.source!==inside.source||inside[1]!==ref[1]||inner.at(-1)[3]!==0))
-  throw Error('The core must end on the axis of the same sweep.');
+ // An interrupted sweep may end while both radii are still positive.
+ // In that case the two rings must end on the same disk.
+ if(inside&&(ref.source!==inside.source||inside[1]!==ref[1]||
+             (inner.at(-1)[3]!==0&&inside[2]!==ref[2])))
+  throw Error('The inner wall must close on the axis or share the final section.');
  // A dilute layer can disappear in a compression and open again. Each
  // contiguous interval has its own closed mesh, even for a single shared
  // rim at the junction. No wall spans the unoccupied portion of a band.
@@ -24,7 +27,7 @@ function solid(ref,segments=96,inside=null,half=false){
  if(!ranges.length)throw Error('Empty solid.');
  // If the inner tip touches the center of the final outer cap, use two
  // closed halves. A single vertex there would have two disconnected fans.
- const contact=inside&&inside[2]===ref[2]&&outside.at(-1)[3]>0;
+ const contact=inside&&inside[2]===ref[2]&&inner.at(-1)[3]===0&&outside.at(-1)[3]>0;
  const cut=half||contact,n=cut?segments/2:segments;
  function vertex(x,y,z){vertices.push(x,y,z);return vertices.length/3-1}
  const ring=(x,y,t,r)=>{
@@ -59,19 +62,29 @@ function solid(ref,segments=96,inside=null,half=false){
   for(let i=start;i<=end;i++){
    const [x,y,t,r]=outside[i],b=ring(x,y,t,r),ri=inner[i]?.[3]||0;
    const d=ri===r?b:cut||i===start||i===end||i<inner.length?ring(x,y,t,ri):null;
+   // Every partition of a cut disk uses the same concentric rings.
+   // Otherwise float32 rounding of a tilted plane can give different
+   // caps to the layer and to the collection of concentration bands.
+   const extra=i===end&&i===outside.length-1&&ref.endRadii?
+     ref.endRadii.filter(v=>v>ri&&v<r).map(v=>ring(x,y,t,v)):[];
    if(i>start){
     wall(outerWall,b,false);
     if(i<inner.length)wall(innerWall,d,true);
     if(cut){
      for(const j of [0,-1]){
       const a=outerWall.at(j),p=b.at(j),u=innerWall.at(j),v=d.at(j);
-      face(a,p,u,j===-1);face(p,v,u,j===-1)
+      face(a,p,u,j===-1);
+      let edge=p;
+      for(const row of extra){face(edge,row.at(j),u,j===-1);edge=row.at(j)}
+      face(edge,v,u,j===-1)
      }
     }
    }
    if((i===start||i===end)&&b.length>1&&d!==b){
-    if(d.length!==1)throw Error('Open annular cap.');
-    cap(b,d[0],i===start)
+    let edge=b;
+    for(const row of extra){wall(edge,row,i===start);edge=row}
+    if(d.length===1)cap(edge,d[0],i===start);
+    else wall(edge,d,i===start)
    }
    outerWall=b;innerWall=d
   }

@@ -32,6 +32,19 @@ def with_section_geometry(template):
   if template.count(solids) != 1:
     raise ValueError('Expected one section solids marker')
   ####
+  if '/* COORDINATES */' in template:
+    for marker, ext in [('/* COORDINATES */', '.js'), ('/* COORDINATE_STYLES */', '.css')]:
+      if template.count(marker) != 1:
+        raise ValueError('Expected one set of plume coordinate controls')
+      ####
+      script = Path(__file__).with_name('coverage_bounds'+ext)
+      template = template.replace(marker, script.read_text(encoding='utf-8').rstrip())
+    ####
+  ####
+  paired = '/* PAIRED_PARTS */'
+  if paired in template:
+    template = template.replace(paired, Path(__file__).with_name('coverage_paired_parts.js').read_text(encoding='utf-8').rstrip())
+  ####
   return template.replace(solids, Path(__file__).with_name('coverage_solids.js').read_text(encoding='utf-8').rstrip())
 ####
 
@@ -68,7 +81,66 @@ def _unpack(blob, size):
 ####
 
 
-def _encode(rows):
+def _compact_words(values):
+  """Encode second differences of the original binary32 words, preserving every bit.
+
+  Zigzag maps small changes of either sign to small unsigned integers.
+  Each 16-bit prefix carries a literal below 0xc000, the high bits of
+  a longer value, or 0xffff for a full 32-bit word. The low bytes of
+  longer values and the full words follow the prefixes in separate runs.
+  """
+  words = np.asarray(values, dtype='<f4').view('<u4')
+  d = np.diff(words, n=2, prepend=np.zeros(2, dtype='<u4')).astype('<u4', copy=False).view('<i4')
+  codes = ((d << 1) ^ (d >> 31)).astype('<u4', copy=False)
+  wide = codes >= 0x3fff00
+  longer = (codes >= 0xc000) & ~wide
+  prefix = codes.astype('<u2')
+  prefix[longer] = 0xc000+(codes[longer] >> 8)
+  prefix[wide] = 0xffff
+  return prefix.tobytes()+codes[longer].astype('u1').tobytes()+codes[wide].tobytes()
+####
+
+
+def _expand_words(blob, size):
+  if len(blob) < 2*size:
+    raise ValueError('Truncated section prefixes')
+  ####
+  codes = np.frombuffer(blob, dtype='<u2', count=size).astype('<u4')
+  wide = codes == 0xffff
+  longer = (codes >= 0xc000) & ~wide
+  n = int(longer.sum())
+  if len(blob) != 2*size+n+4*int(wide.sum()):
+    raise ValueError('Invalid length of compact sections')
+  ####
+  low = np.frombuffer(blob, dtype='u1', offset=2*size, count=n)
+  codes[longer] = ((codes[longer]-0xc000) << 8) | low
+  codes[wide] = np.frombuffer(blob, dtype='<u4', offset=2*size+n)
+  if np.any(codes[longer] < 0xc000) or np.any(codes[wide] < 0x3fff00):
+    raise ValueError('Invalid compact section prefix')
+  ####
+  diff = (codes >> 1) ^ -(codes & 1)
+  return diff.cumsum(dtype=np.uint32).cumsum(dtype=np.uint32).astype('<u4', copy=False).view('<f4')
+####
+
+
+def compact_sections(encoded):
+  """Shorten a large atlas record without resampling or changing a shared rim."""
+  count, spans, text = encoded
+  if text.startswith(('~', '!')):
+    return encoded
+  ####
+  size = sum(spans[1::2])-sum(spans[::2])
+  data = _unpack(b64decode(text, validate=True), size)
+  compact = _compact_words(data)
+  if _expand_words(compact, size).tobytes() != data.tobytes():
+    raise ValueError('Changed coordinates in compact plume')
+  ####
+  short = '~'+b64encode(compact).decode('ascii')
+  return [count, spans, short] if len(short) < len(text) else encoded
+####
+
+
+def _encode(rows, *, precise=False):
   """Column major floats. Omit straight zeros and identical arcs of adjacent radii."""
   spans, contents = [], []
   for i, column in enumerate(rows.T):
@@ -77,6 +149,10 @@ def _encode(rows):
     stop = int(different[-1])+1 if different.size else 0
     spans.extend((start, stop))
     contents.append(column[start:stop])
+  ####
+  if precise:
+    raw = np.concatenate(contents).astype('<f8', copy=False).tobytes()
+    return [len(rows), spans, '!'+b64encode(raw).decode('ascii')]
   ####
   blob = _pack(np.concatenate(contents))
   return [len(rows), spans, b64encode(blob).decode('ascii')]
@@ -96,7 +172,16 @@ def decode_sections(encoded):
     ####
     size += stop-start
   ####
-  data = _unpack(b64decode(text, validate=True), size)
+  if text.startswith('!'):
+    data = np.frombuffer(b64decode(text[1:], validate=True), dtype='<f8')
+    if len(data) != size:
+      raise ValueError('Incorrect double precision section length')
+    ####
+  elif text.startswith('~'):
+    data = _expand_words(b64decode(text[1:], validate=True), size)
+  else:
+    data = _unpack(b64decode(text, validate=True), size)
+  ####
   rows = np.zeros((count, 3+len(SURFACES)))
   used = 0
   for i in range(rows.shape[1]):
@@ -229,13 +314,13 @@ def _support(radii, intervals):
 ####
 
 
-def _sample_sweep(s, radii, points, widths, keep, cells):
+def _sample_sweep(s, radii, points, widths, keep, cells, *, precise=False):
   """Restore native sections if a shortcut through a turn loses the disk separation guarantee."""
   while True:
     picked = _select(s.arc_m, points, widths, keep, cells)
     angle = np.arctan2(s.tangent[picked, 1], s.tangent[picked, 0])
     rows = np.column_stack((s.center_m[picked, :2], angle, radii[picked]))
-    encoded = _encode(rows.astype('<f4'))
+    encoded = _encode(rows, precise=True) if precise else _encode(rows.astype('<f4'))
     data = decode_sections(encoded)
     zero = np.zeros(len(data))
     origin = np.column_stack((data[:, :2], zero))
@@ -259,7 +344,29 @@ def _sample_sweep(s, radii, points, widths, keep, cells):
 ####
 
 
-def sample_sections(flow, cuts):
+def _rim_distances(arc, points, picked, rims):
+  """Compare each native rim to the interpolation of its two decoded neighbours."""
+  upper = np.clip(np.searchsorted(picked, np.arange(len(arc))), 1, len(picked)-1)
+  i, j = picked[upper-1], picked[upper]
+  t = (arc-arc[i])/(arc[j]-arc[i])
+  model = rims[upper-1]+t[:, None, None]*(rims[upper]-rims[upper-1])
+  return np.sqrt(_errors(points-model))
+####
+
+
+def _same_support(radii, picked, data):
+  """Every stored annulus must start and stop on its original contact disks."""
+  for (out, inner), (coarse, bore) in zip(_shells(radii), _shells(data[:, 3:]), strict=True):
+    contacts = [(picked[a], picked[b]) for a, b in _openings(coarse, bore)]
+    if contacts != _openings(out, inner):
+      return False
+    ####
+  ####
+  return True
+####
+
+
+def sample_sections(flow, cuts, *, strict_rims=False, retain=()):
   """Validate the compressed sweep and measure the actual error after float conversion."""
   s = flow.sections
   if np.any(s.center_m[:, 2] != 0.) or np.any(s.tangent[:, 2] != 0.):
@@ -279,34 +386,57 @@ def sample_sections(flow, cuts):
     raise ValueError('Unordered native gas radii')
   ####
   arc, center, tangent = s.arc_m, s.center_m, s.tangent
-  intervals = [(c.start_station, c.end_station) for c in flow.core.cells]
+  intervals = [(c.start_station, c.end_station) for c in flow.core.cells[:flow.completed_cells]]
   keep, ends, cells = _support(radii, intervals)
+  keep.update(retain)
   widths = 2*radii.max(axis=0)
   widths[widths == 0.] = np.inf
   points = _rims(center, tangent, radii)
-  picked, encoded, data, rims = _sample_sweep(s, radii, points, widths, keep, cells)
-  for (out, inner), (coarse, bore) in zip(_shells(radii), _shells(data[:, 3:]), strict=True):
-    contacts = [(picked[a], picked[b]) for a, b in _openings(coarse, bore)]
-    if contacts != _openings(out, inner):
-      raise ValueError('A sampled band changed its support at '+flow.case.case_id)
+  limit = TOLERANCE if strict_rims else 1.1*TOLERANCE
+  # Keep the final pair of nearly touching tilted planes in double
+  # precision. Rounding their positions can reverse the separation.
+  precise = flow.stop == 'counterflow-section-limit'
+  while True:
+    picked, encoded, data, rims = _sample_sweep(s, radii, points, widths, keep, cells, precise=precise)
+    # Measure the decoded sweep. Float32 rounding can tip a nearly exact
+    # shortcut over its limit, especially far along a curved centreline.
+    distance = _rim_distances(arc, points, picked, rims)
+    missed = np.any(distance > limit*widths, axis=1)
+    for a, b, width in cells:
+      missed[a:b+1] |= distance[a:b+1, 0] > limit*width
     ####
+    if not missed.any():
+      if _same_support(radii, picked, data):
+        break
+      ####
+      if precise:
+        raise ValueError('A sampled band changed its support at '+flow.case.case_id)
+      ####
+      # Two distinct radii at a nearly closed band can round to the same
+      # float even when both rim errors pass. Recheck all shared surfaces
+      # in double precision before accepting any contact or cell boundary.
+      precise = True
+      continue
+    ####
+    if np.any(missed[picked]):
+      if precise:
+        raise ValueError('Insufficient preview precision for '+flow.case.case_id)
+      ####
+      # A long, narrow following jet can lose more than one rim tolerance
+      # in the axial coordinate alone. Refining the station set cannot help.
+      precise = True
+      continue
+    ####
+    keep.update(np.flatnonzero(missed))
   ####
-  # Check the actual quantized preview on every native section.
-  upper = np.clip(np.searchsorted(picked, np.arange(len(arc))), 1, len(picked)-1)
-  i, j = picked[upper-1], picked[upper]
-  t = (arc-arc[i])/(arc[j]-arc[i])
-  model = rims[upper-1]+t[:, None, None]*(rims[upper]-rims[upper-1])
-  distance = np.sqrt(_errors(points-model))
   maximum = float(np.max(distance.max(axis=0)/widths))
   offsets = {index: slot for slot, index in enumerate(picked)}
-  outlines = {key: [j, 0, offsets[k]] for key, (j, k) in ends.items() if key == 'all' or flow.end_m is not None}
+  outlines = {key: [j, 0, offsets[k]] for key, (j, k) in ends.items() if key == 'all' or flow.end_m is not None
+              or flow.case.wind_mps[0] < 0.}
   traces = []
   for a, b, width in cells:
     error = float(np.max(distance[a:b+1, 0])/width)
     traces.append(([0, offsets[a], offsets[b]], error))
-  ####
-  if max(maximum, *(e for _, e in traces), 0.) > 1.1*TOLERANCE:
-    raise ValueError('Insufficient preview precision for '+flow.case.case_id)
   ####
   return encoded, outlines, traces, maximum
 ####

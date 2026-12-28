@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How does spreading change the gas?</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f6f6;color:#122e42;font:16px/1.48 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header{background:#132f40;color:white}header>div,main{max-width:1190px;width:94%;margin:auto}header>div{padding:22px 0 26px}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(26px,4vw,41px);line-height:1.15;margin:6px 0;letter-spacing:-.038em}h2{font-size:21px;letter-spacing:-.02em}
+header p{color:#d9ebf1}header .over{font-size:12px;font-weight:750;color:#9bdbce;letter-spacing:.15em}
+main{padding:17px 0 44px}section,details{background:white;border:1px solid #cee0e4;border-radius:12px;margin:0 0 15px;padding:18px 22px}
+label,.micro,.caption{color:#476073;font-size:14px}label{font-weight:650;display:grid;gap:4px}
+select,button,input{accent-color:#086854}select,button{font:inherit;color:#17374a;background:white;min-height:41px;max-width:100%;border:1px solid #a1b9c3;padding:7px 10px;border-radius:7px}
+button{font-size:14px;font-weight:650;cursor:pointer}button:hover{background:#e1f3ef}
+select{width:100%;font-size:15px}button:disabled,select:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:3px solid #00836e;outline-offset:2px}a{color:#075f81}
+.filters{display:grid;grid-template-columns:1fr 2fr 1fr 1.25fr;gap:14px;align-items:end}
+.bar{display:flex;gap:12px 18px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+#status{margin:14px 0 0;background:#edf6f5;border-left:4px solid #007564;padding:10px 13px;font-size:15px;border-radius:2px 7px 7px 2px}
+#status.warn{background:#fff5e5;border-color:#b97113}
+.legend{display:flex;flex-wrap:wrap;font-size:13px;gap:4px 20px;margin-top:6px}
+.legend span{display:flex;align-items:center;gap:7px}
+.legend span:before{content:"";width:21px;border-top:3px solid var(--mark)}
+.legend .area:before{border-width:11px}
+.legend span.dashed:before{border-style:dashed none none}
+figure{margin:5px 0}svg{display:block;width:100%;touch-action:pan-y;cursor:crosshair}
+svg text{fill:#456275;font:12px system-ui,sans-serif}
+svg .head{font-weight:700;fill:#15344a}svg path,svg polyline{stroke-linejoin:round}
+.cursors{display:grid;grid-template-columns:auto minmax(50px,1fr) auto;gap:14px;align-items:center;margin:0 0 12px}
+.cursors label{width:100%}.cursors output{font-weight:700}#cursor{min-width:0;width:100%;margin:0}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.cards>div{background:#f3f7f8;padding:10px 14px;border-radius:7px}
+.cards b{display:block;font-size:clamp(17px,2.3vw,23px);font-weight:640;letter-spacing:-.025em;line-height:1.32}
+.cards small,.tag{font-size:13px;color:#465f70}summary{cursor:pointer;font-size:17px;font-weight:700}
+.table{overflow:auto;margin-top:10px}table{border-collapse:collapse;white-space:nowrap;width:100%;font-size:14px}
+th,td{text-align:right;border-bottom:1px solid #d7e4e9;padding:8px 10px}th{font-weight:680;color:#405d70}
+th:first-child,td:first-child{text-align:left}.table button{min-height:30px;padding:4px 9px;font-size:13px}tr.active{background:#e0f3ef}
+#scores{margin:9px 0}.note{margin-top:10px}.small{font-size:14px;color:#426075}details p{margin:9px 0 0}
+[hidden]{display:none!important}a,span,button,div{overflow-wrap:anywhere}
+@media(max-width:840px){.filters,.cards{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}section,details{padding:14px}.cursors{gap:9px}.cards b{font-size:20px}}
+@media(max-width:500px){.filters{gap:10px}.filters label:nth-child(2),.filters label:last-child{grid-column:1/-1}
+.filters label:nth-child(3){grid-column:2;grid-row:1}.cards>div{padding:9px}.cards{gap:6px}.cards b{font-size:18px}
+.cursors{grid-template-columns:1fr auto;gap:6px}.cursors label{grid-column:1/-1;grid-row:1}h2{font-size:19px}button{font-size:13px}}
+.controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.intro{max-width:870px}.bar .micro{flex-basis:100%}
+.good{color:#00654b}.warn{color:#844407}td b{font-weight:700}.caption{max-width:85ch}td:first-child,th:first-child{position:sticky;left:0;background:white}tr.active td:first-child{background:#e0f3ef}
+@media(max-width:500px){header .over{letter-spacing:.09em;font-size:10px}.cards>div{min-width:0}header>div{padding-top:16px}.legend{gap:4px 12px}.table td,.table th{padding:6px 7px}}
+.filters{grid-template-columns:1fr 1.4fr 1fr 1fr}
+#bars{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:17px}.bars{background:#f6f9fa;border-radius:8px;padding:14px 17px 17px}
+.bars h3{font-size:16px;color:#193e54;line-height:1.25;margin:0 0 10px}.line{display:grid;grid-template-columns:98px minmax(20px,1fr) 90px;gap:8px;align-items:center;font-size:13px;margin:7px 0 0}
+.line b{text-align:right;white-space:nowrap}.track{background:#e4eef0;border-radius:2px}.value{height:15px;border-radius:2px}
+.line b,.line span{line-height:1.2}.subhead{margin-top:18px}.cards{margin:12px 0}
+h2+small{font-size:14px}p+div.controls{margin-top:12px}.pick{text-align:left;min-width:125px}
+#score td.bad{background:#fff0dd;color:#853808}#score td.better{background:#ddf4ed;color:#085f4a}
+.bar select{width:auto;min-height:31px}.minor{color:#3f5f73;font-size:14px}.flag{background:#fff7e9;border-radius:4px;padding:9px}
+@media(max-width:900px){#bars{grid-template-columns:1fr;gap:10px}.filters{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+@media(max-width:500px){.line{grid-template-columns:67px minmax(15px,1fr) 87px;font-size:12px;gap:5px}.bars{padding:12px 10px}.bar{gap:8px}td:first-child,th:first-child{max-width:137px;white-space:normal}#grid th:first-child{min-width:121px}.pick{min-width:0;width:100%}}
+</style></head>
+<body>
+<header><div><p class="over">PLUME SIZE &nbsp; / &nbsp; MIXING SENSITIVITY</p>
+<h1>How does spreading change the gas?</h1>
+<p class="intro">Compare the same jet with different radial distributions of exhaust. The air intake, velocity law and pressure cells stay fixed. The concentration, temperature, density and occupied space can change.</p></div></header>
+<main>
+<section aria-label="Choose a source">
+<div class="filters">
+<label>Source<select id="family"></select></label>
+<label>Condition<select id="condition"></select></label>
+<label>Exhaust by mass<select id="level">
+<option value="0.5">At least 50%</option><option value="0.1" selected>At least 10%</option>
+<option value="0.05">At least 5%</option><option value="0.01">At least 1%</option></select></label>
+<label>Mixing rings<select id="resolution"><option>64</option><option selected>128</option><option>256</option></select></label>
+</div>
+<p id="status" aria-live="polite"></p>
+<div class="cards" id="snapshot"></div>
+<div class="bar"><h2>Dimensions of the selected gas</h2><label>Length units<select id="units"><option value="metres">Meters</option><option value="D">Exit diameters</option></select></label></div>
+<div id="bars"></div>
+<p class="caption note" id="window"></p>
+<p class="caption note">Reference uses the current annuli. Linear averages the same two profiles over common mass intervals. Spread keeps that averaging rule and distributes exhaust more broadly than speed. Compare Linear with Spread to isolate the change of profile.</p>
+</section>
+<section>
+<div class="bar"><h2>What does the region contain?</h2><button id="save">Save all regions · CSV</button></div>
+<p class="caption note">Length follows the centerline. Width is the largest diameter perpendicular to it. Spans cover every occupied disk along each coordinate. The x axis follows the nozzle.</p>
+<div class="table"><table id="geometry" aria-label="Dimensions, spans and gas mass"></table></div>
+<div class="bar subhead"><h2>Gas properties</h2>
+<label>Statistic<select id="stat"><option value="mean">Volume mean</option><option value="minimum">Minimum</option><option value="maximum">Maximum</option></select></label></div>
+<div class="table"><table id="properties" aria-label="Local gas properties"></table></div>
+<p class="micro note">Pressure is static and temperature is in kelvin. Means weight each gas element by volume. The masses above integrate density over the same volume.</p>
+</section>
+<section id="measured">
+<div class="bar"><h2>What do measurements support?</h2><button id="saveErrors">Save all errors · CSV</button></div>
+<p class="caption note" id="about"></p>
+<div id="events">
+<h3 class="subhead">Last measured crossings</h3>
+<p class="micro note">Distances in exit diameters. These rows show all thresholds with a measured crossing for this source. A tracer signal and exhaust mass fraction can reach the same percentage at different distances.</p>
+<div class="table"><table id="crossings" aria-label="Last crossings with a measurement"></table></div>
+</div>
+<h3 class="subhead">Root mean square errors</h3>
+<p class="micro note">Smaller is closer. The change in the last column compares Spread to Linear. A dash leaves missing or unmatched observations open. Counts are paired values over requested values.</p>
+<div class="table"><table id="score" aria-label="Errors at the measured points"></table></div>
+</section>
+<section>
+<div class="bar"><h2>Compare all sources</h2>
+<label>Show<select id="field">
+<option value="end_m">Path length</option><option value="width_m">Maximum width</option><option value="volume_m3">Volume</option>
+<option value="mean_temperature_K">Mean temperature</option><option value="mean_mach">Mean Mach</option><option value="mean_density_kgpm3">Mean density</option>
+<option value="mean_pressure_Pa">Mean pressure</option><option value="exhaust_kg">Exhaust mass</option>
+</select></label></div>
+<p id="comparison" class="caption note"></p>
+<div class="table"><table id="grid" aria-label="Change by source"></table></div>
+</section>
+<details>
+<summary>What was checked?</summary>
+<p id="verdict"></p>
+<p>Use cumulative flowing mass measured inward from the rim. Speed rises linearly until its peak. The concentration shape uses a power of 1 for Linear and 0.7 for Spread. Normalize each profile to the required mean, adding a pure plateau where needed. Both use the same boundaries for velocity and composition. The speed distribution in radius can still change as density changes.</p>
+<p>Temperature follows from total enthalpy and the local speed. Density follows from pressure, temperature and composition. Recompute each annulus area to carry its assigned mass. Integrate the resulting field to check total mass, exhaust, vector impulse including pressure, and energy. The last column also checks the gas law, Mach number and total enthalpy.</p>
+<div class="table"><table id="checks" aria-label="Maximum errors through all stations"></table></div>
+<p>Changing the shape alone cannot determine the final recovery of a real plume. These tests compare the same reference window. They leave the original sizing product in place. The measured data were already known when the alternatives were chosen.</p>
+<p><button id="saveChecks">Save all checks · CSV</button></p>
+</details></main>
+<script>
+'use strict';
+const C=/* SCALAR_COMPARISON */;
+const $=id=>document.getElementById(id),T=(id,v)=>{$(id).textContent=v};
+const add=(parent,tag,str)=>{const el=document.createElement(tag);el.textContent=str;parent.append(el);return el};
+const f=(v,n=3)=>Number.isFinite(v)?v.toFixed(n):'—',sum=a=>a.reduce((s,x)=>s+x,0);
+function cards(id,items){
+ const root=$(id);root.replaceChildren();
+ for(const [key,value,info] of items){
+  const box=add(root,'div','');add(box,'small',key);add(box,'b',value);add(box,'small',info)
+ }
+}
+function table(id,head,rows){
+ const t=$(id);t.replaceChildren();
+ const h=t.createTHead().insertRow();for(const key of head)add(h,'th',key).scope='col';
+ const body=t.createTBody();
+ for(const fields of rows){
+  const tr=body.insertRow();
+  for(const v of fields){
+   if(typeof v==='function')v(tr.insertCell(),tr);else add(tr,'td',v)
+  }
+ }
+}
+function csv(name,data){
+ const columns=[...new Set(data.flatMap(d=>Object.keys(d)))],q=x=>'"'+String(x??'').replaceAll('"','""')+'"';
+ const output=[columns,...data.map(d=>columns.map(k=>q(d[k])))].map(r=>r.join(',')).join('\r\n')+'\r\n';
+ const a=document.createElement('a');a.download=name+'.csv';
+ a.href=URL.createObjectURL(new Blob([output],{type:'text/csv;charset=utf-8'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)
+}
+const family=$('family'),condition=$('condition'),resolution=$('resolution'),level=$('level'),units=$('units'),field=$('field'),stat=$('stat');
+const group=t=>t.source.split('-')[0];
+const names={slow:'Dowling',helium:'Helium',sandia:'Sandia',stanford:'Stanford',thx5:'NASA Glenn',train:'Pressure cells'};
+const method={native:'Reference',linear:'Linear',spread:'Spread'};
+const tone={native:'#315e9c',linear:'#738895',spread:'#007f6a'};
+const conditionLabel=t=>{
+ const [base,caseId]=t.source.split('-');
+ if(base==='slow')return 'Re '+(+caseId).toLocaleString('en-US');
+ if(base==='helium')return 'Into still air';
+ if(base==='sandia')return '9.2 m/s coflow';
+ if(base==='stanford')return '2.95 m/s crosswind';
+ if(base==='thx5')return 'THX5 '+caseId;
+ return {still:'Still air',across:'50 m/s across',following:'50 m/s along',oblique:'40 along, 30 across'}[caseId]
+};
+const info={
+ slow:'Two low-speed straight-jet fits from Dowling. The half-radius is reported for the lower Reynolds number. The fit stops short of the 1% boundary.',
+ helium:'A 6.12 mm helium jet at 72.5 m/s in still air. The published straight-jet fits cover 50 to 120 exit diameters. Compare both radial widths over the last four stations.',
+ sandia:'The Sandia propane jet in a following stream. Both velocity channels and repeated measurement positions count. The measured 10% centerline crossing lies beyond the survey.',
+ stanford:'An optically seeded jet in a crosswind. The measurements distinguish a flush and a projecting pipe. Both use the same calculated plume. The optical signal depends on local density.',
+ thx5:'NASA Glenn THX5 measurements at the registered probe locations for a pressure-matched nozzle. Widths count only when both the data and the model resolve them.'
+};
+const cols={axis_fraction:'Axis fraction',axis_speed_ratio:'Axis speed / exit speed',fraction_radius_over_x:'Scalar half-radius / x',speed_radius_over_x:'Speed half-radius / x',fraction_radius_D:'Scalar half-radius / D',axis_mass_fraction:'Axis fraction',radial_mass_fraction:'Radial fraction',axis_jet_seed_mps:'Axis, jet seed (m/s)',axis_air_seed_mps:'Axis, air seed (m/s)',radial_jet_seed_mps:'Radial, jet seed (m/s)',radial_air_seed_mps:'Radial, air seed (m/s)',axis_density_kgpm3:'Axis density (kg/m³)',radial_density_kgpm3:'Radial density (kg/m³)',width_D:'Full width / D',axis_mps:'Axis speed (m/s)',radial_mps:'Axial speed off axis (m/s)',axis_K:'Axis temperature (K)',radial_K:'Radial temperature (K)',axis_kgm3:'Axis density (kg/m³)',radial_kgm3:'Radial density (kg/m³)',hot_radius_D:'Hot half-radius / D',velocity_width_D:'Velocity width / D'};
+for(const [pos,name] of [['flush','Flush'],['projecting','Projecting']]){
+ for(const [k,txt] of [['penetration_D','penetration / D'],['peak_tracer','peak tracer'],['width_D','width / D']])cols[pos+'_'+k]=name+' '+txt
+}
+const keys=[...new Set(C.trials.map(t=>group(t)))];
+for(const k of keys)family.add(new Option(names[k],k));
+const nf=(x,s=4)=>!Number.isFinite(x)?'—':x!==0&&(Math.abs(x)<.0001||Math.abs(x)>=1e7)?x.toExponential(s-1):Number(x.toPrecision(s)).toLocaleString('en-US',{maximumSignificantDigits:s});
+const pct=x=>Number.isFinite(x)?nf(100*x)+'%':'—';
+const compare=(a,b)=>Number.isFinite(a)&&b>0?(a>b?'+':'')+f(100*(a/b-1),1)+'%':'—';
+const unit=()=>units.value==='D'?'D':'m';
+const dimension=k=>k==='volume_m3'?3:k.endsWith('_m')?1:0;
+const scale=(t,k)=>unit()==='D'?t.diameter_m**dimension(k):1;
+const suffix=k=>({mean_temperature_K:'K',mean_density_kgpm3:'kg/m³',exhaust_kg:'kg',mean_pressure_Pa:'Pa'}[k]||[ '',unit(),unit()+'²',unit()+'³'][dimension(k)]);
+const find=(p,y=+level.value)=>p?.regions.find(z=>z.level===y);
+const display=(t,r,k,withUnit=false)=>r?(k==='end_m'&&r.censored?'≥ ':'')+nf(r[k]/scale(t,k))+(withUnit?' '+suffix(k):''):'—';
+const visible=()=>C.trials.filter(t=>t.nodes===+resolution.value);
+let selected,regions;
+function menu(wanted){
+ const set=visible().filter(t=>group(t)===family.value);
+ condition.replaceChildren();
+ for(const t of set)condition.add(new Option(conditionLabel(t),t.source));
+ if(set.some(t=>t.source===wanted))condition.value=wanted
+}
+function choose(key){
+ const row=visible().find(t=>t.source===key)||visible()[0];
+ family.value=group(row);menu(row.source);draw()
+}
+function restore(){
+ const url=new URLSearchParams(location.hash.slice(1));
+ for(const s of [resolution,level,field,units,stat]){
+  const value=url.get(s.id);if([...s.options].some(o=>o.value===value))s.value=value
+ }
+ choose(url.get('case')||'stanford')
+}
+function address(){
+ const params=new URLSearchParams({case:condition.value});
+ for(const s of [resolution,level,field,units,stat])params.set(s.id,s.value);
+ try{history.replaceState(null,'','#'+params)}catch{}
+}
+function bars(){
+ const root=$('bars');root.replaceChildren();
+ for(const [k,title] of [['end_m','Path length'],['width_m','Maximum width'],['volume_m3','Volume'],['exhaust_kg','Exhaust mass']]){
+  const max=Math.max(...regions.map(r=>r?.[k]||0)),part=add(root,'div','');part.className='bars';
+  add(part,'h3',title+' · '+suffix(k));
+  selected.profiles.forEach((v,i)=>{
+   const r=regions[i],line=add(part,'div','');line.className='line';add(line,'span',method[v.method]);
+   const track=add(line,'div','');track.className='track';
+   if(r){const value=add(track,'div','');value.className='value';value.style.background=tone[v.method];value.style.width=(100*r[k]/max)+'%'}
+   add(line,'b',display(selected,r,k))
+  })
+ }
+}
+function principles(){
+ const t=selected,rows=t.profiles,spread=regions[2],original=regions[0];
+ const cells=t.cycles?t.cycles+' cycles to '+nf(t.pressure_end_m/scale(t,'end_m'))+' '+unit()+' · 9∶1 round nozzle at 14.45 kPa, 800 K supply':'No pressure train';
+ const dz=spread?compare(spread.end_m,regions[1].end_m):'—';
+ cards('snapshot',[['Exit diameter',nf(1000*t.diameter_m)+' mm','Wind in m/s  ('+t.wind_mps.join(', ')+')'],
+ ['Reference path',display(t,original,'end_m',true),original.censored?'Reference reaches last disk':pct(+level.value)+' exhaust or more'],
+ ['Spread path',display(t,spread,'end_m',true),!spread?'No admitted field':spread.censored?'Spread reaches last disk':regions[1].censored?'Linear reaches last disk':dz+' vs Linear'],
+ ['Spread width',display(t,spread,'width_m',true),spread?compare(spread.width_m,regions[1].width_m)+' vs Linear':'No admitted field']]);
+ const reason=rows[2].reason;
+ T('status',names[group(t)]+' · '+conditionLabel(t)+' · '+cells+'. '+(reason?'Spread withheld. '+reason:'Exploratory comparison. The reference remains the sizing model.'));
+ $('status').classList.toggle('warn',!!reason);
+ const limited=regions.some(r=>r?.censored);
+ T('window',(limited?'A ≥ sign marks gas still present at the last disk. ':'')+'The comparison uses the same '+nf(t.window_m/scale(t,'end_m'))+' '+unit()+' path for all profiles. Each bar starts at zero. Each panel uses its own scale.');
+ bars();
+ table('geometry',['Field','Path ('+unit()+')','Width ('+unit()+')','x span ('+unit()+')','y span ('+unit()+')','z span ('+unit()+')','Volume ('+unit()+'³)','Gas (kg)','Exhaust (kg)'],rows.map((p,i)=>[method[p.method],...['end_m','width_m','span_x_m','span_y_m','span_z_m','volume_m3','gas_kg','exhaust_kg'].map(k=>display(t,regions[i],k))]));
+ table('properties',['Field','Temperature (K)','Pressure (kPa)','Density (kg/m³)','Speed (m/s)','Mach','Exhaust'],rows.map((p,i)=>{
+  const value=k=>regions[i]?.[stat.value+'_'+k];
+  return [method[p.method],nf(value('temperature_K')),nf(value('pressure_Pa')/1000),nf(value('density_kgpm3')),nf(value('speed_mps')),nf(value('mach')),pct(value('exhaust_fraction'))]
+ }));
+ table('checks',['Field','States','Total mass','Exhaust','Impulse','Energy','Largest local error'],rows.map(p=>{
+  const c=p.checks,e=v=>Number.isFinite(v)?v.toExponential(2):'—';
+  return [method[p.method],c.occupied_states?.toLocaleString('en-US')||'—',...[c.mass,c.exhaust,c.momentum,c.energy,Math.max(c.absolute_mach,c.relative_pressure,c.relative_total_enthalpy)].map(e)]
+ }))
+}
+function compareData(){
+ const methods=selected.profiles,base=methods[0];
+ $('measured').hidden=!Object.keys(base.observations).length;
+ T('about',info[group(selected)]||'');
+ const hits=base.crossings.map((q,i)=>[q,i]).filter(([q])=>Number.isFinite(q.measured_D));
+ $('events').hidden=hits.length===0;
+ table('crossings',['Quantity','Limit','Observed / D','Reference / D','Linear / D','Spread / D'],hits.map(([q,i])=>[
+  q.kind==='mass'?'Exhaust by mass':q.kind,pct(q.level),nf(q.measured_D),...methods.map(p=>nf(p.crossings[i]?.calculated_D))
+ ]));
+ table('score',['Observable','Pairs','Reference','Linear','Spread','Change'],Object.keys(base.observations).map(k=>{
+  const data=methods.map(p=>p.observations[k]),n=data[0].pairs;
+  const same=data.every(v=>v?.pairs===n);
+  const counts=same?n+' / '+data[0].requested:data.map(v=>v?v.pairs:'—').join(' · ')+' / '+data[0].requested;
+  return [cols[k]||k.replaceAll('_',' '),counts,...data.map(v=>nf(v?.rms)),td=>{
+   if(!same||!n||data[1].rms===0){td.textContent='—';return}
+   const diff=data[2].rms-data[1].rms;
+   td.textContent=compare(data[2].rms,data[1].rms);
+   if(Math.abs(diff)>data[1].rms*.0005)td.className=diff>0?'bad':'better'
+  }]
+ }))
+}
+function compareGrid(){
+ const k=field.value,heading=field.selectedOptions[0].textContent;
+ T('comparison',heading+(suffix(k)?' in '+suffix(k):'')+' · '+pct(+level.value)+' exhaust or more · '+resolution.value+' rings. Select a row to inspect its gas and measurements. The last column compares Spread with Linear.');
+ table('grid',['Source','Reference','Linear','Spread','Change'],visible().map(t=>{
+  const q=t.profiles.map(v=>find(v));
+  return [(td,tr)=>{
+   const b=add(td,'button',names[group(t)]+' · '+conditionLabel(t));b.className='pick';b.onclick=()=>{choose(t.source);$('condition').focus();window.scrollTo(0,0)};
+   if(t.source===selected.source)tr.classList.add('active')
+  },...q.map(r=>display(t,r,k)),q[2]&&!(k==='end_m'&&q.slice(1).some(r=>r.censored))?compare(q[2][k],q[1][k]):'—']
+ }))
+}
+function draw(){
+ selected=visible().find(t=>t.source===condition.value);regions=selected.profiles.map(p=>find(p));
+ principles();compareData();compareGrid();address()
+}
+function metadata(t,p){
+ return {source:t.source,nodes:t.nodes,stations:t.stations,method:p.method,input_sha256:t.input_sha256,production_allowed:'no'}
+}
+function collect(read){
+ return C.trials.flatMap(t=>t.profiles.flatMap(p=>read(t,p).map(d=>({...metadata(t,p),...d}))))
+}
+$('save').onclick=()=>csv('scalar-regions',collect((t,p)=>p.regions));
+$('saveErrors').onclick=()=>csv('scalar-errors',collect((t,p)=>Object.entries(p.observations).map(([field,v])=>({field,...v}))));
+$('saveChecks').onclick=()=>csv('scalar-checks',collect((t,p)=>[{status:p.status,reason:p.reason,pressure_route:t.pressure_route,cycles:t.cycles,pressure_end_m:t.pressure_end_m,window_m:t.window_m,diameter_m:t.diameter_m,...p.checks}]));
+T('verdict',(C.decision.eligible_to_review?'The test met its initial screen.':'The spread profile fails the combined measurement checks.')+' The study compares '+visible().length+' sources or wind settings on three grids. Each comparison uses one pressure solution across all three treatments.');
+family.onchange=()=>{menu();draw()};condition.onchange=draw;
+for(const s of [resolution,level,stat,units,field])s.onchange=draw;
+window.addEventListener('hashchange',restore);restore()
+</script></body></html>

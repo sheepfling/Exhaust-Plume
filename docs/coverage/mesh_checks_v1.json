@@ -1,6 +1,6 @@
 {
   "gas": {
-    "data_sha256": "19e7f13f19093fb7b8a5d2f4ccee499742f93ffc7cced73bbea237367705703c",
+    "data_sha256": "2908dae6492db0de05275476298eac574b6fb9c98ab3ba8744388870d1ccc948",
     "settings": 7749,
     "withheld": 8,
     "mixed": 6634,
@@ -54,58 +54,58 @@
     },
     "refined": {
       "checked": 1782,
-      "retained_trains": 1200,
-      "bulk": 582,
-      "cells": 20958,
-      "shared_cell_faces": 19758,
-      "meshes": 187818,
+      "retained_trains": 798,
+      "bulk": 984,
+      "cells": 13584,
+      "shared_cell_faces": 12786,
+      "meshes": 173874,
       "replacements": {
-        "settings": 582,
+        "settings": 984,
         "withheld": 0,
-        "mixed": 582,
+        "mixed": 984,
         "launches": 0,
         "density_windows": 0,
         "cells": 0,
         "shared_cell_faces": 0,
-        "split_tips": 454,
+        "split_tips": 772,
         "reopened_shells": 0,
-        "meshes": 12222,
-        "triangles": 345122932,
+        "meshes": 20664,
+        "triangles": 590507344,
         "max_core_layer_gap": 1e-11,
         "max_band_gap": 1e-11,
         "max_mirror_gap": 1e-11,
         "volume_errors": {
           "envelope": {
-            "count": 1164,
-            "peak": 0.000728865,
-            "at": "alt-round-10km-wind-g1.4-t1500"
+            "count": 1968,
+            "peak": 0.000732392,
+            "at": "T2-roundM163-G2-under-wind-g1.2-t800"
           },
           "threshold": {
-            "count": 2328,
-            "peak": 0.0033979,
-            "at": "alt-round64-30km-still-g1.67-t500"
+            "count": 3936,
+            "peak": 0.003432,
+            "at": "T2-slender64-G2-under-still-g1.67-t800"
           },
           "core": {
-            "count": 1746,
+            "count": 2952,
             "peak": 0.00314721,
             "at": "T2-roundM222-G2-under-still-g1.67-t500"
           },
           "layer": {
-            "count": 1164,
-            "peak": 0.000728892,
-            "at": "alt-round-10km-wind-g1.4-t1500"
+            "count": 1968,
+            "peak": 0.000732389,
+            "at": "T2-roundM163-G2-under-wind-g1.2-t800"
           },
           "band": {
-            "count": 5820,
-            "peak": 0.0033979,
-            "at": "alt-round64-30km-still-g1.67-t500"
+            "count": 9840,
+            "peak": 0.003432,
+            "at": "T2-slender64-G2-under-still-g1.67-t800"
           }
         }
       }
     }
   },
   "shapes": {
-    "data_sha256": "f80437e10d20ad5b5a04ccaacc9c584db950779c19194239f7f92d7b9ce0f7bb",
+    "data_sha256": "d0b8d7eab2754549b21f0ae2dd467dd7398e2a27fac0d241a59acf70085c264f",
     "settings": 1983,
     "withheld": 677,
     "mixed": 1192,
@@ -159,49 +159,49 @@
     },
     "refined": {
       "checked": 212,
-      "retained_trains": 184,
-      "bulk": 28,
-      "cells": 2746,
-      "shared_cell_faces": 2562,
-      "meshes": 29490,
+      "retained_trains": 158,
+      "bulk": 54,
+      "cells": 2314,
+      "shared_cell_faces": 2156,
+      "meshes": 28678,
       "replacements": {
-        "settings": 28,
+        "settings": 54,
         "withheld": 0,
-        "mixed": 28,
+        "mixed": 54,
         "launches": 0,
         "density_windows": 0,
         "cells": 0,
         "shared_cell_faces": 0,
-        "split_tips": 28,
+        "split_tips": 54,
         "reopened_shells": 0,
-        "meshes": 588,
-        "triangles": 16036748,
+        "meshes": 1134,
+        "triangles": 30310604,
         "max_core_layer_gap": 1e-11,
         "max_band_gap": 1e-11,
         "max_mirror_gap": 1e-11,
         "volume_errors": {
           "envelope": {
-            "count": 56,
+            "count": 108,
             "peak": 0.000726639,
             "at": "T3-A1-G1-over-wind-mix128x1281-cuts0.5-0.1-0.05-0.01"
           },
           "threshold": {
-            "count": 112,
+            "count": 216,
             "peak": 0.00299218,
             "at": "T3-wide-G2-P4-still-mix128x1281-cuts0.5-0.1-0.05-0.01"
           },
           "core": {
-            "count": 84,
-            "peak": 0.0029009,
-            "at": "T3-slender-G2-over-still-mix128x1281-cuts0.5-0.1-0.05-0.01"
+            "count": 162,
+            "peak": 0.00293839,
+            "at": "T3-slender-G2-matched-wind-mix128x1281-cuts0.5-0.1-0.05-0.01"
           },
           "layer": {
-            "count": 56,
-            "peak": 0.00072662,
-            "at": "T3-A1-G1-over-wind-mix128x1281-cuts0.5-0.1-0.05-0.01"
+            "count": 108,
+            "peak": 0.000726662,
+            "at": "geometry-1-pressure-1-wind-mix128x1281-cuts0.5-0.1-0.05-0.01"
           },
           "band": {
-            "count": 280,
+            "count": 540,
             "peak": 0.00299377,
             "at": "T3-wide-G2-P4-still-mix128x1281-cuts0.5-0.1-0.05-0.01"
           }
@@ -210,18 +210,18 @@
     }
   },
   "sonic_shapes": {
-    "data_sha256": "2fa911d80228fcc90c7aae60fc3e92ab36e27dbfc66df6da7703fb29c9eeb566",
+    "data_sha256": "10dbc96bcf4c0f47f4f2af80b57d3d2c5d5526e3e6d4a73a9982958f855c4dd5",
     "settings": 1128,
     "withheld": 0,
     "mixed": 1128,
     "launches": 0,
     "density_windows": 0,
-    "cells": 1774,
-    "shared_cell_faces": 1690,
+    "cells": 1690,
+    "shared_cell_faces": 1610,
     "split_tips": 942,
     "reopened_shells": 0,
-    "meshes": 27068,
-    "triangles": 627620632,
+    "meshes": 26908,
+    "triangles": 626855820,
     "max_core_layer_gap": 1e-11,
     "max_band_gap": 1e-11,
     "max_mirror_gap": 1e-11,
@@ -237,7 +237,7 @@
         "at": "T2-sonic-G2-under-still-g1.67-t500-sonic0.001-mix128x1281-cuts0.5-0.1-0.05-0.01"
       },
       "core": {
-        "count": 3216,
+        "count": 3224,
         "peak": 0.00273654,
         "at": "alt-sonic-70km-wind-g1.4-t1500-sonic0.001-mix128x1281-cuts0.5-0.1-0.05-0.01"
       },
@@ -252,7 +252,7 @@
         "at": "T2-sonic-G2-under-still-g1.67-t500-sonic0.001-mix128x1281-cuts0.5-0.1-0.05-0.01"
       },
       "cell": {
-        "count": 3548,
+        "count": 3380,
         "peak": 0.00386362,
         "at": "T2-sonic-G2-under-still-g1.4-t500-sonic0.001-mix128x1281-cuts0.5-0.1-0.05-0.01"
       }

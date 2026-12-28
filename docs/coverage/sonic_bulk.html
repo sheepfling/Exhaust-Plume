@@ -1638,8 +1638,16 @@ function windComparison(c){
 function numbers(){
  const c=current,d=c.retained,open=c.plume_end_m==null,bulk=c.route==='bulk',crit=config.extent;
  const start=config.march.sonic_log_density_drop,pocket=config.march.mixed_handoff_diameters;
- const title=(c.bend_control||pocket)?'Conditional geometry'+(open?' · incomplete':''):open?(c.route==='free'?'Expansion window only':'Incomplete calculation'):bulk?'Bulk estimate · shock train unresolved':c.route==='train'?'Repeated cells and mixed plume':'Pressure-matched discharge and mixed plume';
- const note=open?(config.ambient_pressure_Pa===0?'Vacuum has no ambient mixing endpoint.':c.route==='free'?'The expansion stops at a display or model limit. No crosswind coupling or plume end is predicted.':'The solver stopped before establishing the endpoint.'):
+ const title=c.oblique_turn?'Free plume in oblique air':c.counterflow?'Forward gas only':(c.bend_control||pocket)?'Conditional geometry'+(open?' · incomplete':''):open?(c.route==='free'?'Expansion window only':'Incomplete calculation'):bulk?'Bulk estimate · shock train unresolved':c.route==='train'?'Repeated cells and mixed plume':'Pressure-matched discharge and mixed plume';
+ const note=c.oblique_turn?'Oblique wind in open air. No vehicle, recirculation or pressure feedback. '+
+  (c.oblique_turn.turn_reached?'The centerline turns back at '+metres(c.oblique_turn.turn_m)+' along the plume. ':'No turn within this field. ')+
+  'Furthest along the nozzle axis, '+metres(c.oblique_turn.maximum_center_x_m)+' to the center and '+metres(c.oblique_turn.maximum_edge_x_m)+' to the edge.':
+  c.counterflow?.oblique?'Opposing air with crosswind. '+
+  (c.counterflow.section_limited?'The bend limits the retained geometry. ':'The speed limit uses the nozzle axis. ')+
+  (c.counterflow.upwind_edge_m!=null?'Into the wind, the retained edge reaches '+metres(c.counterflow.upwind_edge_m)+' and the center reaches '+metres(c.counterflow.upwind_center_m)+'. ':'')+
+  'The return flow remains unresolved.':
+  c.counterflow?'Wind toward the nozzle. Zero net impulse at '+metres(c.counterflow.zero_impulse_m)+'. The turn and returning gas remain unresolved.':
+  open?(config.ambient_pressure_Pa===0?'Vacuum has no ambient mixing endpoint.':c.route==='free'?'The expansion stops at a display or model limit. No crosswind coupling or plume end is predicted.':'The solver stopped before establishing the endpoint.'):
   bulk?'The near field uses an approximate pressure adjustment.':'The end is defined by the selected mixing thresholds.';
  const ratio=c.design_pressure_Pa/config.ambient_pressure_Pa;
  const strong=c.route==='train'&&(ratio>=5||ratio<.5);
@@ -1654,6 +1662,7 @@ function numbers(){
    ' This assumption has no weak-jet calibration.');
  }
  if(pocket){
+  if(config.march.sonic_inlet)$('status').append(' Mach 1 is imposed at the nozzle face, without an initial density drop. The sonic section count excludes this inlet.');
   $('status').append(' Experimental calculation through a possible subsonic pocket. The switch to downstream marching is at '+num(pocket)+(pocket===1?' exit diameter':' exit diameters')+' in the unmixed reference. Check the outlet and grid sensitivity before using cell counts or peak pressures.');
  }
  if(start){
@@ -1679,11 +1688,13 @@ function numbers(){
     c.stop==='jet-knudsen-limit'?' Further expansion requires a kinetic model.':''));
  }
  if(upstream)$('status').append(' The rim extends '+metres(-d.bounds_min_m[0])+' upstream of the exit plane. This open-jet shape does not include a nozzle wall or mounting surface.');
- if(c.wind_coupled)$('status').append(' Crosswind penetration is too large on average in two air-jet comparisons. Treat drift and reach as exploratory.');
+ if(c.counterflow?.section_limited)$('status').append(' The profile stops early because later sections cannot be separated.');
+ if(c.counterflow?.zero_impulse_m!=null)$('status').append(' The zero-impulse estimate exceeded 21 of 21 comparable cold-jet measurements. Median absolute error 22%.');
+ if(c.wind_coupled&&Math.hypot(...config.wind_mps.slice(1)))$('status').append(' Crosswind penetration is too large on average in two air-jet comparisons. Treat drift and reach as exploratory.');
  if(strong)$('status').append(' Large design pressure mismatch. A Mach disk or separated flow could invalidate the computed cells.');
  if(thin)$('status').append(' The local core Knudsen estimate exceeds the configured continuum screen.');
  if(c.ranges.temperature_K[0]<100)$('status').append(' Ideal-gas temperatures fall below 100 K. Phase changes are omitted.');
- values('size',[[open?'Window length':'Path length',metres(d.path_length_m)],['Axial reach',metres(d.axial_reach_m)],['Downwind drift',metres(d.crosswind_drift_m)],['Maximum width',metres(d.maximum_diameter_m)]]);
+ values('size',[[open?'Window length':'Path length',metres(d.path_length_m)],[c.oblique_turn?'Final x':'Axial reach',metres(d.axial_reach_m)],['Downwind drift',metres(d.crosswind_drift_m)],['Maximum width',metres(d.maximum_diameter_m)]]);
  values('bounds',['x','y','z'].map((k,i)=>[k+' interval',metres(d.bounds_min_m[i])+' to '+metres(d.bounds_max_m[i])]));
  const local=c.limits_apply_to==='all-rings',avg=c.dilution.find(m=>m.exhaust_fraction===.01);
  const e90=c.exhaust_diameters['90pct'],e99=c.exhaust_diameters['99pct'];
@@ -1695,7 +1706,9 @@ function numbers(){
  const ends='End criteria · '+(local?'every ring after core transfer':'the whole mixed section')+' with at most '+pct(crit.exhaust_fraction)+' exhaust by mass, within '+num(crit.temperature_difference_K)+' K and '+num(crit.relative_speed_mps)+' m/s of ambient.';
  put('thresholds',(open?'All dimensions describe the retained segment only. Stop · '+c.stop+'.':ends)+' Widest at '+metres(d.widest_at_m)+'. Swept volume '+num(d.volume_m3)+' m³.');
  const ambient=config.ambient_pressure_Pa?pressure(config.ambient_pressure_Pa)+' and '+num(config.ambient_temperature_K)+' K':'Vacuum';
- const wind=speed(c)?num(speed(c))+' m/s crosswind'+(c.wind_coupled?'':' (uncoupled)'):(config.ambient_pressure_Pa?'Still air':'No wind');
+ const alongAir=config.wind_mps[0],acrossAir=Math.hypot(...config.wind_mps.slice(1));
+ const flowNames=[alongAir&&num(Math.abs(alongAir))+' m/s '+(alongAir<0?'toward nozzle':'following air'),acrossAir&&num(acrossAir)+' m/s crosswind'].filter(Boolean);
+ const wind=flowNames.length?flowNames.join(' + ')+(c.wind_coupled?'':' (uncoupled)'):(config.ambient_pressure_Pa?'Still air':'No wind');
  put('inputs',designName(c)+' · Ø '+metres(c.exit_diameter_m)+' exit · '+num(c.lip_angle_deg)+'° lip · '+pressure(config.total_pressure_Pa)+' reservoir · '+ambient+' · '+wind+(track(c)==='altitude'?' · '+c.height_km+' km geopotential altitude':''));
  $('limits').hidden=open;
  if(!open){
@@ -2045,7 +2058,7 @@ function display(c){
   return;
  }
  $('overlayLine').hidden=!still;
- const views=[['',c.plume_end_m==null?'Whole window':'Full extent']];
+ const views=[['',c.counterflow?'Forward portion':c.plume_end_m==null?'Whole window':'Full extent']];
  if(c.bend_control?.last_limited_m)views.push([c.bend_control.last_limited_m,'Bend only']);
  if(c.cells.length)views.push([c.cells.at(-1).end_m,'Shock train']);
  if(c.disturbance_limits.thermal_and_speed_m)views.push([c.disturbance_limits.thermal_and_speed_m,'Thermal and speed limits']);
@@ -2062,7 +2075,7 @@ function saveFile(blob,name){
 function mesh(cut){
  const view=shape,region=selectedRegion();
  if(view.length<2)throw new Error('At least two sections are needed');
- const key=$('field').value,pal=palette(key),wind=speed(current);
+ const key=$('field').value,pal=palette(key),wind=Math.hypot(...config.wind_mps.slice(1));
  const wy=wind?config.wind_mps[1]/wind:1,wz=wind?config.wind_mps[2]/wind:0;
  const P=[],C=[],I=[],segments=48;
  function vertex(z,a,b,r,tip=null){
@@ -2109,7 +2122,8 @@ function mesh(cut){
  });
  const extras={case_id:current.case_id,model:current.model_id,channel:key,range:current.ranges[key],cutaway:cut,
   units:'m',frame_id:current.frame_id,route:current.route,stop:current.stop,source_digest_sha256:current.source_digest_sha256,
-  mixed_handoff_diameters:current.config.march.mixed_handoff_diameters,
+  mixed_handoff_diameters:current.config.march.mixed_handoff_diameters,sonic_inlet:current.config.march.sonic_inlet,
+  counterflow:current.counterflow,oblique_turn:current.oblique_turn,wind_mps:config.wind_mps,
   bend_control:current.bend_control,similarity:current.similarity,free_profile:current.route==='free'?(current.angular?'angular':'uniform'):null,
   mixing_profile:current.mixing_profile,displayed_length_m:(view.tip||view.at(-1)).s,extent_estimate_m:current.plume_end_m,
   minimum_exhaust_fraction:region?.mass_fraction??null,concentration_region:region,

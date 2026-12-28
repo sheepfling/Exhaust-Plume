@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Where do the pressure waves go? · Core and mixed gas</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f6f6;color:#122e42;font:16px/1.48 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header{background:#132f40;color:white}header>div,main{max-width:1190px;width:94%;margin:auto}header>div{padding:22px 0 26px}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(26px,4vw,41px);line-height:1.15;margin:6px 0;letter-spacing:-.038em}h2{font-size:21px;letter-spacing:-.02em}
+header p{color:#d9ebf1}header .over{font-size:12px;font-weight:750;color:#9bdbce;letter-spacing:.15em}
+main{padding:17px 0 44px}section,details{background:white;border:1px solid #cee0e4;border-radius:12px;margin:0 0 15px;padding:18px 22px}
+label,.micro,.caption{color:#476073;font-size:14px}label{font-weight:650;display:grid;gap:4px}
+select,button,input{accent-color:#086854}select,button{font:inherit;color:#17374a;background:white;min-height:41px;max-width:100%;border:1px solid #a1b9c3;padding:7px 10px;border-radius:7px}
+button{font-size:14px;font-weight:650;cursor:pointer}button:hover{background:#e1f3ef}
+select{width:100%;font-size:15px}button:disabled,select:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:3px solid #00836e;outline-offset:2px}a{color:#075f81}
+.filters{display:grid;grid-template-columns:1fr 2fr 1fr 1.25fr;gap:14px;align-items:end}
+.bar{display:flex;gap:12px 18px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+#status{margin:14px 0 0;background:#edf6f5;border-left:4px solid #007564;padding:10px 13px;font-size:15px;border-radius:2px 7px 7px 2px}
+#status.warn{background:#fff5e5;border-color:#b97113}
+.legend{display:flex;flex-wrap:wrap;font-size:13px;gap:4px 20px;margin-top:6px}
+.legend span{display:flex;align-items:center;gap:7px}
+.legend span:before{content:"";width:21px;border-top:3px solid var(--mark)}
+.legend .area:before{border-width:11px}
+.legend span.dashed:before{border-style:dashed none none}
+figure{margin:5px 0}svg{display:block;width:100%;touch-action:pan-y;cursor:crosshair}
+svg text{fill:#456275;font:12px system-ui,sans-serif}
+svg .head{font-weight:700;fill:#15344a}svg path,svg polyline{stroke-linejoin:round}
+.cursors{display:grid;grid-template-columns:auto minmax(50px,1fr) auto;gap:14px;align-items:center;margin:0 0 12px}
+.cursors label{width:100%}.cursors output{font-weight:700}#cursor{min-width:0;width:100%;margin:0}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.cards>div{background:#f3f7f8;padding:10px 14px;border-radius:7px}
+.cards b{display:block;font-size:clamp(17px,2.3vw,23px);font-weight:640;letter-spacing:-.025em;line-height:1.32}
+.cards small,.tag{font-size:13px;color:#465f70}summary{cursor:pointer;font-size:17px;font-weight:700}
+.table{overflow:auto;margin-top:10px}table{border-collapse:collapse;white-space:nowrap;width:100%;font-size:14px}
+th,td{text-align:right;border-bottom:1px solid #d7e4e9;padding:8px 10px}th{font-weight:680;color:#405d70}
+th:first-child,td:first-child{text-align:left}.table button{min-height:30px;padding:4px 9px;font-size:13px}tr.active{background:#e0f3ef}
+#scores{margin:9px 0}.note{margin-top:10px}.small{font-size:14px;color:#426075}details p{margin:9px 0 0}
+[hidden]{display:none!important}a,span,button,div{overflow-wrap:anywhere}
+@media(max-width:840px){.filters,.cards{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}section,details{padding:14px}.cursors{gap:9px}.cards b{font-size:20px}}
+@media(max-width:500px){.filters{gap:10px}.filters label:nth-child(2),.filters label:last-child{grid-column:1/-1}
+.filters label:nth-child(3){grid-column:2;grid-row:1}.cards>div{padding:9px}.cards{gap:6px}.cards b{font-size:18px}
+.cursors{grid-template-columns:1fr auto;gap:6px}.cursors label{grid-column:1/-1;grid-row:1}h2{font-size:19px}button{font-size:13px}}
+.controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.intro{max-width:870px}.bar .micro{flex-basis:100%}
+.good{color:#00654b}.warn{color:#844407}td b{font-weight:700}.caption{max-width:85ch}td:first-child,th:first-child{position:sticky;left:0;background:white}tr.active td:first-child{background:#e0f3ef}
+@media(max-width:500px){header .over{letter-spacing:.09em;font-size:10px}.cards>div{min-width:0}header>div{padding-top:16px}.legend{gap:4px 12px}.table td,.table th{padding:6px 7px}}
+</style></head>
+<body>
+<header><div><p class="over">RADIAL PRESSURE &nbsp; / &nbsp; NASA TM-84521</p>
+<h1>Where do the pressure waves go?</h1>
+<p class="intro">Follow a probe through the core and the mixing layer. Compare the same gas flow with three ways of assigning the pressure force to the exhaust that leaves the core.</p></div></header>
+<main>
+<section aria-label="Survey">
+<div class="filters">
+<label>Design Mach<select id="mach"></select></label>
+<label>Expansion β and radius<select id="probe"></select></label>
+<label>Core rings<select id="rings"></select></label>
+<label>Compare<select id="view">
+<option value="local">Local pressure</option><option value="contrast">Probe minus axis</option>
+<option value="error">Error at probe</option><option value="shift">Change from reference</option></select></label>
+</div>
+<p id="status" aria-live="polite"></p>
+<div class="legend"><span style="--mark:#162e44" id="observed">Measured</span><span style="--mark:#3868ad">Reference</span><span class="dashed" style="--mark:#ba5800">Outer gas first</span><span style="--mark:#00806f">With pressure</span></div>
+<figure><svg id="plot" role="img" aria-label="Observed and modeled pressure with plume boundaries and probe position"></svg>
+<figcaption class="caption">Both plots use distance from the exit in exit diameters D. The lower plot magnifies radius. Filled areas show the core and the full plume with pressure carried into the layer. Blue lines show the reference. The dashed line marks the probe.</figcaption></figure>
+<div class="cursors note"><button id="prev" type="button">← Earlier</button>
+<label>Probe station <output id="where" for="cursor"></output><input type="range" min="0" value="0" step="1" id="cursor"></label>
+<button id="next" type="button">Later →</button></div>
+<div id="values" class="cards"></div>
+<div class="table"><table id="state" aria-label="Gas at this probe position"></table></div>
+<p class="micro note" id="source"></p>
+</section>
+<section>
+<div class="bar"><h2>How much does the field change?</h2><button id="saveTrace">Save this survey · CSV</button></div>
+<p class="caption">Pressure errors use all available sample positions on this traverse. Each alternative keeps the reference cell sequence. Widths are the largest diameters through the end of those cells.</p>
+<div class="table"><table id="scores" aria-label="Measurement error and diameters"></table></div>
+<div class="table"><table id="balance" aria-label="Conservation and pressure checks"></table></div>
+<p id="physical" class="caption note"></p>
+</section>
+<section>
+<div class="bar"><h2>Agreement across all surveys</h2><button id="saveSummary">Save all errors · CSV</button></div>
+<p id="outcome" class="note"></p>
+<div class="table"><table id="agreement" aria-label="Errors over every survey for all grids"></table></div>
+<p class="caption note">Errors are root mean squares in units of ambient pressure. Each traverse has equal weight. The last three columns separate the three nozzle families. The centered difference uses only locations with an axis measurement.</p>
+</section>
+<section>
+<div class="bar"><h2>Which waves were missed?</h2>
+<div class="controls">
+<label>Group samples by<select id="owner"><option value="fixed">Reference region</option><option value="local">Each model’s region</option></select></label>
+<label>Departure from ambient<select id="threshold"><option value="0.05">Above 5%</option><option value="0.1">Above 10%</option></select></label>
+</div></div>
+<p id="comparison" class="caption note"></p>
+<div class="table"><table id="byZone" aria-label="Missed and extra pressure departures"></table></div>
+<p class="caption note">A miss means the observed pressure crosses the chosen threshold and the model does not. An extra is the reverse. Opposite signs count locations where both cross the threshold in opposite directions.</p>
+</section>
+<details><summary>What changes between the models?</summary>
+<p><b>Reference</b> shrinks the entire pressure field as exhaust mixes out. Static pressure in the mixing layer equals ambient pressure.</p>
+<p><b>Outer gas first</b> mixes away the outermost streamtubes first. Exhaust mass determines how far inward to cut. The moving core boundary preserves the inner rings. The new layer converts pressure force into forward momentum.</p>
+<p><b>With pressure</b> keeps the same material order and separates the pressure force from forward momentum. The new pressure, velocity, temperature, density and annulus widths must satisfy all four balances together. Each model returns to the same dilute plume after the weak waves.</p>
+<p>The three comparisons use the same available survey points, axial positions and inlet states. All are exploratory. The measurements were already known when we chose the alternatives. This exercise cannot establish a physical shock endpoint or validate pressures in wind.</p>
+<p><a href="https://ntrs.nasa.gov/citations/19820025274">NASA TM-84521 and source plots</a> · Nozzle design Mach numbers 1, 1.5 and 2. β is √(Mⱼ² − 1), where Mⱼ is the isentropic fully expanded Mach number. The plotted pressures were digitized from the published figures. Radius y/D and distance x/D are measured from the axis and lip plane, respectively.</p>
+<p><button id="saveChecks">Save conservation checks · CSV</button> <button id="saveRegions">Save region scores · CSV</button></p>
+</details>
+</main><script>
+'use strict';
+const C=/* PRESSURE_TRANSFER */;
+const $=id=>document.getElementById(id),T=(id,v)=>{$(id).textContent=v};
+const add=(parent,tag,str)=>{const el=document.createElement(tag);el.textContent=str;parent.append(el);return el};
+const f=(v,n=3)=>Number.isFinite(v)?v.toFixed(n):'—',sum=a=>a.reduce((s,x)=>s+x,0);
+function cards(id,items){
+ const root=$(id);root.replaceChildren();
+ for(const [key,value,info] of items){
+  const box=add(root,'div','');add(box,'small',key);add(box,'b',value);add(box,'small',info)
+ }
+}
+function table(id,head,rows){
+ const t=$(id);t.replaceChildren();
+ const h=t.createTHead().insertRow();for(const key of head)add(h,'th',key).scope='col';
+ const body=t.createTBody();
+ for(const fields of rows){
+  const tr=body.insertRow();
+  for(const v of fields){
+   if(typeof v==='function')v(tr.insertCell(),tr);else add(tr,'td',v)
+  }
+ }
+}
+function csv(name,data){
+ const columns=[...new Set(data.flatMap(d=>Object.keys(d)))],q=x=>'"'+String(x??'').replaceAll('"','""')+'"';
+ const output=[columns,...data.map(d=>columns.map(k=>q(d[k])))].map(r=>r.join(',')).join('\r\n')+'\r\n';
+ const a=document.createElement('a');a.download=name+'.csv';
+ a.href=URL.createObjectURL(new Blob([output],{type:'text/csv;charset=utf-8'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)
+}
+const methods={standard:'Reference',ordered:'Outer gas first',carried:'With pressure'};
+const region={core:'Core','shear-layer':'Layer',mixed:'Mixed',ambient:'Ambient'};
+const ink=['#3868ad','#ba5800','#00806f'];
+const probe=$('probe'),mach=$('mach'),rings=$('rings'),view=$('view'),cursor=$('cursor'),owner=$('owner'),threshold=$('threshold');
+const keys=[32,16,64].filter(k=>C.surveys[k]?.length);
+const tag=v=>'M'+v.design_mach+'-'+f(v.beta,2)+'-'+f(v.y_D,2);
+const rowLabel=v=>'β '+f(v.beta,2)+'   ·   y/D '+f(v.y_D,2);
+const pct=(x,n=2)=>f(100*x,n)+'%';
+const equal=(a,b)=>Math.abs(a-b)<1e-8;
+const minus=(a,b)=>a.map((v,i)=>Number.isFinite(v)&&Number.isFinite(b[i])?v-b[i]:null);
+const columns=(v,i)=>Object.fromEntries(Object.entries(v).map(([k,a])=>[k,a[i]]));
+const series=(v,axis,ref)=>{
+ if(view.value==='local')return v;
+ if(view.value==='contrast')return minus(v,axis);
+ return minus(v,ref)
+};
+let row,predictions,checks,x,obs,curves,map,points;
+function updateFilters(suggested){
+ const list=C.surveys[rings.value].filter(t=>t.design_mach===+mach.value);
+ probe.replaceChildren();for(const t of list)probe.add(new Option(rowLabel(t),tag(t)));
+ if(list.some(t=>tag(t)===suggested))probe.value=suggested;
+}
+function setPage(){
+ const params=new URLSearchParams(location.hash.slice(1));
+ const wanted=+params.get('rings');
+ if(keys.includes(wanted))rings.value=wanted;
+ const candidates=C.surveys[rings.value];
+ const t=candidates.find(t=>tag(t)===params.get('probe'))||candidates.find(t=>t.design_mach===2&&t.beta===1.34)||candidates[0];
+ mach.value=t.design_mach;updateFilters(tag(t));
+ if([...view.options].some(o=>o.value===params.get('view')))view.value=params.get('view');
+ refresh(params.has('x')?+params.get('x'):1.5)
+}
+function share(){
+ try{history.replaceState(null,'','#'+new URLSearchParams({probe:tag(row),rings:rings.value,view:view.value,x:x[+cursor.value]}))}catch{}
+}
+function nearestStation(z){
+ return points.reduce((b,i)=>Math.abs(z-x[i])<Math.abs(z-x[b])?i:b,points[0])
+}
+function refresh(z=1.5){
+ row=C.surveys[rings.value].find(t=>tag(t)===probe.value);predictions=row.predictions;x=row.observed.x_D;
+ checks=predictions.map(m=>C.checks.find(d=>d.source_id===row.source_id&&d.rings===+rings.value&&d.method===m.method));
+ obs=row.observed.p_over_pa;
+ const axis=row.observed.center_p_over_pa;
+ const paired=axis.filter(Number.isFinite).length>0;
+ view.querySelector('[value=contrast]').disabled=!paired;
+ if(!paired&&view.value==='contrast')view.value='local';
+ const baseline=view.value==='shift'?predictions[0].profile.p_over_pa:obs;
+ const recorded=view.value==='local'||view.value==='contrast';$('observed').hidden=!recorded;
+ curves=[recorded?series(obs,axis,obs):[],...predictions.map(({profile:p})=>series(p.p_over_pa,p.axis_p_over_pa,baseline))];
+ points=x.map((_,i)=>i).filter(i=>view.value!=='contrast'||Number.isFinite(axis[i]));
+ cursor.min=0;cursor.max=x.length-1;cursor.value=nearestStation(Number.isFinite(z)?z:1.5);
+ const bad=checks.filter(d=>!d.numerical_pass).map(d=>methods[d.method]);
+ const msg=bad.length?' Checks failed for '+bad.join(', ')+'.':' All three pass the conservation and final pressure checks.';
+ $('status').classList.toggle('warn',bad.length>0);
+ T('status',checks[0].parent_cycles+' reference cycles to '+f(checks[0].path_to_parent_end_D,2)+' D.'+msg+' '+(paired?'':'No axis overlap for this survey. ')+'Research comparison only.');
+ T('source','NASA TM-84521 · PDF page '+row.page+' · '+x.length+' samples · '+axis.filter(Number.isFinite).length+' with axis data. The gas state columns come from the model. Measured pressure is shown above.');
+ table('scores',['Field','Local RMS','Early','Late','Probe − axis','Widest core / D','Widest plume / D','Max core shift / D','Max rim shift / D'],predictions.map((m,i)=>{
+  const e=m.errors,q=checks[i];return [methods[m.method],f(e.rms,5),f(e.early_rms,4),f(e.late_rms,4),f(e.contrast_rms,5),f(q.maximum_core_diameter_D),f(q.maximum_train_diameter_D),f(q.peak_core_shift_D,4),f(q.peak_rim_shift_D,4)]
+ }));
+ table('balance',['Field','Worst imbalance','Local total pressure rise','Peak layer |Δp|','Final core |Δp|','Final layer |Δp|','Checks'],checks.map(q=>[
+  methods[q.method],Math.max(q.mass,q.momentum,q.energy,q.exhaust).toExponential(2),pct(q.local_stagnation_excess,4),pct(q.peak_layer_departure),pct(q.weak_core_peak,3),pct(q.weak_layer_peak,3),q.numerical_pass?'Pass':'Review']));
+ T('physical','The largest imbalance covers total mass, exhaust, vector impulse and energy relative to the source. Local total pressure is checked against the supply. Pressure departures are relative to ambient. Both terminal cycles must stay within 1% and the total pressure excess may be at most 1%.');
+ summary();byZone();select(+cursor.value)
+}
+function summary(){
+ const stats=C.metrics[rings.value][0].all;
+ T('outcome',(C.preferred.length?'Only '+methods[C.preferred[0]]+' met the comparison rule.':'Neither alternative met the comparison rule.')+' The reference field stays in use. '+stats.scored+' traverses cover '+stats.columns.toLocaleString('en-US')+' positions. '+stats.paired+' traverses share '+stats.shared_columns.toLocaleString('en-US')+' samples with the axis. Nine of the original 29 traverses lacked an accepted pressure solution.');
+ const grid=(k,td,tr)=>{const b=add(td,'button',k+' rings');b.onclick=()=>{rings.value=k;refresh(x[+cursor.value])};tr.classList.toggle('active',+k===+rings.value)};
+ table('agreement',['Grid','Field','Local RMS','Probe − axis','Early','Late','Mach 1','Mach 1.5','Mach 2'],keys.flatMap(k=>C.metrics[k].map(m=>{
+  const a=m.all;return [(td,tr)=>grid(k,td,tr),methods[m.method],f(a.rms,5),f(a.contrast_rms,5),f(a.early_rms,5),f(a.late_rms,5),...['M1','M1.5','M2'].map(t=>f(m.by_nozzle[t]?.rms,5))]
+ })))
+}
+function regionRows(k,by){
+ return C.metrics[k].flatMap(q=>(by==='fixed'?q.fixed:q.all.regions).map(r=>({rings:k,method:q.method,classify_by:by==='fixed'?'standard':'local',...r,production_allowed:'no'})))
+}
+function byZone(){
+ T('comparison',rings.value+' rings · '+(owner.value==='fixed'?'Each region contains the same measured points for all three methods.':'Moving the core boundary can change which points fall in each region.'));
+ const rows=regionRows(+rings.value,owner.value).filter(r=>equal(r.threshold,+threshold.value));
+ rows.sort((a,b)=>a.region.localeCompare(b.region));
+ table('byZone',['Region','Field','Samples','Measured','Predicted','Missed','Extra','Opposite signs','RMS'],rows.map(r=>[region[r.region]||r.region,methods[r.method],r.columns,r.observed,r.modeled,r.missed,r.extra,r.opposite,f(r.rms,5)]))
+}
+function select(i){
+ if(!points.includes(i))i=nearestStation(x[i]);
+ cursor.value=i;$('prev').disabled=i===points[0];$('next').disabled=i===points.at(-1);
+ T('where','x / D = '+f(x[i],4)+'  ·  y / D = '+f(row.y_D,2));
+ const fields=predictions.map(v=>columns(v.profile,i));
+ cards('values',[['Measured p / pₐ',f(obs[i],4),'Axis '+f(row.observed.center_p_over_pa[i],4)],...fields.map((q,j)=>[methods[predictions[j].method],f(q.p_over_pa,4),(region[q.region]||q.region)+(q.cell?' · Cell '+q.cell:'')])]);
+ table('state',['Field','Region','Annulus r / D','Core r / D','Rim r / D','K','Mach','Exhaust','kg/m³','Axial m/s','Radial m/s'],fields.map((q,j)=>[methods[predictions[j].method],region[q.region]||q.region,f(q.inner_D)+' – '+f(q.outer_D),f(q.core_D),f(q.rim_D),f(q.temperature_K,1),f(q.mach),pct(q.exhaust_Y,1),f(q.density_kgpm3),f(q.axial_mps,1),f(q.radial_mps,1)]));
+ chart();share()
+}
+function chart(){
+ const svg=$('plot'),w=Math.max(250,Math.round(svg.getBoundingClientRect().width)),small=w<540;
+ const left=small?46:54,right=w-13,top=30,bottom=small?184:213,edge=bottom+48,base=edge+(small?110:138);
+ const height=base+37;
+ svg.setAttribute('viewBox','0 0 '+w+' '+height);svg.setAttribute('height',height);
+ const low=x[0],high=x.at(-1),span=high-low;
+ const at=v=>left+(right-left)*(v-low)/span;
+ const ref=view.value==='local'?1:0,all=[...curves.flat().filter(Number.isFinite),ref];
+ let a=Math.min(...all),b=Math.max(...all);
+ const delta=Math.max(b-a,.01);
+ a-=.04*delta;b+=.04*delta;
+ if(!ref){b=Math.max(-a,b);a=-b}
+ const ord=v=>bottom-(v-a)/(b-a)*(bottom-top);
+ map={left,right,w,low,span};
+
+ const members=[];
+ function line(x1,y1,x2,y2,color='#d6e2e7',extra=''){
+  members.push('<line x1="'+x1+'" x2="'+x2+'" y1="'+y1+'" y2="'+y2+'" stroke="'+color+'" '+extra+'/>')
+ }
+ function text(x,y,anchor,label,css=''){
+  members.push('<text x="'+x+'" y="'+y+'" text-anchor="'+anchor+'" class="'+css+'">'+label+'</text>')
+ }
+ function path(values,fn){
+  return values.slice(0,x.length).map((v,i)=>[at(x[i]).toFixed(2),fn(v).toFixed(2)].join(',')).join(' ')
+ }
+ function curve(points,color,stroke=2,extra=''){
+  members.push('<polyline points="'+points+'" stroke="'+color+'" fill="none" stroke-width="'+stroke+'" '+extra+'/>')
+ }
+ const titles={local:'Static pressure p / pₐ',error:'(model − measured) / pₐ',contrast:'(probe − axis) / pₐ',shift:'(model − reference) / pₐ'};
+ text(left,16,'start',titles[view.value],'head');
+ for(let i=0;i<=4;i++){
+  const v=a+(b-a)*i/4,y=ord(v);line(left,y,right,y);text(left-6,y+4,'end',f(v,b-a<.1?3:2))
+ }
+ const step=small?4:10;
+ for(let i=0;i<=step;i++){
+  const v=low+span*i/step,X=at(v);
+  line(X,top,X,bottom,'#edf1f3');line(X,edge,X,base,'#edf1f3');
+  text(X,base+17,i===step?'end':'middle',f(v,1))
+ }
+ line(left,ord(ref),right,ord(ref),'#708797','stroke-dasharray="3 3"');
+ for(const j of [0,1,3,2]){
+  const q=curves[j],color=j?ink[j-1]:'#162e44';let group=[];
+  const flush=()=>{if(group.length>1)curve(group.join(' '),color,j===1?3.5:j===3?2.4:1.7,j===2?'stroke-dasharray="5 4"':'');group=[]};
+  for(let i=0;i<q.length;i++){
+   if(!Number.isFinite(q[i])){flush();continue}
+   group.push(at(x[i]).toFixed(2)+','+ord(q[i]).toFixed(2))
+  }
+  flush()
+ }
+ const p=predictions[2].profile,d=predictions[0].profile;
+ const max=Math.max(.01,row.y_D,...predictions.flatMap(r=>r.profile.rim_D))*1.04;
+ const rad=r=>base-(base-edge)*r/max;
+ for(const [key,color,outline] of [['rim_D','#cee8ea','#147b79'],['core_D','#8cd0bc','#086855']]){
+  const pts=path(p[key],rad);
+  members.push('<polygon points="'+left+','+base+' '+pts+' '+right+','+base+'" fill="'+color+'"/>');
+  curve(pts,outline,2)
+ }
+ for(const k of ['rim_D','core_D'])curve(path(d[k],rad),ink[0],1.6);
+ text(left,edge-15,'start',small?'Radius r / D':'Radius r / D  ·  vertical scale enlarged','head');
+ line(left,base,right,base,'#77909e');
+ for(const v of [0,max])text(left-6,rad(v)+4,'end',f(v,2));
+ const y=rad(row.y_D);line(left,y,right,y,'#17334b','stroke-width="1.7" stroke-dasharray="6 4"');
+ if(y>edge+13&&y<base-13)text(left-6,y+4,'end',f(row.y_D,2));
+ const idx=+cursor.value,X=at(x[idx]);
+ for(const [a,b] of [[top,bottom],[edge,base]])line(X,a,X,b,'#2d475d','stroke-dasharray="4 3"');
+ function dot(v,color,r){members.push('<circle cx="'+X+'" cy="'+v+'" r="'+r+'" fill="'+color+'" stroke="white"/>')}
+ for(const j of [0,1,2,3])if(Number.isFinite(curves[j][idx]))dot(ord(curves[j][idx]),j?ink[j-1]:'#162e44',4.5-j*.42);
+ dot(y,'#162e44',4.2);text((left+right)/2,base+34,'middle','Distance x / D','head');
+ svg.innerHTML=members.join('')
+}
+function pick(e){
+ const rect=$('plot').getBoundingClientRect(),xPos=(e.clientX-rect.left)*map.w/rect.width;
+ select(nearestStation(map.low+map.span*(xPos-map.left)/(map.right-map.left)))
+}
+function next(dir){
+ const i=points.indexOf(+cursor.value)+dir;
+ if(i>=0&&i<points.length)select(points[i])
+}
+function metadata(t,q){
+ return {source_id:t.source_id,design_mach:t.design_mach,beta:t.beta,y_D:t.y_D,page:t.page,rings:t.rings,input_sha256:t.input_sha256,method:q.method,production_allowed:'no'}
+}
+$('saveTrace').onclick=()=>csv('pressure-'+tag(row)+'-'+rings.value,predictions.flatMap(m=>x.map((v,i)=>({
+ ...metadata(row,m),x_D:v,observed_p_over_pa:obs[i],observed_axis_p_over_pa:row.observed.center_p_over_pa[i],standard_region:predictions[0].profile.region[i],...columns(m.profile,i)
+}))));
+$('saveSummary').onclick=()=>csv('survey-errors',keys.flatMap(k=>C.surveys[k].flatMap(t=>t.predictions.map(m=>({...metadata(t,m),...m.errors})))));
+$('saveRegions').onclick=()=>csv('regions',keys.flatMap(k=>['fixed','local'].flatMap(b=>regionRows(k,b))));
+$('saveChecks').onclick=()=>csv('balances',C.checks);
+$('plot').addEventListener('pointerdown',pick);
+$('plot').addEventListener('pointermove',e=>{if(e.buttons===1)pick(e)});
+$('prev').onclick=()=>next(-1);$('next').onclick=()=>next(1);
+cursor.oninput=()=>select(+cursor.value);
+owner.onchange=threshold.onchange=byZone;
+mach.onchange=()=>{updateFilters();refresh()};probe.onchange=()=>refresh();
+rings.onchange=view.onchange=()=>refresh(x[+cursor.value]);
+for(const k of keys)rings.add(new Option(k,k));
+for(const k of new Set(C.surveys[keys[0]].map(t=>t.design_mach)))mach.add(new Option('Mach '+k,k));
+window.addEventListener('resize',chart);
+window.addEventListener('hashchange',setPage);setPage()
+</script>
+</body>
+</html>

@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pressure along the jet · 29 off-axis surveys</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f6f6;color:#122e42;font:16px/1.48 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header{background:#132f40;color:white}header>div,main{max-width:1190px;width:94%;margin:auto}header>div{padding:22px 0 26px}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(26px,4vw,41px);line-height:1.15;margin:6px 0;letter-spacing:-.038em}h2{font-size:21px;letter-spacing:-.02em}
+header p{color:#d9ebf1}header .over{font-size:12px;font-weight:750;color:#9bdbce;letter-spacing:.15em}
+main{padding:17px 0 44px}section,details{background:white;border:1px solid #cee0e4;border-radius:12px;margin:0 0 15px;padding:18px 22px}
+label,.micro,.caption{color:#476073;font-size:14px}label{font-weight:650;display:grid;gap:4px}
+select,button,input{accent-color:#086854}select,button{font:inherit;color:#17374a;background:white;min-height:41px;max-width:100%;border:1px solid #a1b9c3;padding:7px 10px;border-radius:7px}
+button{font-size:14px;font-weight:650;cursor:pointer}button:hover{background:#e1f3ef}
+select{width:100%;font-size:15px}button:disabled,select:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:3px solid #00836e;outline-offset:2px}a{color:#075f81}
+.filters{display:grid;grid-template-columns:1fr 2fr 1fr 1.25fr;gap:14px;align-items:end}
+.bar{display:flex;gap:12px 18px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+#status{margin:14px 0 0;background:#edf6f5;border-left:4px solid #007564;padding:10px 13px;font-size:15px;border-radius:2px 7px 7px 2px}
+#status.warn{background:#fff5e5;border-color:#b97113}
+.legend{display:flex;flex-wrap:wrap;font-size:13px;gap:4px 20px;margin-top:6px}
+.legend span{display:flex;align-items:center;gap:7px}
+.legend span:before{content:"";width:21px;border-top:3px solid var(--mark)}
+.legend .area:before{border-width:11px}
+.legend span.dashed:before{border-style:dashed none none}
+figure{margin:5px 0}svg{display:block;width:100%;touch-action:pan-y;cursor:crosshair}
+svg text{fill:#456275;font:12px system-ui,sans-serif}
+svg .head{font-weight:700;fill:#15344a}svg path,svg polyline{stroke-linejoin:round}
+.cursors{display:grid;grid-template-columns:auto minmax(50px,1fr) auto;gap:14px;align-items:center;margin:0 0 12px}
+.cursors label{width:100%}.cursors output{font-weight:700}#cursor{min-width:0;width:100%;margin:0}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.cards>div{background:#f3f7f8;padding:10px 14px;border-radius:7px}
+.cards b{display:block;font-size:clamp(17px,2.3vw,23px);font-weight:640;letter-spacing:-.025em;line-height:1.32}
+.cards small,.tag{font-size:13px;color:#465f70}summary{cursor:pointer;font-size:17px;font-weight:700}
+.table{overflow:auto;margin-top:10px}table{border-collapse:collapse;white-space:nowrap;width:100%;font-size:14px}
+th,td{text-align:right;border-bottom:1px solid #d7e4e9;padding:8px 10px}th{font-weight:680;color:#405d70}
+th:first-child,td:first-child{text-align:left}.table button{min-height:30px;padding:4px 9px;font-size:13px}tr.active{background:#e0f3ef}
+#scores{margin:9px 0}.note{margin-top:10px}.small{font-size:14px;color:#426075}details p{margin:9px 0 0}
+[hidden]{display:none!important}a,span,button,div{overflow-wrap:anywhere}
+@media(max-width:840px){.filters,.cards{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}section,details{padding:14px}.cursors{gap:9px}.cards b{font-size:20px}}
+@media(max-width:500px){.filters{gap:10px}.filters label:nth-child(2),.filters label:last-child{grid-column:1/-1}
+.filters label:nth-child(3){grid-column:2;grid-row:1}.cards>div{padding:9px}.cards{gap:6px}.cards b{font-size:18px}
+.cursors{grid-template-columns:1fr auto;gap:6px}.cursors label{grid-column:1/-1;grid-row:1}h2{font-size:19px}button{font-size:13px}}
+</style></head>
+<body>
+<header><div>
+<div class="over">PLUME STUDIES &nbsp; / &nbsp; NASA TM-84521</div>
+<h1>Pressure away from the plume axis</h1>
+<p id="overview"></p>
+</div></header>
+<main>
+<section id="select">
+<div class="filters">
+<label>Nozzle design<select id="mach"></select></label>
+<label>Probe traverse<select id="probe"></select></label>
+<label>Core contraction<select id="power"></select></label>
+<label>Pressure comparison<select id="mode"><option value="local">At the probe</option><option value="contrast">Probe minus axis</option></select></label>
+</div>
+<div id="status" role="status"></div>
+</section>
+<section>
+<div class="bar"><h2 id="title"></h2><button id="save">Save probe CSV</button></div>
+<div class="legend">
+<span style="--mark:#096683">Measured</span><span id="modelKey" style="--mark:#bc4718">Modeled</span>
+<span class="dashed" id="axisKey" style="--mark:#657487">Axis measurement</span>
+<span class="area" id="coreKey" style="--mark:#7ac8b9">Core</span><span class="area" id="layerKey" style="--mark:#c9e6ec">Mixing layer</span>
+</div>
+<figure><svg id="plot" role="img" aria-label="Pressure versus distance from the nozzle and the modeled half section along the same axis"></svg></figure>
+<div class="cursors">
+<output id="distance"></output>
+<label><input type="range" aria-label="Probe location" id="cursor" min="0" step="1"></label>
+<span><button id="prev" aria-label="Previous sample">←</button> <button id="next" aria-label="Next sample">→</button></span>
+</div>
+<div class="cards" id="readouts" aria-live="polite"></div>
+<p id="owner" class="small note"></p>
+</section>
+<section>
+<div class="bar"><h2>How well does this profile agree?</h2><span class="caption" id="sampleNote"></span></div>
+<div id="scores" class="cards"></div>
+<div class="table" tabindex="0"><table id="halves"></table></div>
+<p class="small note" id="limits"></p>
+</section>
+<section>
+<div class="bar"><h2>Where do the pressure departures occur?</h2><button id="saveRegions">Save region CSV</button></div>
+<p class="small note">Compare departures from ambient at exactly the same sample. The core carries waves. The model sets the mixing layer and surrounding gas to ambient pressure. A missed departure is visible only in the measurement. An extra departure appears only in the model. Opposite signs mean that both exceed the limit in different directions.</p>
+<div class="table" tabindex="0"><table id="regionScores" aria-label="Pressure departures by local region"></table></div>
+<p id="diagnosis" class="small note"></p>
+</section>
+<section>
+<div class="bar"><h2>All 29 traverses</h2><button id="saveAll">Save comparison CSV</button></div>
+<p class="small note" id="pooled"></p>
+<div class="table" tabindex="0"><table id="all"></table></div>
+</section>
+<details><summary>What is measured, and what is modeled?</summary>
+<p>The measurements come from Appendix A of <a href="https://ntrs.nasa.gov/citations/19820025274">Norum and Seiner, NASA TM-84521</a>. Each probe follows a straight line at fixed radius. The plots use distance x from the nozzle, radial offset y, nozzle exit diameter D and ambient pressure pₐ. The label β equals the square root of the fully expanded Mach number squared minus one. An ideal air model converts it to reservoir pressure.</p>
+<p>Each trace starts here at x/D = 0.5 and uses 0.1 D increments to the final readable column. The scan can blur sharp jumps. The probe tip is upstream of its pressure ports. No location shift, pressure correction or curve fit is applied. The centerline comparison ends where either survey ends.</p>
+<p>The still-air calculation samples the region that owns each point. Beyond the outer radius it assigns ambient pressure and leaves other gas values blank. The 32-ring calculation is shown only after six radial grids and four additional checks reach two whole pressure cycles within 1% of ambient in every ring. The exponent changes how the core contracts with mixing. The pressure history in the reference coordinates is fixed. The default is 1.</p>
+<p>RMS is the root mean square error of the pressure ratio. The alternative thin-line score excludes columns with more than eight pixels of vertical ink. The spread in each half is its population standard deviation about that half’s mean. A marker at the last observed pressure departure is limited by the available survey length.</p>
+<p>Only the pressure values have measurements here. The boundary positions, local gas state and final cycle are estimates. The data cannot establish an endpoint for the pressure train, the mixing distance, or the shape in wind.</p>
+</details>
+</main>
+<script>
+'use strict';
+const C=/* RADIAL_DATA */;
+const $=id=>document.getElementById(id),T=(id,v)=>{$(id).textContent=v};
+const add=(parent,tag,str)=>{const el=document.createElement(tag);el.textContent=str;parent.append(el);return el};
+const f=(v,n=3)=>Number.isFinite(v)?v.toFixed(n):'—',sum=a=>a.reduce((s,x)=>s+x,0);
+const modes={'incomplete-pressure':'A pressure trial stopped before decay.','local-pressure-gain':'A trial exceeded the stagnation pressure caution level.'};
+const stopLabels={'pressure-oscillation-decayed':'reached decay','outlet-check':'outlet failures','axial-sonic-limit':'sonic limits','contact':'contact failures','invalid-volume':'invalid volumes','iteration-limit':'iteration limits','nonphysical-state':'invalid states'};
+const opts=$('power'),selector=$('probe'),mach=$('mach'),mode=$('mode'),cursor=$('cursor');
+const traces=C.surveys;
+const tag=v=>'M'+v.design_mach+'-'+f(v.beta,2)+'-'+f(v.y_D,2);
+const label=v=>'β '+f(v.beta,2)+'  ·  y/D '+f(v.y_D,2);
+const sampleName=v=>'Mach '+v.design_mach+'   ·   '+label(v);
+const matched=v=>v.observed.center_p_over_pa.filter(Number.isFinite).length;
+const compare=(a,b,n)=>a.slice(0,n).map((v,i)=>v-b[i]);
+let row,model,x,measured,calc,active,point=0,layout;
+for(const v of [...new Set(traces.map(t=>t.design_mach))])mach.add(new Option('Mach '+v,v));
+for(const s of C.summary)opts.add(new Option(s.exponent+(s.exponent===1?' · default':''),s.exponent));
+const marks=(v,key)=>v.predictions.find(d=>d.exponent===+opts.value)?.errors[key];
+function options(i){
+ selector.replaceChildren();
+ traces.forEach((v,j)=>{if(v.design_mach===+mach.value)selector.add(new Option(label(v)+(v.predictions.length?'':'  ·  data only'),j))});
+ if(i!=null)selector.value=i
+}
+function setAddress(){
+ const url='#'+tag(row)+'/'+opts.value+'/'+mode.value+'/'+cursor.value;
+ if(location.hash!==url)history.replaceState(null,'',url)
+}
+function choose(index,reported){
+ mach.value=traces[index].design_mach;options(index);draw(reported)
+}
+function readAddress(){
+ const [code,k,m,q]=location.hash.slice(1).split('/');
+ const idx=traces.findIndex(t=>tag(t)===code),fallback=traces.findIndex(t=>t.predictions.length&&t.observed.x_D.at(-1)>=20);
+ opts.value=C.summary.some(s=>s.exponent===+k)?k:'1';
+ mode.value=m==='contrast'?'contrast':'local';
+ choose(idx<0?Math.max(0,fallback>=0?fallback:traces.findIndex(t=>t.predictions.length)):idx,q!==''&&Number.isFinite(+q)?+q:null)
+}
+function cards(id,items){
+ const root=$(id);root.replaceChildren();
+ for(const [key,value,info] of items){
+  const box=add(root,'div','');add(box,'small',key);add(box,'b',value);add(box,'small',info)
+ }
+}
+function table(id,head,rows){
+ const t=$(id);t.replaceChildren();
+ const h=t.createTHead().insertRow();for(const key of head)add(h,'th',key).scope='col';
+ const body=t.createTBody();
+ for(const fields of rows){
+  const tr=body.insertRow();
+  for(const v of fields){
+   if(typeof v==='function')v(tr.insertCell(),tr);else add(tr,'td',v)
+  }
+ }
+}
+function breakdown(q){
+ const names={core:'Core','shear-layer':'Mixing layer',mixed:'Mixed gas',ambient:'Outside plume'};
+ const headers=['Scope','Modeled region','Above','Samples','Measured','Modeled','Missed','Extra','Opposite signs','RMS error'];
+ const group=(name,rows)=>rows.map(r=>[name,names[r.region]||r.region,Math.round(r.threshold*100)+'%',r.columns,r.observed,r.modeled,r.missed,r.extra,r.opposite,f(r.rms)]);
+ const one=model?.regions||[],many=q.regions;
+ $('saveRegions').disabled=!many.length;
+ table('regionScores',headers,[...group('This probe',one),...group('All scored',many)]);
+ const stats=one.filter(v=>v.threshold===.05);
+ const outside=sum(stats.filter(v=>v.region!=='core').map(v=>v.missed)),n=sum(stats.map(v=>v.missed));
+ const text=!model?'No prediction for this probe. ':n?outside+' of '+n+' missed 5% departures on this probe lie outside the predicted core. ':'No missed 5% departures on this probe. ';
+ T('diagnosis',text+'Each column counts once in these regional totals. The two thresholds use the same samples. The study-wide RMS below gives each traverse equal weight.');
+}
+function overview(){
+ const q=C.summary.find(s=>s.exponent===+opts.value).all;
+ breakdown(q);
+ T('overview',q.traces+' measured traverses at '+new Set(traces.map(v=>v.design_mach+'/'+v.beta)).size+' settings. Profiles passed all ten checks for '+q.scored+' of the '+q.traces+' traverses.');
+ T('pooled',q.columns.toLocaleString('en-US')+' matched columns. Equal weight per traverse gives RMS error '+f(q.rms)+' at the probe and '+f(q.axis_instead_rms)+' if the modeled center pressure is used at every offset. Radial contrast error is '+f(q.contrast_rms)+' over '+q.paired+' paired traverses.');
+ table('all',['Traverse','PDF page','Last x/D','Samples','Probe RMS','Contrast RMS','Early spread¹','Late spread¹','Result'],traces.map((t,i)=>{
+  const e=key=>marks(t,key),z=t.observed;
+  return [(cell,tr)=>{
+   const button=add(cell,'button',sampleName(t));
+   if(t===row){tr.className='active';button.setAttribute('aria-current','true')}
+   button.onclick=()=>{choose(i,null);$('select').scrollIntoView();selector.focus({preventScroll:true})}
+  },t.page,f(z.x_D.at(-1),1),z.x_D.length,f(e('rms')),f(e('contrast_rms')),f(e('early_modeled_sd')),f(e('late_modeled_sd')),t.predictions.length?'Conditional':'Data only']
+ }));
+ if(!$('spreadKey')){const note=add($('all').parentElement,'p','¹ Modeled pressure spread about the mean for each half of the full probe interval.');note.id='spreadKey';note.className='small note'}
+}
+function limits(){
+ const a=row.observed;
+ T('sampleNote','PDF page '+row.page+' · '+a.x_D.length+' local samples · '+matched(row)+' matched axis samples');
+ if(!model){
+  $('scores').replaceChildren();$('halves').replaceChildren();
+  T('limits','No comparison score. The measurement remains available.');return
+ }
+ const e=model.errors,[lo,hi]=model.trial_rms_range;
+ cards('scores',[
+  ['Local pressure RMS',f(e.rms),'Range on ten trials '+f(lo)+'–'+f(hi)],
+  ['Mean error',f(e.bias),'Model minus survey'],
+  ['Thin-line RMS',f(e.eligible_rms),e.eligible+' readable columns'],
+  ['Radial contrast RMS',f(e.contrast_rms),e.shared?e.shared+' paired columns':'No matched centerline']
+ ]);
+ table('halves',['Probe segment','Measured mean','Model mean','Measured spread','Model spread','RMS error'],['early','late'].map((k,i)=>[
+   i?'Last half':'First half',...['_observed_mean','_modeled_mean','_observed_sd','_modeled_sd','_rms'].map(v=>f(e[k+v]))]));
+ const end=(kind,key)=>{
+  const name=kind+'_'+key+'pct';
+  return e[name+'_last_D']==null?'none':f(e[name+'_last_D'],1)+(e[name+'_censored']?' (last sample)':'')
+ };
+ T('limits','Last departures from ambient, in D, measured / modeled. Above 5%  '+end('observed',5)+' / '+end('modeled',5)+'. Above 10%  '+end('observed',10)+' / '+end('modeled',10)+'. These are local samples over the full trace. The all-ring calculation ends after '+model.cells+' cycles at '+f(model.decay_D,2)+' D.')
+}
+function draw(q=null){
+ row=traces[+selector.value];
+ model=row.predictions.find(d=>d.exponent===+opts.value);
+ const a=row.observed,p=model?.profile,n=matched(row);
+ mode.options[1].disabled=!n;if(!n)mode.value='local';
+ active=mode.value==='contrast';
+ x=active?a.x_D.slice(0,n):a.x_D;
+ measured=active?compare(a.p_over_pa,a.center_p_over_pa,n):a.p_over_pa;
+ calc=p?(active?compare(p.p_over_pa,p.axis_p_over_pa,n):p.p_over_pa):[];
+ cursor.max=x.length-1;cursor.value=q??Math.floor(.35*x.length);
+ $('axisKey').hidden=active||!n;
+ for(const id of ['modelKey','coreKey','layerKey'])$(id).hidden=!model;
+ T('title',sampleName(row));
+ $('status').classList.toggle('warn',!model);
+ const result=Object.entries(row.stops).map(([k,v])=>v+' '+(stopLabels[k]||k)).join(' · ');
+ T('status',model?'All ten trials reached decay. The section shows the modeled radius along the probe path. Select a location to see the gas there.':
+  (modes[row.status]||'A check failed.')+' Showing measurements only. '+result+'.');
+ chart();overview();limits();selection()
+}
+function selection(){
+ point=+cursor.value;
+ const i=point,a=row.observed,p=model?.profile;
+ T('distance','x/D = '+f(x[i],1));
+ $('prev').disabled=i===0;$('next').disabled=i===x.length-1;
+ const own=p?p.region[i]:'',kind={'shear-layer':'Mixing layer','core':'Core','mixed':'Mixed','ambient':'Ambient'}[own];
+ cards('readouts',[
+  [active?'Measured contrast':'Measured p/pₐ',f(measured[i]),a.eligible[i]?'Within ink limit':'Broad ink mark'],
+  [active?'Modeled contrast':'Modeled p/pₐ',f(calc[i]),kind||'Field withheld'],
+  ['Measured axis p/pₐ',f(a.center_p_over_pa[i]),a.center_p_over_pa[i]==null?'No sample here':'Matched x/D'],
+  ['Model minus survey',model?f(calc[i]-measured[i]):'—',active?'Contrast error':'Local pressure error']
+ ]);
+ const loc=p?.cell[i]==null?'':' · Cell '+p.cell[i];
+ T('owner',!p?'No gas region assigned.':own==='ambient'?'Outside the modeled radius. Pressure is assigned the ambient value.':
+  'Modeled '+kind.toLowerCase()+loc+' · y/D '+f(p.inner_D[i])+'–'+f(p.outer_D[i])+' · '+f(p.temperature_K[i],1)+' K · Mach '+f(p.mach[i],2)+
+  ' · '+f(p.density_kgpm3[i])+' kg/m³ · '+f(p.axial_mps[i],1)+' m/s along the jet · '+f(100*p.exhaust_Y[i],1)+'% exhaust by mass');
+ const sx=layout.at(x[i]);
+ $('scan').setAttribute('transform','translate('+sx+',0)');
+ $('observedDot').setAttribute('cy',layout.ord(measured[i]));
+ if(p)$('modeledDot').setAttribute('cy',layout.ord(calc[i]));
+ setAddress()
+}
+function chart(){
+ const svg=$('plot'),w=Math.max(255,Math.round(svg.getBoundingClientRect().width)),small=w<540;
+ const left=46,right=w-13,top=30,bottom=small?211:237,edge=bottom+58,base=model?edge+135:bottom;
+ const height=base+52;
+ svg.setAttribute('viewBox','0 0 '+w+' '+height);svg.setAttribute('height',height);
+ const low=x[0],high=x.at(-1),span=high-low;
+ const at=v=>left+(right-left)*(v-low)/span;
+ const central=active?[]:row.observed.center_p_over_pa.filter(Number.isFinite);
+ const ref=active?0:1,all=[...measured,...calc,...central,ref];
+ let a=Math.min(...all),b=Math.max(...all);
+ const scale=Math.max(.025,Math.pow(10,Math.floor(Math.log10(Math.max(b-a,.01))))/5);
+ a=Math.floor((a-.015)/scale)*scale;b=Math.ceil((b+.015)/scale)*scale;
+ if(active){b=Math.max(-a,b);a=-b}
+ const ord=v=>bottom-(v-a)/(b-a)*(bottom-top);
+ layout={left,right,at,ord,w};
+ const members=[];
+ function line(x1,y1,x2,y2,color='#d6e2e7',extra=''){
+  members.push('<line x1="'+x1+'" x2="'+x2+'" y1="'+y1+'" y2="'+y2+'" stroke="'+color+'" '+extra+'/>')
+ }
+ function text(x,y,anchor,label,css=''){
+  members.push('<text x="'+x+'" y="'+y+'" text-anchor="'+anchor+'" class="'+css+'">'+label+'</text>')
+ }
+ function path(values,fn){
+  return values.slice(0,x.length).map((v,i)=>[at(x[i]).toFixed(2),fn(v).toFixed(2)].join(',')).join(' ')
+ }
+ function curve(points,color,stroke=2,extra=''){
+  members.push('<polyline points="'+points+'" stroke="'+color+'" fill="none" stroke-width="'+stroke+'" '+extra+'/>')
+ }
+ text(left,16,'start',active?'(p probe − p axis) / pₐ':'Static pressure p / pₐ','head');
+ const steps=4;
+ for(let i=0;i<=steps;i++){
+  const v=a+(b-a)*i/steps,y=ord(v);line(left,y,right,y);text(left-6,y+4,'end',f(v,b-a<.1?3:2))
+ }
+ line(left,ord(ref),right,ord(ref),'#5f7788','stroke-dasharray="3 3"');
+ if(model){
+  const p=model.profile,radii=p.rim_D.slice(0,x.length),end=Math.max(row.y_D,...radii);
+  const max=Math.ceil(end*11)/10;
+  const rad=r=>base-(base-edge)*r/max;
+  for(const [values,color,lineColor] of [[radii,'#c9e6ec','#477e92'],[p.core_D,'#7ac8b9','#266b65']]){
+   const pts=path(values,rad);
+   members.push('<polygon points="'+left+','+base+' '+pts+' '+right+','+base+'" fill="'+color+'"/>');
+   curve(pts,lineColor,1.3)
+  }
+  text(left,edge-15,'start',small?'Modeled radius r / D':'Modeled radius r / D  ·  vertical scale enlarged','head');
+  line(left,base,right,base,'#77909e');
+  for(const v of [0,max])text(left-6,rad(v)+4,'end',f(v,1));
+  const y=rad(row.y_D);
+  line(left,y,right,y,'#17334b','stroke-width="1.8" stroke-dasharray="6 4"');
+  if(y>edge+13&&y<base-13)text(left-6,y+4,'end',f(row.y_D,2));
+  text(right-3,y>edge+18?y-6:y+14,'end','probe','head')
+ }
+ const n=Math.max(2,Math.floor((right-left)/86));
+ for(let i=0;i<=n;i++){
+  const v=low+span*i/n,u=at(v);
+  line(u,top,u,bottom,'#dfe9ec','opacity=".7"');
+  line(u,base,u,base+4,'#688594');
+  text(u,base+18,i===0?'start':i===n?'end':'middle',f(v,1))
+ }
+ text((left+right)/2,base+41,'middle','Distance from exit x / D','head');
+ if(central.length)curve(path(central,ord),'#657487',1.5,'stroke-dasharray="5 4"');
+ curve(path(measured,ord),'#096683',2.1);
+ if(model)curve(path(calc,ord),'#bc4718',1.95);
+ members.push('<g id="scan">');
+ line(0,top,0,base,'#31465b','stroke-dasharray="2 3" stroke-width="1.5"');
+ members.push('<circle id="observedDot" r="4.5" fill="#096683" stroke="white" stroke-width="1.6"/>');
+ if(model)members.push('<circle id="modeledDot" r="4.5" fill="#bc4718" stroke="white" stroke-width="1.6"/>');
+ members.push('</g>');svg.innerHTML=members.join('')
+}
+function move(i){cursor.value=i;selection()}
+$('prev').onclick=()=>move(point-1);$('next').onclick=()=>move(point+1);cursor.oninput=selection;
+function pick(e){
+ const rect=$('plot').getBoundingClientRect(),p=(e.clientX-rect.left)/rect.width*layout.w;
+ move(Math.round((x.length-1)*(p-layout.left)/(layout.right-layout.left)))
+}
+$('plot').onpointerdown=pick;$('plot').onpointermove=e=>{if(e.pointerType==='mouse')pick(e)};
+mach.onchange=()=>{options(null);draw()};selector.onchange=()=>draw();
+opts.onchange=mode.onchange=()=>draw(point);
+function csv(name,data){
+ const columns=[...new Set(data.flatMap(d=>Object.keys(d)))],q=x=>'"'+String(x??'').replaceAll('"','""')+'"';
+ const output=[columns,...data.map(d=>columns.map(k=>q(d[k])))].map(r=>r.join(',')).join('\r\n')+'\r\n';
+ const a=document.createElement('a');a.download=name+'.csv';
+ a.href=URL.createObjectURL(new Blob([output],{type:'text/csv;charset=utf-8'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)
+}
+function meta(r,m){
+ return {report:'NASA TM-84521',pdf_page:r.page,design_mach:r.design_mach,beta:r.beta,y_D:r.y_D,exit_to_ambient:r.exit_to_ambient,status:r.status,
+         exponent:m?.exponent,input_sha256:m?.input_sha256,modeled_decay_D:m?.decay_D,production_allowed:'no'}
+}
+$('save').onclick=()=>{
+ const p=model?.profile,o=row.observed;
+ csv('probe-'+tag(row)+'-k'+opts.value,o.x_D.map((v,i)=>({
+  ...meta(row,model),x_D:v,observed_p_over_pa:o.p_over_pa[i],eligible:o.eligible[i],observed_axis_p_over_pa:o.center_p_over_pa[i],
+  ...Object.fromEntries(Object.entries(p||{}).map(([k,a])=>['modeled_'+k,a[i]]))
+ })))
+};
+$('saveRegions').onclick=()=>csv('pressure-by-region',traces.flatMap(t=>t.predictions.flatMap(m=>
+ m.regions.map(r=>({...meta(t,m),...r})))));
+$('saveAll').onclick=()=>csv('radial-pressure',traces.flatMap(t=>(t.predictions.length?t.predictions:[null]).map(m=>({
+ ...meta(t,m),...m?.errors,rms_low:m?.trial_rms_range[0],rms_high:m?.trial_rms_range[1]
+}))));
+window.onhashchange=readAddress;
+window.onresize=()=>{chart();selection()};
+readAddress();
+</script>
+</body>
+</html>

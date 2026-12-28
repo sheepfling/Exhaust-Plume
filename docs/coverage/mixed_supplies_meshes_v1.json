@@ -1,0 +1,66 @@
+{
+  "1.2-800": {
+    "data_sha256": "4dda664f08aa78f6e68318d7e7cb42256f2ec17d24f1d4629daea4c6635fb905",
+    "launches": 136,
+    "withheld": 30,
+    "fields": 242,
+    "files": 968,
+    "meshes": 10972,
+    "components": 11214,
+    "triangles": 150043760,
+    "cells": 4034,
+    "shared_faces": 7584,
+    "inventory_error": 8.332e-8,
+    "partition_error": 1e-11,
+    "mirror_error": 1e-11,
+    "volumes": {
+      "band": {
+        "meshes": 2420,
+        "peak": 0.00342471,
+        "case_id": "T2-bell-G2-P2-g1.2-t800-mixed-radial-32-wy0.0-wz0.0"
+      },
+      "layer": {
+        "meshes": 484,
+        "peak": 0.00074524,
+        "case_id": "alt-bell25-10km-g1.2-t800-mixed-radial-32-wy50.0-wz0.0"
+      },
+      "cell": {
+        "meshes": 8068,
+        "peak": 0.00371283,
+        "case_id": "T2-roundM222-G2-under-g1.2-t800-mixed-radial-32-wy0.0-wz0.0"
+      }
+    }
+  },
+  "1.67-800": {
+    "data_sha256": "a8df3123d65933462f5840426a849b399380b842c86085ab18047f16ad9431f3",
+    "launches": 136,
+    "withheld": 52,
+    "fields": 220,
+    "files": 880,
+    "meshes": 10208,
+    "components": 10428,
+    "triangles": 143357564,
+    "cells": 3784,
+    "shared_faces": 7128,
+    "inventory_error": 8.82e-8,
+    "partition_error": 1e-11,
+    "mirror_error": 1e-11,
+    "volumes": {
+      "band": {
+        "meshes": 2200,
+        "peak": 0.0029696,
+        "case_id": "T2-roundM222-G2-P1-g1.67-t800-mixed-radial-32-wy0.0-wz0.0"
+      },
+      "layer": {
+        "meshes": 440,
+        "peak": 0.000737486,
+        "case_id": "T2-roundM136-G2-matched-g1.67-t800-mixed-radial-32-wy50.0-wz0.0"
+      },
+      "cell": {
+        "meshes": 7568,
+        "peak": 0.00388624,
+        "case_id": "T2-roundM136-G2-under-g1.67-t800-mixed-radial-32-wy0.0-wz0.0"
+      }
+    }
+  }
+}
