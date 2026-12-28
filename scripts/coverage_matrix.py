@@ -213,6 +213,7 @@ def summary(plan, probes, rows, checks, flow, washed, train, plume, balances, we
   from scripts.coverage_signed_inlets import summary as signed_summary
   from scripts.coverage_wind_angles import summary as wind_summary
   from scripts.coverage_vehicle import summary as vehicle_summary
+  from scripts.validate_counterflow_return import roadmap as return_summary
   from scripts.coverage_local import summary as local_summary
   from scripts.coverage_decay import summary as decay_summary
   from scripts.coverage_mixed import summary as mixed_summary
@@ -265,6 +266,7 @@ def summary(plan, probes, rows, checks, flow, washed, train, plume, balances, we
     *signed_summary(plume[14]),
     *wind_summary(plume[14]),
     *vehicle_summary(plume[15]),
+    *return_summary(),
     *local_summary(plume[12], rows),
     *size_summary(plume[2]),
     '### Seven-trial controls and sensitivity studies',
