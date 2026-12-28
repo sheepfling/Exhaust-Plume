@@ -259,12 +259,11 @@ def test_review_preserves_non_utf8_git_paths(tmp_path, monkeypatch) -> None:
   git('commit', '--allow-empty', '-qm', 'base')
   base = git('rev-parse', 'HEAD')
   name = os.fsdecode(b'raw-\xff.txt')
-  try:
-    (tmp_path / name).write_bytes(b'content')
-  except (PermissionError, OSError) as error:
-    pytest.skip(f'filesystem cannot create raw byte filenames: {error}')
-  ####
-  git('add', '-A')
+  # Exercise a committed Git path even on filesystems that reject its bytes.
+  payload = tmp_path / 'payload'
+  payload.write_bytes(b'content')
+  blob = git('hash-object', '-w', payload.name)
+  git('update-index', '--add', '--cacheinfo', '100644', blob, name)
   git('commit', '-qm', 'candidate')
   monkeypatch.setattr(inventory, 'ROOT', tmp_path)
   review = tmp_path / 'review.csv'
@@ -273,7 +272,7 @@ def test_review_preserves_non_utf8_git_paths(tmp_path, monkeypatch) -> None:
   with review.open(newline='', encoding='utf-8', errors='surrogateescape') as stream:
     rows = list(csv.DictReader(stream))
   ####
-  assert name in {row['path'] for row in rows}
+  assert {row['path']: row['review_sha256'] for row in rows}[name] == sha256(b'content').hexdigest()
   for row in rows:
     row['review_disposition'] = 'reviewed: test fixture'
   ####
@@ -282,7 +281,7 @@ def test_review_preserves_non_utf8_git_paths(tmp_path, monkeypatch) -> None:
     writer.writeheader()
     writer.writerows(rows)
   ####
-  git('add', '-A')
+  git('add', '--', review.name)
   git('commit', '-qm', 'review')
   assert inventory.verify_committed_review(base) == []
 ####
