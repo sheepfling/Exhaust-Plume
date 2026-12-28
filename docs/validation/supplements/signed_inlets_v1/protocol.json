@@ -1,0 +1,27 @@
+{
+  "schema": "signed-inlets-v1",
+  "purpose": "How far do the pressure cells, the gas above selected exhaust fractions and the whole mixing field extend when air follows or opposes a jet with a conditional inlet solution?",
+  "parent": "inlet_winds_v1",
+  "protocol_sha256": "dd4312864d488b92c19b060a446819d54589a2f40220730d0a1b0c3455abe87a",
+  "selection": "Include every inlet with four complete fields in the reference 800 K study. Report all eligible settings and all outcomes. Keep the standard pressure results separate. Use the same gas, nozzle, ambient conditions and mixing law in each group.",
+  "axial_mps": [
+    0,
+    10,
+    25,
+    50,
+    100,
+    -10,
+    -25,
+    -50,
+    -100
+  ],
+  "transverse_mps": [
+    0,
+    50
+  ],
+  "turns": "For each negative axial velocity with transverse wind, additionally try to follow the turn. Keep the forward cut separately. Record failures of the overlap, pre-transfer turn and reverse-ring tests. Do not extend a directly opposing jet past the forward cut.",
+  "pressure": "Use the same pressure sequence at 32 rings and map every parent trial's reference decay distance with its own inlet and resolution. Keep the independent trial names. Include the range only when all trials reach their endpoints. Preserve truncated cells and the last complete handoff. No change to the underlying pressure march or to the two-cycle 1% criterion.",
+  "gas": "Use the parent 128-ring concentration-aligned profile. Match all four controls. Check ownership, the gas state and the mass, exhaust, momentum and energy balances to 1e-7 or better, including all complete cells. Match the shared material disks. Verify the native volumes and the contours for the whole gas and the four exhaust mass fraction cuts. Preserve cold gas, long path and exit attachment warnings.",
+  "reporting": "A forward cut is a retained length. Always mark contours continuing past that cut. Tabulate a full length only if the dilution, temperature and slip criteria all hold. A refused turn has no geometry. Pressure is transported through the flow without feedback from recirculation or the vehicle. No new physical calibration.",
+  "production_claim_allowed": false
+}
