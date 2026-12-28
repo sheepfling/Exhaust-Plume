@@ -1,0 +1,170 @@
+{
+  "id": "takei-width-v1",
+  "source": {
+    "doi": "10.1299/jfst.1.105",
+    "url": "https://www.jstage.jst.go.jp/article/jfst/1/2/1_2_105/_pdf",
+    "pdf_sha256": "798cbefa2f45067c4126e000513051146ca38951b428f36136695482296a1f4b",
+    "page": 4,
+    "printed_page": 108,
+    "nozzle_mm": 5,
+    "ambient_speed_mps": 0.16,
+    "signal": "Time mean dye concentration divided by exit concentration",
+    "observed_stagnation_D": {
+      "2.9": 8.1,
+      "5.1": 14.3
+    }
+  },
+  "level": 0.2,
+  "frames": [
+    {
+      "panel": "5a",
+      "image": 2,
+      "ratio": 2.9,
+      "x_D": 2,
+      "labelled": true,
+      "outer": 131,
+      "inner": 255,
+      "ticks": [
+        87.5,
+        368.5,
+        6,
+        285.5
+      ]
+    },
+    {
+      "panel": "5b",
+      "image": 3,
+      "ratio": 2.9,
+      "x_D": 4,
+      "labelled": true,
+      "outer": 131,
+      "inner": 255,
+      "ticks": [
+        87.5,
+        368.5,
+        6,
+        285.5
+      ]
+    },
+    {
+      "panel": "5c",
+      "image": 4,
+      "ratio": 2.9,
+      "x_D": 6,
+      "labelled": true,
+      "outer": 77,
+      "inner": 154,
+      "ticks": [
+        87.5,
+        368.5,
+        6,
+        285.5
+      ]
+    },
+    {
+      "panel": "5d",
+      "image": 5,
+      "ratio": 2.9,
+      "x_D": 8,
+      "labelled": true,
+      "outer": 77,
+      "inner": 154,
+      "ticks": [
+        87.5,
+        368.5,
+        6,
+        285.5
+      ]
+    },
+    {
+      "panel": "6a",
+      "image": 6,
+      "ratio": 5.1,
+      "x_D": 2,
+      "labelled": false,
+      "outer": 131,
+      "inner": 255,
+      "ticks": [
+        82.5,
+        348.5,
+        25.5,
+        290
+      ]
+    },
+    {
+      "panel": "6b",
+      "image": 7,
+      "ratio": 5.1,
+      "x_D": 6,
+      "labelled": true,
+      "outer": 131,
+      "inner": 255,
+      "ticks": [
+        83.5,
+        351.5,
+        28.5,
+        295.5
+      ]
+    },
+    {
+      "panel": "6c",
+      "image": 8,
+      "ratio": 5.1,
+      "x_D": 9,
+      "labelled": false,
+      "outer": 197,
+      "inner": 255,
+      "ticks": [
+        84,
+        354.5,
+        19.5,
+        289.5
+      ]
+    },
+    {
+      "panel": "6d",
+      "image": 9,
+      "ratio": 5.1,
+      "x_D": 15,
+      "labelled": true,
+      "outer": 197,
+      "inner": 255,
+      "ticks": [
+        83.5,
+        351.5,
+        16.5,
+        283.5
+      ]
+    }
+  ],
+  "extraction": {
+    "axes": "Each axis spans -4 to 4 diameters. Pixel references run left, right, top, bottom at the end ticks.",
+    "colour": "Outer and inner specify the green channels of the two neighboring fills at full blue. Compare green to blue after removing grey. Include warmer interiors.",
+    "components": "Close two-pixel breaks and keep the filled connected center. Preserve protrusions including the reported optical interference near the outlet.",
+    "threshold_fraction": [
+      0.35,
+      0.5,
+      0.65
+    ],
+    "edge_pixels": 2,
+    "scale_pixels": 1,
+    "dimension": "Diameter of the equal-area disk, using the two independently calibrated axes",
+    "allowance": "Use the minimum eroded and maximum dilated diameter over the three splits. Expand each axis calibration by one pixel per tick for the lower bound and contract for the upper bound. This is a reading sensitivity, not a confidence interval."
+  },
+  "comparison": {
+    "models": [
+      "default",
+      "full-uptake"
+    ],
+    "reference": "Uniform discharge at equal density. Use the existing forward cut and radial mass-flux profile with no coefficient adjustment.",
+    "domain": "Only compare at the published station if the forward model reaches it and the measurement is at or before mean stagnation. Do not project a returning stream.",
+    "selection": "Score labelled contours only. Separately report the inferred levels in 6a and 6c and sensitivity to dropping x/D=2. Distinguish common stations from single-model coverage.",
+    "quantities": [
+      "predicted minus observed diameter in D",
+      "relative width change from observed",
+      "reading band overlap",
+      "mean absolute diameter difference"
+    ],
+    "production_claim_allowed": false
+  }
+}
