@@ -8,12 +8,12 @@ validation.
 
 ## December 2026 integration
 
-The checked-in figures are historical artifacts. On the unified branch the
-conservative residual-history case stops because the solver did not accept
-the expected update. Source hashes in the original figure manifest refer to
-the earlier implementation. Preserve the recorded set by testing figure
-generation with `python scripts/generate_whitepaper_figures.py --output-dir
-build/whitepaper-check`. The sensitivity study regenerates separately.
+The unified branch now reproduces the conservative residual history
+using a step with a decreasing scaled residual. The figure set retains
+the failed remesh decision. Its unaccepted vertices are excluded from
+the physical field. To compare against the checked-in results, run
+`python scripts/generate_whitepaper_figures.py --output-dir build/whitepaper-check`.
+The sensitivity study regenerates separately.
 
 ## Reference environment
 

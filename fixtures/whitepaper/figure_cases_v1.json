@@ -129,7 +129,7 @@
     "claim_ceiling": "Geometry-kernel illustration only: straight constant-radius support uses an exact finite cylinder; other sectioned supports use a segment-maximum capsule union. Ray windows and the implementation tolerance are shown, but the tolerance is not a unit-coherent geometric error bound, a flow solution, or physical validation."
   },
   "moc_residual_history": {
-    "case_id": "test-derived-two-sided-conservative-residual-single-update-v1",
+    "case_id": "test-derived-two-sided-conservative-residual-single-update-v2",
     "case_builder": "tests.src.models.moc.test_reflected_domain._global_physical_closure_for_mixed_regime",
     "sample_count": 9,
     "reference_total_temperature_K": 1500.0,
@@ -137,6 +137,7 @@
     "maximum_interface_iterations": 1,
     "use_conservative_residual_line_search": true,
     "maximum_residual_backtracks": 2,
+    "downstream_probe_fraction": 1.0e-5,
     "normal_momentum_tolerance_Pa": 0.01,
     "expected_residual_record_count": 1,
     "claim_ceiling": "One deterministic test-derived MOC research case with one accepted exact-field re-solve. The signed-residual RMS descends slightly, but the residual solver reaches its iteration limit, the independent audit does not establish local consistency, global physical/shock closure remains false, and promotion/production are blocked. This is solver-path evidence, not a general convergence result or physical validation."
@@ -229,10 +230,10 @@
     "claim_ceiling": "Test-derived local closure diagnostics only. Frozen-composition CHEM-0 properties and the calorically-perfect quasi-one-dimensional nozzle are separate model lanes; the mixture is not coupled into nozzle/MOC equations. No reaction, wall-loss, separation, noncircular, or external-validation claim is made."
   },
   "moc_caustic_shock_remesh": {
-    "case_id": "test-derived-source-strip-caustic-weak-shock-open-terminal-v1",
+    "case_id": "test-derived-source-strip-caustic-weak-shock-direction-v2",
     "evidence_class": "deterministic-moc-research-test-trace",
     "case_builder": "tests.src.models.moc.test_caustic_terminal._fixture",
-    "verification_test": "test_solver_owned_simple_wave_reaches_open_typed_terminal",
+    "verification_test": "test_solver_owned_simple_wave_fails_closed_for_wrong_way_shock_geometry",
     "source_nozzle": {
       "mach": 2.0,
       "total_pressure_Pa": 2000000.0,
@@ -245,14 +246,12 @@
     "downstream_invariant_family": "C+",
     "attached_shock_branch": "weak",
     "reference_handoff": {
-      "model": "separate test-constructed uniform attached-shock field",
-      "characteristic_state": {"x_m": 0.5, "y_m": 0.5, "theta_rad": -0.2, "mach": 2.0, "gamma": 1.4},
-      "total_pressure_Pa": 100000.0,
-      "outer_downstream_flow_angle_rad": 0.05,
-      "sample_count": 9,
-      "coupled_cell_start_x_m": 0.2,
-      "coupled_cell_end_x_m": 0.5
+      "model": "synthetic centerline trace with the stagnation pressure of the source",
+      "start_x_m": 0.5,
+      "step_x_m": 0.1,
+      "mach": 2.0,
+      "sample_count": 3
     },
-    "claim_ceiling": "One deterministic test-derived research path. The detected bounded crossing is not a continuum fold proof; the upstream simple-wave trace is a prescribed one-dimensional constant-invariant boundary, and the incoming downstream handoff is a separate test-constructed reference field. Local shock/zone/terminal gates pass, but physical cell closure is false and chain promotion remains blocked. No external validation is claimed."
+    "claim_ceiling": "A discrete edge crossing supplies the local states. The proposed shock tangent points away from the centerline. No fitted shock, downstream field or terminal state follows this event. The prescribed trace and the synthetic handoff supply no external validation."
   }
 }

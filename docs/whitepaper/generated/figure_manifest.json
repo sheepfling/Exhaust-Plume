@@ -53,15 +53,15 @@
       "implementation_sources": [
         {
           "path": "src/exhaust_plume/api/v1.py",
-          "sha256": "71f6f972e0f520d6fcb166cb89428332529b06d531284dba472b93f3bf2cddfb"
+          "sha256": "15688b77359fa511fd882c5fc2b454802c7fbe4fc314f066f7d43b3ced2f62a5"
         },
         {
           "path": "src/exhaust_plume/contracts/lifecycle_v1.py",
-          "sha256": "256340b547882b52e195e5426c5fe8669b68238cfac9dec23435e19330936881"
+          "sha256": "52aa602b9baa3b082395ae6b3728f0cc3a080cd038010775bee6e65296c22426"
         },
         {
           "path": "src/exhaust_plume/products/model_signature.py",
-          "sha256": "668eb41fa2f10f7dc9e49bd12b5da410731e31bc0f5a6203927faac9f577dcc4"
+          "sha256": "38c3f38472aab08655862163fa4defdcda9e7d7c142fced2e0e8b7eb716afd31"
         },
         {
           "path": "src/exhaust_plume/providers/gray_ray_transfer.py",
@@ -69,17 +69,17 @@
         },
         {
           "path": "src/exhaust_plume/providers/signature_table.py",
-          "sha256": "c0f94e42e2874e79a06d20bf1826099b5e35ad953c685fdf5539b9eb91bdece0"
+          "sha256": "19f44e64aefb1750fe2b833e6779f6d81e9c5c7a640f9216ec448566ec594c4d"
         },
         {
           "path": "src/exhaust_plume/validation/fpa_operators.py",
-          "sha256": "d7be82beed49d0d5b88b0327ccc3fa565ad78f2c4b65f944a07ec419a85dddd0"
+          "sha256": "05bf9e2e18329c6292fe56bad51eed46acad52ffc4580f4679dd8e1ae9a49346"
         }
       ],
       "input_files": [
         {
           "path": "docs/whitepaper/system_architecture.md",
-          "sha256": "e870de65589aa6a937bc26aa5fcbaa6006f1d63a421bbd7ca62bfa2667d496f9"
+          "sha256": "20b7a37d24e1bab6b0095ae53943f4795a42cd2092a5d17ff98b317353d76aee"
         }
       ],
       "model_status": "interface-and-workflow map",
@@ -225,7 +225,7 @@
       "input_files": [
         {
           "path": "fixtures/whitepaper/figure_cases_v1.json",
-          "sha256": "4d06299dfaaa903f1bb16a26aa59764c2f9002e76547ad08057d36528c1863c0"
+          "sha256": "d69687643c6480e56ffaf0aa0473f73cd08a58264424c20665661fa5d5303ec6"
         }
       ],
       "model_status": "spatial-domain-limit; physical=False",
@@ -294,7 +294,7 @@
       "input_files": [
         {
           "path": "fixtures/whitepaper/figure_cases_v1.json",
-          "sha256": "4d06299dfaaa903f1bb16a26aa59764c2f9002e76547ad08057d36528c1863c0"
+          "sha256": "d69687643c6480e56ffaf0aa0473f73cd08a58264424c20665661fa5d5303ec6"
         }
       ],
       "model_status": "1",
@@ -359,13 +359,13 @@
         },
         {
           "path": "src/exhaust_plume/radiation/gray.py",
-          "sha256": "29d9e6168d692b6858b3593f85ceda9b838661e6bd4aba347e45e1f21aaab014"
+          "sha256": "761009b3871b86d9934d157fd8cc14137edb6d3c701a6fb2aad707d5a39b9ca3"
         }
       ],
       "input_files": [
         {
           "path": "fixtures/whitepaper/figure_cases_v1.json",
-          "sha256": "4d06299dfaaa903f1bb16a26aa59764c2f9002e76547ad08057d36528c1863c0"
+          "sha256": "d69687643c6480e56ffaf0aa0473f73cd08a58264424c20665661fa5d5303ec6"
         }
       ],
       "model_status": "explicit-gray-transfer-kernel",
@@ -428,7 +428,7 @@
       "input_files": [
         {
           "path": "fixtures/whitepaper/figure_cases_v1.json",
-          "sha256": "4d06299dfaaa903f1bb16a26aa59764c2f9002e76547ad08057d36528c1863c0"
+          "sha256": "d69687643c6480e56ffaf0aa0473f73cd08a58264424c20665661fa5d5303ec6"
         }
       ],
       "model_status": "geometry-kernel-only",
@@ -511,13 +511,13 @@
         },
         {
           "path": "src/exhaust_plume/geometry/polygons.py",
-          "sha256": "e35e742de3dd7f5c265e324212c7f0d189ee7b53aa7163fb69c9e4a2330795ba"
+          "sha256": "121b200f3492075b1bc2ccbf46a5675b66e9a367a59f63ca8747cf60421661e0"
         }
       ],
       "input_files": [
         {
           "path": "fixtures/whitepaper/figure_cases_v1.json",
-          "sha256": "4d06299dfaaa903f1bb16a26aa59764c2f9002e76547ad08057d36528c1863c0"
+          "sha256": "d69687643c6480e56ffaf0aa0473f73cd08a58264424c20665661fa5d5303ec6"
         },
         {
           "path": "tests/src/geometry/test_intersections.py",
@@ -525,7 +525,7 @@
         },
         {
           "path": "tests/src/geometry/test_polygons.py",
-          "sha256": "99b94790dd1d4863b7d60bea0bfcfe1aaf57fc22333aaee08c50e8a710e52468"
+          "sha256": "a1f67553dfd4e4841a71162540924b3ff30c70c9cfc87e07cf9bad44ebf4ae71"
         }
       ],
       "model_status": "geometry-kernel-only; no flow/physical closure",
@@ -607,11 +607,11 @@
         },
         {
           "path": "src/exhaust_plume/products/model_signature.py",
-          "sha256": "668eb41fa2f10f7dc9e49bd12b5da410731e31bc0f5a6203927faac9f577dcc4"
+          "sha256": "38c3f38472aab08655862163fa4defdcda9e7d7c142fced2e0e8b7eb716afd31"
         },
         {
           "path": "src/exhaust_plume/products/model_visualization.py",
-          "sha256": "f2e1422c7d97fdeb2ddd2ea490f1f74586a666f4ef3e9dab270182c6a14319b8"
+          "sha256": "7d5ef84f1573d26b2d53a9534e0e542b697cb8a7f76be04957278f7d599c4189"
         },
         {
           "path": "src/exhaust_plume/providers/curved_gray_ray_transfer.py",
@@ -619,13 +619,13 @@
         },
         {
           "path": "src/exhaust_plume/radiation/far_field.py",
-          "sha256": "a82cc9eacc2517873fe88b58b6f079ef55d40044c0f2b4e235b2a613f24c3450"
+          "sha256": "8c667790f4771034e44dd99d9f33e6e77065a8793e2d7c61d61e5fe6a41ec0b6"
         }
       ],
       "input_files": [
         {
           "path": "fixtures/whitepaper/figure_cases_v1.json",
-          "sha256": "4d06299dfaaa903f1bb16a26aa59764c2f9002e76547ad08057d36528c1863c0"
+          "sha256": "d69687643c6480e56ffaf0aa0473f73cd08a58264424c20665661fa5d5303ec6"
         }
       ],
       "model_status": "gray_approximate",
@@ -700,7 +700,7 @@
       "input_files": [
         {
           "path": "fixtures/whitepaper/figure_cases_v1.json",
-          "sha256": "4d06299dfaaa903f1bb16a26aa59764c2f9002e76547ad08057d36528c1863c0"
+          "sha256": "d69687643c6480e56ffaf0aa0473f73cd08a58264424c20665661fa5d5303ec6"
         }
       ],
       "model_status": "1",
@@ -802,7 +802,7 @@
       "input_files": [
         {
           "path": "fixtures/whitepaper/figure_cases_v1.json",
-          "sha256": "4d06299dfaaa903f1bb16a26aa59764c2f9002e76547ad08057d36528c1863c0"
+          "sha256": "d69687643c6480e56ffaf0aa0473f73cd08a58264424c20665661fa5d5303ec6"
         },
         {
           "path": "tests/src/models/plume/test_curved_plume_geometry.py",
@@ -846,22 +846,22 @@
           "sha256": "9c1c81941a7be0d99da6887ae47929ad5795d27347b0aaa07ebe561cc51da6a4"
         },
         {
-          "bytes": 81020,
+          "bytes": 81037,
           "media_type": "image/png",
           "path": "docs/whitepaper/generated/signature_spectrum.png",
-          "sha256": "475222ae3a87af84aa9ac7e4139ad1d2279de7580741f64600f4c867ac9fc7ec"
+          "sha256": "c9dfbdeb54acf6b233191b25f790cad7ba9359a897c1f3078735a483ac5e0dfc"
         },
         {
-          "bytes": 46631,
+          "bytes": 46648,
           "media_type": "image/png",
           "path": "docs/whitepaper/generated/signature_angular.png",
-          "sha256": "8f63295ef4b155bb50462778d76f55daf7d0fcfd9bf7ebbcdfd7cc6596896497"
+          "sha256": "ca88266bee37812c6abafc2478943d5392d47d009480519970a63ffb1ec172f4"
         },
         {
-          "bytes": 34757,
+          "bytes": 34774,
           "media_type": "image/png",
           "path": "docs/whitepaper/generated/signature_heatmap.png",
-          "sha256": "b5d83aba2e47fa79c9f1b60bb6c3ed33bd9d55486904070555b358b05ff8f210"
+          "sha256": "a79bf892834d897fea1fcf8376b4c045436c9c8ed8665e09b846084699cb29fa"
         }
       ],
       "claim_ceiling": "Lookup/interpolation workflow only; not a physics-generated source, resolved-flow signature, sensor measurement, or external validation.",
@@ -878,11 +878,11 @@
       "implementation_sources": [
         {
           "path": "src/exhaust_plume/products/workflow_signature.py",
-          "sha256": "19aded264211c4bdc78f6ec7bf60dfc88f697167205924bf8b56442355af5cf5"
+          "sha256": "6305a107cec12e3d98f84e1c400c4bbe0d438eebf36a35867da0f9bba1a8ad7f"
         },
         {
           "path": "src/exhaust_plume/providers/signature_table.py",
-          "sha256": "c0f94e42e2874e79a06d20bf1826099b5e35ad953c685fdf5539b9eb91bdece0"
+          "sha256": "19f44e64aefb1750fe2b833e6779f6d81e9c5c7a640f9216ec448566ec594c4d"
         }
       ],
       "input_files": [
@@ -911,58 +911,58 @@
     {
       "artifacts": [
         {
-          "bytes": 8168,
+          "bytes": 10145,
           "media_type": "application/json",
           "path": "docs/whitepaper/generated/fpa/gallery_manifest.json",
-          "sha256": "4500e6ae41cf3d9c04d61b19c8bc635634821835b078bf32d31acba652bda7a1"
+          "sha256": "0b125ac85f3d0ebbbca61374d42ebf437c263cfe8f3cc1c615c42395cfc0ad36"
         },
         {
-          "bytes": 50556,
+          "bytes": 56980,
           "media_type": "image/png",
           "path": "docs/whitepaper/generated/fpa/fpa_expected_electrons.png",
-          "sha256": "cbb60e38a9df1d6ecec8c68f9a106a7326cfa5fabc9b17eacd882b498266859f"
+          "sha256": "8753194f0465771761cbd9a4f64f528b275bfba2343c94c2b4f17c418eb42f72"
         },
         {
-          "bytes": 49489,
+          "bytes": 56870,
           "media_type": "image/png",
           "path": "docs/whitepaper/generated/fpa/fpa_dark_electrons.png",
-          "sha256": "e4f46e2dbcca9ee99156e85251326155c451f9342a0131418289d3b0bc37848a"
+          "sha256": "43d0f7092b46d6de8e8255b2b5d0884f04f23f536c7d9734b1701ff9b6d2256c"
         },
         {
-          "bytes": 49128,
+          "bytes": 56052,
           "media_type": "image/png",
           "path": "docs/whitepaper/generated/fpa/fpa_noise_variance.png",
-          "sha256": "cc17dd011758cd9b56df85771f1f0eacea9c0b7f545f441bbebf667256046564"
+          "sha256": "8a3207f4b594d2ee964f19c8adb1ca9fb7f155d52a44d950080d9b27a556dbc5"
         },
         {
-          "bytes": 51231,
+          "bytes": 57952,
           "media_type": "image/png",
           "path": "docs/whitepaper/generated/fpa/fpa_digitized_counts.png",
-          "sha256": "cad8c1880c6ba28b9c544d2e46a016cd2ac28b735b60455c99c20aef83ed448b"
+          "sha256": "ef6ca129df230ea074905cb9b6793180be99685fe2f2b4d15ac001628efc006c"
         },
         {
-          "bytes": 33802,
+          "bytes": 34738,
           "media_type": "image/png",
           "path": "docs/whitepaper/generated/fpa/fpa_validity_and_saturation.png",
-          "sha256": "561b217027fc002e3216b1fe082d102cbf1e55db9476c9a69d0a92f42360f3f2"
+          "sha256": "5cc43d30501f0b4cd185dadc164b534120a00c05baae4c0b753fc31da2e53c58"
         },
         {
-          "bytes": 89271,
+          "bytes": 89302,
           "media_type": "image/png",
           "path": "docs/whitepaper/generated/fpa/fpa_detector_response.png",
-          "sha256": "ecb761a489c0f7abc6f7930cd6a350ddd4bb96e9239453b51eefac1862bd8327"
+          "sha256": "ec6f5950307d994abd07586c36ab33fbebdb9ba5ea6d6b94eb842b5da67732a8"
         },
         {
-          "bytes": 261,
+          "bytes": 410,
           "media_type": "text/csv",
           "path": "docs/whitepaper/generated/fpa/fpa_pixel_values.csv",
-          "sha256": "60d390c312081df8e6e77078f99d2a29deaeb9dbba5237cf7b1c999cc15c38f5"
+          "sha256": "69287016e78a3b1717bc3c732c9c525b62ccd7140849202ff477ea0f276bbdf7"
         },
         {
-          "bytes": 3185,
+          "bytes": 3552,
           "media_type": "application/json",
           "path": "docs/whitepaper/generated/fpa/visualization_spec.json",
-          "sha256": "c0d16720f83acd9a0d657bfe209cab34df7f852634e17016ecb353f60f70e053"
+          "sha256": "5ee585b1664bca39f2f769458c4f92b0eb286bed1e983b1b87a3088a1af4379e"
         }
       ],
       "claim_ceiling": "Deterministic expected electrons and ADC counts for a synthetic ray/detector operator case; not measured imagery, a noise realization, a detection result, or external validation.",
@@ -979,7 +979,7 @@
       "implementation_sources": [
         {
           "path": "src/exhaust_plume/products/workflow_fpa.py",
-          "sha256": "9605941c8ab11128b6e50da32dbdffe416a06ab9503e5c8bfa592473cf1811ed"
+          "sha256": "208b7ca5892b905f0797501debd42451c0075762aaefc7f8a974b8b8dc90dd01"
         },
         {
           "path": "src/exhaust_plume/providers/gray_ray_transfer.py",
@@ -987,21 +987,21 @@
         },
         {
           "path": "src/exhaust_plume/radiation/gray.py",
-          "sha256": "29d9e6168d692b6858b3593f85ceda9b838661e6bd4aba347e45e1f21aaab014"
+          "sha256": "761009b3871b86d9934d157fd8cc14137edb6d3c701a6fb2aad707d5a39b9ca3"
         },
         {
           "path": "src/exhaust_plume/validation/fpa_operators.py",
-          "sha256": "d7be82beed49d0d5b88b0327ccc3fa565ad78f2c4b65f944a07ec419a85dddd0"
+          "sha256": "05bf9e2e18329c6292fe56bad51eed46acad52ffc4580f4679dd8e1ae9a49346"
         },
         {
           "path": "src/exhaust_plume/validation/fpa_visualization.py",
-          "sha256": "48ab0af7adb091c4dac13be135bfcf960ccdc4186c10cd30510f03b9115fe0f9"
+          "sha256": "cc7294567dbf723573d5a2cef8b82db514dcf61a358f7c46213177f23ec1c695"
         }
       ],
       "input_files": [
         {
           "path": "fixtures/whitepaper/figure_cases_v1.json",
-          "sha256": "4d06299dfaaa903f1bb16a26aa59764c2f9002e76547ad08057d36528c1863c0"
+          "sha256": "d69687643c6480e56ffaf0aa0473f73cd08a58264424c20665661fa5d5303ec6"
         }
       ],
       "model_status": "synthetic-operator-demonstration",
@@ -1080,13 +1080,13 @@
         },
         {
           "path": "src/exhaust_plume/models/moc/reflected_domain.py",
-          "sha256": "e0f49715b8e112e7611da4b1fa5c4a09bbdf6c3623595b8b819012a4891d2708"
+          "sha256": "f605cb25c3c6dcf0227bd50860b2a6abd9bdc84d3e254a1a24d3c84479ccaf2e"
         }
       ],
       "input_files": [
         {
           "path": "docs/validation/moc_cj_uej_component_validation_v1.json",
-          "sha256": "2b80ab90c051ffd051e87fdad4ed9e4095e8f8fbe68c346c8ddd7903ddbc78d9"
+          "sha256": "49c49db309bd631afd7729e82ebabe7f203ccb391f7c4fffce014ac1dfe08fc0"
         }
       ],
       "model_status": "converged; physical=open; shock=not_assembled; claim=not_accepted",
@@ -1106,22 +1106,22 @@
     {
       "artifacts": [
         {
-          "bytes": 125508,
+          "bytes": 121472,
           "media_type": "image/png",
           "path": "docs/whitepaper/generated/moc_conservative_residual_history.png",
-          "sha256": "552f54d9006408fcf5c57cc90d702c4fc239d7f35369c44dc3d74843a18464bd"
+          "sha256": "6cbd4deffa9d533ee7a547e6fcf076881979371404b5df70cc3e7e550cfd97fc"
         },
         {
-          "bytes": 6430,
+          "bytes": 6223,
           "media_type": "text/csv",
           "path": "docs/whitepaper/generated/moc_conservative_residual_history.csv",
-          "sha256": "3ae489843d270b5868fc020bea1a684d90f830a84a01fbcb4cde3ecd057e0008"
+          "sha256": "adcdac23208c54b17a1a1c2ff3237f1eb186cacdcee491014d15220c7d7dcb2c"
         },
         {
-          "bytes": 10524,
+          "bytes": 10440,
           "media_type": "application/json",
           "path": "docs/whitepaper/generated/moc_conservative_residual_history.json",
-          "sha256": "2b3d030ff9c01162320d9eba9bd7ecac1346b966a528da6bfeea22ccc4321bdb"
+          "sha256": "cb38570febb3ce0468196564b269788fa893bac49c3cbb2e1c67ce3c09ab88ad"
         }
       ],
       "claim_ceiling": "One deterministic test-derived MOC research case with one accepted exact-field re-solve. The signed-residual RMS descends slightly, but the residual solver reaches its iteration limit, the independent audit does not establish local consistency, global physical/shock closure remains false, and promotion/production are blocked. This is solver-path evidence, not a general convergence result or physical validation.",
@@ -1129,15 +1129,15 @@
         "accepted_update_count": 1,
         "audit_local_consistency_verified": false,
         "audit_operator_id": "op.moc.euler-two-sided-conservative-residual-audit-v1",
-        "case_id": "test-derived-two-sided-conservative-residual-single-update-v1",
+        "case_id": "test-derived-two-sided-conservative-residual-single-update-v2",
         "chain_promotion_blocked": true,
-        "maximum_absolute_front_normal_displacement_m": 3.352457817507379e-08,
+        "maximum_absolute_front_normal_displacement_m": 3.312185002775998e-11,
         "physical_closure_verified": false,
         "production_claim_allowed": false,
         "residual_record_count": 1,
-        "residual_rms_after_1": 1885.4370576269469,
-        "residual_rms_before_1": 1885.4392483721638,
-        "residual_rms_reduction_fraction_1": 1.1619282980414618e-06,
+        "residual_rms_after_1": 48.31710962458423,
+        "residual_rms_before_1": 48.317857763280756,
+        "residual_rms_reduction_fraction_1": 1.5483689284979216e-05,
         "residual_solver_id": "op.moc.euler-two-sided-conservative-residual-line-search-v1",
         "shock_closure_verified": false
       },
@@ -1146,11 +1146,11 @@
       "implementation_sources": [
         {
           "path": "src/exhaust_plume/models/moc/euler_shock_boundary.py",
-          "sha256": "9aa95ce43a1c24d1ae0aa9992819113925bf5cf58fadc2676cfa9a44c1be9ec5"
+          "sha256": "55a142eee484adfe2d44921836a84bb6c08734819a00942cd8751ef30e95316a"
         },
         {
           "path": "src/exhaust_plume/models/moc/euler_two_sided_conservative_residual_solve.py",
-          "sha256": "a722994866cd36e4bfc248f1f47704f90bf33141aa1d0bf730de006bc2a5ce9e"
+          "sha256": "2bde48c16780470a49adf0b948a79ef33a418fefa0af9271a205e1f4e273cd35"
         },
         {
           "path": "src/exhaust_plume/models/moc/euler_two_sided_field_iteration.py",
@@ -1158,11 +1158,11 @@
         },
         {
           "path": "src/exhaust_plume/models/moc/euler_two_sided_interface_law.py",
-          "sha256": "90fd790fa9b1546630f13464d9dbef5332deaf632f18b11a68035940af9cffe9"
+          "sha256": "4239994c7be3a8dfe260f64efb5d25c5b622d1faefa606bd171a8466c8a24f66"
         },
         {
           "path": "src/exhaust_plume/models/moc/euler_two_sided_moving_interface.py",
-          "sha256": "05c03fa8a1ef3db2c66a7ec988b6a34f2058ef44540d9f45b84ed9cdf59a3686"
+          "sha256": "50ecdd034e1df17ec7b73972ac3fa8fc920fed7bd60933f102eca0accda7fc96"
         },
         {
           "path": "src/exhaust_plume/models/moc/global_two_sided_moving_interface.py",
@@ -1170,17 +1170,17 @@
         },
         {
           "path": "src/exhaust_plume/validation/moc_euler_two_sided_conservative_residual.py",
-          "sha256": "0f6bdf7785c01d33d3cca6dbcff50e5a52f8fa89d6183f051058607d8da9f652"
+          "sha256": "00b94120d7b0e3b58501b43a927a88c91b9a4277d846d475d4f0d1c785901a26"
         }
       ],
       "input_files": [
         {
           "path": "fixtures/whitepaper/figure_cases_v1.json",
-          "sha256": "4d06299dfaaa903f1bb16a26aa59764c2f9002e76547ad08057d36528c1863c0"
+          "sha256": "d69687643c6480e56ffaf0aa0473f73cd08a58264424c20665661fa5d5303ec6"
         },
         {
           "path": "tests/src/models/moc/test_reflected_domain.py",
-          "sha256": "98a858dbef3f16f0d4d129f7f876cbf083b34e94b8c707620d858f18703f0859"
+          "sha256": "61356257d5a633906425966c499569fd86abe06407d9ffda8968954403ddb946"
         }
       ],
       "model_status": "global-two-sided-moving-interface-failure; residual=two-sided-conservative-iteration-limit; audit=two-sided-conservative-residual-audit-iteration-limit; physical-closure-open; promotion-blocked",
@@ -1204,22 +1204,22 @@
     {
       "artifacts": [
         {
-          "bytes": 128887,
+          "bytes": 129658,
           "media_type": "image/png",
           "path": "docs/whitepaper/generated/moc_entropy_continuation_projection_residual.png",
-          "sha256": "b2294bbbba67fb2ae59e49fae3526ff3a3258fc20a041c25a23ca45d69ccd4f4"
+          "sha256": "5d912b47afbe284dae3b1690ba7e38a44cd207bf79addaa8fc1c3b092be58944"
         },
         {
-          "bytes": 1423,
+          "bytes": 1419,
           "media_type": "text/csv",
           "path": "docs/whitepaper/generated/moc_entropy_continuation_projection_residual.csv",
-          "sha256": "3498ecaf1a09021c9351e51e4ee703822601a316bf0accec296acfcbd22c2da3"
+          "sha256": "de44c7faba6498996d21f72180135bff9e20e51c44724c42b87d6ab3a63aedac"
         },
         {
-          "bytes": 172933,
+          "bytes": 172412,
           "media_type": "application/json",
           "path": "docs/whitepaper/generated/moc_entropy_continuation_projection_residual.json",
-          "sha256": "e72d856ca633ddd612915b1c1bb0bb91bf8f366b0f43cb7f501484a974e6a88a"
+          "sha256": "974de32ce7b4c4a38a7ffa716f423c1851536a9abd538a79282c038c3a681f13"
         }
       ],
       "claim_ceiling": "One deterministic test-derived continuation band with barycentric state/pressure projection at four subdivision levels. The scalar cell residual mixes unlike Euler flux components and is not a unit-coherent physical error norm. The trend is not an observed convergence order or a newly solved characteristic net; characteristic re-closure, physical closure, external validation, and promotion remain false.",
@@ -1235,10 +1235,10 @@
         "internal_characteristic_closure_verified": false,
         "local_consistency_verified": true,
         "maximum_cell_euler_residuals": [
-          0.018118661977470824,
-          0.017136795104423324,
-          0.0074528608694553805,
-          0.005767772361196004
+          0.05727580370549898,
+          0.0165559789583988,
+          0.006264583970251661,
+          0.004853281110184398
         ],
         "physical_closure_verified": false,
         "production_claim_allowed": false,
@@ -1269,7 +1269,7 @@
       "implementation_sources": [
         {
           "path": "src/exhaust_plume/models/moc/euler_entropy_carry.py",
-          "sha256": "5579b657941431f1bb16477f3c9e37198acf0d1d57363d91625ca82eed11a41a"
+          "sha256": "da6b16458b4d55a1d2f8fe6812483c5bd2ec04092a4dbaff1c4a29019bc3175b"
         },
         {
           "path": "src/exhaust_plume/models/moc/euler_entropy_characteristic_continuation.py",
@@ -1281,7 +1281,7 @@
         },
         {
           "path": "src/exhaust_plume/models/moc/euler_entropy_characteristic_field.py",
-          "sha256": "1f0c596c8407e07f62104822c4c650d91167355c0d38b0e1d98502cebcb3ca15"
+          "sha256": "520043937c44939510dde2cfdf02ad8d66f9d9eab4c9b2642999244044d6e2bf"
         },
         {
           "path": "src/exhaust_plume/models/moc/euler_first_wedge_remesh.py",
@@ -1289,7 +1289,7 @@
         },
         {
           "path": "src/exhaust_plume/validation/moc_euler.py",
-          "sha256": "b81373ac5d6e4476c7a9d740ef5565c40548681b4f969d74249c6b74bb589d77"
+          "sha256": "908fbc825625c1e0a237a3c8902a41db15b183e480074fa258156876532905ec"
         },
         {
           "path": "src/exhaust_plume/validation/moc_euler_entropy_characteristic_continuation.py",
@@ -1303,11 +1303,11 @@
       "input_files": [
         {
           "path": "fixtures/whitepaper/figure_cases_v1.json",
-          "sha256": "4d06299dfaaa903f1bb16a26aa59764c2f9002e76547ad08057d36528c1863c0"
+          "sha256": "d69687643c6480e56ffaf0aa0473f73cd08a58264424c20665661fa5d5303ec6"
         },
         {
           "path": "tests/src/validation/test_moc_euler_entropy_characteristic_field.py",
-          "sha256": "e39e9358a05101eeba9ede9fb0c73a862cc5e653a079164792faabba0de4c473"
+          "sha256": "e64ba2b5194e69fb91e8fdfde6d721e57b0c483dd03f9d06939ac8077ba0fd9c"
         }
       ],
       "model_status": "converged_bounded_entropy_characteristic_continuation; ladder=converged_euler_ambient_first_wedge_entropy_characteristic_continuation_refinement_ladder; local projection audit passed; characteristic and physical closure open",
@@ -1335,16 +1335,16 @@
     {
       "artifacts": [
         {
-          "bytes": 468965,
+          "bytes": 470202,
           "media_type": "image/png",
           "path": "docs/whitepaper/generated/moc_open_characteristic_mesh.png",
-          "sha256": "1c8e2965246cee49fa62760f648b1cd03ad39507460d180a50bb326ab08c165b"
+          "sha256": "b1f0b9b4cee29e88eb1a2e3bcf27ebbaa7bb08cc638b9d40d7fc9ccaaa7fa26d"
         },
         {
-          "bytes": 994182,
+          "bytes": 994189,
           "media_type": "text/csv",
           "path": "docs/whitepaper/generated/moc_open_characteristic_mesh.csv",
-          "sha256": "ad475e7c6947572785a7446f9a6bda9c86660a90c1d4cc053259be2bdaa5e79d"
+          "sha256": "10393b66790175bc7c156606f4c6a0485f05fc2d8a96ca98c9370ab7b356d862"
         }
       ],
       "claim_ceiling": "Research-only open planar-MOC mesh; not an accepted physical plume field, shock-cell solution, global closure, or external validation result.",
@@ -1371,21 +1371,21 @@
         },
         {
           "path": "src/exhaust_plume/models/moc/boundary.py",
-          "sha256": "105ed82ca32745e9122998b79ebed2f5aec014e89868f5cd664af22766f8512e"
+          "sha256": "db9baf67133528dc14e490940c525672e686ec6d56f188e80b23d338695fd95d"
         },
         {
           "path": "src/exhaust_plume/models/moc/fan.py",
-          "sha256": "2cef14524b86207c6f328fce6a470d0f29aa38a42269559dd9ca5315dcf36c8f"
+          "sha256": "eba9e57d14d548fe946a192e70db00234ea0c3f9baf5649ea756278b71a4a6da"
         },
         {
           "path": "src/exhaust_plume/models/moc/zone.py",
-          "sha256": "0218dcfdf912cbcae6ef78a618992db130f8b9af2fa91fa9f37adc09b149ea18"
+          "sha256": "08bebcb42b63cdc6505196feeb2395bd6f2114cda76f9fc44e6a62cde240bdaa"
         }
       ],
       "input_files": [
         {
           "path": "docs/validation/moc_cj_uej_component_validation_v1.json",
-          "sha256": "2b80ab90c051ffd051e87fdad4ed9e4095e8f8fbe68c346c8ddd7903ddbc78d9"
+          "sha256": "49c49db309bd631afd7729e82ebabe7f203ccb391f7c4fffce014ac1dfe08fc0"
         }
       ],
       "model_status": "fan=converged; boundary=converged; zone=converged_open; physical=open; shock=not_assembled; claim=not_accepted",
@@ -1453,7 +1453,7 @@
       "input_files": [
         {
           "path": "docs/validation/shock_train_component_validation_v1.json",
-          "sha256": "978e60978e9e483479c3b8acfb6ac958435d58589c85211b0c8e7020973cc769"
+          "sha256": "79e67e05c230ed0e9e68ddb2b0f0ee2b4d14bc05d072f3376d45dc4fb5751b70"
         }
       ],
       "model_status": "not_accepted",
@@ -1555,7 +1555,7 @@
       "input_files": [
         {
           "path": "fixtures/whitepaper/figure_cases_v1.json",
-          "sha256": "4d06299dfaaa903f1bb16a26aa59764c2f9002e76547ad08057d36528c1863c0"
+          "sha256": "d69687643c6480e56ffaf0aa0473f73cd08a58264424c20665661fa5d5303ec6"
         },
         {
           "path": "tests/src/models/gas/test_frozen_mixture.py",
@@ -1602,10 +1602,10 @@
     {
       "artifacts": [
         {
-          "bytes": 271257,
+          "bytes": 110063,
           "media_type": "image/png",
           "path": "docs/whitepaper/generated/moc_caustic_shock_remesh.png",
-          "sha256": "6c435c0955ffd1fbc19f5691ce06702e78bacc8794144e7b6f002ecd3494079e"
+          "sha256": "96f515ebf051467459bed5d18b890ac0fda8e525ed2f1e7ecbb94da45e8aeb63"
         },
         {
           "bytes": 1729,
@@ -1614,22 +1614,22 @@
           "sha256": "e789e934f331f83d8cba9a1e94cfc29f9cc3aff34400ceb2251404b463b67d1e"
         },
         {
-          "bytes": 67394,
+          "bytes": 565,
           "media_type": "text/csv",
           "path": "docs/whitepaper/generated/moc_caustic_shock_remesh.csv",
-          "sha256": "5bd8c37c37ba4b17bb50e06dbc628c84068eb34dc4c7e22011a3ceca3c153c12"
+          "sha256": "a9a1f45c25fa44c9d1459a16d4ad80fccf827ade7499409f1473c0536956f658"
         },
         {
-          "bytes": 9404,
+          "bytes": 6809,
           "media_type": "application/json",
           "path": "docs/whitepaper/generated/moc_caustic_shock_remesh.json",
-          "sha256": "9457465ec52c54bd1017858eabe7abd4c07ed3efd6773be68bc6979e16e23285"
+          "sha256": "dcf3f8ee5f704309e886433439f63f0a78b603bd8965ddf7a098d415afd07f88"
         }
       ],
-      "claim_ceiling": "One deterministic test-derived research path. The detected bounded crossing is not a continuum fold proof; the upstream simple-wave trace is a prescribed one-dimensional constant-invariant boundary, and the incoming downstream handoff is a separate test-constructed reference field. Local shock/zone/terminal gates pass, but physical cell closure is false and chain promotion remains blocked. No external validation is claimed.",
+      "claim_ceiling": "A discrete edge crossing supplies the local states. The proposed shock tangent points away from the centerline. No fitted shock, downstream field or terminal state follows this event. The prescribed trace and the synthetic handoff supply no external validation.",
       "details": {
         "attached_shock_branch": "weak",
-        "case_id": "test-derived-source-strip-caustic-weak-shock-open-terminal-v1",
+        "case_id": "test-derived-source-strip-caustic-weak-shock-direction-v2",
         "chain_promotion_blocked": true,
         "crossing_edge_indices": [
           [
@@ -1638,20 +1638,21 @@
           ]
         ],
         "downstream_invariant_family": "C+",
-        "downstream_zone_verified": true,
+        "downstream_zone_verified": false,
         "event_seam_verified": true,
         "event_status": "caustic_detected",
-        "maximum_shock_angle_residual_rad": 0.0011694847548827658,
-        "mesh_forms_closed_zone": true,
+        "failed_sample_index": 0,
+        "mesh_forms_closed_zone": false,
         "physical_closure_verified": false,
-        "post_shock_cell_count": 119,
+        "post_shock_cell_count": 0,
         "selected_edge_index": 1,
-        "shock_point_count": 16,
-        "shock_prefix_verified": true,
+        "shock_point_count": 0,
+        "shock_prefix_verified": false,
+        "shock_tangent_radial_component": 0.40069282524458344,
         "simple_wave_is_imposed_boundary_model": true,
-        "terminal_downstream_mach_1": 0.4673258661591901,
-        "terminal_verified": true,
-        "test_reference_handoff_sample_count": 10
+        "terminal_downstream_mach_1": null,
+        "terminal_verified": false,
+        "test_reference_handoff_sample_count": 3
       },
       "evidence_class": "deterministic-moc-research-test-trace",
       "figure_id": "moc-caustic-shock-remesh",
@@ -1662,7 +1663,7 @@
         },
         {
           "path": "src/exhaust_plume/models/moc/caustic_remesh.py",
-          "sha256": "9c691da0bce8ee010ada46511fbcaeffd078ae822fd6912a0db4b7720e9180e6"
+          "sha256": "36af364fd9c9f8a71c850c3c6656ee2018eaedb7e4db26412d3a2f8ccfebd66e"
         },
         {
           "path": "src/exhaust_plume/models/moc/caustic_restart.py",
@@ -1678,27 +1679,27 @@
         },
         {
           "path": "src/exhaust_plume/models/moc/compression.py",
-          "sha256": "48b8087812d41b696dfe366e9adaf57247ea648671a7a25b14360bab56f8645a"
+          "sha256": "f0c8bacaedf8acc02a046d74bb3b6618e3bbaf150fb13344c02db27de8b9aaee"
         },
         {
           "path": "src/exhaust_plume/models/moc/free_boundary.py",
-          "sha256": "e252044f1825a607dbc880d367a401944c344bcfc3ff2fa6cc0228c1f2eb13a9"
+          "sha256": "cb4247edcb147758ffc0338bbb9aa025ee6031bb101bb00f38a629884061121c"
         },
         {
           "path": "src/exhaust_plume/models/moc/post_shock.py",
-          "sha256": "e928944d9e57dd11106d3da2da9fd811d05471bee3acee704a67c5531734fb73"
+          "sha256": "306fbcf50fcbc35def563a8a63f52689b12676f2cb6483d3541eb5eae6194cd1"
         },
         {
           "path": "src/exhaust_plume/models/moc/primitives.py",
-          "sha256": "f744387828377d8c828b693b5339fe2dc6627b8b77e99b5093f4909bb8982113"
+          "sha256": "e978e85fcb25d4643d2ab7051a3e72841ed2ada77bf7d925c2473114abd19011"
         },
         {
           "path": "src/exhaust_plume/models/moc/source_strip.py",
-          "sha256": "222ea32ea2b25e450df6147c028450474274fe9885bc50d1caa01a12766c31e6"
+          "sha256": "3f0a5ebc16023a09f9c2fbe831d9b914715afaa5a9d3e600b8cd196357601035"
         },
         {
           "path": "src/exhaust_plume/models/moc/zone.py",
-          "sha256": "0218dcfdf912cbcae6ef78a618992db130f8b9af2fa91fa9f37adc09b149ea18"
+          "sha256": "08bebcb42b63cdc6505196feeb2395bd6f2114cda76f9fc44e6a62cde240bdaa"
         },
         {
           "path": "src/exhaust_plume/models/nozzle/exit_state.py",
@@ -1708,26 +1709,26 @@
       "input_files": [
         {
           "path": "fixtures/whitepaper/figure_cases_v1.json",
-          "sha256": "4d06299dfaaa903f1bb16a26aa59764c2f9002e76547ad08057d36528c1863c0"
+          "sha256": "d69687643c6480e56ffaf0aa0473f73cd08a58264424c20665661fa5d5303ec6"
         },
         {
           "path": "tests/src/models/moc/test_caustic_terminal.py",
-          "sha256": "b8d16ceecc68f5db730930e692d3f0b33766123fde0cc5864bca489af8bc575b"
+          "sha256": "0b0ffca793db7e324aa9eda46ab6ec97dbdbec16e089ee852f48a47356ff8e37"
         }
       ],
-      "model_status": "test-derived open research path; physical closure false; chain promotion blocked",
-      "title": "Test-derived discrete caustic, selected weak-shock branch, and open post-shock remesh",
+      "model_status": "Geometry failure at the crossing. Physical closure and promotion remain blocked.",
+      "title": "Discrete caustic and rejected outward shock tangent",
       "units": {
         "Mach": "1",
         "characteristic_invariant": "rad",
         "flow_angle": "rad",
         "geometry_residual": "m",
         "position": "m",
-        "shock_angle_residual": "rad",
+        "shock_tangent": "rad",
         "static_pressure": "Pa",
         "total_pressure": "Pa"
       },
-      "validity_and_masks": "Only the bounded crossed-edge event, reconstructed one-sided states, explicitly selected edge/invariant/shock branch, and solver-retained open-terminal remesh are plotted. The test-provided reference handoff and prescribed simple-wave trace remain explicit inputs.",
+      "validity_and_masks": "The two directions describe the first failed sample in a prescribed simple wave. The test handoff is synthetic.",
       "view_spec": {
         "axes": {
           "geometry_x": "axial coordinate x [m]",
@@ -1739,7 +1740,7 @@
       }
     }
   ],
-  "generator_source_sha256": "4163208c56b21fd90a47839103a6566eef12f9e0ec111c22ed07e23bbaa88e09",
+  "generator_source_sha256": "5ee624cf14f7dc3bb21e0f2777b292ddcdc0b5adcba81f99f9e4af9d8184b2a4",
   "guardrails": [
     "generation proves repeatable artifact construction, not physical model accuracy",
     "synthetic, lookup-backed, legacy, and research diagnostics retain distinct claim ceilings",
@@ -1747,7 +1748,7 @@
   ],
   "output_directory": "docs/whitepaper/generated",
   "repository": {
-    "revision": "49f39a73be2b88ee20e4907d9eee1bb634acb400",
+    "revision": "6c888f60fbccbc0a99182a80b60fe9af27783f05",
     "worktree_clean": false
   },
   "repository_state_capture": "before_output_generation",
@@ -1755,11 +1756,11 @@
   "source_files": [
     {
       "path": "docs/validation/moc_cj_uej_component_validation_v1.json",
-      "sha256": "2b80ab90c051ffd051e87fdad4ed9e4095e8f8fbe68c346c8ddd7903ddbc78d9"
+      "sha256": "49c49db309bd631afd7729e82ebabe7f203ccb391f7c4fffce014ac1dfe08fc0"
     },
     {
       "path": "docs/validation/shock_train_component_validation_v1.json",
-      "sha256": "978e60978e9e483479c3b8acfb6ac958435d58589c85211b0c8e7020973cc769"
+      "sha256": "79e67e05c230ed0e9e68ddb2b0f0ee2b4d14bc05d072f3376d45dc4fb5751b70"
     },
     {
       "path": "docs/whitepaper/requirements.lock",
@@ -1767,7 +1768,7 @@
     },
     {
       "path": "docs/whitepaper/system_architecture.md",
-      "sha256": "e870de65589aa6a937bc26aa5fcbaa6006f1d63a421bbd7ca62bfa2667d496f9"
+      "sha256": "20b7a37d24e1bab6b0095ae53943f4795a42cd2092a5d17ff98b317353d76aee"
     },
     {
       "path": "fixtures/products/signature_asset_v1.json",
@@ -1775,7 +1776,7 @@
     },
     {
       "path": "fixtures/whitepaper/figure_cases_v1.json",
-      "sha256": "4d06299dfaaa903f1bb16a26aa59764c2f9002e76547ad08057d36528c1863c0"
+      "sha256": "d69687643c6480e56ffaf0aa0473f73cd08a58264424c20665661fa5d5303ec6"
     },
     {
       "path": "fixtures/whitepaper/table_signature_request_v1.json",
@@ -1783,7 +1784,7 @@
     },
     {
       "path": "scripts/generate_whitepaper_figures.py",
-      "sha256": "4163208c56b21fd90a47839103a6566eef12f9e0ec111c22ed07e23bbaa88e09"
+      "sha256": "5ee624cf14f7dc3bb21e0f2777b292ddcdc0b5adcba81f99f9e4af9d8184b2a4"
     },
     {
       "path": "scripts/validate_moc_cj_uej_component.py",
@@ -1795,11 +1796,11 @@
     },
     {
       "path": "src/exhaust_plume/api/v1.py",
-      "sha256": "71f6f972e0f520d6fcb166cb89428332529b06d531284dba472b93f3bf2cddfb"
+      "sha256": "15688b77359fa511fd882c5fc2b454802c7fbe4fc314f066f7d43b3ced2f62a5"
     },
     {
       "path": "src/exhaust_plume/contracts/lifecycle_v1.py",
-      "sha256": "256340b547882b52e195e5426c5fe8669b68238cfac9dec23435e19330936881"
+      "sha256": "52aa602b9baa3b082395ae6b3728f0cc3a080cd038010775bee6e65296c22426"
     },
     {
       "path": "src/exhaust_plume/geometry/contracts.py",
@@ -1811,7 +1812,7 @@
     },
     {
       "path": "src/exhaust_plume/geometry/polygons.py",
-      "sha256": "e35e742de3dd7f5c265e324212c7f0d189ee7b53aa7163fb69c9e4a2330795ba"
+      "sha256": "121b200f3492075b1bc2ccbf46a5675b66e9a367a59f63ca8747cf60421661e0"
     },
     {
       "path": "src/exhaust_plume/geometry/ray_intervals.py",
@@ -1831,7 +1832,7 @@
     },
     {
       "path": "src/exhaust_plume/models/moc/boundary.py",
-      "sha256": "105ed82ca32745e9122998b79ebed2f5aec014e89868f5cd664af22766f8512e"
+      "sha256": "db9baf67133528dc14e490940c525672e686ec6d56f188e80b23d338695fd95d"
     },
     {
       "path": "src/exhaust_plume/models/moc/caustic_bridge.py",
@@ -1839,7 +1840,7 @@
     },
     {
       "path": "src/exhaust_plume/models/moc/caustic_remesh.py",
-      "sha256": "9c691da0bce8ee010ada46511fbcaeffd078ae822fd6912a0db4b7720e9180e6"
+      "sha256": "36af364fd9c9f8a71c850c3c6656ee2018eaedb7e4db26412d3a2f8ccfebd66e"
     },
     {
       "path": "src/exhaust_plume/models/moc/caustic_restart.py",
@@ -1855,11 +1856,11 @@
     },
     {
       "path": "src/exhaust_plume/models/moc/compression.py",
-      "sha256": "48b8087812d41b696dfe366e9adaf57247ea648671a7a25b14360bab56f8645a"
+      "sha256": "f0c8bacaedf8acc02a046d74bb3b6618e3bbaf150fb13344c02db27de8b9aaee"
     },
     {
       "path": "src/exhaust_plume/models/moc/euler_entropy_carry.py",
-      "sha256": "5579b657941431f1bb16477f3c9e37198acf0d1d57363d91625ca82eed11a41a"
+      "sha256": "da6b16458b4d55a1d2f8fe6812483c5bd2ec04092a4dbaff1c4a29019bc3175b"
     },
     {
       "path": "src/exhaust_plume/models/moc/euler_entropy_characteristic_continuation.py",
@@ -1871,7 +1872,7 @@
     },
     {
       "path": "src/exhaust_plume/models/moc/euler_entropy_characteristic_field.py",
-      "sha256": "1f0c596c8407e07f62104822c4c650d91167355c0d38b0e1d98502cebcb3ca15"
+      "sha256": "520043937c44939510dde2cfdf02ad8d66f9d9eab4c9b2642999244044d6e2bf"
     },
     {
       "path": "src/exhaust_plume/models/moc/euler_first_wedge_remesh.py",
@@ -1879,11 +1880,11 @@
     },
     {
       "path": "src/exhaust_plume/models/moc/euler_shock_boundary.py",
-      "sha256": "9aa95ce43a1c24d1ae0aa9992819113925bf5cf58fadc2676cfa9a44c1be9ec5"
+      "sha256": "55a142eee484adfe2d44921836a84bb6c08734819a00942cd8751ef30e95316a"
     },
     {
       "path": "src/exhaust_plume/models/moc/euler_two_sided_conservative_residual_solve.py",
-      "sha256": "a722994866cd36e4bfc248f1f47704f90bf33141aa1d0bf730de006bc2a5ce9e"
+      "sha256": "2bde48c16780470a49adf0b948a79ef33a418fefa0af9271a205e1f4e273cd35"
     },
     {
       "path": "src/exhaust_plume/models/moc/euler_two_sided_field_iteration.py",
@@ -1891,19 +1892,19 @@
     },
     {
       "path": "src/exhaust_plume/models/moc/euler_two_sided_interface_law.py",
-      "sha256": "90fd790fa9b1546630f13464d9dbef5332deaf632f18b11a68035940af9cffe9"
+      "sha256": "4239994c7be3a8dfe260f64efb5d25c5b622d1faefa606bd171a8466c8a24f66"
     },
     {
       "path": "src/exhaust_plume/models/moc/euler_two_sided_moving_interface.py",
-      "sha256": "05c03fa8a1ef3db2c66a7ec988b6a34f2058ef44540d9f45b84ed9cdf59a3686"
+      "sha256": "50ecdd034e1df17ec7b73972ac3fa8fc920fed7bd60933f102eca0accda7fc96"
     },
     {
       "path": "src/exhaust_plume/models/moc/fan.py",
-      "sha256": "2cef14524b86207c6f328fce6a470d0f29aa38a42269559dd9ca5315dcf36c8f"
+      "sha256": "eba9e57d14d548fe946a192e70db00234ea0c3f9baf5649ea756278b71a4a6da"
     },
     {
       "path": "src/exhaust_plume/models/moc/free_boundary.py",
-      "sha256": "e252044f1825a607dbc880d367a401944c344bcfc3ff2fa6cc0228c1f2eb13a9"
+      "sha256": "cb4247edcb147758ffc0338bbb9aa025ee6031bb101bb00f38a629884061121c"
     },
     {
       "path": "src/exhaust_plume/models/moc/global_two_sided_moving_interface.py",
@@ -1911,23 +1912,23 @@
     },
     {
       "path": "src/exhaust_plume/models/moc/post_shock.py",
-      "sha256": "e928944d9e57dd11106d3da2da9fd811d05471bee3acee704a67c5531734fb73"
+      "sha256": "306fbcf50fcbc35def563a8a63f52689b12676f2cb6483d3541eb5eae6194cd1"
     },
     {
       "path": "src/exhaust_plume/models/moc/primitives.py",
-      "sha256": "f744387828377d8c828b693b5339fe2dc6627b8b77e99b5093f4909bb8982113"
+      "sha256": "e978e85fcb25d4643d2ab7051a3e72841ed2ada77bf7d925c2473114abd19011"
     },
     {
       "path": "src/exhaust_plume/models/moc/reflected_domain.py",
-      "sha256": "e0f49715b8e112e7611da4b1fa5c4a09bbdf6c3623595b8b819012a4891d2708"
+      "sha256": "f605cb25c3c6dcf0227bd50860b2a6abd9bdc84d3e254a1a24d3c84479ccaf2e"
     },
     {
       "path": "src/exhaust_plume/models/moc/source_strip.py",
-      "sha256": "222ea32ea2b25e450df6147c028450474274fe9885bc50d1caa01a12766c31e6"
+      "sha256": "3f0a5ebc16023a09f9c2fbe831d9b914715afaa5a9d3e600b8cd196357601035"
     },
     {
       "path": "src/exhaust_plume/models/moc/zone.py",
-      "sha256": "0218dcfdf912cbcae6ef78a618992db130f8b9af2fa91fa9f37adc09b149ea18"
+      "sha256": "08bebcb42b63cdc6505196feeb2395bd6f2114cda76f9fc44e6a62cde240bdaa"
     },
     {
       "path": "src/exhaust_plume/models/nozzle/area_mach.py",
@@ -1971,19 +1972,19 @@
     },
     {
       "path": "src/exhaust_plume/products/model_signature.py",
-      "sha256": "668eb41fa2f10f7dc9e49bd12b5da410731e31bc0f5a6203927faac9f577dcc4"
+      "sha256": "38c3f38472aab08655862163fa4defdcda9e7d7c142fced2e0e8b7eb716afd31"
     },
     {
       "path": "src/exhaust_plume/products/model_visualization.py",
-      "sha256": "f2e1422c7d97fdeb2ddd2ea490f1f74586a666f4ef3e9dab270182c6a14319b8"
+      "sha256": "7d5ef84f1573d26b2d53a9534e0e542b697cb8a7f76be04957278f7d599c4189"
     },
     {
       "path": "src/exhaust_plume/products/workflow_fpa.py",
-      "sha256": "9605941c8ab11128b6e50da32dbdffe416a06ab9503e5c8bfa592473cf1811ed"
+      "sha256": "208b7ca5892b905f0797501debd42451c0075762aaefc7f8a974b8b8dc90dd01"
     },
     {
       "path": "src/exhaust_plume/products/workflow_signature.py",
-      "sha256": "19aded264211c4bdc78f6ec7bf60dfc88f697167205924bf8b56442355af5cf5"
+      "sha256": "6305a107cec12e3d98f84e1c400c4bbe0d438eebf36a35867da0f9bba1a8ad7f"
     },
     {
       "path": "src/exhaust_plume/providers/curved_gray_ray_transfer.py",
@@ -1995,27 +1996,27 @@
     },
     {
       "path": "src/exhaust_plume/providers/signature_table.py",
-      "sha256": "c0f94e42e2874e79a06d20bf1826099b5e35ad953c685fdf5539b9eb91bdece0"
+      "sha256": "19f44e64aefb1750fe2b833e6779f6d81e9c5c7a640f9216ec448566ec594c4d"
     },
     {
       "path": "src/exhaust_plume/radiation/far_field.py",
-      "sha256": "a82cc9eacc2517873fe88b58b6f079ef55d40044c0f2b4e235b2a613f24c3450"
+      "sha256": "8c667790f4771034e44dd99d9f33e6e77065a8793e2d7c61d61e5fe6a41ec0b6"
     },
     {
       "path": "src/exhaust_plume/radiation/gray.py",
-      "sha256": "29d9e6168d692b6858b3593f85ceda9b838661e6bd4aba347e45e1f21aaab014"
+      "sha256": "761009b3871b86d9934d157fd8cc14137edb6d3c701a6fb2aad707d5a39b9ca3"
     },
     {
       "path": "src/exhaust_plume/validation/fpa_operators.py",
-      "sha256": "d7be82beed49d0d5b88b0327ccc3fa565ad78f2c4b65f944a07ec419a85dddd0"
+      "sha256": "05bf9e2e18329c6292fe56bad51eed46acad52ffc4580f4679dd8e1ae9a49346"
     },
     {
       "path": "src/exhaust_plume/validation/fpa_visualization.py",
-      "sha256": "48ab0af7adb091c4dac13be135bfcf960ccdc4186c10cd30510f03b9115fe0f9"
+      "sha256": "cc7294567dbf723573d5a2cef8b82db514dcf61a358f7c46213177f23ec1c695"
     },
     {
       "path": "src/exhaust_plume/validation/moc_euler.py",
-      "sha256": "b81373ac5d6e4476c7a9d740ef5565c40548681b4f969d74249c6b74bb589d77"
+      "sha256": "908fbc825625c1e0a237a3c8902a41db15b183e480074fa258156876532905ec"
     },
     {
       "path": "src/exhaust_plume/validation/moc_euler_entropy_characteristic_continuation.py",
@@ -2027,7 +2028,7 @@
     },
     {
       "path": "src/exhaust_plume/validation/moc_euler_two_sided_conservative_residual.py",
-      "sha256": "0f6bdf7785c01d33d3cca6dbcff50e5a52f8fa89d6183f051058607d8da9f652"
+      "sha256": "00b94120d7b0e3b58501b43a927a88c91b9a4277d846d475d4f0d1c785901a26"
     },
     {
       "path": "tests/fixtures/legacy_baseline/representative_underexpanded_case.json",
@@ -2039,7 +2040,7 @@
     },
     {
       "path": "tests/src/geometry/test_polygons.py",
-      "sha256": "99b94790dd1d4863b7d60bea0bfcfe1aaf57fc22333aaee08c50e8a710e52468"
+      "sha256": "a1f67553dfd4e4841a71162540924b3ff30c70c9cfc87e07cf9bad44ebf4ae71"
     },
     {
       "path": "tests/src/models/gas/test_frozen_mixture.py",
@@ -2047,11 +2048,11 @@
     },
     {
       "path": "tests/src/models/moc/test_caustic_terminal.py",
-      "sha256": "b8d16ceecc68f5db730930e692d3f0b33766123fde0cc5864bca489af8bc575b"
+      "sha256": "0b0ffca793db7e324aa9eda46ab6ec97dbdbec16e089ee852f48a47356ff8e37"
     },
     {
       "path": "tests/src/models/moc/test_reflected_domain.py",
-      "sha256": "98a858dbef3f16f0d4d129f7f876cbf083b34e94b8c707620d858f18703f0859"
+      "sha256": "61356257d5a633906425966c499569fd86abe06407d9ffda8968954403ddb946"
     },
     {
       "path": "tests/src/models/nozzle/test_area_mach.py",
@@ -2071,7 +2072,7 @@
     },
     {
       "path": "tests/src/validation/test_moc_euler_entropy_characteristic_field.py",
-      "sha256": "e39e9358a05101eeba9ede9fb0c73a862cc5e653a079164792faabba0de4c473"
+      "sha256": "e64ba2b5194e69fb91e8fdfde6d721e57b0c483dd03f9d06939ac8077ba0fd9c"
     }
   ],
   "working_directory": "."

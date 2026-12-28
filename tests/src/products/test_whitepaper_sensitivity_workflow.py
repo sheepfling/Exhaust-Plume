@@ -30,7 +30,9 @@ def _manifest_path(path_value: str) -> Path:
 def test_whitepaper_sensitivity_generation_is_source_bound(tmp_path: Path) -> None:
   output = tmp_path / 'whitepaper-sensitivity'
   env = os.environ.copy()
-  env['MPLCONFIGDIR'] = str(tmp_path / 'matplotlib-cache')
+  # Honor an explicit Matplotlib cache, including prebuilt font lists on
+  # headless hosts where macOS font discovery can return no inventory.
+  env.setdefault('MPLCONFIGDIR', str(tmp_path / 'matplotlib-cache'))
   subprocess.run(
     [sys.executable, str(GENERATOR), '--output-dir', str(output)],
     cwd=REPO_ROOT,

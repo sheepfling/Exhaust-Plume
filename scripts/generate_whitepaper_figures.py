@@ -679,8 +679,6 @@ def _build_moc_caustic_shock_remesh(
     output: Path,
     config: Mapping[str, Any],
 ) -> dict[str, Any]:
-  from matplotlib.collections import PolyCollection
-
   from exhaust_plume.models.moc import (
     build_caustic_simple_wave_trace,
     solve_caustic_simple_wave_terminal_remesh,
@@ -701,11 +699,21 @@ def _build_moc_caustic_shock_remesh(
   if seed.event is None or not seed.converged or not trace.converged:
     raise RuntimeError('test-derived source-strip caustic event or simple-wave trace failed')
   ####
-  if not result.converged or result.shock is None or result.shock_fit is None:
-    raise RuntimeError(f'test-derived caustic terminal result did not converge: {result.status.value}')
+  if (
+    result.status.value != 'simple_wave_shock_failure'
+    or not result.event_seam_verified or not result.chain_promotion_blocked
+    or result.shock is None or result.shock.status.value != 'geometry_failure'
+    or result.shock.failed_sample_index != 0 or result.shock.shock_points_m
+    or result.zone is not None or result.terminal is not None or result.shock_fit is not None
+    or result.shock_prefix_verified or result.downstream_zone_verified
+    or result.terminal_verified or result.physical_closure_verified
+  ):
+    raise RuntimeError('Caustic geometry or refusal changed. Review the diagnostic figure.')
   ####
-  if result.zone is None or result.terminal is None or result.event_point_m is None:
-    raise RuntimeError('caustic terminal result did not retain its zone, event, and terminal')
+  rejected = result.shock.geometry_failure
+  if (rejected is None or rejected.point_m != seed.event.caustic_point_m
+      or rejected.shock_tangent_y_component <= 0.):
+    raise RuntimeError('Expected an outward tangent at the retained crossing')
   ####
   if (
     request.upstream_edge_index != int(config['selected_upstream_edge_state_slot'])
@@ -714,7 +722,7 @@ def _build_moc_caustic_shock_remesh(
   ):
     raise RuntimeError('caustic test case no longer matches its declared branch selection')
   ####
-  if config.get('verification_test') != 'test_solver_owned_simple_wave_reaches_open_typed_terminal':
+  if config.get('verification_test') != 'test_solver_owned_simple_wave_fails_closed_for_wrong_way_shock_geometry':
     raise ValueError('unsupported caustic/shock verification test')
   ####
 
@@ -797,41 +805,17 @@ def _build_moc_caustic_shock_remesh(
   )
 
   remesh_rows: list[dict[str, Any]] = []
-  for point_index, point in enumerate(result.shock.shock_points_m):
-    upstream = result.shock.upstream_states[point_index]
-    remesh_rows.append({
-      'record_type': 'attached_shock_point', 'index': point_index, 'sub_index': None,
-      'cell_kind': None, 'geometry_status': None, 'branch': str(config['attached_shock_branch']),
-      'x_m': point[0], 'y_m': point[1], 'mach_1': upstream.mach,
-      'theta_rad': upstream.theta_rad,
-      'total_pressure_Pa': result.shock.upstream_pressure_Pa[point_index],
-      'shock_angle_residual_rad': result.shock_fit.shock_angle_residuals_rad[point_index],
-      'downstream_mach_1': None, 'static_pressure_Pa': None,
-    })
-  ####
-  for cell in result.zone.cells:
-    for point_index, point in enumerate(cell.vertices_xr_m):
-      remesh_rows.append({
-        'record_type': 'post_shock_cell_vertex', 'index': cell.cell_index,
-        'sub_index': point_index, 'cell_kind': cell.cell_kind,
-        'geometry_status': cell.geometry_status.value, 'branch': None,
-        'x_m': point[0], 'y_m': point[1], 'mach_1': None, 'theta_rad': None,
-        'total_pressure_Pa': None, 'shock_angle_residual_rad': None,
-        'downstream_mach_1': None, 'static_pressure_Pa': None,
-      })
-    ####
-  ####
-  for node_index, node in enumerate(result.zone.nodes):
-    remesh_rows.append({
-      'record_type': 'post_shock_zone_node', 'index': node_index,
-      'sub_index': None, 'cell_kind': None, 'geometry_status': None,
-      'branch': None, 'x_m': node.point_m[0], 'y_m': node.point_m[1],
-      'mach_1': node.state.mach, 'theta_rad': node.state.theta_rad,
-      'total_pressure_Pa': node.total_pressure_Pa,
-      'shock_angle_residual_rad': None, 'downstream_mach_1': None,
-      'static_pressure_Pa': None,
-    })
-  ####
+  selected_state = one_sided_states[request.upstream_edge_index]
+  remesh_rows.append({
+    'record_type': 'rejected_tangent', 'index': rejected.sample_index,
+    'geometry_status': result.shock.status.value, 'branch': str(config['attached_shock_branch']),
+    'x_m': rejected.point_m[0], 'y_m': rejected.point_m[1],
+    'mach_1': rejected.upstream_mach, 'theta_rad': rejected.upstream_theta_rad,
+    'static_pressure_Pa': rejected.upstream_pressure_Pa,
+    'turn_rad': rejected.signed_turn_rad, 'beta_rad': rejected.beta_rad,
+    'shock_tangent_rad': rejected.shock_tangent_angle_rad,
+    'shock_tangent_radial_component': rejected.shock_tangent_y_component,
+  })
   for state_index, (state, total_pressure) in enumerate(zip(
     result.incoming_handoff_states,
     result.incoming_handoff_total_pressure_Pa,
@@ -839,52 +823,30 @@ def _build_moc_caustic_shock_remesh(
   )):
     remesh_rows.append({
       'record_type': 'test_reference_handoff', 'index': state_index,
-      'sub_index': None, 'cell_kind': None, 'geometry_status': None,
-      'branch': None, 'x_m': state.x_m, 'y_m': state.y_m,
-      'mach_1': state.mach, 'theta_rad': state.theta_rad,
-      'total_pressure_Pa': total_pressure, 'shock_angle_residual_rad': None,
-      'downstream_mach_1': None, 'static_pressure_Pa': None,
+      'x_m': state.x_m, 'y_m': state.y_m, 'mach_1': state.mach,
+      'theta_rad': state.theta_rad, 'total_pressure_Pa': total_pressure,
     })
   ####
-  terminal = result.terminal
-  remesh_rows.extend((
-    {
-      'record_type': 'normal_shock_terminal_upstream', 'index': 0,
-      'sub_index': None, 'cell_kind': None, 'geometry_status': None,
-      'branch': None, 'x_m': terminal.shock_point_m[0], 'y_m': terminal.shock_point_m[1],
-      'mach_1': terminal.upstream_state.mach, 'theta_rad': terminal.upstream_state.theta_rad,
-      'total_pressure_Pa': terminal.upstream_total_pressure_Pa,
-      'shock_angle_residual_rad': None, 'downstream_mach_1': terminal.downstream_mach,
-      'static_pressure_Pa': terminal.upstream_pressure_Pa,
-    },
-    {
-      'record_type': 'normal_shock_terminal_downstream', 'index': 0,
-      'sub_index': None, 'cell_kind': None, 'geometry_status': None,
-      'branch': None, 'x_m': terminal.shock_point_m[0], 'y_m': terminal.shock_point_m[1],
-      'mach_1': terminal.downstream_mach, 'theta_rad': terminal.downstream_flow_angle_rad,
-      'total_pressure_Pa': terminal.downstream_total_pressure_Pa,
-      'shock_angle_residual_rad': None, 'downstream_mach_1': None,
-      'static_pressure_Pa': terminal.downstream_pressure_Pa,
-    },
-  ))
+  reference = config['reference_handoff']
+  if len(result.incoming_handoff_states) != reference['sample_count'] or any(
+    state.x_m != reference['start_x_m'] + i*reference['step_x_m']
+    or state.y_m != 0. or state.mach != reference['mach'] or state.theta_rad != 0.
+    for i, state in enumerate(result.incoming_handoff_states)
+  ):
+    raise RuntimeError('Different synthetic handoff for the caustic fixture')
+  ####
   remesh_csv = _write_csv(
     output / 'moc_caustic_shock_remesh.csv',
     (
-      'record_type', 'index', 'sub_index', 'cell_kind', 'geometry_status', 'branch',
-      'x_m', 'y_m', 'mach_1', 'theta_rad', 'total_pressure_Pa',
-      'shock_angle_residual_rad', 'downstream_mach_1', 'static_pressure_Pa',
+      'record_type', 'index', 'geometry_status', 'branch', 'x_m', 'y_m',
+      'mach_1', 'theta_rad', 'static_pressure_Pa', 'total_pressure_Pa',
+      'turn_rad', 'beta_rad', 'shock_tangent_rad', 'shock_tangent_radial_component',
     ),
     remesh_rows,
   )
 
   plt, _ = _matplotlib()
-  figure = plt.figure(figsize=(13.4, 8.0))
-  grid = figure.add_gridspec(2, 2, height_ratios=(1.0, 0.86), hspace=0.34, wspace=0.25)
-  cell_axis = figure.add_subplot(grid[0, 0])
-  shock_axis = figure.add_subplot(grid[0, 1])
-  mesh_axis = figure.add_subplot(grid[1, 0])
-  status_axis = figure.add_subplot(grid[1, 1])
-
+  figure, (cell_axis, shock_axis) = plt.subplots(1, 2, figsize=(11.1, 4.95))
   vertices = np.asarray(seed.event.cell_vertices_m, dtype=float)
   closed_vertices = np.vstack((vertices, vertices[0]))
   cell_axis.fill(vertices[:, 0], vertices[:, 1], color='#dbeafe', alpha=0.7, zorder=0)
@@ -915,93 +877,36 @@ def _build_moc_caustic_shock_remesh(
   cell_axis.set_aspect('equal', adjustable='datalim')
   cell_axis.set_xlabel('Axial coordinate $x$ [m]')
   cell_axis.set_ylabel('Radius $r$ [m]')
-  cell_axis.set_title('A. Rejected source-strip cell and bounded caustic', loc='left', fontsize=10)
+  cell_axis.set_title('A. Intersecting edges of the source cell', loc='left', fontsize=10)
   cell_axis.legend(fontsize=7.4, loc='best')
   cell_axis.grid(alpha=0.18)
 
-  shock_points = np.asarray(result.shock.shock_points_m, dtype=float)
-  shock_axis.plot(shock_points[:, 0], shock_points[:, 1], color='#b91c1c', lw=2.0, label='fitted attached-shock prefix')
-  shock_axis.scatter([event_x], [event_y], color='#991b1b', marker='*', s=85, label='caustic event', zorder=5)
-  shock_axis.scatter(
-    [terminal.shock_point_m[0]], [terminal.shock_point_m[1]],
-    color='#111827', marker='D', s=38, label='typed normal-shock terminal', zorder=6,
-  )
-  shock_axis.set_xlabel('Axial coordinate $x$ [m]')
-  shock_axis.set_ylabel('Radius $r$ [m]')
-  shock_axis.set_title('B. Selected weak branch and terminal point', loc='left', fontsize=10)
-  shock_axis.legend(fontsize=7.1, loc='best')
-  shock_axis.grid(alpha=0.18)
-
-  mesh_polygons = [np.asarray(cell.vertices_xr_m, dtype=float) for cell in result.zone.cells]
-  mesh_collection = PolyCollection(
-    mesh_polygons,
-    facecolors='#9ecae1',
-    edgecolors='#35556d',
-    linewidths=0.32,
-    alpha=0.76,
-  )
-  mesh_axis.add_collection(mesh_collection)
-  mesh_points = np.vstack(mesh_polygons)
-  x_min, y_min = np.min(mesh_points, axis=0)
-  x_max, y_max = np.max(mesh_points, axis=0)
-  x_pad = max((x_max - x_min) * 0.08, 1.0e-5)
-  y_pad = max((y_max - y_min) * 0.15, 1.0e-5)
-  mesh_axis.set_xlim(x_min - x_pad, x_max + x_pad)
-  mesh_axis.set_ylim(y_min - y_pad, y_max + y_pad)
-  mesh_axis.set_aspect('equal', adjustable='box')
-  mesh_axis.set_xlabel('Axial coordinate $x$ [m]')
-  mesh_axis.set_ylabel('Radius $r$ [m]')
-  mesh_axis.set_title('C. Post-shock characteristic zone (detail)', loc='left', fontsize=10)
-  mesh_axis.grid(alpha=0.18)
-
-  status_axis.set_axis_off()
-  status_axis.set_title('D. Retained state and evidence gates', loc='left', fontsize=10, pad=5)
-  selected_state = one_sided_states[request.upstream_edge_index]
-  other_state = next(item for index, item in enumerate(one_sided_states) if index != request.upstream_edge_index)
-  gate_lines = (
-    ('ONE-SIDED STATES AT THE SAME CROSSING', '#20364b', True),
-    (
-      f"selected edge {selected_state['edge_index']} / {selected_state['family']}: "
-      f"M={selected_state['mach_1']:.4f}, θ={selected_state['theta_rad']:.5f} rad, "
-      f"p={selected_state['static_pressure_Pa'] / 1000:.3f} kPa",
-      '#1f2933', False,
-    ),
-    (
-      f"other edge {other_state['edge_index']} / {other_state['family']}: "
-      f"M={other_state['mach_1']:.4f}, θ={other_state['theta_rad']:.5f} rad, "
-      f"p={other_state['static_pressure_Pa'] / 1000:.3f} kPa",
-      '#1f2933', False,
-    ),
-    (
-      f"selected downstream invariant {request.downstream_invariant_family.value}; "
-      f"attached compression branch={request.local_bridge.compression.branch.value}",
-      '#1f2933', False,
-    ),
-    ('LOCAL TEST GATES', '#20364b', True),
-    (f"PASS  event seam; shock prefix ({len(shock_points)} points)", '#236b45', False),
-    (f"PASS  post-shock mesh ({len(result.zone.cells)} cells), terminal M₂={terminal.downstream_mach:.4f}<1", '#236b45', False),
-    (f"PASS  fitted shock max angular residual={result.shock_fit.maximum_shock_angle_residual_rad:.3g} rad", '#236b45', False),
-    ('OPEN  physical-cell closure not verified', '#a85a00', False),
-    ('BLOCKED  chain promotion remains disabled', '#a32626', False),
-    (
-      f"handoff: separate test reference field ({len(result.incoming_handoff_states)} states), not an observed physical flow field",
-      '#5b6470', False,
-    ),
-  )
-  y = 0.98
-  for line, color, heading in gate_lines:
-    status_axis.text(0.02, y, line, transform=status_axis.transAxes, va='top',
-                     fontsize=8.0 if heading else 7.5, weight='bold' if heading else 'normal',
-                     color=color, wrap=True)
-    y -= 0.092 if heading else 0.078
+  shock_axis.set_title('B. Local direction at the crossing', loc='left', fontsize=10)
+  shock_axis.axhline(0., color='#94a3b8', lw=1.)
+  for theta, color, name, offset in (
+    (rejected.shock_tangent_angle_rad, '#b91c1c', 'Rejected tangent', 11),
+    (rejected.upstream_theta_rad, '#c2410c', 'Upstream direction', -29),
+  ):
+    end = (np.cos(theta), np.sin(theta))
+    shock_axis.annotate('', xy=end, xytext=(0., 0.),
+                        arrowprops=dict(arrowstyle='-|>', color=color, lw=2.1))
+    shock_axis.annotate(f'{name}   {theta:.4f} rad', end, xytext=(2, offset),
+                        textcoords='offset points', ha='right', color=color, fontsize=9)
   ####
-  figure.suptitle('Discrete caustic crossing, explicit shock branch, and open remesh', fontsize=13, weight='bold', y=0.99)
-  figure.text(
-    0.5, 0.015,
-    'Test-derived research trace only: the upstream constant-invariant simple wave is prescribed; local shock/mesh/terminal success is not a closed physical cell or external validation.',
-    ha='center', fontsize=8.1,
-  )
-  figure.subplots_adjust(left=0.06, right=0.98, bottom=0.075, top=0.91)
+  shock_axis.scatter(0., 0., color='#991b1b', marker='*', s=115, zorder=5)
+  shock_axis.text(.05, -.22, 'Toward centerline', fontsize=9, color='#475569')
+  shock_axis.annotate('', xy=(0., -.24), xytext=(0., -.03),
+                      arrowprops=dict(arrowstyle='->', color='#475569'))
+  shock_axis.set(xlim=(-.09, 1.11), ylim=(-.32, .61), xlabel='Axial component',
+                 ylabel='Radial component')
+  shock_axis.set_aspect('equal', adjustable='box')
+  shock_axis.grid(alpha=.18)
+  figure.suptitle('Why the solver rejects the proposed shock', fontsize=13, weight='bold', y=.977)
+  figure.text(.5, .046,
+              f'The proposed tangent points outward (radial component {rejected.shock_tangent_y_component:+.4f}). '
+              'The solver retains no shock segment, downstream mesh or terminal state.',
+              ha='center', fontsize=8.9)
+  figure.subplots_adjust(left=.086, right=.975, wspace=.29, bottom=.21, top=.84)
   png = _save_figure(figure, output / 'moc_caustic_shock_remesh.png')
 
   details = {
@@ -1026,20 +931,13 @@ def _build_moc_caustic_shock_remesh(
       'local_shock_invariant_residual': request.local_bridge.invariant_residual,
     },
     'result': result.as_report(),
-    'post_shock_zone': {
-      'cell_count': len(result.zone.cells),
-      'node_count': len(result.zone.nodes),
-      'mesh_forms_closed_zone': result.zone.topology.forms_closed_zone,
-      'physical_closure_status': result.zone.physical_closure_status,
-      'maximum_geometry_residual_m': result.zone.maximum_geometry_residual_m,
-      'maximum_absolute_invariant_residual': result.zone.maximum_absolute_invariant_residual,
-    },
+    'post_shock_zone': None,
     'claim_ceiling': str(config['claim_ceiling']),
   }
   json_path = _write_json(output / 'moc_caustic_shock_remesh.json', details)
   return _record(
     'moc-caustic-shock-remesh',
-    'Test-derived discrete caustic, selected weak-shock branch, and open post-shock remesh',
+    'Discrete caustic and rejected outward shock tangent',
     outputs=(png, geometry_csv, remesh_csv, json_path),
     inputs=(CASE_PATH, REPO_ROOT / 'tests/src/models/moc/test_caustic_terminal.py'),
     source_files=(
@@ -1059,12 +957,12 @@ def _build_moc_caustic_shock_remesh(
     units={
       'position': 'm', 'Mach': '1', 'flow_angle': 'rad', 'static_pressure': 'Pa',
       'total_pressure': 'Pa', 'characteristic_invariant': 'rad',
-      'shock_angle_residual': 'rad', 'geometry_residual': 'm',
+      'shock_tangent': 'rad', 'geometry_residual': 'm',
     },
-    validity='Only the bounded crossed-edge event, reconstructed one-sided states, explicitly selected edge/invariant/shock branch, and solver-retained open-terminal remesh are plotted. The test-provided reference handoff and prescribed simple-wave trace remain explicit inputs.',
+    validity='The two directions describe the first failed sample in a prescribed simple wave. The test handoff is synthetic.',
     evidence_class=str(config['evidence_class']),
     claim_ceiling=str(config['claim_ceiling']),
-    model_status='test-derived open research path; physical closure false; chain promotion blocked',
+    model_status='Geometry failure at the crossing. Physical closure and promotion remain blocked.',
     details={
       'case_id': config['case_id'],
       'event_status': seed.event.status.value,
@@ -1073,14 +971,15 @@ def _build_moc_caustic_shock_remesh(
       'downstream_invariant_family': request.downstream_invariant_family.value,
       'attached_shock_branch': request.local_bridge.compression.branch.value,
       'shock_point_count': len(result.shock.shock_points_m),
-      'maximum_shock_angle_residual_rad': result.shock_fit.maximum_shock_angle_residual_rad,
-      'post_shock_cell_count': len(result.zone.cells),
-      'terminal_downstream_mach_1': terminal.downstream_mach,
+      'failed_sample_index': rejected.sample_index,
+      'shock_tangent_radial_component': rejected.shock_tangent_y_component,
+      'post_shock_cell_count': 0,
+      'terminal_downstream_mach_1': None,
       'event_seam_verified': result.event_seam_verified,
       'shock_prefix_verified': result.shock_prefix_verified,
       'downstream_zone_verified': result.downstream_zone_verified,
       'terminal_verified': result.terminal_verified,
-      'mesh_forms_closed_zone': result.zone.topology.forms_closed_zone,
+      'mesh_forms_closed_zone': False,
       'physical_closure_verified': result.physical_closure_verified,
       'chain_promotion_blocked': result.chain_promotion_blocked,
       'test_reference_handoff_sample_count': len(result.incoming_handoff_states),
@@ -3368,6 +3267,7 @@ def _build_moc_conservative_residual_history(
       config['use_conservative_residual_line_search']
     ),
     maximum_residual_backtracks=int(config['maximum_residual_backtracks']),
+    downstream_probe_fraction=float(config['downstream_probe_fraction']),
     normal_momentum_tolerance_Pa=float(
       config['normal_momentum_tolerance_Pa']
     ),

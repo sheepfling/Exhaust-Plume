@@ -211,7 +211,7 @@
   },
   "git": {
     "dirty": true,
-    "revision": "84881d3deb11742a96a446225aab603ab406ed65"
+    "revision": "39e5235e5f722f08f30ebc0564705473c054305a"
   },
   "implementation_sources": [
     {
@@ -287,9 +287,9 @@
   ],
   "inputs": [
     {
-      "bytes": 13427,
+      "bytes": 13135,
       "path": "fixtures/whitepaper/figure_cases_v1.json",
-      "sha256": "4d06299dfaaa903f1bb16a26aa59764c2f9002e76547ad08057d36528c1863c0"
+      "sha256": "d69687643c6480e56ffaf0aa0473f73cd08a58264424c20665661fa5d5303ec6"
     },
     {
       "bytes": 2870,

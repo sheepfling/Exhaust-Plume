@@ -103,7 +103,9 @@ def test_whitepaper_dependency_lock_matches_direct_inputs_and_hashes() -> None:
 def test_whitepaper_figure_generation_is_source_bound(tmp_path: Path) -> None:
   output = tmp_path / 'whitepaper-figures'
   env = os.environ.copy()
-  env['MPLCONFIGDIR'] = str(tmp_path / 'matplotlib-cache')
+  # Honor an explicit Matplotlib cache, including prebuilt font lists on
+  # headless hosts where macOS font discovery can return no inventory.
+  env.setdefault('MPLCONFIGDIR', str(tmp_path / 'matplotlib-cache'))
   subprocess.run(
     [sys.executable, str(GENERATOR), '--output-dir', str(output)],
     cwd=REPO_ROOT,
@@ -218,6 +220,8 @@ def test_whitepaper_figure_generation_is_source_bound(tmp_path: Path) -> None:
   assert residual_data['independent_audit']['status'] == (
     'two-sided-conservative-residual-audit-iteration-limit'
   )
+  assert residual_data['request']['downstream_probe_fraction'] == 1.e-5
+  assert residual_data['residuals']['after']['energy']['maximum_absolute_over_tolerance_1'] > 100.
   assert residual_data['independent_audit']['local_consistency_verified'] is False
   assert residual_data['global_solver']['physical_closure_verified'] is False
   assert residual_data['global_solver']['shock_closure_verified'] is False
@@ -448,18 +452,20 @@ def test_whitepaper_figure_generation_is_source_bound(tmp_path: Path) -> None:
   assert caustic_details['selected_edge_index'] == 1
   assert caustic_details['downstream_invariant_family'] == 'C+'
   assert caustic_details['attached_shock_branch'] == 'weak'
-  assert caustic_details['shock_point_count'] == 16
-  assert caustic_details['post_shock_cell_count'] == 119
-  assert caustic_details['terminal_downstream_mach_1'] < 1.0
+  assert caustic_details['shock_point_count'] == 0
+  assert caustic_details['failed_sample_index'] == 0
+  assert caustic_details['shock_tangent_radial_component'] == pytest.approx(.4006928252)
+  assert caustic_details['post_shock_cell_count'] == 0
+  assert caustic_details['terminal_downstream_mach_1'] is None
   assert caustic_details['event_seam_verified'] is True
-  assert caustic_details['shock_prefix_verified'] is True
-  assert caustic_details['downstream_zone_verified'] is True
-  assert caustic_details['terminal_verified'] is True
-  assert caustic_details['mesh_forms_closed_zone'] is True
+  assert caustic_details['shock_prefix_verified'] is False
+  assert caustic_details['downstream_zone_verified'] is False
+  assert caustic_details['terminal_verified'] is False
+  assert caustic_details['mesh_forms_closed_zone'] is False
   assert caustic_details['physical_closure_verified'] is False
   assert caustic_details['chain_promotion_blocked'] is True
   assert caustic_details['simple_wave_is_imposed_boundary_model'] is True
-  assert caustic_details['test_reference_handoff_sample_count'] == 10
+  assert caustic_details['test_reference_handoff_sample_count'] == 3
   caustic_json = next(
     _manifest_path(artifact['path'])
     for artifact in caustic['artifacts']
@@ -468,7 +474,16 @@ def test_whitepaper_figure_generation_is_source_bound(tmp_path: Path) -> None:
   caustic_data = json.loads(caustic_json.read_text(encoding='utf-8'))
   assert len(caustic_data['caustic_event']['one_sided_states']) == 2
   assert {row['family'] for row in caustic_data['caustic_event']['one_sided_states']} == {'C-'}
-  assert caustic_data['result']['status'] == 'converged_open_simple_wave_terminal_field'
+  assert caustic_data['result']['status'] == 'simple_wave_shock_failure'
+  shock = caustic_data['result']['shock']
+  assert shock['status'] == 'geometry_failure'
+  geometry = shock['geometry_failure']
+  assert geometry['sample_index'] == 0
+  assert geometry['point_m'] == caustic_data['caustic_event']['crossing_point_m']
+  assert geometry['shock_tangent_angle_rad'] == pytest.approx(geometry['upstream_theta_rad'] + geometry['beta_rad'])
+  assert geometry['shock_tangent_y_component'] == caustic_details['shock_tangent_radial_component']
+  assert caustic_data['post_shock_zone'] is None
+  assert caustic_data['result']['chain_termination_decision']['reason'] == 'solver-error'
   assert caustic_data['result']['physical_closure_verified'] is False
   caustic_geometry_csv = next(
     _manifest_path(artifact['path'])
@@ -491,11 +506,11 @@ def test_whitepaper_figure_generation_is_source_bound(tmp_path: Path) -> None:
   with caustic_remesh_csv.open(encoding='utf-8', newline='') as stream:
     caustic_remesh_rows = list(csv.DictReader(stream))
   ####
-  assert sum(row['record_type'] == 'attached_shock_point' for row in caustic_remesh_rows) == 16
-  assert sum(row['record_type'] == 'post_shock_cell_vertex' for row in caustic_remesh_rows) == 462
-  assert sum(row['record_type'] == 'post_shock_zone_node' for row in caustic_remesh_rows) == 120
-  assert sum(row['record_type'] == 'test_reference_handoff' for row in caustic_remesh_rows) == 10
-  assert sum(row['record_type'] == 'normal_shock_terminal_downstream' for row in caustic_remesh_rows) == 1
+  assert [row['record_type'] for row in caustic_remesh_rows] == ['rejected_tangent'] + ['test_reference_handoff']*3
+  tangent = caustic_remesh_rows[0]
+  assert float(tangent['shock_tangent_radial_component']) == geometry['shock_tangent_y_component']
+  assert float(tangent['shock_tangent_rad']) == geometry['shock_tangent_angle_rad']
+  assert [float(row['x_m']) for row in caustic_remesh_rows[1:]] == [.5, .6, .7]
 
   swept = figures['curved-swept-mesh-frame']
   swept_details = swept['details']
@@ -574,7 +589,11 @@ def test_manifest_captures_git_state_before_writing_into_clean_checkout(
   generator = importlib.util.module_from_spec(module_spec)
   module_spec.loader.exec_module(generator)
   monkeypatch.setattr(generator, 'REPO_ROOT', repo)
-  monkeypatch.setenv('MPLCONFIGDIR', str(tmp_path / 'matplotlib-cache'))
+  # Use the same cache policy as the subprocess run above. A fresh macOS
+  # font inventory may be unavailable even when a working cache was supplied.
+  if not os.environ.get('MPLCONFIGDIR'):
+    monkeypatch.setenv('MPLCONFIGDIR', str(tmp_path / 'matplotlib-cache'))
+  ####
 
   output = repo / 'docs' / 'whitepaper' / 'generated'
   manifest_path = generator.generate(output, ('simple-plume',), ('pytest',))

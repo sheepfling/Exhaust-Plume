@@ -87,6 +87,41 @@ flow field, a table lookup is not a solved radiation model, and a ray result
 does not by itself define detector counts. The legacy study CLI remains a
 separate entry point from the versioned provider lifecycle.
 
+## Full-plume visualization
+
+The [full-plume study](../full_plumes.md) has a separate command path
+through `exhaust-plume-visualize --full`. A still-air discharge and its
+pressure solution supply the reference states. The program subtracts
+the nozzle velocity from the ground-frame air velocity and computes
+entrainment, section positions and gas properties for the resulting
+vector. The study keeps a missing pressure-cell count distinct from a
+pressure-matched control with zero cycles.
+
+```mermaid
+flowchart LR
+  INPUT["Full plume case"] --> DISCHARGE["Nozzle and reference pressure"]
+  INPUT --> MOTION["Air relative to nozzle"]
+  DISCHARGE --> COUPLED["Pressure mapping and mixing"]
+  MOTION --> COUPLED
+  DISCHARGE --> WINDOW["Vacuum or rarefied window"]
+  COUPLED --> POS["Following or transverse flow"]
+  COUPLED --> CUT["Opposing flow to forward cut"]
+  COUPLED --> TURN["Oblique turn after transfer"]
+  POS --> OWN["Unique gas regions and flux audit"]
+  CUT --> OWN
+  TURN --> OWN
+  WINDOW --> OWN
+  OWN --> OUT["Profiles, meshes and gas inventories"]
+```
+
+The forward cut and optional turn are alternative fields. A single
+field uses one owner at a given location. A directly opposing jet has
+no modeled return branch. The [direction comparison](../coverage/wind_angles.html)
+keeps unavailable fields in its ledger and distinguishes a cut from
+the local mixing endpoint. These outputs support visualization and
+numerical checks. The signature and focal-plane products require
+additional optical and instrument inputs.
+
 ## Prescribed mission-time composition
 
 ```mermaid
@@ -201,13 +236,12 @@ descriptor and evaluator.
 | Spectral/ray products | Table asset, or geometry plus caller-owned optics → signature/ray DTO | Interpolation policy, gray transfer, source/transmission separation, projected-area integration | Tabulated, gray-approximate, or caller-bound spectral engineering by lane |
 | Validation and sensor/FPA | Explicit source product + measurement/operator configuration → report or expected sensor output | Named operators, residuals, refinement, provenance, uncertainty and synthetic fixtures | Operator output is not external validation without independent observations |
 
-## Source-tree module inventory (2026-12-26 working tree)
+## Source-tree module inventory (2026-12-28 working tree)
 
-This is a structural census of `src/exhaust_plume/` at the date shown, not a
-semantic audit, test-coverage metric, or release-pinned inventory. It counts
-files by package directory; the inventory contains 487 Python files and one
-YAML resource (488 files total). The role descriptions are navigational—the
-subsystem table above and the implementation remain authoritative.
+This census counts files in `src/exhaust_plume/` by package directory.
+The inventory contains 498 Python files and one
+YAML resource (499 files total). Use the role descriptions for navigation
+and consult the subsystem table and implementation for behavior.
 
 `tests/test_whitepaper_tex_integrity.py::test_architecture_module_census_matches_current_package_tree`
 checks package, model-subpackage, and validation-prefix counts against the
@@ -222,8 +256,8 @@ file-by-file semantic review or test coverage.
 | `etc/` | 2 | Packaged runtime configuration/resources |
 | `geometry/` | 5 | Frames, support geometry, and geometric operations |
 | `log/` | 3 | Logging setup and packaged logging integration |
-| `models/` | 161 | Gas/nozzle, plume, shock, integral, and MOC model families |
-| `products/` | 43 | Product construction, transformations, and workflows |
+| `models/` | 166 | Gas/nozzle, plume, shock, integral, and MOC model families |
+| `products/` | 49 | Product construction, transformations, and workflows |
 | `providers/` | 20 | Capability implementations and provider adapters |
 | `radiation/` | 6 | Radiation and gray-transfer primitives |
 | `util/` | 21 | Shared numerical and domain utilities |
@@ -237,11 +271,11 @@ the remainder and is not a curated subsystem label.
 | Cluster | Structural group | Files |
 | --- | --- | ---: |
 | `models/` | `moc/` | 114 |
-| `models/` | `plume/` | 21 |
+| `models/` | `plume/` | 25 |
 | `models/` | `shock_cells/` | 6 |
 | `models/` | `nozzle/` | 8 |
 | `models/` | `gas/` | 4 |
-| `models/` | `shock_train/` | 5 |
+| `models/` | `shock_train/` | 6 |
 | `models/` | `integral/` | 2 |
 | `models/` | package `__init__.py` | 1 |
 | `validation/` | `moc_*.py` | 160 |

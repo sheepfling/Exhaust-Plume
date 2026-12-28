@@ -167,13 +167,13 @@ validation from reproducible rendering.
 | `table-signature` | `generated/signature_spectrum.png`, `generated/signature_angular.png`, `generated/signature_heatmap.png`, `generated/table_signature_result.csv`, `generated/table_signature_result.json` | Lookup-only fixture; the partial request includes an out-of-domain row retained as invalid/masked. |
 | `fpa-operator` | `generated/fpa/` gallery and manifest | Synthetic expected-electron/ADC operators and validity/saturation layers; not measured imagery. |
 | `moc-component-diagnostic` | `generated/moc_component_diagnostic.png`, `generated/moc_component_diagnostic.csv` | Centerline and open-boundary summary only; report remains not accepted with physical/shock closure open. |
-| `moc-conservative-residual-history` | `generated/moc_conservative_residual_history.png`, `generated/moc_conservative_residual_history.csv`, `generated/moc_conservative_residual_history.json` | One test-derived nine-sample update: exact-field re-solve accepted and scaled RMS decreases by only $1.16\times10^{-6}$ fractionally; normal-momentum residual remains about $4.17\times10^3$ times tolerance, audit consistency is false, physical/canonical shock closure is false, and promotion is blocked. Solver-path evidence only, not convergence or physical validation. |
+| `moc-conservative-residual-history` | `generated/moc_conservative_residual_history.png`, `generated/moc_conservative_residual_history.csv`, `generated/moc_conservative_residual_history.json` | One accepted update on nine samples reduces scaled RMS by $1.55\times10^{-5}$ fractionally. Energy still exceeds its tolerance by a factor of 131.89. Independent consistency and physical closure remain unverified. Promotion remains blocked. |
 | `moc-open-characteristic-mesh` | `generated/moc_open_characteristic_mesh.png`, `generated/moc_open_characteristic_mesh.csv` | Recomputed open fan/reflected mesh, cell-average Mach encoding, and pressure-matched free boundary; no shock curve because shock closure is not assembled; report remains not accepted. |
 | `moc-entropy-continuation-projection-residual` | `generated/moc_entropy_continuation_projection_residual.png`, `.csv`, `.json` | Test-derived projection of the same seven-cell continuation with per-level residual/audit flags; mixed-unit scalar, not a new characteristic solve, observed convergence order, physical closure, or production validation. |
 | `planar-geometry-diagnostics` | `generated/planar_geometry_diagnostics.png`, `.csv`, `.json` | Regression-backed forward-ray, parabola-root, and polygon-validity cases; geometry-kernel diagnostics, not flow-field evidence or geometric error bounds. |
 | `shock-train-diagnostic` | `generated/shock_train_diagnostic.png`, `generated/shock_train_diagnostic.csv` | Partial pressure-extrema spacing diagnostic and sensitivity; measurement operator is not accepted for physical shock-cell validation. |
 | `gas-mixture-nozzle-closure` | `generated/gas_mixture_nozzle_closure.png`, `generated/gas_mixture_nozzle_closure_mixture.csv`, `generated/gas_mixture_nozzle_closure_nozzle.csv`, `generated/gas_mixture_nozzle_closure.json` | Test-derived frozen-mixture identities and separate constant-$\gamma$ nozzle branches/geometry cases. The CSV includes numeric branch curves, geometry residuals, and throat/exit-flow comparison; no coupling or external validation is claimed. |
-| `moc-caustic-shock-remesh` | `generated/moc_caustic_shock_remesh.png`, `generated/moc_caustic_shock_remesh_geometry.csv`, `generated/moc_caustic_shock_remesh.csv`, `generated/moc_caustic_shock_remesh.json` | One test-derived bounded opposite-edge crossing with independently reconstructed C$^-$ states, an explicitly selected weak attached-shock prefix, 119-cell post-shock zone, and typed subsonic terminal. The 16-point fit's maximum angular residual is 0.0011695 rad and terminal downstream Mach is 0.46733. The upstream simple-wave trace is an imposed one-dimensional constant-invariant boundary; the ten-state input handoff is a separate test-constructed reference field. Physical-cell closure is false and chain promotion is blocked; no continuum-fold proof, observed physical field, or external validation is claimed. |
+| `moc-caustic-shock-remesh` | `generated/moc_caustic_shock_remesh.png`, `generated/moc_caustic_shock_remesh_geometry.csv`, `generated/moc_caustic_shock_remesh.csv`, `generated/moc_caustic_shock_remesh.json` | The two edges intersect, but the proposed shock points away from the centerline. The solver rejects sample zero and retains no downstream zone. |
 | `curved-swept-mesh-frame` | `generated/curved_swept_mesh_frame.png`, `generated/curved_swept_mesh_frames.csv`, `generated/curved_swept_mesh_vertices.csv`, `generated/curved_swept_mesh_faces.csv`, `generated/curved_swept_mesh_frame.json` | Test-derived synthetic curved-plume geometry: 31 solver stations, 12 ring vertices per station, 372 vertices, and 720 uncapped triangles. Sampled radius, tangency, and frame orthogonality residuals are near floating-point precision. The artifact stores every frame, vertex, and face but does not certify continuous-surface manifoldness/intersection freedom, a converged fluid field, or radiometric accuracy. |
 
 The exact generating command, source identities, status/masks, artifact hashes,
@@ -253,13 +253,13 @@ family maximum divided by its own tolerance with the scaled RMS descent metric
 and the signed displacement along the prior front normal. It is regenerated
 from the named test helper and records the full signed per-sample arrays,
 request, solver/audit IDs, and open gates. This is one accepted update from a
-test-derived nine-sample research case: RMS falls from 1885.439248 to
-1885.437058 (relative decrease $1.16\times10^{-6}$), while the maximum
-normal-momentum residual remains about $4.17\times10^3$ times tolerance. The
-solver and independent audit both reach iteration limits; the audit does not
-establish local consistency, global physical/canonical shock closure is false,
-and promotion remains blocked. It is solver-path evidence only, not a general
-convergence result or physical validation.
+test-derived nine-sample research case. The compression turns inward and
+the downstream probe fraction is $10^{-5}$, as in the regression test.
+RMS falls from 48.317858 to 48.317110, a relative decrease of
+$1.55\times10^{-5}$. The energy and normal momentum residuals still
+reach 131.89 and 4.104 times their respective tolerances. Both solver
+and audit reach iteration limits. Local consistency and global closure
+remain unverified. Chain promotion and production claims remain blocked.
 
 ## Variable-entropy characteristic continuation trace
 
@@ -324,30 +324,16 @@ no-fallback sampling, coupled remesh, and open-terminal semantics. The
 source-strip tests also pass. The canonical
 `moc-caustic-shock-remesh` figure is generated by
 `scripts/generate_whitepaper_figures.py --figures moc-caustic-shock-remesh` from
-the named `test_solver_owned_simple_wave_reaches_open_typed_terminal` case in
-`tests/src/models/moc/test_caustic_terminal.py` and its versioned case in
-`fixtures/whitepaper/figure_cases_v1.json`. At the retained crossing, edge 1
-has $M=2.952496$, $\theta=0.0625180$ rad, $p=58{,}477.96$ Pa and is selected
-as upstream; edge 3 independently gives $M=3.030223$,
-$\theta=0.1011703$ rad, $p=52{,}037.55$ Pa. Their reconstructed invariant
-residuals are approximately $1.22\times10^{-12}$ and
-$2.68\times10^{-12}$, respectively. The retained event lies at
-$(x,r)=(0.6584202,0.0569707)$ m and crosses opposite edges 1 and 3 of the
-rejected quadrilateral. The selected weak attached-shock branch has 16 points;
-its maximum fitted angular residual is $1.169485\times10^{-3}$ rad. The
-post-shock zone has 119 cells/120 nodes and the terminal normal-shock
-downstream Mach is 0.467326. Local seam, prefix, mesh, and terminal tests pass,
-but physical closure is false and chain promotion is blocked. The test imposes
-a one-dimensional constant-invariant upstream simple-wave trace; its ten-state
-incoming handoff comes from a separate test-constructed uniform
-attached-shock reference field, not an observed physical flow. The figure
-therefore documents one solver test path, not a continuum fold criterion or
-validated plume solution. The integrated
-`test_validation_report_retains_solver_generated_shock_and_chain_gates`
-regression was rerun in isolation after an earlier interruption at 231
-seconds; it passed in 359.70 seconds. This confirms report-level retention of
-solver status and closure/promotion gates for the selected synthetic cases,
-not physical field closure or external validation.
+the `test_solver_owned_simple_wave_fails_closed_for_wrong_way_shock_geometry`
+case in `tests/src/models/moc/test_caustic_terminal.py`. At the retained
+crossing $(x,r)=(0.6584202,0.0569707)$ m, the selected edge 1 has Mach
+2.952496, flow angle 0.0625180 rad and pressure 58,477.96 Pa.
+At the same position edge 3 gives Mach 3.030223. The proposed tangent
+at the first sample points away from the centerline. Its angle is
+0.412273 rad and its radial component is +0.400693. The record keeps
+the two one-sided states, the rejected direction and three synthetic
+centerline inputs. No fitted shock, downstream cells or terminal state
+survive the geometry check. The chain remains blocked.
 
 ## Curved-integral adaptive integration and event trace
 

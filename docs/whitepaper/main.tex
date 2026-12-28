@@ -1691,21 +1691,19 @@ The last test specifically exercises the terminal check immediately after the
 final budgeted exact re-solve, so a closed last trial is not mislabeled as an
 iteration-limit failure.
 
-The retained test-derived history is deliberately a failed-to-converge trace,
-not a selected success case. With nine front samples and a one-iteration
-interface budget, the solver accepts one exact-field re-solve and reduces the
-scaled RMS from $1885.439248$ to $1885.437058$, a relative decrease of only
-$1.1619\times10^{-6}$. The largest normal-momentum residual remains about
-$4.1685\times10^3$ times its $10^{-2}\,\mathrm{Pa}$ tolerance; the
-tangential-momentum maximum remains $0.18901$ times its tolerance, while the
-mass and energy channels are near floating-point roundoff in this case. The
-maximum absolute signed front-normal displacement is
-$3.3525\times10^{-8}\,\mathrm m$. The independent audit returns its iteration
-limit and does not establish local consistency; the global physical and
-canonical shock gates remain false, chain promotion is blocked, and production
-claims are disallowed. The small RMS descent therefore demonstrates only the
-solver's accepted-update data path, not useful convergence, physical accuracy,
-or external validation. The exact request, signed per-sample arrays, units,
+The nine-sample test uses an inward compression and the same near-front
+probe fraction ($10^{-5}$) as the directional-correction regression.
+With one interface iteration, the solver accepts one exact-field re-solve
+and reduces the scaled RMS from $48.317858$ to $48.317110$, a relative
+decrease of $1.5484\times10^{-5}$. The largest energy residual is still
+$131.89$ times its $0.1\,\mathrm{W\,m^{-2}}$ tolerance. The normal and
+tangential momentum maxima are $4.1040$ and $1.819\times10^{-4}$ times
+their respective tolerances. The normalized mass residual is below
+$6\times10^{-11}$. The maximum absolute displacement along the prior
+front normal is $3.3122\times10^{-11}\,\mathrm m$. The independent
+audit reaches the iteration limit. Local consistency, global physical
+closure and canonical shock closure remain unverified. The result blocks
+chain promotion and production claims. The exact request, signed per-sample arrays, units,
 front coordinates, solver/audit identifiers, and source hashes are retained in
 \code{generated/moc_conservative_residual_history.csv},
 \code{generated/moc_conservative_residual_history.json}, and the figure
@@ -1716,7 +1714,7 @@ family maxima with the actual front displacement. The case is rebuilt from the n
 \begin{figure}[tbp]
   \centering
   \includegraphics[width=0.98\linewidth]{generated/moc_conservative_residual_history.png}
-  \caption{One test-derived update from the two-sided conservative residual line search. The left panel shows each signed residual family's maximum absolute value divided by its own dimensional tolerance; the full-vector scaled RMS is shown as a separate descent metric, not a replacement for the four componentwise gates. The right panel shows signed displacement along the prior shock normal after the exact field re-solve. This single update decreases RMS by only $1.16\times10^{-6}$ fractionally and remains far outside normal-momentum closure. The solver and independent audit both reach iteration limits; global physical/canonical shock closure and promotion remain blocked. Backing samples, request, and identities are in the CSV/JSON and figure manifest.}
+  \caption{One test-derived update from the two-sided conservative residual line search. The left panel shows each signed residual family's maximum absolute value divided by its own dimensional tolerance; the full-vector scaled RMS is shown as a separate descent metric, not a replacement for the four componentwise gates. The right panel shows signed displacement along the prior shock normal after the exact field re-solve. This update decreases RMS by $1.55\times10^{-5}$ fractionally. Energy and normal momentum exceed their tolerances. Both the solver and independent audit reach the iteration limit. Global closure and promotion remain blocked. Backing samples, request, and identities are in the CSV/JSON and figure manifest.}
   \label{fig:moc-conservative-residual-history}
 \end{figure}
 
@@ -3848,22 +3846,21 @@ contracts and rejection cases are in the corresponding
 \code{tests/src/models/moc/test_caustic_*.py} files and the MOC refinement
 report regression.
 
-Figure~\ref{fig:moc-caustic-shock-remesh} visualizes one retained test path,
-not a generic solution of the caustic problem. The rejected source-strip cell
-contains a bounded crossing of edges 1 and 3; each edge independently
-reconstructs a $C^-$ state at that same point. The test explicitly selects
-edge 1, a downstream $C^+$ invariant, and the weak attached-compression
-branch. Its solver-owned constant-invariant simple-wave trace is prescribed
-rather than recovered as a two-dimensional upstream field, and the incoming
-downstream handoff is a separate test-constructed reference field. The
-downstream characteristic mesh passes local topology checks and terminates in
-a subsonic normal-shock state, but its physical perimeter remains open and
-promotion is blocked.
+In Figure~\ref{fig:moc-caustic-shock-remesh}, edges 1 and 3 of the
+rejected cell each reconstruct a $C^-$ state at the crossing. The
+regression test selects edge 1, the downstream $C^+$ invariant, and a weak
+compression. The upstream flow angle is $0.0625180$ rad and the shock
+angle relative to the flow is $0.3497549$ rad. Their sum gives a proposed
+tangent with radial component $+0.400693$. This direction points away
+from the centerline. The solver rejects the first sample, records the
+attempt and blocks the chain. The crossing therefore supplies no
+post-shock gas state. The three input samples on the centerline are
+synthetic test data.
 
 \begin{figure}[tbp]
   \centering
   \includegraphics[width=0.99\linewidth]{generated/moc_caustic_shock_remesh.png}
-  \caption{Test-derived discrete caustic and open shock-remesh trace. A: the rejected source cell's opposite edges 1 and 3 cross at the retained event; the two C$^-$ states are reconstructed independently. B: the selected weak attached-shock prefix and typed subsonic normal-shock terminal. C: the zoomed 119-cell post-shock characteristic zone; its mesh topology forms a zone, while physical closure remains open. D: selected edge/invariant/shock branch, local pass gates, the 16-point fitted-shock angular residual, and the still-blocked physical-closure/promotion gates. The fixture calls \code{tests/src/models/moc/test_caustic_terminal.py}; its ten-sample incoming handoff is constructed from a separate uniform attached-shock reference field, and its upstream simple-wave trace is an imposed one-dimensional boundary model. A detected discrete edge crossing is not a continuum fold proof; successful local remesh/terminal checks do not establish a canonical physical cell or external validation. The event states and polygon are in \code{generated/moc_caustic_shock_remesh_geometry.csv}; shock, mesh, handoff, and terminal rows are in \code{generated/moc_caustic_shock_remesh.csv}; the full test result and open gates are in \code{generated/moc_caustic_shock_remesh.json}. Source identities are in the figure manifest.}
+  \caption{Intersecting source edges and the local directions at their crossing. The arrows show unit vectors. The solver accepts no shock segment. The geometry and one-sided states are in \code{generated/moc_caustic_shock_remesh_geometry.csv}. The rejected tangent and test inputs are in \code{generated/moc_caustic_shock_remesh.csv}. The recorded decision is in \code{generated/moc_caustic_shock_remesh.json}.}
   \label{fig:moc-caustic-shock-remesh}
 \end{figure}
 
@@ -4392,9 +4389,9 @@ The conclusions above are deliberately limited to what the implementation and
 current evidence establish. The historical plume fixture is now bound to an
 exact source revision, while the current branch's distinct terminal state
 remains visible in the generated manifest and is not called an exact replay.
-The user-reviewed artifact is
-\code{output/pdf/whitepaper-review-2026-10-21-r16.pdf}, compiled from the
-then-current working tree. The figure and sensitivity bundles in that review
+The earlier review used the local build artifact
+\code{whitepaper-review-2026-10-21-r16.pdf} in the PDF build directory.
+That review predates the current calculations. The figure and sensitivity bundles in that review
 were regenerated in the manifest-pinned, hash-locked CPython 3.12.3 reference
 environment. Its page layout, tables, section transitions, and bibliography
 received visual review; table collisions and long-equation overflow found in

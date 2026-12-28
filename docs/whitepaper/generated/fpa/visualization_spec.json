@@ -1,22 +1,26 @@
 {
-  "schema": "plume.visualization.fpa-gallery@1",
+  "schema": "plume.visualization.fpa-gallery@2",
   "view_spec": {
     "color_map": "magma",
     "display_layer": "expected_electrons",
+    "image_content_sha256": "3e50c36ec350ba65d53bdbbe182cff594ec397e3d7fb984b03b39e257293c72c",
+    "input_content_sha256": "337feb801ef1f0009c2989b6c5d9912f7db61ea513b3a9fb5c9a276d30db0451",
     "invalid_sample_policy": "GAP",
+    "noise_realization_sha256": null,
+    "sampled_digitized_sha256": null,
     "selection": {
       "column_index": null,
-      "row_index": null,
-      "wavelength_index": null
+      "row_index": null
     },
     "source": {
       "capability_id": "plume.optical.spectral-ray-transfer@1",
-      "content_sha256": "e57f7b367609dd7a019cbb2e426cfd3e304f436325b247e475aeb795f168e015",
+      "content_sha256": "431422b943e3fa82dab9b9c0aeb591a641239978effde7f15b9e7e00c42c0981",
       "frame_id": "source-local",
       "operator_chain": [
         "op.sensor.fpa-pixel-detector"
       ],
       "provider_id": "plume.gray-ray-transfer",
+      "ray_request_digest_sha256": "e1d6912e6f076f9b540ad521524735611f7efc84d0c8d9b7cc7a916c78c44c84",
       "schema_version": "1.0.0",
       "session_id": "0c4c8c1e5c2a6f7f894b1962",
       "snapshot_id": "bf520d1a96ef3dbfccba1ff8",
@@ -44,43 +48,44 @@
         "support_geometry": "exact finite straight circular cylinder",
         "wavelength_interpolation": "linear within definition domain"
       },
-      "source_status": "inside"
+      "source_status": "inside",
+      "source_time_s": 0.0
     },
-    "spec_schema": "plume.visualization.fpa-spec@1",
+    "spec_schema": "plume.visualization.fpa-spec@4",
     "view_kind": "fpa.overview",
     "wavelength_display_unit": "um",
     "x_scale": "LINEAR",
     "y_scale": "LINEAR"
   },
-  "view_spec_digest_sha256": "b6f130036f5866a61a7eb5242cd2163a05d5bdcfd7d742f7d71dcbbbfc96f8db",
+  "view_spec_digest_sha256": "b02f48611ca7081f5f0f18c1c2a2e50fb61684b2bc0d3ad53adeae2348293fe2",
   "view_specs": [
     {
-      "digest_sha256": "40fb0412d0a637826b079da3c8438ceb34e43892ed68d9a8df475a8a5295de45",
+      "digest_sha256": "67e690be5b29e313d62d4dc03c03d4fe8ff4331f1105664ae2cde5751d77d3b5",
       "display_layer": "expected_electrons",
       "view_kind": "fpa.expected-electrons"
     },
     {
-      "digest_sha256": "781b5e97b852b505fdd548ae93d3d1cf3e0a415946783552ce6988634714a91a",
+      "digest_sha256": "61840bfb9e3b2564e45ba441281e6ca71f5abd4d51974b62e1cbbecb2228028d",
       "display_layer": "dark_electrons",
       "view_kind": "fpa.dark-electrons"
     },
     {
-      "digest_sha256": "d1d92da653b8739d98b994e3e3cfaf248d26b463163c22bb5538beadb594bc79",
+      "digest_sha256": "b0e7ebdfb464050a78b5b1ffc047a4e1b055766ce53a6765d8992da48b7664d9",
       "display_layer": "noise_variance_e2",
       "view_kind": "fpa.noise-variance"
     },
     {
-      "digest_sha256": "e57d6a2d129fb54cf88c7f4f9e25e64b0e69d2160ca2b441b36472575958c8d3",
+      "digest_sha256": "01fe637ca3202ebe8f80f6090c5fde7444942d414323878b923ec3dc7f647a5e",
       "display_layer": "digitized_counts",
       "view_kind": "fpa.digitized-counts"
     },
     {
-      "digest_sha256": "40b0580753de9804870a4adfbb2fb59594274ac6110f336fff6193915f74e9a3",
+      "digest_sha256": "b31788815f304c74fbd2921359be0ed6ead5e94e304ba7942d7157af18f15c9a",
       "display_layer": "validity_mask",
       "view_kind": "fpa.validity"
     },
     {
-      "digest_sha256": "b64f390a541360de4f0c287ff404b204e082171b099d71f9190b7a0b73ee6ec5",
+      "digest_sha256": "6b0e25e3b7730d7ee0313ba9e92b9b8ece5e830ad5b9a29e3c498c8bb7650d8e",
       "display_layer": "detector_response",
       "view_kind": "fpa.detector-response"
     }
