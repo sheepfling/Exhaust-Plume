@@ -1,0 +1,71 @@
+{
+  "schema": "wind-angles-v1",
+  "purpose": "Hold the ground wind speed fixed. Compare air from ahead, across and behind an aft-facing circular nozzle, both stationary and translating forward.",
+  "ground_wind_mps": [
+    25,
+    30,
+    50,
+    100
+  ],
+  "vehicle_mps": [
+    0,
+    30
+  ],
+  "from_degrees": [
+    0,
+    180
+  ],
+  "convention": "The vehicle moves along -x. Ground-frame air velocity is A*(cos(theta),sin(theta),0) for bearing theta measured from the nose toward -y. Subtract vehicle velocity. Use exact zeros at the cardinal directions. The mirror image at negative transverse speed is outside this drawing.",
+  "cases": [
+    {
+      "setting": "round-9-0/under",
+      "inlet": "standard",
+      "step_deg": 1
+    },
+    {
+      "setting": "round-9-0/over",
+      "inlet": "standard",
+      "step_deg": 5
+    },
+    {
+      "setting": "round-9-0/matched",
+      "inlet": "standard",
+      "step_deg": 5
+    },
+    {
+      "setting": "cone-9-7.5/matched",
+      "inlet": "standard",
+      "step_deg": 5
+    },
+    {
+      "setting": "bell-9-5.16737/matched",
+      "inlet": "standard",
+      "step_deg": 5
+    },
+    {
+      "setting": "round-1-0/pa-101325",
+      "inlet": "standard",
+      "step_deg": 5
+    },
+    {
+      "setting": "wide-64-3.85147/alt-40",
+      "inlet": "standard",
+      "step_deg": 5
+    },
+    {
+      "setting": "round-64-0/pa-101325",
+      "inlet": "standard",
+      "step_deg": 5
+    },
+    {
+      "setting": "round-4-0/pa-101325",
+      "inlet": "mixed",
+      "step_deg": 5
+    }
+  ],
+  "sources": "Use the published still-air inputs. At 9:1 isolate pressure mismatch and compare three nozzle families at their own design pressure. Include a Mach 1 exit, a cold large-area exit at 40 km, a weak subsonic discharge and the 4:1 experimental pressure inlet in sea-level air. These are examples within the broader operating map.",
+  "calculation": "Recompute every flow with the existing pressure history, original aligned 128-ring mixing and 1% exhaust, 10 K temperature and 20 m/s slip criteria. Keep the same pressure trials on each wind. Only report a trial range when all reach decay. Check every coincident reference wind against the existing control. Test each handoff and the whole visible field to 1e-7 in mass, exhaust, momentum and energy. Keep the existing volume and outline checks.",
+  "direction": "For negative axial velocity keep the forward calculation. For negative axial and positive transverse velocity also try the free turn. Report the forward portion separately whenever the turn fails. A direct opposing flow gives no return geometry. Do not bridge a missing field or interpolate a change in classification. Keep all modeled stops and any rejected angles visible. Only an actual crossing of all three limits gives a final length.",
+  "limits": "An unobstructed uniform atmosphere, with no vehicle surface, separated wake or pressure feedback. No physical calibration. Differences between sampled directions are not uncertainty intervals.",
+  "production_claim_allowed": false
+}
