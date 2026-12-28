@@ -134,6 +134,13 @@ class PlumeMixing(_FiniteModel):
 ####
 
 
+class VelocityDeficitMixing(PlumeMixing):
+  """Conditional extension of axial shear entrainment to slower subsonic exhaust."""
+
+  velocity_deficit: Literal['axial-shear']
+####
+
+
 class BendLimitedMixing(PlumeMixing):
   """Conditional shape at a prescribed minimum bend radius in upstream plume radii."""
 
@@ -251,7 +258,7 @@ class FullPlumeCase(_FiniteModel):
   wind_mps: Vector3 = (0., 0., 0.)
   march: (TwoSidedSonicFaceStart | TwoSidedStart | RampedSonicFaceStart | RampedStart
           | SonicFaceStart | MixedStart | SonicStart | AnnularSettings)
-  mixing: BendLimitedMixing | PlumeMixing = Field(default_factory=PlumeMixing)
+  mixing: BendLimitedMixing | VelocityDeficitMixing | PlumeMixing = Field(default_factory=PlumeMixing)
   profile: AlignedMixing | RadialMixing | None = None
   extent: AngularExtent | ExtentCriteria = Field(default_factory=ExtentCriteria)
   collision_diameter_m: float = Field(default=3.7e-10, gt=0)
@@ -280,6 +287,12 @@ class FullPlumeCase(_FiniteModel):
       kn = self.ambient_knudsen
       if kn is not None and kn <= self.knudsen_limit:
         raise ValueError('Use an angular expansion only for vacuum or a rarefied ambient')
+      ####
+    ####
+    if self.velocity_deficit:
+      kn = self.ambient_knudsen
+      if self.wind_mps[0] <= 0. or self.crosswind_speed or kn is None or kn > self.knudsen_limit:
+        raise ValueError('A velocity deficit requires purely following air in the continuum regime')
       ####
     ####
     if isinstance(self.mixing, BendLimitedMixing):
@@ -348,10 +361,11 @@ class FullPlumeCase(_FiniteModel):
   ####
 
   def still_case(self) -> FullPlumeCase:
-    """Recover the control without axial or transverse air and its optional bend limit."""
+    """Recover the control without axial or transverse air and its wind-specific assumptions."""
     spec = self.model_dump()
     spec['wind_mps'] = (0., 0., 0.)
     spec['mixing'].pop('minimum_bend_radii', None)
+    spec['mixing'].pop('velocity_deficit', None)
     return FullPlumeCase.model_validate(spec)
   ####
 
@@ -569,6 +583,22 @@ class FullPlumeCase(_FiniteModel):
       spec['case_id'] += f'-sonic{log_density_drop}'
     ####
     spec['march']['sonic_log_density_drop'] = log_density_drop
+    return FullPlumeCase.model_validate(spec)
+  ####
+
+  @property
+  def velocity_deficit(self) -> bool:
+    return isinstance(self.mixing, VelocityDeficitMixing)
+  ####
+
+  def with_velocity_deficit(self) -> FullPlumeCase:
+    """Explore a pressure-matched subsonic outlet in faster axial air."""
+    if self.velocity_deficit:
+      return self
+    ####
+    spec = self.model_dump()
+    spec['case_id'] += '-velocity-deficit'
+    spec['mixing']['velocity_deficit'] = 'axial-shear'
     return FullPlumeCase.model_validate(spec)
   ####
 

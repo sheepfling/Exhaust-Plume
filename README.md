@@ -46,6 +46,18 @@ each solid or cutaway. An open cut marks the last modeled section.
 [Use your own nozzle or wind speeds](docs/full_plumes.md#rotate-the-same-plume-in-three-wind-directions)
 with the same comparison.
 
+[Set the wind and vehicle speed](docs/coverage/rear_wind.html).
+The map shows where the 10% gas region ends before the forward
+cut and where the pressure trials reach decay. For a vehicle at
+30 m/s, wind from behind at 20, 30 and 80 m/s gives +10, 0 and
+−50 m/s along the exhaust. Open the [moving vehicle study](docs/coverage/vehicle_standard.html)
+or the [same nozzles with additional pressure trains](docs/coverage/vehicle_combined.html)
+to see the geometry, download colored GLBs and compare the gas
+properties. The [guide](docs/full_plumes.md#moving-vehicle-across-the-sizing-guide)
+explains the 2,936 complete fields, 369 open cuts and 16 withheld
+fields in each comparison. Another 72 expansion windows have
+no wind response.
+
 [Air from ahead or behind](docs/coverage/counterflow.html#round-9-0/under/50/2/50)
 compares opposing and following air at 10, 25, 50 or 100 m/s with
 zero axial wind. Repeat the comparison with 50 m/s across the jet.

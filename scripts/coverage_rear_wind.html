@@ -1,0 +1,401 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wind along the plume · Radiant Plume</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#112f40;--muted:#4a6571;--green:#056c65;--line:#cedcde;--orange:#9d420c}
+body{margin:0;background:#f2f5f4;color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1330px;margin:auto;padding:24px clamp(12px,3vw,38px) 60px}
+h1,h2,h3,p,dl,dd{margin:0}h1{font-size:clamp(29px,4.6vw,44px);letter-spacing:-.045em;line-height:1.12;margin:7px 0 10px}
+h2{font-size:21px;letter-spacing:-.022em;line-height:1.19}h3{font-size:16px}p{max-width:92ch}
+header,.spread,.buttons,.line,nav{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header{margin-bottom:19px;align-items:end}header>div:first-child{max-width:820px}nav,.buttons{justify-content:start}
+.kicker,label,dt,.sub,small{font-size:13px;color:var(--muted)}.kicker{font-size:11px;text-transform:uppercase;font-weight:720;letter-spacing:.17em;color:var(--green)}
+section,article{background:white;border-radius:14px;border:1px solid var(--line);padding:18px;min-width:0}
+a{color:var(--green);text-underline-offset:3px}
+button,input,select{font:inherit;font-size:14px;font-weight:550;color:inherit;background:white;border:1px solid #b7cbcf;border-radius:7px;min-width:0;max-width:100%;padding:8px 10px;min-height:38px}
+button,select,summary,input[type=range]{cursor:pointer}
+button:hover,select:hover{border-color:var(--green);background:#eff8f5}
+:focus-visible{outline:3px solid #f3a92d;outline-offset:3px}
+button[aria-pressed=true]{background:var(--green);border-color:var(--green);color:white}
+button:disabled{opacity:.6;cursor:default}label{display:flex;flex-direction:column;gap:5px;font-weight:580}
+select,input{width:100%;color:var(--ink)}.controls{display:grid;gap:12px;grid-template-columns:1fr .85fr .85fr 1fr 1.3fr}
+.line{margin-top:11px}.line input{flex:1;min-width:140px;accent-color:var(--green);margin:0;padding:0}
+.buttons{gap:6px}.buttons button{min-height:33px;padding:5px 11px}
+#answer{background:#102f40;color:white;padding:16px 18px;border-radius:10px;display:grid;grid-template-columns:1fr 2.3fr;align-items:center;gap:16px;margin-top:14px}
+#velocity{font-weight:700;font-size:25px;letter-spacing:-.025em}#equation{font-size:14px;color:#aadedc}
+#meaning{font-size:15px;color:#f5f9fa}#bad{padding:14px;background:#ffeedb;color:#78390f;margin:12px 0 0;border-radius:8px}
+#analysis{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:16px;margin-top:16px;align-items:start}
+#analysis[hidden],[hidden]{display:none!important}
+.sub{margin:7px 0 12px}.reads{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+.read{background:#f0f5f5;border-radius:9px;padding:12px}.read b{display:block;font-size:24px;letter-spacing:-.035em}
+.track{height:8px;background:#dae3e5;border-radius:6px;margin-top:9px;display:flex;overflow:hidden}
+.track i{background:var(--green)}.track i:nth-child(2){background:#d58441}.track i:nth-child(3){background:#754b82}
+.scroll{overflow:auto;padding:3px;max-width:100%;scrollbar-width:thin}
+#grid{display:grid;grid-template-columns:102px repeat(21,minmax(20px,1fr));gap:3px;min-width:587px;font-size:11px;align-items:center}
+#grid>span:nth-child(-n+22){height:64px;writing-mode:vertical-rl;transform:rotate(180deg);justify-self:center;white-space:nowrap;display:flex;justify-content:start;color:var(--muted)}
+#grid>span:first-child{writing-mode:horizontal-tb;transform:none;align-items:end;padding-bottom:8px}
+#grid>b{font-weight:580;padding-right:4px;text-align:right;white-space:nowrap}
+#grid>button,.swatch{border:0;border-radius:3px;background:var(--tone);color:var(--letter,white);font-weight:700}
+#grid>button{padding:0;min-height:22px;height:100%;font-size:11px}
+#grid>button:is(:hover,[aria-current=true]){outline:2px solid #0e2e40;outline-offset:1px}
+#grid>button:focus-visible{outline:3px solid #cc6504;outline-offset:1px}
+.inside{--tone:#097568}.open{--tone:#f4b475;--letter:#592d12}.aligned{--tone:#356577}
+.lost{--tone:#714979}.window{--tone:#e6ecee;--letter:#486271}.edge{--tone:#fbe276;--letter:#3c391c}
+#legend{display:flex;gap:8px 13px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin:12px 0}
+.swatch{display:inline-block;text-align:center;margin-right:5px;width:18px;font-style:normal}
+#legend span{white-space:nowrap}#selection{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:16px}
+#info,#model{color:var(--muted);margin-top:10px;font-size:14px}
+#answerFor{margin:12px 0;border-left:4px solid var(--tone);padding:11px;background:#f2f6f6}
+dt,dd{padding:7px 0;border-bottom:1px solid #e1e9e9}dl{display:grid;grid-template-columns:1fr auto}
+dd{text-align:right;font-weight:620}#markers{margin-top:14px}#markers h3,#reading h3{margin-bottom:6px}
+#reading{border-top:2px solid var(--line);margin-top:17px;padding-top:15px}
+#numbers{display:grid;grid-template-columns:1fr 1fr;gap:10px 16px;margin-top:10px}
+#numbers b{font-size:20px;display:block;line-height:1.21}#sampleNote{margin-top:12px;font-size:14px}
+#measurements{grid-column:1/-1}table{border-collapse:collapse;width:100%;white-space:nowrap}
+td,th{font-size:13px;text-align:right;padding:9px 10px;border-bottom:1px solid #dee8e9}
+th{font-weight:600}thead{background:#edf3f3}tr[aria-current=true]{background:#d5f1e9}
+th button{padding:2px 10px;min-width:65px;min-height:29px;font-size:13px}
+details{margin:19px 0;padding:18px;border-top:1px solid var(--line)}
+summary{font-weight:640}details p{margin-top:13px;color:#365261}
+@media(max-width:1070px){#analysis{grid-template-columns:1fr 1fr}#overview{grid-row:1;grid-column:1/-1}#selected{grid-column:1/-1}
+ #grid{grid-template-columns:109px repeat(21,minmax(21px,1fr))}#numbers{grid-template-columns:repeat(4,1fr)}}
+@media(max-width:750px){.controls{grid-template-columns:1fr 1fr}.controls label:last-child{grid-column:1/-1}
+ .line{display:block}.buttons button{flex:1 0 auto;padding-inline:8px}.buttons{gap:5px}#answer{grid-template-columns:1fr;gap:8px}#numbers{grid-template-columns:1fr 1fr}
+ section,article{padding:13px}#grid>b{position:sticky;left:0;background:white}#grid{font-size:12px}
+ #grid>button{min-height:27px}#selection{grid-template-columns:1fr}#legend{gap:6px}.read{padding:9px}.read b{font-size:20px}
+ header{gap:5px}.sub{font-size:14px}#grid{grid-template-columns:105px repeat(21,28px)}
+ #analysis{grid-template-columns:1fr}.line input{display:block}#markers{font-size:14px}}
+@media(max-width:400px){.controls{column-gap:8px}.controls input,.controls select{padding-inline:7px}.reads{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+<header><div><div class="kicker">Radiant Plume &nbsp; / &nbsp; Straight exhaust</div>
+<h1>Wind along the plume</h1>
+<p>The nozzle points aft. A wind from the nose travels with the exhaust. Air from behind pushes against the exhaust only when it overtakes the vehicle.</p></div>
+<nav><a href="#guide">How to read this</a><button id="download">Download map CSV</button></nav></header>
+<section aria-label="Air and vehicle speeds">
+<div class="controls">
+<label>Wind from<select id="direction"><option value="rear">Behind</option><option value="front">Ahead</option></select></label>
+<label>Wind, m/s<input type="number" id="wind" min="0" step="any" value="80"></label>
+<label>Vehicle, m/s<input type="number" id="vehicle" min="0" step="any" value="30"></label>
+<label>Exhaust by mass<select id="level"><option value="50">At least 50%</option><option value="10" selected>At least 10%</option><option value="5">At least 5%</option><option value="1">At least 1%</option></select></label>
+<label>Pressure treatment<select id="mode"><option value="standard">Standard</option><option value="combined">With extra trains</option></select></label>
+</div>
+<div class="line"><input id="slide" type="range" min="0" max="180" step=".5" value="80" aria-label="Adjust wind speed in metres per second">
+<div class="buttons" id="shortcuts"><button id="equal">Match vehicle</button><button data-w="20">20</button><button data-w="50">50</button><button data-w="55">55</button><button data-w="80">80</button><button data-w="130">130</button></div></div>
+<div id="bad" role="alert" hidden>Enter nonnegative speeds whose sum is within the numerical range.</div>
+<div id="answer" aria-live="polite"><div><div id="velocity"></div><div id="equation"></div></div><p id="meaning"></p></div>
+</section>
+<div id="analysis">
+<article id="overview">
+<div class="spread"><h2 id="mapTitle">What fits before the cut?</h2><span class="kicker">21 nozzles · 21 air settings</span></div>
+<p class="sub" id="caption"></p>
+<div class="reads"><div class="read"><small id="gasLabel"></small><b id="gasCount"></b><small id="gasFoot"></small>
+<div class="track" id="gasTrack" aria-hidden="true"></div></div><div class="read"><small id="trainLabel"></small><b id="trainCount"></b><small id="trainFoot"></small><div class="track" id="trainTrack" aria-hidden="true"></div></div></div>
+<div class="scroll" tabindex="0" aria-label="Nozzle and atmosphere map">
+<div id="grid"></div></div>
+<div id="legend"></div>
+<p class="sub">Columns begin with altitude in km, then ambient pressure in Pa. The final three set pressure relative to the nozzle design. Select any square to inspect the setting. A window has no wind response.</p>
+</article>
+<article id="selected">
+<h2>Selected nozzle</h2>
+<div id="selection"><label>Nozzle<select id="design"></select></label><label>Surroundings<select id="air"></select></label></div>
+<p id="info"></p><p id="answerFor"></p>
+<div id="markers"><h3>Ground speeds from behind</h3><dl id="values"></dl><p id="model"></p></div>
+<div id="reading"><h3 id="sampleHeading"></h3><div id="numbers"></div><p id="sampleNote"></p></div>
+</article>
+<section id="measurements">
+<div class="spread"><h2>Solved speeds for this nozzle</h2><button id="sizeCSV">Download sizes CSV</button></div>
+<p class="sub">Click a relative speed to use that air velocity. Negative values act against the exhaust. Values marked + end at a cut. The 10% column and its gas properties always use 10% exhaust by mass. Temperature, pressure and Mach are volume means.</p>
+<div class="scroll" tabindex="0" aria-label="Direct solutions at specific relative speeds">
+<table><thead><tr><th>Relative m/s</th><th>10% path, m</th><th>Width, m</th><th>Mean K</th><th>Mean kPa</th><th>Mach</th><th>Cells</th><th>Decay, m</th><th>Trials reaching decay</th><th>Mixing end, m</th><th>Last disk, m</th></tr></thead><tbody id="samples"></tbody></table>
+</div><p class="sub">Width is the largest diameter normal to the axis. At an open cut, all measurements describe only the retained portion. A dash means the quantity is unavailable. Cells and decay refer to the primary calculation. Check the trial count for agreement across grids. The CSV keeps cold gas, overexpansion and uniform atmosphere warnings.</p>
+</section>
+</div>
+<details id="guide"><summary>How to read this calculation</summary>
+<p>Positive X points out of the aft nozzle. Vehicle velocity is −V. For wind speed W the nozzle sees V + W from ahead or V − W from behind. A stationary nozzle sees +W or −W. No side component is present. Speeds are in metres per second.</p>
+<p>For a rear wind faster than the vehicle, the model follows the gas while mean axial speed remains above the opposing air speed. The cut marks a limit of this forward calculation. It cannot establish physical stagnation, the diverted flow, a vehicle wake, impingement or the full plume length. Very weak opposing winds can reach a separate still-air dilution cap.</p>
+<p>The map compares the speed against the calculated transfer and dilution limits. At equality the last retained disk matters. The pressure count requires every trial to reach the decay criterion before the cut. A partial count means the trials disagree. A standard bulk adjustment has no established cell count. The extra trains use experimental inlets only for 183 bulk settings. A matched or subsonic outlet has no external train.</p>
+<p>Air following the exhaust must be slower than the net thrust per unit exhaust mass flow in this model. Very close speeds can yield unrealistic mixing lengths. The map indicates the model range. Size and property estimates appear only at the listed solved speeds, without interpolation. A selected threshold is a mass fraction and does not establish visibility.</p>
+<p>These exploratory calculations use a circular exit, reservoir pressure of 2,026,500 Pa, reservoir temperature of 800 K, γ = 1.4 and uniform air. The model omits chemistry, background turbulence, buoyancy and feedback to the nozzle. The open expansion windows cover thin air and vacuum. This study does not establish safe distances.</p>
+</details>
+</main>
+<script id="data" type="application/json">/* SPEEDS */</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),put=(id,text)=>{$(id).textContent=text};
+const data=JSON.parse($('data').textContent),settings=data.settings,keys=Object.keys(settings);
+const designs=[...new Set(keys.map(k=>k.split('/')[0]))].sort((a,b)=>{
+ const rank=d=>['round','cone','bell','wide'].indexOf(d.split('-')[0]);
+ return rank(a)-rank(b)||a.split('-')[1]-b.split('-')[1]||a.split('-')[2]-b.split('-')[2]
+});
+const atmos=[...new Set(keys.map(k=>k.split('/')[1]))].sort((a,b)=>{
+ const rank=d=>['alt','pa','vacuum','over','matched','under'].indexOf(d.split('-')[0]);
+ const sign=a.startsWith('pa-')?-1:1;
+ return rank(a)-rank(b)||sign*(a.split('-')[1]-b.split('-')[1])
+});
+const name=(d,short=false)=>{
+ const [f,r,t]=d.split('-'),n=({round:'Round',wide:'Wide bell',cone:'Cone',bell:'Bell'})[f];
+ const family=r==='1'?'Sonic':n;
+ return family+' '+(r==='1'?'1':Number(r).toLocaleString('en-US',{maximumFractionDigits:short?3:5}))+(short?'':'∶1')+
+  (f==='cone'||(!short&&+t)?' · '+Number(Number(t).toPrecision(4))+'°':'')
+};
+const air=(a,short=false)=>a.startsWith('alt-')?a.slice(4)+' km':a.startsWith('pa-')?a.slice(3)+(short?'':' Pa'):
+ ({vacuum:'Vacuum',over:short?'Over':'Overexpanded',under:short?'Under':'Underexpanded',matched:'Matched'})[a];
+const fmt=(n,f=2)=>n==null?'—':n!==0&&Math.abs(n)<10**-f?Number(n.toPrecision(3)).toString():
+ n.toLocaleString('en-US',{maximumFractionDigits:f});
+const signed=n=>(n>0?'+':'')+fmt(n,4),vel=n=>fmt(n,4)+' m/s';
+const near=(x,y)=>Math.abs(x-y)<=Math.max(1e-8,Math.abs(y)*1e-7);
+const row=a=>Object.fromEntries(data.columns.map((k,i)=>[k,a[i]]));
+const tone={inside:['✓','Ends before cut'],open:['+','Open at cut'],edge:['≈','On boundary'],aligned:['→','In range'],
+ lost:['×','Outside range'],window:['·','Window only']};
+let selected='round-9-0/under',state,records=[];
+const tiles=new Map();
+function add(parent,tag,text){
+ const node=document.createElement(tag);node.textContent=text;parent.append(node);return node
+}
+function loadGrid(){
+ for(const [id,labels,label] of [['design',designs,name],['air',atmos,air]]){
+  for(const item of labels)$(id).add(new Option(label(item),item));
+  $(id).onchange=()=>select($('design').value+'/'+$('air').value,true)
+ }
+ const grid=$('grid');
+ add(grid,'span','Nozzle / air');
+ for(const a of atmos)add(grid,'span',air(a,true));
+ designs.forEach((d,i)=>{
+  add(grid,'b',name(d,true));
+  atmos.forEach((a,j)=>{
+   const k=d+'/'+a,b=add(grid,'button','');
+   b.onclick=()=>select(k);
+   b.onkeydown=e=>{
+    const offset={ArrowUp:[-1,0],ArrowDown:[1,0],ArrowLeft:[0,-1],ArrowRight:[0,1]}[e.key];
+    if(!offset)return;
+    e.preventDefault();
+    const target=designs[i+offset[0]]+'/'+atmos[j+offset[1]];
+    if(tiles.has(target)){select(target);tiles.get(target).focus()}
+   };
+   tiles.set(k,b);
+  })
+ })
+}
+function select(k,scroll=false){
+ if(!settings[k])return;
+ selected=k;render();
+ if(scroll){
+  const b=tiles.get(k),frame=$('grid').parentElement;
+  frame.scrollLeft=Math.max(0,b.getBoundingClientRect().left-frame.getBoundingClientRect().left+frame.scrollLeft-frame.clientWidth/2)
+ }
+}
+function limits(k,s){
+ const item=settings[k],q=s.combined&&item.alternative||item.standard;
+ if(!q)return {type:'window',pressure:'free',trialStatus:'window'};
+ const u=-s.x,edge=q['exhaust_'+s.level+'_limit_mps'];
+ const noRange=Math.abs(u)>=q.impulse_mps;
+ const type=noRange?'lost':u<=0?'aligned':near(u,edge)?'edge':u<edge?'inside':'open';
+ let trialStatus=q.pressure;
+ if(q.pressure==='train'){
+  trialStatus=noRange?'unavailable':u<=0?'in range':
+   near(u,q.all_grids_limit_mps)||near(u,q.last_grid_limit_mps)?'on limit':
+   u<q.all_grids_limit_mps?'all':u>q.last_grid_limit_mps?'none':'partial'
+ }
+ return {q,type,pressure:q.pressure,edge,trialStatus}
+}
+function counts(rows,s){
+ const opposed=s.x<0;
+ const fields=rows.filter(r=>r.type!=='window'),n=fields.length;
+ const trains=fields.filter(r=>r.pressure==='train'),m=trains.length;
+ const how=t=>fields.filter(r=>r.type===t).length;
+ const good=how(opposed?'inside':'aligned'),bad=how('open'),lost=how('lost');
+ const all=trains.filter(r=>['all','in range'].includes(r.trialStatus)).length;
+ const some=trains.filter(r=>r.trialStatus==='partial').length;
+ const none=trains.filter(r=>r.trialStatus==='none').length;
+ put('mapTitle',opposed?'What fits before the cut?':'Where can the model follow the plume?');
+ put('caption','369 settings with mixing · 72 windows. '+(s.combined?'Includes 183 conditional trains.':'Standard treatment only.'));
+ put('gasLabel',opposed?s.level+'% region ends before cut':'Within axial speed range');
+ put('gasCount',good+' / '+n);
+ put('gasFoot',(opposed?bad+' open · ':'')+lost+' outside range'+(how('edge')?' · '+how('edge')+' on limit':''));
+ put('trainLabel',opposed?'All pressure trials fit':'Trains within speed range');
+ put('trainCount',all+' / '+m);
+ put('trainFoot',opposed?some+' partial · '+none+' lost'+(m-all-some-none?' · '+(m-all-some-none)+' other':''):
+  m-all+' outside range');
+ for(const [id,total,values] of [['gasTrack',n,[good,bad,lost]],['trainTrack',m,[all,some,none]]]){
+  $(id).replaceChildren();
+  for(const value of values)add($(id),'i','').style.width=100*value/total+'%'
+ }
+ $('legend').replaceChildren();
+ for(const key in tone)if(how(key)||key==='window'){
+  const span=add($('legend'),'span',''),[symbol,label]=tone[key];
+  add(span,'i',symbol).className='swatch '+key;span.append(label)
+ }
+}
+function calc(s){
+ const results=[];
+ for(const [k,b] of tiles){
+  const result=limits(k,s),[sign,label]=tone[result.type],current=k===selected;
+  const [d,a]=k.split('/');
+  b.className=result.type;b.textContent=sign;
+  b.title=name(d)+' · '+air(a)+' · '+label+(result.q?' · rear limit '+vel(s.v+result.edge):'');
+  b.setAttribute('aria-label',b.title);
+  b.setAttribute('aria-current',String(current));b.tabIndex=current?0:-1;
+  results.push({k,...result})
+ }
+ counts(results,s);
+ return results
+}
+function displayLimits(k,s){
+ const {q,type,edge,trialStatus}=limits(k,s),a=settings[k],opposed=s.x<0;
+ const note=$('answerFor');
+ $('markers').hidden=$('measurements').hidden=!q;
+ note.className=type;
+ put('info','Exit Ø '+fmt(a.exit_diameter_m,4)+' m · '+fmt(a.ambient_Pa,4)+' Pa · '+fmt(a.ambient_K,2)+' K');
+ if(!q){
+  note.textContent='Only the stationary expansion is available. No wind coupling or final length.';
+  return
+ }
+ const rel=vel(edge);
+ const msg={
+  aligned:s.x===0?'The nozzle sees still air. Use the stationary plume.':'Air follows the exhaust. The speed lies within the standard axial range.',
+  lost:opposed?'No advancing interval above the speed cutoff.':'The air reaches or exceeds the coflow limit. The standard model withholds the plume.',
+  edge:'The cut coincides with the '+s.level+'% boundary within publication precision. Check the last disk in a direct run.',
+  inside:'The '+s.level+'% region ends before the forward cut. The whole plume stays open.',
+  open:'The '+s.level+'% region reaches the cut. Its final length is unknown.'
+ };
+ note.textContent=msg[type];
+ if(opposed&&q.pressure==='train'&&type!=='lost'){
+  note.textContent+=' '+({all:'All pressure trials reach decay first.',partial:'Only some pressure trials reach decay first.',
+   none:'No pressure trial reaches decay first.','on limit':'A pressure trial is on the limit.'})[trialStatus]
+ }
+ const dl=$('values');dl.replaceChildren();
+ const pair=(label,n)=>{add(dl,'dt',label);add(dl,'dd',vel(n))};
+ $('markers').querySelector('h3').textContent='Ground wind limits · from '+(s.rear?'behind':'ahead');
+ if(s.rear){
+  pair('Air matches vehicle',s.v);
+  pair(s.level+'% region meets cut',s.v+edge);
+  if(q.pressure==='train'){
+   pair('First pressure trial lost',s.v+q.all_grids_limit_mps);
+   pair('Primary pressure endpoint lost',s.v+q.transfer_limit_mps);
+   pair('Last pressure trial lost',s.v+q.last_grid_limit_mps)
+  }
+  pair('No forward interval',s.v+q.impulse_mps)
+ }else{
+  if(s.v<q.impulse_mps)pair('Coflow limit',q.impulse_mps-s.v);
+  pair('Maximum relative speed',q.impulse_mps)
+ }
+ const method=q.pressure==='bulk'?'Bulk adjustment. Cell count unresolved.':q.pressure==='train'?
+  (q.inlet==='standard'?'Standard inlet.':'Conditional inlet · '+q.inlet+'.'):'No external pressure train.';
+ put('model',method+' '+(s.rear?'The '+s.level+'% limit occurs when the air overtakes the vehicle by '+rel+'.':
+  'As air approaches the coflow limit, shear alone can give very long tails.'))
+}
+function renderResult(k,s){
+ const a=settings[k],{q}=limits(k,s);
+ const numbers=$('numbers');numbers.replaceChildren();
+ const stat=(label,value)=>{const box=add(numbers,'div','');add(box,'small',label);add(box,'b',value)};
+ $('samples').replaceChildren();
+ if(!q){
+  put('sampleHeading','Expansion window');
+  stat('Last disk',fmt(a.window.end_m)+' m');stat('Maximum width',fmt(a.window.maximum_diameter_m)+' m');
+  put('sampleNote','The last disk marks a reporting boundary in thin air or vacuum.');return
+ }
+ const rows=q.samples.map(row);
+ const matched=rows.find(r=>Math.abs(r.axial_mps-s.x)<=Number.EPSILON*8*Math.max(1,Math.abs(s.x)));
+ const path=r=>fmt(r.ten_measured_m)+(r.ten_open?'+':'');
+ if(matched&&matched.retained_m!=null){
+  const r=matched;
+  put('sampleHeading','Solved gas · at least 10% exhaust');
+  stat(r.ten_open?'Path to cut':'Path to 10% edge',path(r)+' m');stat('Maximum width',fmt(r.ten_maximum_diameter_m)+' m');
+  stat('Temperature',fmt(r.ten_volume_mean_temperature_K,1)+' K');stat('Mach',fmt(r.ten_volume_mean_mach,3));
+  put('sampleNote',(r.ten_open?'Open cut. All values cover the retained portion. ':r.final_length_m?'Mixing end at '+fmt(r.final_length_m)+' m. ':'The final mixing length is unknown. ')+
+   [r.cold?'Low temperature':'',r.overexpanded?'Overexpansion':'',r.scale_caution?'Long path in uniform air':''].filter(Boolean).join(' · '))
+ }else{
+  put('sampleHeading',matched?'No standard gas field':'Speed limits only');
+  put('sampleNote',matched?'This solved request was outside the coflow range.':'Choose a solved relative speed below to read the size and gas properties. No interpolation is used.')
+ }
+ for(const r of rows){
+  const tr=add($('samples'),'tr','');
+  tr.setAttribute('aria-current',String(r===matched));
+  const th=add(tr,'th','');th.scope='row';
+  const b=add(th,'button',signed(r.axial_mps));
+  b.onclick=()=>{
+   $('direction').value=r.axial_mps>s.v?'front':'rear';
+   $('wind').value=String(Math.abs(s.v-r.axial_mps));render();$('selected').scrollIntoView({block:'nearest'})
+  };
+  const pressure=r.pressure_status==='no-external-cells';
+  const trials=r.pressure_trials?(r.pressure_trials-r.censored_pressure_trials)+' / '+r.pressure_trials:'—';
+  const cellCount=pressure?'0':r.retained_cells==null?'—':String(r.retained_cells)+(r.pressure_status==='cut'?'+':'');
+  for(const text of [path(r),fmt(r.ten_maximum_diameter_m),fmt(r.ten_volume_mean_temperature_K,1),
+     r.ten_volume_mean_pressure_Pa==null?'—':fmt(r.ten_volume_mean_pressure_Pa/1000,4),
+     fmt(r.ten_volume_mean_mach,3),cellCount,pressure?'—':fmt(r.shock_end_m),trials,fmt(r.final_length_m),fmt(r.retained_m)])add(tr,'td',text)
+ }
+}
+function render(){
+ const w=$('wind').valueAsNumber,v=$('vehicle').valueAsNumber,rear=$('direction').value==='rear';
+ const x=rear?v-w:v+w,valid=[v,w,v+w].every(t=>Number.isFinite(t)&&t>=0&&t<=Number.MAX_SAFE_INTEGER);
+ $('answer').hidden=$('analysis').hidden=!valid;$('download').disabled=!valid;$('bad').hidden=valid;
+ if(!valid)return;
+ state={v,w,rear,x,level:+$('level').value,combined:$('mode').value==='combined'};
+ $('slide').max=Math.max(180,Math.ceil(w));$('slide').value=String(w);
+ $('equal').disabled=!rear;
+ for(const b of document.querySelectorAll('[data-w]'))b.setAttribute('aria-pressed',String(Number(b.dataset.w)===w));
+ put('equation',fmt(v,7)+(rear?' − ':' + ')+fmt(w,7)+' = '+signed(x)+' m/s');
+ put('velocity',x===0?'Still air at nozzle':vel(Math.abs(x))+(x<0?' against':' following'));
+ put('meaning',x<0?'The air overtakes the vehicle. The calculation stops on the advancing side. The cut cannot locate the turnaround or the rest of the plume.':
+  x===0?'The wind cancels the vehicle’s motion. These are the still-air nozzle conditions.':
+  'Air moves in the same direction as the exhaust. Dilution and the pressure train have separate endpoints.');
+ const [design,atmosphere]=selected.split('/');
+ $('design').value=design;$('air').value=atmosphere;
+ records=calc(state);
+ displayLimits(selected,state);
+ renderResult(selected,state);
+ const hash='#'+[selected,v,w,$('direction').value,state.level,$('mode').value].join('/');
+ if(location.hash!==hash)history.replaceState(null,'',hash)
+}
+function downloadCsv(name,cols,values){
+ const lines=[cols,...values].map(a=>a.map(v=>v==null?'':'"'+String(v).replaceAll('"','""')+'"').join(','));
+ const u=URL.createObjectURL(new Blob([lines.join('\n')+'\n'],{type:'text/csv;charset=utf-8'}));
+ const a=document.createElement('a');a.href=u;a.download=name+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(u),10000)
+}
+$('download').onclick=()=>{
+ const {v,w,x,level,rear,combined}=state;
+ const cols=['setting','ambient_Pa','ambient_K','vehicle_mps','wind_mps','from','axial_mps','treatment','inlet','pressure',
+  'mass_fraction','status','pressure_status','opposing_limit_mps','rear_limit_mps','rear_first_grid_mps','rear_last_grid_mps',
+  'reference_window_m','production_claim_allowed'];
+ const values=records.map(({k,q,edge,type,trialStatus,pressure})=>{
+  const a=settings[k];
+  return [k,a.ambient_Pa,a.ambient_K,v,w,rear?'behind':'ahead',x,combined?'combined':'standard',q?.inlet,pressure,
+   level/100,type,trialStatus,edge,q?v+edge:null,q?.all_grids_limit_mps?v+q.all_grids_limit_mps:null,
+   q?.last_grid_limit_mps?v+q.last_grid_limit_mps:null,a.window?.end_m,false]
+ });
+ downloadCsv('wind-limits-'+v+'-'+w+'-'+$('direction').value+'-'+level+'-'+$('mode').value,cols,values)
+};
+$('sizeCSV').onclick=()=>{
+ const {q}=limits(selected,state);
+ downloadCsv(selected.replace('/','-')+'-'+q.inlet+'-signed',['setting','inlet','pressure',...data.columns,'production_claim_allowed'],
+  q.samples.map(sample=>[selected,q.inlet,q.pressure,...sample,false]))
+};
+for(const id of ['vehicle','wind'])$(id).oninput=render;
+for(const id of ['level','direction','mode'])$(id).onchange=render;
+for(const b of document.querySelectorAll('[data-w]'))b.onclick=()=>{$('wind').value=b.dataset.w;render()};
+$('equal').onclick=()=>{$('wind').value=$('vehicle').value;render()};
+$('slide').oninput=()=>{$('wind').value=$('slide').value;render()};
+function restore(){
+ const [d,a,v,w,from,level,mode]=location.hash.slice(1).split('/');
+ if(settings[d+'/'+a]&&['front','rear'].includes(from)&&data.fractions.includes(+level)&&['standard','combined'].includes(mode)
+   &&[v,w].every(n=>n&&Number.isFinite(+n)&&+n>=0)){
+  $('vehicle').value=String(+v);$('wind').value=String(+w);$('direction').value=from;
+  $('level').value=String(+level);$('mode').value=mode;selected=d+'/'+a
+ }
+ select(selected,true)
+}
+loadGrid();restore();
+window.addEventListener('hashchange',restore);
+document.querySelector('a[href="#guide"]').onclick=e=>{
+ e.preventDefault();$('guide').open=true;$('guide').scrollIntoView()
+};
+</script>
+</body>
+</html>

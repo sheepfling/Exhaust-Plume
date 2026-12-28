@@ -289,3 +289,123 @@ def test_sizing_guide_retains_held_bearings_and_both_forward_and_turn_measuremen
   ####
   assert compared == 3816+1217
 ####
+
+
+def test_both_vehicle_guides_use_one_permitted_pressure_inlet_per_setting_and_keep_directions_separate():
+  from scripts import coverage_vehicle as vehicle
+
+  sources = angles.wind.air.read_study()
+  groups = [dict(id=shape, shape=shape) for shape in ('straight', 'curved')]
+  following = [dict(group=g['id'], source=k, shape=g['shape']) for k, s in sources.items()
+               if 'fields' in s for g in groups]
+  counts = vehicle.roadmap(groups, following)
+  straight, curved = groups
+  assert len(counts) == 18
+  for mode, n, cells in [('standard', 49, 826), ('combined', 232, 4248)]:
+    prefix = 'vehicle_'+mode+'_'
+    assert [g[prefix+'sampled'] for g in groups] == [369*6, 369*3]
+    assert [g[prefix+'held'] for g in groups] == [8, 8]
+    assert [g[prefix+'complete'] for g in groups] == [369*5-8, 369*3-8]
+    assert straight[prefix+'cut'] == 369 and curved[prefix+'cut'] == 0
+    assert [g[prefix+'cells'] for g in groups] == [cells*6, cells*3]
+    for name in vehicle.PEAKS:
+      assert 0. < max(g[prefix+name] for g in groups) <= 1.e-7
+    ####
+    peak = max(g[prefix+'handoff_error_bound'] for g in groups)
+    assert peak == pytest.approx(1.e-11 if mode == 'standard' else 8.629401e-11, abs=1.e-18)
+    for speed in (20, 30, 80):
+      for direction in vehicle.DIRECTIONS:
+        tally = counts[mode, speed, direction]
+        assert tally['complete']+tally['held']+tally['cut'] == tally['sampled'] == 369
+        assert tally['ten_closed'] == tally['complete']
+        assert tally['trains'] == n
+        assert tally['cells'] == cells
+      ####
+    ####
+    rear = counts[mode, 80, 'behind']
+    assert rear['cut'] == rear['sampled'] and rear['ten_closed'] == 0
+    page, table, mesh = vehicle._paths(mode)
+    files = {p: p.read_text(encoding='utf-8') for p in (page, table, mesh)}
+    files[table] += '\n'
+    with pytest.raises(ValueError, match='digest'):
+      vehicle._study(mode, {}, files)
+    ####
+  ####
+  text = '\n'.join(vehicle.summary(counts))
+  assert '49 / 232' in text
+  counts['combined', 80, 'behind']['ten_closed'] = 369
+  with pytest.raises(ValueError, match='Separate the two treatments'):
+    vehicle.summary(counts)
+  ####
+####
+
+
+def test_airframe_wind_limits_match_every_held_direction_without_replacing_rows():
+  from scripts import coverage_vehicle as vehicle, coverage_vehicle_limits as weak
+
+  entries = list(_table(weak.OUTPUT))
+  assert len(entries) == 144 and len({r['input_sha256'] for r in entries}) == 144
+  nominal = [r for r in entries if r['example'] == 'True']
+  assert len(nominal) == 16
+  counts = Counter(r['held_input_sha256'] for r in entries)
+  jobs = list(weak._jobs())
+  assert counts == {row['input_sha256']: 9 for row, _ in jobs}
+  for mode in vehicle.MODES:
+    _, data, _ = vehicle._paths(mode)
+    held = {r['input_sha256']: r['status'] for r in _table(data) if not r['retained_m']}
+    assert held == {r['held_input_sha256']: r['original_status'] for r in nominal}
+    assert not held.keys() & {r['input_sha256'] for r in entries}
+  ####
+  for r in entries:
+    assert r['production_claim_allowed'] == 'False' and r['conditional_geometry'] == 'True'
+    assert float(r['gas_error_bound']) <= 1.e-7 and float(r['flux_error_bound']) <= 1.e-7
+    assert 0. < float(r['ten_length_m']) < float(r['final_length_m'])
+    assert (int(r['profile_rings']), int(r['requested_stations'])) in weak.RESOLUTIONS
+    if r['assumption'] == 'axial-shear':
+      assert float(r['velocity_deficit_mps']) > 0. and r['uniform_atmosphere_caution'] == 'True'
+      assert r['from_deg'] == '0' and not r['minimum_bend_radii']
+    else:
+      assert r['assumption'] == 'minimum-bend' and float(r['minimum_bend_radii']) > 1.
+      assert r['from_deg'] == '90' and float(r['maximum_turn_radius_ratio']) < 1.
+    ####
+  ####
+  # Replay both assumptions from the withheld controls on the same physical case.
+  for job in jobs:
+    parent, _ = job
+    if parent['setting'] == 'round-64-0/alt-0':
+      stored = [r for r in entries if r['held_input_sha256'] == parent['input_sha256']]
+      assert weak.csv_text(weak._measure(job)) == weak.csv_text(stored)
+    ####
+  ####
+  gallery = weak._index(weak.OUTPUT.read_text(encoding='utf-8'))
+  assert gallery.count('visual_full_parts.glb') == gallery.count('visual_full_parts.html') == 16
+####
+
+
+def test_rear_wind_thresholds_bind_pressure_and_dilution_to_distinct_speeds():
+  from scripts import coverage_rear_wind as rear
+
+  tables = {p: p.read_text(encoding='utf-8') for p in (rear.LIMITS, rear.TRIALS)}
+  assert rear.render(tables) == rear.REPORT.read_text(encoding='utf-8')
+  selected = rear._verify_limits(tables)
+  assert len(selected) == 552
+  assert len(list(_table(rear.TRIALS))) == 1840
+  for mode, trains, passing in [('standard', 49, 0), ('combined', 232, 7)]:
+    active = [r for r in selected.values() if (r['inlet'] == 'standard' if mode == 'standard' else r['combined'] == 'True')]
+    assert len(active) == len({r['setting'] for r in active}) == 369
+    assert sum(r['pressure'] == 'train' for r in active) == trains
+    assert sum(float(r['all_grids_limit_mps'] or 0.) > 100. for r in active) == passing
+    for speed, n in ((40, 349), (50, 333), (55, 254), (80, 0)):
+      assert sum(float(r['rear_exhaust_10_mps']) > speed for r in active) == n
+    ####
+  ####
+  ref = selected[KEY, 'standard']
+  assert float(ref['rear_exhaust_10_mps']) == pytest.approx(58.550406)
+  assert float(ref['rear_all_grids_mps']) == pytest.approx(129.558876)
+  assert float(ref['rear_last_grid_mps']) > float(ref['rear_all_grids_mps'])
+  altered = [*rear._read(tables[rear.TRIALS])]
+  altered[0]['upper_probe_decay_m'] = '1'
+  with pytest.raises(ValueError, match='Missing pressure bracket'):
+    rear._verify_limits({**tables, rear.TRIALS: rear.csv_text(altered)})
+  ####
+####

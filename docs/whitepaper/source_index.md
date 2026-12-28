@@ -1863,6 +1863,7 @@ boundaries remain in the manuscript crosswalk and evidence register.
   Static test-import references:
   - [`tests/src/models/plume/test_counterflow.py`](../../tests/src/models/plume/test_counterflow.py)
   - [`tests/src/models/plume/test_oblique_turn.py`](../../tests/src/models/plume/test_oblique_turn.py)
+  - [`tests/src/products/test_plume_parts.py`](../../tests/src/products/test_plume_parts.py)
   - [`tests/src/validation/test_counter_profiles.py`](../../tests/src/validation/test_counter_profiles.py)
   - [`tests/src/validation/test_counterflow_study.py`](../../tests/src/validation/test_counterflow_study.py)
 - [`curved_plume.py`](../../src/exhaust_plume/models/plume/curved_plume.py)

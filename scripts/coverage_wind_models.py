@@ -30,7 +30,11 @@ def _source(folder):
     plan = json.loads(raw)
     key = sha256(raw).hexdigest()
     files = tuple(folder/name for name in sweep.OUTPUTS if name.endswith('.csv'))
-    if plan['schema'] != 'plume-wind-sweep-v1' or plan['production_claim_allowed'] is not False:
+    if 'guide' in plan and any('reference' not in g for g in data['cases'].values()):
+      files += (folder/sweep.CARDINALS,)
+    ####
+    if (plan['schema'] != 'plume-wind-sweep-v1' or plan['production_claim_allowed'] is not False
+        or plan.get('guide') != data.get('guide') or plan.get('guide') not in (None, 'standard', 'combined')):
       raise ValueError('Unrecognized input sweep')
     ####
   ####
@@ -101,8 +105,12 @@ def _study(folder):
     ####
     inputs.append(source)
   ####
-  return dict(fixed=folder is None, groups=inputs, sha256=digest, protocol_sha256=data['protocol_sha256'],
-              tables=data['sha256'])
+  study = dict(fixed=folder is None, groups=inputs, sha256=digest, protocol_sha256=data['protocol_sha256'],
+               tables=data['sha256'])
+  if 'guide' in plan:
+    study['guide'] = plan['guide']
+  ####
+  return study
 ####
 
 
@@ -139,7 +147,7 @@ def main(argv=None):
   args = parser.parse_args(argv)
   try:
     sources = {angles.OUTPUT, angles.CASES, angles.CARDINALS, angles.FACES, angles.PROTOCOL, TEMPLATE}
-    sources.update(folder/key for folder in args.sweep for key in sweep.OUTPUTS)
+    sources.update(folder/key for folder in args.sweep for key in (*sweep.OUTPUTS, sweep.CARDINALS))
     if args.output.suffix.lower() != '.html' or args.output.resolve() in {p.resolve() for p in sources}:
       raise ValueError('Choose a separate HTML output')
     ####

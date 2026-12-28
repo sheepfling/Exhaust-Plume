@@ -8,6 +8,41 @@ current [sizing guide](full_plumes.md) and its verification data.
 
 ## Operating envelope results
 
+### 2026-12-28 — Moving nozzle across all 441 guide settings
+
+The [moving study](full_plumes.md#moving-vehicle-across-the-sizing-guide)
+holds the vehicle speed at 30 m/s and uses 20, 30 and 80 m/s ground
+winds from ahead, across and behind. The [standard calculation](coverage/vehicle_standard.html)
+and [combined pressure calculation](coverage/vehicle_combined.html)
+share the same operating points. For each, 2,936 of 3,321 wind
+inputs reach all mixing limits, 369 stop on the forward side of
+a counterflow and 16 yield no field. Another 72 settings are
+uncoupled expansion windows. The combined treatment adds 183
+conditional pressure trains to 49 standard trains. It retains
+115 bulk adjustments and 22 matched or subsonic cases.
+
+The standard study records 7,434 cell transfers. The combined
+study records 38,232. In both, the relative error bound on each
+transfer stays below 8.7 × 10⁻¹¹. The largest display mesh error
+in either study is below 0.45% of its reference volume. Neither
+pressure treatment resolves returning flow in direct opposition.
+
+The [speed map](coverage/rear_wind.html) includes the 369
+standard settings and 183 additional inlet choices. At the four
+tested opposing speeds all predicted concentration and pressure
+cuts agree with the computed sections. Two probes on opposite
+sides of each pressure cutoff check 490 standard trials and
+1,840 conditional trials. At 100 m/s directly against the exhaust
+only seven of the 232 combined trains fit on all their trials.
+
+The [separate weak outlet study](coverage/vehicle_limits_v1.csv)
+replays all 16 refusals. Eight axial examples require a velocity
+deficit model. Eight transverse examples require a bend limit.
+All 144 conditional runs include the held control digest, the new
+input digest and separate error bounds. Directly following air
+close to the exhaust speed gives extreme sensitivity to the slip
+speed and unrealistic extrapolations in a uniform atmosphere.
+
 ### 2026-12-28 — Local regions under axial and transverse wind
 
 The [wind and gas comparison](full_plumes.md#locate-gas-pockets-in-headwinds-and-tailwinds)

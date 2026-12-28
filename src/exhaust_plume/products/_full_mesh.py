@@ -23,6 +23,11 @@ _PRESSURE = np.array([[26, 56, 129], [51, 141, 189], [211, 237, 234], [248, 164,
 
 def wind_metadata(flow: PlumeFlow) -> dict:
   """Distinguish an imposed cut from an advected plume on the exported mesh."""
+  if flow.case.velocity_deficit:
+    return dict(wind_mps=flow.case.wind_mps, velocity_deficit='axial-shear',
+                velocity_deficit_mps=flow.case.wind_mps[0]-flow.core.source.impulse_mps,
+                ambient_turbulence_modeled=False)
+  ####
   if flow.case.wind_mps[0] >= 0.:
     return {}
   ####

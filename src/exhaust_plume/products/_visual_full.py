@@ -72,6 +72,29 @@ def _last_extrema(flow):
 ####
 
 
+DEFICIT_WARNING = ('Conditional velocity deficit. The surrounding air moves faster than the exhaust. '
+                   'Shear alone drives mixing. Near equal speeds the estimated length can become arbitrarily large. '
+                   'The model omits background turbulence and the vehicle wake.')
+
+
+def _wind_note(page: str, record: dict, *, inspector: bool = False) -> str:
+  if 'velocity_deficit_mps' in record:
+    if page.count('<main>') != 1:
+      raise ValueError('Missing main content for the velocity deficit notice')
+    ####
+    if inspector:
+      if page.count('</body>') != 1:
+        raise ValueError('Missing inspector body for the width control')
+      ####
+      control = Path(__file__).with_name('plume_width.html').read_text(encoding='utf-8')
+      page = page.replace('</body>', control+'</body>')
+    ####
+    return page.replace('<main>', '<main><p role="note" style="margin:0 0 1em">'+DEFICIT_WARNING+'</p>')
+  ####
+  return page
+####
+
+
 def source_record(case: FullPlumeCase, src) -> dict:
   """Record a reproducible discharge even when the sweep is inadmissible."""
   scale = case.ambient_gas.specific_gas_constant_JpkgK*case.ambient_temperature_K/g if case.ambient_pressure_Pa else None
@@ -202,6 +225,8 @@ def full_record(flow: PlumeFlow, *, regions=None, inventory: PlumeInventory | No
   return {
     **inputs, **_angular_record(flow), **opposed,
     **({'bend_control': asdict(flow.bend)} if flow.bend else {}),
+    **({'velocity_deficit_mps': case.wind_mps[0]-src.impulse_mps, 'ambient_turbulence_modeled': False}
+       if case.velocity_deficit else {}),
     'uniform_atmosphere_caution': bool(scale and max(size.maximum_diameter_m, size.path_length_m) > .1*scale),
     'radial_checks': grids, 'decay_range': span, 'maximum_core_knudsen': _core_knudsen(flow),
     'route': core.route, 'train_status': core.stop, 'stop': flow.stop, 'extent_driver': list(flow.extent_driver),
@@ -227,6 +252,7 @@ def full_record(flow: PlumeFlow, *, regions=None, inventory: PlumeInventory | No
       'exhaust_fraction': float(s.layer_exhaust_fraction[-1]),
     } if mixed and not s.core_radius_m[-1] else None,
     'claim_limits': [
+      *([DEFICIT_WARNING] if case.velocity_deficit else []),
       *(['Free advection in oblique wind. No body, wall, recirculation or pressure feedback is resolved.']
         if isinstance(case, ObliqueTurnCase) else
         ['Forward portion only. The speed limit applies along the nozzle axis. The return flow is unresolved.']
@@ -411,6 +437,9 @@ def sizing_summary(record: dict) -> str:
   ####
   if 'mixed_handoff_diameters' in cfg['march']:
     lines.append('Conditional subsonic pocket calculation. Cell geometry and pressure peaks are experimental.')
+  ####
+  if 'velocity_deficit_mps' in record:
+    lines.append(DEFICIT_WARNING)
   ####
   if 'bend_control' in record or 'sonic_log_density_drop' in cfg['march']:
     lines.append('Conditional geometry. Check the assumed bend or sonic launch before using these results.')
@@ -608,7 +637,7 @@ def export_full(
   config: Path, output_dir: Path, *, preview: bool, compare_still: bool = False,
   sample_xyz: tuple[float, float, float] | None = None, sample_sr_point: tuple[float, float] | None = None,
   channel: str = 'temperature', segments: int = 40, minimum_exhaust: float | None = None,
-  minimum_bend_radii: float | None = None, sonic_start: float | None = None,
+  minimum_bend_radii: float | None = None, sonic_start: float | None = None, velocity_deficit: bool = False,
   mixed_start: tuple[float, float] | None = None, pressure_grids: tuple[int, ...] | None = None,
   split_regions: bool = False, align_exhaust: bool = False, pressure_checks: bool = False,
   fine_pressure_checks: bool = False, extended_pressure_checks: bool = False,
@@ -721,6 +750,9 @@ def export_full(
   case = case.with_pressure_decay(pressure_tolerance=pressure_tolerance, persistence_cells=persistence_cells)
   if pressure_checks or fine_pressure_checks or extended_pressure_checks:
     case = case.with_pressure_checks(fine=fine_pressure_checks, extended=extended_pressure_checks)
+  ####
+  if velocity_deficit:
+    case = case.with_velocity_deficit()
   ####
   if minimum_bend_radii is not None:
     case = case.with_bend_limit(minimum_bend_radii)
@@ -865,7 +897,7 @@ def _write_full(
       paths.append(surface)
       if preview:
         inspector = staging/selection[3]
-        inspector.write_text(selection_preview(surface), encoding='utf-8')
+        inspector.write_text(_wind_note(selection_preview(surface), record, inspector=True), encoding='utf-8')
         paths.append(inspector)
       ####
     ####
@@ -905,10 +937,10 @@ def _write_full(
   ####
   if preview:
     if split_regions:
-      inspect.write_text(parts_preview(parts, half), encoding='utf-8')
+      inspect.write_text(_wind_note(parts_preview(parts, half), record, inspector=True), encoding='utf-8')
       paths.append(inspect)
     ####
-    page = render_full_html([dict(record, plot=0)], [full_preview(flow, regions=regions)])
+    page = _wind_note(render_full_html([dict(record, plot=0)], [full_preview(flow, regions=regions)]), record)
     anchor = '<a href="visual_full_parts.html" id="seeParts"'
     if page.count(anchor) != 1:
       raise ValueError('Missing 3D region link')

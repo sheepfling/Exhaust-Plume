@@ -300,15 +300,19 @@ def _controls(plan, inputs):
 ####
 
 
-def _cardinals(job, series):
+def _cardinals(job, series, *, sizing=False):
   """One directly comparable row per bearing, including open cuts and refused fields."""
+  from scripts import coverage_wind_sizes as sizes
+
   selected, record, vehicle, air = job
   bearings = {0: 'ahead', 90: 'across', 180: 'behind'}
-  common = ('setting', 'nozzle', 'area_ratio', 'lip_angle_deg', 'exit_diameter_m', 'ambient_Pa', 'ambient_K')
-  status = ('axial_mps', 'crosswind_mps', 'status', 'pressure', 'retained_cells', 'shock_end_m',
-            'retained_m', 'final_length_m', 'overexpanded', 'cold', 'scale_caution')
+  status = ('status', 'pressure', 'retained_cells', 'shock_end_m', 'retained_m', 'final_length_m',
+            'overexpanded', 'cold', 'scale_caution')
   values = ('maximum_diameter_m', 'end_x_m', 'end_drift_m', 'volume_m3',
             *(name for name in wind.DETAILS if name.startswith('volume_mean_')))
+  if sizing:
+    status, values = sizes.RESULT, sizes.GAS
+  ####
   for row in series:
     angle = row['angle']
     if angle not in bearings:
@@ -321,9 +325,19 @@ def _cardinals(job, series):
     ####
     parts = {p[2]: dict(zip(wind.DETAILS, p, strict=True))
              for p in field.get('parts', []) if p[0] in ('retained', 'minimum')}
-    line = {k: c[k] for k in common}
-    line.update(inlet=record['model'], vehicle_mps=vehicle, wind_mps=air, direction=bearings[angle], from_deg=angle)
+    line = {k: c[k] for k in sizes.SOURCE}
+    line.update(inlet=record['model'], vehicle_mps=vehicle, wind_mps=air, direction=bearings[angle], from_deg=angle,
+                axial_mps=c['axial_mps'], crosswind_mps=c['crosswind_mps'])
     line.update({k: c.get(k) for k in status})
+    if sizing:
+      line.update(altitude_km=selected['altitude_km'], control_sha256=selected['control_sha256'],
+                  path='forward', pressure_status=sizes._pressure_status(line))
+      core = {p[0]: dict(zip(wind.DETAILS, p, strict=True)) for p in field.get('parts', []) if p[0] == 'remainder'}
+      if field.get('ends'):
+        core['cell'] = len(field['ends']), field['ends'][-1]
+      ####
+      line['last_cell_end_m'], line['partial_cell'] = sizes._last_cell(line, core)
+    ####
     line.update(ten_measured_m=c.get('ten_end_m'), ten_open=c.get('ten_open'),
                 ten_length_m=c['ten_end_m'] if c.get('ten_open') is False else None)
     for label, limit in (('ten', .1), ('retained', None)):

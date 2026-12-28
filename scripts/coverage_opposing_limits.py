@@ -36,6 +36,22 @@ def _read(path):
 ####
 
 
+def pressure_bracket(key, case, n, distance, limit):
+  # Verify on both sides with independent disk transport. A value
+  # exactly on the cut is decided from the actual accepted disks.
+  bracket = []
+  for factor in (.99999, 1.00001):
+    speed = factor*limit.transfer_mps
+    opposed = CounterflowCase.from_still(case, speed)
+    bracket.append(counterflow_decay_distance(opposed, n, distance))
+  ####
+  if bracket[0] is None or bracket[1] is not None:
+    raise ValueError('Pressure bracket failed at '+key)
+  ####
+  return bracket
+####
+
+
 def _pressure(key, base, rows):
   """Use the pressure coordinate and actual discharge for each resolution."""
   trials = []
@@ -56,17 +72,7 @@ def _pressure(key, base, rows):
         raise ValueError('Disagreement between the pressure limit and the forward calculation at '+key)
       ####
     ####
-    # Verify on both sides with independent disk transport. A value
-    # exactly on the cut is decided from the actual accepted disks.
-    bracket = []
-    for factor in (.99999, 1.00001):
-      speed = factor*limit.transfer_mps
-      opposed = CounterflowCase.from_still(case, speed)
-      bracket.append(counterflow_decay_distance(opposed, n, distance))
-    ####
-    if bracket[0] is None or bracket[1] is not None:
-      raise ValueError('Pressure bracket failed at '+key)
-    ####
+    bracket = pressure_bracket(key, case, n, distance, limit)
     if n == base.march.rings and int(ref['step_divisor']) == int(ref['budget_multiplier']) == 1:
       if primary is not None:
         raise ValueError('Two primary decay trials')
@@ -99,6 +105,12 @@ def _one(key, point, forward, measurements, trials):
     end = float(_bulk(case, discharge(case))[0].x_m[-1]) if route == 'bulk' else 0.
     limit = forward_limits(case, end)
   ####
+  return check_boundaries(key, case, route, limit, pressure, forward, measurements)
+####
+
+
+def check_boundaries(key, case, route, limit, pressure, forward, measurements):
+  """Test the speed formulas against every measured level and pressure cut in a direct opposing wind."""
   by_speed = {(float(r['axial_mps']), float(r['at_least'])): r for r in measurements if r['part'] == 'minimum'}
   if len(by_speed) != len(CUTS)*len(wind.SPEEDS):
     raise ValueError('Missing coverage of gas levels')

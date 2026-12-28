@@ -246,3 +246,92 @@ def test_reject_incomplete_bearing_sweep_or_invalid_dimensions(tmp_path):
   ####
   assert marker.read_bytes() == b'previous run'
 ####
+
+
+def test_guide_winds_report_vehicle_overtaking_and_a_separate_vacuum_window(tmp_path, monkeypatch):
+  monkeypatch.setenv('PLUME_STUDY_WORKERS', '1')
+  key = 'round-4-0/pa-101325'
+  vacuum = 'round-9-0/vacuum'
+  sweep.main(['--guide', 'standard', '--setting', key, '--setting', vacuum, '--vehicle-speed', '30',
+              '--wind-speed', '20', '30', '80', '--output-dir', str(tmp_path)])
+  data, plan, _ = models._source(tmp_path)
+  assert plan['guide'] == data['guide'] == 'standard'
+  assert data['order'] == [key, vacuum]
+  assert data['cases'][vacuum]['reference']['wind_coupled'] is False
+  assert data['cases'][vacuum]['reference']['final_length_m'] is None
+  assert data['cases'][vacuum]['series'] == {}
+  assert data['summaries'][1]['window_stop'] == 'density-window'
+  assert data['summaries'][1]['sampled'] == 0
+  table = tmp_path/sweep.CARDINALS
+  rows = _rows(table.read_text(encoding='utf-8'))
+  assert len(rows) == 9 and {r['setting'] for r in rows} == {key}
+  assert {r['inlet'] for r in rows} == {'standard'}
+  assert {r['pressure'] for r in rows} == {'bulk'}
+  assert not any(r['retained_cells'] or r['shock_end_m'] or r['pressure_trials'] for r in rows)
+  rear = [r for r in rows if r['direction'] == 'behind']
+  assert [float(r['axial_mps']) for r in rear] == [10., 0., -50.]
+  assert rear[1]['input_sha256'] == plan['cases'][0]['control_sha256']
+  assert rear[0]['final_length_m'] and rear[1]['final_length_m'] and not rear[2]['final_length_m']
+  assert rear[2]['ten_open'] == 'True' and not rear[2]['ten_length_m']
+  assert float(rear[2]['ten_measured_m']) > 0.
+  regions = _rows((tmp_path/'regions.csv').read_text(encoding='utf-8'))
+  assert {p['path'] for p in regions if p['setting'] == vacuum} == {'reference'}
+  for row in rows:
+    part, = [r for r in regions if r['input_sha256'] == row['input_sha256'] and r['at_least'] == '0.1'
+             and r['part'] == 'minimum']
+    for item in ('max_x_m', 'min_y_m', 'max_z_m', 'volume_mean_temperature_K', 'volume_mean_pressure_Pa',
+                 'volume_mean_mach', 'volume_m3', 'gas_mass_kg', 'exhaust_mass_kg'):
+      assert row['ten_'+item] == part[item] and part[item] != ''
+    ####
+  ####
+  assert models._study(tmp_path)['guide'] == 'standard'
+  table.write_bytes(table.read_bytes()+b'wrong')
+  with pytest.raises(ValueError, match='do not match'):
+    models._source(tmp_path)
+  ####
+####
+
+
+def test_guide_combined_retains_the_pressure_bracket_on_a_cut(monkeypatch):
+  monkeypatch.setenv('PLUME_STUDY_WORKERS', '1')
+  out = sweep.build_guide('combined', [30], [80], settings=['round-4-0/pa-101325'])
+  rows = _rows(out[sweep.CARDINALS])
+  assert [r['direction'] for r in rows] == ['ahead', 'across', 'behind']
+  assert {r['inlet'] for r in rows} == {'mixed'}
+  assert {r['retained_cells'] for r in rows} == {'16'}
+  assert all(r['pressure_trials'] == '10' and r['censored_pressure_trials'] == '0' for r in rows)
+  selected = rows[-1]
+  assert selected['ten_open'] == 'True' and not selected['ten_length_m'] and not selected['final_length_m']
+  assert float(selected['decay_earliest_m']) < float(selected['shock_end_m']) < float(selected['decay_latest_m'])
+  assert float(selected['decay_latest_m']) < float(selected['retained_m'])
+  assert (selected['decay_fewest_cells'], selected['decay_most_cells']) == ('14', '18')
+  assert len(_rows(out['handoffs.csv'])) == 48
+  assert len(_rows(out['pressure.csv'])) == 30
+  for name in ('regions.csv', 'pressure.csv', 'cases.csv', 'handoffs.csv'):
+    assert {r['inlet'] for r in _rows(out[name])} == {'mixed'}
+  ####
+  trials = [r for r in _rows(out['pressure.csv']) if r['from_deg'] == '180']
+  assert len({r['trial'] for r in trials}) == 10
+  assert len(json.loads(out['sweep.json'])['cases'][0]['pressure_trials_sha256']) == 64
+####
+
+
+def test_guide_rejects_overrides_unknown_atmospheres_and_duplicate_settings(tmp_path, monkeypatch):
+  args = ['--wind-speed', '5', '--output-dir', str(tmp_path)]
+  for values in (['--guide', 'standard', '--pressure-grids', '8'],
+                 ['--guide', 'combined', '--nozzle', 'round', '4', '0'],
+                 ['--config', str(FIXTURE), '--setting', 'round-9-0/vacuum'],
+                 ['--guide', 'standard', '--setting', 'round-9-0/under', '--setting', 'round-9-0/under']):
+    with pytest.raises(SystemExit):
+      sweep.main(args+values)
+    ####
+  ####
+  assert not list(tmp_path.iterdir())
+  monkeypatch.setattr(sweep.wind.air, 'read_study', lambda: {})
+  with pytest.raises(ValueError, match='Unknown guide setting'):
+    sweep.build_guide('standard', [30], [80], settings=['round-4-0/missing'])
+  ####
+  with pytest.raises(ValueError, match='divide 90'):
+    sweep.build_guide('combined', [30], [80], 8)
+  ####
+####

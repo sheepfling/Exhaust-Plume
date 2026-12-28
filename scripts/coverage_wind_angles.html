@@ -28,6 +28,10 @@ button:disabled{opacity:.5;cursor:default}
 :focus-visible{outline:3px solid #397fa8;outline-offset:2px}
 label{display:grid;gap:4px;min-width:0;font-size:13px;font-weight:650;color:#345569}
 input{width:100%;accent-color:var(--sea);margin:0;min-height:28px}
+.controls.guided{grid-template-columns:1.55fr 1.25fr repeat(2,1fr) 1.2fr}
+.controls.guided label:last-child{grid-column:1/-1;max-width:260px}
+@media(max-width:1010px){.controls.guided{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:620px){.controls.guided{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .controls{display:grid;grid-template-columns:minmax(225px,2.1fr) repeat(2,1fr) 1.17fr 1.26fr;gap:11px;margin:19px 0 9px}
 .box,details{min-width:0;margin:14px 0;padding:clamp(14px,1.6vw,20px);background:white;border:1px solid var(--grid);border-radius:12px}
 .frame{display:grid;grid-template-columns:300px minmax(0,1fr);gap:16px}
@@ -147,6 +151,8 @@ code{font-family:ui-monospace,monospace;overflow-wrap:anywhere}
 <p>The nozzle points aft. Change where the wind comes from while keeping its ground speed fixed. The plume responds to air moving <b>relative to the vehicle</b>.</p>
 <div class="controls">
 <label>Nozzle and atmosphere<select id="setting"></select></label>
+<label hidden>Nozzle<select id="design"></select></label>
+<label hidden>Atmosphere<select id="atmosphere"></select></label>
 <label>Vehicle speed<select id="vehicle"></select></label>
 <label>Ground wind<select id="speed"></select></label>
 <label>Exhaust by mass<select id="cut"></select></label>
@@ -160,6 +166,11 @@ code{font-family:ui-monospace,monospace;overflow-wrap:anywhere}
 <section id="gridBox" class="box" hidden>
  <div class="row"><h2>Across nozzles and atmospheres</h2><button id="gridCsv" disabled>Comparison CSV</button></div>
  <p id="conditions"></p>
+ <div class="actions" id="compareScope" hidden>
+  <button data-scope="nozzle">Same nozzle</button>
+  <button data-scope="air">Same atmosphere</button>
+  <button data-scope="all">All settings</button>
+ </div>
  <p id="gridNote" class="small"></p>
  <div class="scroll" tabindex="0" aria-label="Nozzles at the selected wind"><table id="operating"></table></div>
  <p class="small">Select a row to open that setting. A + means the gas reaches a cut. Pressure decay is measured along the whole jet. Window sizes describe a separate still-air calculation. They have no wind or mixing endpoint.</p>
@@ -324,7 +335,7 @@ code{font-family:ui-monospace,monospace;overflow-wrap:anywhere}
 /* WIND_PARTS */
 const viewSource=/* REGION_VIEWER */;
 const $=id=>document.getElementById(id);
-const {speeds,vehicles,order,levels,keys,names,cases,summaries,protocol_sha256}=JSON.parse($('payload').textContent);
+const {speeds,vehicles,order,levels,keys,names,cases,summaries,protocol_sha256,guide}=JSON.parse($('payload').textContent);
 /* WIND_TOOLS */
 const ink='#142f42',slate='#476276',sea='#07695e',airBlue='#275da1',rust='#a5430b',grid='#d0dfe3';
 const signed=w=>w?(w<0?'−':'+')+fmt(Math.abs(w)):'0';
@@ -344,6 +355,10 @@ function records(obj){
  return recordsCache.get(obj)
 }
 const labels=['Selected wind'];
+function inletName(g){
+ if(g.custom)return g.custom==='AnnularSettings'?'Standard pressure inlet':g.custom.replace(/([a-z])([A-Z])/g,'$1 $2').toLowerCase();
+ return g.model==='standard'?'Standard pressure model':'Experimental '+(models[g.model]||g.model).toLowerCase()
+}
 function heading(k){
  const g=cases[k],p=g.source;
  if(g.custom)return 'Case '+(order.indexOf(k)+1)+' · '+(p.area_ratio===1?'Converging':p.nozzle)+' '+fmt(p.area_ratio)+'∶1'+
@@ -915,10 +930,27 @@ async function directionSeries(k,v,a){
  if(rows.length!==180/next.step+1||rows.some((r,i)=>r.angle!==i*next.step||r.forward.case.setting!==k))throw Error('Incomplete angular data');
  return rows
 }
-let comparison=0,matrixPair,gridRows;
+let comparison=0,matrixPair,gridRows,scope='all';
+const byDesign=(a,b)=>Number(a.split('-')[1])-Number(b.split('-')[1])||a.localeCompare(b);
+const byAir=(a,b)=>num(a)-num(b)||a.localeCompare(b);
+function guideOptions(k){
+ const [d,a]=k.split('/');
+ const airs=order.filter(t=>t.split('/')[0]===d).map(t=>t.split('/')[1]).sort(byAir);
+ $('design').value=d;
+ list('atmosphere',airs.map(v=>[v,airName(v)]));
+ $('atmosphere').value=a;
+ $('atmosphere').disabled=airs.length<2
+}
+function guideOrder(){
+ if(!guide)return order;
+ const [design,air]=key.split('/');
+ const split=order.map(k=>k.split('/'));
+ return split.filter(([d,a])=>scope==='all'||(scope==='nozzle'?d===design:a===air))
+   .sort(([d,a],[e,b])=>byDesign(d,e)||byAir(a,b)).map(p=>p.join('/'))
+}
 function comparisonRow(k,entries){
  const item=cases[k],p=item.source,r=item.reference;
- const info={setting:k,nozzle:p.nozzle,area_ratio:p.area_ratio,lip_angle_deg:p.lip_angle_deg,exit_diameter_m:p.exit_diameter_m,
+ const info={setting:k,inlet:item.custom||item.model,nozzle:p.nozzle,area_ratio:p.area_ratio,lip_angle_deg:p.lip_angle_deg,exit_diameter_m:p.exit_diameter_m,
   altitude_km:item.altitude_km,ambient_Pa:p.ambient_Pa,ambient_K:p.ambient_K,exit_mach:p.exit_mach,exit_pressure_Pa:p.exit_pressure_Pa,
   total_pressure_Pa:item.input.total_pressure_Pa,total_temperature_K:item.input.total_temperature_K,gamma:item.input.gas.gamma,
   discharge:p.discharge,production_claim_allowed:false};
@@ -931,10 +963,15 @@ function comparisonRow(k,entries){
  return {...info,...selection,result:status(q),path:q.used?'turn':'forward',pressure:x.pressure,status:x.status,
   input_sha256:x.input_sha256,axial_mps:x.axial_mps,crosswind_mps:x.crosswind_mps,
   measured_to_m:g?.end_m,open:g?q.open:null,closed_contour_m:g&&!q.open?g.end_m:null,maximum_width_m:g?.maximum_diameter_m,
-  max_x_m:g?.max_x_m,end_x_m:g?.end_x_m,end_drift_m:g?.end_drift_m,volume_m3:g?.volume_m3,
+  min_x_m:g?.min_x_m,max_x_m:g?.max_x_m,min_y_m:g?.min_y_m,max_y_m:g?.max_y_m,min_z_m:g?.min_z_m,max_z_m:g?.max_z_m,
+  end_x_m:g?.end_x_m,end_drift_m:g?.end_drift_m,volume_m3:g?.volume_m3,gas_mass_kg:g?.gas_mass_kg,exhaust_mass_kg:g?.exhaust_mass_kg,
   final_length_m:x.final_length_m,retained_cells:x.retained_cells,shock_end_m:x.shock_end_m,
   volume_mean_temperature_K:g?.volume_mean_temperature_K,volume_mean_pressure_Pa:g?.volume_mean_pressure_Pa,
-  volume_mean_mach:g?.volume_mean_mach,cold:x.cold,overexpanded:x.overexpanded,scale_caution:x.scale_caution}
+  volume_mean_density_kgpm3:g?.volume_mean_density_kgpm3,volume_mean_speed_mps:g?.volume_mean_speed_mps,
+  volume_mean_exhaust_fraction:g?.volume_mean_exhaust_fraction,volume_mean_mach:g?.volume_mean_mach,
+  pressure_trials:x.pressure_trials,censored_pressure_trials:x.censored_pressure_trials,
+  decay_earliest_m:x.decay_earliest_m,decay_latest_m:x.decay_latest_m,decay_fewest_cells:x.decay_fewest_cells,decay_most_cells:x.decay_most_cells,
+  cold:x.cold,overexpanded:x.overexpanded,scale_caution:x.scale_caution}
 }
 async function compareSettings(){
  const token=++comparison;
@@ -942,7 +979,8 @@ async function compareSettings(){
  if($('gridBox').hidden)return;
  $('gridCsv').disabled=true;
  const a=speed,v=vehicle,signature=[v,a].join('/');
- const multi=order.some(k=>!cases[k].reference);
+ const keys=guideOrder(),multi=keys.some(k=>!cases[k].reference);
+ for(const b of $('compareScope').children)b.setAttribute('aria-pressed',String(b.dataset.scope===scope));
  put('conditions',multi?'Vehicle '+v+' m/s · Wind '+a+' m/s from '+angle+'° · '+cuts[cut]+' · '+$('mode').selectedOptions[0].text:
   'No setting has a wind-coupled field. Window sizes describe the stationary reference only.');
  const label=multi?'-vehicle-'+v+'-wind-'+a+'-from-'+angle+'-'+$('mode').value+'-level-'+Math.round(levels[cut]*100):'-windows';
@@ -950,7 +988,7 @@ async function compareSettings(){
   if(matrixPair!==signature){
    gridRows={};matrixPair=signature
   }
-  for(const k of order){
+  for(const k of keys){
    if(cases[k].reference||gridRows[k])continue;
    if(k===key){gridRows[k]=series;continue}
    put('gridNote','Comparing settings…');
@@ -958,13 +996,14 @@ async function compareSettings(){
    if(token!==comparison)return;
    gridRows[k]=rows
   }
-  const results=order.map(k=>comparisonRow(k,gridRows[k]));
+  const results=keys.map(k=>comparisonRow(k,gridRows[k]));
   const coupled=results.filter(r=>r.measured_to_m!=null),closed=coupled.filter(r=>!r.open);
   const ref=results.filter(r=>r.path==='reference');
   const counts=closed.length+' closed contours · '+(coupled.length-closed.length)+' open at a cut · '+
-    ref.length+' still-air windows · '+(order.length-coupled.length-ref.length)+' unavailable at this bearing.';
+    ref.length+' still-air windows · '+(keys.length-coupled.length-ref.length)+' unavailable at this bearing.';
   put('gridNote',counts+' Gas values are volume means. Select a sampled direction shared by the settings to compare them directly.');
   const header=['Setting','Ambient','Result','Path · m','Width · m','Cells','Decay · m','Temp · K','Pressure · Pa','Mach','Exit Ø · m','Supply · K','Model'];
+  if(guide)header.push('Pressure inlet','Decay range · m');
   if(ref.length)header.push('Window · m','Window width · m','Window cells');
   table('operating',header,results.map((t,i)=>{
    const p=cases[t.setting].source;
@@ -974,9 +1013,11 @@ async function compareSettings(){
    const row=[text,(t.altitude_km==null?'':fmt(t.altitude_km)+' km · ')+pa(p.ambient_Pa),t.result,fmt(t.measured_to_m)+(t.open?' +':''),
     fmt(t.maximum_width_m),cell??'—',fmt(t.shock_end_m),fmt(t.volume_mean_temperature_K),fmt(t.volume_mean_pressure_Pa),fmt(t.volume_mean_mach),
     fmt(p.exit_diameter_m),fmt(t.total_temperature_K),t.pressure??'—'];
+   if(guide)row.push(t.inlet==='standard'?'Standard':inletName(cases[t.setting]),t.decay_earliest_m==null?'—':
+    fmt(t.decay_earliest_m)+' – '+fmt(t.decay_latest_m)+(t.censored_pressure_trials?' · partial':''));
    if(ref.length)row.push(fmt(t.window_length_m),fmt(t.window_width_m),t.reference_cells??'—');
    return row
-  }),[order.indexOf(key)]);
+  }),[keys.indexOf(key)]);
   for(const [i,row] of [...$('operating').tBodies[0].rows].entries()){
    const button=document.createElement('button'),head=row.cells[0],t=results[i];
    button.textContent=head.textContent;button.title=heading(t.setting);head.replaceChildren(button);
@@ -985,20 +1026,21 @@ async function compareSettings(){
    button.onclick=()=>{
     $('setting').value=t.setting;$('gridBox').hidden=true;
     $('compareGrid').setAttribute('aria-expanded','false');
-    load(angle);$('setting').focus();$('setting').scrollIntoView({block:'center'})
+    load(angle);const picker=$(guide?'design':'setting');picker.focus();picker.scrollIntoView({block:'center'})
    }
   }
-  $('gridCsv').onclick=()=>csv(results,'plume-settings'+label);
+  $('gridCsv').onclick=()=>csv(results,'plume-settings'+(guide?'-'+guide+'-'+scope:'')+label);
   $('gridCsv').disabled=false
  }catch(e){
   if(token===comparison)put('gridNote','Unable to compare settings. '+e.message);
   throw e
  }
 }
+for(const b of $('compareScope').children)b.onclick=()=>{scope=b.dataset.scope;compareSettings();selectionHash()};
 $('compareGrid').onclick=()=>{$('gridBox').hidden=!$('gridBox').hidden;compareSettings();selectionHash()};
 function selectionHash(){
  const hash='#'+[key,vehicle,speed,angle,cut,$('mode').value,$('metric').value,zoom?'core':'gas'].join('/')+
-   ($('outlines').hidden?'':$('reflect').checked?'/both':'/space')+($('three').hidden?'':'/three')+($('gridBox').hidden?'':'/grid');
+   ($('outlines').hidden?'':$('reflect').checked?'/both':'/space')+($('three').hidden?'':'/three')+($('gridBox').hidden?'':'/grid'+(guide&&scope!=='all'?'/'+scope:''));
  if(location.hash!==hash)history.replaceState(null,'',hash)
 }
 function show(){
@@ -1045,6 +1087,7 @@ async function load(wanted){
  $('loading').hidden=false;put('loading','Opening the calculated sections…');$('report').hidden=true;
  try{
   const k=$('setting').value,a=+$('speed').value,v=+$('vehicle').value,next=cases[k];
+  if(guide)guideOptions(k);
   const rows=next.reference?[]:await directionSeries(k,v,a);
   if(request!==version)return;
   for(const id of ['vehicle','speed','cut','mode'])$(id).disabled=!!next.reference;
@@ -1054,7 +1097,7 @@ async function load(wanted){
   put('supply',pa(cfg.total_pressure_Pa)+' supply at '+fmt(cfg.total_temperature_K)+' K · Gas γ '+fmt(cfg.gas.gamma)+' · Ambient γ '+fmt(cfg.ambient_gas.gamma));
   put('localGoals',pc(limit.exhaust_fraction)+' exhaust by mass, '+fmt(limit.temperature_difference_K)+' K temperature difference and '+fmt(limit.relative_speed_mps)+' m/s relative speed');
   put('inlet',heading(k)+' · Exit Ø '+m(src.exit_diameter_m)+' · Mach '+fmt(src.exit_mach)+
-    ' · Ambient '+pa(src.ambient_Pa)+' at '+fmt(src.ambient_K)+' K · '+(group.custom?fmt(cfg.march.rings)+' pressure rings · '+(group.custom==='AnnularSettings'?'Standard pressure inlet':group.custom.replace(/([a-z])([A-Z])/g,'$1 $2').toLowerCase()):group.model==='standard'?'Standard pressure model':'Experimental mixed inlet'));
+    ' · Ambient '+pa(src.ambient_Pa)+' at '+fmt(src.ambient_K)+' K · '+(group.custom?fmt(cfg.march.rings)+' pressure rings · ':'')+inletName(group));
   if(group.reference){
    angle=Math.max(0,Math.min(180,wanted||0));cut=+$('cut').value;across=0;active=[];
    showWindow();$('loading').hidden=true;$('launch').hidden=false;compareSettings();selectionHash();return
@@ -1077,18 +1120,33 @@ function restore(hash){
  const [d,atm,v,a,k,level,mode,metric,scale,footprint]=hash.split('/');
  $('three').hidden=!hash.split('/').includes('three');
  $('gridBox').hidden=order.length<2||!hash.split('/').includes('grid');
+ scope=guide&&hash.endsWith('/grid/nozzle')?'nozzle':guide&&hash.endsWith('/grid/air')?'air':'all';
  $('reflect').checked=footprint==='both';$('outlines').hidden=footprint!=='space'&&footprint!=='both';
- choose('setting',d+'/'+atm,order[0]);choose('vehicle',v,30);choose('speed',a,50);
+ choose('setting',d+'/'+atm,order[0]);choose('vehicle',v,30);choose('speed',a,guide?80:50);
  choose('mode',mode,'turn');choose('cut',level,2);choose('metric',metric,'end_m');zoom=scale==='core';
  return load(k?.trim()&&Number.isFinite(+k)?+k:0)
 }
 list('setting',order.map(k=>[k,heading(k)+(cases[k].model!=='standard'?' *':'')]));
+if(guide){
+ const designs=[...new Set(order.map(k=>k.split('/')[0]))].sort(byDesign);
+ $('setting').parentElement.hidden=true;
+ $('setting').closest('.controls').classList.add('guided');
+ $('design').parentElement.hidden=$('atmosphere').parentElement.hidden=$('compareScope').hidden=false;
+ $('mode').parentElement.hidden=order.every(k=>cases[k].step===90);
+ list('design',designs.map(d=>[d,designName(d)]));
+ $('design').disabled=designs.length<2;
+ $('design').onchange=$('atmosphere').onchange=()=>{
+  const d=$('design').value,target=d+'/'+$('atmosphere').value;
+  $('setting').value=cases[target]?target:order.find(k=>k.startsWith(d+'/'));
+  load(angle)
+ }
+}
 list('speed',speeds.map(v=>[v,v+' m/s']));
 list('vehicle',vehicles.map(v=>[v,v?v+' m/s':'Stationary']));
 list('cut',cuts.map((c,i)=>[i,c]));
 list('metric',Object.entries(metrics).map(([k,v])=>[k,v[0]+(v[1]?' · '+v[1]:'')]));
 const tally=(n,name)=>n+' '+name+(n===1?'':'s');
-put('count',(cases[order[0]].custom?'Custom sweep · ':protocol_sha256==='pilot'?'Preview · ':'')+
+put('count',(guide?(guide==='combined'?'Additional pressure trains · ':'Standard guide · '):cases[order[0]].custom?'Custom sweep · ':protocol_sha256==='pilot'?'Preview · ':'')+
  tally(order.length,'setting')+' · '+tally(speeds.length,'ground speed')+' · '+tally(vehicles.length,'vehicle speed'));
 $('multi').hidden=order.length<2;
 if(summaries){

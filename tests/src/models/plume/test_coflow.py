@@ -166,3 +166,99 @@ def test_coflow_colored_export_records_the_actual_velocity_vector(tmp_path):
   assert (target/'visual_full_parts.glb').read_bytes()[:4] == b'glTF'
   assert 'following air' in (target/'visual_full_parts.html').read_text(encoding='utf-8')
 ####
+
+
+def _weak_outlet(profile='aligned'):
+  return (_case((0., 0., 0.), profile).with_nozzle(area_ratio=64.)
+          .with_conditions(ambient_pressure_Pa=101325.))
+####
+
+
+@pytest.mark.parametrize('profile', ['aligned', 'bulk'])
+def test_faster_stream_keeps_signed_momentum_and_audits_the_actual_wet_rings(profile):
+  base = _weak_outlet(profile)
+  source = discharge(base)
+  u = 110.
+  assert source.branch == 'internal-shock' and 100. < source.impulse_mps < u
+  case = base.with_conditions(coflow_mps=u).with_velocity_deficit()
+  assert case.velocity_deficit and not case.still_case().velocity_deficit
+  assert case.with_velocity_deficit() == case
+  assert case == FullPlumeCase.model_validate_json(case.model_dump_json(), strict=True)
+  flow = solve_full_plume(case)
+  assert flow.core.route == 'subsonic' and flow.completed_cells == flow.shock_end_m == 0
+  assert flow.end_m and flow.audit.maximum_error < 1.e-9
+  s = flow.sections
+  assert np.all(np.diff(s.entrained_kgps) > 0.) and np.all(np.diff(s.center_m[:, 0]) > 0.)
+  assert np.all(s.center_m[:, 1:] == 0.)
+  m = source.mass_flow_kgps
+  # In the frame of the free stream the exhaust supplies a momentum deficit.
+  excess = (s.layer_velocity_mps[1:]-u)*s.layer_mass_flow_kgps[1:]
+  np.testing.assert_allclose(excess, m*(source.impulse_mps-u), rtol=1.e-9)
+  assert np.all(np.diff(s.layer_velocity_mps[1:]) > 0.)
+  if profile == 'aligned':
+    gas = flow.profile
+    mask = gas.density_kgpm3 > 0.
+    expected = u+gas.exhaust_fraction[mask]*(source.impulse_mps-u)
+    np.testing.assert_allclose(gas.velocity_mps[mask], expected, atol=1.e-9)
+    assert gas.exhaust_fraction[-1].max() <= case.extent.exhaust_fraction*(1.+1.e-8)
+  ####
+  lower = solve_full_plume(case.with_conditions(coflow_mps=u-1.))
+  higher = solve_full_plume(case.with_conditions(coflow_mps=u+1.))
+  assert lower.end_m > flow.end_m > higher.end_m
+####
+
+
+def test_faster_air_assumption_stays_out_of_default_matched_crosswind_and_pressure_runs():
+  weak = _weak_outlet()
+  j = discharge(weak).impulse_mps
+  with pytest.raises(ValueError, match='slower'):
+    solve_full_plume(weak.with_conditions(coflow_mps=j+10.))
+  ####
+  for velocity in (j-10., j):
+    with pytest.raises(ValueError, match='faster'):
+      solve_full_plume(weak.with_conditions(coflow_mps=velocity).with_velocity_deficit())
+    ####
+  ####
+  with pytest.raises(ValueError, match='purely following'):
+    weak.with_conditions(coflow_mps=110., crosswind_mps=(1., 0.)).with_velocity_deficit()
+  ####
+  with pytest.raises(ValueError, match='continuum'):
+    weak.with_conditions(ambient_pressure_Pa=.0001, coflow_mps=110.).with_velocity_deficit()
+  ####
+  with pytest.raises(ValueError, match='subsonic'):
+    solve_full_plume(_case((2000., 0., 0.)).with_velocity_deficit())
+  ####
+####
+
+
+def test_faster_air_is_explicit_in_the_export_and_never_applies_to_the_control(tmp_path):
+  import struct
+
+  case = _weak_outlet()
+  inp = tmp_path/'weak.json'
+  inp.write_text(case.model_dump_json(), encoding='utf-8')
+  result = tmp_path/'result'
+  args = ['--full', '--config', str(inp), '--output-dir', str(result), '--vehicle-speed', '30', '--wind-from', '80', '0',
+          '--velocity-deficit', '--split-regions', '--compare-still', '--ring-segments', '16',
+          '--where', 'temperature_excess_K', 'ge', '20', '--selection-glb']
+  assert visual_cli.main(args) == 0
+  record = json.loads((result/'visual_full.json').read_bytes())
+  still = json.loads((result/'visual_still.json').read_bytes())
+  assert record['velocity_deficit_mps'] == pytest.approx(110.-discharge(case).impulse_mps)
+  assert record['config']['wind_mps'] == [110., 0., 0.] and record['uniform_atmosphere_caution']
+  assert record['config']['mixing']['velocity_deficit'] == 'axial-shear'
+  assert 'velocity_deficit_mps' not in still and 'velocity_deficit' not in still['config']['mixing']
+  assert not record['production_claim_allowed'] and not record['ambient_turbulence_modeled']
+  assert any('background turbulence' in s for s in record['claim_limits'])
+  for suffix in ('', '_parts', '_selection'):
+    data = (result/('visual_full'+suffix+'.glb')).read_bytes()
+    document = json.loads(data[20:20+struct.unpack_from('<I', data, 12)[0]])
+    fields = [v['extras'] for section in ('scenes', 'meshes', 'nodes') for v in document[section] if 'extras' in v]
+    assert any(f.get('velocity_deficit_mps') == record['velocity_deficit_mps'] for f in fields)
+    for mode in ('full', 'still'):
+      text = (result/('visual_'+mode+suffix+'.html')).read_text(encoding='utf-8')
+      assert ('Conditional velocity deficit.' in text) == (mode == 'full')
+      assert ('id="expandWidth"' in text) == (mode == 'full' and bool(suffix))
+    ####
+  ####
+####

@@ -170,10 +170,12 @@ const ps=Object.fromEntries(tool.windChannels.map(([k])=>[k,
  k.endsWith('_K')?['K',1,1]:k.endsWith('_Pa')?['kPa',.001,3]:k.endsWith('mach')?['Mach',1,3]:
  k.endsWith('mps')?['m/s',1,1]:k.endsWith('kgpm3')?['kg/m³',1,4]:['%',100,1]]));
 const value=v=>fmt(v*prop()[1],prop()[2]);
+const studyLabel=(s,fallback)=>s.fixed?'Published':s.guide==='standard'?'Standard guide':s.guide==='combined'?'Additional pressure trains':fallback;
 const titleOf=g=>{
  const s=g.source,branch=({under:'underexpanded',over:'overexpanded',matched:'matched'})[g.setting.split('/')[1]];
- return s.nozzle[0].toUpperCase()+s.nozzle.slice(1)+' '+fmt(s.area_ratio,3)+':1 · '+
-  (g.altitude_km!=null?fmt(g.altitude_km)+' km':branch||fmt(s.ambient_Pa/1000,3)+' kPa')+
+ return s.nozzle[0].toUpperCase()+s.nozzle.slice(1)+' '+fmt(s.area_ratio,3)+':1'+
+  (s.lip_angle_deg?' · '+fmt(s.lip_angle_deg,2)+'°':'')+' · '+
+  (g.altitude_km!=null?fmt(g.altitude_km)+' km':branch||(s.ambient_Pa===0?'Vacuum':s.ambient_Pa<1000?fmt(s.ambient_Pa,2)+' Pa':fmt(s.ambient_Pa/1000,3)+' kPa'))+
   (g.reference?' · window':'')+(g.model!=='standard'?' · '+g.model:'')
 };
 const lanes=Array.from({length:3},(_,i)=>{
@@ -482,7 +484,7 @@ function selectSetting(){
  const target=old?group.series.findIndex(q=>old.vehicle===q.vehicle&&old.wind===q.wind):-1;
  choose('speeds',group.reference?[[0,'No wind coupling']]:group.series.map((t,i)=>[i,fmt(t.vehicle,5)+' / '+fmt(t.wind,5)]),target>=0?target:group.series.length-1);
  if(old&&old.vehicle==null)$('view').value='2';
- $('source').textContent=(study.fixed?'Published comparison':'Custom sweep')+' · '+group.setting+' · '+group.input.case_id+' · Wind page SHA-256 '+study.sha256;
+ $('source').textContent=(study.fixed?'Published comparison':studyLabel(study,'Custom sweep'))+' · '+group.setting+' · '+group.input.case_id+' · Wind page SHA-256 '+study.sha256;
  selectSpeed()
 }
 function selectStudy(){
@@ -528,7 +530,7 @@ try{
  $('zoom').onclick=()=>{zoom=Math.min(64,2*zoom);schedule()};
  $('out').onclick=()=>{zoom=Math.max(1,zoom/2);schedule()};
  choose('channel',tool.windChannels,tool.windChannels[0][0]);
- choose('study',data.studies.map((s,i)=>[i,(s.fixed?'Published':'Sweep '+(i+1))+' · '+s.groups.length+(s.groups.length===1?' setting':' settings')]),0);
+ choose('study',data.studies.map((s,i)=>[i,studyLabel(s,'Sweep '+(i+1))+' · '+s.groups.length+(s.groups.length===1?' setting':' settings')]),0);
  selectStudy()
 }catch(error){fail(error)}
 </script>

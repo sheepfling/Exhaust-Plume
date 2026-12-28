@@ -1,0 +1,35 @@
+<!-- Optional display magnification for a straight velocity deficit. Preserve the original GLB and inventory. -->
+<div id="widthTools" class="bar" hidden>
+ <button id="expandWidth" type="button" aria-pressed="false"></button>
+ <small id="widthStatus" role="status"></small>
+</div>
+<script>
+(()=>{
+ const length=whole.bounds_max_m[0]-whole.bounds_min_m[0];
+ const ratio=length/whole.maximum_diameter_m;
+ const tools=$('widthTools');
+ if(wind||!Number.isFinite(ratio)||ratio<150){tools.remove();return}
+ const factor=10**Math.max(1,Math.round(Math.log10(ratio/10)));
+ const button=$('expandWidth');
+ button.textContent='Widen view ×'+factor.toLocaleString('en-US');
+ $('stage').before(tools);
+ tools.hidden=false;
+ // Use separate vertex arrays for both display modes. The decoded arrays
+ // are views of the downloadable buffers and must never be edited in place.
+ const views=encoded.map((_,i)=>{
+  const original=mesh(i).parts;
+  const wide=original.map(p=>({...p,va:null,x:p.x.map((v,k)=>k%3?factor*v:v)}));
+  return [original,wide];
+ });
+ function display(wide){
+  views.forEach((pair,i)=>{mesh(i).parts=pair[Number(wide)]});
+  pressed('expandWidth',wide);
+  // An isotropic scale bar would be misleading after the transverse stretch.
+  hud.style.display=wide?'none':'';
+  set('widthStatus',wide?'Width exaggerated. Dimensions and GLB stay at true scale.':'True scale. The plume can be thinner than a pixel.');
+  focus(mode,true);
+ }
+ button.onclick=()=>display(button.getAttribute('aria-pressed')!=='true');
+ display(true);
+})();
+</script>

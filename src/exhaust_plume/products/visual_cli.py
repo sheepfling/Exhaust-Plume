@@ -53,6 +53,7 @@ def _export_zones(args: Namespace, time_s: float) -> tuple[Path, ...]:
       nozzle_family=args.nozzle_family, area_ratio=args.area_ratio, throat_area_m2=args.throat_area, lip_angle_deg=args.lip_angle,
       minimum_exhaust=args.minimum_exhaust, exit_diameter_m=args.exit_diameter, free_density_ratio=args.free_density_ratio,
       angular_expansion=bool(args.angular_expansion), minimum_bend_radii=args.minimum_bend_radii, sonic_start=args.sonic_start,
+      velocity_deficit=bool(args.velocity_deficit),
       pressure_grids=None if args.pressure_grids is None else tuple(args.pressure_grids),
       mixed_start=None if args.mixed_start is None else (args.mixed_start[0], args.mixed_start[1]),
       altitude_km=args.altitude_km, ambient_pressure_Pa=args.ambient_pressure,
@@ -194,6 +195,9 @@ def main(argv: list[str] | None = None) -> int:
                       help='With --full, resolve the entrance after a supersonic or choked exit. Supply handoff and buffer lengths in exit diameters.')
   parser.add_argument('--sonic-start', type=float, metavar='DROP',
                       help='With --full and an underexpanded convergent nozzle, use a short expansion (log density drop 0.001 to 0.004).')
+  parser.add_argument('--velocity-deficit', action='store_true', default=None,
+                      help='With --full, explore faster following air at a pressure-matched subsonic outlet. '
+                           'Uses shear alone and excludes background turbulence.')
   parser.add_argument('--minimum-bend-radii', type=float, metavar='NUMBER',
                       help='With --full and a subsonic outlet in wind, prescribe a minimum bend in upstream plume radii (>1).')
   parser.add_argument('--angular-expansion', action='store_true', default=None,
@@ -213,7 +217,7 @@ def main(argv: list[str] | None = None) -> int:
   if args.mode != 'full':
     for key in ('nozzle_family', 'area_ratio', 'throat_area', 'lip_angle', 'altitude_km', 'ambient_pressure', 'ambient_temperature',
                 'wind_from', 'vehicle_speed', 'air_velocity', 'nozzle_velocity', 'crosswind', 'coflow', 'counterflow', 'allow_turn', 'total_pressure', 'total_temperature',
-                'free_density_ratio', 'angular_expansion', 'minimum_bend_radii', 'sonic_start', 'mixed_start', 'split_regions', 'align_exhaust',
+                'free_density_ratio', 'angular_expansion', 'minimum_bend_radii', 'velocity_deficit', 'sonic_start', 'mixed_start', 'split_regions', 'align_exhaust',
                 'pressure_budget', 'pressure_grids', 'pressure_checks', 'fine_pressure_checks', 'extended_pressure_checks', 'pressure_tolerance', 'persistence_cells',
                 'mixing_resolution', 'gamma', 'mixing_limits', 'where', 'selection_glb', 'summary', 'compare_still'):
       if getattr(args, key) is not None:

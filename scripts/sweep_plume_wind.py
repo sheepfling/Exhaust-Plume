@@ -1,11 +1,13 @@
-"""Build an offline wind-direction viewer and geometry ledgers from one or more nozzle inputs."""
+"""Build a wind-direction viewer and geometry tables for custom inputs or the sizing guide."""
 
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ProcessPoolExecutor
 from hashlib import sha256
 import json
 from math import isfinite
+import os
 from pathlib import Path
 from typing import Any
 
@@ -20,6 +22,7 @@ from scripts.coverage_matrix import csv_text
 
 wind = angles.wind
 OUTPUTS = ('wind_angles.html', 'sweep.json', 'settings.csv', 'cases.csv', 'handoffs.csv', 'regions.csv', 'pressure.csv')
+CARDINALS = 'cardinal_winds.csv'
 IDENTITY = ('setting', 'vehicle_mps', 'wind_mps', 'from_deg', 'path', 'input_sha256')
 TRIAL = ('rings', 'step_divisor', 'budget_multiplier', 'reference_cells', 'reference_decay_m',
          'axial_decay_m', 'beyond_forward_limit', 'minimum_axial_mach')
@@ -131,7 +134,7 @@ def _inputs(files, grids, nozzles, heights, pressures, diameters):
 
 
 def _directions(group, still, regions, pressure):
-  selected, _, vehicle, speed = group
+  selected, record, vehicle, speed = group
   key = selected['setting']
   for angle in range(0, 181, selected['step_deg']):
     row = angles.direction(group, still, angle)
@@ -146,7 +149,16 @@ def _directions(group, still, regions, pressure):
       base = dict(setting=key, vehicle_mps=vehicle, wind_mps=speed, from_deg=angle, path=path,
                   input_sha256=item['case']['input_sha256'])
       regions.extend(dict(base, **part) for part in item['parts'])
-      pressure.extend(dict(base, **trial) for trial in item.get('trials', []))
+      if record['model'] == 'standard':
+        pressure.extend(dict(base, **trial) for trial in item.get('trials', []))
+      else:
+        # Each named inlet check needs its own quadrature and reference distance.
+        for trial, end in zip(record['trials'], item['trial_ends'], strict=True):
+          pressure.append(dict(base, trial=trial['trial'], rings=trial['rings'], reference_cells=trial['completed_cycles'],
+                               reference_decay_m=trial['reference_decay_m'], axial_decay_m=end, beyond_forward_limit=end is None,
+                               minimum_axial_mach=trial['minimum_axial_mach']))
+        ####
+      ####
     ####
     yield row
   ####
@@ -216,59 +228,175 @@ def _reference(still, key, regions, faces):
 ####
 
 
-def _study(plan, sources, progress):
+def _wind_solutions(key, record, grid, still):
+  """Use one discharge for the group and fresh transport and volume integrals at each bearing."""
+  selected = dict(setting=key, inlet=record['model'], step_deg=grid['step_deg'])
+  point = record['fields'][0]
+  if (canonical_digest(still.case) != point['input_digest_sha256'] or still.core.route != point['route']
+      or still.case.wind_speed):
+    raise ValueError('Different primary discharge at '+key)
+  ####
+  rows, faces, regions, trials = [], [], [], []
+  series = {}
+  counts = angles._counts([])
+  window = None
+  if still.core.has_tail:
+    for vehicle in grid['vehicle_mps']:
+      for speed in grid['ground_wind_mps']:
+        group = selected, record, vehicle, speed
+        result = _directions(group, still, regions, trials)
+        entries = angles.pack(group, record, result, rows, faces)
+        series[f'{vehicle}/{speed}'] = angles._encode(entries)
+        for label, n in angles._counts(entries).items():
+          counts[label] += n
+        ####
+      ####
+    ####
+    if counts['sampled'] != (180//grid['step_deg']+1)*len(grid['ground_wind_mps'])*len(grid['vehicle_mps']):
+      raise ValueError('Missing wind directions at '+key)
+    ####
+  else:
+    window = _reference(still, key, regions, faces)
+  ####
+  return dict(key=key, method=record['model'], digest=point['input_digest_sha256'], series=series, counts=counts,
+              window=window, rows=rows, faces=faces, regions=regions, trials=trials, stop=still.core.stop)
+####
+
+
+def _custom(plan, sources, progress):
   """Solve one source at a time, release the original solver arrays before the next nozzle."""
-  settings, summaries = {}, []
-  rows, faces, regions, pressure = [], [], [], []
   for index, (meta, case) in enumerate(sources, 1):
     key = f'case-{index}/pa-{case.ambient_pressure_Pa:g}'
     selected = dict(setting=key, inlet='standard', step_deg=plan['step_deg'], **meta)
-    plan['cases'].append(selected)
     if progress:
       progress(f"{key} · {case.family} {case.geometry.area_ratio:g}:1 · {2*case.geometry.exit_radius_m:g} m")
     ####
     still = solve_full_plume(case)
     record = _record(case, still)
+    yield selected, record, _wind_solutions(key, record, plan, still)
+    del still
+  ####
+####
+
+
+def _guide_sources(mode, wanted):
+  """Keep the standard launch unless combined mode can resolve a missing train."""
+  from scripts import coverage_local as local
+
+  if mode not in ('standard', 'combined') or len(set(wanted)) != len(wanted):
+    raise ValueError('Select one guide treatment and distinct nozzle/atmosphere settings')
+  ####
+  standard = wind.air.read_study()
+  missing = set(wanted)-standard.keys()
+  if missing:
+    raise ValueError('Unknown guide setting '+sorted(missing)[0])
+  ####
+  keys = wanted or sorted(standard, key=lambda k: (k != 'round-9-0/under', k))
+  need = {k for k in keys if 'fields' in standard[k] and standard[k]['fields'][0]['route'] == 'bulk'}
+  alternatives = {}
+  if mode == 'combined' and need:
+    alternatives = {k: record for k, _, record in angles.signed.groups() if k in need}
+  ####
+  for key in keys:
+    if key in alternatives:
+      record = alternatives[key]
+    elif 'fields' in standard[key]:
+      record = dict(standard[key], model='standard')
+    else:
+      # Keep the last density window once, without assigning a wind or a final length.
+      record = dict(fields=local._controls(key, standard[key]), model='standard')
+    ####
+    yield key, record
+  ####
+####
+
+
+def _guide_solve(job):
+  key, record, grid = job
+  point = record['fields'][0]
+  if point['route'] == 'free':
+    case = FullPlumeCase.model_validate_json(json.dumps(point['input']), strict=True)
+    still = solve_full_plume(case)
+  else:
+    still = angles.launch(record)
+  ####
+  return _wind_solutions(key, record, grid, still)
+####
+
+
+def _guide_series(plan, sources, results):
+  for index, ((key, record), answer) in enumerate(zip(sources, results, strict=True), 1):
     point = record['fields'][0]
+    atmosphere = key.split('/')[1]
+    altitude = float(atmosphere[4:]) if atmosphere.startswith('alt-') else None
+    selected = dict(setting=key, inlet=record['model'], step_deg=plan['step_deg'], source_index=index,
+                    control_sha256=point['input_digest_sha256'], altitude_km=altitude, control=point['input'])
+    if record['model'] != 'standard':
+      source = wind.pairs._payload(record['trials']).encode()
+      selected['pressure_trials_sha256'] = sha256(source).hexdigest()
+    ####
+    yield selected, record, answer
+  ####
+####
+
+
+def _study(plan, solutions, progress):
+  settings, summaries = {}, []
+  rows, faces, regions, pressure = [], [], [], []
+  cardinal = []
+  for selected, record, result in solutions:
+    key = selected['setting']
+    if (result['key'] != key or result['digest'] != selected['control_sha256'] or result['method'] != selected['inlet']
+        or key in settings):
+      raise ValueError('Mismatched wind result at '+key)
+    ####
+    plan['cases'].append(selected)
+    point = record['fields'][0]
+    case = FullPlumeCase.model_validate_json(json.dumps(selected['control']), strict=True)
     route = point['route']
     source = {k: point[k] for k in wind.overview.LAUNCH}
-    state: dict[str, Any] = dict(model='standard', custom=record['custom'], input=meta['control'], source=source,
-                                 altitude_km=meta['altitude_km'], step=plan['step_deg'], series={})
+    state: dict[str, Any] = dict(model=record['model'], input=selected['control'], source=source,
+                                 altitude_km=selected['altitude_km'], step=plan['step_deg'], series=result['series'])
+    if 'custom' in record:
+      state['custom'] = record['custom']
+    ####
     settings[key] = state
-    summary: dict[str, Any] = dict(setting=key, source_index=meta['source_index'], control_sha256=meta['control_sha256'],
-                   altitude_km=meta['altitude_km'], **source, pressure=route,
-                   pressure_stop=still.core.stop, primary_rings=case.march.rings,
-                   pressure_inlet=record['custom'], supply_Pa=case.total_pressure_Pa, supply_K=case.total_temperature_K,
-                   gamma=case.gas.gamma, production_claim_allowed=False)
-    counts = angles._counts([])
-    if still.core.has_tail:
-      for vehicle in plan['vehicle_mps']:
-        for speed in plan['ground_wind_mps']:
-          group = selected, record, vehicle, speed
-          result = _directions(group, still, regions, pressure)
-          series = angles.pack(group, record, result, rows, faces)
-          state['series'][f'{vehicle}/{speed}'] = angles._encode(series)
-          for label, n in angles._counts(series).items():
-            counts[label] += n
-          ####
+    summary: dict[str, Any] = dict(setting=key, source_index=selected['source_index'], control_sha256=selected['control_sha256'],
+                   altitude_km=selected['altitude_km'], **source, pressure=route,
+                   pressure_stop=result['stop'], primary_rings=case.march.rings,
+                   pressure_inlet=record.get('custom', record['model']), supply_Pa=case.total_pressure_Pa,
+                   supply_K=case.total_temperature_K, gamma=case.gas.gamma, production_claim_allowed=False)
+    if 'guide' in plan:
+      for name in ('faces', 'trials', 'regions'):
+        for row in result[name]:
+          row['inlet'] = selected['inlet']
         ####
       ####
-      if counts['sampled'] != (180//plan['step_deg']+1)*len(plan['ground_wind_mps'])*len(plan['vehicle_mps']):
-        raise ValueError('Missing wind directions at '+key)
-      ####
-    else:
-      launch = _reference(still, key, regions, faces)
+    ####
+    rows.extend(result['rows'])
+    faces.extend(result['faces'])
+    pressure.extend(result['trials'])
+    regions.extend(result['regions'])
+    counts = result['counts']
+    if result['window'] is not None:
+      launch = result['window']
       state['reference'] = launch
       window = launch.get('parts', [{}])[0]
       summary.update(window_stop=launch['status'], window_length_m=window.get('end_m'),
                      window_width_m=window.get('maximum_diameter_m'), reference_cells=launch['reference_cells'],
                      last_axis_density_ratio=launch.get('last_axis_density_ratio'))
+    elif 'guide' in plan:
+      for vehicle in plan['vehicle_mps']:
+        for speed in plan['ground_wind_mps']:
+          entries = angles._decode(state['series'][f'{vehicle}/{speed}'])
+          cardinal.extend(angles._cardinals((selected, record, vehicle, speed), entries, sizing=True))
+        ####
+      ####
     ####
     summaries.append(dict(summary, **counts))
     if progress:
-      progress(f"  {route} · {still.core.stop} · {counts['sampled']} directions · {counts['complete']} endpoints")
+      progress(f"  {key} · {route} · {result['stop']} · {counts['sampled']} directions · {counts['complete']} endpoints")
     ####
-    del still
   ####
   reference_faces = sum(r.get('reference_cells') or 0 for r in summaries)
   if (len(rows) != sum(r['sampled']+r['attempts'] for r in summaries)
@@ -282,13 +410,26 @@ def _study(plan, sources, progress):
       ('cases.csv', rows, (*IDENTITY, 'status', 'final_length_m')),
       ('handoffs.csv', faces, (*IDENTITY, 'cell', 'start_m', 'end_m')),
       ('regions.csv', regions, (*IDENTITY, *wind.DETAILS)), ('pressure.csv', pressure, (*IDENTITY, *TRIAL))):
+    if 'guide' in plan:
+      keys = (*keys, 'inlet')
+    ####
     out[name] = csv_text(wind._columns(fields)) if fields else ','.join(keys)+'\n'
+  ####
+  expected = sum('reference' not in item for item in settings.values())
+  if 'guide' in plan and expected:
+    if len(cardinal) != 3*expected*len(plan['vehicle_mps'])*len(plan['ground_wind_mps']):
+      raise ValueError('Incomplete guide wind comparison')
+    ####
+    out[CARDINALS] = csv_text(cardinal)
   ####
   encoded = json.dumps(plan, allow_nan=False, sort_keys=True, indent=2)+'\n'
   data = dict(cases=settings, order=list(settings), speeds=plan['ground_wind_mps'], vehicles=plan['vehicle_mps'],
               levels=wind.pairs.LEVELS, keys=wind.pairs.LEVEL_KEYS, names=wind.DETAILS, summaries=summaries,
               protocol_sha256=sha256(encoded.encode()).hexdigest(), production_claim_allowed=False,
               sha256={k: sha256(v.encode()).hexdigest() for k, v in out.items()})
+  if 'guide' in plan:
+    data['guide'] = plan['guide']
+  ####
   out['sweep.json'] = encoded
   out['wind_angles.html'] = angles.render(data)
   return out
@@ -309,13 +450,40 @@ def build(files, velocities, winds, step, grids=None, *, nozzles=(), heights=(),
   ####
   plan = dict(schema='plume-wind-sweep-v1', vehicle_mps=speeds(velocities), ground_wind_mps=speeds(winds),
               from_degrees=[0, 180], cases=[], step_deg=step, production_claim_allowed=False)
-  return _study(plan, _inputs(files, grids, nozzles, heights, pressures, diameters), progress)
+  sources = _inputs(files, grids, nozzles, heights, pressures, diameters)
+  return _study(plan, _custom(plan, sources, progress), progress)
+####
+
+
+def build_guide(mode, velocities, winds, step=90, *, settings=(), progress=None):
+  """Run the same winds over the sizing guide, optionally filling its missing pressure trains."""
+  if not isinstance(step, int) or step <= 0 or 90 % step:
+    raise ValueError('The angular step in degrees must divide 90 to include all three axial and transverse controls')
+  ####
+  workers = int(os.environ.get('PLUME_STUDY_WORKERS', '1'))
+  if workers < 1:
+    raise ValueError('Use at least one plume study worker')
+  ####
+  grid = dict(vehicle_mps=speeds(velocities), ground_wind_mps=speeds(winds), step_deg=step)
+  plan = dict(schema='plume-wind-sweep-v1', guide=mode, from_degrees=[0, 180], cases=[],
+              production_claim_allowed=False, **grid)
+  sources = list(_guide_sources(mode, settings))
+  jobs = [(k, record, grid) for k, record in sources]
+  if workers == 1 or len(jobs) == 1:
+    return _study(plan, _guide_series(plan, sources, map(_guide_solve, jobs)), progress)
+  ####
+  with ProcessPoolExecutor(max_workers=min(workers, len(jobs))) as pool:
+    return _study(plan, _guide_series(plan, sources, pool.map(_guide_solve, jobs)), progress)
+  ####
 ####
 
 
 def main(argv=None):
   parser = argparse.ArgumentParser(description=__doc__)
-  parser.add_argument('--config', action='append', type=Path, required=True, help='Full plume JSON. Repeat for more nozzles.')
+  source = parser.add_mutually_exclusive_group(required=True)
+  source.add_argument('--config', action='append', type=Path, default=[], help='Full plume JSON. Repeat for more nozzles.')
+  source.add_argument('--guide', choices=('standard', 'combined'), help='Use the sizing guide. Combined adds missing pressure trains where supported.')
+  parser.add_argument('--setting', action='append', default=[], help='Limit --guide to a nozzle/atmosphere pair, e.g. round-9-0/under. Repeat to compare.')
   parser.add_argument('--nozzle', nargs=3, action='append', default=[], metavar=('FAMILY', 'RATIO', 'LIP_DEG'),
                       help='Repeat for round, cone, bell or wide nozzles. Retains the input throat area.')
   parser.add_argument('--exit-diameter', nargs='+', type=float, default=[], metavar='METRES',
@@ -326,27 +494,42 @@ def main(argv=None):
                       help='Add each pressure at the input temperature and composition. Zero selects vacuum.')
   parser.add_argument('--vehicle-speed', nargs='+', type=float, default=[0.], metavar='MPS', help='Forward speeds (default 0)')
   parser.add_argument('--wind-speed', nargs='+', type=float, required=True, metavar='MPS', help='Ground wind speeds')
-  parser.add_argument('--step-deg', type=int, default=15, help='A divisor of 90 (default 15)')
+  parser.add_argument('--step-deg', type=int, help='A divisor of 90. Default 15 with --config and 90 with --guide.')
   parser.add_argument('--pressure-grids', nargs='+', type=int, metavar='RINGS', help='Replace primary and verification grids')
   parser.add_argument('--output-dir', type=Path, required=True)
   parser.add_argument('--check', action='store_true', help='Recompute and compare every file without writing')
   args = parser.parse_args(argv)
   try:
-    if any(f.resolve() == (args.output_dir/name).resolve() for f in args.config for name in OUTPUTS):
+    if any(f.resolve() == (args.output_dir/name).resolve() for f in args.config for name in (*OUTPUTS, CARDINALS)):
       raise ValueError('Keep input files separate from the sweep outputs')
     ####
-    result = build(args.config, args.vehicle_speed, args.wind_speed, args.step_deg, args.pressure_grids,
-                   nozzles=args.nozzle, heights=args.altitude_km, pressures=args.ambient_pressure,
-                   diameters=args.exit_diameter, progress=lambda message: print(message, flush=True))
+    def note(message):
+      print(message, flush=True)
+    ####
+
+    step = args.step_deg if args.step_deg is not None else (90 if args.guide else 15)
+    if args.guide:
+      if args.nozzle or args.altitude_km or args.ambient_pressure or args.exit_diameter or args.pressure_grids:
+        raise ValueError('The guide fixes nozzle, atmosphere and pressure checks. Use --config for overrides.')
+      ####
+      result = build_guide(args.guide, args.vehicle_speed, args.wind_speed, step, settings=args.setting, progress=note)
+    else:
+      if args.setting:
+        raise ValueError('--setting requires --guide')
+      ####
+      result = build(args.config, args.vehicle_speed, args.wind_speed, step, args.pressure_grids,
+                     nozzles=args.nozzle, heights=args.altitude_km, pressures=args.ambient_pressure,
+                     diameters=args.exit_diameter, progress=note)
+    ####
     if args.check:
-      for name in OUTPUTS:
+      for name in result:
         if (args.output_dir/name).read_bytes() != result[name].encode():
           raise ValueError('Changed output '+name)
         ####
       ####
     else:
       with stage_exports(args.output_dir) as staging:
-        for name in OUTPUTS:
+        for name in result:
           (staging/name).write_bytes(result[name].encode())
         ####
       ####

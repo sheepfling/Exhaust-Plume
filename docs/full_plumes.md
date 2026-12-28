@@ -2585,6 +2585,196 @@ This checks the full and cutaway meshes, including watertight
 components, shared pressure-cell faces and volume agreement with
 the native regions. Geometry checks do not establish physical accuracy.
 
+### Moving vehicle across the sizing guide
+
+Start with the [wind speed map](coverage/rear_wind.html). Choose
+**Behind**, set the vehicle speed to 30 m/s and change the ground
+wind from 20 to 30 to 80 m/s. The air first follows the exhaust
+at 10 m/s, then exactly matches the moving nozzle, then opposes
+the jet at 50 m/s. With **Ahead**, add both speeds. For a nozzle
+pointing in any other direction, use the air and vehicle velocities
+in the nozzle frame.
+
+Choose an exhaust mass fraction in the map. Its colors show where
+the advancing gas should fall below that fraction before the cut.
+At a boundary, use a direct calculation to check the final disk.
+The table of solved sizes below the map always uses **10%**.
+It holds the nozzle and atmosphere fixed at eleven relative
+velocities between −100 and +110 m/s. Click a velocity to set the
+ground wind that gives it. Unlisted speeds give limits only.
+**Download map CSV** saves the decision for each setting. The
+**sizes CSV** contains dimensions, properties, pressure checks
+and input digests for the selected nozzle and atmosphere.
+
+For geometry in three directions open the [standard study](coverage/vehicle_standard.html)
+or the [study with extra pressure trains](coverage/vehicle_combined.html).
+Select **Ahead**, **Across** or **Behind** and **Compare settings**.
+The horizontal flow seen by an aft-facing nozzle on a vehicle moving
+at speed $V$ is $(V+W,0)$, $(V,W)$ or $(V-W,0)$ respectively. The
+ground wind speed is $W$. +X points downstream. A side wind retains
+the vehicle's axial component. All speeds are in m/s. The vehicle
+sets the reference velocity. It has no modeled surface or wake.
+
+For the underexpanded 9∶1 round nozzle the exit is 0.3385 m across.
+The reservoir is at 2,026,500 Pa and 800 K, with γ = 1.4. The air
+is at 14,452 Pa and 300 K. Hold the vehicle speed at 30 m/s.
+
+| Wind and speed | Axial air | Pressure end | 10% path | Width | Mean K | Mean Mach | Mixing end |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Behind 20 | +10 | 9.36 | 38.71 | 2.85 | 357 | 0.464 | 505.99 |
+| Behind 30 | 0 | 9.31 | 36.92 | 2.94 | 358 | 0.440 | 368.45 |
+| Behind 80 | −50 | 9.07 | 18.21+ | 4.12 | 376 | 0.364 | Unknown |
+| Across 80 | +30 | 7.80 | 17.03 | 2.61 | 357 | 0.580 | 216.30 |
+| Ahead 80 | +110 | 9.82 | 55.49 | 2.24 | 345 | 0.708 | 1,284.71 |
+
+Lengths are in metres along the centerline. Width is the largest
+diameter normal to it. Width and volume means cover the retained gas
+with at least 10% exhaust by mass. A + means this gas intersects the
+last disk. No return flow is inferred. Pressure end is the primary
+grid's last cycle. All five rows have 14 complete primary cells and
+all ten pressure trials reach decay. The dilute mixing end requires
+1% exhaust or less, temperature within 10 K of ambient and speed
+relative to the air within 20 m/s in every ring. Very long paths in
+uniform air require particular caution.
+
+#### When does a rear wind hide the end?
+
+Add the vehicle speed to a [direct opposing speed](#will-the-forward-calculation-include-a-whole-region)
+to get the ground wind at the same cut. The [speed table](coverage/rear_wind_v1.csv)
+gives relative limits and the corresponding rear wind at 30 m/s
+vehicle speed. Each limit comes from the nozzle discharge and the
+forward momentum balance. For the 9∶1 example the 10% boundary
+meets the cut at a ground wind of 58.55 m/s. The first pressure
+trial loses its endpoint at 129.56 m/s. The primary grid loses its
+endpoint at 137.66 m/s. At 130 m/s the primary grid still shows
+14 cells but only four of ten trials reach decay.
+
+| Rear wind at 30 m/s vehicle speed | Opposing air | 10% edge before cut | All pressure trials before cut, standard | With extra trains |
+| ---: | ---: | ---: | ---: | ---: |
+| 40 | 10 | 349 / 369 | 49 / 49 | 232 / 232 |
+| 50 | 20 | 333 / 369 | 49 / 49 | 232 / 232 |
+| 55 | 25 | 254 / 369 | 49 / 49 | 232 / 232 |
+| 80 | 50 | 0 / 369 | 49 / 49 | 232 / 232 |
+| 130 | 100 | 0 / 369 | 0 / 49 | 7 / 232 |
+
+These counts use the limits. The 20 m/s opposing case lies between
+the comparison speeds. At 10, 25, 50 and 100 m/s against the jet,
+the limit decisions agree with the signed gas and pressure tables.
+In addition to the [490 standard trials](coverage/opposing_pressure_limits_v1.csv),
+the [1,840 conditional trials](coverage/rear_wind_trials_v1.csv)
+check the pressure endpoint just below and above the predicted
+limit on each grid. The checks use direct transport at 0.99999 and
+1.00001 times the limit. A cut follows the loss of forward speed.
+These calculations cannot establish where a real flow stagnates
+or how it travels back around the jet.
+
+#### Reproduce the moving nozzle study
+
+The [standard sizes](coverage/vehicle_standard_v1.csv) and
+[combined sizes](coverage/vehicle_combined_v1.csv) give two views
+of the same 441 controls. Each uses 21 circular designs and 21 air
+settings. At each of the 369 coupled settings, run three wind speeds
+and three bearings. Keep each of the 72 thin-air and vacuum cases
+as one stationary expansion window, outside the wind counts.
+
+| Treatment | Trains | Bulk | No external train | Reference windows | Complete cell transfers |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Standard | 49 | 298 | 22 | 72 | 7,434 |
+| With extra pressure trains | 232 | 115 | 22 | 72 | 38,232 |
+
+The second treatment preserves every standard train. It adds
+78 mixed, 102 outer, two extended and one sonic inlet results.
+They are experimental. Each guide has 2,936 mixing endpoints, 369
+forward cuts and 16 requests without a field. Do not add the guides
+together. Compare the same setting and inlet. In each guide 1,476
+cases overlap the original signed study, with all 71 common columns
+agreeing. The [standard](coverage/vehicle_standard_meshes_v1.json)
+and [combined](coverage/vehicle_combined_meshes_v1.json) mesh checks
+cover 13,364 GLB exports per guide, including the expansion windows.
+Each mesh volume differs by less than 0.45% from its reference
+inventory.
+
+For a short run use one setting. Remove the `--setting` line for
+the complete guide. The pressure trials can be expensive. Set
+`PLUME_STUDY_WORKERS` to the number of independent solves to run
+at once. Its default is one. Add `--check` to the sweep to recompute
+each output and verify it without replacing files.
+
+```sh
+python3 -m scripts.sweep_plume_wind --guide standard \
+  --setting round-4-0/pa-101325 \
+  --vehicle-speed 30 --wind-speed 20 30 80 --output-dir build/moving
+python3 -m scripts.coverage_wind_models --sweep build/moving \
+  --output build/moving/three-winds.html
+```
+
+Open `wind_angles.html` for the sections or `three-winds.html`
+for the linked 3D views. The latter requires the three cardinal
+bearings. These guide sweeps default to 90° steps. A smaller step
+dividing 90 adds intermediate winds. Use `--config` instead of
+`--guide` to change the pressure grids, geometry or atmosphere.
+
+`cardinal_winds.csv` holds the three main directions. Compare
+`ten_measured_m` with `ten_length_m`, and `retained_m` with
+`final_length_m`. Only the latter column of each pair requires
+closure. `settings.csv` includes the windows. `regions.csv` keeps
+the individual cell and concentration inventories. `handoffs.csv`
+and `pressure.csv` record the balances and pressure trials. Check
+`cold`, `overexpanded` and `scale_caution` before interpreting a
+size. A missing length or count means unresolved. Zero cells means
+no external train.
+
+To rebuild both comparisons and verify the saved pages, run
+
+```sh
+for guide in standard combined
+do
+  python3 -m scripts.sweep_plume_wind --guide "$guide" \
+    --vehicle-speed 30 --wind-speed 20 30 80 --output-dir "build/$guide"
+  python3 -m scripts.coverage_vehicle --guide "$guide" \
+    --sweep "build/$guide" --check
+done
+python3 -m scripts.coverage_rear_wind --check
+```
+
+#### What happens if the air overtakes the exhaust?
+
+The standard calculation withholds 16 fields. All use a 64∶1
+outlet, 80 m/s wind and a vehicle at 30 m/s. The four designs
+share a pressure-matched subsonic discharge at 101.88 m/s. The
+two atmospheres are the 0 km reference at 288.15 K and a separate
+101,325 Pa case at 300 K. The [sensitivity table](coverage/vehicle_limits_v1.csv)
+keeps all assumptions and parent digests separate. Each refusal
+persists on three resolutions. Three changes per resolution and
+direction give 144 conditional results.
+
+- **Ahead.** The air moves downstream at 110 m/s. With the optional
+  `--velocity-deficit` assumption, the mixed exhaust accelerates
+  toward the air speed. The signed momentum excess
+  $\dot m (u-U)$ remains negative and constant. The mixing rate
+  uses the magnitude of the velocity difference. The option requires
+  purely axial flow, a continuum atmosphere and a pressure-matched
+  subsonic discharge slower than the air. At 0 km, winds of 79, 80 and
+  81 m/s from ahead give 10% paths of 1,944, 1,712 and 1,531 m.
+  The 80 m/s case gives a dilute tail of almost 55 km. As the speeds
+  approach equality, this shear-only model can give arbitrarily long
+  paths. Background turbulence, atmospheric variation and the vehicle
+  wake are absent. Treat the values as sensitivity results.
+- **Across.** The original sections intersect. Applying a minimum
+  bend radius of 1.05, 1.25 or 2 times the largest radius reached so
+  far slows air uptake. The same 0 km case gives 10% paths of
+  20.58, 20.61 and 20.81 m. These results depend on the assumed bend.
+
+Generate all 16 nominal examples together. Open `index.html` in the
+output directory. The 3D view of a very slender velocity deficit
+offers a **Widen view** toggle. This changes only the display.
+Downloads, dimensions and gas measurements stay at true scale.
+
+```sh
+python3 -m scripts.coverage_vehicle_limits --check \
+  --export-dir build/weak-wind
+```
+
 ### Straight wind between the listed speeds
 
 Open a [headwind](coverage/overview.html#velocity/ahead), a

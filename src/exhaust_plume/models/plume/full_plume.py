@@ -226,7 +226,13 @@ def _equations(case: FullPlumeCase, e: Discharge, *, forward_only: bool = False)
   if axial < 0. and not ((forward_only or isinstance(case, ObliqueTurnCase)) and transverse > 0.):
     raise ValueError('Use solve_counterflow for the forward portion of an opposed jet')
   ####
-  if axial >= j:
+  if case.velocity_deficit:
+    # At a pressure-matched exit, j is the exhaust speed. Keep the negative
+    # momentum excess m*(j-axial). Only the shear rate uses its magnitude.
+    if (e.branch not in ('unchoked', 'internal-shock') or e.mach >= 1. or transverse or axial <= j):
+      raise ValueError('Velocity deficit requires axial air faster than a pressure-matched subsonic discharge')
+    ####
+  elif axial >= j:
     raise ValueError('Coflow must be slower than the effective exhaust impulse per unit mass')
   ####
   re, ra = case.gas.specific_gas_constant_JpkgK, case.ambient_gas.specific_gas_constant_JpkgK
@@ -659,6 +665,9 @@ def solve_full_plume(case: FullPlumeCase, *, reference: AnnularTrain | None = No
   source = discharge(case)
   if isinstance(case.mixing, BendLimitedMixing) and source.branch not in ('unchoked', 'internal-shock'):
     raise ValueError('Use a bend limit only for a pressure-matched subsonic discharge')
+  ####
+  if case.velocity_deficit and source.branch not in ('unchoked', 'internal-shock'):
+    raise ValueError('Velocity deficit requires a pressure-matched subsonic discharge')
   ####
   core = solve_core(case, source, reference=reference)
   return _couple(case, core)

@@ -1,0 +1,60 @@
+{
+  "data_sha256": "6bcbb73e44afc03025cebacabe612d79a3b4e87f22a81a8cb6a6320b170d455d",
+  "geometry_sha256": "05bc38a9c5dba5f99f1ef7ee925eec5c8bf28f15b08d7860a9a58d55c09a6066",
+  "fields": 3305,
+  "forward": 369,
+  "open_ten": 369,
+  "partial": 0,
+  "complete_cells": 38232,
+  "shared_faces": 72288,
+  "files": 13364,
+  "components": 121258,
+  "annular_ends": 1119,
+  "triangles": 1712792412,
+  "meshes": 118322,
+  "max_inventory_error": 9.19205397353906e-8,
+  "max_mirror_gap": 3.375077994860476e-14,
+  "max_partition_gap": 3.4638958368304884e-14,
+  "volumes": {
+    "band": {
+      "meshes": 33034,
+      "peak": 0.004497123792626567,
+      "case_id": "alt-bell4-20km-mixed-radial-32-wy0.0-wz0.0-opposed-50.0"
+    },
+    "layer": {
+      "meshes": 6610,
+      "peak": 0.002432114358251747,
+      "case_id": "T2-cone64-G2-over-mixed-radial-32-wy0.0-wz0.0-opposed-50.0"
+    },
+    "core": {
+      "meshes": 2214,
+      "peak": 0.004469223171302383,
+      "case_id": "T2-bell-G2-P5-still-g1.4-t800"
+    },
+    "cell": {
+      "meshes": 76464,
+      "peak": 0.004369702212397297,
+      "case_id": "alt-bell-30km-mixed-radial-32-wy0.0-wz0.0-opposed-50.0"
+    }
+  },
+  "angles": {
+    "bearings": 3321,
+    "turns": 0,
+    "train_fields": 2088,
+    "forward_held": {
+      "outside-coflow-range": 8,
+      "section-overlap": 8
+    },
+    "turn_held": {},
+    "outcomes": {
+      "mixed-to-thresholds": 2936,
+      "counterflow-speed-limit": 369
+    }
+  },
+  "windows": {
+    "free": 72,
+    "partial": 0,
+    "meshed": 72,
+    "cells": 0
+  }
+}

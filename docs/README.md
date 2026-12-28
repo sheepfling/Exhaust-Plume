@@ -12,6 +12,12 @@ and versioned `plume.*` contracts remain stable.
 
 - [See straight and curved plumes together](coverage/pairs.html) for 21 circular nozzles.
   Select a gas region or a pressure cell to read its size and properties.
+- [Set wind from ahead or behind](coverage/rear_wind.html). See which
+  gas regions and shock trains fit before a forward cut. Compare
+  [three bearings](coverage/vehicle_standard.html) or include
+  [experimental pressure trains](coverage/vehicle_combined.html).
+  The [wind guide](full_plumes.md#moving-vehicle-across-the-sizing-guide)
+  explains the difference between a cut and a mixing endpoint.
 - [Compare plume sizes](coverage/sizes.html) across 9,732 settings in still air or crosswind.
   Choose a nozzle, gas and atmosphere in the [controlled sweep](coverage/gas.html).
   Explore the [other sizes and wind speeds](coverage/shapes.html),

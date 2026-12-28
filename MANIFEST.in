@@ -69,6 +69,7 @@ include scripts/coverage_train.py
 include src/exhaust_plume/products/coverage_train.html
 include src/exhaust_plume/products/coverage_full.html
 include src/exhaust_plume/products/plume_parts.html
+include src/exhaust_plume/products/plume_width.html
 include src/exhaust_plume/products/plume_pair.html
 include tests/src/models/plume/test_full_plume.py
 include tests/src/models/plume/test_pressure_transfer.py
@@ -179,6 +180,10 @@ include scripts/coverage_wind_view.js
 include scripts/coverage_wind_tools.js
 include scripts/coverage_signed_inlets.py
 include scripts/coverage_wind_sizes.py
+include scripts/coverage_vehicle.py
+include scripts/coverage_rear_wind.py
+include scripts/coverage_rear_wind.html
+include scripts/coverage_vehicle_limits.py
 include docs/coverage/wind_sizes_v1.csv
 include scripts/coverage_signed_inlets.html
 include tests/src/validation/test_signed_inlets.py

@@ -560,7 +560,9 @@ for(const flow of ['0','50','change']){
    const use=winds.some(w=>ref[w].route==='bulk'||ref[w].route==='rejected')
        &&winds.every(w=>entry?.fields[w]?.route==='train');
    assert.equal(o.base,use?entry.fields:ref);
-   const suffix=entry?.restart?.used?'-restart':entry?.budget?.used?'-march-'+entry.budget.method:entry?.startup?.used?'-'+entry.startup.selected:'';
+   const suffix=entry?.march_tail?.used?'-tail-'+entry.march_tail.method:
+     entry?.restart?.used?'-restart':entry?.budget?.used?'-march-'+entry.budget.method:
+     entry?.startup?.used?'-'+entry.startup.selected:'';
    assert.equal(o.method,use?'experimental-'+(entry.model||'mixed')+suffix:'standard');
    if(!use)continue;
    additions++;

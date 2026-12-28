@@ -43,6 +43,11 @@ checks on the integrated work. The December 16 inventory is historical.
   the decreasing conservative residual. The failed remesh remains in
   the decision history. Its proposed vertices stay outside the accepted
   solution. The sensitivity study regenerates separately.
+- The [wind and vehicle guide](full_plumes.md#reproduce-the-moving-nozzle-study)
+  checks 3,321 directions in each of two pressure treatments against
+  the original wind controls. Regenerate the [wind limits](coverage/rear_wind.html)
+  with `python3 -m scripts.coverage_rear_wind --check`. The underlying
+  pressure checks and gas thresholds use the same fixed discharge.
 - Rebuild the interactive demo with
   `python3 scripts/generate_visualization_demo.py --skip-stills`.
   Open `build/visualization-demo/index.html` locally.
