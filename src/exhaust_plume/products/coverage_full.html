@@ -1533,7 +1533,10 @@ function numbers(){
  const c=current,d=c.retained,open=c.plume_end_m==null,bulk=c.route==='bulk',crit=config.extent;
  const start=config.march.sonic_log_density_drop,pocket=config.march.mixed_handoff_diameters;
  const title=c.counterflow?'Forward gas only':(c.bend_control||pocket)?'Conditional geometry'+(open?' · incomplete':''):open?(c.route==='free'?'Expansion window only':'Incomplete calculation'):bulk?'Bulk estimate · shock train unresolved':c.route==='train'?'Repeated cells and mixed plume':'Pressure-matched discharge and mixed plume';
- const note=c.counterflow?.oblique?'Opposing air with crosswind. The cut uses only speed along the nozzle axis. The return flow remains unresolved.':
+ const note=c.counterflow?.oblique?'Opposing air with crosswind. '+
+  (c.counterflow.section_limited?'The bend limits the retained geometry. ':'The speed limit uses the nozzle axis. ')+
+  (c.counterflow.upwind_edge_m!=null?'Into the wind, the retained edge reaches '+metres(c.counterflow.upwind_edge_m)+' and the center reaches '+metres(c.counterflow.upwind_center_m)+'. ':'')+
+  'The return flow remains unresolved.':
   c.counterflow?'Wind toward the nozzle. Zero net impulse at '+metres(c.counterflow.zero_impulse_m)+'. The turn and returning gas remain unresolved.':
   open?(config.ambient_pressure_Pa===0?'Vacuum has no ambient mixing endpoint.':c.route==='free'?'The expansion stops at a display or model limit. No crosswind coupling or plume end is predicted.':'The solver stopped before establishing the endpoint.'):
   bulk?'The near field uses an approximate pressure adjustment.':'The end is defined by the selected mixing thresholds.';

@@ -67,10 +67,10 @@ def _chord_bounds(a, b, samples=None):
   normalized *after* interpolation. Passing endpoint pairs allows
   one-sided midpoints and gaps in a local concentration band.
 
-  Projection of the unit disk onto each axis is monotone along a
-  monotonically turning planar chord. The larger endpoint factor times
-  the linearly interpolated radius bounds this whole interval. Bisect
-  wherever this bound might noticeably exceed sampled support.
+  A normalized linear interpolation traverses a short great-circle arc.
+  The smallest absolute normal component lies at an endpoint or a zero
+  crossing. There the unit disk has its greatest projection onto the axis.
+  Use that factor times the linear radius and bisect loose bounds.
   """
   def projection(n):
     return np.sqrt(np.stack((n[:, 1]**2+n[:, 2]**2, n[:, 0]**2+n[:, 2]**2,
@@ -87,6 +87,7 @@ def _chord_bounds(a, b, samples=None):
   tol = max(1.e-8*float(radius.max()), 8*np.spacing(float(np.abs(centers).max())))
   while len(a):
     factor = np.maximum(projection(a[:, 4:]), projection(b[:, 4:]))
+    factor[a[:, 4:]*b[:, 4:] < 0.] = 1.
     lower = np.minimum(a[:, :3]-factor*a[:, 3:4], b[:, :3]-factor*b[:, 3:4])
     upper = np.maximum(a[:, :3]+factor*a[:, 3:4], b[:, :3]+factor*b[:, 3:4])
     refine = ((lower < low-tol) | (upper > high+tol)).any(axis=1)

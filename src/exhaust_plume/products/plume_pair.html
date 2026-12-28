@@ -183,6 +183,10 @@ function pressure(c){
 }
 reset('ends');
 row('ends','Pressure decay',members.map(pressure));
+if(wind.counterflow?.oblique&&wind.counterflow.upwind_edge_m!=null){
+ const a=wind.counterflow;
+ row('ends','Reach into oncoming air',['—',[m(a.upwind_edge_m)+' to edge',m(a.upwind_center_m)+' to furthest center']]);
+}
 row('ends','Mixing endpoint',members.map(c=>c.plume_end_m==null?['Unknown',c.stop]:[m(c.plume_end_m),c.extent_driver.join(' · ')]));
 row('ends','Last center (x, y, z) m',members.map(c=>xyz(c.retained.tip_center_m)));
 row('ends','Last retained path',members.map(c=>m(c.retained.path_length_m)));

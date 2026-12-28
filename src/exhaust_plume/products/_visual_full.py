@@ -29,7 +29,7 @@ from exhaust_plume.products.full_regions import (
 from exhaust_plume.products.plume_cells import cell_balances
 from exhaust_plume.products.plume_concentration import CONCENTRATIONS, concentration_regions
 from exhaust_plume.products.plume_gas import audit_gas, point_gas, stream_basis
-from exhaust_plume.products.plume_inventory import PlumeInventory, spatial_inventory
+from exhaust_plume.products.plume_inventory import PlumeInventory, spatial_inventory, upwind_extents
 from exhaust_plume.products.plume_thresholds import GasLimit, select_gas, selection_svg
 
 
@@ -152,6 +152,7 @@ def full_record(flow: PlumeFlow, *, regions=None, inventory: PlumeInventory | No
   if isinstance(case, CounterflowCase):
     z = forward_limit(case, src)
     opposed['counterflow'] = {
+      **upwind_extents(flow, regions),
       'section_limited': flow.stop == 'counterflow-section-limit',
       'oblique': bool(case.crosswind_speed), 'axial_opposition_mps': z.opposing_mps,
       'transverse_mps': case.crosswind_speed, 'mean_speed_component': 'nozzle +x',
@@ -278,6 +279,12 @@ def sizing_summary(record: dict) -> str:
     if 'counterflow' in record:
       z = record['counterflow']
       lines.append(f"Forward gas only. Axial limit {z['speed_limit_mps']:.5g} m/s at arc {z['forward_limit_m']:.5g} m.")
+      if z.get('oblique'):
+        lines.append(f"Into oncoming air   {z['upwind_center_m']:.5g} m to farthest center"
+                     f"   {z['upwind_edge_m']:.5g} m to farthest retained edge")
+        lines.append('Contour reach into the air   '+'   '.join(
+          f">={100*p['mass_fraction']:g}% {p['upwind_edge_m']:.5g} m" for p in z['upwind_contours']))
+      ####
       if z.get('section_limited'):
         lines.append('Stopped earlier to keep a unique normal section. No overlapping tail is included.')
       ####

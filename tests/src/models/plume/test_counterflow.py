@@ -15,10 +15,11 @@ from exhaust_plume.models.plume.full_plume import solve_full_plume, still_air_co
 from exhaust_plume.models.plume.full_source import FullPlumeCase, discharge
 from exhaust_plume.products import visual_cli
 from exhaust_plume.products._visual_full import sizing_summary
-from exhaust_plume.products.full_regions import sample_xyz
+from exhaust_plume.products.full_regions import _chord_bounds, sample_xyz
 from exhaust_plume.products.plume_cells import cell_balances
+from exhaust_plume.products.plume_concentration import concentration_regions
 from exhaust_plume.products.plume_gas import audit_gas
-from exhaust_plume.products.plume_inventory import spatial_inventory
+from exhaust_plume.products.plume_inventory import projected_bounds, spatial_inventory, upwind_extents
 
 FIXTURE = Path(__file__).resolve().parents[4]/'fixtures/products/visual_full_v1.json'
 
@@ -306,7 +307,7 @@ def test_cli_signed_vector_round_trip_preserves_the_early_stop(tmp_path):
     assert r['counterflow']['section_limited'] and r['counterflow']['last_mean_mps'] > 50.
     assert r['counterflow']['transverse_mps'] == 50.
     summary = sizing_summary(r)
-    assert 'A + marks a contour' in summary
+    assert 'A + marks a contour' in summary and 'Contour reach into the air' in summary
     for p in r['concentration_regions']:
       if p['volume_m3'] > 0.:
         label = f">={100*p['mass_fraction']:g}%"
@@ -318,5 +319,72 @@ def test_cli_signed_vector_round_trip_preserves_the_early_stop(tmp_path):
   ####
   for key in ('config', 'source_digest_sha256', 'counterflow', 'audit', 'retained'):
     assert records[0][key] == records[1][key]
+  ####
+####
+
+
+def test_oblique_projection_includes_the_sides_and_midpoint_jumps(still):
+  a = with_counterflow(still, 50., crosswind_mps=(30., 40.)).flow
+  b = with_counterflow(still, 50., crosswind_mps=(-40., 30.)).flow
+  cuts = concentration_regions(a)
+  x = upwind_extents(a, cuts)
+  y = upwind_extents(b, concentration_regions(b))
+  assert x['upwind_edge_m'] == pytest.approx(y['upwind_edge_m'], rel=1.e-8)
+  assert x['upwind_center_m'] < x['upwind_edge_m']
+  assert x['upwind_center_m'] == pytest.approx(y['upwind_center_m'], rel=1.e-8)
+  axis = np.array(x['upwind_direction'])
+  s = a.sections
+  assert np.linalg.norm(axis) == pytest.approx(1.)
+  for r, observed in zip(cuts, x['upwind_contours'], strict=True):
+    low, high = projected_bounds(a, (50., -30., -40.), r)
+    assert high == observed['upwind_edge_m']
+    assert projected_bounds(a, (-5., 3., 4.), r) == pytest.approx((-high, -low), abs=1.e-7)
+    for f in (0., .25, .5, .75, 1.):
+      c = (1.-f)*s.center_m[:-1]+f*s.center_m[1:]
+      normal = (1.-f)*s.tangent[:-1]+f*s.tangent[1:]
+      factor = np.linalg.norm(np.cross(normal, axis), axis=1)/np.linalg.norm(normal, axis=1)
+      if f == .5:
+        radius = np.maximum(r.upstream_mid_radius_m, r.downstream_mid_radius_m)
+      elif f < .5:
+        radius = (1.-2.*f)*r.radius_m[:-1]+2.*f*r.upstream_mid_radius_m
+      else:
+        radius = (2.-2.*f)*r.downstream_mid_radius_m+(2.*f-1.)*r.radius_m[1:]
+      ####
+      occupied = radius > 0.
+      assert np.all((c@axis+radius*factor)[occupied] <= high+1.e-10)
+      assert np.all((c@axis-radius*factor)[occupied] >= low-1.e-10)
+    ####
+  ####
+  with pytest.raises(ValueError, match='opposing'):
+    upwind_extents(still, concentration_regions(still))
+  ####
+  with pytest.raises(ValueError, match='projection'):
+    projected_bounds(a, (0., 0., 0.))
+  ####
+  with pytest.raises(ValueError, match='arc grid'):
+    projected_bounds(still, (1., 0., 0.), cuts[0])
+  ####
+####
+
+
+def test_bound_includes_a_disk_perpendicular_to_the_projection_inside_a_chord():
+  # Endpoint projections are at most 0.8. The interpolated normal crosses zero in x
+  # away from the midpoint. The swept support reaches 1 inside the chord.
+  a = np.array([[0., 0., 0., 1., -.6, .8, 0.]])
+  b = np.array([[0., 2., 0., 1., .8, .6, 0.]])
+  lo, hi = _chord_bounds(a, b)
+  assert 1. <= hi[0] <= 1.+1.e-8 and -1.-1.e-8 <= lo[0] <= -1.
+####
+
+
+def test_axial_extent_traces_the_last_occupied_half_chord(still):
+  jet = with_counterflow(still, 10.).flow
+  cuts = concentration_regions(jet)
+  x = upwind_extents(jet, cuts)
+  assert x['upwind_center_at_cut']
+  assert x['upwind_center_m'] == x['upwind_edge_m'] == jet.sections.arc_m[-1]
+  for c, measured in zip(cuts, x['upwind_contours'], strict=True):
+    assert measured['upwind_edge_m'] == c.last_arc_m
+    assert projected_bounds(jet, (1., 0., 0.), c) == pytest.approx((0., c.last_arc_m))
   ####
 ####

@@ -120,17 +120,83 @@ def _envelope(trace):
 ####
 
 
-def _part_bounds(s, shell, ids):
+def _part_bounds(s, shell, ids, *, frame=None):
   """Use only occupied half chords. Keep the two traces of a radial jump distinct."""
   def samples(k, radii):
     left, right = k//2, (k+1)//2
     centers = .5*(s.center_m[left]+s.center_m[right])
     normals = .5*(s.tangent[left]+s.tangent[right])
+    if frame is not None:
+      centers, normals = centers@frame, normals@frame
+    ####
     return np.column_stack((centers, radii, normals))
   ####
 
   lo, hi = _chord_bounds(samples(ids, shell[ids, 0]), samples(ids+1, shell[ids, 1]))
   return dict(bounds_min_m=lo, bounds_max_m=hi)
+####
+
+
+def projected_bounds(
+  flow: PlumeFlow,
+  direction: tuple[float, float, float],
+  region: ConcentrationRegion | None = None,
+) -> tuple[float, float]:
+  """Enclose the gas along a unit direction through the nozzle center, in metres.
+
+  Direction is normalized. For the distance into the oncoming air, supply
+  the negative of the nozzle-frame wind. Project each tilted disk including
+  its radius and the two traces of each concentration jump. Ignore empty
+  portions beyond the end of the selected contour.
+  """
+  v = np.asarray(direction, dtype=float)
+  if v.shape != (3,) or not np.isfinite(v).all() or not np.any(v):
+    raise ValueError('Choose a finite, nonzero projection direction')
+  ####
+  s = flow.sections
+  if region is not None and not np.array_equal(region.arc_m, s.arc_m):
+    raise ValueError('Concentration and plume must share an arc grid')
+  ####
+  shell = _envelope(s.radius_m if region is None else region)
+  ids = np.flatnonzero(np.any(shell > 0., axis=1))
+  if not len(ids):
+    raise ValueError('No occupied sections in the selected region')
+  ####
+  v = v/np.max(np.abs(v))
+  v /= np.linalg.norm(v)
+  side = np.cross(v, np.eye(3)[np.argmin(np.abs(v))])
+  side /= np.linalg.norm(side)
+  frame = np.column_stack((v, side, np.cross(v, side)))
+  limits = _part_bounds(s, shell, ids, frame=frame)
+  return limits['bounds_min_m'][0], limits['bounds_max_m'][0]
+####
+
+
+def upwind_extents(flow: PlumeFlow, regions: tuple[ConcentrationRegion, ...]) -> dict:
+  """Separate the furthest center from the edge of gas on the upstream side."""
+  if flow.case.wind_mps[0] >= 0.:
+    raise ValueError('Choose wind with an opposing component')
+  ####
+  wind = flow.case.wind_mps
+  upstream = (-wind[0], -wind[1], -wind[2])
+  unit = np.asarray(upstream)/flow.case.wind_speed
+  s = flow.sections
+  advance = s.center_m@unit
+  i = int(np.argmax(advance))
+  if flow.case.crosswind_speed:
+    outer = projected_bounds(flow, upstream)[1]
+    edges = [projected_bounds(flow, upstream, r)[1] for r in regions]
+  else:
+    outer = float(s.arc_m[-1])
+    edges = [r.last_arc_m for r in regions]
+  ####
+  return {
+    'upwind_direction': unit.tolist(), 'upwind_center_m': float(advance[i]),
+    'upwind_center_at_arc_m': float(s.arc_m[i]), 'upwind_center_at_cut': i == len(advance)-1,
+    'upwind_edge_m': outer, 'upwind_contours': [
+      {'mass_fraction': r.mass_fraction, 'upwind_edge_m': x} for r, x in zip(regions, edges, strict=True)
+    ],
+  }
 ####
 
 
