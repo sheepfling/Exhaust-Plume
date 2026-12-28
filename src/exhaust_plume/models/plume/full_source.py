@@ -720,6 +720,54 @@ class FullPlumeCase(_FiniteModel):
 ####
 
 
+class ObliqueTurnCase(FullPlumeCase):
+  """Opt into advection past zero axial velocity in an unobstructed transverse stream.
+
+  The total momentum stays nonzero. Only the fully transferred jet may
+  turn back. This is a free plume, with no vehicle, wall or recirculation.
+  """
+
+  oblique_turn: Literal['after-transfer']
+
+  def _check_axial_wind(self) -> None:
+    if self.wind_mps[0] >= 0. or not self.crosswind_speed or not self.mixing.crossflow_coefficient:
+      raise ValueError('An oblique turn requires opposing air, transverse air and positive transverse entrainment')
+    ####
+    if isinstance(self.mixing, BendLimitedMixing):
+      raise ValueError('An oblique turn cannot impose a minimum bend radius')
+    ####
+    if self.profile is None or not self.profile.local_limits:
+      raise ValueError('An oblique turn requires local mixing limits on every ring')
+    ####
+    kn = self.ambient_knudsen
+    if kn is None or kn > self.knudsen_limit:
+      raise ValueError('An oblique turn requires a continuum atmosphere')
+    ####
+  ####
+
+  @classmethod
+  def from_still(cls, case: FullPlumeCase, speed_mps: float, *, crosswind_mps: tuple[float, float]) -> ObliqueTurnCase:
+    if case.wind_speed or not isfinite(speed_mps) or speed_mps <= 0.:
+      raise ValueError('Start in still air and supply a positive opposing speed')
+    ####
+    wind = (-float(speed_mps), *map(float, crosswind_mps))
+    return cls.model_validate(dict(case.model_dump(), case_id=case.case_id+cls._suffix(wind),
+                                   wind_mps=wind, oblique_turn='after-transfer'))
+  ####
+
+  @staticmethod
+  def _suffix(wind: tuple[float, ...]) -> str:
+    return '-turn-'+'-'.join(str(v) for v in wind)
+  ####
+
+  def still_case(self) -> FullPlumeCase:
+    raw = self.model_dump(exclude={'oblique_turn'})
+    raw['case_id'] = self.case_id.removesuffix(self._suffix(self.wind_mps))
+    return FullPlumeCase.model_validate(dict(raw, wind_mps=(0., 0., 0.)))
+  ####
+####
+
+
 @dataclass(frozen=True)
 class Discharge:
   """Actual modeled exit and the ideal choked design point used for screening."""

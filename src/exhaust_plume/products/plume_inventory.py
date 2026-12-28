@@ -172,6 +172,30 @@ def projected_bounds(
 ####
 
 
+def turn_extents(flow: PlumeFlow) -> dict:
+  """Separate the nozzle-axis reversal, the largest reach and final displacement."""
+  s, case = flow.sections, flow.case
+  if case.wind_mps[0] >= 0. or not case.crosswind_speed:
+    raise ValueError('Require simultaneous transverse and opposing air')
+  ####
+  i = int(np.argmax(s.center_m[:, 0]))
+  reached = s.tangent[-1, 0] <= 1.e-10
+  if reached and abs(s.tangent[i, 0]) > 1.e-8:
+    raise ValueError('The axial turn requires an explicit section')
+  ####
+  low, high = projected_bounds(flow, (1., 0., 0.))
+  return {
+    'turn_m': float(s.arc_m[i]) if reached else None, 'turn_reached': bool(reached),
+    'turn_drift_m': float(np.linalg.norm(s.center_m[i, 1:])) if reached else None,
+    'turn_diameter_m': 2.*float(s.radius_m[i]) if reached else None,
+    'maximum_center_x_m': float(s.center_m[i, 0]), 'maximum_center_at_m': float(s.arc_m[i]),
+    'minimum_edge_x_m': low, 'maximum_edge_x_m': high,
+    'final_center_x_m': float(s.center_m[-1, 0]), 'final_drift_m': float(np.linalg.norm(s.center_m[-1, 1:])),
+    'axial_reversal': bool(s.tangent[-1, 0] < -1.e-10), 'recirculation_resolved': False,
+  }
+####
+
+
 def upwind_extents(flow: PlumeFlow, regions: tuple[ConcentrationRegion, ...]) -> dict:
   """Separate the furthest center from the edge of gas on the upstream side."""
   if flow.case.wind_mps[0] >= 0.:

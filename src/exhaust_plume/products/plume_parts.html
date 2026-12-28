@@ -556,8 +556,26 @@ function initialize(){
  if(cellsOnly){
   $('title').append(' · Pressure cells');
   set('all','All cells');
-  msg.push('Only the unmixed pressure cells are included. The mixing layer continues to '+unit(info.plume_end_m)+'. Peak departure is the largest absolute pressure difference from ambient in any ring, divided by ambient pressure. The final two cycles each stay within 1%.')
+  msg.push('Only the unmixed core is included.'+(info.plume_end_m?' The mixing layer continues to '+unit(info.plume_end_m)+'.':'')+
+    ' Peak departure is the largest absolute pressure difference from ambient in any ring, divided by ambient pressure.'+
+    (info.shock_end_m?' The final two cycles each stay within 1%.':''))
  }
+ if(info.oblique_turn){
+  $('title').append(' · Oblique wind');
+  msg.push('Free plume in an unobstructed stream. No vehicle or recirculation is modeled. '+
+   (info.turn_m?'The center turns back '+unit(info.turn_m)+' along the plume.':'The center does not turn before this limit.')+
+   ' Furthest center along the nozzle axis '+unit(info.maximum_center_x_m)+'.')
+ }
+ if(info.forward_only){
+  $('title').append(' · Forward portion');
+  $('end').previousElementSibling.textContent='Retained path';
+  msg.push('The forward calculation omits the returning gas. A flat cap marks a cut through the jet.');
+  if(info.minimum_exhaust_fraction&&info.reaches_retained_edge)msg.push('This concentration is still present at the cut.');
+  if(route==='train'&&!info.shock_end_m)msg.push(info.completed_cells+' complete cycles fit. Pressure decay remains unresolved.'+
+    (info.partition==='exhaust-bands'?'':' The partial cell is separate from the count.'))
+ }
+ if(info.overexpanded)msg.push('The model assumes an attached, overexpanded discharge.');
+ if(info.censored_pressure_trials)msg.push(info.censored_pressure_trials+' of '+info.pressure_trial_count+' pressure checks end early.');
  if(info.estimate_method==='diameter-similarity'){
   $('case').prepend('Similarity estimate · ');
   msg.push('Resized from a '+unit(info.reference_exit_diameter_m)+' exit with the original gas states and cell count.')
@@ -591,7 +609,8 @@ function initialize(){
   set('meanNote','One color per region. Minima, maxima and volume means refer to the whole gas region on the full grid, including when viewing half its geometry.');
   set('source','Nozzle frame · metres · '+info.frame_id+' · Orthographic view. Simplified surfaces. GLBs include every region in this partition.');
   const notes=[];
-  if(info.color_winds_mps?.length>1)notes.push('Both wind settings use the same color scale.');
+  if(info.color_velocities_mps?.length===3)notes.push('All three directions use the same color scale.');
+  else if(info.color_winds_mps?.length>1)notes.push('The selected winds share a color scale.');
   if(info.temperature_caution)notes.push('Some modeled gas is colder than 100 K.');
   if(info.scale_caution)notes.push('This size extrapolates a uniform atmosphere over a large distance.');
   if(info.partition==='exhaust-bands')notes.push('Concentration bands are disjoint. The pressure cell count describes the same flow.');
@@ -608,7 +627,7 @@ function initialize(){
   set('near','10% detail');
   $('part').add(new Option('At least 10% exhaust',-2));
  }else if(info.completed_cells)set('near','Shock train');
- if(info.completed_cells&&info.core)$('part').add(new Option('Unmixed core · all cells',-2));
+ if(info.completed_cells&&info.core)$('part').add(new Option(info.forward_only&&!info.shock_end_m?'Unmixed core · including partial cell':'Unmixed core · all cells',-2));
  for(const p of [{i:-1,name:pockets?'All matching gas':'All retained gas',key:'retained'},...parts()]){
   $('part').add(new Option(p.name,p.i));
   const b=document.createElement('button');

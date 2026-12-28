@@ -8,6 +8,7 @@ from struct import pack
 
 import numpy as np
 
+from exhaust_plume.models.plume.full_source import ObliqueTurnCase
 from exhaust_plume.models.shock_train.mixed import MixedStart, RampedStart, SonicFaceStart, TwoSidedStart
 from exhaust_plume.products.full_regions import PlumeFlow, axis_and_rim, section_frame, state_ranges
 from exhaust_plume.products.plume_concentration import ConcentrationRegion, concentration_regions
@@ -20,6 +21,24 @@ _PALETTE = np.array([[25, 33, 82], [33, 92, 149], [19, 151, 151], [123, 205, 137
 _PRESSURE = np.array([[26, 56, 129], [51, 141, 189], [211, 237, 234], [248, 164, 69], [173, 43, 28]])/255
 
 
+def wind_metadata(flow: PlumeFlow) -> dict:
+  """Distinguish an imposed cut from an advected plume on the exported mesh."""
+  if flow.case.wind_mps[0] >= 0.:
+    return {}
+  ####
+  free = isinstance(flow.case, ObliqueTurnCase)
+  info = {'wind_mps': flow.case.wind_mps, 'forward_only': not free,
+          'oblique_turn': free, 'recirculation_resolved': False}
+  if free:
+    i = int(np.argmax(flow.sections.center_m[:, 0]))
+    turned = flow.sections.tangent[-1, 0] <= 1.e-10
+    info.update(maximum_center_x_m=float(flow.sections.center_m[i, 0]),
+                turn_m=float(flow.sections.arc_m[i]) if turned else None)
+  ####
+  return info
+####
+
+
 def display_indices(flow: PlumeFlow, per_cell: int = 28, tail: int = 100) -> np.ndarray:
   """Keep rims, near-field limits, all shared stations and the maximum width."""
   s = flow.sections
@@ -29,6 +48,11 @@ def display_indices(flow: PlumeFlow, per_cell: int = 28, tail: int = 100) -> np.
     return np.arange(last+1)
   ####
   ids = {0, last, near, int(np.argmax(s.radius_m))}
+  if isinstance(flow.case, ObliqueTurnCase):
+    # Keep the full turn even when arc spacing grows sharply downstream.
+    ids.update(range(near, last+1))
+    ids.add(int(np.argmax(s.center_m[:, 0])))
+  ####
 
   def span(i, j, count):
     if j > i:
@@ -265,6 +289,7 @@ def plume_glb(flow: PlumeFlow, *, channel: str = 'temperature', cutaway: bool = 
     np.column_stack((np.full(perimeter, len(positions)-1), end+a0, end+b0)),
   ))
   return _binary_mesh(positions, colors, faces, {
+    **wind_metadata(flow),
     **({'sonic_inlet': True} if isinstance(flow.case.march, SonicFaceStart) else {}),
     **({'axial_relaxation': 'two-sided'} if isinstance(flow.case.march, TwoSidedStart) else {}),
     **({'pressure_ramp_steps_per_ring': flow.case.march.pressure_ramp_steps_per_ring}

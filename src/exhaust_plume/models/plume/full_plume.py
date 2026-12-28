@@ -1,4 +1,4 @@
-"""Section-conservative steady plume in a uniform following or transverse stream.
+"""Section-conservative steady plume in a uniform stream.
 
 The mixed plume transports entrained momentum and total enthalpy. Its
 shrinking pure core uses local circular sections from the near-field solve.
@@ -8,14 +8,16 @@ This integral approximation does not resolve asymmetric shock surfaces.
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from math import exp, hypot, log, pi, sqrt
+from math import exp, hypot, log, log1p, pi, sqrt
 
 import numpy as np
 from scipy.integrate import solve_ivp
 
 from exhaust_plume.models.plume.full_core import CoreFlow, solve_core
 from exhaust_plume.models.plume.full_profile import LayerRings, local_dilution, radial_layer
-from exhaust_plume.models.plume.full_source import AlignedMixing, BendLimitedMixing, Discharge, FullPlumeCase, discharge
+from exhaust_plume.models.plume.full_source import (
+  AlignedMixing, BendLimitedMixing, Discharge, FullPlumeCase, ObliqueTurnCase, discharge,
+)
 from exhaust_plume.models.shock_train.annular import AnnularTrain
 
 
@@ -116,6 +118,53 @@ class PlumeFlow:
 ####
 
 
+class TurnBeforeTransferError(ValueError):
+  """An active pressure core would have to continue through zero axial impulse."""
+####
+
+
+class ReverseRingError(ValueError):
+  """The returning jet may have opposing velocities on the same disk."""
+####
+
+
+def _turn_limits(case: ObliqueTurnCase, source: Discharge) -> dict[str, float]:
+  """Certify positive profile speeds through and beyond the turn.
+
+  Write b for the bulk source fraction and f for the local fraction.
+  Once the source axis points against the tangent, the signed local
+  projection times the mean speed is K + f D, with K = |W|² - b h,
+  D = b |J-W|² - h and h = |W|² - J·W. Here K is positive. When D
+  is negative, f <= b / critical gives a quadratic lower bound. Check
+  its minimum over the entire returning branch, even past the last disk.
+  """
+  profile = case.profile
+  if profile is None or not profile.local_limits:
+    raise ValueError('An oblique turn requires local limits')
+  ####
+  j, u = source.impulse_mps, -case.wind_mps[0]
+  w2 = case.wind_speed**2
+  h, relative2 = w2+j*u, (j+u)**2+case.crosswind_speed**2
+  critical = .5*(1.+profile.rim_fraction)
+  b = min(u/(j+u), .5*(1.+critical)*h/relative2)
+  if w2-b*h+b/critical*(b*relative2-h) <= 64.*np.spacing(w2):
+    raise ReverseRingError('Cannot certify positive flow through the returning disks')
+  ####
+  events = local_dilution(case, source)
+  # Before air points along the jet the profile clips negative air
+  # projection. The unclipped tail polynomials certify recovery only
+  # from the zero of that projection onward.
+  start = log1p(j*u/w2)
+  if max(events.values()) <= start:
+    raise ValueError('The specified limits precede the positive air projection')
+  ####
+  for key in ('temperature', 'relative-speed'):
+    events[key] = max(events[key], start)
+  ####
+  return events
+####
+
+
 def terminal_dilution(case: FullPlumeCase, source: Discharge) -> dict[str, float]:
   """Required log(total / source mass) to stay within each bulk threshold.
 
@@ -123,6 +172,9 @@ def terminal_dilution(case: FullPlumeCase, source: Discharge) -> dict[str, float
   then fall. Starting at infinite dilution, find the FIRST violation as
   source fraction increases. This gives the last crossing downstream.
   """
+  if isinstance(case, ObliqueTurnCase):
+    return _turn_limits(case, source)
+  ####
   if case.wind_mps[0] < 0.:
     raise ValueError('Use solve_counterflow for the forward portion of an opposed jet')
   ####
@@ -171,7 +223,7 @@ def _equations(case: FullPlumeCase, e: Discharge, *, forward_only: bool = False)
   D, m, j = e.diameter_m, e.mass_flow_kgps, e.impulse_mps
   pa, ta, w = case.ambient_pressure_Pa, case.ambient_temperature_K, case.wind_speed
   axial, transverse = case.wind_mps[0], case.crosswind_speed
-  if axial < 0. and not (forward_only and transverse > 0.):
+  if axial < 0. and not ((forward_only or isinstance(case, ObliqueTurnCase)) and transverse > 0.):
     raise ValueError('Use solve_counterflow for the forward portion of an opposed jet')
   ####
   if axial >= j:
@@ -228,6 +280,21 @@ def _integrate(rhs, grid, initial):
     raise ValueError('Failed to integrate plume entrainment and centerline')
   ####
   return np.asarray(sol.y)
+####
+
+
+def oblique_decay_distance(case: ObliqueTurnCase, rings: int, reference_end_m: float) -> float | None:
+  """Withhold any pressure trial still carrying an active core through the turn."""
+  adjusted = case.model_copy(update={'march': case.march.model_copy(update={'rings': rings})})
+  e = discharge(adjusted)
+  rhs, _ = _equations(adjusted, e)
+  path = _integrate(rhs, np.array((0., reference_end_m/e.diameter_m)), np.zeros(4))
+  arc = float(path[0, -1]*e.diameter_m)
+  limit = case.extent.max_arc_length_m
+  if path[3, -1] >= log1p(e.impulse_mps/-case.wind_mps[0]) or (limit is not None and arc > limit):
+    return None
+  ####
+  return arc
 ####
 
 
@@ -312,6 +379,19 @@ def _trajectory(case: FullPlumeCase, core: CoreFlow, extra_dilutions: tuple[floa
   s, x, y, q = near
   scale = _core_scale(case, core, q)
   drivers = ()
+  if isinstance(case, ObliqueTurnCase):
+    if not core.has_tail:
+      raise TurnBeforeTransferError('The pressure core must transfer before the turn')
+    ####
+    u = -case.wind_mps[0]
+    # Two distinct extrema, in the wind and nozzle frames respectively.
+    upwind = log1p(j*u/case.wind_speed**2)
+    turn = log1p(j/u)
+    if q[-1] >= turn:
+      raise TurnBeforeTransferError('The pressure core would reach the axial turn before transfer')
+    ####
+    extra_dilutions = (*extra_dilutions, upwind, turn)
+  ####
   if core.has_tail:
     events = terminal_dilution(case, e)
     events['core-transfer'] = float(q[-1])
@@ -391,6 +471,52 @@ class SweepOverlapError(ValueError):
 ####
 
 
+def _ordered_fan(delta, tangent, rate, radius):
+  """Sufficient bound within one cone of forward directions."""
+  bound = rate*np.maximum.accumulate(radius)[1:]
+  return (np.all(np.einsum('ij,ij->i', delta, tangent[:-1]) > bound)
+          and np.all(delta @ tangent[-1] > bound*(tangent[1:] @ tangent[-1])))
+####
+
+
+def _ordered_turn(s: PlumeSections, delta, bound, rate):
+  """Certify wider turns in overlapping cones before the pairwise fallback.
+
+  For later chords in [i, j), every tangent is a positive combination
+  of the two limiting rays. Every center increment in this block must
+  advance on both rays. Test all earlier disks against the two planes
+  through center i. By convexity the endpoint tests enclose the entire
+  earlier chord, using the same radius bound as the pairwise check.
+  Start the local fan at the first inconclusive chord so no pair is lost.
+  """
+  c, t = s.center_m, s.tangent
+  angle = np.arctan2(np.linalg.norm(t[:, 1:], axis=1), t[:, 0])
+  edges = np.unique(np.searchsorted(angle, np.arange(0., angle[-1], pi/24)))
+  for i, j in zip(edges, np.r_[edges[1:], len(t)-1], strict=True):
+    if i == j:
+      continue
+    ####
+    k = i
+    for ray in (t[i], t[j]):
+      if np.any(delta[i:j] @ ray <= 0.):
+        return False
+      ####
+      # A chord is excluded only after passing on both rays.
+      d = (c[i]-c[:i+1]) @ ray
+      extent = np.linalg.norm(np.cross(t[:i+1], ray), axis=1)
+      weak = np.flatnonzero((d[:-1] <= bound[:i]*extent[:-1]) | (d[1:] <= bound[:i]*extent[1:]))
+      if weak.size:
+        k = min(k, int(weak[0]))
+      ####
+    ####
+    if t[k] @ t[j] <= 0. or not _ordered_fan(delta[k:j], t[k:j+1], rate[k:j], s.radius_m[k:j+1]):
+      return False
+    ####
+  ####
+  return True
+####
+
+
 def _separated_disks(s: PlumeSections, cosine: np.ndarray, sine: np.ndarray) -> bool:
   """Tighter certificate when the linear-time bound across future turns fails.
 
@@ -413,6 +539,9 @@ def _separated_disks(s: PlumeSections, cosine: np.ndarray, sine: np.ndarray) -> 
   # Within a chord the positive parameter difference factors out.
   if np.any(np.minimum(dot(delta, t[:-1]), dot(delta, t[1:])) <= bound*sine):
     return False
+  ####
+  if t[-1, 0] < 0. and _ordered_turn(s, delta, bound, 2*sine/(1+cosine)):
+    return True
   ####
   for i, limit in enumerate(bound[:-1]):
     future = t[i+1:]
@@ -451,12 +580,11 @@ def _sweep_check(s: PlumeSections, *, linear_only: bool = False) -> float:
   sine = np.linalg.norm(np.cross(a, b), axis=1)
   cosine = np.einsum('ij,ij->i', a, b)
   rate = 2*sine/(1+cosine)
-  bound = rate*np.maximum.accumulate(s.radius_m)[1:]
   if np.any(cosine <= 0.) or np.any(np.diff(t[:, 0]) > 1.e-12):
     raise ValueError('Invalid turn in the swept plume')
   ####
-  if (np.any(np.einsum('ij,ij->i', delta, a) <= bound)
-      or np.any(delta @ t[-1] <= bound*(b @ t[-1]))) and (linear_only or not _separated_disks(s, cosine, sine)):
+  if ((t[-1, 0] < 0. or not _ordered_fan(delta, t, rate, s.radius_m))
+      and (linear_only or not _separated_disks(s, cosine, sine))):
     raise SweepOverlapError('Cannot certify a single-valued sweep under this crosswind')
   ####
   return float(np.max(rate*np.maximum(s.radius_m[1:], s.radius_m[:-1])/np.diff(s.arc_m)))
@@ -525,7 +653,7 @@ def audit_plume(case: FullPlumeCase, core: CoreFlow, s: PlumeSections, profile: 
 
 def solve_full_plume(case: FullPlumeCase, *, reference: AnnularTrain | None = None) -> PlumeFlow:
   """Solve a case and audit its actual geometry before exposing any results."""
-  if case.wind_mps[0] < 0.:
+  if case.wind_mps[0] < 0. and not isinstance(case, ObliqueTurnCase):
     raise ValueError('Use solve_counterflow for the forward portion of an opposed jet')
   ####
   source = discharge(case)

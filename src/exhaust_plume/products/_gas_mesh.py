@@ -15,7 +15,7 @@ from pathlib import Path
 import numpy as np
 
 from exhaust_plume.contracts import canonical_digest
-from exhaust_plume.products._full_mesh import CHANNELS, _binary_parts, _colors
+from exhaust_plume.products._full_mesh import CHANNELS, _binary_parts, _colors, wind_metadata
 from exhaust_plume.products._gas_components import _fields, _planes, boundaries
 from exhaust_plume.products._plume_parts import _join, _measure
 from exhaust_plume.products.full_regions import PlumeFlow, radial_edges, section_frame
@@ -234,6 +234,7 @@ def _surfaces(flow, report):
 
 def _descriptor(flow, report, key, limits, segments):
   info = {k: report[k] for k in ('case_id', 'route', 'stop', 'conditions', 'rule', 'reaches_retained_edge')}
+  info.update(wind_metadata(flow))
   info.update(source_digest_sha256=report['input_sha256'], units='m', frame_id=flow.case.frame_id,
               model='full-plume-v1', applicability='exploratory', production_claim_allowed=False,
               channel=key, range=limits, sampled_preview=True, ring_segments=segments, part='selection')

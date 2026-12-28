@@ -1532,8 +1532,11 @@ function windComparison(c){
 function numbers(){
  const c=current,d=c.retained,open=c.plume_end_m==null,bulk=c.route==='bulk',crit=config.extent;
  const start=config.march.sonic_log_density_drop,pocket=config.march.mixed_handoff_diameters;
- const title=c.counterflow?'Forward gas only':(c.bend_control||pocket)?'Conditional geometry'+(open?' · incomplete':''):open?(c.route==='free'?'Expansion window only':'Incomplete calculation'):bulk?'Bulk estimate · shock train unresolved':c.route==='train'?'Repeated cells and mixed plume':'Pressure-matched discharge and mixed plume';
- const note=c.counterflow?.oblique?'Opposing air with crosswind. '+
+ const title=c.oblique_turn?'Free plume in oblique air':c.counterflow?'Forward gas only':(c.bend_control||pocket)?'Conditional geometry'+(open?' · incomplete':''):open?(c.route==='free'?'Expansion window only':'Incomplete calculation'):bulk?'Bulk estimate · shock train unresolved':c.route==='train'?'Repeated cells and mixed plume':'Pressure-matched discharge and mixed plume';
+ const note=c.oblique_turn?'Oblique wind in open air. No vehicle, recirculation or pressure feedback. '+
+  (c.oblique_turn.turn_reached?'The centerline turns back at '+metres(c.oblique_turn.turn_m)+' along the plume. ':'No turn within this field. ')+
+  'Furthest along the nozzle axis, '+metres(c.oblique_turn.maximum_center_x_m)+' to the center and '+metres(c.oblique_turn.maximum_edge_x_m)+' to the edge.':
+  c.counterflow?.oblique?'Opposing air with crosswind. '+
   (c.counterflow.section_limited?'The bend limits the retained geometry. ':'The speed limit uses the nozzle axis. ')+
   (c.counterflow.upwind_edge_m!=null?'Into the wind, the retained edge reaches '+metres(c.counterflow.upwind_edge_m)+' and the center reaches '+metres(c.counterflow.upwind_center_m)+'. ':'')+
   'The return flow remains unresolved.':
@@ -1585,7 +1588,7 @@ function numbers(){
  if(strong)$('status').append(' Large design pressure mismatch. A Mach disk or separated flow could invalidate the computed cells.');
  if(thin)$('status').append(' The local core Knudsen estimate exceeds the configured continuum screen.');
  if(c.ranges.temperature_K[0]<100)$('status').append(' Ideal-gas temperatures fall below 100 K. Phase changes are omitted.');
- values('size',[[open?'Window length':'Path length',metres(d.path_length_m)],['Axial reach',metres(d.axial_reach_m)],['Downwind drift',metres(d.crosswind_drift_m)],['Maximum width',metres(d.maximum_diameter_m)]]);
+ values('size',[[open?'Window length':'Path length',metres(d.path_length_m)],[c.oblique_turn?'Final x':'Axial reach',metres(d.axial_reach_m)],['Downwind drift',metres(d.crosswind_drift_m)],['Maximum width',metres(d.maximum_diameter_m)]]);
  values('bounds',['x','y','z'].map((k,i)=>[k+' interval',metres(d.bounds_min_m[i])+' to '+metres(d.bounds_max_m[i])]));
  const local=c.limits_apply_to==='all-rings',avg=c.dilution.find(m=>m.exhaust_fraction===.01);
  const e90=c.exhaust_diameters['90pct'],e99=c.exhaust_diameters['99pct'];
@@ -2014,7 +2017,7 @@ function mesh(cut){
  const extras={case_id:current.case_id,model:current.model_id,channel:key,range:current.ranges[key],cutaway:cut,
   units:'m',frame_id:current.frame_id,route:current.route,stop:current.stop,source_digest_sha256:current.source_digest_sha256,
   mixed_handoff_diameters:current.config.march.mixed_handoff_diameters,sonic_inlet:current.config.march.sonic_inlet,
-  counterflow:current.counterflow,wind_mps:config.wind_mps,
+  counterflow:current.counterflow,oblique_turn:current.oblique_turn,wind_mps:config.wind_mps,
   bend_control:current.bend_control,similarity:current.similarity,free_profile:current.route==='free'?(current.angular?'angular':'uniform'):null,
   mixing_profile:current.mixing_profile,displayed_length_m:(view.tip||view.at(-1)).s,extent_estimate_m:current.plume_end_m,
   minimum_exhaust_fraction:region?.mass_fraction??null,concentration_region:region,

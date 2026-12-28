@@ -14,8 +14,8 @@ from scipy.constants import g
 
 from exhaust_plume.contracts import canonical_digest
 from exhaust_plume.models.plume.counterflow import CounterflowCase, counterflow_decay_distance, forward_limit, solve_counterflow
-from exhaust_plume.models.plume.full_plume import coupled_decay_distance, still_air_control
-from exhaust_plume.models.plume.full_source import AlignedMixing, AngularExtent, SonicStart
+from exhaust_plume.models.plume.full_plume import coupled_decay_distance, oblique_decay_distance, still_air_control
+from exhaust_plume.models.plume.full_source import AlignedMixing, AngularExtent, ObliqueTurnCase, SonicStart
 from exhaust_plume.models.shock_train.mixed import MixedStart, SonicFaceStart
 from exhaust_plume.products._export_staging import stage_exports
 from exhaust_plume.products._full_mesh import CHANNELS, display_indices, plume_glb
@@ -29,7 +29,7 @@ from exhaust_plume.products.full_regions import (
 from exhaust_plume.products.plume_cells import cell_balances
 from exhaust_plume.products.plume_concentration import CONCENTRATIONS, concentration_regions
 from exhaust_plume.products.plume_gas import audit_gas, point_gas, stream_basis
-from exhaust_plume.products.plume_inventory import PlumeInventory, spatial_inventory, upwind_extents
+from exhaust_plume.products.plume_inventory import PlumeInventory, spatial_inventory, turn_extents, upwind_extents
 from exhaust_plume.products.plume_thresholds import GasLimit, select_gas, selection_svg
 
 
@@ -143,6 +143,9 @@ def full_record(flow: PlumeFlow, *, regions=None, inventory: PlumeInventory | No
         evidence['beyond_retained_sections'] = True
       ####
       evidence['beyond_forward_limit'] = mapped is None
+    elif isinstance(case, ObliqueTurnCase) and candidate is not None:
+      mapped = oblique_decay_distance(case, grid.rings, candidate)
+      evidence['beyond_forward_limit'] = mapped is None
     else:
       mapped = coupled_decay_distance(case, grid.rings, candidate) if candidate is not None else None
     ####
@@ -159,6 +162,11 @@ def full_record(flow: PlumeFlow, *, regions=None, inventory: PlumeInventory | No
       'forward_only': True, 'return_flow_resolved': False, 'zero_impulse_m': z.zero_impulse_m,
       'forward_limit_m': z.forward_limit_m, 'speed_limit_mps': z.speed_limit_mps,
       'last_mean_mps': (src.thrust_N-z.opposing_mps*s.entrained_kgps[-1])/(src.mass_flow_kgps+s.entrained_kgps[-1]),
+      'censored_pressure_trials': sum(g.get('beyond_forward_limit', False) for g in grids),
+    }
+  elif isinstance(case, ObliqueTurnCase):
+    opposed['oblique_turn'] = {
+      **upwind_extents(flow, regions), **turn_extents(flow),
       'censored_pressure_trials': sum(g.get('beyond_forward_limit', False) for g in grids),
     }
   ####
@@ -214,7 +222,9 @@ def full_record(flow: PlumeFlow, *, regions=None, inventory: PlumeInventory | No
       'exhaust_fraction': float(s.layer_exhaust_fraction[-1]),
     } if mixed and not s.core_radius_m[-1] else None,
     'claim_limits': [
-      *(['Forward portion only. The speed limit applies along the nozzle axis. The return flow is unresolved.']
+      *(['Free advection in oblique wind. No body, wall, recirculation or pressure feedback is resolved.']
+        if isinstance(case, ObliqueTurnCase) else
+        ['Forward portion only. The speed limit applies along the nozzle axis. The return flow is unresolved.']
         if opposed and case.crosswind_speed else
         ['Forward portion only. Zero integrated impulse is a length scale. The turn and returning gas are unresolved.']
         if opposed else []),
@@ -302,6 +312,17 @@ def sizing_summary(record: dict) -> str:
     events = record['disturbance_limits']
     lines.append(f"Recovery   temperature {events['temperature_m']:.5g} m   speed {events['relative_speed_m']:.5g} m"
                  f"   exhaust {events['exhaust_m']:.5g} m")
+  ####
+  if 'oblique_turn' in record:
+    turn = record['oblique_turn']
+    lines.append(f"Furthest axial reach   {turn['maximum_center_x_m']:.5g} m to center"
+                 f"   {turn['maximum_edge_x_m']:.5g} m to gas edge")
+    if turn['turn_reached']:
+      lines.append(f"Axial turn at {turn['turn_m']:.5g} m along the jet, with {turn['turn_drift_m']:.5g} m drift.")
+    else:
+      lines.append('No axial turn within this field.')
+    ####
+    lines.append('Free advection only. No vehicle, wake recirculation or pressure feedback is modeled.')
   ####
   span = record['decay_range']
   if record['radial_checks'] or route in ('train', 'partial'):
@@ -576,7 +597,7 @@ def export_full(
   altitude_km: float | None = None, ambient_pressure_Pa: float | None = None,
   ambient_temperature_K: float | None = None, crosswind_mps: tuple[float, float] | None = None,
   total_pressure_Pa: float | None = None, total_temperature_K: float | None = None,
-  coflow_mps: float | None = None, counterflow_mps: float | None = None,
+  coflow_mps: float | None = None, counterflow_mps: float | None = None, allow_turn: bool = False,
   gamma: float | None = None, mixing_limits: tuple[float, float, float] | None = None,
 ) -> tuple[Path, ...]:
   """Write native arrays, section table and visual geometry as one staged product."""
@@ -603,7 +624,15 @@ def export_full(
   raw = config.read_bytes()
   speed_ratio = 1.
   original_wind = (0., 0.)
-  if b'"counterflow"' in raw and 'counterflow' in json.loads(raw):
+  if b'"oblique_turn"' in raw and 'oblique_turn' in json.loads(raw):
+    turning = ObliqueTurnCase.model_validate_json(raw, strict=True)
+    case = turning.still_case()
+    original_wind = (turning.wind_mps[1], turning.wind_mps[2])
+    allow_turn = True
+    if counterflow_mps is None:
+      counterflow_mps = -turning.wind_mps[0]
+    ####
+  elif b'"counterflow"' in raw and 'counterflow' in json.loads(raw):
     original = CounterflowCase.model_validate_json(raw, strict=True)
     case = original.still_case()
     speed_ratio = original.minimum_speed_ratio
@@ -662,6 +691,9 @@ def export_full(
   if align_exhaust:
     case = case.with_concentration_edges(requested)
   ####
+  if allow_turn and counterflow_mps is None:
+    raise ValueError('--allow-turn requires --counterflow with a transverse wind')
+  ####
   if counterflow_mps is not None:
     if case.wind_mps[0]:
       raise ValueError('Use either coflow or counterflow. Set coflow to zero to replace a following wind.')
@@ -674,8 +706,15 @@ def export_full(
     if crosswind_mps is not None:
       transverse = crosswind_mps
     ####
-    case = CounterflowCase.from_still(case, counterflow_mps, minimum_speed_ratio=speed_ratio, crosswind_mps=transverse)
-    flow = solve_counterflow(case).flow
+    if allow_turn:
+      if speed_ratio != 1.:
+        raise ValueError('A forward speed cutoff is incompatible with --allow-turn')
+      ####
+      flow = solve_full_plume(ObliqueTurnCase.from_still(case, counterflow_mps, crosswind_mps=transverse))
+    else:
+      case = CounterflowCase.from_still(case, counterflow_mps, minimum_speed_ratio=speed_ratio, crosswind_mps=transverse)
+      flow = solve_counterflow(case).flow
+    ####
   else:
     if compare_still and not case.wind_speed:
       raise ValueError('--compare-still requires a nonzero wind in the case or via --crosswind or --coflow')
