@@ -9,6 +9,8 @@ include docs/interface_contracts_v1.md
 include docs/validity_envelope.md
 include docs/api_008a_public_symbol_inventory.md
 include docs/product_suite_master_plan_v1.md
+include docs/design/moc_all_subsonic_global_coupling_adr_v1.md
+include docs/whitepaper/REPRODUCING.md
 include docs/product_suite_execution_roadmap_v1.md
 include docs/product_suite_completion_plan_v1.md
 include docs/product_suite_candidate_reconciliation_v1.md

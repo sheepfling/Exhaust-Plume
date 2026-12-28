@@ -287,7 +287,10 @@ def selection_glb(flow: PlumeFlow, report: dict, *, channel: str = 'temperature'
       ####
       colors = _colors(scalar, key, limits, flow.case.ambient_pressure_Pa)
       name = f'Gas pocket {idx:02d}'
-      yield name, pos, colors, tri, {**info, **part, 'mesh_volume_m3': volume, 'simplified_surface': reduced}
+      # A cut through the final pocket does not truncate earlier, disconnected volumes.
+      reaches = part['end_m'] == report['retained_to_m']
+      yield name, pos, colors, tri, {**info, **part, 'reaches_retained_edge': reaches,
+                                     'mesh_volume_m3': volume, 'simplified_surface': reduced}
     ####
   ####
 

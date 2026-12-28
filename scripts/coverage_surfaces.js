@@ -116,10 +116,12 @@ const PlumeSurfaces=(()=>{
   const limits=scene.selection.fields[key],range=[limits[0],limits[2]];
   const paint=colorMap(key,range,scene.ambient_pressure_Pa);
   const meta={...scene,channel:key,range,region_count:items.length};
+  const atEdge=part=>scene.reaches_retained_edge&&part.end_m===scene.selection.end_m;
   if(focus)meta.initial_region='pocket-'+focus;
   if(only){
    meta.full_selection=scene.selection;
    meta.selection=items[0].part;
+   meta.reaches_retained_edge=atEdge(meta.selection);
    meta.selected_component=focus
   }
   const doc={asset:{version:'2.0',generator:'Exhaust-Plume'},scene:0,scenes:[{nodes:[],extras:meta}],
@@ -149,7 +151,7 @@ const PlumeSurfaces=(()=>{
    const primitives=[{attributes,indices:append(indices),material:0}];
    doc.scenes[0].nodes.push(doc.nodes.length);
    doc.nodes.push({name,mesh:doc.meshes.length});
-   doc.meshes.push({name,primitives,extras:{...item.part,channel:key,range,mesh_volume_m3:volume,
+   doc.meshes.push({name,primitives,extras:{...item.part,channel:key,range,mesh_volume_m3:volume,reaches_retained_edge:atEdge(item.part),
     units:'m',case_id:meta.case_id,source_digest_sha256:meta.source_digest_sha256,production_claim_allowed:false}})
   }
   if(!(Math.abs(inventory/meta.selection.volume_m3-1)<1e-8))throw Error('Missing gas volume.');

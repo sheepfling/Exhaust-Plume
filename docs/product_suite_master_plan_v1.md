@@ -1029,6 +1029,8 @@ The [moving nozzle example](full_plumes.md#locate-gas-pockets-in-headwinds-and-t
 compares calm air and three wind directions using the same vehicle and
 ground wind speeds. In the four fields, 29 of 36 selections have gas
 in 137 connected volumes. Maximum mesh volume error is below 0.296%.
+Use the `.zip` output for all 29 GLBs, the input cases and the
+measurements of each connected pocket, including its own cut flag.
 In the 80 m/s tailwind a pocket at or above 400 K closes at 14.64 m.
 The 10% gas region remains open at the forward cut of 18.21 m. Keep
 the turning gas, wake and full length under direct opposition open.

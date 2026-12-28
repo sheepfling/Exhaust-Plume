@@ -2,7 +2,9 @@
 
 The [coverage matrix and master roadmap](product_suite_master_plan_v1.md)
 owns current scope, status and priorities. Earlier queues in this ledger
-describe their respective candidates.
+describe their respective candidates. Historical research and source
+links refer to the full checkout. The source distribution includes the
+current [sizing guide](full_plumes.md) and its verification data.
 
 ## Operating envelope results
 
@@ -19,6 +21,15 @@ the retained field and the 10% region. The tailwind cut remains
 open even though the pressure train and hot pocket close. A separate
 calculation at 120 m/s against a stationary 9∶1 nozzle interrupts
 the pressure train. No pressure length or mixing endpoint is assigned.
+
+The saved 9∶1 input and the guide preset produced identical gas
+selections for all four directions. Use the ZIP option for both
+tables, the wind inputs and the colored solids without a browser.
+An opposing wind at 140 m/s exposed a problem in the metadata.
+On the 16-ring test case the pressure selection had 18 connected
+volumes. One intercepted the cut. All 18 used to inherit the
+selection flag. Each mesh now reports its own termination. The
+scene still reports whether any selected gas reaches the cut.
 
 Across the [local guide](coverage/local.html), 60,274 connected
 volumes reproduce the volume, mass and exhaust mass of their parent

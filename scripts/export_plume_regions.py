@@ -1003,7 +1003,12 @@ def export(dest, *, case_id=None, check=False, coflow=False):
     ####
     return
   ####
-  files = members(source(), coflow=coflow)
+  write_archive(dest, members(source(), coflow=coflow), check=check)
+####
+
+
+def write_archive(dest, files, *, check=False):
+  """Write a deterministic archive or compare the file names, order and uncompressed contents."""
   if check:
     with ZipFile(dest) as archive:
       for info, (name, content) in zip(archive.infolist(), files, strict=True):

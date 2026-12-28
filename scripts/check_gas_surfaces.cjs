@@ -54,11 +54,13 @@ function check(bytes,digest,field,tags){
  assert.equal(doc.nodes.length,tags.count);
  assert.equal(doc.meshes.length,tags.count);
  assert.equal(meta.region_count,tags.count);
+ assert.equal(meta.reaches_retained_edge,tags.atEdge);
  let peak=0,triangles=0,total=0;
  for(const [i,m] of doc.meshes.entries()){
   const p=m.primitives[0],a=data(p.attributes.POSITION),c=data(p.attributes.COLOR_0),ix=data(p.indices);
   assert.equal(a.length,c.length);
   assert.equal(m.extras.component,tags.first+i);
+  assert.equal(m.extras.reaches_retained_edge,tags.atEdge&&m.extras.end_m===meta.selection.end_m);
   for(let j=0;j<a.length;j++)if(!Number.isFinite(a[j])||!(c[j]>=0&&c[j]<=1))throw Error('Invalid position or color');
   closed(ix,a.length/3);
   const v=surface.measure(a,ix);
@@ -83,7 +85,8 @@ function measure(page,{colors=false,individual=false}={}){
  const embedded=JSON.parse(source.split('const embedded=')[1].split(';')[0]);
  const results={settings:0,fields:0,empty:0,volumes:0,meshes:0,triangles:0,peak:0,example:null};
  const seen=new Set();
- const column=data.columns.indexOf('volume_m3');
+ const column=data.columns.indexOf('volume_m3'),edge=data.columns.indexOf('reaches_edge');
+ assert.ok(column>=0&&edge>=0);
  for(const [setting,models] of Object.entries(data.settings)){
   results.settings++;
   for(const [model,points] of Object.entries(models))for(const point of points){
@@ -98,7 +101,7 @@ function measure(page,{colors=false,individual=false}={}){
     const x=surface.read(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.length),id,tag);
     assert.equal(x.scene.case_id,point.case_id);
     const {channel}=x.scene;
-    const tags={tag,count:parts.length||1,volume:m[column],first:1};
+    const tags={tag,count:parts.length||1,volume:m[column],first:1,atEdge:m[edge]};
     for(const key of colors?surface.channels:[channel]){
      const result=check(surface.build(x,key),id,key,tags);
      if(key===channel){
@@ -110,7 +113,7 @@ function measure(page,{colors=false,individual=false}={}){
      }
     }
     if(individual&&parts.length)for(let i=0;i<parts.length;i++){
-     check(surface.build(x,channel,i+1,true),id,channel,{tag,count:1,volume:parts[i][column],first:i+1})
+     check(surface.build(x,channel,i+1,true),id,channel,{tag,count:1,volume:parts[i][column],first:i+1,atEdge:parts[i][edge]})
     }
     results.meshes+=tags.count;count++;results.volumes++
    }

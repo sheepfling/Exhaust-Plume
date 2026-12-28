@@ -4,7 +4,9 @@ Historical inventory started on 2026-12-15. Integration updated on 2026-12-28.
 
 This inventory maps the integration work to product contracts, fidelity
 lanes, validation evidence and remaining handoffs. The release audit is
-separate.
+separate. The historical evidence links below refer to the full
+checkout. The source distribution includes the current roadmap and
+its linked guides.
 
 ## Unified local branch — 2026-12-25
 

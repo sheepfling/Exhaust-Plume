@@ -11,6 +11,7 @@ import numpy as np
 import pytest
 
 from exhaust_plume.contracts import canonical_digest
+from exhaust_plume.models.plume.counterflow import with_counterflow
 from exhaust_plume.models.plume.full_source import FullPlumeCase, design_exit
 from exhaust_plume.products._gas_components import boundaries
 from exhaust_plume.products._gas_mesh import selection_glb
@@ -280,6 +281,7 @@ def test_local_solids_preserve_per_pocket_state_integrals_and_watertight_edges(w
       _closed(item, 24, False)
       assert len(part['intervals_m']) == 1
       assert item[0]['component'] == index and item[0]['volume_m3'] == part['volume_m3']
+      assert item[0]['reaches_retained_edge'] is (part['end_m'] == sel['retained_to_m'])
       assert item[0]['gas'] == part['gas']
     ####
     for name in ('volume_m3', 'gas_mass_kg', 'exhaust_mass_kg'):
@@ -321,4 +323,23 @@ def test_cli_selection_mesh_uses_all_conditions_and_leaves_empty_geometry_absent
   assert not (empty/'visual_full_selection.glb').exists() and (empty/'visual_full.glb').is_file()
   result = json.loads((empty/'visual_full_selection.json').read_bytes())
   assert result['components'] == [] and result['geometry']['component_by_annulus'] == []
+####
+
+
+def test_only_the_last_pressure_pocket_reaches_the_opposing_wind_cut():
+  still = solve_full_plume(_case().still_case())
+  flow = with_counterflow(still, 140.).flow
+  report = select_gas(flow, [GasLimit('pressure_departure', 'gt', .01)])
+  scene, solids = _decode(selection_glb(flow, report, channel='pressure', segments=12))
+  assert scene['plume_end_m'] is None and scene['shock_end_m'] is None
+  assert scene['reaches_retained_edge'] is True and len(solids) > 1
+  touched = []
+  for metadata, _, _ in solids.values():
+    at_cut = metadata['end_m'] == report['retained_to_m']
+    assert metadata['reaches_retained_edge'] is at_cut
+    if at_cut:
+      touched.append(metadata['component'])
+    ####
+  ####
+  assert len(touched) == 1
 ####

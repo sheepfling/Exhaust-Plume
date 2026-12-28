@@ -36,7 +36,7 @@ footer{padding:10px 3vw 16px;color:#486172;font-size:.86rem}
 <section id="compare" class="summary" aria-label="Wind comparison">
 <div id="winds" role="group" aria-label="Select wind"></div>
 <div class="row"><p id="scope"></p>
-<div id="store"><button id="table">Save measurements</button><button id="input">Save input</button><button id="page">Save this view</button></div></div>
+<div id="store"><button id="table">Save measurements</button><button id="pockets">Save pockets</button><button id="input">Save input</button><button id="page">Save this view</button></div></div>
 </section>
 <div id="status" role="status">Loading the gas surfaces…</div>
 <div id="stage"></div>
@@ -63,29 +63,13 @@ function air(x,y){
  const along=x===0?'No axial wind':fmt(Math.abs(x))+' m/s '+(x<0?'against the jet':'with the jet');
  return !x&&!y?'Still at the nozzle':along+(y?' · '+fmt(y)+' m/s across':'')
 }
-const fields=['temperature_K','pressure_Pa','mach','density_kgpm3','speed_mps','exhaust_fraction'];
 const refused={'no-forward-range':'No forward section at this speed','outside-coflow-range':'Following flow outside the model','section-overlap':'Overlapping sections'};
 function quantities(m){
  const v=k=>fmt(m.fields[k][1]);
  return v('temperature_K')+' K · '+v('pressure_Pa')+' Pa · Mach '+v('mach')
 }
-$('table').onclick=()=>{
- const measures=['start_m','end_m','maximum_diameter_m','volume_m3','gas_mass_kg','exhaust_mass_kg'];
- const header=['wind','vehicle_mps','ground_wind_mps','from_deg','axial_mps','crosswind_mps','status','pressure','retained_cells','shock_end_m','pressure_trials','censored_pressure_trials','retained_m','mixing_end_m','selection','pockets','reaches_retained_edge',...measures,...fields.map(k=>'volume_mean_'+k),'input_sha256','production_claim_allowed'];
- const rows=[header];
- for(const k of moving?Object.keys(winds):keys){
-  const r=data.winds[k],b=data.bearings?.[k],rel=b?.relative_mps||r.input.wind_mps;
-  const prefix=[k,data.vehicle_mps,k==='calm'?0:data.wind_mps,b?.from_deg,rel[0],rel[1],b?.status||r?.route];
-  if(!r){rows.push(prefix.concat(Array(header.length-prefix.length-1).fill(null),false));continue}
-  const whole=r.selections.whole.measures;
-  const end=moving?r.plume_end_m:r.route==='free'?null:whole.end_m;
-  for(const [tag,s] of Object.entries(r.selections)){
-   const m=s.measures;
-   rows.push([...prefix,r.route,r.cells,r.shock_end_m,r.pressure_trials,r.censored_pressure_trials,whole.end_m,end,tag,s.count,s.reaches_edge,...measures.map(k=>m[k]),...fields.map(k=>s.count?m.fields[k][1]:null),r.input_sha256,false])
-  }
- }
- save('plume-local-winds.csv',rows.map(row=>row.join(',')).join('\n')+'\n','text/csv')
-};
+$('table').onclick=()=>save('plume-local-winds.csv',data.tables.conditions,'text/csv');
+$('pockets').onclick=()=>save('plume-pockets.csv',data.tables.pockets,'text/csv');
 async function unpack(value){
  const stream=new Blob([Uint8Array.from(atob(value),x=>x.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('deflate'));
  const buf=new Uint8Array(await new Response(stream).arrayBuffer());

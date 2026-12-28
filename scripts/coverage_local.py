@@ -179,7 +179,7 @@ def _outline(flow, runs, owners):
 ####
 
 
-def _metrics(s, reaches_edge):
+def _metrics(s, reaches_edge, *, full_precision=False):
   row = {k: s[k] for k in ('start_m', 'end_m', 'occupied_path_m', 'maximum_diameter_m', 'volume_m3', 'gas_mass_kg',
                             'exhaust_mass_kg', 'end_drift_m')}
   last = s['end_center_m']
@@ -192,7 +192,7 @@ def _metrics(s, reaches_edge):
     vals = s['fields'][name] if s['fields'] else (None, None, None)
     row.update({stat+'_'+name: val for stat, val in zip(('min', 'volume_mean', 'max'), vals, strict=True)})
   ####
-  return _round(row)
+  return row if full_precision else _round(row)
 ####
 
 

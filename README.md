@@ -138,6 +138,9 @@ exhaust mass, and the [last position along the path](docs/full_plumes.md#which-g
 [Compare local gas in headwinds and tailwinds](docs/full_plumes.md#locate-gas-pockets-in-headwinds-and-tailwinds)
 to see which pockets close before the forward cut. Save the gas
 measurements for each direction and a colored GLB of the selected gas.
+Use `--output build/local-winds.zip` with `scripts.coverage_pockets`
+to get the viewer, every occupied solid, nozzle inputs and both
+measurement tables at once.
 
 For the [4∶1 nozzle at sea-level pressure](docs/coverage/pairs.html#round-4-0/pa-101325/0.1?pressure=mixed),
 switch between **Standard** and **Experimental pressure**. The latter

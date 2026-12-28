@@ -1,10 +1,11 @@
-"""Build an offline 3D inspector for one gas-guide setting under its available winds."""
+"""Build an offline 3D inspector or an archive of colored solids and gas measurements."""
 
 from __future__ import annotations
 
 import argparse
-from base64 import b64encode
+from base64 import b64decode, b64encode
 from dataclasses import asdict
+from hashlib import sha256
 import json
 from math import isclose, isfinite
 from pathlib import Path
@@ -63,7 +64,7 @@ def _encode(point, tag, report, blob):
     local._verify_total(point, dict(tag=tag, metrics=local._metrics(s, report['reaches_retained_edge'])))
   ####
   if not blob:
-    return None
+    return None, []
   ####
   magic, version, length, count, kind = unpack_from('<4sIII4s', blob)
   if (magic, version, length, kind) != (b'glTF', 2, len(blob), b'JSON'):
@@ -83,24 +84,30 @@ def _encode(point, tag, report, blob):
                                   or meta['shock_end_m'] != point['shock_end_m']):
     raise ValueError('3D selection changed a forward cut or pressure endpoint')
   ####
+  pieces = []
   for piece, surface in zip(report['components'], doc['meshes'], strict=True):
     q = surface['extras']
     if (piece['component'] != q['component'] or piece['volume_m3'] != q['volume_m3']
         or piece['gas_mass_kg'] != q['gas_mass_kg'] or piece['exhaust_mass_kg'] != q['exhaust_mass_kg']
-        or q['mesh_volume_m3'] <= 0. or q['production_claim_allowed']):
+        or q['mesh_volume_m3'] <= 0. or q['production_claim_allowed']
+        or q['reaches_retained_edge'] != (piece['end_m'] == report['retained_to_m'])):
       raise ValueError('Changed pocket measurements')
     ####
+    triangles = sum(doc['accessors'][p['indices']]['count']//3 for p in surface['primitives'])
+    pieces.append(dict(component=q['component'], **_measures(piece, q['reaches_retained_edge']),
+                       mesh_volume_m3=q['mesh_volume_m3'], triangles=triangles,
+                       relative_volume_error=abs(q['mesh_volume_m3']/piece['volume_m3']-1.)))
   ####
   if not isclose(sum(p['volume_m3'] for p in report['components']), s['volume_m3'], rel_tol=1.e-9):
     raise ValueError('3D gas volumes do not close')
   ####
-  return b64encode(zlib.compress(blob, 6)).decode('ascii')
+  return b64encode(zlib.compress(blob, 6)).decode('ascii'), pieces
 ####
 
 
 def _bundle(point, items) -> dict:
   bundle = dict(input=point['input'], cells=point['complete_cells'], shock_end_m=point['shock_end_m'],
-                route=point['route'], input_sha256=point['input_digest_sha256'], selections={},
+                route=point['route'], input_sha256=point['input_digest_sha256'], selections={}, stop=point['extent_status'],
                 uniform_atmosphere_caution=point['uniform_atmosphere_caution'],
                 **{k: point[k] for k in local.ENVELOPE[:4]})
   for tag in local.LIMITS:
@@ -112,15 +119,21 @@ def _bundle(point, items) -> dict:
       raise ValueError('Missing local selection')
     ####
     report, blob = pair
-    value = _encode(point, tag, report, blob)
-    bundle['selections'][tag] = dict(asset=value, count=len(report['components']),
+    value, parts = _encode(point, tag, report, blob)
+    bundle['selections'][tag] = dict(asset=value, count=len(parts), parts=parts,
                                      measures=report['summary'], reaches_edge=report['reaches_retained_edge'])
   ####
+  bundle['plume_end_m'] = bundle['selections']['whole']['measures']['end_m'] if point['route'] != 'free' else None
   return bundle
 ####
 
 
 def render(job, results):
+  return _page(_guide(job, results))
+####
+
+
+def _guide(job, results):
   """Store the viewer once. Only the requested GLB is decoded by the browser."""
   key, model, points = job
   items = iter(results)
@@ -128,13 +141,64 @@ def render(job, results):
   if next(items, None) is not None:
     raise ValueError('Extra local selection')
   ####
-  return _page(key, model, entries)
+  return _catalog(key, model, entries)
 ####
 
 
-def _page(key, model, entries, **metadata):
+def _measures(summary, reaches):
+  row = local._metrics(summary, reaches, full_precision=True)
+  row['reaches_retained_edge'] = str(row.pop('reaches_edge')).lower()
+  return row
+####
+
+
+def _tables(data):
+  """Use a common table for both the browser and the archive. Retain unsupported winds and empty selections."""
+  conditions, pockets = [], []
+  directions = data.get('bearings') or dict.fromkeys(data['winds'])
+  for name, motion in directions.items():
+    field = data['winds'].get(name)
+    relative = motion['relative_mps'] if motion else field['input']['wind_mps']
+    prefix = dict(wind=name, vehicle_mps=data.get('vehicle_mps'), ground_wind_mps=0. if name == 'calm' else data.get('wind_mps'),
+                  from_deg=motion['from_deg'] if motion else None, axial_mps=relative[0], crosswind_mps=relative[1],
+                  status=motion['status'] if motion else field['stop'])
+    if not field:
+      conditions.append(dict(prefix, production_claim_allowed='false'))
+      continue
+    ####
+    whole = field['selections']['whole']['measures']
+    prefix.update(pressure=field['route'], retained_cells=field['cells'], shock_end_m=field['shock_end_m'],
+                  pressure_trials=field.get('pressure_trials'), censored_pressure_trials=field.get('censored_pressure_trials'),
+                  retained_m=whole['end_m'], mixing_end_m=field['plume_end_m'],
+                  input_sha256=field['input_sha256'], **{k: field[k] for k in local.ENVELOPE[:4]})
+    for tag, choice in field['selections'].items():
+      path = f'solids/{name}-{tag}.glb' if choice['count'] else None
+      limit = asdict(local.LIMITS[tag])
+      record = dict(prefix, selection=tag, **limit, pockets=choice['count'], solid=path,
+                    **_measures(choice['measures'], choice['reaches_edge']), production_claim_allowed='false')
+      conditions.append(record)
+      for piece in choice.pop('parts'):
+        pockets.append(dict(wind=name, condition=tag, input_sha256=field['input_sha256'], source_stop=prefix['status'],
+                            **piece, solid=path, production_claim_allowed='false'))
+      ####
+    ####
+  ####
+  # A rejected direction can come first. Choose a complete header and leave its unavailable values blank.
+  columns = max(conditions, key=len)
+  rows = [{k: row.get(k) for k in columns} for row in conditions]
+  return dict(conditions=local.csv_text(rows), pockets=local.csv_text(pockets))
+####
+
+
+def _catalog(key, model, entries, **metadata):
+  data = dict(setting=key, model=model, winds=entries, production_claim_allowed=False, **metadata)
+  data['tables'] = _tables(data)
+  return data
+####
+
+
+def _page(payload):
   template = TEMPLATE.read_text(encoding='utf-8')
-  payload = dict(setting=key, model=model, winds=entries, production_claim_allowed=False, **metadata)
   for marker, value in (('/* INSPECTOR */', VIEWER.read_text(encoding='utf-8')), ('/* SELECTIONS */', payload)):
     if template.count(marker) != 1:
       raise ValueError('Unexpected template marker '+marker)
@@ -199,6 +263,11 @@ def _guide_record(key, model):
 
 
 def moving(key, model, case, vehicle, speed, segments):
+  return _page(_moving(key, model, case, vehicle, speed, segments))
+####
+
+
+def _moving(key, model, case, vehicle, speed, segments):
   """Keep the vehicle speed fixed. Use the same direction and trial checks as a full bearing sweep."""
   if not isfinite(vehicle) or vehicle < 0. or not isfinite(speed) or speed <= 0.:
     raise ValueError('Choose a finite nonnegative vehicle speed and a positive wind speed')
@@ -236,9 +305,80 @@ def moving(key, model, case, vehicle, speed, segments):
   if not winds:
     raise ValueError('No certified local gas regions at these speeds')
   ####
-  return _page(key, model, winds, bearings=bearings, vehicle_mps=vehicle, wind_mps=speed,
-               nozzle=point['nozzle'], area_ratio=point['area_ratio'], diameter_m=point['exit_diameter_m'])
+  return _catalog(key, model, winds, bearings=bearings, vehicle_mps=vehicle, wind_mps=speed,
+                  nozzle=point['nozzle'], area_ratio=point['area_ratio'], diameter_m=point['exit_diameter_m'])
 ####
+
+
+def _archive(data, segments, *, config=None):
+  """Include only solids that can also be downloaded in the offline view."""
+  hashes = []
+
+  def add(name, content):
+    hashes.append(sha256(content).hexdigest()+'  '+name+'\n')
+    return name, content
+  ####
+
+  controls = {k: v for k, v in data.items() if k not in ('winds', 'tables')}
+  controls.update(ring_segments=segments, conditions={k: asdict(limit) for k, limit in local.LIMITS.items()},
+                  input_sha256={k: w['input_sha256'] for k, w in data['winds'].items()})
+  yield add('index.html', _page(data).encode())
+  yield add('controls.json', (json.dumps(controls, sort_keys=True, indent=2, allow_nan=False)+'\n').encode())
+  if config is not None:
+    yield add('input.json', config)
+  ####
+  for label, table in data['tables'].items():
+    yield add(label+'.csv', table.encode())
+  ####
+  for name, field in data['winds'].items():
+    source = json.dumps(field['input'], sort_keys=True, indent=2, allow_nan=False)+'\n'
+    yield add('inputs/'+name+'.json', source.encode())
+    for tag, choice in field['selections'].items():
+      if choice['asset']:
+        yield add(f'solids/{name}-{tag}.glb', zlib.decompress(b64decode(choice['asset'], validate=True)))
+      ####
+    ####
+  ####
+  yield add('README.md', GUIDE.encode())
+  yield 'SHA256SUMS', ''.join(hashes).encode()
+####
+
+
+GUIDE = """# Plume regions by local gas condition
+
+Extract all files. Open index.html locally or use the tables directly.
+Select a wind and a condition in the viewer to inspect the corresponding
+solid. Each connected volume has its own mesh in the GLB. Geometry is in
+metres. Positive X points along the nozzle exit axis.
+
+* controls.json gives the comparison and threshold definitions.
+  With ground wind, bearings specify where the wind comes from relative
+  to the vehicle nose. The nozzle points aft. A tailwind opposes the
+  exhaust only when its axial speed exceeds the vehicle speed.
+* inputs/ stores each solved nozzle-relative input. When an input file
+  was supplied, input.json is the original copy.
+* conditions.csv covers each selection, including empty selections.
+  An unsupported direction has its reason in status and no input hash.
+  A blank mixing endpoint means final size is unknown. A missing
+  pressure endpoint does not imply a train of zero length.
+* pockets.csv describes each connected volume. Join wind and condition
+  to wind and selection in conditions.csv. Components are numbered from
+  one within each GLB. Only add pockets within a single selection.
+  Different conditions can select the same gas.
+* solids/ contains one GLB per occupied selection. The solid column in
+  both tables gives its path. Angles around the nozzle are discretized.
+  Compare mesh_volume_m3 with the numerical volume_m3 for each pocket.
+* SHA256SUMS checks all other files.
+
+Path distances follow the centerline. Bounds use the three nozzle axes.
+Width is the largest local diameter. Gas properties include extrema and
+volume means. Each reaches_retained_edge flag refers to its own row.
+A volume can touch the final section even when its mesh is capped.
+A forward cut leaves the turn, return flow and final extent unresolved.
+
+These are exploratory calculations. Numerical closure and mesh checks
+do not establish physical accuracy.
+"""
 
 
 def main(argv=None):
@@ -249,7 +389,7 @@ def main(argv=None):
   parser.add_argument('--model', help='Use a pressure treatment available at the selected guide setting.')
   parser.add_argument('--vehicle-speed', type=float, help='Forward speed in m/s with --wind-speed. Default 0.')
   parser.add_argument('--wind-speed', type=float, help='Compare calm ground air with this wind in m/s from ahead, across and behind.')
-  parser.add_argument('--output', required=True, type=Path)
+  parser.add_argument('--output', required=True, type=Path, help='Use .html for the viewer or .zip for the viewer, measurements, inputs and colored GLBs.')
   parser.add_argument('--ring-segments', type=int, default=40)
   parser.add_argument('--check', action='store_true')
   args = parser.parse_args(argv)
@@ -263,23 +403,35 @@ def main(argv=None):
     parser.error('--vehicle-speed and --config require --wind-speed.')
   ####
   key, model = args.setting or EXAMPLE, args.model or 'standard'
+  original = None
   if args.wind_speed is not None:
     case = None
     if args.config:
       if args.model:
         parser.error('--config supplies its own pressure treatment.')
       ####
-      _, case = sweep.read_case(args.config, None)
+      digest, case = sweep.read_case(args.config, None)
+      original = args.config.read_bytes()
+      if sha256(original).hexdigest() != digest:
+        raise ValueError('Nozzle input changed while reading')
+      ####
       key, model = case.case_id, 'custom'
     ####
-    page = moving(key, model, case, args.vehicle_speed or 0., args.wind_speed, args.ring_segments).encode()
+    data = _moving(key, model, case, args.vehicle_speed or 0., args.wind_speed, args.ring_segments)
   else:
     job = next((x for x in local.jobs() if x[:2] == (key, model)), None)
     if not job:
       parser.error('That nozzle, atmosphere and pressure calculation are unavailable together.')
     ####
-    page = render(job, evaluate(job[2], args.ring_segments)).encode()
+    data = _guide(job, evaluate(job[2], args.ring_segments))
   ####
+  if args.output.suffix.lower() == '.zip':
+    from scripts.export_plume_regions import write_archive
+    write_archive(args.output, _archive(data, args.ring_segments, config=original), check=args.check)
+    print(f'Gas measurements and solids at {key} in {args.output}')
+    return
+  ####
+  page = _page(data).encode()
   if args.check:
     if not args.output.is_file() or args.output.read_bytes() != page:
       raise SystemExit('Changed gas solids at '+str(args.output))

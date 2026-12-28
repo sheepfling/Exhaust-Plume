@@ -2,9 +2,13 @@
 
 from base64 import b64decode
 from copy import deepcopy
+import csv
+from hashlib import sha256
+from io import StringIO
 import json
 from pathlib import Path
 from struct import unpack_from
+from zipfile import ZipFile
 import zlib
 
 import pytest
@@ -26,6 +30,12 @@ def test_generated_pockets_use_the_same_wind_input_and_exact_glb(key):
   assert data['setting'] == key and data['production_claim_allowed'] is False
   assert 'src="http' not in page
   assert set(data['winds']) == set(book.local.WINDS[:len(job[2])])
+  for row in _rows(data['tables']['conditions']):
+    assert (row['mixing_end_m'] == '') == (key == 'round-9-0/vacuum')
+    if key == 'round-9-0/vacuum':
+      assert row['selection'] not in book.local.RELATIVE and row['wind'] == 'still'
+    ####
+  ####
   replay = iter(original)
   for wind, source in zip(book.local.WINDS[:len(job[2])], job[2], strict=True):
     row = data['winds'][wind]
@@ -128,9 +138,101 @@ def test_unsupported_direction_keeps_its_status_without_a_solid():
   assert data['bearings']['ahead']['status'] == 'outside-coflow-range'
   assert data['bearings']['behind']['status'] == 'no-forward-range'
   assert 'calm' in data['winds'] and {'ahead', 'behind'}.isdisjoint(data['winds'])
+  for name in ('ahead', 'behind'):
+    refused, = [r for r in _rows(data['tables']['conditions']) if r['wind'] == name]
+    assert refused['status'] == data['bearings'][name]['status']
+    assert not any(refused[k] for k in ('input_sha256', 'mixing_end_m', 'solid', 'pockets'))
+    assert all(p['wind'] != name for p in _rows(data['tables']['pockets']))
+  ####
   for vehicle, speed in ((0., 0.), (-1., 50.), (0., float('nan'))):
     with pytest.raises(ValueError, match='speed'):
       book.moving('control', 'custom', case, vehicle, speed, 8)
     ####
+  ####
+####
+
+
+def _rows(text):
+  return list(csv.DictReader(StringIO(text)))
+####
+
+
+def test_custom_wind_archive_reproduces_the_page_and_each_connected_pocket(tmp_path):
+  _, case = book.sweep.read_case(FIXTURE, [16, 24])
+  config = tmp_path/'nozzle.json'
+  config.write_text(case.model_dump_json(), encoding='utf-8')
+  output = tmp_path/'results'/'winds.zip'
+  args = ['--config', str(config), '--vehicle-speed', '20', '--wind-speed', '40',
+          '--ring-segments', '12', '--output', str(output)]
+  book.main(args)
+  original = output.read_bytes()
+  book.main([*args, '--check'])
+  assert output.read_bytes() == original
+  with ZipFile(output) as archive:
+    paths = set(archive.namelist())
+    hashes = dict(row.split('  ', 1)[::-1] for row in archive.read('SHA256SUMS').decode().splitlines())
+    assert paths == set(hashes) | {'SHA256SUMS'}
+    for name, digest in hashes.items():
+      assert sha256(archive.read(name)).hexdigest() == digest
+    ####
+    assert archive.read('input.json') == config.read_bytes()
+    controls = json.loads(archive.read('controls.json'))
+    page = _contents(archive.read('index.html').decode())
+    assert controls['ring_segments'] == 12 and controls['wind_mps'] == 40
+    assert controls['conditions']['exhaust'] == dict(field='exhaust_fraction', operator='ge', value=.1)
+    for name, table in page['tables'].items():
+      assert archive.read(name+'.csv') == table.encode()
+    ####
+    conditions, pockets = (_rows(page['tables'][k]) for k in ('conditions', 'pockets'))
+    assert len(conditions) == 36 and sum(int(r['pockets']) for r in conditions) == len(pockets)
+    assert {p for p in paths if p.endswith('.glb')} == {r['solid'] for r in conditions if r['solid']}
+    for row in conditions:
+      name, tag = row['wind'], row['selection']
+      field = page['winds'][name]
+      assert row['input_sha256'] == controls['input_sha256'][name] == field['input_sha256']
+      assert json.loads(archive.read('inputs/'+name+'.json')) == field['input']
+      assert (row['mixing_end_m'] == '') == (name == 'behind')
+      assert row['production_claim_allowed'] == 'false'
+      sel = field['selections'][tag]
+      parts = [p for p in pockets if p['wind'] == name and p['condition'] == tag]
+      assert len(parts) == int(row['pockets']) == sel['count']
+      if not parts:
+        assert not row['solid'] and not row['end_m'] and not row['volume_mean_mach']
+        continue
+      ####
+      blob = archive.read(row['solid'])
+      assert blob == zlib.decompress(b64decode(sel['asset'], validate=True))
+      size, = unpack_from('<I', blob, 12)
+      doc = json.loads(blob[20:20+size])
+      for pocket, mesh in zip(parts, doc['meshes'], strict=True):
+        values = mesh['extras']
+        assert int(pocket['component']) == values['component']
+        assert float(pocket['mesh_volume_m3']) == values['mesh_volume_m3']
+        assert pocket['solid'] == row['solid'] and pocket['production_claim_allowed'] == 'false'
+        assert (pocket['reaches_retained_edge'] == 'true') == (values['end_m'] == float(row['retained_m']))
+        assert int(pocket['triangles']) == doc['accessors'][mesh['primitives'][0]['indices']]['count']//3
+        for key, triple in values['fields'].items():
+          for prefix, v in zip(('min_', 'volume_mean_', 'max_'), triple, strict=True):
+            assert float(pocket[prefix+key]) == v
+          ####
+        ####
+        for i, axis in enumerate('xyz'):
+          assert float(pocket['min_'+axis+'_m']) == values['bounds_min_m'][i]
+          assert float(pocket['max_'+axis+'_m']) == values['bounds_max_m'][i]
+        ####
+      ####
+      for col in ('volume_m3', 'exhaust_mass_kg', 'gas_mass_kg'):
+        assert sum(float(p[col]) for p in parts) == pytest.approx(float(row[col]), rel=1.e-9)
+      ####
+    ####
+  ####
+  with pytest.raises(SystemExit):
+    book.main(args)
+  ####
+  with ZipFile(output, 'a') as archive:
+    archive.writestr('extra.glb', b'unexpected')
+  ####
+  with pytest.raises(ValueError):
+    book.main([*args, '--check'])
   ####
 ####

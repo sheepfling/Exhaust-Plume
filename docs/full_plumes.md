@@ -2341,8 +2341,35 @@ pockets. Each button shows the air speed relative to the nozzle.
 The second speed on the side-wind button is the transverse component.
 The comparison shows maximum diameter, last position along the path
 and volume means. Use **Save measurements** for the four winds and
-all nine conditions. Select a pocket to inspect the detailed state
-and save the GLB for that condition.
+all nine conditions. Choose **Save pockets** for the connected volumes, with pressure,
+temperature, Mach, speed, density and exhaust fraction. Select a
+pocket to inspect the detailed state and save the GLB for that
+condition.
+
+For all the 3D solids and tables in one operation, change the output
+extension to `.zip`. The same option works for a custom `--config`.
+
+```sh
+python3 -m scripts.coverage_pockets --setting round-9-0/under \
+  --vehicle-speed 30 --wind-speed 80 --ring-segments 48 \
+  --output build/local-winds.zip
+```
+
+Extract the ZIP and open `index.html` or use the numbers directly.
+`conditions.csv` gives all 36 wind and condition combinations in
+this example. Seven are empty. `pockets.csv` gives each of the 137
+connected volumes, with bounds in nozzle coordinates. Match `wind`
+and `condition` to `wind` and `selection`. The `solid` column locates
+one of 29 GLBs and `component` identifies the mesh within that file.
+The flag `reaches_retained_edge` applies to the specific row. When a
+pressure cell is cut, earlier disconnected pockets can be complete.
+Only add gas masses within a single wind and selection.
+
+`controls.json` records the thresholds and comparison. The effective
+nozzle inputs are in `inputs/`. For a custom nozzle the archive also
+retains the original `input.json`. Use `SHA256SUMS` to check the files
+without rerunning the model or repeat the command with `--check`
+to compare every file against a fresh solution.
 
 The vehicle travels at 30 m/s. Its aft-facing nozzle has an exit
 diameter of 0.3385 m. The supply is at 800 K and 2.0265 MPa. The
