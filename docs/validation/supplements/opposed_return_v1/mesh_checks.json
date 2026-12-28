@@ -1,0 +1,10 @@
+{
+  "sha256": "7ae7bff6ab6f9832cb13abb934a03b348b92d08ccd2f3f962d8163a52a4d9b32",
+  "production_claim_allowed": false,
+  "fields": 187,
+  "regions": 935,
+  "open_regions": 270,
+  "meshes": 1870,
+  "triangles": 27838752,
+  "peak_relative_volume_error": 0.0016057
+}

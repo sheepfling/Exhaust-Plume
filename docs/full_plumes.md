@@ -3232,6 +3232,37 @@ lowest jet-to-air speed ratio of 1.24, even the speed cut (1.37 D)
 lies past the photographed wake (1.04 D). No adjustment to hot
 jets follows from this difference.
 
+### Can we follow a directly opposed jet around the nozzle?
+
+The [two-way comparison](coverage/return_flow.html) follows a dyed
+water jet into an opposing stream. Choose the ratio of jet speed to
+opposing speed. Teal fluid advances and orange fluid returns toward
+the nozzle. Pick a dye threshold, inspect any annulus or switch to
+pressure and signed velocity. Open the [3D cutaway](coverage/return_flow.html#cutaway)
+and drag it to see inside. Each face reads the value of the ring
+that contributed it. The **Grid CSV** and **Field JSON**
+preserve the water on both sides of the opening. Download the selected
+region as a full or half GLB. Scaling the diameter changes the
+display dimensions only.
+
+At speed ratio 2.9 the initial view uses a measured penetration
+interpolated from a separate laser experiment. On the fine grid
+the axis changes direction at 7.01 nozzle diameters. The 10% dye
+region reaches 7.16 diameters forward and 2.21 diameters back
+past the lip. Of its 156.50 cubic diameters, 105.59 are moving
+back. Select 1% to see the dye continue through the edge of the
+calculation. The plane that closes the GLB is a display boundary.
+
+This study uses one pressure and tracer value per annulus. It
+balances volume, axial momentum, dye and mechanical power across
+both flow directions. The 187 water fields have no temperature,
+Mach number or shock solution. The fixed effective Reynolds number
+of 64 overshoots 21 of the 22 laser stopping points. Even with a
+measured penetration as input, the fine grid misses two of six
+labelled 20% contours. The [water comparison](validation/supplements/opposed_return_v1/README.md)
+explains the resolution, numerical loss and experimental errors.
+Do not attach these water shapes to the last hot-gas section.
+
 ## Air moving along the nozzle axis
 
 Use `--coflow` for a uniform air stream moving downstream along +x.

@@ -8,6 +8,20 @@ current [sizing guide](full_plumes.md) and its verification data.
 
 ## Operating envelope results
 
+### 2026-12-28 — Pressure and returning tracer under direct opposition
+
+The [water calculation](coverage/return_flow.html) solves pressure
+and velocity throughout a domain extending behind the nozzle.
+It has 93 pressure solutions, 187 dye fields and 935 selections.
+Dye still crosses the rear boundary in 270 selections. All
+1,870 full and half GLBs close to within 0.161% of the respective
+grid volume, including display caps. The
+[measurement checks](validation/supplements/opposed_return_v1/README.md)
+show why a resolved return still fails the physical width test.
+Supplying measured penetration does not recover the 20% dye
+region at two labelled stations. No water case changes a hot-gas
+endpoint, shock decision or product gate.
+
 ### 2026-12-28 — Moving nozzle across all 441 guide settings
 
 The [moving study](full_plumes.md#moving-vehicle-across-the-sizing-guide)

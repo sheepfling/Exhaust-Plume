@@ -48,6 +48,11 @@ checks on the integrated work. The December 16 inventory is historical.
   the original wind controls. Regenerate the [wind limits](coverage/rear_wind.html)
   with `python3 -m scripts.coverage_rear_wind --check`. The underlying
   pressure checks and gas thresholds use the same fixed discharge.
+- The [two-way water study](validation/supplements/opposed_return_v1/README.md)
+  replays the pressure, velocity and dye balances for every resolved
+  return. Run `python3 -m scripts.validate_counterflow_return --replay`
+  and `node scripts/check_return_meshes.cjs --check`. Its measured
+  limits leave the hot plume under direct opposition open.
 - Rebuild the interactive demo with
   `python3 scripts/generate_visualization_demo.py --skip-stills`.
   Open `build/visualization-demo/index.html` locally.

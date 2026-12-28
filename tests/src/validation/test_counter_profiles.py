@@ -200,3 +200,191 @@ def test_width_screen_includes_the_published_cuts_and_known_optical_interference
     assert path.read_text(encoding='utf-8') == content
   ####
 ####
+
+
+@pytest.fixture(scope='module')
+def cold_archive():
+  from scripts import validate_counterflow_return as study
+  return study.saved_fields()
+####
+
+
+@pytest.fixture(scope='module')
+def return_field(cold_archive):
+  from scripts import validate_counterflow_return as study
+  grid, _, re, state = study.unpack_flow(cold_archive['2.9/16/1/linked'])
+  return grid.dye(state, re)
+####
+
+
+def test_cold_pressure_continuation_recomputes_the_flow_and_the_tracer(cold_archive):
+  from scripts.counterflow_return import ReturnGrid, conditioned, continuation
+  from scripts import validate_counterflow_return as study
+
+  grid = ReturnGrid(2.4)
+  anchors = {}
+  for re, state in continuation(grid):
+    _, _, _, old = study.unpack_flow(cold_archive[f'2.4/8/1/{re}'])
+    assert np.allclose(state, old, rtol=1.e-7, atol=1.e-7)
+    anchors[re] = state
+    result = grid.dye(state, re)
+    assert result.audit()['tracer_error'] < 1.e-9
+    assert result.zero == pytest.approx(grid.penetration(old), rel=1.e-7)
+  ####
+  for target in (0., 99.):
+    with pytest.raises(ValueError, match='outside'):
+      conditioned(grid, target, anchors[32], anchors[64])
+    ####
+  ####
+  target = study.measured_target(2.4, study.observations())
+  re, state = conditioned(grid, target, anchors[32], anchors[64])
+  assert 32. < re < 64.
+  assert abs(grid.penetration(state)-target) < 1.e-5
+  assert grid.dye(state, re).audit()['volume_error'] < 1.e-8
+####
+
+
+def test_cold_pressure_and_advection_share_the_discrete_derivative():
+  from scripts.counterflow_return import ReturnGrid
+  for ratio, cells in [(0., 8), (1., 3), (float('inf'), 8), (1., 5)]:
+    with pytest.raises(ValueError):
+      ReturnGrid(ratio, cells)
+    ####
+  ####
+  grid = ReturnGrid(2., 4)
+  rng = np.random.default_rng(184)
+  base = rng.normal(size=grid.speeds+grid.volumes)
+  step = rng.normal(size=base.shape)
+  residual, jac = grid.system(base, 32.)
+  assert np.isfinite(residual).all()
+  eps = 3.e-6
+  plus, _ = grid.system(base+eps*step, 32.)
+  minus, _ = grid.system(base-eps*step, 32.)
+  assert np.allclose(jac@step, (plus-minus)/(2.*eps), rtol=3.e-7, atol=1.e-7)
+  assert (jac[:grid.speeds, grid.speeds:]+grid.div.T).nnz == 0
+  assert (jac[grid.speeds:, :grid.speeds]-grid.div).nnz == 0
+  assert grid.injection.sum() == pytest.approx(.5*np.pi)
+  with pytest.raises(ValueError):
+    grid.solve(0.)
+  ####
+  with pytest.raises(ValueError):
+    grid.solve(32., np.zeros(5))
+  ####
+####
+
+
+def test_return_grid_excludes_the_body_and_gives_each_point_one_owner(return_field):
+  f = return_field
+  g = f.grid
+  assert f.at(-1., .2) is None
+  assert f.at(g.x[0]-.01, 0.) is None
+  assert f.at(1., g.r[-1]+1.e-9) is None
+  assert f.at(g.x[-1], g.r[-1])['returning']
+  with pytest.raises(ValueError):
+    f.at(.5, -.1)
+  ####
+  assert f.at(0., 0.)['i'] == g.lip
+  assert f.at(-.1, .5)['j'] == g.nozzle
+  assert f.at(0., 0.)['axial'] > 0.
+  # The returning annulus and lip-side entrainment share this station.
+  assert f.at(-.1, .55)['axial'] > 0.
+  assert f.at(-.1, 1.3)['axial'] < 0.
+  assert f.at(-.1, 1.3)['tracer'] > .1
+  sections = f.sections()
+  assert all(np.array_equal(np.isfinite(field), g.fluid) for field in sections)
+  for i, j in zip(*np.where(g.fluid), strict=True):
+    # Interior faces follow the same half-open rule on both axes.
+    owner = f.at(g.x[i], g.r[j])
+    assert owner['i'] == i and owner['j'] == j
+    assert all(owner[k] == q[i, j] for k, q in zip(('tracer', 'axial', 'radial', 'pressure'), sections, strict=True))
+    assert owner['production_claim_allowed'] is False
+  ####
+####
+
+
+def test_return_resolves_both_flow_directions_but_an_open_dye_region_stays_open(return_field):
+  f = return_field
+  q = f.volume(.1)
+  assert 7. < f.zero < q['x_max_D']
+  assert q['x_min_D'] < 0. and not q['open_back']
+  assert .66 < q['returning_D3']/q['volume_D3'] < .69
+  assert f.volume(.01)['open_back']
+  assert f.width(4.) == pytest.approx(4.2, abs=.02)
+  assert f.width(8.) == 0.
+  assert f.value('velocity', f.zero) == pytest.approx(0., abs=1.e-12)
+  assert f.value('concentration', f.zero) > 0.
+  for fun in [lambda: f.value('velocity', -1.), lambda: f.width(-1.), lambda: f.width(2., 0.), lambda: f.volume(0.)]:
+    with pytest.raises(ValueError):
+      fun()
+    ####
+  ####
+####
+
+
+def test_a_mismatched_signed_field_cannot_pass_the_budget(return_field):
+  from dataclasses import replace
+  f = return_field
+  assert all(0. <= e < 1.e-7 for k, e in f.audit().items() if k.endswith('_error'))
+  with pytest.raises(ArithmeticError):
+    replace(f, tracer=f.tracer*.95).audit()
+  ####
+  with pytest.raises(ArithmeticError):
+    replace(f, reynolds=f.reynolds*1.1).audit()
+  ####
+  wrong = f.state.copy()
+  wrong[f.grid.u[0, -1]] = .5
+  with pytest.raises(ValueError, match='incoming stream'):
+    replace(f, state=wrong).audit()
+  ####
+  wrong = f.state.copy()
+  wrong[-1] += .1
+  with pytest.raises(ArithmeticError):
+    replace(f, state=wrong).audit()
+  ####
+  with pytest.raises(ValueError):
+    replace(f, tracer=np.full_like(f.tracer, 1.1)).audit()
+  ####
+####
+
+
+def test_cold_study_preserves_the_measured_axes_and_keeps_penetration_inputs_out_of_the_score(cold_archive):
+  from scripts import validate_counterflow_return as study
+  obs = study.observations()
+  assert study.measured_target(5., obs) == 13.4
+  for ratio in (.5, 31.):
+    with pytest.raises(ValueError, match='extrapolation'):
+      study.measured_target(ratio, obs)
+    ####
+  ####
+  records, points = study.replay(cold_archive)
+  assert records['production_claim_allowed'] is False
+  assert len(records['fields']) == 93 and len(records['cases']) == 187
+  assert len(records['regions']) == 935 and len(points) == 9020
+  assert not any(r['production_claim_allowed'] for r in points)
+  assert all(r['treatment'] != 'linked' for r in points if r['signal'] == 'penetration')
+  summary = {r['signal']: r for r in records['summary'] if r['resolution'] == 16 and r['treatment'] == 'linked' and r['schmidt'] == .7}
+  assert {k: s['samples'] for k, s in summary.items()} == {'velocity': 204, 'concentration': 193, 'width': 6, 'inferred': 2}
+  assert summary['width']['zero_values'] == 2
+  assert .42 < summary['width']['mean_absolute'] < .43
+  assert [sum(r['open_back'] for r in records['regions'] if r['level'] == level)
+          for level in study.LEVELS] == [0, 0, 15, 72, 183]
+  for path, content in study.outputs(records, points).items():
+    assert path.read_text(encoding='utf-8') == content
+  ####
+####
+
+
+def test_cold_glbs_are_bound_to_the_pressure_and_tracer_inventory():
+  import json
+  from hashlib import sha256
+  from scripts import validate_counterflow_return as study
+
+  mesh = json.loads((study.OUTPUT/'mesh_checks.json').read_text(encoding='utf-8'))
+  assert mesh['sha256'] == sha256(study.PAGE.read_bytes()).hexdigest()
+  assert mesh['production_claim_allowed'] is False
+  assert mesh['fields'] == 187
+  assert mesh['meshes'] == 2*mesh['regions'] == 1870
+  assert mesh['open_regions'] == 270
+  assert mesh['triangles'] == 27838752
+  assert mesh['peak_relative_volume_error'] < .00161
+####

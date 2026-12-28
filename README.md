@@ -58,6 +58,11 @@ explains the 2,936 complete fields, 369 open cuts and 16 withheld
 fields in each comparison. Another 72 expansion windows have
 no wind response.
 
+[See a returning jet](docs/coverage/return_flow.html) in a separate
+cold-water comparison. Follow the advancing and returning dye in
+one pressure field and download the threshold volume. The measured
+width errors leave hot exhaust under direct opposition unresolved.
+
 [Air from ahead or behind](docs/coverage/counterflow.html#round-9-0/under/50/2/50)
 compares opposing and following air at 10, 25, 50 or 100 m/s with
 zero axial wind. Repeat the comparison with 50 m/s across the jet.

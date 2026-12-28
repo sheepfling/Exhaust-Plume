@@ -1,0 +1,720 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Where does the jet turn? · Opposing flow</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f5f2;color:#1c313f;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+main,.mast{max-width:1256px;margin:auto;padding:0 28px}a{color:#116066;text-underline-offset:3px}
+header{background:#162f3c;color:#f3f9f6}.mast,nav,.inline,.row,.legend,.key{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.mast{justify-content:space-between;min-height:58px}.mast strong{letter-spacing:1.4px;text-transform:uppercase;font-size:12px;display:flex;align-items:center;gap:12px}
+header a{color:#d1ede7;font-size:13px;text-decoration:none;padding:5px}header a:hover{text-decoration:underline}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(27px,3vw,39px);line-height:1.17;letter-spacing:-1.15px;font-weight:650}
+h2{font-size:22px;letter-spacing:-.4px;line-height:1.25}h3{font-size:16px}
+.lead{padding:26px 0 19px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 15px}
+.lead p{color:#405964;width:100%;font-size:16px;max-width:1050px}.flag{font-size:12px;font-weight:650;letter-spacing:.35px;border:1px solid #efcfad;background:#fff1df;color:#78421b;border-radius:4px;padding:3px 9px}
+section,.card{border:1px solid #d4dddc;border-radius:12px;background:white;margin:0 0 18px;overflow:hidden}
+.config{display:grid;grid-template-columns:1.04fr 1.75fr 1.22fr 1.08fr;gap:15px;padding-bottom:14px}
+label{font-weight:600;font-size:13px;display:grid;gap:4px;min-width:0}
+select,button,input{font:inherit;min-height:37px;border-radius:6px;border:1px solid #c4cdcd;background:#fff;color:#203d4a;padding:7px 10px;max-width:100%;min-width:0}
+select{font-size:14px;font-weight:450;width:100%}button,select{cursor:pointer}
+select:disabled{opacity:1;background:#ebeeec;color:#526872;cursor:default}
+button{font-size:13px;font-weight:600}button:hover,select:not(:disabled):hover{border-color:#28767a;background-color:#eff7f6}
+button[aria-pressed=true],button.main{background:#10676b;color:white;border-color:#10676b}
+button.main:hover{background:#15555c}button:focus-visible,select:focus-visible,a:focus-visible,svg:focus-visible{outline:3px solid #e39431;outline-offset:2px}
+.row{justify-content:space-between}.bar{padding:13px 19px;border-bottom:1px solid #dbe2e1;gap:8px 16px}.bar label{display:flex;align-items:center;gap:8px}
+.bar select{width:auto}.seg{display:flex;align-items:stretch;gap:0}.seg button{border-radius:0;margin-left:-1px;padding:6px 13px}
+.seg button:first-child{border-radius:6px 0 0 6px;margin-left:0}.seg button:last-child{border-radius:0 6px 6px 0}
+#plot{position:relative;padding:2px 10px 0;background:#fff}svg{display:block;max-width:100%}
+#section{width:100%;cursor:crosshair;touch-action:pan-y}svg text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+#space{padding:6px 0 8px}#orbit{display:block;width:100%;height:clamp(275px,42vw,460px);touch-action:none;cursor:grab;border-radius:6px;background:#f4f8f8}
+#orbit:focus-visible{outline:3px solid #e39431;outline-offset:-3px}#orbit:active{cursor:grabbing}
+#angle{padding:8px 8px 0;gap:4px 12px}#angle .inline{gap:6px}#angle button{font-size:14px;min-width:37px;padding:4px 9px}
+#angle small{font-size:12px}#meshInfo{font-weight:600;color:#385965}
+#legend{min-height:34px;font-size:13px;padding:4px 19px 10px;justify-content:space-between;gap:5px 14px;color:#455c66}
+.key{gap:7px}.swatch{display:inline-block;width:18px;height:11px;border-radius:2px}
+#probe{border-block:1px solid #e3e8e8;background:#f6f9f9;font-size:13px;padding:9px 19px;color:#395765;min-height:42px}
+#probe span{margin-right:15px;white-space:nowrap;display:inline-block}
+.numbers{display:grid;grid-template-columns:repeat(5,1fr);padding:16px 0}.numbers>div{padding:0 18px;border-right:1px solid #dee5e5}
+.numbers>div:last-child{border:0}.numbers small{display:block;font-size:12px;color:#536a74}
+.numbers strong{display:block;font-size:clamp(20px,2vw,27px);letter-spacing:-.6px;font-weight:630;margin:3px 0}
+#closed{font-size:14px;color:#335a59;background:#edf7f3;border-top:1px solid #d2e7df;padding:11px 19px}#closed.caution{color:#79401a;background:#fff2e2;border-color:#efd6b6}
+#conditions{margin:-1px 0 16px;color:#405c67;font-size:14px}
+section{padding:21px 22px}section p{margin:9px 0 0}.muted,small,.help{font-size:13px;color:#506670}
+.graphs{display:grid;grid-template-columns:1fr 1fr;gap:26px;margin-top:16px}
+.graphs h3{margin-bottom:4px}.graphs>div{min-width:0}.graphs svg{width:100%}
+#metrics{margin-top:15px}.scroll{overflow:auto;margin-top:12px}table{border-collapse:collapse;width:100%;text-align:right;white-space:nowrap;font-size:14px}
+td,th{padding:10px 14px;border-bottom:1px solid #e1e7e7}thead{background:#f0f4f4;color:#415d69;font-size:12px}
+th:first-child,td:first-child{text-align:left}tfoot th{background:#f4f8f8}
+.summary{display:grid;grid-template-columns:1fr 1fr;gap:24px}.summary p{line-height:1.65}
+#export{align-items:end}input{width:108px}summary{cursor:pointer;font-weight:600}details{margin-top:15px;padding-top:13px;border-top:1px solid #dbe2e1}
+footer{font-size:13px;color:#50646d;padding:7px 0 42px}.links a{margin-right:12px;display:inline-block}
+#notice{max-width:900px;color:#655040;padding:18px;margin:24px auto;border:1px solid #e7d9bd;background:#fffaf1}
+[hidden]{display:none!important}
+@media(max-width:920px){.config{grid-template-columns:1fr 1fr}.numbers{grid-template-columns:repeat(3,1fr);gap:14px 0}.numbers>div:nth-child(3){border:0}.summary{grid-template-columns:1fr}}
+@media(max-width:690px){main,.mast{padding:0 13px}.mast{padding-block:11px;gap:4px}.lead{padding:20px 1px 14px}.lead p{font-size:15px}
+section{padding:16px}.graphs{grid-template-columns:1fr;gap:18px}.bar{padding:10px}.bar .inline{gap:8px}
+.numbers{grid-template-columns:1fr 1fr}.numbers>div{padding:0 12px}.numbers>div:nth-child(3){border-right:1px solid #dee5e5}.numbers>div:nth-child(even){border:none}
+.seg button{padding-inline:10px;min-width:42px}.config{gap:10px}#legend,#probe,#closed{padding-inline:12px}#plot{padding:0}
+#plotFrame{overflow:auto}#section{min-width:0}select{font-size:13px;padding-inline:7px}.bar label{font-size:12px}}
+@media(max-width:430px){.config{grid-template-columns:1fr 1fr}.config label:nth-child(2){grid-column:1/-1;grid-row:1}.config label:last-child{grid-column:1/-1}.mast strong{font-size:11px}.seg button{padding-inline:8px}.bar label{flex-wrap:wrap}.summary{gap:17px}}
+</style></head>
+<body>
+<header><div class="mast">
+<strong><svg width="41" height="24" viewBox="0 0 41 24" aria-hidden="true"><path d="M0 10 H22 C38 10 38 2 21 2 H13 M0 14 H22 C38 14 38 22 21 22 H13" fill="none" stroke="#91dfcd" stroke-width="2"/><path d="M39 12 H31 M8 6 H2 M8 18 H2" stroke="#fac68d" stroke-width="2.2"/></svg>Opposing flow · cold jet</strong>
+<nav><a href="#shape">Shape</a><a href="#evidence">Measurements</a><a href="#audit">Balances</a><a href="#files">Export</a></nav>
+</div></header>
+<main>
+<div class="lead"><h1>Where does the jet turn?</h1><span class="flag">Isothermal model · exploratory</span>
+<p>A round jet flows right into water moving left. Follow the dye as it slows, spreads and returns around the nozzle. These equal-density calculations cannot set the length of hot exhaust.</p></div>
+<div id="notice" role="status">Opening the local flow fields…</div>
+<div id="study" hidden>
+<div class="config" id="shape">
+<label>Jet / opposing speed<select id="ratio"></select></label>
+<label>Momentum transport<select id="kind"></select></label>
+<label>Mesh and boundaries<select id="grid"></select></label>
+<label>Schmidt number<select id="sc"></select></label>
+</div>
+<p id="conditions"></p>
+<div class="card">
+<div class="row bar">
+<div class="inline"><b>Minimum dye</b><div id="cuts" class="seg" role="group" aria-label="Minimum dye fraction"></div></div>
+<div class="seg" id="form" role="group" aria-label="Drawing">
+<button value="flat" aria-pressed="true">Section</button><button value="cut" aria-pressed="false">3D cutaway</button><button value="whole" aria-pressed="false">Solid</button>
+</div>
+<div class="inline"><label>Color<select id="paint"><option value="sign">Flow direction</option><option value="dye">Dye fraction</option><option value="u">Axial velocity</option><option value="v">Radial velocity</option><option value="pressure">Pressure</option></select></label>
+<label id="crop">View<select id="range"><option value="fit">Selected dye</option><option value="near">Near exit</option><option value="all">Full domain</option></select></label></div>
+</div>
+<div id="plot"><div id="plotFrame" tabindex="0" aria-label="Scroll the cross section"><svg id="section" role="img" aria-label="Section along the axis of the opposed jet" xmlns="http://www.w3.org/2000/svg"></svg></div>
+<div id="space" hidden>
+<canvas id="orbit" role="img" tabindex="0" aria-label="Dye volume. Drag or use arrow keys to rotate. Press plus or minus to zoom, Home to reset. Point to inspect a surface cell."></canvas>
+<div class="row" id="angle">
+<small id="meshInfo"></small>
+<small>Drag or use arrow keys to rotate · Point or tap for the cell center</small>
+<div class="inline"><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button><button id="reset">Fit</button><button id="image">PNG</button></div>
+</div></div>
+<div id="legend" class="legend"></div></div>
+<div id="probe" aria-live="polite"></div>
+<div class="numbers">
+<div><small>Axial stagnation</small><strong id="zero"></strong><small>Speed changes sign</small></div>
+<div><small>Furthest reach</small><strong id="front"></strong><small>From nozzle exit</small></div>
+<div><small>Back past exit</small><strong id="back"></strong><small id="backInfo">Opposite the jet</small></div>
+<div><small>Largest diameter</small><strong id="width"></strong><small>Equal occupied area</small></div>
+<div><small>Flowing back</small><strong id="return"></strong><small>Of selected volume</small></div>
+</div><div id="closed"></div>
+</div>
+<section id="evidence">
+<div class="row"><h2>What the measurements show</h2><div class="legend muted"><span class="key"><i class="swatch" style="background:#196d75;height:3px"></i>Calculation</span><span class="key"><i style="width:9px;height:9px;background:#a04d21;border-radius:50%"></i>Measured</span></div></div>
+<p id="against"></p>
+<div class="graphs" id="graphs"></div>
+<details><summary>Compare every reading at this setting</summary><div class="scroll" tabindex="0"><table id="measurements"></table></div></details>
+<details><summary>Results across the survey</summary><p>Errors for velocity and concentration are fractions of the exit values. Width and penetration errors are relative to each reading. The inferred contours use adjacent colors in the source figure and are counted separately.</p>
+<div class="scroll" tabindex="0"><table id="metrics"></table></div><p class="muted">A prescribed penetration cannot check its own accuracy. Two measurements at the same speed ratio can come from different nozzles.</p></details>
+</section>
+<section id="audit">
+<h2>Does the returning fluid balance the injection?</h2><p id="auditNote"></p>
+<div class="scroll" tabindex="0"><table id="errors"></table></div>
+<p id="diffusion" class="muted"></p>
+<details><summary>How the calculation works</summary>
+<div class="summary">
+<div><h3>One pressure grid</h3><p>Each ring has a single pressure and dye fraction. Its velocity comes from the two adjacent faces in each direction. The flow can move either way. Pressure and velocity are solved together throughout the entire domain.</p>
+<p>D is the nozzle diameter. Speeds use the opposing speed as one unit. Pressure uses the density times that speed squared, with a reference at the return boundary.</p></div>
+<div><h3>Where the calculation stops</h3><p>The solver assumes steady, axisymmetric flow with constant density and effective diffusivities. Walls allow slip. The jet supplies dye through the opening. The left boundary takes out the returning water. The 1% region often reaches this boundary.</p>
+<p>There is no thermal equation, free surface, fluctuating motion, vehicle body or shock train. The effective Reynolds and Schmidt numbers are assumed transport parameters. The comparison with a prescribed penetration uses an interpolated laboratory reading.</p></div></div>
+</details>
+</section>
+<section id="files">
+<div class="row"><h2>Use this geometry</h2><div class="inline" id="export"><label>Diameter, mm<input id="diameter" type="number" min="0.001" max="100000" step="any" value="5"></label><button id="svg">Section SVG</button><button id="csv">Grid CSV</button><button id="json">Field JSON</button><button id="glb" class="main">Solid GLB</button><button id="half">Half GLB</button></div></div>
+<p id="sizing"></p><p class="muted">Changing the diameter scales this drawing only. The GLB uses metres and the chosen color scale. Both 3D views show these triangles with added lighting. The cutaway exposes the central plane. The hole is the solid tube. A cap at an open boundary closes the mesh for display. The CSV and JSON retain the signed cell data throughout the fluid. Each x and r interval owns its lower face. The last interval also owns the outer face.</p>
+</section>
+</div>
+<footer><p>Measurements from
+<a href="https://webdoc.sub.gwdg.de/ebook/diss/2003/tu-berlin/diss/2000/bernero_stefano.pdf#page=53">Bernero, 2000</a> ·
+<a href="https://www.jstage.jst.go.jp/article/kikaib/77/775/77_775_529/_article/-char/en">Tsunoda, 2011</a> ·
+<a href="https://www.jstage.jst.go.jp/article/jfst/1/2/1_2_105/_article/-char/en">Tsunoda &amp; Takei, 2006</a>.</p>
+<p>17 speed ratios · 93 pressure fields · 187 dye fields · 935 threshold regions. All field data are available offline.</p></footer>
+</main>
+<script type="application/json" id="returnFields">/* RETURN_FIELDS */</script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const data=JSON.parse($("returnFields").textContent);
+const names={linked:"Use measured penetration",32:"Fixed effective Re 32",64:"Fixed effective Re 64",128:"Fixed effective Re 128"};
+const mesh={"8/1":"8 cells per D","16/1":"16 cells per D","8/2":"8 per D · twice the domain"};
+const signalName={penetration:"Stopping point",velocity:"Axial velocity",concentration:"Dye fraction",width:"20% diameter",inferred:"Inferred diameter"};
+const text=(id,s)=>{$(id).textContent=s}, fmt=(x,d=2)=>Number(x).toFixed(d).replace(/^-0\.0+$/,(m)=>m.slice(1));
+const count=n=>n.toLocaleString('en-US'),pct=(n,d=1)=>fmt(n*100,d)+"%",error=x=>Number(x).toExponential(2);
+const alt=(s,arr)=>arr.includes(s)?s:arr[0], range=n=>Array.from({length:n},(_,j)=>j);
+const coord=n=>Math.round(n*1000)/1000;
+const unpack=s=>{const b=atob(s),a=Uint8Array.from(b,c=>c.charCodeAt(0));return new Float64Array(a.buffer)};
+function choose(id,entries,wish){
+ const sel=$(id);
+ sel.innerHTML=entries.map(([v,label])=>'<option value="'+v+'">'+label+'</option>').join("");
+ sel.value=alt(String(wish),entries.map(pair=>String(pair[0])));
+ sel.disabled=entries.length===1;
+ return sel.value
+}
+let shape="flat", level=.1, flow, selected, region, plot, measures, mode="sign", palette;
+function setup(want){
+ const ratio=Number($("ratio").value);
+ const keys=Object.keys(data.fields).filter(k=>k.startsWith(ratio+"/"));
+ const allowed=["64","linked","32","128"].filter(k=>keys.some(key=>key.endsWith("/"+k)));
+ const kind=choose("kind",allowed.map(k=>[k,names[k]]),want.kind);
+ const grids=Object.keys(mesh).filter(g=>data.fields[ratio+"/"+g+"/"+kind]);
+ const grid=choose("grid",grids.map(g=>[g,mesh[g]]),want.grid);
+ const key=ratio+"/"+grid+"/"+kind, src=data.fields[key];
+ const choices=Object.keys(src.tracers),sch=choose("sc",choices.map(s=>[s,s]),want.sc);
+ const id=key+"/"+sch;
+ selected=data.cases.find(c=>c.case_id===id);
+ flow=field(src,sch);
+ measures=data.observations.filter(o=>o.ratio===ratio);
+ let s=(kind==="linked"?"The model uses an interpolated stopping point of "+fmt(selected.prescribed_D)+" D from Bernero’s experiment. This sets effective Re to "+fmt(src.re)+".":"The solver predicts the stopping point using an assumed effective Reynolds number of "+src.re+".");
+ s+=allowed.includes("linked")?" Compare this choice with the fixed transport assumptions.":" This ratio has a stopping-distance comparison only.";
+ text("conditions",s);
+ text("auditNote","The solver checks "+count(selected.volumes)+" annular volumes. Dye goes in through the round opening and returns through the boundary behind it. Ahead of the opening the integrated tracer flux should be zero.");
+ $("errors").innerHTML=table(["Relative imbalance","Volume","Axial momentum","Tracer","Kinetic energy"],[["Current field",...[selected.volume_error,selected.momentum_error,selected.tracer_error,selected.kinetic_error].map(error)]]);
+ text("diffusion",pct(selected.numerical_loss_fraction)+" of the calculated kinetic loss comes from the numerical transport scheme. Small balance errors alone cannot establish the physical accuracy of the result.");
+ draw();charts()
+}
+function field(src,sch){
+ const nx=src.x.length-1,nr=src.r.length-1;
+ const face=unpack(src.axial),radial=unpack(src.radial),p=unpack(src.pressure),dye=unpack(src.tracers[sch]);
+ const a=new Float64Array(nx*nr),b=new Float64Array(nx*nr);
+ for(let i=0;i<nx;i++)for(let j=0;j<nr;j++){
+  const n=i*nr+j,t=i*(nr+1)+j;
+  a[n]=(face[n]+face[n+nr])/2;
+  b[n]=(radial[t]+radial[t+1])/2
+ }
+ return {src,sch,nx,nr,x:src.x,r:src.r,lip:src.lip,nozzle:src.nozzle,face,radial,p,dye,a,b}
+}
+function inside(f,i,j){
+ return i>=0&&j>=0&&i<f.nx&&j<f.nr&&(i>=f.lip||j>=f.nozzle)
+}
+function occupied(f,i,j,cut){
+ return inside(f,i,j)&&f.dye[i*f.nr+j]>=cut
+}
+function locate(s,x){
+ if(x<s[0]||x>s[s.length-1])return -1;
+ let l=0,h=s.length-1;
+ while(h>l+1){const m=(l+h)>>1;if(x<s[m])h=m;else l=m}
+ return l
+}
+function factors(f,n,kind){
+ return kind==="pressure"?f.p[n]:kind==="dye"?f.dye[n]:kind==="v"?f.b[n]:f.a[n]
+}
+function blend(start,end,t){
+ t=Math.max(0,Math.min(1,t));
+ return start.map((c,i)=>Math.round(c+(end[i]-c)*t))
+}
+function colors(f,cut,kind){
+ const forward=[12,112,119],backward=[202,92,37],pale=[241,239,222],dark=[25,58,93];
+ let max=0,min=0;
+ if(kind==="dye")max=1;
+ else for(let n=0;n<f.dye.length;n++)if(f.dye[n]>=cut){
+  const q=factors(f,n,kind);max=Math.max(q,max);min=Math.min(q,min)
+ }
+ return {min,max,at(n){
+  const q=factors(f,n,kind),v=f.dye[n];
+  if(kind==="sign")return q<0?blend([245,173,102],backward,Math.sqrt(v)):blend([74,175,170],forward,Math.sqrt(v));
+  if(kind==="dye")return v<.35?blend([246,237,178],[32,162,145],v/.35):blend([32,162,145],dark,(v-.35)/.65);
+  if(q<0)return blend(pale,backward,Math.sqrt(q/min));
+  return blend(pale,dark,Math.sqrt(q/(max||1)))
+ }}
+}
+function tags(){
+ const p=palette;
+ if(mode==="sign")return '<span class="key"><i class="swatch" style="background:#1d898a"></i>Advancing →</span><span class="key"><i class="swatch" style="background:#dc853e"></i>Returning ←</span><span>Deeper color means more dye</span>';
+ const label={u:"Axial velocity",v:"Radial velocity",dye:"Dye fraction",pressure:"Pressure offset"}[mode];
+ const bar=mode==="dye"?"#f6edb2,#20a291 35%,#193a5d":(p.min<0?"#ca5c25,#f1efde,#193a5d":"#f1efde,#193a5d");
+ return '<span class="key">'+label+' '+fmt(p.min)+' <i style="width:118px;height:10px;background:linear-gradient(90deg,'+bar+')"></i> '+fmt(p.max)+'</span>'+(mode==="dye"?"":"<span>Square-root scale on each side of zero</span>")
+}
+function describe(x,y){
+ const f=flow,i=locate(f.x,x),j=locate(f.r,Math.abs(y)),n=i*f.nr+j;
+ if(!inside(f,i,j)){
+  text("probe",i>=0&&j>=0?"Solid nozzle · no fluid state":"Point outside the calculated water");
+  return
+ }
+ const a=f.a[n],c=f.dye[n];
+ $("probe").innerHTML=["<b>"+(a<0?"Returning":"Advancing")+"</b>","x "+fmt(x)+" D","r "+fmt(Math.abs(y))+" D","Dye "+pct(c,2),"Axial "+fmt(a,3),"Radial "+fmt(f.b[n],3),"Pressure "+fmt(f.p[n],3)].map(v=>"<span>"+v+"</span>").join(" ");
+}
+const stroke=(x1,y1,x2,y2,c="#81959b",extra="")=>'<path d="M'+coord(x1)+' '+coord(y1)+' L'+coord(x2)+' '+coord(y2)+'" stroke="'+c+'" fill="none" '+extra+'/>';
+const label=(x,y,s,align="start",size=13,color="#3d5862")=>'<text x="'+coord(x)+'" y="'+coord(y)+'" font-size="'+size+'" fill="'+color+'" text-anchor="'+align+'">'+s+'</text>';
+function nice(v){
+ const p=10**Math.floor(Math.log10(v));
+ return [1,2,2.5,5,10].find(k=>k*p>=v)*p
+}
+function draw(){
+ const f=flow;
+ mode=$("paint").value;
+ palette=colors(f,level,mode);
+ region=data.regions.find(r=>r.case_id===selected.case_id&&r.level===level);
+ const r=region,L=selected.stagnation_D;
+ $("cuts").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",Number(b.value)===level));
+ const end=Math.max(r.x_max_D,L);
+ const a=Math.max(1.,r.outer_radius_D);
+ let x0=Math.max(f.x[0],Math.min(-1.6,r.x_min_D-.8,-.14*end)),x1=Math.min(f.x.at(-1),end+Math.max(1,end*.08)),ymax=Math.min(f.r.at(-1),a*1.24);
+ const sizing=$("range").value;
+ if(sizing==="all"){x0=f.x[0];x1=f.x.at(-1);ymax=f.r.at(-1)}
+ if(sizing==="near"){x0=-2.;x1=6.;ymax=2.2}
+ const W=Math.min(1160,Math.max(380,document.documentElement.clientWidth-40)),xl=26,xr=W-24,wide=xr-xl,scale=Math.min(wide/(x1-x0),200/ymax);
+ const pad=(wide-(x1-x0)*scale)/2;
+ const x=v=>xl+pad+(v-x0)*scale,H=Math.max(230,104+ymax*2*scale),center=(H-6)/2,y=v=>center-scale*v;
+ plot={x0,x1,ymax,scale,zero:x(0),center};
+ const top=36,bottom=H-54,lo=x(x0),hi=x(x1);
+ let html='<title>Equal-density jet, speed ratio '+selected.ratio+', dye threshold '+pct(level,0)+'</title>';
+ html+='<rect width="'+W+'" height="'+H+'" fill="white"/>';
+ html+='<defs><clipPath id="window"><rect x="'+lo+'" width="'+(hi-lo)+'" y="'+top+'" height="'+(bottom-top)+'"/></clipPath></defs>';
+ html+='<g clip-path="url(#window)"><rect x="'+lo+'" y="'+top+'" width="'+(hi-lo)+'" height="'+(bottom-top)+'" fill="#f1f6f7"/>';
+ const tiles=new Map(), borders=[];
+ for(let i=0;i<f.nx;i++){
+  if(f.x[i]>x1||f.x[i+1]<x0)continue;
+  const l=coord(x(f.x[i])),right=coord(x(f.x[i+1]));
+  for(let j=0;j<f.nr&&f.r[j]<ymax;j++){
+   if(!occupied(f,i,j,level))continue;
+   const color=palette.at(i*f.nr+j).join(",");
+   const fragments=tiles.get(color)||[];
+   for(const sign of [1,-1]){
+    const b=coord(y(sign*f.r[j])),t=coord(y(sign*f.r[j+1]));
+    fragments.push("M"+l+" "+b+"H"+right+"V"+t+"H"+l+"Z");
+    if(!occupied(f,i-1,j,level))borders.push("M"+l+" "+b+"V"+t);
+    if(!occupied(f,i+1,j,level))borders.push("M"+right+" "+b+"V"+t);
+    if(j&&!occupied(f,i,j-1,level))borders.push("M"+l+" "+b+"H"+right);
+    if(!occupied(f,i,j+1,level))borders.push("M"+l+" "+t+"H"+right);
+   }
+   tiles.set(color,fragments)
+  }
+ }
+ for(const [color,rects]of tiles)html+='<path shape-rendering="crispEdges" fill="rgb('+color+')" d="'+rects.join("")+'"/>';
+ html+='<path d="'+borders.join("")+'" fill="none" stroke="#213e49" stroke-width="1.1"/>';
+ html+='<rect x="'+lo+'" y="'+y(.5)+'" width="'+(x(0)-lo)+'" height="'+scale+'" fill="#526a74"/>';
+ html+=stroke(x(0),center,hi,center,"#6b8289",'stroke-dasharray="6 5" opacity=".6"');
+ if(L<=x1)html+=stroke(x(L),top,x(L),bottom,"#273849",'stroke-dasharray="5 4" stroke-width="1.3"');
+ const paths=[];
+ for(let j=-4;j<=4;j++){
+  const z=j*Math.max(18,(bottom-top)/9);
+  if(center+z>bottom-5||center+z<top+5)continue;
+  const rad=-z/scale,k=locate(f.r,Math.abs(rad));
+  for(let X=lo+15;X<=hi-12;X+=(W<700?29:44)){
+   const i=locate(f.x,(X-x(0))/scale);
+   if(!inside(f,i,k))continue;
+   const n=i*f.nr+k,u=f.a[n],v=-Math.sign(rad)*f.b[n],speed=Math.hypot(u,v);
+   if(speed<.02)continue;
+   const d=Math.min(20,8+9*speed/Math.max(1.,selected.ratio*.35));
+   const dx=u/speed,dy=v/speed,Y=center+z;
+   const point=(s,t)=>coord(X+dx*s-dy*t)+" "+coord(Y+dy*s+dx*t);
+   paths.push("M"+point(-.45*d,0)+"L"+point(.45*d,0)+"M"+point(.45*d-4,-2.6)+"L"+point(.45*d,0)+"L"+point(.45*d-4,2.6))
+  }
+ }
+ const arrows=paths.join("");
+ html+='<g fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="'+arrows+'" stroke="white" stroke-opacity=".67" stroke-width="3.1"/><path d="'+arrows+'" stroke="#1f414e" stroke-width="1.4"/></g>';
+ html+='</g>'+stroke(x(0),top-7,x(0),bottom,"#2f4853",'stroke-dasharray="3 3" opacity=".85"');
+ html+=label(x(0),21,"Exit →","middle",15);
+ if(L<=x1){
+  const loc=Math.min(W-42,Math.max(x(0)+69,Math.min(hi-42,x(L))));
+  html+=label(loc,21,"Axial zero","middle",15);
+  if(Math.abs(loc-x(L))>3)html+=stroke(loc,24,x(L),top);
+  html+='<circle cx="'+x(L)+'" cy="'+center+'" r="4.5" fill="#fff" stroke="#193a5d" stroke-width="2"/>'
+ }
+ if(hi-(L<=x1?Math.max(x(L),x(0)+75):x(0))>190)html+=label(hi-4,21,"← Opposing water","end",15);
+ html+=stroke(lo,bottom,hi,bottom);
+ const step=nice((x1-x0)/Math.min(12,Math.max(3,(hi-lo)/(W<600?55:75))));
+ for(let n=Math.ceil(x0/step);n*step<=x1;n++){
+  const s=n*step;
+  html+=stroke(x(s),bottom,x(s),bottom+4)+label(x(s),bottom+22,coord(s),"middle",14)
+ }
+ if(r.open_back&&sizing!=="near")html+=stroke(lo,top,lo,bottom,"#b75b20",'stroke-width="3" stroke-dasharray="6 4"');
+ html+=label(W/2,H-6,"Position along the nozzle axis · diameters","middle",15);
+ const chart=$("section");
+ chart.setAttribute("viewBox","0 0 "+W+" "+H);chart.innerHTML=html;
+ $("legend").innerHTML=tags()+'<span>Equal scales · D = nozzle diameter · Point or tap to inspect</span>';
+ describe(Math.min(.55,x1),0);
+ text("zero",fmt(L)+" D");
+ text("front",fmt(r.x_max_D)+" D");
+ text("back",fmt(Math.max(0,-r.x_min_D))+" D"+(r.open_back?" +":""));
+ text("backInfo",r.open_back?"Still open here":"Opposite the jet");
+ text("width",fmt(r.diameter_D)+" D");text("return",r.returning_D3>0&&r.returning_D3/r.volume_D3<.0005?"<0.1%":pct(r.returning_D3/r.volume_D3));
+ const opened=r.open_back||r.open_side||r.open_front;
+ text("closed",(opened?"Open cut. Dye still crosses the calculation boundary. All sizes and fractions cover only the retained part. ":"Closed within this grid. ")+
+  "Of "+fmt(r.volume_D3)+" D³ above the "+pct(level,0)+" threshold, "+(r.returning_D3>0&&r.returning_D3<.005?"less than 0.01":fmt(r.returning_D3))+" D³ are moving back. The axial zero and the furthest dye are different measurements.");
+ $("closed").className=opened?"caution":"";
+ sizingNote();
+ renderView()
+}
+function table(head,rows){
+ return "<thead><tr>"+head.map(x=>"<th>"+x+"</th>").join("")+"</tr></thead><tbody>"+rows.map(row=>"<tr>"+row.map(x=>"<td>"+x+"</td>").join("")+"</tr>").join("")+"</tbody>"
+}
+function widthAt(x,level=.2){
+ const f=flow,X=f.x;
+ let i=f.lip+1;
+ while(i<f.nx-1&&(X[i]+X[i+1])*.5<x)i++;
+ const a=(x-.5*(X[i-1]+X[i]))/(.5*(X[i+1]-X[i-1]));
+ let last=0,v=0,area=0;
+ for(let j=0;j<=f.nr;j++){
+  const n=i*f.nr+Math.min(j,f.nr-1);
+  const d=f.dye[n-f.nr]*(1-a)+a*f.dye[n]-level;
+  const next=j===f.nr?f.r[j]**2:(f.r[j]**2+f.r[j+1]**2)*.5;
+  const low=Math.min(d,j?v:d),high=Math.max(d,j?v:d);
+  area+=(next-last)*(low>=0?1:high<=0?0:high/(high-low));
+  last=next;v=d
+ }
+ return 2*Math.sqrt(area)
+}
+function atAxis(x,channel){
+ const f=flow;
+ if(channel==="velocity"){
+  const i=locate(f.x,x),a=(x-f.x[i])/(f.x[i+1]-f.x[i]);
+  return (f.face[i*f.nr]*(1-a)+f.face[(i+1)*f.nr]*a)/selected.ratio
+ }
+ let i=f.lip+1;
+ while(i<f.nx-1&&.5*(f.x[i]+f.x[i+1])<x)i++;
+ const a=(x-.5*(f.x[i-1]+f.x[i]))/(.5*(f.x[i+1]-f.x[i-1]));
+ return f.dye[(i-1)*f.nr]*(1-a)+f.dye[i*f.nr]*a
+}
+function prediction(r){
+ return r.signal==="penetration"?selected.stagnation_D:r.signal==="width"||r.signal==="inferred"?widthAt(r.x_D):atAxis(r.x_D,r.signal)
+}
+function graph(title,points,tests,caption,horizontal="Axial position / D",highlight=null){
+ const xs=points.concat(tests).map(p=>p[0]),ys=points.concat(tests).map(p=>p[1]);
+ const X=Math.max(...xs)*1.02,inc=nice((Math.max(...ys)-Math.min(0,...ys))/4||.1);
+ const lo=inc*Math.floor(Math.min(0,...ys)/inc),hi=Math.max(inc,inc*Math.ceil(Math.max(...ys)/inc));
+ const x=v=>51+445*v/X,y=v=>190-166*(v-lo)/(hi-lo);
+ let svg='<svg viewBox="0 0 510 247" role="img" aria-label="'+title+'">';
+ for(let j=0;j<=Math.round((hi-lo)/inc);j++){
+  const s=coord(lo+j*inc);
+  svg+=stroke(x(0),y(s),x(X),y(s),s?"#e3e9e9":"#94a8ae")+label(42,y(s)+5,s,"end",13)
+ }
+ const step=nice(X/6);
+ for(let s=0;s<=X;s+=step)svg+=label(x(s),211,coord(s),"middle",13);
+ svg+=label(266,240,horizontal,"middle",14);
+ svg+='<polyline points="'+points.map(q=>coord(x(q[0]))+','+coord(y(q[1]))).join(" ")+'" fill="none" stroke="#196d75" stroke-width="2.6"/>';
+ for(const [v,w,d] of tests)svg+='<circle cx="'+x(v)+'" cy="'+y(w)+'" r="3.1" fill="'+(d?"#fff":"#ac5122")+'" stroke="#923d1d" stroke-width=".8"><title>'+fmt(v)+", "+fmt(w,3)+'</title></circle>';
+ if(highlight)svg+='<circle cx="'+x(highlight[0])+'" cy="'+y(highlight[1])+'" r="5" stroke="#fff" fill="#146977" stroke-width="2"/>';
+ return "<div><h3>"+title+"</h3>"+svg+'</svg><p class="muted">'+caption+"</p></div>"
+}
+function charts(){
+ const f=flow,S=selected,J=S.ratio,obs=measures;
+ const onAxis=obs.filter(t=>t.signal==="velocity"||t.signal==="concentration");
+ const widths=obs.filter(t=>t.signal==="width"||t.signal==="inferred");
+ const other=data.observations.filter(o=>o.signal==="penetration");
+ const series=(tag)=>data.cases.filter(r=>r.resolution===8&&r.extent===1&&r.treatment===tag&&r.schmidt===.7).map(r=>[r.ratio,r.stagnation_D]).sort((a,b)=>a[0]-b[0]);
+ let graphs="",note="";
+ if(onAxis.length){
+  note="Tsunoda measured the axial zero at "+fmt(onAxis[0].measured_zero_D,1)+" D for this speed ratio. The selected calculation gives "+fmt(S.stagnation_D)+" D. Markers use their measured positions.";
+  for(const type of ["velocity","concentration"]){
+   const group=onAxis.filter(t=>t.signal===type);
+   const limit=Math.max(...group.map(t=>t.x_D))*1.02;
+   const points=range(161).map(i=>{let x=limit*i/160;if(type!=="velocity")x=Math.max(x,f.x[f.lip+1]/2);return[x,atAxis(x,type)]});
+   const err=group.reduce((s,t)=>s+Math.abs(prediction(t)-t.observed),0)/group.length;
+   graphs+=graph(type==="velocity"?"Velocity / exit velocity":"Dye / injection concentration",points,group.map(t=>[t.x_D,t.observed]),"Mean absolute error of "+pct(err)+" of the exit value across "+group.length+" readings.")
+  }
+ }else if(widths.length){
+  const tests=widths.filter(t=>t.signal==="width");
+  const err=tests.reduce((s,t)=>s+Math.abs(prediction(t)/t.observed-1),0)/tests.length;
+  const max=Math.max(...widths.map(t=>t.x_D))*1.12,first=f.x[f.lip+1]*.5;
+  const series=range(201).map(k=>{const x=first+(max-first)*k/200;return[x,widthAt(x)]});
+  graphs+=graph("20% dye diameter / D",series,widths.map(o=>[o.x_D,o.observed,o.signal==="inferred"]),
+    "Mean absolute relative error of "+pct(err)+" for "+tests.length+" labelled readings. Hollow points are inferred and excluded. Zero means the section contains no dye at or above 20%.");
+  const trace=series.map(([x])=>[x,atAxis(x,"velocity")]);
+  graphs+=graph("Velocity / exit velocity",trace,[[widths[0].measured_zero_D,0]],"The marker shows the reported mean stagnation point. The colored region above uses cell edges. The diameter curve interpolates between rings.");
+  note="Tsunoda and Takei reported stagnation near "+fmt(widths[0].measured_zero_D,1)+" D. Their widths include returning dye and motion of the jet. The study below compares the 20% contour at each station, regardless of the threshold selected above."
+ }else{
+  const points=series(S.treatment);
+  graphs+=graph("Axial stopping distance / D",points,other.map(r=>[r.ratio,r.observed]),"Bernero’s 22 laser readings cover three nozzle diameters. The teal line joins the calculated speed ratios.","Jet speed / opposing speed",[J,S.stagnation_D]);
+  const p=points.filter(q=>q[0]<=5.5);
+  graphs+=graph("Lower speed ratios",p,other.filter(r=>r.ratio<=5.5).map(r=>[r.ratio,r.observed]),"Some speeds have more than one measurement. Each nozzle reading counts separately.","Jet speed / opposing speed",J<=5.5?[J,S.stagnation_D]:null);
+  note="Bernero measured "+obs.map(r=>fmt(r.observed)+" D").join(", ")+" for this speed ratio. The calculated position is "+fmt(S.stagnation_D)+" D."
+ }
+ text("against",note);
+ $("graphs").innerHTML=graphs;
+ const matches=obs.filter(r=>r.signal!=="penetration"||(S.treatment!=="linked"&&S.resolution===8&&S.extent===1));
+ $("measurements").innerHTML=table(["Signal","Marker","x / D","Measured","Model","Difference"],matches.map(r=>{
+  const pred=prediction(r);
+  return [signalName[r.signal],r.marker,r.x_D===null?"—":fmt(r.x_D,3),fmt(r.observed,4),fmt(pred,4),fmt(pred-r.observed,4)]
+ }));
+ const summary=data.summary.filter(r=>r.resolution===S.resolution&&r.extent===S.extent&&r.schmidt===S.schmidt&&r.treatment===S.treatment);
+ $("metrics").innerHTML=table(["Signal","Readings","Mean error","Mean absolute","Median absolute","Predictions above data"],summary.map(r=>[signalName[r.signal],r.samples,pct(r.mean_error),pct(r.mean_absolute),pct(r.median_absolute),r.high]))
+}
+function sizingNote(){
+ const el=$("diameter"), d=el.valueAsNumber;
+ const valid=el.validity.valid&&Number.isFinite(d)&&d>0;
+ for(const id of ["half","glb"])$(id).disabled=!valid;
+ text("sizing",valid?"At "+d+" mm per diameter the selected region occupies "+(region.volume_D3*d**3/1000).toLocaleString("en-US",{maximumSignificantDigits:5})+" cm³ on the retained grid. Its furthest point is "+(region.x_max_D*d).toLocaleString("en-US",{maximumSignificantDigits:5})+" mm beyond the nozzle.":"Set a diameter from 0.001 to 100,000 mm to scale the GLB.")
+}
+function metadata(){
+ return {schema:data.schema,production_claim_allowed:false,physical_model:"Water in counterflow, constant density and transport, no thermal solution",
+         case:selected,threshold:level,region,reference:"+X out of nozzle, origin at exit, velocity per opposing speed, pressure per density times that speed squared",
+         visible_color:mode}
+}
+function gridRows(f,cut){
+ const result=["case_id,i,j,x_min_D,x_max_D,r_min_D,r_max_D,tracer_fraction,axial_over_opposing,radial_over_opposing,pressure_over_rho_wind2,volume_D3,selected,returning,production_claim_allowed"];
+ for(let i=0;i<f.nx;i++)for(let j=0;j<f.nr;j++)if(inside(f,i,j)){
+  const n=i*f.nr+j;
+  result.push([selected.case_id,i,j,f.x[i],f.x[i+1],f.r[j],f.r[j+1],f.dye[n],f.a[n],f.b[n],f.p[n],
+    Math.PI*(f.r[j+1]**2-f.r[j]**2)*(f.x[i+1]-f.x[i]),f.dye[n]>=cut,f.a[n]<0,false].join(","))
+ }
+ return result.join("\n")+"\n"
+}
+function gridJSON(f){
+ return JSON.stringify({...metadata(),order:"x then radius, radius varies fastest. Ignore i < lip and j < nozzle, which belong to the solid.",
+  x_faces_D:f.x,r_faces_D:f.r,lip:f.lip,nozzle:f.nozzle,axial_faces:Array.from(f.face),radial_faces:Array.from(f.radial),
+  cell_pressure:Array.from(f.p),cell_tracer:Array.from(f.dye)})
+}
+function save(ext,bytes,mime){
+ const a=document.createElement("a"),url=URL.createObjectURL(new Blob([bytes],{type:mime}));
+ a.href=url;
+ a.download="cold-return-"+selected.case_id.replaceAll("/","-")+"-"+Math.round(level*100)+"pct-"+mode+ext;
+ a.click();setTimeout(()=>URL.revokeObjectURL(url),45000)
+}
+function shell(f,cut,pal,half,D,meta,owners){
+ // Expose each boundary of a retained annulus once. Neighbors share the
+ // same face coordinates. Both cut surfaces meet exactly on the axis.
+ const count=half?32:64;
+ const toLinear=c=>Math.round(255*(c<=10?c/3294.6:((c/255+.055)/1.055)**2.4));
+ const cos=range(count+1).map(k=>k%16===0?[1,0,-1,0,1][k/16]:Math.cos(Math.PI*k/32));
+ const sin=range(count+1).map(k=>k%16===0?[0,1,0,-1,0][k/16]:Math.sin(Math.PI*k/32));
+ const coords=[],rgb=[],min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
+ let tint,owner;
+ function vertex(a){
+  for(let j=0;j<3;j++){
+   const v=Math.fround(a[j]*D);
+   coords.push(v);
+   min[j]=Math.min(min[j],v);
+   max[j]=Math.max(max[j],v)
+  }
+  rgb.push(tint[0],tint[1],tint[2],255)
+ }
+ const p=(i,j,k)=>[f.x[i],f.r[j]*cos[k],f.r[j]*sin[k]];
+ function quad(a,b,c,d,flip,axis=false){
+  if(owners){owners.push(owner);if(!axis)owners.push(owner)}
+  vertex(a);vertex(flip?c:b);vertex(flip?b:c);
+  if(!axis){vertex(a);vertex(flip?d:c);vertex(flip?c:d)}
+ }
+ function disk(i,j,flip){
+  for(let k=0;k<count;k++)quad(p(i,j,k),p(i,j+1,k),p(i,j+1,k+1),p(i,j,k+1),flip,j===0)
+ }
+ function tube(i,j,flip){
+  for(let k=0;k<count;k++)quad(p(i,j,k),p(i,j,k+1),p(i+1,j,k+1),p(i+1,j,k),flip)
+ }
+ for(let i=0;i<f.nx;i++)for(let j=0;j<f.nr;j++)if(occupied(f,i,j,cut)){
+  owner=i*f.nr+j;
+  tint=pal.at(owner).map(toLinear);
+  if(!occupied(f,i-1,j,cut))disk(i,j,true);
+  if(!occupied(f,i+1,j,cut))disk(i+1,j,false);
+  if(j&&!occupied(f,i,j-1,cut))tube(i,j,true);
+  if(!occupied(f,i,j+1,cut))tube(i,j+1,false);
+  if(half)for(const k of [0,count])quad(p(i,j,k),p(i+1,j,k),p(i+1,j+1,k),p(i,j+1,k),k===0)
+ }
+ if(!coords.length||!Number.isFinite(D)||D<=0)throw Error("No geometry at this scale");
+ const positions=new Float32Array(coords),colors=new Uint8Array(rgb),size=positions.byteLength+colors.byteLength;
+ const gltf={asset:{version:"2.0",generator:"Exhaust Plume · cold counterflow"},extensionsUsed:["KHR_materials_unlit"],
+  scene:0,scenes:[{nodes:[0]}],nodes:[{mesh:0,name:"Dye region"}],
+  meshes:[{name:half?"Half section":"Complete shell",primitives:[{attributes:{POSITION:0,COLOR_0:1},material:0,mode:4}],
+   extras:{...meta,diameter_m:D,ring_segments:64,half,display_caps:true}}],
+  materials:[{name:"Local cell colors",extensions:{KHR_materials_unlit:{}},pbrMetallicRoughness:{metallicFactor:0,roughnessFactor:1}}],
+  buffers:[{byteLength:size}],bufferViews:[{buffer:0,byteOffset:0,byteLength:positions.byteLength,target:34962},{buffer:0,byteOffset:positions.byteLength,byteLength:colors.byteLength,target:34962}],
+  accessors:[{bufferView:0,componentType:5126,count:coords.length/3,type:"VEC3",min,max},{bufferView:1,componentType:5121,normalized:true,count:coords.length/3,type:"VEC4"}]};
+ const encoded=new TextEncoder().encode(JSON.stringify(gltf)),pad=(encoded.length+3)&~3;
+ const bytes=new Uint8Array(28+pad+size),view=new DataView(bytes.buffer);
+ const put=(i,v)=>view.setUint32(i,v,true);
+ put(0,0x46546c67);put(4,2);put(8,bytes.length);put(12,pad);put(16,0x4e4f534a);
+ bytes.fill(32,20,20+pad);bytes.set(encoded,20);put(20+pad,size);put(24+pad,0x004e4942);
+ bytes.set(new Uint8Array(positions.buffer),28+pad);bytes.set(colors,28+pad+positions.byteLength);
+ return bytes
+}
+// Read positions and linear colors from the same binary used for download.
+// The side array identifies the fluid cell that contributed each face.
+function surface(f,cut,pal,half,meta,D=1){
+ const owners=[];
+ const bytes=shell(f,cut,pal,half,D,meta,owners);
+ const size=new DataView(bytes.buffer).getUint32(12,true),offset=28+size;
+ const src=JSON.parse(new TextDecoder().decode(bytes.subarray(20,20+size)));
+ const [a,b]=src.bufferViews,N=src.accessors[0].count;
+ const xyz=new Float32Array(bytes.buffer,offset+a.byteOffset,a.byteLength/4);
+ const color=new Uint8Array(bytes.buffer,offset+b.byteOffset,b.byteLength);
+ if(N!==owners.length*3||xyz.length!==3*N||color.length!==4*N)throw Error("Incorrect face count");
+ return {bytes,xyz,color,owners,half,rotated:new Float32Array(xyz.length)}
+}
+const home={yaw:-.47,pitch:-.48,zoom:1};
+const camera={...home};
+let model, frameBuffer, pending;
+const gamma=range(513).map(i=>{
+ const c=Math.min(1,i/408);
+ return Math.round(255*(c<=.0031308?12.92*c:1.055*c**(1/2.4)-.055))
+});
+function renderView(){
+ const flat=shape==="flat";
+ $("plotFrame").hidden=!flat;$("crop").hidden=!flat;$("space").hidden=flat;
+ for(const b of $("form").querySelectorAll("button"))b.setAttribute("aria-pressed",b.value===shape);
+ if(flat){model=frameBuffer=null;return}
+ const half=shape==="cut";
+ if(!model||model.f!==flow||model.level!==level||model.mode!==mode||model.half!==half){
+  model={...surface(flow,level,palette,half,metadata()),f:flow,level,mode}
+ }
+ text("meshInfo",(half?"Half":"Full")+" GLB · "+count(model.owners.length)+" triangles");
+ $("legend").innerHTML=tags().replace(" →"," (+x)").replace(" ←"," (−x)")+'<span>Lit surface · Axes in nozzle frame</span>';
+ text("probe","Point or tap the surface for pressure, dye and velocity in the owning ring.");
+ paintSurface()
+}
+function paintSurface(){
+ cancelAnimationFrame(pending);
+ if(!model)return;
+ const cv=$("orbit"),ctx=cv.getContext("2d",{alpha:false});
+ const {width:w,height:h}=cv.getBoundingClientRect();
+ const d=Math.min(2.5,Math.sqrt(1550000/(w*h)));
+ const W=Math.round(w*d),H=Math.round(h*d);
+ if(!W||!H)return;
+ if(!frameBuffer||frameBuffer.W!==W||frameBuffer.H!==H){
+  cv.width=W;cv.height=H;
+  frameBuffer={W,H,layer:ctx.createImageData(W,H),depth:new Float32Array(W*H),ids:new Int32Array(W*H)}
+ }
+ const {layer,depth,ids}=frameBuffer,{xyz:p,color,rotated:q,owners}=model;
+ const A=Math.cos(camera.yaw),B=Math.sin(camera.yaw),C=Math.cos(camera.pitch),E=Math.sin(camera.pitch);
+ const pixels=layer.data;
+ depth.fill(Infinity);ids.fill(-1);
+ for(let k=0;k<pixels.length;k+=4){pixels[k]=244;pixels[k+1]=248;pixels[k+2]=248;pixels[k+3]=255}
+ // Look toward positive z so the open half exposes the x,y plane.
+ let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+ for(let k=0;k<p.length;k+=3){
+  const X=p[k],Y=p[k+1],Z=p[k+2],t=A*Z-B*X;
+  const x=A*X+B*Z,y=E*t-C*Y;
+  q[k]=x;q[k+1]=y;q[k+2]=C*t+E*Y;
+  if(x<x0)x0=x;if(x>x1)x1=x;
+  if(y<y0)y0=y;if(y>y1)y1=y
+ }
+ const scale=Math.min((W-40*d)/(x1-x0),(H-62*d)/(y1-y0))*camera.zoom;
+ const u=W/2-(x1+x0)*scale/2,v=H/2-(y1+y0)*scale/2;
+ for(let k=0;k<q.length;k+=3){q[k]=u+scale*q[k];q[k+1]=v+scale*q[k+1];q[k+2]*=scale}
+ for(let k=0,t=0;k<q.length;k+=9,t++){
+  const x=q[k],y=q[k+1],z=q[k+2];
+  const ax=q[k+3]-x,ay=q[k+4]-y,az=q[k+5]-z,bx=q[k+6]-x,by=q[k+7]-y,bz=q[k+8]-z;
+  const nz=ax*by-ay*bx;
+  if(nz<1.e-6)continue;
+  const l=Math.max(0,Math.ceil(Math.min(x,q[k+3],q[k+6])-.5)),r=Math.min(W-1,Math.floor(Math.max(x,q[k+3],q[k+6])-.5));
+  const top=Math.max(0,Math.ceil(Math.min(y,q[k+4],q[k+7])-.5)),bottom=Math.min(H-1,Math.floor(Math.max(y,q[k+4],q[k+7])-.5));
+  if(l>r||top>bottom)continue;
+  const nx=ay*bz-az*by,ny=az*bx-ax*bz;
+  const weight=.33+.85*Math.max(0,(.36*nx+.54*ny+.76*nz)/Math.hypot(nx,ny,nz));
+  const channel=n=>gamma[Math.round(color[t*12+n]*1.6*weight)];
+  const red=channel(0),green=channel(1),blue=channel(2);
+  for(let j=top;j<=bottom;j++){
+   let a=(l+.5-x)*by-(j+.5-y)*bx,b=(j+.5-y)*ax-(l+.5-x)*ay;
+   for(let i=l;i<=r;i++,a+=by,b-=ay){
+    if(a<0||b<0||a+b>nz)continue;
+    const idx=j*W+i,dist=z+(a*az+b*bz)/nz;
+    if(dist>=depth[idx])continue;
+    ids[idx]=owners[t];depth[idx]=dist;
+    const c=idx*4;
+    pixels[c]=red;pixels[c+1]=green;pixels[c+2]=blue
+   }
+  }
+ }
+ ctx.putImageData(layer,0,0);
+ ctx.save();ctx.scale(d,d);ctx.lineWidth=1.6;ctx.font="600 12px sans-serif";
+ // Orientation and a projected length, always in diameter units.
+ function guide(x,y,x1,y1,c){
+  ctx.strokeStyle=c;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x1,y1);ctx.stroke()
+ }
+ for(const [x,y,s,c]of [[A,-E*B,"x","#7d3827"],[0,-C,"y","#17655c"],[B,E*A,"z","#284978"]]){
+  const L=Math.hypot(x,y);
+  if(L<.12)continue;
+  guide(40,40,40+x*22,40+y*22,c);
+  ctx.fillStyle=c;ctx.textAlign="center";
+  ctx.fillText(s,40+x*(22+8/L),44+y*(22+8/L))
+ }
+ const length=nice(32*d/scale),edge=17+scale*length/d;
+ const ink="#264a58";
+ for(const x of [17,edge])guide(x,h-20,x,h-12,ink);
+ guide(17,h-16,edge,h-16,ink);
+ ctx.fillStyle=ink;ctx.textAlign="left";
+ ctx.fillText(coord(length)+" D",edge+8,h-12);
+ ctx.textAlign="right";ctx.fillText("Water · "+$("paint").selectedOptions[0].textContent,w-12,20);
+ ctx.fillText("J "+selected.ratio+"  ·  ≥ "+pct(level,0)+" dye",w-12,h-12);
+ ctx.restore()
+}
+function orbitControls(){
+ const cv=$("orbit");
+ let drag;
+ function probe(e){
+  if(!frameBuffer)return;
+  const box=cv.getBoundingClientRect(),{W,H,ids}=frameBuffer;
+  const x=Math.floor(W*(e.clientX-box.left)/box.width),y=Math.floor(H*(e.clientY-box.top)/box.height);
+  if(x<0||x>=W||y<0||y>=H)return;
+  const n=ids[x+W*y];
+  if(n<0){text("probe","Point at a colored surface to inspect a ring.");return}
+  const f=flow,i=Math.floor(n/f.nr),j=n%f.nr;
+  describe((f.x[i]+f.x[i+1])/2,(f.r[j]+f.r[j+1])/2)
+ }
+ function move(dx=0,dy=0,gain=1){
+  camera.yaw+=dx;camera.pitch+=dy;
+  camera.zoom=Math.max(.35,Math.min(7,camera.zoom*gain));
+  cancelAnimationFrame(pending);pending=requestAnimationFrame(paintSurface)
+ }
+ const zoom=inward=>move(0,0,inward?1.25:.8);
+ function reset(){Object.assign(camera,home);paintSurface()}
+ $("form").onclick=e=>{
+  const b=e.target.closest("button");
+  if(!b||b.value===shape)return;
+  shape=b.value;draw()
+ };
+ cv.onpointerdown=e=>{
+  if(!e.isPrimary)return;
+  cv.setPointerCapture(e.pointerId);
+  drag=e;probe(e)
+ };
+ cv.onpointermove=e=>{
+  if(!e.isPrimary)return;
+  if(!drag){probe(e);return}
+  move((drag.clientX-e.clientX)*.009,(drag.clientY-e.clientY)*.009);
+  drag=e
+ };
+ cv.onpointerup=e=>{if(e.isPrimary){drag=null;paintSurface();probe(e)}};
+ cv.onlostpointercapture=cv.onpointercancel=e=>{if(e.isPrimary)drag=null};
+ cv.ondblclick=reset;
+ cv.onkeydown=e=>{
+  const fn={ArrowLeft:()=>move(.15),ArrowRight:()=>move(-.15),ArrowUp:()=>move(0,.15),ArrowDown:()=>move(0,-.15),
+            "+":()=>zoom(true),"=":()=>zoom(true),"-":()=>zoom(false),Home:reset}[e.key];
+  if(typeof fn==="function"){e.preventDefault();fn()}
+ };
+ $("reset").onclick=reset;$("plus").onclick=()=>zoom(true);$("minus").onclick=()=>zoom(false);
+ $("image").onclick=()=>{paintSurface();cv.toBlob(blob=>save("-"+shape+".png",blob,"image/png"),"image/png")}
+}
+function start(){
+ orbitControls();
+ const ratios=[...data.ratios].sort((a,b)=>a-b);
+ choose("ratio",ratios.map(q=>[q,q+" ×"]),"2.9");
+ $("cuts").innerHTML=data.levels.slice().reverse().map(q=>'<button type="button" value="'+q+'">'+pct(q,0)+'</button>').join("");
+ function change(){
+  setup({kind:$("kind").value,grid:$("grid").value,sc:$("sc").value})
+ }
+ for(const id of ["ratio","kind","grid","sc"])$(id).onchange=change;
+ $("cuts").onclick=e=>{const b=e.target.closest("button");if(b){level=Number(b.value);draw()}};
+ $("paint").onchange=draw;$("range").onchange=draw;
+ $("diameter").oninput=sizingNote;
+ function point(e){
+  const q=new DOMPoint(e.clientX,e.clientY).matrixTransform($("section").getScreenCTM().inverse());
+  describe((q.x-plot.zero)/plot.scale,(plot.center-q.y)/plot.scale)
+ }
+ $("section").onpointermove=point;$("section").onclick=point;
+ $("svg").onclick=()=>{
+  const copy=$("section").cloneNode(true);
+  copy.setAttribute("width",String(copy.viewBox.baseVal.width));copy.setAttribute("height",String(copy.viewBox.baseVal.height));
+  const width=copy.viewBox.baseVal.width,height=copy.viewBox.baseVal.height;
+  copy.setAttribute("viewBox","0 0 "+width+" "+(height+60));copy.setAttribute("height",String(height+60));
+  const caption=document.createElementNS(copy.namespaceURI,"g");
+  caption.innerHTML='<rect y="'+height+'" width="'+width+'" height="60" fill="#f1f6f7"/>'+
+   label(width/2,height+22,"Cold water · J "+selected.ratio+" · at least "+pct(level,0)+" dye · "+$("paint").selectedOptions[0].textContent,"middle",13)+
+   label(width/2,height+43,(mode==="sign"?"Teal advances · Orange returns":(mode==="dye"?"Dye fraction":"Per "+(mode==="pressure"?"density × speed²":"opposing speed"))+" · "+fmt(palette.min)+" to "+fmt(palette.max))+(region.open_back?" · Open boundary":""),"middle",13);
+  copy.append(caption);
+  const tag=document.createElementNS(copy.namespaceURI,"metadata");tag.textContent=JSON.stringify(metadata());copy.append(tag);
+  save(".svg",new XMLSerializer().serializeToString(copy),"image/svg+xml")
+ };
+ $("csv").onclick=()=>save(".csv",gridRows(flow,level),"text/csv");
+ $("json").onclick=()=>save(".json",gridJSON(flow),"application/json");
+ for(const h of [false,true])$(h?"half":"glb").onclick=()=>save((h?"-half":"")+".glb",shell(flow,level,palette,h,$("diameter").valueAsNumber/1000,metadata()),"model/gltf-binary");
+ let resizeToken;
+ window.addEventListener("resize",()=>{cancelAnimationFrame(resizeToken);resizeToken=requestAnimationFrame(draw)});
+ setup({kind:"linked",grid:"16/1",sc:"0.7"});
+ $("notice").hidden=true;$("study").hidden=false;
+ if(location.hash==="#cutaway"||location.hash==="#solid"){shape=location.hash==="#cutaway"?"cut":"whole";draw()}
+}
+try{start()}catch(e){text("notice","Unable to open this study. "+e.message);throw e}
+</script>
+</body></html>

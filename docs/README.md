@@ -12,6 +12,9 @@ and versioned `plume.*` contracts remain stable.
 
 - [See straight and curved plumes together](coverage/pairs.html) for 21 circular nozzles.
   Select a gas region or a pressure cell to read its size and properties.
+- [Follow returning dye](coverage/return_flow.html) when a round
+  water jet turns back past the opening. Compare observed widths in
+  the [cold study](validation/supplements/opposed_return_v1/README.md).
 - [Set wind from ahead or behind](coverage/rear_wind.html). See which
   gas regions and shock trains fit before a forward cut. Compare
   [three bearings](coverage/vehicle_standard.html) or include
