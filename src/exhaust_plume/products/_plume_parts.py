@@ -259,6 +259,10 @@ def parts_preview(whole: Path, cutaway: Path) -> str:
   if template.count(marker) != 1:
     raise ValueError('Expected a single region solids marker')
   ####
+  if whole.name == 'visual_still_parts.glb':
+    template = template.replace('href="visual_full.html"', 'href="visual_still.html"')
+    template = template.replace("'visual_full_parts'", "'visual_still_parts'")
+  ####
   blobs = [b64encode(path.read_bytes()).decode('ascii') for path in (whole, cutaway)]
   return template.replace(marker, '["'+'","'.join(blobs)+'"]')
 ####

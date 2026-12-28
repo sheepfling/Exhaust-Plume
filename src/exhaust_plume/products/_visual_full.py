@@ -13,7 +13,7 @@ import numpy as np
 from scipy.constants import g
 
 from exhaust_plume.contracts import canonical_digest
-from exhaust_plume.models.plume.counterflow import CounterflowCase, counterflow_decay_distance, penetration, solve_counterflow
+from exhaust_plume.models.plume.counterflow import CounterflowCase, counterflow_decay_distance, forward_limit, solve_counterflow
 from exhaust_plume.models.plume.full_plume import coupled_decay_distance, still_air_control
 from exhaust_plume.models.plume.full_source import AlignedMixing, AngularExtent, SonicStart
 from exhaust_plume.models.shock_train.mixed import MixedStart, SonicFaceStart
@@ -138,6 +138,10 @@ def full_record(flow: PlumeFlow, *, regions=None, inventory: PlumeInventory | No
     evidence = grid.report()
     if isinstance(case, CounterflowCase) and candidate is not None:
       mapped = counterflow_decay_distance(case, grid.rings, candidate)
+      if flow.stop == 'counterflow-section-limit' and mapped is not None and mapped > s.arc_m[-1]*(1.+1.e-9):
+        mapped = None
+        evidence['beyond_retained_sections'] = True
+      ####
       evidence['beyond_forward_limit'] = mapped is None
     else:
       mapped = coupled_decay_distance(case, grid.rings, candidate) if candidate is not None else None
@@ -146,8 +150,11 @@ def full_record(flow: PlumeFlow, *, regions=None, inventory: PlumeInventory | No
   ####
   opposed = {}
   if isinstance(case, CounterflowCase):
-    z = penetration(case, src)
+    z = forward_limit(case, src)
     opposed['counterflow'] = {
+      'section_limited': flow.stop == 'counterflow-section-limit',
+      'oblique': bool(case.crosswind_speed), 'axial_opposition_mps': z.opposing_mps,
+      'transverse_mps': case.crosswind_speed, 'mean_speed_component': 'nozzle +x',
       'forward_only': True, 'return_flow_resolved': False, 'zero_impulse_m': z.zero_impulse_m,
       'forward_limit_m': z.forward_limit_m, 'speed_limit_mps': z.speed_limit_mps,
       'last_mean_mps': (src.thrust_N-z.opposing_mps*s.entrained_kgps[-1])/(src.mass_flow_kgps+s.entrained_kgps[-1]),
@@ -206,7 +213,9 @@ def full_record(flow: PlumeFlow, *, regions=None, inventory: PlumeInventory | No
       'exhaust_fraction': float(s.layer_exhaust_fraction[-1]),
     } if mixed and not s.core_radius_m[-1] else None,
     'claim_limits': [
-      *(['Forward portion only. Zero integrated impulse is a length scale. The turn and returning gas are unresolved.']
+      *(['Forward portion only. The speed limit applies along the nozzle axis. The return flow is unresolved.']
+        if opposed and case.crosswind_speed else
+        ['Forward portion only. Zero integrated impulse is a length scale. The turn and returning gas are unresolved.']
         if opposed else []),
       *(['Conditional Mach 1 inlet. The physical exit feeds the finite volume domain without an initial density drop.']
         if isinstance(case.march, SonicFaceStart) else []),
@@ -268,8 +277,15 @@ def sizing_summary(record: dict) -> str:
     lines.append(f"No mixing endpoint. Stop at {record['stop']}.")
     if 'counterflow' in record:
       z = record['counterflow']
-      lines.append(f"Forward gas only. Speed limit {z['speed_limit_mps']:.5g} m/s at {z['forward_limit_m']:.5g} m.")
-      lines.append(f"Zero-impulse scale {z['zero_impulse_m']:.5g} m. The turn and returning gas are unresolved.")
+      lines.append(f"Forward gas only. Axial limit {z['speed_limit_mps']:.5g} m/s at arc {z['forward_limit_m']:.5g} m.")
+      if z.get('section_limited'):
+        lines.append('Stopped earlier to keep a unique normal section. No overlapping tail is included.')
+      ####
+      if z['zero_impulse_m'] is None:
+        lines.append('The crosswind carries lateral momentum. The returning gas is unresolved.')
+      else:
+        lines.append(f"Zero-impulse scale {z['zero_impulse_m']:.5g} m. The turn and returning gas are unresolved.")
+      ####
     ####
   else:
     crit = cfg['extent']
@@ -312,14 +328,16 @@ def sizing_summary(record: dict) -> str:
   ####
   if record['inventory']:
     lines.extend(['', 'Region       Path m   Width m    Vol m3    Mean K   Mean Pa  Mean kg/m3   Peak Mach'])
+    forward = 'counterflow' in record
+    open_levels = {r['mass_fraction'] for r in record['concentration_regions'] if r['touches_last_section']} if forward else set()
     for row in inventory_rows(record):
-      if row['part'] not in ('retained', 'minimum') or (end is None and row['part'] != 'retained'):
+      if row['part'] not in ('retained', 'minimum') or (end is None and not forward and row['part'] != 'retained'):
         continue
       ####
       if row['part'] == 'retained':
         label = 'All' if end is not None else 'Retained'
       else:
-        label = f">={100*row['at_least']:g}%"
+        label = f">={100*row['at_least']:g}%"+('+' if row['at_least'] in open_levels else '')
       ####
       lines.append(f"{label:<9} {row['end_m']:>9.4g} {row['maximum_diameter_m']:>9.4g} {row['volume_m3']:>9.4g}"
                    f" {row['volume_mean_temperature_K']:>9.4g} {row['volume_mean_pressure_Pa']:>9.4g}"
@@ -327,6 +345,9 @@ def sizing_summary(record: dict) -> str:
     ####
     lines.append('Volume-weighted means.'+(' Each threshold includes all richer gas in the retained field.'
                                           if end is not None else ' Properties cover the retained segment only.'))
+    if forward:
+      lines.append('A + marks a contour still open at the last forward section. No return flow is included.')
+    ####
   ####
   if cfg['march'].get('sonic_inlet'):
     lines.append('Mach 1 at the nozzle face. No initial density drop is imposed.')
@@ -574,10 +595,12 @@ def export_full(
   ####
   raw = config.read_bytes()
   speed_ratio = 1.
+  original_wind = (0., 0.)
   if b'"counterflow"' in raw and 'counterflow' in json.loads(raw):
     original = CounterflowCase.model_validate_json(raw, strict=True)
     case = original.still_case()
     speed_ratio = original.minimum_speed_ratio
+    original_wind = (original.wind_mps[1], original.wind_mps[2])
     if counterflow_mps is None:
       counterflow_mps = -original.wind_mps[0]
     ####
@@ -588,7 +611,8 @@ def export_full(
                           exit_diameter_m=exit_diameter_m, lip_angle_deg=lip_angle_deg)
   case = case.with_conditions(
     altitude_km=altitude_km, ambient_pressure_Pa=ambient_pressure_Pa, ambient_temperature_K=ambient_temperature_K,
-    coflow_mps=coflow_mps, crosswind_mps=crosswind_mps, total_pressure_Pa=total_pressure_Pa, total_temperature_K=total_temperature_K, gamma=gamma,
+    coflow_mps=coflow_mps, crosswind_mps=crosswind_mps if counterflow_mps is None else None,
+    total_pressure_Pa=total_pressure_Pa, total_temperature_K=total_temperature_K, gamma=gamma,
   )
   if mixing_limits is not None:
     case = case.with_mixing_limits(*mixing_limits)
@@ -632,10 +656,18 @@ def export_full(
     case = case.with_concentration_edges(requested)
   ####
   if counterflow_mps is not None:
-    if case.wind_speed:
-      raise ValueError('Use --crosswind 0 0 and zero coflow for purely axial counterflow')
+    if case.wind_mps[0]:
+      raise ValueError('Use either coflow or counterflow. Set coflow to zero to replace a following wind.')
     ####
-    case = CounterflowCase.from_still(case, counterflow_mps, minimum_speed_ratio=speed_ratio)
+    transverse = original_wind
+    if case.crosswind_speed:
+      transverse = (case.wind_mps[1], case.wind_mps[2])
+      case = FullPlumeCase.model_validate(dict(case.model_dump(), wind_mps=(0., 0., 0.)))
+    ####
+    if crosswind_mps is not None:
+      transverse = crosswind_mps
+    ####
+    case = CounterflowCase.from_still(case, counterflow_mps, minimum_speed_ratio=speed_ratio, crosswind_mps=transverse)
     flow = solve_counterflow(case).flow
   else:
     if compare_still and not case.wind_speed:

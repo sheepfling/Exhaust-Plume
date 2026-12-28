@@ -1533,7 +1533,8 @@ function numbers(){
  const c=current,d=c.retained,open=c.plume_end_m==null,bulk=c.route==='bulk',crit=config.extent;
  const start=config.march.sonic_log_density_drop,pocket=config.march.mixed_handoff_diameters;
  const title=c.counterflow?'Forward gas only':(c.bend_control||pocket)?'Conditional geometry'+(open?' · incomplete':''):open?(c.route==='free'?'Expansion window only':'Incomplete calculation'):bulk?'Bulk estimate · shock train unresolved':c.route==='train'?'Repeated cells and mixed plume':'Pressure-matched discharge and mixed plume';
- const note=c.counterflow?'Wind toward the nozzle. Zero net impulse at '+metres(c.counterflow.zero_impulse_m)+'. The turn and returning gas remain unresolved.':
+ const note=c.counterflow?.oblique?'Opposing air with crosswind. The cut uses only speed along the nozzle axis. The return flow remains unresolved.':
+  c.counterflow?'Wind toward the nozzle. Zero net impulse at '+metres(c.counterflow.zero_impulse_m)+'. The turn and returning gas remain unresolved.':
   open?(config.ambient_pressure_Pa===0?'Vacuum has no ambient mixing endpoint.':c.route==='free'?'The expansion stops at a display or model limit. No crosswind coupling or plume end is predicted.':'The solver stopped before establishing the endpoint.'):
   bulk?'The near field uses an approximate pressure adjustment.':'The end is defined by the selected mixing thresholds.';
  const ratio=c.design_pressure_Pa/config.ambient_pressure_Pa;
@@ -1575,7 +1576,8 @@ function numbers(){
     c.stop==='jet-knudsen-limit'?' Further expansion requires a kinetic model.':''));
  }
  if(upstream)$('status').append(' The rim extends '+metres(-d.bounds_min_m[0])+' upstream of the exit plane. This open-jet shape does not include a nozzle wall or mounting surface.');
- if(c.counterflow)$('status').append(' The zero-impulse estimate exceeded 21 of 21 comparable cold-jet measurements. Median absolute error 22%.');
+ if(c.counterflow?.section_limited)$('status').append(' The profile stops early because later sections cannot be separated.');
+ if(c.counterflow?.zero_impulse_m!=null)$('status').append(' The zero-impulse estimate exceeded 21 of 21 comparable cold-jet measurements. Median absolute error 22%.');
  if(c.wind_coupled&&Math.hypot(...config.wind_mps.slice(1)))$('status').append(' Crosswind penetration is too large on average in two air-jet comparisons. Treat drift and reach as exploratory.');
  if(strong)$('status').append(' Large design pressure mismatch. A Mach disk or separated flow could invalidate the computed cells.');
  if(thin)$('status').append(' The local core Knudsen estimate exceeds the configured continuum screen.');

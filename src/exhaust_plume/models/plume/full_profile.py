@@ -184,12 +184,18 @@ def _layer_states(case: FullPlumeCase, source: Discharge, s: PlumeSections, wet:
   mean = s.layer_exhaust_fraction[wet, None]
   jet = source.impulse_mps*s.tangent[wet, :1]
   air = s.tangent[wet] @ np.array(case.wind_mps)[:, None]
-  if case.wind_mps[0] < 0.:
+  if case.wind_mps[0] < 0. and not case.crosswind_speed:
     # Only the forward branch is represented in an opposing stream.
     # Distribute the layer's remaining positive impulse in proportion
     # to local jet fraction. The return flow is outside this section.
     velocity = speed_fraction*(s.layer_velocity_mps[wet, None]/mean)
   else:
+    if case.wind_mps[0] < 0.:
+      # The projection of the air onto a turning jet can change sign.
+      # Exclude reverse motion from the forward profile. Recover the
+      # following-air shape continuously once the projection is positive.
+      air = np.maximum(air, 0.)
+    ####
     # While the core is present it also turns. The remaining tangential
     # momentum fixes this common multiplier. It becomes one in the tail.
     adjustment = s.layer_velocity_mps[wet, None]/(mean*jet+(1-mean)*air)

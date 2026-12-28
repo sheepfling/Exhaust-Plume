@@ -130,7 +130,7 @@ def main(argv: list[str] | None = None) -> int:
   parser.add_argument('--coflow', type=float, metavar='MPS',
                       help='With --full, set a following stream along positive x, preserving transverse wind.')
   parser.add_argument('--counterflow', type=float, metavar='MPS',
-                      help='With --full, solve the forward region against a positive opposing speed in m/s. Start with zero wind.')
+                      help='With --full, add an opposing speed in m/s. Keeps transverse air. Use --crosswind 0 0 for axial wind.')
   parser.add_argument('--total-pressure', type=float, metavar='PA',
                       help='With --full, set reservoir total pressure in Pa.')
   parser.add_argument('--total-temperature', type=float, metavar='K',

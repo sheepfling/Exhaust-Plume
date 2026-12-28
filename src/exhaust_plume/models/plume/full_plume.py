@@ -161,7 +161,7 @@ def terminal_dilution(case: FullPlumeCase, source: Discharge) -> dict[str, float
 ####
 
 
-def _equations(case: FullPlumeCase, e: Discharge):
+def _equations(case: FullPlumeCase, e: Discharge, *, forward_only: bool = False):
   """Integrate in reference-core distance, then in log dilution to the final event.
 
   All coordinates here use exit diameters. The entrainment law is evaluated
@@ -171,7 +171,7 @@ def _equations(case: FullPlumeCase, e: Discharge):
   D, m, j = e.diameter_m, e.mass_flow_kgps, e.impulse_mps
   pa, ta, w = case.ambient_pressure_Pa, case.ambient_temperature_K, case.wind_speed
   axial, transverse = case.wind_mps[0], case.crosswind_speed
-  if case.wind_mps[0] < 0.:
+  if axial < 0. and not (forward_only and transverse > 0.):
     raise ValueError('Use solve_counterflow for the forward portion of an opposed jet')
   ####
   if axial >= j:
@@ -430,7 +430,7 @@ def _separated_disks(s: PlumeSections, cosine: np.ndarray, sine: np.ndarray) -> 
 ####
 
 
-def _sweep_check(s: PlumeSections) -> float:
+def _sweep_check(s: PlumeSections, *, linear_only: bool = False) -> float:
   """Certify disk separation for this planar, monotonically turning sweep.
 
   With linearly blended unit tangents before normalization, angle rate
@@ -456,7 +456,7 @@ def _sweep_check(s: PlumeSections) -> float:
     raise ValueError('Invalid turn in the swept plume')
   ####
   if (np.any(np.einsum('ij,ij->i', delta, a) <= bound)
-      or np.any(delta @ t[-1] <= bound*(b @ t[-1]))) and not _separated_disks(s, cosine, sine):
+      or np.any(delta @ t[-1] <= bound*(b @ t[-1]))) and (linear_only or not _separated_disks(s, cosine, sine)):
     raise SweepOverlapError('Cannot certify a single-valued sweep under this crosswind')
   ####
   return float(np.max(rate*np.maximum(s.radius_m[1:], s.radius_m[:-1])/np.diff(s.arc_m)))
@@ -540,14 +540,11 @@ def solve_full_plume(case: FullPlumeCase, *, reference: AnnularTrain | None = No
 def still_air_control(flow: PlumeFlow) -> PlumeFlow:
   """Recompute the entire entraining flow from the same pressure solution.
 
-  Only the wind vector and its optional transverse turn constraint change.
+  Restore the input identifier for an explicitly opposed discharge.
+  Remove the wind vector and any transverse turn constraint.
   The full core is available even if the first path stopped at a length limit.
   """
-  spec = flow.case.model_dump(exclude={'counterflow', 'minimum_speed_ratio'})
-  spec['wind_mps'] = (0., 0., 0.)
-  spec['mixing'].pop('minimum_bend_radii', None)
-  case = FullPlumeCase.model_validate(spec)
-  return _couple(case, flow.core)
+  return _couple(flow.case.still_case(), flow.core)
 ####
 
 

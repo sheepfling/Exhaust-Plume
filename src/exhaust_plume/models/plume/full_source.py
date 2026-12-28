@@ -298,6 +298,14 @@ class FullPlumeCase(_FiniteModel):
     return self
   ####
 
+  def still_case(self) -> FullPlumeCase:
+    """Recover the control without axial or transverse air and its optional bend limit."""
+    spec = self.model_dump()
+    spec['wind_mps'] = (0., 0., 0.)
+    spec['mixing'].pop('minimum_bend_radii', None)
+    return FullPlumeCase.model_validate(spec)
+  ####
+
   def with_conditions(
     self, *, altitude_km: float | None = None, ambient_pressure_Pa: float | None = None,
     ambient_temperature_K: float | None = None, crosswind_mps: tuple[float, float] | None = None,

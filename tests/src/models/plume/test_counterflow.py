@@ -11,9 +11,10 @@ import pytest
 from scipy.integrate import solve_ivp
 
 from exhaust_plume.models.plume.counterflow import CounterflowCase, penetration, solve_counterflow, with_counterflow
-from exhaust_plume.models.plume.full_plume import solve_full_plume
+from exhaust_plume.models.plume.full_plume import solve_full_plume, still_air_control
 from exhaust_plume.models.plume.full_source import FullPlumeCase, discharge
 from exhaust_plume.products import visual_cli
+from exhaust_plume.products._visual_full import sizing_summary
 from exhaust_plume.products.full_regions import sample_xyz
 from exhaust_plume.products.plume_cells import cell_balances
 from exhaust_plume.products.plume_gas import audit_gas
@@ -79,6 +80,7 @@ def test_closed_integral_recovers_the_shear_law_and_a_finite_stopping_scale():
     case = CounterflowCase.from_still(base, u)
     z = penetration(case, source)
     assert z.zero_impulse_m > z.forward_limit_m > 0.
+    assert z.imported_at(z.zero_impulse_m) == z.stall_import
     assert z.stall_import*u == pytest.approx(j)
     assert (j-u*z.forward_import)/(1.+z.forward_import) == pytest.approx(u)
     assert z.imported_at(z.forward_limit_m) == pytest.approx(z.forward_import)
@@ -188,6 +190,11 @@ def test_native_counterflow_exports_replay_and_keep_censored_trials_separate(tmp
   for path in ('visual_full.glb', 'visual_full_parts.glb', 'visual_still.glb', 'visual_still_parts_cutaway.glb'):
     assert (target/path).read_bytes()[:4] == b'glTF'
   ####
+  for name in ('visual_full', 'visual_still'):
+    page = (target/f'{name}_parts.html').read_text(encoding='utf-8')
+    assert f'href="{name}.html"' in page
+    assert f"'{name}_parts'" in page
+  ####
   assert 'Forward gas only' in (target/'visual_pair.html').read_text(encoding='utf-8')
   replay = tmp_path/'rerun'
   input_path.write_text(json.dumps(record['config']), encoding='utf-8')
@@ -195,5 +202,121 @@ def test_native_counterflow_exports_replay_and_keep_censored_trials_separate(tmp
   restored = json.loads((replay/'visual_full.json').read_bytes())
   for key in ('config', 'counterflow', 'radial_checks', 'source_digest_sha256', 'audit', 'retained'):
     assert restored[key] == record[key]
+  ####
+####
+
+def test_oblique_wind_preserves_vector_impulse_and_rotates_every_disk(still):
+  first = with_counterflow(still, 25., crosswind_mps=(30., 40.))
+  second = with_counterflow(still, 25., crosswind_mps=(-40., 30.))
+  a, b = first.flow.sections, second.flow.sections
+  assert first.balance.zero_impulse_m is None and first.retained_m == pytest.approx(first.balance.forward_limit_m)
+  assert first.flow.core is second.flow.core is still.core and first.flow.end_m is None
+  assert first.flow.stop == second.flow.stop == 'counterflow-speed-limit'
+  assert first.flow.case.still_case() == still.case
+  control = still_air_control(first.flow)
+  assert control.case == still.case and control.core is still.core
+  assert np.array_equal(control.sections.center_m, still.sections.center_m)
+  assert first.flow.case.wind_mps == (-25., 30., 40.)
+  np.testing.assert_allclose(a.radius_m, b.radius_m, atol=1.e-11, rtol=1.e-11)
+  for p, q in ((a.tangent, b.tangent), (a.center_m, b.center_m)):
+    np.testing.assert_allclose(p[:, 0], q[:, 0])
+    np.testing.assert_allclose(p[:, 1], q[:, 2])
+    np.testing.assert_allclose(p[:, 2], -q[:, 1])
+  ####
+  profile = first.flow.profile
+  assert profile is not None and a.core_radius_m[-1] == 0.
+  area = pi*np.diff(profile.outer_radius_m[-1]**2, prepend=0.)
+  thrust = np.sum(area*profile.density_kgpm3[-1]*profile.velocity_mps[-1]**2)
+  total = thrust*a.tangent[-1]-a.entrained_kgps[-1]*np.array(first.flow.case.wind_mps)
+  np.testing.assert_allclose(total, (still.core.source.thrust_N, 0., 0.), atol=1.e-8)
+  assert a.layer_velocity_mps[-1]*a.tangent[-1, 0] == pytest.approx(25.)
+  assert min(abs(a.tangent @ np.asarray(first.flow.case.wind_mps))) < 1.e-8
+  assert first.flow.audit.maximum_error < 1.e-10
+  assert audit_gas(first.flow)['relative_total_enthalpy'] < 1.e-10
+  for k in np.linspace(0, len(a.arc_m)-1, 12, dtype=int):
+    rim = a.radius_m[k]*np.array([0., .8, -.6])
+    point = sample_xyz(first.flow, *(a.center_m[k]+.7*rim))
+    assert point is not None and point.arc_m == pytest.approx(a.arc_m[k])
+    assert sample_xyz(first.flow, *(a.center_m[k]+1.01*rim)) is None
+  ####
+####
+
+
+def test_oblique_return_and_intersecting_disks_are_withheld(still):
+  tilted = with_counterflow(still, 50., crosswind_mps=(50., 0.))
+  f, s = tilted.flow, tilted.flow.sections
+  assert f.stop == 'counterflow-section-limit' and tilted.retained_m < tilted.balance.forward_limit_m
+  assert f.audit.maximum_turn_radius_ratio < 1. and f.audit.maximum_error < 1.e-10
+  assert s.layer_velocity_mps[-1]*s.tangent[-1, 0] > 50.
+  assert f.end_m is None and tilted.balance.zero_impulse_m is None
+  assert sample_xyz(f, *(s.center_m[-1]+.01*s.tangent[-1])) is None
+  assert len(cell_balances(f)) == f.completed_cells
+  assert all(b <= len(s.arc_m)-1 for b in (c.end_station for c in f.core.cells[:f.completed_cells]))
+  fast = with_counterflow(still, 150., crosswind_mps=(50., 0.))
+  assert fast.flow.completed_cells < len(still.core.cells)
+  assert fast.flow.end_m is None and fast.flow.shock_end_m is None
+  assert any(r['part'] == 'remainder' for r in spatial_inventory(fast.flow).regions)
+  assert fast.flow.audit.maximum_error < 1.e-10
+  oblique = CounterflowCase.from_still(still.case, 50., crosswind_mps=(30., 40.))
+  with pytest.raises(ValueError, match='forward-only'):
+    penetration(oblique, still.core.source)
+  ####
+  raw = oblique.model_dump()
+  raw['mixing']['crossflow_coefficient'] = 0.
+  with pytest.raises(ValueError, match='transverse'):
+    CounterflowCase.model_validate(raw)
+  ####
+  raw = oblique.model_dump()
+  raw['extent']['max_arc_length_m'] = 2.
+  part = solve_counterflow(CounterflowCase.model_validate(raw))
+  assert part.flow.stop == 'spatial-domain-limit' and 0. < part.retained_m <= 2.
+  assert part.flow.shock_end_m is None
+####
+
+
+def test_tiny_transverse_component_recovers_the_analytic_opposing_limit(still):
+  for speed in (25., 50., 150.):
+    axial = with_counterflow(still, speed)
+    tilted = with_counterflow(still, speed, crosswind_mps=(1.e-7, 0.))
+    assert tilted.flow.completed_cells == axial.flow.completed_cells
+    assert tilted.balance.forward_limit_m == pytest.approx(axial.balance.forward_limit_m, rel=1.e-8)
+    for column in ('arc_m', 'radius_m', 'entrained_kgps'):
+      np.testing.assert_allclose(getattr(tilted.flow.sections, column), getattr(axial.flow.sections, column),
+                                 atol=1.e-8, rtol=1.e-7)
+    ####
+  ####
+####
+
+
+def test_cli_signed_vector_round_trip_preserves_the_early_stop(tmp_path):
+  src = tmp_path/'source.json'
+  src.write_text(_case().model_dump_json(), encoding='utf-8')
+  records = []
+  for folder, opts in [('start', ['--counterflow', '50', '--crosswind', '30', '40', '--compare-still']), ('again', [])]:
+    out = tmp_path/folder
+    assert visual_cli.main(['--full', '--config', str(src), '--output-dir', str(out), '--ring-segments', '12', *opts]) == 0
+    r = json.loads((out/'visual_full.json').read_bytes())
+    expected = CounterflowCase.from_still(_case(), 50., crosswind_mps=(30., 40.))
+    assert r['config'] == expected.model_dump(mode='json')
+    if folder == 'start':
+      reference = json.loads((out/'visual_still.json').read_bytes())
+      assert reference['config'] == _case().model_dump(mode='json')
+    ####
+    assert r['plume_end_m'] is None and r['counterflow']['zero_impulse_m'] is None
+    assert r['counterflow']['section_limited'] and r['counterflow']['last_mean_mps'] > 50.
+    assert r['counterflow']['transverse_mps'] == 50.
+    summary = sizing_summary(r)
+    assert 'A + marks a contour' in summary
+    for p in r['concentration_regions']:
+      if p['volume_m3'] > 0.:
+        label = f">={100*p['mass_fraction']:g}%"
+        assert label in summary and (label+'+' in summary) == p['touches_last_section']
+      ####
+    ####
+    records.append(r)
+    src.write_text(json.dumps(r['config']), encoding='utf-8')
+  ####
+  for key in ('config', 'source_digest_sha256', 'counterflow', 'audit', 'retained'):
+    assert records[0][key] == records[1][key]
   ####
 ####
