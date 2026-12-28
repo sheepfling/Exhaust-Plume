@@ -224,6 +224,8 @@ def test_pair_where_uses_the_native_selected_shells_not_a_solid_disk(tmp_path):
     assert json.loads(row['where_json']) == original['conditions']
     assert int(row['components']) == len(original['components']) > 0
     assert f'href="{prefix}_selection.html"' in (out/f'{prefix}.html').read_text()
+    selection = (out/f'{prefix}_selection.html').read_text()
+    assert f"pockets?'{prefix}_selection'" in selection
     assert any(p[1] > 0 for strip in asset['selection'] for p in strip)
     actual = sorted((a[0], a[1], b[1], a[2], b[2]) for strip in asset['selection'] for a, b in zip(strip, strip[1:]))
     expected = sorted((h, lo, hi, outer, tip) for h, _, _, _, lo, hi, outer, tip in original['geometry']['annuli'])

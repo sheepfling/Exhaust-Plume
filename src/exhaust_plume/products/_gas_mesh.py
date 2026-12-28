@@ -302,5 +302,8 @@ def selection_preview(path: Path) -> str:
   if template.count(marker) != 1:
     raise ValueError('Expected a single region solids marker')
   ####
+  if path.name == 'visual_still_selection.glb':
+    template = template.replace("'visual_full_selection'", "'visual_still_selection'")
+  ####
   return template.replace(marker, '["'+b64encode(path.read_bytes()).decode('ascii')+'"]')
 ####
