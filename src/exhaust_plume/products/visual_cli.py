@@ -34,9 +34,11 @@ def _export_zones(args: Namespace, time_s: float) -> tuple[Path, ...]:
   sample_xyz = None if args.sample_xyz is None else tuple(args.sample_xyz)
   if args.mode == 'full':
     frame = None
-    if args.air_velocity is not None or args.nozzle_velocity is not None:
-      x, y, z = args.air_velocity or (0., 0., 0.)
-      u, v, w = args.nozzle_velocity or (0., 0., 0.)
+    if any(v is not None for v in (args.wind_from, args.vehicle_speed, args.air_velocity, args.nozzle_velocity)):
+      speed, angle = args.wind_from or (0., 0.)
+      heading = WindFrame.from_heading(speed, angle, args.vehicle_speed or 0.)
+      x, y, z = args.air_velocity or heading.air_mps
+      u, v, w = args.nozzle_velocity or heading.nozzle_mps
       frame = WindFrame(air_mps=(x, y, z), nozzle_mps=(u, v, w))
     ####
     return export_full(
@@ -132,10 +134,17 @@ def main(argv: list[str] | None = None) -> int:
                       help='With --full, set uniform ambient pressure in Pa (zero for vacuum).')
   parser.add_argument('--ambient-temperature', type=float, metavar='K',
                       help='With --full, set uniform ambient temperature in K.')
-  parser.add_argument('--air-velocity', nargs=3, type=float, metavar=('X', 'Y', 'Z'),
-                      help='With --full, replace the wind using air velocity in m/s. Positive x follows the exhaust.'
-                      ' Subtract --nozzle-velocity in the same axes. An omitted vector is zero.')
-  parser.add_argument('--nozzle-velocity', nargs=3, type=float, metavar=('X', 'Y', 'Z'),
+  air = parser.add_mutually_exclusive_group()
+  air.add_argument('--wind-from', nargs=2, type=float, metavar=('MPS', 'DEG'),
+                   help='With --full, wind speed and direction from the nose of a vehicle heading along -x.'
+                   ' 0 degrees from ahead, 90 toward +y, 180 from behind, 270 toward -y.')
+  air.add_argument('--air-velocity', nargs=3, type=float, metavar=('X', 'Y', 'Z'),
+                   help='With --full, replace the wind using air velocity in m/s. Positive x follows the exhaust.'
+                   ' Subtract the nozzle velocity in the same axes. An omitted vector is zero.')
+  motion = parser.add_mutually_exclusive_group()
+  motion.add_argument('--vehicle-speed', type=float, metavar='MPS',
+                      help='With --full, forward speed in m/s for a vehicle with an aft-facing nozzle (-x motion).')
+  motion.add_argument('--nozzle-velocity', nargs=3, type=float, metavar=('X', 'Y', 'Z'),
                       help='With --full, use the nozzle velocity in m/s in the axes of --air-velocity.'
                       ' With no air velocity the surroundings are stationary in this frame.')
   parser.add_argument('--crosswind', nargs=2, type=float, metavar=('Y', 'Z'),
@@ -202,8 +211,8 @@ def main(argv: list[str] | None = None) -> int:
   args = parser.parse_args(argv)
 
   if args.mode != 'full':
-    for key in ('nozzle_family', 'area_ratio', 'throat_area', 'lip_angle', 'altitude_km', 'ambient_pressure', 'ambient_temperature', 'air_velocity', 'nozzle_velocity',
-                'crosswind', 'coflow', 'counterflow', 'allow_turn', 'total_pressure', 'total_temperature',
+    for key in ('nozzle_family', 'area_ratio', 'throat_area', 'lip_angle', 'altitude_km', 'ambient_pressure', 'ambient_temperature',
+                'wind_from', 'vehicle_speed', 'air_velocity', 'nozzle_velocity', 'crosswind', 'coflow', 'counterflow', 'allow_turn', 'total_pressure', 'total_temperature',
                 'free_density_ratio', 'angular_expansion', 'minimum_bend_radii', 'sonic_start', 'mixed_start', 'split_regions', 'align_exhaust',
                 'pressure_budget', 'pressure_grids', 'pressure_checks', 'fine_pressure_checks', 'extended_pressure_checks', 'pressure_tolerance', 'persistence_cells',
                 'mixing_resolution', 'gamma', 'mixing_limits', 'where', 'selection_glb', 'summary', 'compare_still'):

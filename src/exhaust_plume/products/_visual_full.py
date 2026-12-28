@@ -645,7 +645,7 @@ def export_full(
     raise ValueError(f'Choose one of {tuple(CHANNELS)} and 8 to 512 ring segments')
   ####
   if wind_frame is not None and any(x is not None for x in (coflow_mps, counterflow_mps, crosswind_mps)):
-    raise ValueError('Use --air-velocity and/or --nozzle-velocity separately from --coflow, --counterflow and --crosswind')
+    raise ValueError('Use air and vehicle velocities separately from --coflow, --counterflow and --crosswind')
   ####
   raw = config.read_bytes()
   speed_ratio = 1.

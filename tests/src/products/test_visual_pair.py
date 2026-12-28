@@ -63,6 +63,64 @@ def test_shared_velocities_replace_the_file_wind_and_keep_both_frames(tmp_path, 
 ####
 
 
+@pytest.mark.parametrize(('air', 'angle', 'speed', 'relative'), [
+  (20., 0., 30., (50., 0., 0.)),
+  (20., 360., 30., (50., 0., 0.)),
+  (20., 180., 30., (10., 0., 0.)),
+  (30., 180., 30., (0., 0., 0.)),
+  (80., 180., 30., (-50., 0., 0.)),
+  (25., 90., 30., (30., 25., 0.)),
+  (25., 270., 30., (30., -25., 0.)),
+  (60., 120., 30., (0., 30.*np.sqrt(3.), 0.)),
+  (60., 240., 30., (0., -30.*np.sqrt(3.), 0.)),
+])
+def test_wind_from_vehicle_heading_preserves_direct_and_transverse_limits(air, angle, speed, relative):
+  frame = WindFrame.from_heading(air, angle, speed)
+  assert frame.relative_mps == pytest.approx(relative)
+  assert all(v == 0. for v, expected in zip(frame.relative_mps, relative, strict=True) if expected == 0.)
+  assert np.linalg.norm(frame.air_mps) == pytest.approx(air)
+  assert frame.nozzle_mps == (-speed, 0., 0.)
+####
+
+
+@pytest.mark.parametrize(('args', 'expected'), [
+  (['--vehicle-speed', '30'], (30., 0., 0.)),
+  (['--wind-from', '50', '0'], (50., 0., 0.)),
+  (['--wind-from', '80', '180', '--vehicle-speed', '30'], (-50., 0., 0.)),
+  (['--wind-from', '50', '270', '--nozzle-velocity', '10', '0', '30'], (-10., -50., -30.)),
+  (['--air-velocity', '-30', '0', '0', '--vehicle-speed', '30'], (0., 0., 0.)),
+])
+def test_wind_from_cli_replaces_the_config_and_retains_both_vectors(tmp_path, args, expected):
+  cfg, out = tmp_path/'source.json', tmp_path/'field'
+  cfg.write_text(_case(wind_mps=[0., 40., 30.]).model_dump_json())
+  assert visual_cli.main(['--full', '--config', str(cfg), '--output-dir', str(out), '--ring-segments', '8',
+                          '--no-preview', *args]) == 0
+  row = json.loads((out/'visual_full.json').read_bytes())
+  assert tuple(row['config']['wind_mps']) == expected
+  frame = WindFrame.model_validate_json(json.dumps(row['wind_frame']))
+  assert frame.relative_mps == expected
+  assert ('counterflow' in row) == (expected[0] < 0.)
+  assert (row['plume_end_m'] is None) == (expected[0] < 0.)
+####
+
+
+def test_wind_from_rejects_ambiguous_or_invalid_headings(tmp_path):
+  cfg, out = tmp_path/'source.json', tmp_path/'field'
+  cfg.write_text(_case().model_dump_json())
+  for flags in (['--vehicle-speed', '30'], ['--wind-from', '25', '90'], ['--full', '--wind-from', '-2', '90'],
+                ['--full', '--wind-from', '50', '361'], ['--full', '--vehicle-speed', '-2'],
+                ['--full', '--wind-from', '50', 'nan'], ['--full', '--vehicle-speed', 'inf'],
+                ['--full', '--vehicle-speed', '10', '--nozzle-velocity', '0', '0', '0'],
+                ['--full', '--air-velocity', '2', '3', '4', '--wind-from', '20', '180'],
+                ['--full', '--wind-from', '20', '0', '--counterflow', '5']):
+    with pytest.raises(SystemExit):
+      visual_cli.main(['--config', str(cfg), '--output-dir', str(out), *flags])
+    ####
+  ####
+  assert not out.exists() or not list(out.iterdir())
+####
+
+
 def test_velocity_frame_uses_relative_motion_and_rejects_ambiguous_commands(tmp_path):
   frame = WindFrame(air_mps=(-50., 30., 40.), nozzle_mps=(-25., 3., 2.))
   assert frame.relative_mps == WindFrame(air_mps=(-25., 27., 38.)).relative_mps

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from math import acos, exp, hypot, isclose, isfinite, pi, radians, sqrt, tan
+from math import acos, cos, exp, hypot, isclose, isfinite, pi, radians, sin, sqrt, tan
 from typing import Literal
 
 import numpy as np
@@ -36,6 +36,28 @@ class WindFrame(_FiniteModel):
 
   air_mps: Vector3 = (0., 0., 0.)
   nozzle_mps: Vector3 = (0., 0., 0.)
+
+  @classmethod
+  def from_heading(cls, air_speed_mps: float, from_deg: float, vehicle_speed_mps: float = 0.) -> WindFrame:
+    """Resolve wind *from* a bearing about a vehicle heading along -x.
+
+    The nozzle points aft (+x). The bearing is relative to the nose,
+    measured toward -y. At 90 degrees the air travels along +y. At
+    180 it travels with the vehicle and must overtake it to oppose the jet.
+    """
+    if (not 0. <= air_speed_mps < float('inf') or not 0. <= vehicle_speed_mps < float('inf')
+        or not 0. <= from_deg <= 360.):
+      raise ValueError('Expected finite nonnegative speeds and an angle from 0 to 360 degrees')
+    ####
+    # Use exact zeros on the axes. Even a tiny spurious transverse
+    # velocity would change which turning and forward solvers apply.
+    angle = from_deg if from_deg <= 180. else 360.-from_deg
+    acute = angle if angle <= 90. else 180.-angle
+    x = 0. if acute == 90. else .5 if acute == 60. else cos(radians(acute))
+    y = .5 if acute == 30. else sin(radians(acute))
+    air = (air_speed_mps*(x if angle <= 90. else -x), air_speed_mps*(y if from_deg <= 180. else -y), 0.)
+    return cls(air_mps=air, nozzle_mps=(-vehicle_speed_mps, 0., 0.))
+  ####
 
   @property
   def relative_mps(self) -> Vector3:
