@@ -58,6 +58,12 @@ explains the 2,936 complete fields, 369 open cuts and 16 withheld
 fields in each comparison. Another 72 expansion windows have
 no wind response.
 
+[Inspect returning gas](docs/coverage/gas_return.html#cutaway) for
+13 subsonic settings where air overtakes the vehicle by 50 m/s.
+Measure either an exhaust fraction or a temperature rise. Export
+local gas properties and colored geometry. These experimental results
+[have separate limits](docs/validation/supplements/opposed_gas_v1/README.md).
+
 [See a returning jet](docs/coverage/return_flow.html) in a separate
 cold-water comparison. Follow the advancing and returning dye in
 one pressure field and download the threshold volume. The measured

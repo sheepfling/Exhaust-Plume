@@ -3263,6 +3263,20 @@ labelled 20% contours. The [water comparison](validation/supplements/opposed_ret
 explains the resolution, numerical loss and experimental errors.
 Do not attach these water shapes to the last hot-gas section.
 
+## Returning gas under direct opposition
+
+[Rotate the flow](coverage/gas_return.html#cutaway) or [compare the sizes](validation/supplements/opposed_gas_v1/vehicle.csv).
+For an aft-facing nozzle at 30 m/s and air from behind at 80 m/s,
+the nozzle sees air moving at −50 m/s along the exhaust axis. For the
+13 pressure-matched subsonic discharges, a separate calculation starts
+at the exit and resolves the return around an idealized tube.
+Choose a minimum exhaust fraction or a rise above ambient temperature.
+The section and both GLBs use the same ring states. Pressure, temperature,
+Mach number, velocity, density and exhaust content are available at each
+fluid point. A plus sign means the region still intersects a boundary.
+The [study notes](validation/supplements/opposed_gas_v1/README.md) explain
+the discharge checks, duct comparisons and remaining uncertainty.
+
 ## Air moving along the nozzle axis
 
 Use `--coflow` for a uniform air stream moving downstream along +x.

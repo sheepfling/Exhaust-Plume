@@ -12,6 +12,8 @@ and versioned `plume.*` contracts remain stable.
 
 - [See straight and curved plumes together](coverage/pairs.html) for 21 circular nozzles.
   Select a gas region or a pressure cell to read its size and properties.
+- [Inspect returning gas](coverage/gas_return.html#cutaway) under
+  direct opposition. Compare the [subsonic sizes and limits](validation/supplements/opposed_gas_v1/README.md).
 - [Follow returning dye](coverage/return_flow.html) when a round
   water jet turns back past the opening. Compare observed widths in
   the [cold study](validation/supplements/opposed_return_v1/README.md).

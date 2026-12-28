@@ -209,6 +209,12 @@ include scripts/counterflow_return.py
 include scripts/validate_counterflow_return.py
 include scripts/check_return_meshes.cjs
 include scripts/coverage_return_flow.html
+include scripts/gas_return.py
+include scripts/validate_gas_return.py
+include scripts/check_gas_return_meshes.cjs
+include scripts/coverage_return_mesh.js
+include scripts/coverage_gas_return.html
+recursive-include docs/validation/supplements/opposed_gas_v1 *.md *.csv *.json
 recursive-include docs/validation/supplements/opposed_return_v1 *.md *.csv *.json
 include tests/src/validation/test_counter_profiles.py
 recursive-include docs/validation/supplements/tsunoda_counterflow_v1 *.md *.csv *.json

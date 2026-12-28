@@ -57,7 +57,11 @@ class _Transport:
     # Exponential fitting of a one-dimensional convection/diffusion flux.
     # F = m (a+b)/2 + K (a-b), K = d t coth(t), t = m/(2d).
     # At the open boundary the two traces coincide and the gradient vanishes.
-    m = self.advection@velocity+self.advection_bc
+    return self.coefficients(self.advection@velocity+self.advection_bc, diffusivity)
+  ####
+
+  def coefficients(self, m, diffusivity):
+    """Exponential transport for an oriented mass flux and fixed conductance."""
     d = self.conductance*diffusivity
     t = np.divide(.5*m, d, out=np.zeros_like(m), where=d != 0)
     y = np.tanh(t)
@@ -115,39 +119,19 @@ class _Faces:
 ####
 
 
-class ReturnGrid:
-  """Staggered finite volumes outside a circular nozzle in an opposing stream.
+class _RingGrid:
+  """Staggered geometry shared by the water comparison and the gas return test."""
 
-  Axial faces u, radial faces v, pressure p and tracer c have separate sets of
-  indices. Axial x grows with the injected fluid. The open face at x_min has
-  a pressure reference and a zero diffusive gradient. The exterior of the
-  nozzle tube and the outer coaxial wall are impermeable with zero shear.
-  """
-
-  def __init__(self, ratio: float, cells: int = 8, *, extent: float = 1.):
-    if not isfinite(ratio) or ratio < 1. or not isfinite(extent) or extent < 1.:
-      raise ValueError('Use a jet speed at least equal to the opposing speed, and extent at least one')
-    ####
-    if type(cells) is not int or cells < 4 or cells % 2:
-      raise ValueError('Use an even number of cells per diameter, at least four')
-    ####
-    self.ratio = ratio
-    self.cells = cells
-    self.extent = extent
-    back = _grid((4.+3.*ratio)*extent, cells)
-    front = _grid((8.+14.*ratio)*extent, cells)
-    shell = _grid((4.+3.*ratio)*extent-.5, cells)
-    self.x = np.r_[-back[:0:-1], front]
-    self.r = np.r_[np.arange(cells//2)/cells, .5+shell]
-    self.lip = len(back)-1
-    self.nozzle = cells//2
+  def _build(self, body):
+    """The outer tube and the aperture can have different radii."""
+    self.body = body
     self.dx = np.diff(self.x)
     self.dr = np.diff(self.r)
     self.axial = .5*(self.x[:-1]+self.x[1:])
     self.radius = .5*(self.r[:-1]+self.r[1:])
     self.area = np.pi*np.diff(self.r**2)
     self.side = 2.*np.pi*self.dx[:, None]*self.r[None, :]
-    self.fluid = (self.axial[:, None] > 0.) | (self.radius[None, :] > .5)
+    self.fluid = (self.axial[:, None] > 0.) | (self.radius[None, :] > self.r[body])
     self._number()
     self._operators()
   ####
@@ -181,7 +165,7 @@ class ReturnGrid:
     u, v, p = self.u, self.v, self.p
     fluid, area, side = self.fluid, self.area, self.side
     dx, dr = self.dx[:, None], self.dr[None, :]
-    h, g = self.lip, self.nozzle
+    h, g = self.lip, self.body
     both = fluid[:, :-1] & fluid[:, 1:]
     fraction = (self.radius**2-self.r[:-1]**2)/np.diff(self.r**2)
     inner, outer = area*fraction, area*(1.-fraction)
@@ -223,6 +207,56 @@ class ReturnGrid:
     edges.add(p[:, :-1], p[:, 1:], side[:, 1:-1]/np.diff(self.radius), faces, side[:, 1:-1], keep=both)
     edges.add(p[0, g:], p[0, g:], 0., u[0, g:], area[g:], outlet=True)
     self.tracer = edges.operator(self.volumes, self.speeds, self.fixed, tracer=True)
+  ####
+
+
+  def unpack(self, state):
+    """Face velocities, cell pressure. Undefined pressure inside the solid."""
+    values = np.r_[state[:self.speeds], self.fixed[-3:]]
+    pressure = np.r_[state[self.speeds:], np.nan][self.p]
+    return values[self.u], values[self.v], pressure
+  ####
+
+  def penetration(self, state):
+    """First ring, linear interpolation across the single axial reversal."""
+    speed = self.unpack(state)[0][self.lip:, 0]
+    changes = np.flatnonzero((speed[:-1] > 0.) & (speed[1:] <= 0.))
+    if len(changes) != 1 or speed[0] <= 0. or np.any(speed[changes[0]+1:] > 0.):
+      raise ValueError('A single centerline stopping point is unresolved')
+    ####
+    i = changes[0]
+    return float(self.x[self.lip+i]+self.dx[self.lip+i]*speed[i]/(speed[i]-speed[i+1]))
+  ####
+####
+
+
+class ReturnGrid(_RingGrid):
+  """Staggered finite volumes outside a circular nozzle in an opposing stream.
+
+  Axial faces u, radial faces v, pressure p and tracer c have separate sets of
+  indices. Axial x grows with the injected fluid. The open face at x_min has
+  a pressure reference and a zero diffusive gradient. The exterior of the
+  nozzle tube and the outer coaxial wall are impermeable with zero shear.
+  """
+
+  def __init__(self, ratio: float, cells: int = 8, *, extent: float = 1.):
+    if not isfinite(ratio) or ratio < 1. or not isfinite(extent) or extent < 1.:
+      raise ValueError('Use a jet speed at least equal to the opposing speed, and extent at least one')
+    ####
+    if type(cells) is not int or cells < 4 or cells % 2:
+      raise ValueError('Use an even number of cells per diameter, at least four')
+    ####
+    self.ratio = ratio
+    self.cells = cells
+    self.extent = extent
+    back = _grid((4.+3.*ratio)*extent, cells)
+    front = _grid((8.+14.*ratio)*extent, cells)
+    shell = _grid((4.+3.*ratio)*extent-.5, cells)
+    self.x = np.r_[-back[:0:-1], front]
+    self.r = np.r_[np.arange(cells//2)/cells, .5+shell]
+    self.lip = len(back)-1
+    self.nozzle = cells//2
+    self._build(self.nozzle)
   ####
 
   def system(self, state, reynolds, *, coupled=True):
@@ -268,13 +302,6 @@ class ReturnGrid:
     raise ArithmeticError('Unresolved axial return on this grid')
   ####
 
-  def unpack(self, state):
-    """Face velocities, cell pressure. Undefined pressure inside the solid."""
-    values = np.r_[state[:self.speeds], self.fixed[-3:]]
-    pressure = np.r_[state[self.speeds:], np.nan][self.p]
-    return values[self.u], values[self.v], pressure
-  ####
-
   def seed(self, coarse, state):
     """Interpolate only an initial iterate. Every balance is solved again."""
     if self.ratio != coarse.ratio:
@@ -293,17 +320,6 @@ class ReturnGrid:
     out[self.v[self.v >= 0]] = transfer(coarse.axial, coarse.r, v, self.axial, self.r, self.v >= 0)
     out[self.speeds:] = transfer(coarse.axial, coarse.radius, np.nan_to_num(pressure), self.axial, self.radius, self.fluid)
     return out
-  ####
-
-  def penetration(self, state):
-    """First ring, linear interpolation across the single axial reversal."""
-    speed = self.unpack(state)[0][self.lip:, 0]
-    changes = np.flatnonzero((speed[:-1] > 0.) & (speed[1:] <= 0.))
-    if len(changes) != 1 or speed[0] <= 0. or np.any(speed[changes[0]+1:] > 0.):
-      raise ValueError('A single centerline stopping point is unresolved')
-    ####
-    i = changes[0]
-    return float(self.x[self.lip+i]+self.dx[self.lip+i]*speed[i]/(speed[i]-speed[i+1]))
   ####
 
   def dye(self, state, reynolds, schmidt=.7):

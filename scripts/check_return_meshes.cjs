@@ -22,7 +22,7 @@ function inspect(bytes, meta, scale, half) {
   assert.equal(mesh.extras.production_claim_allowed, false);
   assert.equal(mesh.extras.half, half);
   assert.equal(mesh.extras.diameter_m, scale);
-  assert.equal(mesh.extras.threshold, meta.region.level);
+  assert.equal(mesh.extras.threshold, meta.region.threshold ?? meta.region.level);
   assert.equal(part.mode, 4);
   const p = array(part.attributes.POSITION, true);
   const c = gltf.accessors[part.attributes.COLOR_0];
@@ -58,7 +58,7 @@ function inspect(bytes, meta, scale, half) {
   }
   assert(coords.size < 65536 && positions.size < 16777216);
   for(const balance of edges.values()) assert.equal(balance, 0, 'Open edge');
-  const target = meta.region.volume_D3*scale**3*(half ? .5 : 1);
+  const target = (meta.region.volume_m3 ?? meta.region.volume_D3*scale**3)*(half ? .5 : 1);
   const ratio = six/(6*target);
   const step = Math.PI*2/mesh.extras.ring_segments;
   assert(Math.abs(ratio-Math.sin(step)/step)<2.e-5, meta.case.case_id+' volume ratio '+ratio);
@@ -68,7 +68,7 @@ function inspect(bytes, meta, scale, half) {
 // Each visible triangle must lead back to the occupied cell that
 // supplied its value. Check the radial and axial faces after float32
 // rounding. Inspect colors as raw, linear glTF bytes.
-function verifyPick(model, f, cut, pal, scale) {
+function verifyPick(model, f, cut, pal, scale, owns=occupied) {
   const {owners, xyz, color} = model;
   const x = f.x.map(v => Math.fround(v*scale));
   const r2 = f.r.map(v => (v*scale)**2);
@@ -76,7 +76,7 @@ function verifyPick(model, f, cut, pal, scale) {
   for(let t=0; t<owners.length; t++) {
     const n=owners[t], i=Math.floor(n/f.nr), j=n%f.nr;
     if(!colors.has(n)) {
-      assert(occupied(f,i,j,cut));
+      assert(owns(f,i,j,cut));
       const bytes = pal.at(n).map(v => Math.round(255*(v<=10 ? v/3294.6 : ((v/255+.055)/1.055)**2.4)));
       colors.set(n,bytes);
     }
@@ -123,6 +123,8 @@ function verify(page) {
   assert.equal(report.meshes, 1870);
   return report;
 }
+
+module.exports = {inspect, verifyPick};
 
 if(require.main === module) {
   const mode = process.argv[2];

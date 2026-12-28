@@ -388,3 +388,155 @@ def test_cold_glbs_are_bound_to_the_pressure_and_tracer_inventory():
   assert mesh['triangles'] == 27838752
   assert mesh['peak_relative_volume_error'] < .00161
 ####
+
+
+@pytest.fixture(scope='module')
+def gas_archive():
+  from scripts import validate_gas_return as study
+  return study.read_archive()
+####
+
+
+def test_gas_admission_keeps_the_opposing_stream_subsonic_and_the_jet_hotter_in_total():
+  from scripts.gas_return import GasGrid, Stream
+  for args in ((0., 100., 800.), (100., 100., 800.), (50., 700., 800.), (400., 500., 800.), (50., 100., 200.)):
+    with pytest.raises(ValueError):
+      Stream(*args)
+    ####
+  ####
+  with pytest.raises(ValueError):
+    GasGrid.external(Stream(50., 100., 800.), 5)
+  ####
+  with pytest.raises(ValueError):
+    GasGrid.external(Stream(50., 100., 800.), 4, tube=.4)
+  ####
+####
+
+
+def test_gas_newton_step_includes_transport_and_both_inlet_density_conditions(gas_archive):
+  from scripts import validate_gas_return as study
+  for key in ('alt-0/4/base', 'cold-150/4/base'):
+    f = study.load_field(gas_archive, key)
+    g = f.grid
+    residual, matrix = g.system(f.state, f.reynolds)
+    assert abs(residual).max() < 1.e-9
+    d = np.random.default_rng(102).normal(size=f.state.shape)
+    delta = 1.e-6
+    minus, plus = (g.system(f.state+sign*delta*d, f.reynolds, step=False)[0] for sign in (-1, 1))
+    np.testing.assert_allclose(matrix @ d, (plus-minus)/(2.*delta), rtol=2.e-6, atol=2.e-7)
+  ####
+####
+
+
+def test_gas_recomputes_the_reference_solution_and_checks_excess_heat(gas_archive):
+  from scripts import validate_gas_return as study
+  f = study.load_field(gas_archive, 'alt-0/4/base')
+  state = None
+  for re in (8., 16., 24., 32., study.reference()):
+    state = f.grid.solve(re, state)
+  ####
+  np.testing.assert_allclose(state, f.state, rtol=1.e-7, atol=1.e-7)
+  equal = f.grid.field(state, f.reynolds, 1.)
+  np.testing.assert_allclose(equal.fraction, equal.values[2], rtol=0., atol=1.e-8)
+  assert equal.audit()['energy_error'] < 1.e-8
+####
+
+
+def test_gas_rejects_unbalanced_heat_and_tracer_even_with_forward_momentum_intact(gas_archive):
+  from dataclasses import replace
+  from scripts import validate_gas_return as study
+  f = study.load_field(gas_archive, 'alt-0/8/base')
+  state = f.state.copy()
+  h = f.grid.split(state)[2]
+  h[h.argmax()] *= .95
+  with pytest.raises(ArithmeticError):
+    replace(f, state=state).audit()
+  ####
+  with pytest.raises(ArithmeticError):
+    replace(f, fraction=.95*f.fraction).audit()
+  ####
+  with pytest.raises(ValueError):
+    replace(f, fraction=f.fraction[:-1]).audit()
+  ####
+  with pytest.raises(ValueError):
+    f.audit(float('nan'))
+  ####
+####
+
+
+def test_returning_gas_has_unique_points_and_distinguishes_open_empty_and_closed(gas_archive):
+  from scripts import validate_gas_return as study
+  f = study.load_field(gas_archive, 'alt-0/8/base')
+  g, s = f.grid, f.grid.stream
+  assert f.at(-s.diameter, 0.) is None
+  assert f.at(g.x[-1]*s.diameter, g.r[-1]*s.diameter)['i'] == len(g.dx)-1
+  assert f.at(-s.diameter, g.r[g.body]*s.diameter)['j'] == g.body
+  assert f.at(0., 0.)['i'] == g.lip
+  assert f.at(0., 0.)['axial_mps'] > 0.
+  with pytest.raises(ValueError):
+    f.at(0., -.1)
+  ####
+  q = f.region('exhaust_fraction', .1)
+  assert not any(q[k] for k in ('open_back', 'open_front', 'open_wall'))
+  assert 1.08 < q['x_max_m'] < 1.09 and -4.88 < q['x_min_m'] < -4.86
+  assert .86 < q['return_volume_m3']/q['volume_m3'] < .88
+  assert 401. < q['mean_temperature_K'] < 402.
+  assert f.region('temperature_K', s.ambient+10.)['open_back']
+  assert f.region('temperature_K', 2.*s.temperature) is None
+  with pytest.raises(ValueError):
+    f.region('exhaust_fraction', 0.)
+  ####
+####
+
+
+def test_gas_return_uses_exactly_the_prescribed_discharge_and_keeps_lip_reaction(gas_archive):
+  from scripts import validate_gas_return as study
+  sources = study.inputs()
+  assert sources == gas_archive['inputs']
+  records = list(study.primary_results(gas_archive))
+  assert len(records) == 13
+  assert {r['group'] for r in records} == set(study.PRIMARY)
+  for row in records:
+    f = study.load_field(gas_archive, row['case_id'])
+    audit = f.audit()
+    assert audit['exhaust_return_kgps'] == pytest.approx(row['mass_kgps'], rel=1.e-8)
+    assert row['handoff_error'] < 1.e-8
+    assert abs(row['reaction_ratio']) > .01
+    assert not (row['ten_open_front'] or row['ten_open_wall'] or row['ten_open_back'])
+    assert not row['production_claim_allowed']
+  ####
+  incompatible = dict(sources['alt-0'], flux=dict(sources['alt-0']['flux'], mass_kgps=1.))
+  with pytest.raises(ValueError, match='discharge'):
+    study.verify_datum(incompatible, f, audit)
+  ####
+####
+
+
+def test_opposing_gas_measurements_remain_indirect_and_mesh_sensitive(gas_archive):
+  from scripts import validate_gas_return as study
+  fields = gas_archive['fields']
+  assert fields['cold-150/8/base']['summary']['station_test'] == 'inside'
+  assert fields['cold-150/16/base']['summary']['station_test'] == 'near'
+  assert fields['warm-150/16/base']['summary']['station_test'] == 'short'
+  assert fields['heat-150/8/base']['summary']['station_test'] == 'unscored'
+  assert study.NEAR_D < study.FAR_D
+  assert all(not v['summary']['production_claim_allowed'] for v in fields.values())
+####
+
+
+def test_opposing_gas_archive_is_bound_to_each_glb_and_threshold(gas_archive):
+  import json
+  from hashlib import sha256
+  from scripts import validate_gas_return as study
+  checks = json.loads((study.OUTPUT/'mesh_checks.json').read_text(encoding='utf-8'))
+  assert checks['sha256'] == sha256(study.PAGE.read_bytes()).hexdigest()
+  assert not checks['production_claim_allowed']
+  assert checks['fields'] == len(gas_archive['fields']) == 113
+  assert checks['selections'] == len(gas_archive['regions']) == 1356
+  assert checks['empty'] == 169 and checks['open'] == 446 and checks['closed'] == 741
+  assert checks['meshes'] == 2*(checks['open']+checks['closed']) == 2374
+  assert checks['peak_relative_volume_error'] < .00161
+  for p, text in study.outputs(gas_archive).items():
+    assert p.read_text(encoding='utf-8') == text
+  ####
+####

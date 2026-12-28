@@ -1,0 +1,12 @@
+{
+  "sha256": "2ada6fd608bd085f8dcb1004e582bded3e995f796bf36aa35b54d928bf8acbb3",
+  "production_claim_allowed": false,
+  "fields": 113,
+  "selections": 1356,
+  "empty": 169,
+  "open": 446,
+  "closed": 741,
+  "meshes": 2374,
+  "triangles": 30168052,
+  "peak_relative_volume_error": 0.0016057
+}
