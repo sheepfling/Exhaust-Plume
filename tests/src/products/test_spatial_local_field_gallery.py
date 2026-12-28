@@ -40,9 +40,8 @@ def _result_with_invalid_pressure_sample() -> SpatialLocalFieldResult:
 
 def test_local_field_gallery_renders_exact_point_views_and_preserves_invalids(
   tmp_path: Path,
-  monkeypatch: pytest.MonkeyPatch,
+  plot_cache: None,
 ) -> None:
-  monkeypatch.setenv('MPLCONFIGDIR', str(tmp_path / 'mplconfig'))
   import matplotlib
 
   matplotlib.use('Agg')

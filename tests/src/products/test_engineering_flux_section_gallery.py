@@ -71,9 +71,8 @@ def test_flux_series_adapter_keeps_exact_result_request_and_source_lineage() -> 
 
 def test_flux_series_gallery_dispatches_exact_values_and_masks_failed_samples(
   tmp_path: Path,
-  monkeypatch: pytest.MonkeyPatch,
+  plot_cache: None,
 ) -> None:
-  monkeypatch.setenv('MPLCONFIGDIR', str(tmp_path / 'mplconfig'))
   import matplotlib
 
   matplotlib.use('Agg')

@@ -212,6 +212,7 @@ include tests/fixtures/legacy_baseline/reflected_boundary.json
 include tests/src/models/nozzle/test_contour.py
 include tests/src/models/nozzle/test_geometry.py
 include tests/src/models/nozzle/test_quasi1d_profile.py
+include tests/src/products/conftest.py
 include tests/src/products/test_cli_mvp.py
 include tests/src/products/test_fpa_gallery.py
 include tests/src/products/test_mission_timeline.py

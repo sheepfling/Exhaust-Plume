@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import csv
 import json
-import os
 from pathlib import Path
 
 from exhaust_plume.contracts import (
@@ -43,8 +42,7 @@ def _ray_data(*, include_uncertainty: bool = True):
 ####
 
 
-def test_canonical_ray_static_gallery_renders_supplied_uncertainty_and_exact_intervals(tmp_path: Path) -> None:
-  os.environ['MPLCONFIGDIR'] = str(tmp_path / 'mplconfig')
+def test_canonical_ray_static_gallery_renders_supplied_uncertainty_and_exact_intervals(tmp_path: Path, plot_cache: None) -> None:
   import matplotlib
   matplotlib.use('Agg')
 
@@ -99,8 +97,7 @@ def test_canonical_ray_interactive_gallery_embeds_estimate_and_requested_segment
 ####
 
 
-def test_canonical_ray_gallery_keeps_missing_uncertainty_explicit(tmp_path: Path) -> None:
-  os.environ['MPLCONFIGDIR'] = str(tmp_path / 'mplconfig')
+def test_canonical_ray_gallery_keeps_missing_uncertainty_explicit(tmp_path: Path, plot_cache: None) -> None:
   import matplotlib
   matplotlib.use('Agg')
 

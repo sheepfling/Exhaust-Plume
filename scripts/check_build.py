@@ -85,6 +85,7 @@ ROADMAP_VERIFICATION_FILES = (
   'docs/coverage/regions.html',
   'docs/coverage/regions_v1.csv',
   'docs/coverage/regions_partition_v1.csv',
+  'tests/src/products/conftest.py',
   'tests/src/products/test_cli_mvp.py',
   'scripts/coverage_probes.py',
   'scripts/coverage_first_cell.py',

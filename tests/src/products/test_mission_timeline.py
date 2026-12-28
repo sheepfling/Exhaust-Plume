@@ -9,7 +9,6 @@ from exhaust_plume.products import ModelVisualizationGallerySpec
 from exhaust_plume.products import write_interactive_model_visualization_timeline_gallery
 from exhaust_plume.products.workflow_model_timeline_gallery import _timeline_geometry_x_axis_id
 from exhaust_plume.validation import integrate_spectral_ray_result_to_fpa
-import os
 from collections.abc import Callable, Sequence
 from copy import copy
 from dataclasses import dataclass, replace
@@ -2653,8 +2652,8 @@ def test_mission_visualization_timeline_rejects_mixed_model_lanes() -> None:
 
 def test_interactive_model_visualization_timeline_gallery_keeps_exact_samples(
     tmp_path,
+    plot_cache: None,
 ) -> None:
-    os.environ["MPLCONFIGDIR"] = str(tmp_path / "mplconfig")
     import matplotlib
 
     matplotlib.use("Agg")

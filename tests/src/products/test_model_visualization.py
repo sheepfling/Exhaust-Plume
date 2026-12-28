@@ -5,7 +5,6 @@ import hashlib
 import json
 from math import pow
 from pathlib import Path
-import os
 from types import SimpleNamespace
 
 import numpy as np
@@ -715,8 +714,7 @@ def test_all_five_standardized_model_outputs_render_as_independent_galleries(
 ####
 
 
-def test_five_lane_result_fixtures_render_the_standard_gallery_set(tmp_path) -> None:
-  os.environ['MPLCONFIGDIR'] = str(tmp_path / 'mplconfig-five-lane')
+def test_five_lane_result_fixtures_render_the_standard_gallery_set(tmp_path, plot_cache: None) -> None:
   import matplotlib
   matplotlib.use('Agg', force=True)
 

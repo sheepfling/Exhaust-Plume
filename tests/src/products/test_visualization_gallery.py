@@ -12,7 +12,6 @@ import csv
 import hashlib
 import numpy as np
 import json
-import os
 from pathlib import Path
 from uuid import uuid4
 
@@ -288,8 +287,7 @@ def test_product_projections_resolve_linked_selections() -> None:
   'result_factory',
   (_visual_result, _signature_result, _ray_result, _flux_result),
 )
-def test_static_gallery_dispatches_all_standard_results(result_factory, tmp_path: Path) -> None:
-  os.environ['MPLCONFIGDIR'] = str(tmp_path / 'mplconfig')
+def test_static_gallery_dispatches_all_standard_results(result_factory, tmp_path: Path, plot_cache: None) -> None:
   import matplotlib
   matplotlib.use('Agg')
 
@@ -454,8 +452,7 @@ def test_comparison_report_dispatches_all_standard_products(result_factory) -> N
 ####
 
 
-def test_comparison_renderer_emits_overlay_and_report(tmp_path: Path) -> None:
-  os.environ['MPLCONFIGDIR'] = str(tmp_path / 'mplconfig-comparison')
+def test_comparison_renderer_emits_overlay_and_report(tmp_path: Path, plot_cache: None) -> None:
   import matplotlib
   matplotlib.use('Agg')
   left = _signature_result()
@@ -469,8 +466,7 @@ def test_comparison_renderer_emits_overlay_and_report(tmp_path: Path) -> None:
 ####
 
 
-def test_spatial_support_gallery_dispatches_exact_aabb_projections(tmp_path: Path) -> None:
-  os.environ['MPLCONFIGDIR'] = str(tmp_path / 'mplconfig-spatial-support')
+def test_spatial_support_gallery_dispatches_exact_aabb_projections(tmp_path: Path, plot_cache: None) -> None:
   import matplotlib
   matplotlib.use('Agg')
   data = CanonicalSpatialSupportData(
@@ -525,8 +521,7 @@ def test_spatial_support_gallery_dispatches_exact_aabb_projections(tmp_path: Pat
 ####
 
 
-def test_source_bound_support_gallery_keeps_result_and_snapshot_lineage(tmp_path: Path) -> None:
-  os.environ['MPLCONFIGDIR'] = str(tmp_path / 'mplconfig-source-bound-support')
+def test_source_bound_support_gallery_keeps_result_and_snapshot_lineage(tmp_path: Path, plot_cache: None) -> None:
   import matplotlib
   matplotlib.use('Agg')
   context = _support_source_context()
@@ -577,8 +572,7 @@ def test_source_bound_support_gallery_keeps_result_and_snapshot_lineage(tmp_path
 ####
 
 
-def test_projected_area_gallery_dispatches_scalars_without_geometry(tmp_path: Path) -> None:
-  os.environ['MPLCONFIGDIR'] = str(tmp_path / 'mplconfig-projected-area')
+def test_projected_area_gallery_dispatches_scalars_without_geometry(tmp_path: Path, plot_cache: None) -> None:
   import matplotlib
   matplotlib.use('Agg')
   data = CanonicalProjectedAreaData(
@@ -790,8 +784,8 @@ def test_gallery_verification_reports_noncanonical_and_unresolvable_paths(tmp_pa
 
 def test_flux_gallery_renders_only_declared_numeric_standard_uncertainty(
   tmp_path: Path,
+  plot_cache: None,
 ) -> None:
-  os.environ['MPLCONFIGDIR'] = str(tmp_path / 'mplconfig-flux-uncertainty')
   import matplotlib
   matplotlib.use('Agg')
 
@@ -836,8 +830,7 @@ def test_flux_gallery_renders_only_declared_numeric_standard_uncertainty(
 
 
 
-def test_flux_gallery_keeps_unversioned_uncertainty_as_metadata(tmp_path: Path) -> None:
-  os.environ['MPLCONFIGDIR'] = str(tmp_path / 'mplconfig-flux-metadata')
+def test_flux_gallery_keeps_unversioned_uncertainty_as_metadata(tmp_path: Path, plot_cache: None) -> None:
   import matplotlib
   matplotlib.use('Agg')
 
@@ -888,8 +881,8 @@ def test_flux_gallery_rejects_invalid_declared_uncertainty(
 
 def test_signature_gallery_renders_single_wavelength_without_invented_bandwidth(
   tmp_path: Path,
+  plot_cache: None,
 ) -> None:
-  os.environ['MPLCONFIGDIR'] = str(tmp_path / 'mplconfig')
   import matplotlib
   matplotlib.use('Agg')
 

@@ -3,7 +3,6 @@ from __future__ import annotations
 import hashlib
 import csv
 import json
-import os
 from dataclasses import replace
 from pathlib import Path
 
@@ -90,8 +89,7 @@ def _bundle() -> StandardizedModelVisualization:
 ####
 
 
-def test_model_gallery_writes_bundle_bound_views_and_metadata(tmp_path: Path) -> None:
-  os.environ['MPLCONFIGDIR'] = str(tmp_path / 'mplconfig')
+def test_model_gallery_writes_bundle_bound_views_and_metadata(tmp_path: Path, plot_cache: None) -> None:
   import matplotlib
   matplotlib.use('Agg')
 

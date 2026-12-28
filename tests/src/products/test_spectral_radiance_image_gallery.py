@@ -42,9 +42,8 @@ def _image_with_invalid_pixel() -> SpectralRadianceImageResult:
 
 def test_image_gallery_exports_separate_source_transmittance_and_validity_views(
   tmp_path: Path,
-  monkeypatch: pytest.MonkeyPatch,
+  plot_cache: None,
 ) -> None:
-  monkeypatch.setenv('MPLCONFIGDIR', str(tmp_path / 'mplconfig'))
   import matplotlib
 
   matplotlib.use('Agg')

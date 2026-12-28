@@ -6,7 +6,6 @@ from exhaust_plume.validation import FpaPointSpreadFunction
 import csv
 import hashlib
 import json
-import os
 from pathlib import Path
 from dataclasses import replace
 
@@ -117,8 +116,7 @@ def _inputs(
 ####
 
 
-def test_static_fpa_gallery_writes_views_and_guardrails(tmp_path: Path) -> None:
-  os.environ['MPLCONFIGDIR'] = str(tmp_path / 'mplconfig')
+def test_static_fpa_gallery_writes_views_and_guardrails(tmp_path: Path, plot_cache: None) -> None:
   import matplotlib
   matplotlib.use('Agg')
 
@@ -456,8 +454,7 @@ def test_direct_fpa_ray_adapter_composes_result_background_and_explicit_path() -
 ####
 
 
-def test_static_fpa_gallery_exposes_exact_psf_and_operator_lineage(tmp_path: Path) -> None:
-  os.environ['MPLCONFIGDIR'] = str(tmp_path / 'mplconfig')
+def test_static_fpa_gallery_exposes_exact_psf_and_operator_lineage(tmp_path: Path, plot_cache: None) -> None:
   import matplotlib
   matplotlib.use('Agg')
   psf = FpaPointSpreadFunction(

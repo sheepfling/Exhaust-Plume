@@ -142,9 +142,8 @@ def test_interactive_zone_gallery_rejects_a_stale_view_spec(
 
 def test_shared_static_dispatch_routes_zone_result_and_canonical_data(
   tmp_path: Path,
-  monkeypatch: pytest.MonkeyPatch,
+  plot_cache: None,
 ) -> None:
-  monkeypatch.setenv('MPLCONFIGDIR', str(tmp_path / 'mplconfig'))
   import matplotlib
 
   matplotlib.use('Agg')

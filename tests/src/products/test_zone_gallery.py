@@ -47,9 +47,8 @@ def _field() -> AxisymmetricZoneField:
 
 def test_axisymmetric_zone_gallery_writes_separate_physical_views_and_lineage(
   tmp_path: Path,
-  monkeypatch: pytest.MonkeyPatch,
+  plot_cache: None,
 ) -> None:
-  monkeypatch.setenv('MPLCONFIGDIR', str(tmp_path / 'mplconfig'))
   import matplotlib
 
   matplotlib.use('Agg')
