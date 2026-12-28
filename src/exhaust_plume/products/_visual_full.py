@@ -14,6 +14,7 @@ from scipy.constants import g
 
 from exhaust_plume.contracts import canonical_digest
 from exhaust_plume.models.plume.counterflow import CounterflowCase, counterflow_decay_distance, forward_limit, solve_counterflow
+from exhaust_plume.models.plume.forward_limits import speed_boundaries
 from exhaust_plume.models.plume.full_plume import coupled_decay_distance, oblique_decay_distance, still_air_control
 from exhaust_plume.models.plume.full_source import AlignedMixing, AngularExtent, ObliqueTurnCase, SonicStart
 from exhaust_plume.models.shock_train.mixed import MixedStart, SonicFaceStart
@@ -164,6 +165,10 @@ def full_record(flow: PlumeFlow, *, regions=None, inventory: PlumeInventory | No
       'last_mean_mps': (src.thrust_N-z.opposing_mps*s.entrained_kgps[-1])/(src.mass_flow_kgps+s.entrained_kgps[-1]),
       'censored_pressure_trials': sum(g.get('beyond_forward_limit', False) for g in grids),
     }
+    limits = speed_boundaries(case, core)
+    if limits:
+      opposed['counterflow']['speed_boundaries'] = limits
+    ####
   elif isinstance(case, ObliqueTurnCase):
     opposed['oblique_turn'] = {
       **upwind_extents(flow, regions), **turn_extents(flow),
@@ -294,6 +299,18 @@ def sizing_summary(record: dict) -> str:
                      f"   {z['upwind_edge_m']:.5g} m to farthest retained edge")
         lines.append('Contour reach into the air   '+'   '.join(
           f">={100*p['mass_fraction']:g}% {p['upwind_edge_m']:.5g} m" for p in z['upwind_contours']))
+      ####
+      boundaries = z.get('speed_boundaries')
+      if boundaries:
+        labels = [f"{100*v['exhaust_fraction']:g}% at {v['opposing_limit_mps']:.5g} m/s"
+                  for v in boundaries['concentrations']]
+        if labels:
+          lines.append('Opposing speed at forward cut   '+'   '.join(labels))
+        ####
+        if boundaries['all_grids_limit_mps']:
+          lines.append(f"Pressure cut   first grid at {boundaries['all_grids_limit_mps']:.5g} m/s"
+                       f"   last at {boundaries['last_grid_limit_mps']:.5g} m/s")
+        ####
       ####
       if z.get('section_limited'):
         lines.append('Stopped earlier to keep a unique normal section. No overlapping tail is included.')

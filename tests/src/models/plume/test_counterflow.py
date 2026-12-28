@@ -11,10 +11,11 @@ import pytest
 from scipy.integrate import solve_ivp
 
 from exhaust_plume.models.plume.counterflow import CounterflowCase, penetration, solve_counterflow, with_counterflow
+from exhaust_plume.models.plume.forward_limits import forward_limits, reference_capacity_m
 from exhaust_plume.models.plume.full_plume import solve_full_plume, still_air_control
 from exhaust_plume.models.plume.full_source import FullPlumeCase, discharge
 from exhaust_plume.products import visual_cli
-from exhaust_plume.products._visual_full import sizing_summary
+from exhaust_plume.products._visual_full import full_record, sizing_summary
 from exhaust_plume.products.full_regions import _chord_bounds, sample_xyz
 from exhaust_plume.products.plume_cells import cell_balances
 from exhaust_plume.products.plume_concentration import concentration_regions
@@ -122,6 +123,11 @@ def test_all_forward_disks_conserve_opposing_momentum_energy_and_exhaust(still):
   flow, z = item.flow, item.balance
   s, p, e = flow.sections, flow.profile, flow.core.source
   assert flow.core is still.core
+  record = full_record(flow)
+  speeds = record['counterflow']['speed_boundaries']
+  assert speeds['transfer_limit_mps'] == pytest.approx(speeds['all_grids_limit_mps'])
+  assert speeds['transfer_limit_mps'] > 50. > speeds['concentrations'][1]['opposing_limit_mps']
+  assert 'Opposing speed at forward cut' in sizing_summary(record)
   assert flow.stop == 'counterflow-speed-limit' and flow.end_m is None
   assert flow.completed_cells == len(flow.core.cells) > 2 and flow.shock_end_m is not None
   assert item.retained_m == pytest.approx(z.forward_limit_m)
@@ -185,6 +191,7 @@ def test_native_counterflow_exports_replay_and_keep_censored_trials_separate(tmp
   assert record['counterflow']['forward_only'] and record['counterflow']['censored_pressure_trials'] == 2
   assert all(g['coupled_candidate_m'] is None and g['beyond_forward_limit'] for g in record['radial_checks'])
   assert record['shock_end_m'] is record['plume_end_m'] is record['decay_range'] is None
+  assert 'speed_boundaries' not in record['counterflow']
   assert record['counterflow']['zero_impulse_m'] > record['counterflow']['forward_limit_m'] > 2.
   still = json.loads((target/'visual_still.json').read_bytes())
   assert still['config']['wind_mps'] == [0., 0., 0.] and 'counterflow' not in still
@@ -386,5 +393,74 @@ def test_axial_extent_traces_the_last_occupied_half_chord(still):
   for c, measured in zip(cuts, x['upwind_contours'], strict=True):
     assert measured['upwind_edge_m'] == c.last_arc_m
     assert projected_bounds(jet, (1., 0., 0.), c) == pytest.approx((0., c.last_arc_m))
+  ####
+####
+
+
+def test_cut_speeds_predict_pressure_and_peak_contact_using_separate_integrals(still):
+  length = float(still.core.x_m[-1])
+  source = still.core.source
+  assert length > still.shock_end_m > 0.
+  for ratio in (1., 2.):
+    limit = forward_limits(still.case, length, minimum_speed_ratio=ratio)
+    assert limit.transfer_mps > limit.concentration_mps(.1) > limit.concentration_mps(.05) > 0.
+    for factor in (.9999, 1.0001):
+      cut = with_counterflow(still, factor*limit.transfer_mps, minimum_speed_ratio=ratio).flow
+      assert (cut.shock_end_m is None) == (factor > 1.)
+      plume = with_counterflow(still, factor*limit.concentration_mps(.1), minimum_speed_ratio=ratio).flow
+      selected, = concentration_regions(plume, (.1,))
+      assert bool(selected.radius_m[-1] > 0.) == (factor > 1.)
+    ####
+    case = CounterflowCase.from_still(still.case, limit.transfer_mps, minimum_speed_ratio=ratio)
+    capacity = reference_capacity_m(penetration(case, source), case.mixing.core_radius_exponent)
+    assert capacity == pytest.approx(length, rel=1.e-9)
+    peak = CounterflowCase.from_still(still.case, limit.concentration_mps(.1), minimum_speed_ratio=ratio)
+    b = penetration(peak, source).forward_import
+    assert 2./((1.+b)*(1.+limit.rim_fraction)) == pytest.approx(.1)
+  ####
+####
+
+
+@pytest.mark.parametrize('exponent', [.4, 1., 2.])
+def test_pressure_capacity_falls_with_opposing_speed_in_each_development_model(exponent):
+  base = _case()
+  for start in (.1, 1.):
+    params = base.mixing.model_copy(update={'initial_development': start, 'core_radius_exponent': exponent})
+    cfg = base.model_copy(update={'mixing': params})
+    source = discharge(cfg)
+    j = source.impulse_mps
+    caps = [reference_capacity_m(penetration(CounterflowCase.from_still(cfg, u*j), source), exponent)
+            for u in np.geomspace(.001, .95, 15)]
+    assert np.all(np.diff(caps) < 0.)
+    assert forward_limits(cfg, caps[-1]).transfer_mps == pytest.approx(j*.95)
+    assert forward_limits(cfg, caps[0]).concentration_mps(.1) == pytest.approx(j*.001)
+    assert forward_limits(cfg, 0.).transfer_mps == pytest.approx(j)
+  ####
+####
+
+
+def test_speed_comparison_excludes_crossflow_drawing_clips_and_unspecified_levels():
+  base = _case()
+  for length in (-1., np.nan, np.inf):
+    with pytest.raises(ValueError, match='nonnegative'):
+      forward_limits(base, length)
+    ####
+  ####
+  for ratio in (.5, np.inf):
+    with pytest.raises(ValueError, match='speed ratio'):
+      forward_limits(base, 1., minimum_speed_ratio=ratio)
+    ####
+  ####
+  for changes in (dict(wind_mps=(0., 1., 0.)), dict(extent=base.extent.model_copy(update={'max_arc_length_m': 1.})),
+                  dict(profile=None)):
+    with pytest.raises(ValueError, match='still air'):
+      forward_limits(base.model_copy(update=changes), 1.)
+    ####
+  ####
+  limit = forward_limits(base, 1.)
+  for fraction in (.001, 1., np.nan):
+    with pytest.raises(ValueError, match='level'):
+      limit.concentration_mps(fraction)
+    ####
   ####
 ####
