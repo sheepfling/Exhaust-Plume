@@ -27,6 +27,33 @@ class _FiniteModel(ApiModel):
 ####
 
 
+class WindFrame(_FiniteModel):
+  """Air and nozzle velocities in m/s in common axes, with +x along the exhaust.
+
+  Use instantaneous translational velocities. A positive relative x component
+  follows the jet. Both input vectors point in the direction of motion.
+  """
+
+  air_mps: Vector3 = (0., 0., 0.)
+  nozzle_mps: Vector3 = (0., 0., 0.)
+
+  @property
+  def relative_mps(self) -> Vector3:
+    x, y, z = self.air_mps
+    u, v, w = self.nozzle_mps
+    return x-u, y-v, z-w
+  ####
+
+  @model_validator(mode='after')
+  def _check_speed(self) -> WindFrame:
+    if not isfinite(hypot(*self.relative_mps)):
+      raise ValueError('Air speed relative to the nozzle must be finite')
+    ####
+    return self
+  ####
+####
+
+
 class ExtentCriteria(_FiniteModel):
   """Operational thresholds for a steady plume. The vacuum density window is separate."""
 

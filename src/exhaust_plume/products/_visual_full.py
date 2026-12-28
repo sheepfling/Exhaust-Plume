@@ -16,7 +16,7 @@ from exhaust_plume.contracts import canonical_digest
 from exhaust_plume.models.plume.counterflow import CounterflowCase, counterflow_decay_distance, forward_limit, solve_counterflow
 from exhaust_plume.models.plume.forward_limits import speed_boundaries
 from exhaust_plume.models.plume.full_plume import coupled_decay_distance, oblique_decay_distance, still_air_control
-from exhaust_plume.models.plume.full_source import AlignedMixing, AngularExtent, ObliqueTurnCase, SonicStart
+from exhaust_plume.models.plume.full_source import AlignedMixing, AngularExtent, ObliqueTurnCase, SonicStart, WindFrame
 from exhaust_plume.models.shock_train.mixed import MixedStart, SonicFaceStart
 from exhaust_plume.products._export_staging import stage_exports
 from exhaust_plume.products._full_mesh import CHANNELS, display_indices, plume_glb
@@ -289,6 +289,11 @@ def sizing_summary(record: dict) -> str:
     f"Exit   {record['exit_diameter_m']:.5g} m diameter   {src['branch']}   Mach {src['mach']:.5g}"
     f"   {src['pressure_Pa']:.5g} Pa   {src['temperature_K']:.5g} K   {src['mass_flow_kgps']:.5g} kg/s",
   ]
+  if 'wind_frame' in record:
+    x, y, z = cfg['wind_mps']
+    direction = 'following' if x > 0. else 'opposing' if x < 0. else 'zero axial'
+    lines.append(f'Air relative to nozzle   ({x:.6g}, {y:.6g}, {z:.6g}) m/s   {direction}')
+  ####
   if end is None:
     lines.append(f"No mixing endpoint. Stop at {record['stop']}.")
     if 'counterflow' in record:
@@ -615,6 +620,7 @@ def export_full(
   ambient_temperature_K: float | None = None, crosswind_mps: tuple[float, float] | None = None,
   total_pressure_Pa: float | None = None, total_temperature_K: float | None = None,
   coflow_mps: float | None = None, counterflow_mps: float | None = None, allow_turn: bool = False,
+  wind_frame: WindFrame | None = None,
   gamma: float | None = None, mixing_limits: tuple[float, float, float] | None = None,
 ) -> tuple[Path, ...]:
   """Write native arrays, section table and visual geometry as one staged product."""
@@ -638,6 +644,9 @@ def export_full(
   if channel not in CHANNELS or not 8 <= segments <= 512:
     raise ValueError(f'Choose one of {tuple(CHANNELS)} and 8 to 512 ring segments')
   ####
+  if wind_frame is not None and any(x is not None for x in (coflow_mps, counterflow_mps, crosswind_mps)):
+    raise ValueError('Use --air-velocity and/or --nozzle-velocity separately from --coflow, --counterflow and --crosswind')
+  ####
   raw = config.read_bytes()
   speed_ratio = 1.
   original_wind = (0., 0.)
@@ -645,20 +654,41 @@ def export_full(
     turning = ObliqueTurnCase.model_validate_json(raw, strict=True)
     case = turning.still_case()
     original_wind = (turning.wind_mps[1], turning.wind_mps[2])
-    allow_turn = True
-    if counterflow_mps is None:
-      counterflow_mps = -turning.wind_mps[0]
+    if wind_frame is None:
+      allow_turn = True
+      if counterflow_mps is None:
+        counterflow_mps = -turning.wind_mps[0]
+      ####
     ####
   elif b'"counterflow"' in raw and 'counterflow' in json.loads(raw):
     original = CounterflowCase.model_validate_json(raw, strict=True)
     case = original.still_case()
     speed_ratio = original.minimum_speed_ratio
     original_wind = (original.wind_mps[1], original.wind_mps[2])
-    if counterflow_mps is None:
+    if wind_frame is None and counterflow_mps is None:
       counterflow_mps = -original.wind_mps[0]
     ####
   else:
     case = FullPlumeCase.model_validate_json(raw, strict=True)
+  ####
+  if wind_frame is not None:
+    # Override all three components, including a transverse wind in the file.
+    # The base case needs a nonnegative axial velocity until the opposing
+    # model is constructed below.
+    axial, y, z = wind_frame.relative_mps
+    if axial < 0.:
+      counterflow_mps, crosswind_mps = -axial, (y, z)
+      if case.wind_mps[0]:
+        coflow_mps = 0.
+      ####
+    else:
+      if case.wind_mps[0] != axial:
+        coflow_mps = axial
+      ####
+      if case.wind_mps[1:] != (y, z):
+        crosswind_mps = (y, z)
+      ####
+    ####
   ####
   case = case.with_nozzle(family=nozzle_family, throat_area_m2=throat_area_m2, area_ratio=area_ratio,
                           exit_diameter_m=exit_diameter_m, lip_angle_deg=lip_angle_deg)
@@ -709,7 +739,7 @@ def export_full(
     case = case.with_concentration_edges(requested)
   ####
   if allow_turn and counterflow_mps is None:
-    raise ValueError('--allow-turn requires --counterflow with a transverse wind')
+    raise ValueError('--allow-turn requires opposing air with a transverse wind')
   ####
   if counterflow_mps is not None:
     if case.wind_mps[0]:
@@ -734,7 +764,7 @@ def export_full(
     ####
   else:
     if compare_still and not case.wind_speed:
-      raise ValueError('--compare-still requires a nonzero wind in the case or via --crosswind or --coflow')
+      raise ValueError('--compare-still requires a nonzero wind relative to the nozzle')
     ####
     flow = solve_full_plume(case)
   ####
@@ -752,6 +782,7 @@ def export_full(
         [k.replace('visual_full', prefix) for k in selection], preview=preview, paired=compare_still,
         sample_xyz=sample_xyz, sample_sr_point=sample_sr_point, channel=channel, segments=segments,
         minimum_exhaust=minimum_exhaust, split_regions=split_regions, conditions=conditions, export_selection_glb=export_selection_glb,
+        wind_frame=wind_frame if label == 'wind' else None,
       )
       paths.extend(files)
       if compare_still:
@@ -774,12 +805,19 @@ def _write_full(
   staging: Path, flow: PlumeFlow, requested: tuple[float, ...], names: list[str], selection: list[str], *,
   preview: bool, paired: bool, sample_xyz: tuple[float, float, float] | None, sample_sr_point: tuple[float, float] | None,
   channel: str, segments: int, minimum_exhaust: float | None, split_regions: bool, conditions: tuple[GasLimit, ...], export_selection_glb: bool,
+  wind_frame: WindFrame | None = None,
 ):
   """Use exactly the same outputs and checks for an individual case and either member of a pair."""
   case = flow.case
   regions = concentration_regions(flow, requested)
   inventory = spatial_inventory(flow, regions, include_gas=True)
   record = full_record(flow, regions=regions, inventory=inventory)
+  if wind_frame is not None:
+    if case.wind_mps != wind_frame.relative_mps:
+      raise ValueError('Plume and supplied velocities disagree in the nozzle frame')
+    ####
+    record['wind_frame'] = wind_frame.model_dump(mode='json')
+  ####
   record['gas_basis'] = stream_basis(case)
   record['gas_audit'] = audit_gas(flow)
   record['cell_balances'] = cell_balances(flow)

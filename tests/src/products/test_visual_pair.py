@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 
 from exhaust_plume.models.plume.full_plume import solve_full_plume, still_air_control
-from exhaust_plume.models.plume.full_source import FullPlumeCase
+from exhaust_plume.models.plume.full_source import FullPlumeCase, WindFrame
 from exhaust_plume.products import _visual_full, visual_cli
 from exhaust_plume.products._visual_full import export_full
 
@@ -24,6 +24,63 @@ def _case(**kwargs):
   spec['verification_rings'] = []
   spec.update(kwargs)
   return FullPlumeCase.model_validate_json(json.dumps(spec))
+####
+
+
+@pytest.mark.parametrize(('air', 'nozzle', 'wind', 'options'), [
+  ((0., 0., 0.), (-60., 10., -20.), (60., -10., 20.), []),
+  ((-40., 0., 0.), (-20., 0., 0.), (-20., 0., 0.), []),
+  ((-55., 30., 40.), (-30., 0., 0.), (-25., 30., 40.), ['--allow-turn']),
+  ((5., 30., -40.), (5., 0., 0.), (0., 30., -40.), []),
+])
+def test_shared_velocities_replace_the_file_wind_and_keep_both_frames(tmp_path, capsys, air, nozzle, wind, options):
+  case = _case(wind_mps=(5., 28., -10.))
+  cfg, out = tmp_path/'motion.json', tmp_path/'pair'
+  cfg.write_text(case.model_dump_json())
+  args = ['--full', '--config', str(cfg), '--output-dir', str(out), '--compare-still', '--summary',
+          '--no-preview', '--ring-segments', '8', '--nozzle-velocity', *map(str, nozzle), *options]
+  if any(air):
+    args.extend(['--air-velocity', *map(str, air)])
+  ####
+  assert visual_cli.main(args) == 0
+  assert 'Air relative to nozzle' in capsys.readouterr().out
+  still, moving = json.loads((out/'visual_pair.json').read_bytes())['members']
+  assert still['config']['wind_mps'] == [0., 0., 0.] and 'wind_frame' not in still
+  assert moving['config']['wind_mps'] == list(wind)
+  assert moving['wind_frame'] == dict(air_mps=list(air), nozzle_mps=list(nozzle))
+  assert ('counterflow' in moving) == (wind[0] < 0. and not options)
+  assert ('oblique_turn' in moving) == bool(options)
+  full = json.loads((out/'visual_full.json').read_bytes())
+  assert full['wind_frame'] == moving['wind_frame'] and full['source_digest_sha256'] == moving['source_digest_sha256']
+  assert full['audit']['momentum'] < 1.e-7
+  if options:
+    assert full['oblique_turn']['turn_reached']
+  elif wind[0] < 0.:
+    assert full['counterflow']['forward_only'] and full['plume_end_m'] is None
+  else:
+    assert full['plume_end_m'] is not None
+  ####
+####
+
+
+def test_velocity_frame_uses_relative_motion_and_rejects_ambiguous_commands(tmp_path):
+  frame = WindFrame(air_mps=(-50., 30., 40.), nozzle_mps=(-25., 3., 2.))
+  assert frame.relative_mps == WindFrame(air_mps=(-25., 27., 38.)).relative_mps
+  with pytest.raises(ValueError):
+    WindFrame(air_mps=(0., float('nan'), 0.))
+  ####
+  with pytest.raises(ValueError, match='finite'):
+    WindFrame(air_mps=(1.e308, 0., 0.), nozzle_mps=(-1.e308, 0., 0.))
+  ####
+  cfg, out = tmp_path/'source.json', tmp_path/'assets'
+  cfg.write_text(_case().model_dump_json())
+  for flags in ([], ['--full', '--coflow', '5'], ['--full', '--crosswind', '0', '0'], ['--full', '--counterflow', '2'],
+                ['--full', '--compare-still', '--nozzle-velocity', '2', '0', '0'], ['--full', '--allow-turn']):
+    with pytest.raises(SystemExit):
+      visual_cli.main(['--config', str(cfg), '--output-dir', str(out), '--air-velocity', '2', '0', '0', *flags])
+    ####
+  ####
+  assert not out.exists() or not list(out.iterdir())
 ####
 
 

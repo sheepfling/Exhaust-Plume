@@ -49,7 +49,7 @@ def pair_member(
     'concentration_regions', 'audit', 'uniform_atmosphere_caution', 'ranges', 'claim_limits', 'mesh_minimum_exhaust',
   )
   summary = {key: record[key] for key in keys}
-  for key in ('sample', 'gas_selection', 'counterflow', 'oblique_turn'):
+  for key in ('sample', 'gas_selection', 'counterflow', 'oblique_turn', 'wind_frame'):
     if key in record:
       summary[key] = record[key]
     ####

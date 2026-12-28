@@ -9,6 +9,7 @@ from pathlib import Path
 import sys
 
 from exhaust_plume.contracts.errors import ProviderError
+from exhaust_plume.models.plume.full_source import WindFrame
 from exhaust_plume.products._export_staging import stage_exports
 from exhaust_plume.products._visual_full import export_full, sizing_summary
 from exhaust_plume.products._visual_regions import export_partition, export_regions
@@ -32,6 +33,12 @@ def _export_zones(args: Namespace, time_s: float) -> tuple[Path, ...]:
   preview = not args.no_preview
   sample_xyz = None if args.sample_xyz is None else tuple(args.sample_xyz)
   if args.mode == 'full':
+    frame = None
+    if args.air_velocity is not None or args.nozzle_velocity is not None:
+      x, y, z = args.air_velocity or (0., 0., 0.)
+      u, v, w = args.nozzle_velocity or (0., 0., 0.)
+      frame = WindFrame(air_mps=(x, y, z), nozzle_mps=(u, v, w))
+    ####
     return export_full(
       args.config, args.output_dir, preview=preview, compare_still=bool(args.compare_still), sample_xyz=sample_xyz,
       sample_sr_point=None if args.sample_sr is None else tuple(args.sample_sr),
@@ -50,7 +57,7 @@ def _export_zones(args: Namespace, time_s: float) -> tuple[Path, ...]:
       ambient_temperature_K=args.ambient_temperature, total_pressure_Pa=args.total_pressure,
       total_temperature_K=args.total_temperature, gamma=args.gamma,
       mixing_limits=tuple(args.mixing_limits) if args.mixing_limits else None,
-      coflow_mps=args.coflow, counterflow_mps=args.counterflow, allow_turn=bool(args.allow_turn),
+      coflow_mps=args.coflow, counterflow_mps=args.counterflow, allow_turn=bool(args.allow_turn), wind_frame=frame,
       export_selection_glb=bool(args.selection_glb),
       conditions=tuple(GasLimit(name, op, float(v)) for name, op, v in (args.where or ())),
       crosswind_mps=None if args.crosswind is None else (args.crosswind[0], args.crosswind[1]),
@@ -125,6 +132,12 @@ def main(argv: list[str] | None = None) -> int:
                       help='With --full, set uniform ambient pressure in Pa (zero for vacuum).')
   parser.add_argument('--ambient-temperature', type=float, metavar='K',
                       help='With --full, set uniform ambient temperature in K.')
+  parser.add_argument('--air-velocity', nargs=3, type=float, metavar=('X', 'Y', 'Z'),
+                      help='With --full, replace the wind using air velocity in m/s. Positive x follows the exhaust.'
+                      ' Subtract --nozzle-velocity in the same axes. An omitted vector is zero.')
+  parser.add_argument('--nozzle-velocity', nargs=3, type=float, metavar=('X', 'Y', 'Z'),
+                      help='With --full, use the nozzle velocity in m/s in the axes of --air-velocity.'
+                      ' With no air velocity the surroundings are stationary in this frame.')
   parser.add_argument('--crosswind', nargs=2, type=float, metavar=('Y', 'Z'),
                       help='With --full, set signed transverse wind components in m/s, preserving axial flow.')
   parser.add_argument('--coflow', type=float, metavar='MPS',
@@ -132,7 +145,7 @@ def main(argv: list[str] | None = None) -> int:
   parser.add_argument('--counterflow', type=float, metavar='MPS',
                       help='With --full, add an opposing speed in m/s. Keeps transverse air. Use --crosswind 0 0 for axial wind.')
   parser.add_argument('--allow-turn', action='store_true', default=None,
-                      help='With --counterflow and transverse air, try free advection after pressure transfer.'
+                      help='With opposing and transverse air, try free advection after pressure transfer.'
                            ' Requires separated disks and local mixing limits.')
   parser.add_argument('--total-pressure', type=float, metavar='PA',
                       help='With --full, set reservoir total pressure in Pa.')
@@ -189,7 +202,8 @@ def main(argv: list[str] | None = None) -> int:
   args = parser.parse_args(argv)
 
   if args.mode != 'full':
-    for key in ('nozzle_family', 'area_ratio', 'throat_area', 'lip_angle', 'altitude_km', 'ambient_pressure', 'ambient_temperature', 'crosswind', 'coflow', 'counterflow', 'allow_turn', 'total_pressure', 'total_temperature',
+    for key in ('nozzle_family', 'area_ratio', 'throat_area', 'lip_angle', 'altitude_km', 'ambient_pressure', 'ambient_temperature', 'air_velocity', 'nozzle_velocity',
+                'crosswind', 'coflow', 'counterflow', 'allow_turn', 'total_pressure', 'total_temperature',
                 'free_density_ratio', 'angular_expansion', 'minimum_bend_radii', 'sonic_start', 'mixed_start', 'split_regions', 'align_exhaust',
                 'pressure_budget', 'pressure_grids', 'pressure_checks', 'fine_pressure_checks', 'extended_pressure_checks', 'pressure_tolerance', 'persistence_cells',
                 'mixing_resolution', 'gamma', 'mixing_limits', 'where', 'selection_glb', 'summary', 'compare_still'):
