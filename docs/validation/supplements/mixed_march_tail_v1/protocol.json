@@ -1,0 +1,15 @@
+{
+  "schema": "mixed-march-tail-v1",
+  "parent_sha256": "2e1be323fb63632e91133710c87afabc498c58a56453754a1e06aac7d6fe665e",
+  "selection": "All nine prior 300000-step continuations in which only the 64-ring pressure trial remains incomplete at its step limit, with no refusal or total-pressure warning on any other required trial. Exclude all competing inlet restarts.",
+  "trigger": "step-limit",
+  "launches": 9,
+  "first_steps": 75000,
+  "original_steps": 300000,
+  "extended_steps": 900000,
+  "cell_limit": 64,
+  "change": "Raise only the accepted step limit. Repeat all ten trials. Preserve the inlet startup method, damping, grids, step size, buffer, outlet, gas checks and two consecutive weak cycles. Recheck the 12- and 32-ring slower starts whenever prescribed by the parent method.",
+  "checks": "Require identical completed cycle counts at both earlier guards, unchanged earlier completed results, consistent startup, no change in inlet stagnation checks and all pressure and conservation tests. Record actual accepted steps and all failed outcomes. A guard is never evidence of pressure decay.",
+  "outputs": "Allow one new conditional field per wind only after all pressure checks. Verify three mixing grids, no overlap, and mass, exhaust, momentum and energy transfer through each cycle. Carry cold gas, rarefaction, atmosphere and exit warnings into the sizing guide. No physical validation is implied.",
+  "production_claim_allowed": false
+}
