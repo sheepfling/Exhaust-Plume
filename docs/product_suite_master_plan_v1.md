@@ -1,6 +1,7 @@
 # Radiant Plume coverage matrix and master roadmap
 
 [Size overview](coverage/overview.html) · [Wind direction](coverage/counterflow.html) ·
+[Wind limits](coverage/rear_wind.html) · [Moving vehicle](coverage/index.html#vehicle) ·
 [Bearing and vehicle speed](coverage/wind_angles.html) · [Three winds in 3D](coverage/wind_models.html) ·
 [Wind sizes and gas properties](coverage/wind_sizes_v1.csv) · [Alternative inlets](coverage/signed_inlets.html) ·
 [Turn in crosswind](coverage/turnback.html) ·
@@ -97,6 +98,25 @@ varying the nozzle, diameter, altitude or pressure. It reports
 vacuum, rarefied gas and interrupted pressure calculations as
 stationary windows. Their final plume lengths remain open.
 Custom results stay separate from the fixed matrix.
+
+For a **moving vehicle across all 441 settings**, choose the
+[standard pressure model](coverage/vehicle_standard.html) or
+[include extra trains](coverage/vehicle_combined.html). Choose
+a nozzle and atmosphere, then compare ahead, across and behind
+at 20, 30 and 80 m/s of ground wind. With an aft nozzle moving
+at 30 m/s, air from behind at those speeds follows the exhaust at
+10 m/s, cancels to still air and opposes the exhaust at 50 m/s.
+At 80 m/s the reference 9∶1 jet has a 55.49 m path with at least
+10% exhaust from ahead and 17.03 m from the side. From behind it
+still contains 10% gas at the 18.21 m cut. Its full length is unknown.
+
+[Change the wind and vehicle speed](coverage/rear_wind.html).
+For the same 9∶1 nozzle at 30 m/s, a rear wind of 58.55 m/s puts
+the 10% contour at the cut. The first pressure grid loses its
+endpoint at 129.56 m/s. The [method and examples](full_plumes.md#moving-vehicle-across-the-sizing-guide)
+separate these model limits from the eleven solved axial velocities.
+The [vehicle matrix](coverage/index.html#vehicle) separates completed
+paths, cuts, withheld fields and cell balances by operating group.
 
 Use the [three linked models](coverage/wind_models.html) to compare
 a given nozzle and atmosphere at one speed. Rotate any one of them
@@ -375,6 +395,20 @@ field**. The CSV keeps the reference ID and digest so the original
 calculation can be traced even after scaling.
 
 ### What is left?
+
+**WP3-W · Determine the rest of a directly opposed plume.**
+The [moving study](full_plumes.md#reproduce-the-moving-nozzle-study)
+reports 2,936 mixing endpoints and 369 forward cuts in each pressure
+treatment. For 16 more inputs the standard calculation yields no
+field. Keep the [weak outlet assumptions](full_plumes.md#what-happens-if-the-air-overtakes-the-exhaust)
+separate. Validate entrainment near equal velocities and the influence
+of the vehicle before using those lengths. In a directly opposed wind,
+resolve the pressure change near stagnation, the outward turn and the
+returning gas. Require a single state at each location, balances for
+both flow directions together and independent velocity, width and
+dilution comparisons before assigning a final length. Continue to
+report the 72 thin-air or vacuum windows without an atmospheric
+mixing endpoint.
 
 **Pressure coverage in four winds.** The [reference map](coverage/coflow.html#round-9-0/under/2/3?model=combined&range=shock_end_m&air=all&cut=2&change=absolute&omit=0)
 has 49 standard pressure trains. The [alternative pressure trials](validation/supplements/inlet_winds_v1/README.md#how-many-settings-have-pressure-cells)
@@ -1536,7 +1570,7 @@ failures remain visible below and still limit the physical claims.
 
 <!-- coverage:start -->
 
-Screening baseline `9cdf1537` · 2026-12-28
+Screening baseline `69a1f47e` · 2026-12-28
 
 **3,276 planning groups · 10 original shock groups · 216 original shock points · 0 products externally accepted.**
 
@@ -1961,6 +1995,38 @@ no usable section pair. The last column counts primary trains with all numerical
 An accepted extension can finish mixing before the center turns. Counts describe the sampled angles only.
 The free plume ignores body contact, wake flow and recirculation. See the
 [calculation and control checks](validation/supplements/wind_angles_v1/README.md).
+
+#### Moving nozzle across the full 21 × 21 guide
+
+The vehicle travels at 30 m/s. Compare the [standard guide](coverage/vehicle_standard.html) with
+[additional pressure trains](coverage/vehicle_combined.html). The second view replaces a bulk estimate only
+where a conditional inlet gives a train. Each row counts 369 wind inputs once. Another 72 settings have
+expansion windows only. The two guides are alternatives and their counts must stay separate.
+
+| Ground wind, m/s | From | Axial, m/s | Across, m/s | Mixing ends | Forward cuts | No field | Closed 10% | Checked trains, standard / combined |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 20 | ahead | 50 | 0 | 369 | 0 | 0 | 369 | 49 / 232 |
+| 20 | across | 30 | 20 | 369 | 0 | 0 | 369 | 49 / 232 |
+| 20 | behind | 10 | 0 | 369 | 0 | 0 | 369 | 49 / 232 |
+| 30 | ahead | 60 | 0 | 369 | 0 | 0 | 369 | 49 / 232 |
+| 30 | across | 30 | 30 | 369 | 0 | 0 | 369 | 49 / 232 |
+| 30 | behind | 0 | 0 | 369 | 0 | 0 | 369 | 49 / 232 |
+| 80 | ahead | 110 | 0 | 361 | 0 | 8 | 361 | 49 / 232 |
+| 80 | across | 30 | 80 | 361 | 0 | 8 | 361 | 49 / 232 |
+| 80 | behind | -50 | 0 | 0 | 369 | 0 | 0 | 49 / 232 |
+
+| Pressure treatment | Complete cells | Largest transfer error | Largest flow error | Largest gas error |
+| --- | ---: | ---: | ---: | ---: |
+| Standard | 7,434 | 1e-11 | 1e-11 | 1e-11 |
+| Combined | 38,232 | 8.629401e-11 | 1.4408892e-10 | 1e-11 |
+
+Errors are relative bounds. Transfers compare the two faces of each pressure cell, including the mixed layer.
+The flow check covers the retained plume. The gas check verifies the occupied states. Neither measures experimental accuracy.
+The [speed map](coverage/rear_wind.html) compares the cut to both the pressure and concentration boundaries.
+Checked trains reach decay on every pressure trial before any forward cut. Full-length and
+10% lengths remain empty at unresolved endpoints. Compare [standard sizes](coverage/vehicle_standard_v1.csv),
+[combined sizes](coverage/vehicle_combined_v1.csv) and the separate [weak-jet sensitivity runs](coverage/vehicle_limits_v1.csv).
+The [method and limitations](full_plumes.md#moving-vehicle-across-the-sizing-guide) explain the retained gas.
 
 #### Where do local gas conditions hold?
 
@@ -2559,7 +2625,7 @@ Prioritize complete plume dimensions, field quality and the pressure limits of r
 | **WP3-P** Map pressure transitions | Partial | Sweep ambient pressure, altitude and reservoir-to-ambient ratios from 1.02 to 100. Check unchoked, sonic, internal-shock and supersonic exits. Resolve expansion from a sonic opening. Establish separation and Mach-disk boundaries. Replace bulk estimates with resolved profiles where possible. |
 | **WP3-V** Establish low-density limits | Partial | The 648 straight density sweeps reach 3,522 of 3,888 requested levels. Ambient pressure stops 366 requests first. Compare uniform and angular profiles on separate grids and keep the limiting streamline. A partial expansion supplies an initial gas state and size only. Resolve the kinetic transition, atmospheric coupling and downstream dilution before claiming a terminal length. |
 | **WP3-N** Qualify nozzle families | Partial | Twenty-one geometry tracks at one throat and reservoir separate cone angle, area ratio and contour. Similarity rescales a design at fixed wall slopes and checks changes in continuum limits. Check whether assuming the full exit area is credible. In 163 still-air settings within the pressure range of NASA TP-1207, 72 show possible separation. A separate fit gives 28 candidate sections inside bell nozzles. Measure exit profiles and losses before using the downstream dimensions of separated jets. |
-| **WP3-W** Qualify the curved plume | Partial | Of 5,372 transverse wind inputs, 4,185 give mixing endpoints, 502 are uncoupled expansion windows and 685 fail the unique-section check. Keep the three bend radii separate. Across 3,816 ground wind bearings and vehicle speeds, 3,068 reach the mixing limits, 709 retain a partial path and 39 have no supported field. Of 72 tailwinds, 33 close the 10% region and only 18 reach all mixing limits. Check cancellation and both axial signs in the nozzle frame. Compare a fixed bearing across different nozzle sizes and atmospheres. Compare all 369 coupled settings at nine signed axial speeds with 0 and 50 m/s across the jet. Retain 2,952 forward portions against the wind. Preserve closed gas regions for all 6,642 coupled wind fields and separate 86 partial core segments from 14,377 complete cycles. Against 100 m/s without crosswind, 13 of 49 pressure trains fit on the primary grid and none on all grids. Stop before sections intersect. Determine stagnation, return flow and upstream pressure feedback separately. Against a water counterflow the four modeled 20% diameters inside the cut average 61% below measurements. With the reported Sandia air speed, the 50% crossing lies at 25.94 diameters versus 15.88 observed. The 10% width error changes sign. Check scalar spread independently of speed. Two trajectory surveys show excess penetration. The 10% tracer signal extends 20–26% too far in two low-speed wind tests. Check near-exit dilution, wake asymmetry, wind shear, width and pressure distortion against other velocity ratios before changing the projected width law. |
+| **WP3-W** Qualify the curved plume | Partial | Of 5,372 transverse wind inputs, 4,185 give mixing endpoints, 502 are uncoupled expansion windows and 685 fail the unique-section check. Keep the three bend radii separate. Across 3,816 ground wind bearings and vehicle speeds, 3,068 reach the mixing limits, 709 retain a partial path and 39 have no supported field. Of 72 tailwinds, 33 close the 10% region and only 18 reach all mixing limits. At 30 m/s vehicle speed the 441 guide controls give 2,936 mixing endpoints, 369 forward cuts and 16 withheld fields in each pressure treatment. Verify 38,232 cell transfers with the extra trains. Keep the 144 weak jet sensitivity runs separate from the supported fields. Compare all 369 coupled settings at nine signed axial speeds with 0 and 50 m/s across the jet. Retain 2,952 forward portions against the wind. Preserve closed gas regions for all 6,642 coupled wind fields and separate 86 partial core segments from 14,377 complete cycles. Against 100 m/s without crosswind, 13 of 49 pressure trains fit on the primary grid and none on all grids. Stop before sections intersect. Determine stagnation, return flow and upstream pressure feedback separately. Against a water counterflow the four modeled 20% diameters inside the cut average 61% below measurements. With the reported Sandia air speed, the 50% crossing lies at 25.94 diameters versus 15.88 observed. The 10% width error changes sign. Check scalar spread independently of speed. Two trajectory surveys show excess penetration. The 10% tracer signal extends 20–26% too far in two low-speed wind tests. Check near-exit dilution, wake asymmetry, wind shear, width and pressure distortion against other velocity ratios before changing the projected width law. |
 | **WP3-G** Qualify gas and temperature bounds | Partial | Conserve species mass and enthalpy across rings, pressure cycles and exhaust bands. Compare 500, 800 and 1,500 K at each of γ = 1.2, 1.4 and 1.67. Verify the 927 repeated controls separately from the 6,822 additional settings. Cold round jets show too little modeled air uptake. Increasing it raises speed errors in the high-speed surveys. Check the properties of actual frozen and reacting gases independently before qualifying hot plume predictions. |
 | **WP4-M** Traverse regimes in time | Next | Replay and propagate ascent separately. Cross pressure boundaries with throttle, altitude, wind, mass and burnout. Check step refinement, continuity, out-of-domain behavior and exact shared snapshots against telemetry. |
 | **WP2** Accept visualization by feature | Evidence | Finish the result and view inventory and compare held-out features for each declared shape and source. Record unsupported combinations explicitly. |
@@ -2972,6 +3038,11 @@ python3 -m scripts.validate_turnback
 python3 -m scripts.coverage_signed_inlets
 python3 -m scripts.coverage_wind_angles
 python3 -m scripts.coverage_wind_models --output docs/coverage/wind_models.html
+python3 -m scripts.coverage_wind_sizes
+python3 -m scripts.coverage_vehicle --guide standard
+python3 -m scripts.coverage_vehicle --guide combined
+python3 -m scripts.coverage_vehicle_limits
+python3 -m scripts.coverage_rear_wind
 python3 -m scripts.coverage_local
 python3 -m scripts.coverage_matrix --refresh-sizes
 python3 -m scripts.coverage_pairs
@@ -3066,6 +3137,11 @@ python3 -m scripts.validate_turnback --check
 python3 -m scripts.coverage_signed_inlets --check
 python3 -m scripts.coverage_wind_angles --check
 python3 -m scripts.coverage_wind_models --output docs/coverage/wind_models.html --check
+python3 -m scripts.coverage_wind_sizes --check
+python3 -m scripts.coverage_vehicle --guide standard --check
+python3 -m scripts.coverage_vehicle --guide combined --check
+python3 -m scripts.coverage_vehicle_limits --check
+python3 -m scripts.coverage_rear_wind --check
 python3 -m scripts.coverage_local --check
 python3 -m scripts.validate_helium_jet --check
 python3 -m scripts.coverage_sonic_face --check
@@ -3143,10 +3219,12 @@ sensitivity and source-manifest checks passed. The [subsonic-domain study](desig
 still shows sensitivity to the outlet and transverse resolution.
 Passing these checks does not establish the global free boundary.
 
-The integrated test manifest assigns every module to one of thirteen
-lanes. The complete local rerun and the package check on the assembled
-tip are still in progress. Local product checks leave external
-comparisons pending. The release freeze still refers to `b73cb609`.
+The integrated test manifest assigns 324 modules to thirteen lanes.
+Reproduce the [moving wind checks](full_plumes.md#reproduce-the-moving-nozzle-study)
+separately from the standard roadmap and the local product checks.
+See the [integration record](product_suite_candidate_reconciliation_v1.md#local-integration-checks-on-december-28)
+for the test groups and offline package verification. Independent
+product comparisons remain pending. The release freeze still refers to `b73cb609`.
 Full CI, provider assets, alignment data and an exact-candidate
 release audit remain open.
 

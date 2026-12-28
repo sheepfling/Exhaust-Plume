@@ -340,6 +340,33 @@ def test_both_vehicle_guides_use_one_permitted_pressure_inlet_per_setting_and_ke
 ####
 
 
+def test_committed_moving_wind_matrix_counts_each_path_under_its_actual_shape():
+  from scripts import coverage_vehicle as vehicle
+
+  matrix = list(_table(vehicle.COVERAGE/'matrix_v1.csv'))
+  for mode, inlets, cycles in [('standard', 49, 826), ('combined', 232, 4248)]:
+    prefix = 'vehicle_'+mode+'_'
+    for shape, n, cut in [('straight', 6, 369), ('curved', 3, 0)]:
+      entries = [row for row in matrix if row['shape'] == shape]
+      sums = {k: sum(int(r[prefix+k]) for r in entries) for k in vehicle.METRICS}
+      assert sums == dict(sampled=369*n, complete=369*n-cut-8, cut=cut, held=8,
+                          ten_closed=369*n-cut-8, trains=inlets*n, cells=cycles*n)
+      for row in entries:
+        samples = int(row[prefix+'sampled'])
+        assert samples == sum(int(row[prefix+k]) for k in ('complete', 'cut', 'held'))
+        assert samples % n == 0
+        assert int(row[prefix+'cut']) == (samples//n if cut else 0)
+        for name in vehicle.PEAKS:
+          assert 0 <= float(row[prefix+name]) <= 1.e-7
+        ####
+      ####
+    ####
+    peak = max(float(row[prefix+'handoff_error_bound']) for row in matrix)
+    assert peak == pytest.approx(1.e-11 if mode == 'standard' else 8.629401e-11, abs=1.e-18)
+  ####
+####
+
+
 def test_airframe_wind_limits_match_every_held_direction_without_replacing_rows():
   from scripts import coverage_vehicle as vehicle, coverage_vehicle_limits as weak
 

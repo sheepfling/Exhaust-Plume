@@ -212,6 +212,7 @@ def summary(plan, probes, rows, checks, flow, washed, train, plume, balances, we
   from scripts.coverage_turnback import summary as turnback_summary
   from scripts.coverage_signed_inlets import summary as signed_summary
   from scripts.coverage_wind_angles import summary as wind_summary
+  from scripts.coverage_vehicle import summary as vehicle_summary
   from scripts.coverage_local import summary as local_summary
   from scripts.coverage_decay import summary as decay_summary
   from scripts.coverage_mixed import summary as mixed_summary
@@ -263,6 +264,7 @@ def summary(plan, probes, rows, checks, flow, washed, train, plume, balances, we
     *turnback_summary(plume[14]),
     *signed_summary(plume[14]),
     *wind_summary(plume[14]),
+    *vehicle_summary(plume[15]),
     *local_summary(plume[12], rows),
     *size_summary(plume[2]),
     '### Seven-trial controls and sensitivity studies',
@@ -666,7 +668,8 @@ def build(plan, probes, *, refresh_sizes=False):
   stops['coupled'] = coupled.guide_data(estimates, csv.DictReader(io.StringIO(stop_table)), csv.DictReader(io.StringIO(controls_text)))
   record_coverage(rows, estimates)
   from scripts import coverage_coflow, coverage_counterflow, coverage_local, coverage_opposing_limits, coverage_sonic_face, coverage_turnback
-  from scripts import coverage_signed_inlets, coverage_wind_angles, coverage_wind_models, coverage_wind_sizes
+  from scripts import coverage_rear_wind, coverage_signed_inlets, coverage_vehicle
+  from scripts import coverage_wind_angles, coverage_wind_models, coverage_wind_sizes
   from scripts import pack_plume_overview, validate_mixed_extremes
   variants = coverage_mixed.roadmap(rows, estimates)
   supplies = list(coverage_mixed.temperature_comparison(variants))
@@ -676,11 +679,14 @@ def build(plan, probes, *, refresh_sizes=False):
   coverage_turnback.roadmap(rows, opposed)
   coverage_signed_inlets.roadmap(rows, opposed)
   coverage_wind_angles.roadmap(rows, opposed)
+  wind_sizes = coverage_wind_sizes.build()
+  vehicle = coverage_vehicle.roadmap(rows, following, signed_rows=csv.DictReader(io.StringIO(wind_sizes)))
+  speeds = {p: p.read_text(encoding='utf-8') for p in (coverage_rear_wind.LIMITS, coverage_rear_wind.TRIALS)}
   coverage_opposing_limits.roadmap(opposed)
   sections = coverage_local.roadmap(rows, estimates)
   outer = validate_mixed_extremes.roadmap(rows, estimates, following)
   plume = (full_runs, full_controls, estimates, adjustment, limits, shear, guide, challenges, stops, variants, inlets,
-           following, sections, outer, opposed)
+           following, sections, outer, opposed, vehicle)
   train = {
     'summary': train_summary(handoffs), 'cutoffs': list(cutoff_checks()),
     'march_summary': march_summary(marches), 'controls': controls, 'runs': marches, 'refinement': refinement,
@@ -720,7 +726,8 @@ def build(plan, probes, *, refresh_sizes=False):
     MASTER: master,
     COVERAGE / 'overview.html': pack_plume_overview.render(coverage_coflow.OUTPUT),
     COVERAGE / 'wind_models.html': coverage_wind_models.build(),
-    coverage_wind_sizes.OUTPUT: coverage_wind_sizes.build(),
+    coverage_wind_sizes.OUTPUT: wind_sizes,
+    coverage_rear_wind.REPORT: coverage_rear_wind.render(speeds, signed_rows=csv.DictReader(io.StringIO(wind_sizes))),
     coverage_mixed.COMPARISON: csv_text(variants),
     coverage_mixed.THERMAL: csv_text(supplies),
     coverage_mixed.SUPPLY: coverage_mixed.render_supply(supplies),
