@@ -25,7 +25,8 @@ from math import fsum, isfinite, sqrt
 from types import MappingProxyType
 from typing import Any, Sequence
 
-from scipy.optimize import linprog
+import numpy as np
+from scipy.optimize import linprog, lsq_linear
 
 from exhaust_plume.models.moc.global_physical_closure import (
   MocReflectedDomainGlobalPhysicalClosureResult,
@@ -865,81 +866,43 @@ def _solve_regularized_coefficients(
   coefficient_limits: tuple[float, ...],
   coefficient_lower_bounds: tuple[float, ...],
 ) -> tuple[tuple[float, ...], float]:
-  """Solve a small bounded normal system without adding a numeric dependency."""
+  """Minimize the regularized response over the actual per-control bounds.
 
+  Solving without bounds and then clipping can leave a large gradient on
+  a free control when another control saturates. Use the augmented response
+  matrix so that the active set can change without squaring its condition
+  number. Equal bounds prescribe an exact, measured coefficient.
+  """
   count = len(deltas)
-  if count == 0:
-    raise ValueError('at least one response column is required')
+  if not count or len(coefficient_limits) != count or len(coefficient_lower_bounds) != count:
+    raise ValueError('bounded response controls and limits must align')
   ####
-  matrix = [
-    [
-      fsum(
-        left[channel] * right[channel]
-        for channel in range(len(baseline))
-      ) + (regularization if row == column else 0.0)
-      for column, right in enumerate(deltas)
-    ]
-    for row, left in enumerate(deltas)
-  ]
-  rhs = [
-    -fsum(delta[channel] * baseline[channel] for channel in range(len(baseline)))
-    for delta in deltas
-  ]
-  augmented = [
-    [float(value) for value in row] + [float(rhs_value)]
-    for row, rhs_value in zip(matrix, rhs, strict=True)
-  ]
-  for pivot in range(count):
-    pivot_row = max(
-      range(pivot, count),
-      key=lambda row: abs(augmented[row][pivot]),
+  lo = np.asarray(coefficient_lower_bounds, dtype=float)
+  hi = np.asarray(coefficient_limits, dtype=float)
+  if np.any(lo > hi):
+    raise ValueError('inconsistent response bounds')
+  ####
+  free = lo < hi
+  values = lo.copy()
+  if np.any(free):
+    matrix = np.asarray(deltas, dtype=float).T
+    target = -np.asarray(baseline, dtype=float) - matrix[:, ~free] @ values[~free]
+    regularizer = sqrt(regularization) * np.eye(int(free.sum()))
+    fit = lsq_linear(
+      np.vstack((matrix[:, free], regularizer)),
+      np.concatenate((target, np.zeros(len(regularizer)))),
+      bounds=(lo[free], hi[free]),
+      method='bvls',
+      tol=1.e-13,
     )
-    if abs(augmented[pivot_row][pivot]) <= 1.0e-18:
-      raise ValueError('simultaneous response normal system is singular')
+    if not fit.success or not np.all(np.isfinite(fit.x)):
+      raise ValueError('bounded response solve did not converge')
     ####
-    if pivot_row != pivot:
-      augmented[pivot], augmented[pivot_row] = (
-        augmented[pivot_row],
-        augmented[pivot],
-      )
-    ####
-    pivot_value = augmented[pivot][pivot]
-    augmented[pivot] = [value / pivot_value for value in augmented[pivot]]
-    for row in range(count):
-      if row == pivot:
-        continue
-      ####
-      factor = augmented[row][pivot]
-      if factor == 0.0:
-        continue
-      ####
-      augmented[row] = [
-        current - factor * pivot_current
-        for current, pivot_current in zip(
-          augmented[row],
-          augmented[pivot],
-          strict=True,
-        )
-      ]
-    ####
+    # Remove roundoff at an active bound before exact physical replay.
+    values[free] = np.clip(fit.x, lo[free], hi[free])
   ####
-  coefficients = tuple(
-    max(
-      coefficient_lower_bounds[index],
-      min(coefficient_limits[index], augmented[index][-1]),
-    )
-    for index in range(count)
-  )
-  residual = _norm(tuple(
-    fsum(
-      matrix[row][column] * coefficients[column]
-      for column in range(count)
-    ) - rhs[row]
-    for row in range(count)
-  ))
-  if not isfinite(residual):
-    raise ValueError('simultaneous response normal-system residual is not finite')
-  ####
+  coefficients = tuple(float(v) for v in values)
+  residual = _normal_system_residual(baseline, deltas, regularization, coefficients)
   return coefficients, residual
 ####
 

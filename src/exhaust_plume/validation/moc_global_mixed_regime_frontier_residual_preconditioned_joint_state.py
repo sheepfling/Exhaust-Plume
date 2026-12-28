@@ -51,6 +51,7 @@ from exhaust_plume.validation.moc_global_mixed_regime_joint_state_frontier_solve
   MocReflectedDomainGlobalMixedRegimeJointStateFrontierSolveAudit,
   MocReflectedDomainGlobalMixedRegimeJointStateFrontierSolveRequest,
   MocReflectedDomainGlobalMixedRegimeJointStateFrontierSolveResult,
+  _joint_solve_replay_matches,
   run_reflected_domain_global_mixed_regime_joint_state_frontier_solve,
 )
 from exhaust_plume.validation.moc_global_mixed_regime_shock_frontier_refinement import (
@@ -1322,6 +1323,12 @@ def run_reflected_domain_global_mixed_regime_frontier_residual_preconditioned_jo
         source_frontier_step=post_frontier,
         reference_total_temperature_K=request.reference_total_temperature_K,
         component_tolerance=request.component_tolerance,
+        # After a profile correction the full and tenth-size steps can
+        # each increase tangential momentum. Test the half step under
+        # the same four-channel audit before damping further.
+        geometry_response_scales=(
+          (1., .5, .1) if request.consume_profile_residual_update else None
+        ),
       )
     )
   except (ArithmeticError, FloatingPointError, RuntimeError, TypeError, ValueError) as error:
@@ -1598,15 +1605,12 @@ def audit_reflected_domain_global_mixed_regime_frontier_residual_preconditioned_
     replay.joint_solve is not None
     and result.joint_solve is not None
     and replay.joint_solve.status is result.joint_solve.status
-    and _fingerprint(
-      None
-      if replay.joint_solve.joint_state_solve is None
-      else replay.joint_solve.joint_state_solve.geometry_response_closure
-    )
-    == _fingerprint(
-      None
-      if result.joint_solve.joint_state_solve is None
-      else result.joint_solve.joint_state_solve.geometry_response_closure
+    and replay.joint_solve.request is not None
+    and result.joint_solve.request is not None
+    and replay.joint_solve.request.geometry_response_scales == result.joint_solve.request.geometry_response_scales
+    and _joint_solve_replay_matches(
+      replay.joint_solve.joint_state_solve,
+      result.joint_solve.joint_state_solve,
     )
     and replay.joint_solve.frontier_resolution_consumed
     == result.joint_solve.frontier_resolution_consumed

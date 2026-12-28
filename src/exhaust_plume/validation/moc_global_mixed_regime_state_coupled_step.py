@@ -752,9 +752,7 @@ def run_reflected_domain_global_mixed_regime_state_coupled_step(
     ####
     target_points = tuple(equation_request.target_points_m)
     target_states = tuple(upstream_state_equation.entropy_closed_target_profile)
-    target_entropy_nodes = tuple(
-      float(value) for value in equation_request.target_entropy_proxy_profile
-    )
+    offsets = equation_request.segment_state_offsets
     target_profile_x = tuple(
       0.5 * (first[0] + second[0])
       for first, second in zip(target_points, target_points[1:])
@@ -766,13 +764,7 @@ def run_reflected_domain_global_mixed_regime_state_coupled_step(
       )
       for first, second in zip(target_points, target_points[1:])
     )
-    target_entropy_profile = tuple(
-      0.5 * (first + second)
-      for first, second in zip(
-        target_entropy_nodes,
-        target_entropy_nodes[1:],
-      )
-    )
+    _, target_entropy_profile, _ = equation_request.segment_targets()
     upstream_state_equation_target_frame_verified = bool(
       upstream_state_equation_free_boundary_consumer.target_frame_verified
       and upstream_state_equation_free_boundary_consumer.request_frame_verified
@@ -821,6 +813,8 @@ def run_reflected_domain_global_mixed_regime_state_coupled_step(
         conservative_state_profile_x_stations_m=target_profile_x,
         conservative_state_profile_points_m=target_profile_points,
         entropy_proxy_profile=target_entropy_profile,
+        conservative_state_profile_offset_by_segment=offsets,
+        signed_state_profile_direction_consumed=bool(offsets),
         consumer_lineage_verified=consumer_lineage_verified,
         profile_frame_verified=upstream_state_equation_target_frame_verified,
         fresh_solver_invoked=True,

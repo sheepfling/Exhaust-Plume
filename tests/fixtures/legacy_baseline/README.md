@@ -43,7 +43,10 @@ pressure from the historical `_canonical_field` construction in
 at (0.5, 0.5) m with upstream flow angle −0.2 rad, gamma 1.4 and total
 pressure 100,000 Pa. Each key records the sample count and upstream Mach
 number. The initial downstream angle is 0.05 rad and the ambient attachment
-search spans 0.02 to 0.12 rad.
+search spans 0.02 to 0.12 rad. The 33 and 65 sample inputs complete
+the four-resolution axis refinement test. They were reproduced with
+the same historical solver after verifying that it returned the exact
+existing nine and seventeen sample records.
 
 The current signed shock solver rejects that construction. Downstream
 regression tests replay only the input boundary and recompute the march

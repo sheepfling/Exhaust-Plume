@@ -17,7 +17,9 @@ from exhaust_plume.validation import (
   run_reflected_domain_global_mixed_regime_simultaneous_residual_update,
 )
 from exhaust_plume.validation.moc_global_mixed_regime_simultaneous_residual_update import (
+  _normal_system_residual,
   _realize_state_profile_gain,
+  _solve_regularized_coefficients,
 )
 
 
@@ -94,6 +96,25 @@ def _request(
       use_physical_centerline_boundary_equation
     ),
   )
+####
+
+
+@pytest.mark.parametrize(('lower', 'upper', 'expected'), [
+  ((0., 0.), (1., .25), (.75/1.1, .25)),
+  ((.25, 0.), (1., 1.), (.25, 1.75/2.1)),
+  ((0., .25), (1., .25), (.75/1.1, .25)),
+  ((.75, .25), (.75, .25), (.75, .25)),
+])
+def test_a_bound_on_one_response_requires_resolving_the_other(lower, upper, expected):
+  # Minimize (1-x-y)^2 + (1-y)^2 + .1 (x^2 + y^2). With y fixed at
+  # .25 the stationary x is .75/1.1, and with x fixed at .25 the
+  # stationary y is 1.75/2.1. Clamping an unconstrained fit fails both.
+  baseline = (1., 1.)
+  deltas = ((-1., 0.), (-1., -1.))
+  coefficients, residual = _solve_regularized_coefficients(baseline, deltas, .1, upper, lower)
+  assert coefficients == pytest.approx(expected, abs=2.e-14)
+  assert all(a <= x <= b for a, x, b in zip(lower, coefficients, upper, strict=True))
+  assert residual == pytest.approx(_normal_system_residual(baseline, deltas, .1, expected))
 ####
 
 

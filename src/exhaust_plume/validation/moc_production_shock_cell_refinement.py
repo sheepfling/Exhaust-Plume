@@ -1647,6 +1647,7 @@ def run_moc_production_shock_cell_continued_chain(
         resolved_reference.compression_amplitude_upper_rad
       ),
       compression_envelope_skews=resolved_reference.compression_envelope_skews,
+      compression_turn_sign=resolved_reference.compression_turn_sign,
       closure_tolerance_m=resolved_reference.closure_tolerance_m,
       incoming_handoff=resolved_handoff,
       sample_count=resolved_reference.sample_count,

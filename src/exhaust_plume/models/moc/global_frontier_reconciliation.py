@@ -1330,6 +1330,7 @@ def solve_reflected_domain_global_frontier_fresh_resolve(
       compression_amplitude_lower_rad=float(bracket[0]),
       compression_amplitude_upper_rad=float(bracket[1]),
       compression_envelope_skews=(float(skew),),
+      compression_turn_sign=remesh.compression_turn_sign,
       use_trace_referenced_profile=remesh.use_trace_referenced_profile,
       incoming_handoff=source_band.incoming_handoff,
       ambient_pressure_target=target,

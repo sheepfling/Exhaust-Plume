@@ -9241,7 +9241,14 @@ def _solve_pseudo_time(
   np.ndarray,
   np.ndarray,
   float,
+  _SubsonicCharacteristicInletFailure | _OutletCharacteristicBoundaryFailure | None,
 ]:
+  """Keep a state and its complete flux evaluation together.
+
+  A rejected characteristic carries the attempted state independently.
+  Only a fully evaluated predecessor on this mesh may be returned. After
+  the last permitted update, measure the new state without another step.
+  """
   residual_history: list[float] = []
   residual = np.zeros_like(states)
   wave_sums = np.zeros_like(areas)
@@ -9251,38 +9258,50 @@ def _solve_pseudo_time(
   global_relative_conservation_residual = float('inf')
   converged = False
   positivity_failure = False
-  for _iteration in range(request.max_pseudo_iterations):
-    (
-      residual,
-      wave_sums,
-      top_pressures,
-      top_normal_velocities,
-      centerline_normal_velocities,
-      global_relative_conservation_residual,
-    ) = _cell_residuals(
-      states,
-      points,
-      corners,
-      areas,
-      request.mixed_regime_request.control_section.points_m,
-      request.mixed_regime_request.control_section.samples,
-      request.mixed_regime_request.ambient_pressure_Pa,
-      request.free_boundary_pressure_profile_Pa,
-      request.outlet_static_pressure_Pa,
-      request.outlet_boundary_mode,
-      gamma,
-      request.reference_total_temperature_K,
-      request.gas_constant_J_kgK,
-      request.inlet_boundary_mode,
-      request.free_boundary_flux_mode,
-      request.centerline_flux_mode,
-      request.free_boundary_conservative_state_profile,
-      request.free_boundary_conservative_flux_profile,
-      inlet_override_states,
-      request.entropy_closure_profile,
-      coupled_request=request,
-      attempted_field_states=states,
-    )
+  characteristic_failure = None
+  measured_states = None
+  for iteration in range(request.max_pseudo_iterations + 1):
+    try:
+      (
+        residual,
+        wave_sums,
+        top_pressures,
+        top_normal_velocities,
+        centerline_normal_velocities,
+        global_relative_conservation_residual,
+      ) = _cell_residuals(
+        states,
+        points,
+        corners,
+        areas,
+        request.mixed_regime_request.control_section.points_m,
+        request.mixed_regime_request.control_section.samples,
+        request.mixed_regime_request.ambient_pressure_Pa,
+        request.free_boundary_pressure_profile_Pa,
+        request.outlet_static_pressure_Pa,
+        request.outlet_boundary_mode,
+        gamma,
+        request.reference_total_temperature_K,
+        request.gas_constant_J_kgK,
+        request.inlet_boundary_mode,
+        request.free_boundary_flux_mode,
+        request.centerline_flux_mode,
+        request.free_boundary_conservative_state_profile,
+        request.free_boundary_conservative_flux_profile,
+        inlet_override_states,
+        request.entropy_closure_profile,
+        coupled_request=request,
+        attempted_field_states=states,
+      )
+    except (_SubsonicCharacteristicInletFailure, _OutletCharacteristicBoundaryFailure) as error:
+      if measured_states is None:
+        raise
+      ####
+      characteristic_failure = error
+      states = measured_states
+      break
+    ####
+    measured_states = states
     normalised = _normalise_residuals(
       states,
       residual,
@@ -9294,16 +9313,21 @@ def _solve_pseudo_time(
     if not isfinite(maximum_residual) or not isfinite(
       global_relative_conservation_residual
     ):
-      positivity_failure = True
-      break
+      raise FloatingPointError('non-finite conservative residual')
     ####
-    residual_history.append(maximum_residual)
+    # History counts pseudo-time iterations, excluding the final audit.
+    if iteration < request.max_pseudo_iterations:
+      residual_history.append(maximum_residual)
+    ####
     if (
       maximum_residual <= request.euler_residual_tolerance
       and global_relative_conservation_residual
       <= request.euler_residual_tolerance
     ):
       converged = True
+      break
+    ####
+    if iteration == request.max_pseudo_iterations:
       break
     ####
     candidate = states.copy()
@@ -9348,6 +9372,7 @@ def _solve_pseudo_time(
     centerline_normal_velocities,
     residual,
     global_relative_conservation_residual,
+    characteristic_failure,
   )
 ####
 
@@ -10082,7 +10107,15 @@ def solve_reflected_domain_coupled_euler_free_boundary(
   status = MocReflectedDomainCoupledEulerFreeBoundaryStatus.RESIDUAL_FAILURE
   message = 'coupled Euler/free-boundary solve reached its iteration limit'
   inlet_characteristic_compatibility = None
+  # A new mesh invalidates all previous field and surface measurements.
+  measured = False
   for shape_iteration in range(1, request.max_shape_iterations + 1):
+    measured = False
+    entropy_residual = None
+    entropy_production_fraction = None
+    entropy_closure_total_pressure_residuals = ()
+    entropy_closure_profile_verified = request.entropy_closure_profile is None
+    field_verified = boundary_verified = centerline_verified = entropy_verified = False
     try:
       points, corners, areas, centers = _build_mesh(
         x_stations,
@@ -10131,6 +10164,7 @@ def solve_reflected_domain_coupled_euler_free_boundary(
         final_centerline_normal_velocities,
         final_residual,
         final_global_relative_conservation_residual,
+        characteristic_failure,
       ) = _solve_pseudo_time(
         states,
         points,
@@ -10143,16 +10177,13 @@ def solve_reflected_domain_coupled_euler_free_boundary(
       )
       residual_history.extend(inner_history)
       pseudo_iteration_count += len(inner_history)
+      measured = True
+      if characteristic_failure is not None:
+        raise characteristic_failure
+      ####
     except FloatingPointError as error:
       status = MocReflectedDomainCoupledEulerFreeBoundaryStatus.POSITIVITY_FAILURE
       message = str(error)
-      # Preserve a valid failure packet when the first residual/primitive
-      # evaluation aborts before the top-boundary diagnostics are populated.
-      # These are placeholders for the failure record only; the field and
-      # boundary verification gates remain false.
-      final_top_pressures = pressure_targets.copy()
-      final_top_normal_velocities.fill(0.0)
-      final_centerline_normal_velocities.fill(0.0)
       break
     except _OutletCharacteristicBoundaryFailure as error:
       status = (
@@ -10190,26 +10221,11 @@ def solve_reflected_domain_coupled_euler_free_boundary(
     except (ArithmeticError, TypeError, ValueError) as error:
       status = MocReflectedDomainCoupledEulerFreeBoundaryStatus.MESH_FAILURE
       message = str(error)
-      # Preserve a typed failure result even when the first residual pass
-      # aborts before the top-boundary diagnostics are populated.  The
-      # positive pressure targets and zero signed residuals are placeholders
-      # for the failure record only; the consumed/frame flags remain false for
-      # an unverified flux packet.
-      final_top_pressures = pressure_targets.copy()
-      final_top_normal_velocities.fill(0.0)
-      final_centerline_normal_velocities.fill(0.0)
-      final_residual.fill(0.0)
       break
     ####
     if positivity_failure:
       status = MocReflectedDomainCoupledEulerFreeBoundaryStatus.POSITIVITY_FAILURE
       message = 'pseudo-time update could not retain positive density and pressure'
-      # A rejected trial can leave the last boundary diagnostic untouched
-      # (zero).  Keep the failure result structurally valid without turning
-      # the target pressure into evidence that the boundary condition passed.
-      final_top_pressures = pressure_targets.copy()
-      final_top_normal_velocities.fill(0.0)
-      final_centerline_normal_velocities.fill(0.0)
       break
     ####
     normalised = _normalise_residuals(
@@ -10351,11 +10367,12 @@ def solve_reflected_domain_coupled_euler_free_boundary(
       free_boundary_heights = new_heights
     ####
   ####
-  if states is None:
-    return _failure(
-      status,
-      message,
-      request,
+  if states is None or not measured:
+    # Neither target pressures nor all-zero residuals are measured data.
+    # Keep the failure type even when the first cell evaluation aborts.
+    return replace(
+      _failure(status, message, request),
+      inlet_characteristic_compatibility=inlet_characteristic_compatibility,
     )
   ####
   if not converged and status is MocReflectedDomainCoupledEulerFreeBoundaryStatus.RESIDUAL_FAILURE:

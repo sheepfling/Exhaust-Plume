@@ -543,6 +543,28 @@ near-field approximation. Both source-bound targets remain the approximately
 ambient. A new source-ambient global boundary map and its own length/grid
 refinement are still required.
 
+## Current finite outlet replay (2026-12-27)
+
+The shape movements above describe the earlier calculation. After
+the inlet flux and shock corrections, 400 inner iterations are too
+few for the longest domain. With the budget at 1,600, all 12 fields
+pass the local conservation audit at the first shape check. The
+finest 0.40 m cases take 1,169 inner iterations. All shared outer
+coordinates coincide within 10⁻¹² m. The shape residuals are still
+positive, between 0.188 and 0.533 mm under a 1 mm tolerance.
+
+For the first four axial stations, the maximum relative static pressure
+change from extending the domain from 0.20 m to 0.40 m is 0.295% on four
+transverse cells and 0.577% on eight. The corresponding maximum Mach
+changes are 0.00156 and 0.00244. Between meshes at the same length, the
+largest local changes are about 0.21% in pressure and 0.0079 in Mach
+after pairing adjacent transverse samples. These are comparisons of
+states at common indices. Global fluxes have a separate audit.
+
+This dependence on the outlet and mesh persists even with coincident
+walls. The fields still prescribe the terminal section pressure and
+remain ineligible to set a downstream plume length.
+
 ## Architecture decision gate
 
 Two viable solver architectures remain open:

@@ -451,13 +451,12 @@ def test_validation_report_retains_solver_generated_shock_and_chain_gates() -> N
       'outer-angle-5e-06',
     ]
     assert all(attempt['accepted_closure_count'] == 0 for attempt in attempts)
+    # The pressure and reconciled frontier now reach the solver.
+    # Each remesh still fails the independent conservative residual gate.
     assert all(
-      attempt['attempted'] is False
-      for attempt in attempts
-    )
-    assert all(
-      attempt['termination_reason'] == 'precondition_failure'
-      and 'missing ambient pressure, frontier reconciliation'
+      attempt['attempted'] is True
+      and attempt['termination_reason'] == 'fidelity-not-allowed'
+      and 'conservative Euler residual gate is not accepted'
       in attempt['termination_message']
       for attempt in attempts
     )

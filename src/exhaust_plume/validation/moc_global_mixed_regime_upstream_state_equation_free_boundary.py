@@ -566,7 +566,10 @@ def run_reflected_domain_global_mixed_regime_upstream_state_equation_free_bounda
       ),
       free_boundary_conservative_state_profile=target_states,
       free_boundary_conservative_state_profile_x_stations_m=target_profile_x,
-      free_boundary_conservative_state_profile_source=_STATE_PROFILE_SOURCE,
+      free_boundary_conservative_state_profile_source=(
+        'research-global-mixed-regime-signed-residual-state-profile-direction-v1'
+        if target_request.segment_state_offsets else _STATE_PROFILE_SOURCE
+      ),
       free_boundary_conservative_flux_profile=None,
       free_boundary_conservative_flux_profile_source=None,
       upstream_state_equation=upstream_state_equation,

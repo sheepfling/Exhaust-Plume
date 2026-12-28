@@ -109,6 +109,7 @@ class MocReflectedDomainGlobalMixedRegimeStateConsumerRefinementCase:
   resolutions: tuple[tuple[int, int], ...]
   reference_total_temperature_K: float = 1500.0
   ambient_pressure_Pa: float | None = None
+  outlet_static_pressure_Pa: float | None = None
 
   def __post_init__(self) -> None:
     case_id = str(self.case_id)
@@ -148,6 +149,13 @@ class MocReflectedDomainGlobalMixedRegimeStateConsumerRefinementCase:
     object.__setattr__(self, 'resolutions', resolutions)
     object.__setattr__(self, 'reference_total_temperature_K', temperature)
     object.__setattr__(self, 'ambient_pressure_Pa', ambient)
+    outlet = self.outlet_static_pressure_Pa
+    if outlet is not None:
+      if isinstance(outlet, bool) or not isfinite(outlet) or outlet <= 0.:
+        raise ValueError('outlet_static_pressure_Pa must be finite and positive')
+      ####
+      object.__setattr__(self, 'outlet_static_pressure_Pa', float(outlet))
+    ####
   ####
 
   @property
@@ -180,6 +188,8 @@ class MocReflectedDomainGlobalMixedRegimeStateConsumerRefinementCase:
       'resolution_ladder_verified': self.resolution_ladder_verified,
       'reference_total_temperature_K': self.reference_total_temperature_K,
       'ambient_pressure_Pa': self.ambient_pressure_Pa,
+      **({'outlet_static_pressure_Pa': self.outlet_static_pressure_Pa}
+         if self.outlet_static_pressure_Pa is not None else {}),
       'closure_status': self.closure.status.value,
       'closure_converged': self.closure.converged,
       'physical_closure_verified': self.closure.physical_closure_verified,
@@ -1033,6 +1043,9 @@ def run_reflected_domain_global_mixed_regime_state_consumer_refinement(
     'reference_total_temperature_K',
     'ambient_pressure_Pa',
   }
+  if any(case.outlet_static_pressure_Pa is not None for case in retained_cases):
+    forbidden.add('outlet_static_pressure_Pa')
+  ####
   if forbidden.intersection(runner_options):
     raise ValueError(
       'runner_options cannot override closure, resolution, or source '
@@ -1043,6 +1056,10 @@ def run_reflected_domain_global_mixed_regime_state_consumer_refinement(
     MocReflectedDomainGlobalMixedRegimeStateConsumerRefinementStep
   ] = []
   for case in retained_cases:
+    local_options = dict(runner_options)
+    if case.outlet_static_pressure_Pa is not None:
+      local_options['outlet_static_pressure_Pa'] = case.outlet_static_pressure_Pa
+    ####
     for resolution in case.resolutions:
       downstream = solve_reflected_domain_global_coupled_downstream(
         case.closure,
@@ -1050,7 +1067,7 @@ def run_reflected_domain_global_mixed_regime_state_consumer_refinement(
         ambient_pressure_Pa=case.ambient_pressure_Pa,
         axial_cell_count=resolution[0],
         transverse_cell_count=resolution[1],
-        **runner_options,
+        **local_options,
       )
       consumer = consume_reflected_domain_global_mixed_regime_state(
         case.closure,

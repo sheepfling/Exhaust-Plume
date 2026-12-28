@@ -777,6 +777,7 @@ class MocReflectedDomainGlobalMixedRegimeUpstreamStateEquationRequest:
     MOC_REFLECTED_DOMAIN_GLOBAL_MIXED_REGIME_UPSTREAM_STATE_EQUATION_MODEL
   )
   target_side: Literal['upstream', 'downstream'] = 'upstream'
+  segment_state_offsets: tuple[tuple[float, float, float, float], ...] = ()
 
   def __post_init__(self) -> None:
     if not isinstance(
@@ -852,6 +853,40 @@ class MocReflectedDomainGlobalMixedRegimeUpstreamStateEquationRequest:
       raise ValueError("target_side must be either 'upstream' or 'downstream'")
     ####
     object.__setattr__(self, 'target_side', target_side)
+    offsets = _state_profile(self.segment_state_offsets, 'segment_state_offsets')
+    if offsets and len(offsets) != len(points) - 1:
+      raise ValueError('segment_state_offsets must cover the original target segments exactly')
+    ####
+    object.__setattr__(self, 'segment_state_offsets', offsets)
+  ####
+
+  def segment_targets(self) -> tuple[
+    tuple[tuple[float, float, float, float], ...], tuple[float, ...], tuple[float, ...],
+  ]:
+    """Replay the trace first, then apply the signed conservative trial once.
+
+    A change to density, momentum or energy generally changes entropy.
+    Recompute the candidate entropy from the four perturbed components.
+    Keep the original consistency errors separate for the trace audit.
+    """
+    entropy = _segment_average_scalars(self.target_entropy_proxy_profile)
+    base, logs = _validate_target_entropy_closure(
+      _segment_average_profile(self.target_conservative_state_profile),
+      entropy, self.target_gamma, self.gas_constant_J_kgK,
+      self.target_entropy_consistency_tolerance,
+    )
+    if not self.segment_state_offsets:
+      return base, entropy, logs
+    ####
+    shifted = tuple(
+      (s[0]+d[0], s[1]+d[1], s[2]+d[2], s[3]+d[3])
+      for s, d in zip(base, self.segment_state_offsets, strict=True)
+    )
+    entropy = tuple(
+      _entropy_proxy(np.asarray(s), self.target_gamma, self.gas_constant_J_kgK)
+      for s in shifted
+    )
+    return shifted, entropy, logs
   ####
 
   def as_report(self) -> dict[str, Any]:
@@ -882,6 +917,7 @@ class MocReflectedDomainGlobalMixedRegimeUpstreamStateEquationRequest:
       'position_tolerance_m': self.position_tolerance_m,
       'source': self.source,
       'target_side': self.target_side,
+      **({'segment_state_offsets': self.segment_state_offsets} if self.segment_state_offsets else {}),
       'research_only': True,
       'production_claim_allowed': False,
     }
@@ -1467,16 +1503,7 @@ def solve_reflected_domain_global_mixed_regime_upstream_state_equation(
       request.gas_constant_J_kgK,
       request.target_entropy_consistency_tolerance,
     )
-    target_segment_entropy_profile = _segment_average_scalars(
-      request.target_entropy_proxy_profile
-    )
-    target_segment_profile, consistency_logs = _validate_target_entropy_closure(
-      _segment_average_profile(request.target_conservative_state_profile),
-      target_segment_entropy_profile,
-      request.target_gamma,
-      request.gas_constant_J_kgK,
-      request.target_entropy_consistency_tolerance,
-    )
+    target_segment_profile, target_segment_entropy_profile, consistency_logs = request.segment_targets()
   except (ArithmeticError, FloatingPointError, TypeError, ValueError) as error:
     return _failure(
       MocReflectedDomainGlobalMixedRegimeUpstreamStateEquationStatus.ENTROPY_TARGET_FAILURE,
@@ -1997,16 +2024,7 @@ def audit_reflected_domain_global_mixed_regime_upstream_state_equation(
       request.gas_constant_J_kgK,
       request.target_entropy_consistency_tolerance,
     )
-    segment_entropy_profile = _segment_average_scalars(
-      request.target_entropy_proxy_profile
-    )
-    segment_target_profile, segment_entropy_logs = _validate_target_entropy_closure(
-      _segment_average_profile(request.target_conservative_state_profile),
-      segment_entropy_profile,
-      request.target_gamma,
-      request.gas_constant_J_kgK,
-      request.target_entropy_consistency_tolerance,
-    )
+    segment_target_profile, segment_entropy_profile, segment_entropy_logs = request.segment_targets()
     entropy_replayed = bool(
       segment_target_profile == result.entropy_closed_target_profile
       and len(result.entropy_consistency_log_residuals)

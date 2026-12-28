@@ -1317,6 +1317,14 @@ def _run_fresh_feedback(
       f'full residual vector: {feedback.message}'
     )
   ####
+  # A replay can confirm an open result. A strict measurement requires
+  # convergence of the nested solve before the outer search sees its vector.
+  if request.full_residual_vector_require_strict_feedback and not feedback.converged:
+    raise RuntimeError(
+      'strict feedback remains open after independent replay: '
+      f'{feedback.message}'
+    )
+  ####
   vector = feedback.iterations[-1].aggregate_residual_vector
   return feedback, audit, _vector(vector, 'aggregate_residual_vector')
 ####
@@ -4436,8 +4444,17 @@ def run_reflected_domain_global_mixed_regime_full_residual_vector_closure(
             )
           ####
         ####
-      except (ArithmeticError, FloatingPointError, RuntimeError, TypeError, ValueError):
-        raise
+      except (ArithmeticError, FloatingPointError, RuntimeError, TypeError, ValueError) as error:
+        # A rejected source has no independently audited state packet.
+        # Keep the last accepted closure and do not fabricate an iteration.
+        return _failure(
+          status_type.BASELINE_FAILURE,
+          f'full-vector state preconditioner iteration {iteration_index} failed: {error}',
+          request=request,
+          source_closure=request.source_closure,
+          final_closure=current,
+          iterations=tuple(retained),
+        )
       ####
     ####
     full_vector_control = MocReflectedDomainGlobalMixedRegimeFullResidualVectorControl(

@@ -21,7 +21,7 @@ external physical comparisons are closed.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import Enum
 from math import isfinite
 from typing import Any
@@ -336,6 +336,7 @@ def _equation_request(
     'target_points_m',
     'target_conservative_state_profile',
     'target_entropy_proxy_profile',
+    'segment_state_offsets',
     'target_gamma',
     'reference_total_temperature_K',
   )
@@ -906,6 +907,9 @@ def run_reflected_domain_global_mixed_regime_moving_upstream_state_equation_corr
       closure,
       downstream,
     )
+    # Bind an update to the upstream solve before handing its exact target
+    # to the downstream field. Never reuse a direction after the frame moves.
+    offsets = resolved_state_options.pop('conservative_state_profile_offset_by_segment', ())
     initial_request = _equation_request(
       closure,
       initial_consumer,
@@ -962,6 +966,18 @@ def run_reflected_domain_global_mixed_regime_moving_upstream_state_equation_corr
     )
   ####
   try:
+    # Line-search residuals must start on the unmodified source. Bind the
+    # signed direction to a separate, freshly solved and audited target.
+    trial_equation = initial_equation
+    if offsets:
+      trial_equation = solve_reflected_domain_global_mixed_regime_upstream_state_equation(
+        replace(initial_request, segment_state_offsets=offsets)
+      )
+      trial_audit = audit_reflected_domain_global_mixed_regime_upstream_state_equation(trial_equation)
+      if not trial_equation.research_state_equation_consumed or not trial_audit.converged:
+        raise ValueError('Signed profile did not pass the upstream state and entropy replay')
+      ####
+    ####
     moving_global_step = run_reflected_domain_global_mixed_regime_moving_state_coupled_step(
       closure,
       downstream,
@@ -969,7 +985,7 @@ def run_reflected_domain_global_mixed_regime_moving_upstream_state_equation_corr
       correction_fraction=resolved_correction_fraction,
       consumer_id=f'{resolved_consumer_id}:moving',
       require_componentwise_residual_descent=False,
-      upstream_state_equation=initial_equation,
+      upstream_state_equation=trial_equation,
       state_resolve_options=resolved_state_options,
       state_boundary_condition_options=resolved_boundary_options,
       moving_interface_options=resolved_moving_options,
