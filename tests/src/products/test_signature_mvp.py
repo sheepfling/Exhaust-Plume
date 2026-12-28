@@ -42,6 +42,7 @@ def test_signature_mvp_loads_queries_and_exports(tmp_path: Path) -> None:
   assert result.metadata.provenance.metadata['extrapolation_policy'] == 'reject'
   assert write_signature_result_json(result, tmp_path / 'result.json').is_file()
   csv_path = write_signature_result_csv(definition, request, result, tmp_path / 'result.csv')
+  assert b'\r' not in csv_path.read_bytes()
   assert csv_path.read_text(encoding='utf-8').count('\n') == 10
   round_trip = write_signature_table_asset(definition, tmp_path / 'asset.json')
   assert load_signature_table_asset(round_trip) == definition

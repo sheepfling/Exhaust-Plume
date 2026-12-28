@@ -274,7 +274,7 @@ def write_signature_result_csv(
   output.parent.mkdir(parents=True, exist_ok=True)
   direction_cosines = _direction_cosines(definition, request)
   with output.open('w', encoding='utf-8', newline='') as stream:
-    writer = csv.writer(stream)
+    writer = csv.writer(stream, lineterminator='\n')
     writer.writerow((
       'direction_index',
       'direction_x',
